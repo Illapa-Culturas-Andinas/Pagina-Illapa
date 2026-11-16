@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - feat/illapa-clean-monorepo-bootstrap
 
 permissions:
   contents: read
@@ -46,20 +45,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Install (frozen when lockfile is present)
-        run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install --no-frozen-lockfile
-          fi
-      - name: Upload bootstrap lockfile for review
-        if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: pnpm-lockfile
-          path: pnpm-lock.yaml
-          retention-days: 5
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
       - name: Typecheck
