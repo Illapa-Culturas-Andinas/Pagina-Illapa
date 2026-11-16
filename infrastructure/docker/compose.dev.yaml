@@ -1,0 +1,20 @@
+# ONLY for local development. Never use these example credentials in production.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: illapa_cms
+      POSTGRES_USER: illapa
+      POSTGRES_PASSWORD: illapa_local_only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - illapa_postgres_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U illapa -d illapa_cms"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  illapa_postgres_dev:
