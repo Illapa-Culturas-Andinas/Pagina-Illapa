@@ -36,7 +36,7 @@ pnpm dev:api
 
 Puertos iniciales: web `3000`, CMS `3001`, API `3002`. Secrets reales nunca se suben a Git.
 
-**Aviso:** el primer CI genera un `pnpm-lock.yaml` como artefacto cuando aún no está versionado. Antes de merge a `main`, ejecutar `pnpm install` con red, versionar el lockfile y pasar CI con instalación congelada. Este scaffold no equivale a una instalación ejecutada en producción.
+**Instalación reproducible:** `pnpm-lock.yaml` fue generado en GitHub Actions y está versionado. CI ejecuta `pnpm install --frozen-lockfile`. No se ha desplegado en producción.
 
 ## Seguridad y flujo
 
