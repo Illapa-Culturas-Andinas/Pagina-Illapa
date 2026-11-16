@@ -16,7 +16,7 @@ El contenido editorial diferenciado por mercado se mantendrá en Payload, **no**
 
 ## Requisitos
 
-- Node.js 24.22.3 o superior de la línea 24 (según compatibilidad de Payload).
+- Node.js 24.22.1 o superior de la línea 24 (según compatibilidad de Payload).
 - pnpm 11.28.11 a través de Corepack.
 - Docker con PostgreSQL para ejecutar Payload localmente.
 
