@@ -1,0 +1,12 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm 11: explicit supply-chain build approvals, not global script execution.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+
+engineStrict: true
+autoInstallPeers: true
