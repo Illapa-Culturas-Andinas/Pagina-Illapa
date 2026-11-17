@@ -7,15 +7,17 @@ import test from 'node:test'
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const file = (path) => join(root, path)
 
-test('each Illapa market has its own configuration', () => {
+test('each Illapa market has a distinct site ID and locale', () => {
   for (const locale of ['en', 'es', 'pt']) {
     const path = file('src/sites/' + locale + '/site.ts')
     assert.ok(existsSync(path), 'missing market config: ' + locale)
-    assert.match(readFileSync(path, 'utf8'), new RegExp("id: ['\"]" + locale + "['\"]"))
+    const source = readFileSync(path, 'utf8')
+    assert.ok(source.includes("id: 'illapa-" + locale + "'"))
+    assert.ok(source.includes("locale: '" + locale + "'"))
   }
 })
 
-test('shared templates exist for all main content types', () => {
+test('shared templates cover repeated business page types', () => {
   for (const kind of ['home', 'article', 'tour', 'destination', 'category']) {
     assert.ok(existsSync(file('src/templates/' + kind)), 'missing template: ' + kind)
   }
