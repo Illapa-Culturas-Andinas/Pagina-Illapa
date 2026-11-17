@@ -1,7 +1,7 @@
 import type { Locale } from '../i18n'
-import { englishSite } from './en/site'
-import { spanishSite } from './es/site'
-import { portugueseSite } from './pt/site'
+import { englishSite } from './english/site'
+import { spanishSite } from './spanish/site'
+import { portugueseSite } from './portuguese/site'
 import type { MarketSite, SiteId } from './types'
 
 export const sitesById: Readonly<Record<SiteId, MarketSite>> = {
