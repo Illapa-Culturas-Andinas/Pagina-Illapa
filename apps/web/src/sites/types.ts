@@ -1,14 +1,18 @@
 import type { Locale } from '../i18n'
 
+/**
+ * A site is an independently published property. Its ID is distinct from
+ * locale: future English-speaking markets may need different sites.
+ */
+export type SiteId = 'illapa-en' | 'illapa-es' | 'illapa-pt'
 export type HomeVariant = 'editorial' | 'standard'
 export type MarketStage = 'pilot' | 'planned'
 
-/** Technical site configuration only. Payload will own editorial content and SEO. */
 export interface MarketSite {
-  readonly id: Locale
+  readonly id: SiteId
+  readonly locale: Locale
   readonly name: string
   readonly stage: MarketStage
   readonly legacyPrefix: string
-  readonly deploymentKey: string
   readonly homeVariant: HomeVariant
 }
