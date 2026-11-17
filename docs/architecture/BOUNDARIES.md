@@ -1,7 +1,7 @@
 # Límites arquitectónicos Illapa
 
 1. `apps/web` no importa archivos internos del CMS ni realiza escrituras directas a PostgreSQL.
-2. `apps/cms` será dueño de sus datos y migraciones. Publicación y permisos por sitio **aún pendientes**.
+2. `apps/cms` es dueño de sus datos y migraciones. Sites tiene acceso administrativo estricto; publicación y permisos editoriales por sitio siguen pendientes.
 3. `apps/api` es dueño de integraciones y lógica comercial cuando se necesiten; no modifica tablas Payload.
 4. `src/sites` define variantes técnicas; el contenido real y SEO pertenecen al CMS.
 5. `src/templates` define estructuras reutilizables. No duplicar tours/blogs/destinos/categorías por idioma.
