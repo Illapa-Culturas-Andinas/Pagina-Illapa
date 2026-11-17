@@ -1,51 +1,36 @@
-import type { CollectionConfig } from 'payload'
-
-const administrator = ({ req }: { req: { user?: { role?: string } | null } }) =>
-  req.user?.role === 'administrator'
+import { APIError, type CollectionConfig } from 'payload'
+import { trustedProvisioning } from '../access/provisioning.ts'
+import { isAdministrator } from '../access/administrator.ts'
 
 export const Users: CollectionConfig = {
   slug: 'users',
-  auth: true,
+  auth: { useSessions: true },
   admin: { useAsTitle: 'email' },
   access: {
-    read: administrator,
-    create: async ({ req, data }) => {
-      if (administrator({ req })) return true
-      const email = process.env.PAYLOAD_BOOTSTRAP_ADMIN_EMAIL
-      if (!email || data?.email !== email) return false
-      const users = await req.payload.count({ collection: 'users', overrideAccess: true, req })
-      return users.totalDocs === 0
-    },
-    update: ({ req, id }) => administrator({ req }) || req.user?.id === id,
-    delete: administrator,
+    admin: isAdministrator,
+    read: async ({ req }) => await isAdministrator({ req }) || (req.user ? { id: { equals: req.user.id } } : false),
+    create: isAdministrator,
+    update: async ({ req }) => await isAdministrator({ req }) || (req.user ? { id: { equals: req.user.id } } : false),
+    delete: isAdministrator,
   },
   hooks: {
     beforeChange: [async ({ data, operation, originalDoc, req }) => {
-      if (operation === 'create' && !administrator({ req })) {
-        const users = await req.payload.count({ collection: 'users', overrideAccess: true, req })
-        if (users.totalDocs !== 0 || !process.env.PAYLOAD_BOOTSTRAP_ADMIN_EMAIL || data.email !== process.env.PAYLOAD_BOOTSTRAP_ADMIN_EMAIL) {
-          throw new Error('User bootstrap unavailable')
-        }
-        data.role = 'administrator'
+      // Payload's first-register operation can bypass collection access.
+      // Guard the write itself, including that path, with the CLI capability.
+      if (operation === 'create' && !Reflect.get(req.context, trustedProvisioning) && !await isAdministrator({ req })) {
+        throw new APIError('Administrative provisioning required', 403)
       }
-      if (operation === 'update' && data.role !== undefined && data.role !== originalDoc?.role) {
-        if (!administrator({ req })) throw new Error('Role change denied')
-        if (originalDoc?.role === 'administrator' && data.role !== 'administrator') {
-          throw new Error('Administrator role cannot be removed through the API')
-        }
+      // The adapter also rewrites nested sessions after updating the users row.
+      // Clear them in the write data so that it cannot reinsert revoked sessions.
+      if (operation === 'update' && originalDoc?.role === 'administrator' && data.role === 'member') {
+        data.sessions = []
       }
       return data
-    }],
-    beforeDelete: [async ({ req, id }) => {
-      const user = await req.payload.findByID({ collection: 'users', id, overrideAccess: true, req })
-      if (user.role === 'administrator') {
-        throw new Error('Administrator accounts cannot be deleted through the API')
-      }
     }],
   },
   fields: [
     { name: 'role', type: 'select', required: true, defaultValue: 'member', options: ['member', 'administrator'],
-      access: { create: administrator, update: administrator },
+      access: { create: isAdministrator, update: isAdministrator },
     },
   ],
 }

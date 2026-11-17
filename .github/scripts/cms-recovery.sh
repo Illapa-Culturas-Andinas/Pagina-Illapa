@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Only the ephemeral CI service is accepted. Never point this at external data.
+: "${POSTGRES_SERVICE_ID:?CI postgres service container required}"
+test "${CI:-}" = true
+test "${DATABASE_URL##*/}" = illapa_cms
+pg() { docker exec "$POSTGRES_SERVICE_ID" "$@"; }
+base_url="${DATABASE_URL%/*}"
+snapshot() {
+  # Ignore pg_dump's random restriction key; do not print credential hashes.
+  pg pg_dump -U illapa -d "$1" --data-only --inserts --no-owner --no-privileges |
+    sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d' ' -f1
+}
+
+pg pg_dump -U illapa -d illapa_cms -Fc -f /tmp/ter8-before.dump
+before="$(snapshot illapa_cms)"
+pg createdb -U illapa illapa_down_clone
+pg pg_restore -U illapa -d illapa_down_clone --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
+test "$(snapshot illapa_down_clone)" = "$before"
+export DATABASE_URL="$base_url/illapa_down_clone"
+pnpm --filter @illapa/cms db:preflight
+if pnpm --filter @illapa/cms exec payload migrate:down; then
+  echo 'ERROR: down was allowed without disposable opt-in'; exit 1
+fi
+test "$(snapshot illapa_down_clone)" = "$before"
+ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down
+ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down
+test "$(pg psql -U illapa -d illapa_down_clone -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='users'")" = 0
+pnpm --filter @illapa/cms migrate
+test "$(pg psql -U illapa -d illapa_down_clone -Atc 'SELECT count(*) FROM users')" = 0
+
+# Recovery uses a new empty database; the source and down/up clone are retained.
+pg createdb -U illapa illapa_recovered
+pg pg_restore -U illapa -d illapa_recovered --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
+test "$(snapshot illapa_recovered)" = "$before"
+DATABASE_URL="$base_url/illapa_recovered" pnpm --filter @illapa/cms db:preflight
+test "$(pg psql -U illapa -d illapa_recovered -Atc "SELECT count(*) FROM users WHERE role='administrator'")" = 1
+test "$(pg psql -U illapa -d illapa_recovered -Atc "SELECT market FROM sites WHERE site_id='illapa-en'")" = global
+
+# An untracked pre-existing schema must survive both checks untouched.
+pg createdb -U illapa illapa_untracked
+pg psql -U illapa -d illapa_untracked -v ON_ERROR_STOP=1 -c "CREATE TABLE legacy_keep (id integer PRIMARY KEY, value text); INSERT INTO legacy_keep VALUES (1, 'preserve-me');"
+export DATABASE_URL="$base_url/illapa_untracked"
+if pnpm --filter @illapa/cms db:preflight; then
+  echo 'ERROR: preflight accepted an untracked schema'; exit 1
+fi
+if pnpm --filter @illapa/cms migrate; then
+  echo 'ERROR: migration accepted an untracked schema'; exit 1
+fi
+test "$(pg psql -U illapa -d illapa_untracked -Atc 'SELECT value FROM legacy_keep WHERE id=1')" = preserve-me
+test "$(snapshot illapa_cms)" = "$before"
+echo 'TER-8: non-destructive preflight, down guard, disposable down/up and full backup recovery passed'
