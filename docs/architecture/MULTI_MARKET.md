@@ -1,0 +1,39 @@
+# Arquitectura multisitio de Illapa
+
+## Propiedad de carpetas
+
+| Responsabilidad | Propietario |
+|---|---|
+| Rutas Next.js | `apps/web/src/app` |
+| Identidad técnica de mercado y variantes | `apps/web/src/sites` |
+| Componentes compartidos | `apps/web/src/components` |
+| Plantillas comunes (blog, tour, destino, categoría y home) | `apps/web/src/templates` |
+| Composición por caso de uso | `apps/web/src/features` |
+| Textos de interfaz | `apps/web/src/i18n` |
+| Contenido editorial y SEO | `apps/cms` (por implementar) |
+| APIs comerciales | `apps/api` cuando exista caso de uso |
+| Despliegues separados por mercado | `infrastructure/deployment/markets` (por implementar) |
+
+## Regla principal
+**Compartir diseño base no implica compartir contenido editorial ni despliegue.**
+Un mismo TourPage se compone con contenido aprobado para un `siteId` específico; no se replica automáticamente el mismo texto en todos los dominios.
+
+## Variaciones
+Blogs, tours, destinos y categorías: plantillas comunes. Home: variantes prediseñadas. Excepciones visuales solo mediante composición y casos justificados.
+Evitar `if (locale === ...)` dispersos por los componentes. Centralizar la configuración de sitio y usar variantes tipadas.
+
+## Arquitectura de releases
+Se prevé un artefacto o build Next.js por mercado desde el mismo código, configurado y verificado por una identidad de sitio segura.
+La configuración futura de Host debe rechazar orígenes no permitidos y los endpoints de contenido deben filtrar por sitio y estado publicado.
+Cada release mantiene su versión, pruebas y rollback. El contenido compartido del CMS sigue siendo un punto de fallo y requiere estrategia de caché.
+
+## Estado real
+Las rutas actuales `/`, `/es/` y `/pt/` siguen disponibles en un solo proceso local, con `robots.txt` bloqueando indexación.
+Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado, autenticación multisitio ni CMS con Sites.
+
+## Orden de trabajo
+1. Aprobar ADR y nombre comercial inglés.
+2. Implementar en CMS Sites + contenido y revisión asociados a siteId.
+3. Exponer contratos de contenido publicado y validado.
+4. Implementar despliegues reales por sitio y aislamiento por host.
+5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cambiar DNS.
