@@ -2,7 +2,7 @@
 
 `../Sites.ts` registra la colección administrativa Sites. `siteId` es único, minúsculo e inmutable. Identifica un sitio independientemente del idioma principal (`en`, `es`, `pt`). `market` usa un código de mercado en mayúsculas. `status` es administrativo: no activa publicación ni enrutamiento. El primer sitio inglés se crea por un administrador, sin contenido inventado ni dominio candidato precargado.
 
-Toda operación Sites requiere un usuario autenticado con `role: administrator`. Un usuario `member` no obtiene acceso. La primera cuenta solo puede crearse cuando no hay usuarios y su correo coincide exactamente con `PAYLOAD_BOOTSTRAP_ADMIN_EMAIL`; recibe el rol administrador. Retirar esta variable inmediatamente después. La API impide eliminar o degradar al último administrador. Esto no constituye RBAC editorial.
+Toda operación Sites requiere un usuario autenticado con `role: administrator`. Un usuario `member` no obtiene acceso. La primera cuenta solo puede crearse cuando no hay usuarios y su correo coincide exactamente con `PAYLOAD_BOOTSTRAP_ADMIN_EMAIL`; recibe el rol administrador. Retirar esta variable inmediatamente después. La API impide eliminar o degradar cualquier administrador, evitando carreras que dejarían al CMS sin autoridad; la baja requiere un procedimiento operativo posterior y respaldo. Esto no constituye RBAC editorial.
 
 Los dominios solo pueden guardarse con `verificationStatus: pending`. La colección no permite marcarlos verificados. Ningún hostname guardado se usa para canonical, redirecciones o enrutamiento confiable. La verificación de titularidad queda pendiente.
 

@@ -59,3 +59,9 @@ test('existing Media access still requires authentication', () => {
     assert.equal(Media.access[operation]({ req: { user: member } }), true)
   }
 })
+
+test('administrator authority cannot be removed through the API', async () => {
+  const req = { user: admin, payload: { findByID: async () => admin } }
+  await assert.rejects(() => userChange({ operation: 'update', data: { role: 'member' }, originalDoc: { role: 'administrator' }, req }), /cannot be removed/)
+  await assert.rejects(() => Users.hooks.beforeDelete[0]({ id: admin.id, req }), /cannot be deleted/)
+})

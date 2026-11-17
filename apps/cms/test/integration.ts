@@ -19,7 +19,7 @@ try {
   assert.equal(member.role, 'member')
   const selfUpdate = await payload.update({ collection: 'users', id: member.id, data: { role: 'administrator' }, overrideAccess: false, user: member })
   assert.equal(selfUpdate.role, 'member', 'field access must strip self-promotion')
-  await assert.rejects(() => payload.delete({ collection: 'users', id: administrator.id, overrideAccess: false, user: administrator }), /last administrator/)
+  await assert.rejects(() => payload.delete({ collection: 'users', id: administrator.id, overrideAccess: false, user: administrator }), /cannot be deleted/)
 
   const site = await payload.create({ collection: 'sites', data: { siteId: 'illapa-en-us', name: 'English pilot', market: 'US', primaryLocale: 'en', status: 'draft', domains: [{ hostname: 'example.test', verificationStatus: 'pending' }] }, overrideAccess: false, user: administrator })
   assert.equal(site.siteId, 'illapa-en-us')
