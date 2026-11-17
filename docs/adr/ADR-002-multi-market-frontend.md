@@ -26,7 +26,7 @@ Illapa empezará por inglés. `andeancultures.com` e `illapaandeancultures.com` 
 - Un mercado no debe leer borradores ni documentos privados de otro.
 
 ## Alcance actual
-Actualmente la plataforma incluye la estructura de carpetas, el registro de mercados y una portada con variante compartida, integrados mediante el PR #2. TER-8 desarrolla Sites y autorizaci?n en el PR #4 independiente, todav?a en revisi?n t?cnica y sin despliegue a producci?n.
+Actualmente la plataforma incluye la estructura de carpetas, el registro de mercados y una portada con variante compartida, integrados mediante el PR #2. TER-8 desarrolla Sites y autorización en el PR #4 independiente, todavía en revisión técnica y sin despliegue a producción.
 No activa multi-tenancy real, producción, permisos, contratos HTTP, ni rutas por host.
 
 ## Criterios para implementación posterior
