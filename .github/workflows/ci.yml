@@ -44,7 +44,7 @@ jobs:
           version: 11.28.11
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "24.22.1"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - name: Install locked dependencies
@@ -57,3 +57,14 @@ jobs:
         run: pnpm build
       - name: Unit tests
         run: pnpm test
+      - name: CMS migration and integration tests
+        run: |
+          pnpm --filter @illapa/cms migrate
+          pnpm --filter @illapa/cms start > /tmp/illapa-cms.log 2>&1 &
+          CMS_PID=$!
+          trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-cms.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -s -o /dev/null http://127.0.0.1:3001/api/sites; then break; fi
+            sleep 2
+          done
+          NODE_ENV=production CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms test:integration

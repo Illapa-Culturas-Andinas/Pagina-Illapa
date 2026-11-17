@@ -1,6 +1,13 @@
-# Colección Sites (futura)
+# Sites (TER-8)
 
-Representará cada sitio de Illapa con ID estable, dominio verificado, mercado, idioma principal, estado y configuración editorial.
+`../Sites.ts` registra la colección administrativa Sites. `siteId` es único, minúsculo e inmutable. Identifica un sitio independientemente del idioma principal (`en`, `es`, `pt`). `market` usa un código de mercado en mayúsculas. `status` es administrativo: no activa publicación ni enrutamiento. El primer sitio inglés se crea por un administrador, sin contenido inventado ni dominio candidato precargado.
 
-El aislamiento por roles y documento debe ser deny-by-default y probarse en REST y Local API.
-**No existe todavía una colección Sites funcional ni permisos por sitio.**
+Toda operación Sites requiere un usuario autenticado con `role: administrator`. Un usuario `member` no obtiene acceso. La primera cuenta solo puede crearse cuando no hay usuarios y su correo coincide exactamente con `PAYLOAD_BOOTSTRAP_ADMIN_EMAIL`; recibe el rol administrador. Retirar esta variable inmediatamente después. La API impide eliminar o degradar al último administrador. Esto no constituye RBAC editorial.
+
+Los dominios solo pueden guardarse con `verificationStatus: pending`. La colección no permite marcarlos verificados. Ningún hostname guardado se usa para canonical, redirecciones o enrutamiento confiable. La verificación de titularidad queda pendiente.
+
+Las llamadas Local API que deban respetar permisos requieren `overrideAccess: false` y el `user` o `req` autenticado. El valor por defecto de Local API omite controles de acceso. REST aplica las reglas de colección. Las futuras colecciones de contenido necesitan filtros propios por sitio; Sites por sí sola no aísla contenido, Media, jobs ni respuestas API. TER-9 cubre permisos editoriales, TER-10 modelos y TER-13 contratos de publicación.
+
+Inicio local: `pnpm install --frozen-lockfile`, configurar PostgreSQL desechable y un `PAYLOAD_SECRET` aleatorio en `apps/cms/.env`, aplicar `pnpm --filter @illapa/cms migrate`, definir temporalmente el correo bootstrap y ejecutar `pnpm --filter @illapa/cms dev`. `push: false` en el adaptador impide cambios automáticos del esquema. Regenerar tipos/import map con `generate:types` y `generate:importmap` al cambiar colecciones. La migración versionada inicial crea `sites_site_id_idx` único y tiene reversión `migrate:down`; esta elimina el esquema y solo se debe probar en base desechable con respaldo previo. Probar restauración de backups antes de producción.
+
+Verificación local TER-8: `pnpm install --frozen-lockfile`, lint, typecheck, build y test pasaron con Node 24.22.1. La migración se aplicó sobre PostgreSQL 17 limpio, se revirtió y se reaplicó. `test:integration` pasó en Local API y REST contra bases desechables; incluye bootstrap, duplicado, entradas inválidas, identificador inmutable, autoelevación, denegaciones de lectura/escritura y lectura administrativa. El workflow de CI repite migración e integración. No existen aún permisos por documento o sitio para futuras colecciones editoriales.
