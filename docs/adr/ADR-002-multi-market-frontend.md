@@ -9,7 +9,7 @@ Illapa empezará por inglés; `andeancultures.com` es la opción comercial prefe
 ## Decisión candidata
 - Un repositorio Illapa y una única base Next.js (`apps/web`).
 - Plantillas y componentes comunes en `src/templates` y `src/components`.
-- Configuración técnica por mercado en `src/sites/en`, `es`, `pt`.
+- Configuración técnica por mercado en `src/sites/englishglish`, `es`, `pt`.
 - Un Payload central exclusivo de Illapa; contenido, medios, permisos y aprobación separados por sitio.
 - Despliegues y rollback independientes de cada mercado cuando exista infraestructura operativa.
 - La elección de dominio, canonicals y redirecciones corresponde a decisiones SEO independientes.

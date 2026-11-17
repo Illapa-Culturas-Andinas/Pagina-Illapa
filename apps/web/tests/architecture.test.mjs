@@ -8,8 +8,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const file = (path) => join(root, path)
 
 test('each Illapa market has a distinct site ID and locale', () => {
-  for (const locale of ['en', 'es', 'pt']) {
-    const path = file('src/sites/' + locale + '/site.ts')
+  for (const [locale, language] of Object.entries({ en: 'english', es: 'spanish', pt: 'portuguese' })) {
+    const path = file('src/sites/' + language + '/site.ts')
     assert.ok(existsSync(path), 'missing market config: ' + locale)
     const source = readFileSync(path, 'utf8')
     assert.ok(source.includes("id: 'illapa-" + locale + "'"))
