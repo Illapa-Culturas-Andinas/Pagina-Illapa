@@ -31,8 +31,7 @@ export const Users: CollectionConfig = {
       if (operation === 'update' && data.role !== undefined && data.role !== originalDoc?.role) {
         if (!administrator({ req })) throw new Error('Role change denied')
         if (originalDoc?.role === 'administrator' && data.role !== 'administrator') {
-          const admins = await req.payload.count({ collection: 'users', where: { role: { equals: 'administrator' } }, overrideAccess: true, req })
-          if (admins.totalDocs <= 1) throw new Error('Cannot remove the last administrator')
+          throw new Error('Administrator role cannot be removed through the API')
         }
       }
       return data
@@ -40,8 +39,7 @@ export const Users: CollectionConfig = {
     beforeDelete: [async ({ req, id }) => {
       const user = await req.payload.findByID({ collection: 'users', id, overrideAccess: true, req })
       if (user.role === 'administrator') {
-        const admins = await req.payload.count({ collection: 'users', where: { role: { equals: 'administrator' } }, overrideAccess: true, req })
-        if (admins.totalDocs <= 1) throw new Error('Cannot delete the last administrator')
+        throw new Error('Administrator accounts cannot be deleted through the API')
       }
     }],
   },
