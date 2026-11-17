@@ -6,4 +6,4 @@ Las decisiones vigentes están en [ADR-002](../adr/ADR-002-multi-market-frontend
 
 Evidencia histórica del bootstrap: [PR #1](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/1). Evidencia histórica de carpetas y plantillas: [PR #2](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/2). Consultar GitHub y Linear para su estado actual.
 
-El [backlog original de Jira IP](../archive/JIRA-IP-BACKLOG.md) se conserva ?ntegro desde el commit `9cd4d14` como evidencia hist?rica. Sus estados, propuestas SEO y referencias a migraciones no representan decisiones vigentes; Linear y la documentaci?n actual gobiernan el trabajo greenfield.
+El [backlog original de Jira IP](../archive/JIRA-IP-BACKLOG.md) se conserva íntegro desde el commit `9cd4d14` como evidencia histórica. Sus estados, propuestas SEO y referencias a migraciones no representan decisiones vigentes; Linear y la documentación actual gobiernan el trabajo greenfield.
