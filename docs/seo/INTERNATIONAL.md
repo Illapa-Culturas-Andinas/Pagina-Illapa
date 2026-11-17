@@ -1,12 +1,9 @@
-# Illapa — SEO internacional y cambio de dominio
+﻿# Illapa — SEO internacional greenfield
 
-**No utilizar dominios candidatos en canonical, hreflang, sitemaps ni redirecciones.**
+El primer sitio nuevo será inglés. `andeancultures.com` e `illapaandeancultures.com` son candidatos, no dominios aprobados ni verificados. No deben utilizarse en canonical, hreflang, sitemaps, redirecciones o enrutamiento de confianza.
 
-Estado actual de WordPress: inglés en `illapa.com/`, español en `illapa.com/es/`, portugués en `illapa.com/pt/`.
-El dominio `andeancultures.com` se evalúa para inglés. Cambiar esa raíz inglesa de dominio y convertir `illapa.com/` a español son dos cambios diferentes.
+`illapa.com` sigue operando por separado y sirve como referencia comercial, UX y SEO. No se importarán páginas o artículos, no se replicarán URLs antiguas ni se cambiará DNS o la raíz del sitio actual por efecto de este proyecto.
 
-Antes de migrar: inventario URL a URL, Search Console por propiedad, tráfico, metadatos, contenido equivalente, enlaces, status, códigos de respuesta y mapa de redirecciones.
-Las páginas de mercados que no sean equivalentes no se relacionarán automáticamente mediante hreflang.
-Evitar combinar cambio tecnológico, cambio de slugs y cambio de dominio en una única publicación sin controles de migración.
+El modelo editorial futuro deberá permitir jerarquía de destinos y subdestinos, categorías, páginas pilar, hubs, clústeres temáticos y enlaces internos. Su definición de colecciones corresponde a TER-10. Los blogs antiguos podrán enlazar editorialmente a páginas nuevas relacionadas cuando sea pertinente. Una redirección 301 se evaluará solo si se retira una URL antigua, existe una sucesora equivalente y se obtiene autorización específica; no hay redirecciones aprobadas aquí.
 
-La estructura nueva únicamente reserva espacios. Ninguna regla SEO productiva queda aprobada por esta documentación.
+Los códigos de idioma son `en`, `es` y `pt`. Hreflang solo debe relacionar páginas equivalentes, tras validar dominios y contenido. La estructura nueva aún no publica reglas SEO productivas.

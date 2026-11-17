@@ -8,7 +8,7 @@
 - `src/i18n`: mensajes de UI, no contenido editorial.
 - `src/adapters`: integraciones futuras por contrato.
 
-Estado real: preview de staging en `/`, `/es/` y `/pt/`, con `robots.ts` bloqueando indexación. En este PR se extrae la portada a una plantilla común y se añade un registro de mercados.
+Estado real: rutas locales de demostración en `/`, `/es/` y `/pt/`, con `robots.ts` bloqueando indexación. Hay una portada con plantilla compartida y un registro de mercados.
 
 Objetivo posterior: desplegar el mismo código de `apps/web` por mercado con releases/rollback independientes; cada sitio consumirá solamente contenido aprobado para su identidad `siteId` desde Payload.
 
