@@ -1,45 +1,44 @@
-# Illapa Culturas Andinas — Nueva plataforma digital
+# Illapa Culturas Andinas — plataforma digital
 
-> **Estado:** inicialización técnica en rama de trabajo. No está conectada a producción ni preparada para servir contenido comercial.
+> Estado: estructura multisitio en rama de desarrollo; no hay despliegue a producción.
 
-Monorepositorio independiente de Illapa. No tiene dependencias del repositorio de TERANDES.
+Este repositorio es **solo de Illapa**, independiente de TERANDES.
 
-## Arquitectura
+## Organización
 
-- `apps/web`: frontend público Next.js, localizado en inglés (raíz), español (`/es/`) y portugués (`/pt/`).
-- `apps/cms`: Payload CMS sobre Next.js y PostgreSQL, desplegado de forma independiente.
-- `apps/api`: NestJS + Fastify, preparado para futuras integraciones con Google y Tripadvisor; **sin credenciales ni integraciones activadas**.
-- `packages/`: contratos, UI y configuración de Illapa, incorporados cuando sean necesarios.
-- `infrastructure/`, `tools/`, `docs/`: operación, herramientas, ADR y runbooks.
+- `apps/web`: Next.js, una base de código, sitios por mercado en `src/sites`, plantillas compartidas en `src/templates`, componentes en `src/components`.
+- `apps/cms`: Payload sobre PostgreSQL. Será la fuente central de contenidos y gobierno editorial para todos los mercados de Illapa.
+- `apps/api`: NestJS + Fastify, inicializado sin proveedores externos activos.
+- `packages`: contratos y librerías cuando haya necesidad real; `packages/templates` reservado para un segundo consumidor.
+- `infrastructure/deployment/markets`: espacios para despliegues independientes de inglés, español y portugués.
+- `docs`: ADR, límites, SEO internacional y runbooks.
 
-El contenido editorial diferenciado por mercado se mantendrá en Payload, **no** en archivos de frontend. Las carpetas `i18n/locales` solo contienen textos propios de interfaz.
+## Acuerdo de negocio
 
-## Requisitos
+Christian indicó que blogs, tours, destinos y categorías deben compartir estructura; las portadas y excepciones pueden tener variaciones sutiles.
+El piloto inicial será **inglés**. `andeancultures.com` es un dominio candidato que requiere aprobación formal.
 
-- Node.js 24.22.1 o superior de la línea 24 (según compatibilidad de Payload).
-- pnpm 11.28.11 a través de Corepack.
-- Docker con PostgreSQL para ejecutar Payload localmente.
+## Requisitos locales
 
-## Desarrollo (una vez descargadas las dependencias)
+- Node.js 24.22.1 o superior en la línea 24; pnpm 11.28.11; Docker y PostgreSQL local.
 
 ```sh
 corepack enable
 corepack prepare pnpm@11.28.11 --activate
-pnpm install
+pnpm install --frozen-lockfile
 cp apps/cms/.env.example apps/cms/.env
 docker compose -f infrastructure/docker/compose.dev.yaml up -d
 pnpm dev:web
-# En terminales separadas:
-pnpm dev:cms
-pnpm dev:api
+# En terminales adicionales: pnpm dev:cms y pnpm dev:api
 ```
 
-Puertos iniciales: web `3000`, CMS `3001`, API `3002`. Secrets reales nunca se suben a Git.
+Puertos locales iniciales: web 3000, CMS 3001, API 3002.
 
-**Instalación reproducible:** `pnpm-lock.yaml` fue generado en GitHub Actions y está versionado. CI ejecuta `pnpm install --frozen-lockfile`. No se ha desplegado en producción.
+## Estado y restricciones
 
-## Seguridad y flujo
+El PR de bootstrap instala la base técnica; este PR añade carpetas por mercados y plantillas.
+Por ahora el frontend aún sirve rutas locales `/`, `/es/`, `/pt/`. No existe despliegue de varios dominios, ni publicación multisitio en Payload, ni migración SEO.
+El frontend está intencionalmente **noindex** y no tiene contenido turístico real.
 
-El portal CMS actualmente es una instalación base. Los roles, aprobación de una versión exacta y medios públicos aprobados son hitos bloqueantes antes de abrir la web a editores. No hay publicación automática al dominio `illapa.com`.
-
-Ver `docs/adr/ADR-001-monorepo.md` y `docs/architecture/BOUNDARIES.md`.
+No mezclar en `main` hasta revisar la secuencia de PRs y tener CI verde.
+Leer `docs/adr/ADR-002-multi-market-frontend.md`, `docs/architecture/MULTI_MARKET.md` y `docs/seo/INTERNATIONAL.md`.

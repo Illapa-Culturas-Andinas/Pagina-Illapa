@@ -1,10 +1,13 @@
-# Límites arquitectónicos
+# Límites arquitectónicos Illapa
 
-1. `web` no importa archivos desde `cms/src`, no accede directamente a PostgreSQL y no guarda credenciales de proveedores.
-2. `cms` es dueño de sus colecciones, autenticación editorial y migraciones. Nunca se publica contenido no aprobado.
-3. `api` contiene integraciones y lógica comercial futura; no modifica tablas de Payload.
-4. `contracts` contendrá contratos versionados de transporte, no clases ORM ni código de framework.
-5. Google/Tripadvisor se usarán únicamente mediante sus APIs autorizadas con límites, atribución y almacenamiento según contrato.
-6. El contenido por país/idioma es editorial y reside en el CMS; la traducción de interfaz puede vivir en `web/src/i18n/locales`.
-7. Toda modificación de código pasa por PR + CI; publicación editorial requiere un flujo de aprobación independiente.
-8. El CMS de este PR es solamente un bootstrap privado. No se invita a usuarios editores antes de implementar roles y aprobación.
+1. `apps/web` no importa archivos internos del CMS ni realiza escrituras directas a PostgreSQL.
+2. `apps/cms` será dueño de sus datos y migraciones. Publicación y permisos por sitio **aún pendientes**.
+3. `apps/api` es dueño de integraciones y lógica comercial cuando se necesiten; no modifica tablas Payload.
+4. `src/sites` define variantes técnicas; el contenido real y SEO pertenecen al CMS.
+5. `src/templates` define estructuras reutilizables. No duplicar tours/blogs/destinos/categorías por idioma.
+6. Las excepciones de UI se implementan por composición y variantes aprobadas, evitando condiciones de idioma dispersas.
+7. La base Next.js compartida admitirá despliegues separados en el futuro; hoy no existe ese pipeline.
+8. Un sitio no puede leer/publicar documentos de otro. Debe probarse en REST, Local API y jobs, no confiar solo en la UI.
+9. Integraciones Google/Tripadvisor solo con APIs autorizadas, cuotas, atribución, manejo de errores y consentimiento aplicable.
+10. Cambios tecnológicos por PR/CI. Cambios editoriales por aprobación vinculada a versión exacta.
+11. `illapa.com` permanece intacto hasta completar el plan SEO, el piloto de carga y el rollback.

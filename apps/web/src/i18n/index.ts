@@ -1,6 +1,6 @@
-import { messages as en } from './locales/en/messages'
-import { messages as es } from './locales/es/messages'
-import { messages as pt } from './locales/pt/messages'
+import { messages as en } from './locales/english/messages'
+import { messages as es } from './locales/spanish/messages'
+import { messages as pt } from './locales/portuguese/messages'
 
 export const locales = ['en', 'es', 'pt'] as const
 export type Locale = (typeof locales)[number]
