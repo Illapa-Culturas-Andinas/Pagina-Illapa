@@ -1,6 +1,6 @@
 # Illapa Culturas Andinas — plataforma digital
 
-> Estado: estructura multisitio en rama de desarrollo; no hay despliegue a producción.
+> Estado: bootstrap greenfield; no hay despliegue a producción.
 
 Este repositorio es **solo de Illapa**, independiente de TERANDES.
 
@@ -16,7 +16,7 @@ Este repositorio es **solo de Illapa**, independiente de TERANDES.
 ## Acuerdo de negocio
 
 Christian indicó que blogs, tours, destinos y categorías deben compartir estructura; las portadas y excepciones pueden tener variaciones sutiles.
-El piloto inicial será **inglés**. `andeancultures.com` es un dominio candidato que requiere aprobación formal.
+El primer sitio será **inglés**. `andeancultures.com` e `illapaandeancultures.com` son candidatos sin aprobación ni verificación. La web actual es referencia comercial, UX y SEO; no se migrará contenido de WordPress.
 
 ## Requisitos locales
 
@@ -36,9 +36,8 @@ Puertos locales iniciales: web 3000, CMS 3001, API 3002.
 
 ## Estado y restricciones
 
-El PR de bootstrap instala la base técnica; este PR añade carpetas por mercados y plantillas.
-Por ahora el frontend aún sirve rutas locales `/`, `/es/`, `/pt/`. No existe despliegue de varios dominios, ni publicación multisitio en Payload, ni migración SEO.
+El frontend sirve rutas locales `/`, `/es/`, `/pt/` como demostración. No existen despliegues independientes, dominios aprobados ni publicación multisitio en Payload. Los modelos comerciales y el aislamiento editorial están pendientes.
 El frontend está intencionalmente **noindex** y no tiene contenido turístico real.
 
-No mezclar en `main` hasta revisar la secuencia de PRs y tener CI verde.
+Linear es la fuente operativa de tareas. Leonardo es responsable de arquitectura, CMS, PostgreSQL, seguridad y contratos; Royer, de frontend público, componentes, SEO técnico y despliegues frontend.
 Leer `docs/adr/ADR-002-multi-market-frontend.md`, `docs/architecture/MULTI_MARKET.md` y `docs/seo/INTERNATIONAL.md`.

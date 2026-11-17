@@ -4,13 +4,13 @@
 
 ## Contexto
 Christian indicó que blogs, tours, destinos y categorías deben compartir estructura. Las portadas y ciertas páginas puntuales pueden variar, con cambios sutiles.
-Illapa empezará por inglés; `andeancultures.com` es la opción comercial preferida provisionalmente, no un dominio verificado.
+Illapa empezará por inglés. `andeancultures.com` e `illapaandeancultures.com` son candidatos sin aprobación ni verificación.
 
 ## Decisión candidata
 - Un repositorio Illapa y una única base Next.js (`apps/web`).
 - Plantillas y componentes comunes en `src/templates` y `src/components`.
-- Configuración técnica por mercado en `src/sites/englishglish`, `es`, `pt`.
-- Un Payload central exclusivo de Illapa; contenido, medios, permisos y aprobación separados por sitio.
+- Configuración técnica por mercado en `src/sites/english`, `spanish`, `portuguese`; los códigos de idioma siguen siendo `en`, `es`, `pt`.
+- Un Payload central exclusivo de Illapa; la separación de contenido y permisos por sitio requiere implementación y pruebas posteriores.
 - Despliegues y rollback independientes de cada mercado cuando exista infraestructura operativa.
 - La elección de dominio, canonicals y redirecciones corresponde a decisiones SEO independientes.
 
@@ -22,7 +22,7 @@ Illapa empezará por inglés; `andeancultures.com` es la opción comercial prefe
 ## Costos y riesgos
 - Pruebas y coordinación de versiones por cada despliegue.
 - Dependencia compartida de CMS/PostgreSQL, que requiere caché y pruebas de fallos.
-- La migración inglesa desde la raíz de `illapa.com` exige plan de URLs antes del corte.
+- El sitio nuevo se crea desde cero. La web actual es referencia de investigación; ninguna URL antigua se reemplaza automáticamente.
 - Un mercado no debe leer borradores ni documentos privados de otro.
 
 ## Alcance actual

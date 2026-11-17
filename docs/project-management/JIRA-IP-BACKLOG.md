@@ -1,4 +1,6 @@
-# Plan operativo para Jira IP — Illapa Culturas Andinas
+# Archivo histórico de planificación Jira IP — Illapa Culturas Andinas
+
+> Archivo histórico, no fuente operativa de estado. El seguimiento actual está en [Linear](https://linear.app/terandes/project/illapa-pagina-2c78b2371ac8). Consultar TER-35, TER-8, TER-9, TER-10 y TER-13 allí. Los estados y dependencias siguientes pueden estar desactualizados.
 
 **Origen:** decisiones de Christian sobre plantilla común para blogs, tours, destinos y categorías; portadas y excepciones configurables; despliegues independientes por mercado; CMS Payload central de Illapa. Proyecto GitHub: https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa
 
