@@ -1,11 +1,16 @@
-# @illapa/web
+# @illapa/web — una base de código para varios mercados
 
-Frontend público de Illapa con Next.js 16 y React 19. Puertos iniciales: 3000.
+- `src/app`: routing Next.js.
+- `src/sites`: identidad, estado y variantes técnicas por mercado.
+- `src/templates`: estructuras compartidas para blog, tour, destino, categoría y portada.
+- `src/components`: elementos reutilizables de interfaz.
+- `src/features`: composición de casos de uso.
+- `src/i18n`: mensajes de UI, no contenido editorial.
+- `src/adapters`: integraciones futuras por contrato.
 
-- Inglés: `/`
-- Español: `/es/`
-- Portugués: `/pt/`
+Estado real: preview de staging en `/`, `/es/` y `/pt/`, con `robots.ts` bloqueando indexación. En este PR se extrae la portada a una plantilla común y se añade un registro de mercados.
 
-Los contenidos de esta vista inicial son **mensajes técnicos de interfaz**, no los contenidos editoriales migrados. Cada mercado mantendrá contenido y SEO propios en Payload.
+Objetivo posterior: desplegar el mismo código de `apps/web` por mercado con releases/rollback independientes; cada sitio consumirá solamente contenido aprobado para su identidad `siteId` desde Payload.
 
-Sin integración directa a la base de datos del CMS. Se introducirá un contrato de lectura y adaptador HTTP versionado. `robots.ts` bloquea indexación durante el desarrollo.
+No está implementado aún el aislamiento por dominio ni la publicación de contenidos comerciales.
+Consultar `docs/architecture/MULTI_MARKET.md`.
