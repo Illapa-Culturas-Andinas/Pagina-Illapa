@@ -1,0 +1,22 @@
+import type { HomeVariant } from '../../sites/types'
+
+type Props = {
+  title: string
+  description: string
+  notice: string
+  variant: HomeVariant
+}
+
+/** Common template with approved layout variants, never one copy per market. */
+export function HomeTemplate({ title, description, notice, variant }: Props) {
+  const className = variant === 'editorial'
+    ? 'home-template home-template--editorial'
+    : 'home-template home-template--standard'
+  return (
+    <main className={className}>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <p className="notice" role="status">{notice}</p>
+    </main>
+  )
+}

@@ -1,23 +1,20 @@
-import Link from 'next/link'
-import { localePaths, translations, type Locale } from '../../i18n'
+import { MarketNavigation } from '../../components/navigation/market-navigation'
+import { translations, type Locale } from '../../i18n'
+import { getMarketSite } from '../../sites/registry'
+import { HomeTemplate } from '../../templates/home/home-template'
 
 export function HomePage({ locale }: { locale: Locale }) {
+  const site = getMarketSite(locale)
   const copy = translations[locale]
   return (
     <>
-      <header>
-        <nav aria-label="Languages">
-          <strong>{copy.brand}</strong>
-          <Link href={localePaths.en} aria-current={locale === 'en' ? 'page' : undefined} lang="en">{copy.navigation.english}</Link>
-          <Link href={localePaths.es} aria-current={locale === 'es' ? 'page' : undefined} lang="es">{copy.navigation.spanish}</Link>
-          <Link href={localePaths.pt} aria-current={locale === 'pt' ? 'page' : undefined} lang="pt">{copy.navigation.portuguese}</Link>
-        </nav>
-      </header>
-      <main>
-        <h1>{copy.heading}</h1>
-        <p>{copy.description}</p>
-        <p className="notice" role="status">{copy.notice}</p>
-      </main>
+      <MarketNavigation locale={locale} />
+      <HomeTemplate
+        title={copy.heading}
+        description={copy.description}
+        notice={copy.notice}
+        variant={site.homeVariant}
+      />
     </>
   )
 }
