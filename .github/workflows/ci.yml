@@ -59,6 +59,7 @@ jobs:
         run: pnpm test
       - name: CMS migration and integration tests
         run: |
+          pnpm --filter @illapa/cms db:preflight
           pnpm --filter @illapa/cms migrate
           pnpm --filter @illapa/cms start > /tmp/illapa-cms.log 2>&1 &
           CMS_PID=$!
@@ -68,3 +69,8 @@ jobs:
             sleep 2
           done
           NODE_ENV=production CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms test:integration
+
+      - name: Disposable rollback and backup recovery
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/cms-recovery.sh

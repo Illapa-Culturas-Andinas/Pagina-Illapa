@@ -1,6 +1,13 @@
 import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
 export async function up({ db }: MigrateUpArgs): Promise<void> {
+  // Fail before DDL on an untracked dev/bootstrap schema. Never erase or adopt it implicitly.
+  await db.execute(sql`DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public'
+      AND table_type = 'BASE TABLE' AND table_name <> 'payload_migrations') THEN
+      RAISE EXCEPTION 'Existing schema: stop and follow docs/runbooks/POSTGRESQL.md; no destructive reset';
+    END IF;
+  END $$;`)
   await db.execute(sql`
    CREATE TYPE "public"."_locales" AS ENUM('en', 'es', 'pt');
   CREATE TYPE "public"."enum_users_role" AS ENUM('member', 'administrator');
@@ -181,6 +188,9 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
+  if (process.env.ILLAPA_ALLOW_DESTRUCTIVE_DOWN !== 'disposable-only') {
+    throw new Error('DESTRUCTIVE: initial down deletes users, media and sites. Disposable databases only; see recovery runbook.')
+  }
   await db.execute(sql`
    DROP TABLE "users_sessions" CASCADE;
   DROP TABLE "users" CASCADE;
@@ -193,7 +203,7 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
   DROP TABLE "payload_locked_documents_rels" CASCADE;
   DROP TABLE "payload_preferences" CASCADE;
   DROP TABLE "payload_preferences_rels" CASCADE;
-  DROP TABLE "payload_migrations" CASCADE;
+  -- Keep Payload migration bookkeeping so the runner can record the down.
   DROP TYPE "public"."_locales";
   DROP TYPE "public"."enum_users_role";
   DROP TYPE "public"."enum_sites_domains_verification_status";

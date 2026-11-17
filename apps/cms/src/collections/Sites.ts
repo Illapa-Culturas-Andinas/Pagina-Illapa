@@ -1,7 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-const isAdministrator = ({ req }: { req: { user?: { role?: string } | null } }) =>
-  req.user?.role === 'administrator'
+import { isAdministrator } from '../access/administrator.ts'
 
 const siteIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
@@ -36,7 +35,8 @@ export const Sites: CollectionConfig = {
     },
     { name: 'name', type: 'text', required: true, maxLength: 120 },
     { name: 'market', type: 'text', required: true, maxLength: 80,
-      validate: (value: unknown) => typeof value === 'string' && /^[A-Z]{2}(?:-[A-Z0-9]{2,3})?$/.test(value) || 'Use an uppercase market code such as US or GB',
+      defaultValue: 'global',
+      validate: (value: unknown) => value === 'global' || typeof value === 'string' && /^[A-Z]{2}(?:-[A-Z0-9]{2,3})?$/.test(value) || 'Use global or an explicit geographic market code such as PE',
     },
     { name: 'primaryLocale', type: 'select', required: true, options: ['en', 'es', 'pt'] },
     { name: 'status', type: 'select', required: true, defaultValue: 'draft', options: ['draft', 'active', 'archived'] },

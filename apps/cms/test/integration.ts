@@ -1,62 +1,133 @@
 import assert from 'node:assert/strict'
 import { getPayload } from 'payload'
 import config from '../src/payload.config'
+import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 
-const email = 'ter8-bootstrap@example.test'
-const password = 'ter8-local-disposable-password'
-process.env.PAYLOAD_BOOTSTRAP_ADMIN_EMAIL = email
+const password = 'ter8-disposable-password-20-plus'
+const restBase = process.env.CMS_TEST_REST_URL
+assert.ok(restBase, 'REST integration is mandatory; start the built CMS and set CMS_TEST_REST_URL')
 const payload = await getPayload({ config })
+const request = (path: string, method = 'GET', token?: string, data?: unknown) => fetch(restBase + '/api/' + path, {
+  method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'JWT ' + token } : {}) },
+  ...(data === undefined ? {} : { body: JSON.stringify(data) }),
+})
+const login = async (email: string) => {
+  const response = await request('users/login', 'POST', undefined, { email, password })
+  assert.equal(response.status, 200)
+  return ((await response.json()) as { token: string }).token
+}
+const denied = async (response: Response) => assert.ok([401, 403, 404].includes(response.status), 'expected access denial, got ' + response.status)
 
 try {
-  const existing = await payload.count({ collection: 'users', overrideAccess: true })
-  assert.equal(existing.totalDocs, 0, 'integration requires a clean database')
-
-  const administrator = await payload.create({ collection: 'users', data: { email, password }, overrideAccess: false })
+  assert.equal((await payload.count({ collection: 'users' })).totalDocs, 0, 'requires disposable empty DB')
+  // Known email, attacker-selected password, explicit admin role and forged context.
+  for (const path of ['users', 'users/first-register']) {
+    const response = await request(path, 'POST', undefined, {
+      email: 'known-bootstrap@example.test', password, role: 'administrator',
+      context: { trustedProvisioning: true },
+    })
+    await denied(response)
+    assert.equal((await payload.count({ collection: 'users' })).totalDocs, 0)
+  }
+  await assert.rejects(() => payload.create({ collection: 'users', overrideAccess: false, data: { email: 'anonymous@example.test', password, role: 'administrator' } }))
+  // Two trusted CLI callers cannot both claim the initial account.
+  const provisions = await Promise.allSettled([
+    provisionAdministrator(payload, 'initial-a@example.test', password),
+    provisionAdministrator(payload, 'initial-b@example.test', password),
+  ])
+  assert.equal(provisions.filter(result => result.status === 'fulfilled').length, 1)
+  const initial = provisions.find(result => result.status === 'fulfilled')
+  assert.ok(initial?.status === 'fulfilled')
+  const administrator = initial.value
   assert.equal(administrator.role, 'administrator')
-  delete process.env.PAYLOAD_BOOTSTRAP_ADMIN_EMAIL
+  await assert.rejects(() => provisionAdministrator(payload, 'again@example.test', password), /empty/)
+  const adminUser = { ...administrator, collection: 'users' as const }
+  const adminToken = await login(administrator.email)
+  const member = await payload.create({ collection: 'users', user: adminUser, overrideAccess: false, data: { email: 'member@example.test', password, role: 'member' } })
+  const memberUser = { ...member, collection: 'users' as const }
+  const memberToken = await login(member.email)
+  const selfUpdate = await payload.update({ collection: 'users', id: member.id, user: memberUser, overrideAccess: false, data: { role: 'administrator' } })
+  assert.equal(selfUpdate.role, 'member')
+  assert.equal((await request('users/' + member.id, 'GET', memberToken)).status, 200)
+  await denied(await request('users/' + administrator.id, 'PATCH', memberToken, { email: 'stolen@example.test' }))
 
-  const member = await payload.create({ collection: 'users', data: { email: 'ter8-member@example.test', password }, overrideAccess: false, user: administrator })
-  assert.equal(member.role, 'member')
-  const selfUpdate = await payload.update({ collection: 'users', id: member.id, data: { role: 'administrator' }, overrideAccess: false, user: member })
-  assert.equal(selfUpdate.role, 'member', 'field access must strip self-promotion')
-  await assert.rejects(() => payload.delete({ collection: 'users', id: administrator.id, overrideAccess: false, user: administrator }), /cannot be deleted/)
-
-  const site = await payload.create({ collection: 'sites', data: { siteId: 'illapa-en-us', name: 'English pilot', market: 'US', primaryLocale: 'en', status: 'draft', domains: [{ hostname: 'example.test', verificationStatus: 'pending' }] }, overrideAccess: false, user: administrator })
-  assert.equal(site.siteId, 'illapa-en-us')
-  await assert.rejects(() => payload.create({ collection: 'sites', data: { siteId: site.siteId, name: 'Duplicate', market: 'GB', primaryLocale: 'en' }, overrideAccess: false, user: administrator }))
-  await assert.rejects(() => payload.create({ collection: 'sites', data: { siteId: 'INVALID', name: 'Bad ID', market: 'US', primaryLocale: 'en' }, overrideAccess: false, user: administrator }))
-  await assert.rejects(() => payload.update({ collection: 'sites', id: site.id, data: { siteId: 'changed' }, overrideAccess: false, user: administrator }), /immutable/)
-  await assert.rejects(() => payload.update({ collection: 'sites', id: site.id, data: { domains: [{ hostname: 'example.test', verificationStatus: 'verified' }] }, overrideAccess: false, user: administrator }))
-
-  for (const user of [undefined, member]) {
-    await assert.rejects(() => payload.find({ collection: 'sites', overrideAccess: false, user }))
-    await assert.rejects(() => payload.create({ collection: 'sites', data: { siteId: 'unauthorized', name: 'Denied', market: 'US', primaryLocale: 'en' }, overrideAccess: false, user }))
-    await assert.rejects(() => payload.update({ collection: 'sites', id: site.id, data: { name: 'Denied' }, overrideAccess: false, user }))
-    await assert.rejects(() => payload.delete({ collection: 'sites', id: site.id, overrideAccess: false, user }))
+  const siteData = { siteId: 'illapa-en', name: 'International English pilot', market: 'global', primaryLocale: 'en' as const, status: 'draft' as const, domains: [{ hostname: 'example.test', verificationStatus: 'pending' as const }] }
+  const site = await payload.create({ collection: 'sites', user: adminUser, overrideAccess: false, data: siteData })
+  assert.equal(site.siteId, 'illapa-en')
+  assert.equal(site.market, 'global')
+  await assert.rejects(() => payload.create({ collection: 'sites', user: adminUser, overrideAccess: false, data: siteData }))
+  await assert.rejects(() => payload.create({ collection: 'sites', user: adminUser, overrideAccess: false, data: { ...siteData, siteId: 'INVALID' } }))
+  await assert.rejects(() => payload.update({ collection: 'sites', id: site.id, user: adminUser, overrideAccess: false, data: { siteId: 'changed' } }), /immutable/)
+  await assert.rejects(() => payload.update({ collection: 'sites', id: site.id, user: adminUser, overrideAccess: false, data: { domains: [{ hostname: 'https://invalid.test', verificationStatus: 'pending' }] } }))
+  for (const user of [undefined, memberUser]) {
+    await assert.rejects(() => payload.find({ collection: 'sites', user, overrideAccess: false }))
+    await assert.rejects(() => payload.create({ collection: 'sites', user, overrideAccess: false, data: { ...siteData, siteId: 'denied' } }))
+    await assert.rejects(() => payload.update({ collection: 'sites', id: site.id, user, overrideAccess: false, data: { name: 'Denied' } }))
+    await assert.rejects(() => payload.delete({ collection: 'sites', id: site.id, user, overrideAccess: false }))
   }
-
-  const authorized = await payload.find({ collection: 'sites', overrideAccess: false, user: administrator })
-  assert.equal(authorized.totalDocs, 1)
-
-  const restBase = process.env.CMS_TEST_REST_URL
-  if (restBase) {
-    const login = async (loginEmail: string) => {
-      const response = await fetch(`${restBase}/api/users/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: loginEmail, password }) })
-      assert.equal(response.status, 200)
-      const body = await response.json() as { token: string }
-      return body.token
-    }
-    const memberToken = await login(member.email)
-    const adminToken = await login(administrator.email)
-    const request = (method: string, token?: string) => fetch(`${restBase}/api/sites${method === 'GET' ? '' : `/${site.id}`}`, { method, headers: token ? { authorization: `JWT ${token}`, 'content-type': 'application/json' } : { 'content-type': 'application/json' }, ...(method === 'PATCH' ? { body: JSON.stringify({ name: 'Denied' }) } : {}) })
-    for (const token of [undefined, memberToken]) {
-      for (const method of ['GET', 'PATCH', 'DELETE']) assert.equal((await request(method, token)).status, 403)
-      assert.equal((await fetch(`${restBase}/api/sites`, { method: 'POST', headers: token ? { authorization: `JWT ${token}`, 'content-type': 'application/json' } : { 'content-type': 'application/json' }, body: JSON.stringify({ siteId: 'rest-denied', name: 'Denied', market: 'US', primaryLocale: 'en' }) })).status, 403)
-    }
-    assert.equal((await request('GET', adminToken)).status, 200)
+  for (const token of [undefined, memberToken]) {
+    await denied(await request('sites', 'GET', token))
+    await denied(await request('sites', 'POST', token, { ...siteData, siteId: 'rest-denied' }))
+    await denied(await request('sites/' + site.id, 'PATCH', token, { name: 'Denied' }))
+    await denied(await request('sites/' + site.id, 'DELETE', token))
+    await denied(await request('users', 'POST', token, { email: 'denied@example.test', password, role: 'administrator' }))
+    await denied(await request('users/' + administrator.id, 'DELETE', token))
   }
-
-  console.log(`TER-8 integration: bootstrap, PostgreSQL uniqueness, validation, Local API access${restBase ? ' and REST access' : ''} passed`)
+  // Authorized REST CRUD and server validation.
+  const created = await request('sites', 'POST', adminToken, { ...siteData, siteId: 'rest-site' })
+  assert.equal(created.status, 201)
+  const createdId = ((await created.json()) as { doc: { id: number } }).doc.id
+  assert.equal((await request('sites/' + createdId, 'GET', adminToken)).status, 200)
+  assert.equal((await request('sites/' + createdId, 'PATCH', adminToken, { name: 'Updated' })).status, 200)
+  assert.ok((await request('sites/' + createdId, 'PATCH', adminToken, { siteId: 'changed' })).status >= 400)
+  assert.equal((await request('sites/' + createdId, 'DELETE', adminToken)).status, 200)
+  const secondResponse = await request('users', 'POST', adminToken, { email: 'second-admin@example.test', password, role: 'administrator' })
+  assert.equal(secondResponse.status, 201)
+  const second = ((await secondResponse.json()) as { doc: { id: number; email: string; role: 'administrator' } }).doc
+  const secondToken = await login(second.email)
+  assert.equal((await request('sites', 'GET', secondToken)).status, 200)
+  assert.equal((await request('users/' + second.id, 'PATCH', adminToken, { role: 'member' })).status, 200)
+  await denied(await request('sites', 'GET', secondToken))
+  await denied(await request('users', 'POST', secondToken, { email: 'revoked-create@example.test', password, role: 'administrator' }))
+  await denied(await request('users/refresh-token', 'POST', secondToken))
+  const sessions = await payload.db.pool.query('SELECT id FROM users_sessions WHERE _parent_id = $1', [second.id])
+  assert.equal(sessions.rowCount, 0, 'revocation must invalidate all pre-existing sessions')
+  const reloggedMember = await login(second.email)
+  await denied(await request('sites', 'GET', reloggedMember))
+  const escalation = await request('users/' + second.id, 'PATCH', reloggedMember, { role: 'administrator' })
+  assert.equal(escalation.status, 200)
+  assert.equal((await payload.findByID({ collection: 'users', id: second.id })).role, 'member')
+  await assert.rejects(() => payload.find({ collection: 'sites', overrideAccess: false, user: { ...second, collection: 'users' } }))
+  // Last administrator cannot be demoted or deleted, through REST or Local API.
+  assert.ok((await request('users/' + administrator.id, 'PATCH', adminToken, { role: 'member' })).status >= 400)
+  assert.ok((await request('users/' + administrator.id, 'DELETE', adminToken)).status >= 400)
+  await assert.rejects(() => payload.delete({ collection: 'users', id: administrator.id, user: adminUser, overrideAccess: false }))
+  assert.equal((await request('users/' + second.id, 'PATCH', adminToken, { role: 'administrator' })).status, 200)
+  const freshSecondToken = await login(second.email)
+  // Competing cross-revocations must leave exactly one administrator.
+  const revocations = await Promise.all([
+    request('users/' + second.id, 'PATCH', adminToken, { role: 'member' }),
+    request('users/' + administrator.id, 'PATCH', freshSecondToken, { role: 'member' }),
+  ])
+  assert.equal(revocations.filter(response => response.status === 200).length, 1)
+  let admins = await payload.find({ collection: 'users', where: { role: { equals: 'administrator' } } })
+  assert.equal(admins.totalDocs, 1)
+  const survivor = admins.docs[0]
+  const revoked = survivor.id === administrator.id ? second : administrator
+  const revokedToken = revoked.id === administrator.id ? adminToken : freshSecondToken
+  await denied(await request('sites', 'GET', revokedToken))
+  await payload.update({ collection: 'users', id: revoked.id, data: { role: 'administrator' }, user: { ...survivor, collection: 'users' }, overrideAccess: false })
+  const tokens = [await login(administrator.email), await login(second.email)]
+  const deletions = await Promise.all([
+    request('users/' + second.id, 'DELETE', tokens[0]),
+    request('users/' + administrator.id, 'DELETE', tokens[1]),
+  ])
+  assert.equal(deletions.filter(response => response.status === 200).length, 1)
+  admins = await payload.find({ collection: 'users', where: { role: { equals: 'administrator' } } })
+  assert.equal(admins.totalDocs, 1)
+  const deletedToken = admins.docs[0].id === administrator.id ? tokens[1] : tokens[0]
+  await denied(await request('sites', 'GET', deletedToken))
+  console.log('TER-8: PostgreSQL + Local API + REST bootstrap, CRUD, revocation, sessions and concurrency passed')
 } finally {
   await payload.destroy()
 }
