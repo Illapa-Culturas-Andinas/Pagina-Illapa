@@ -1,19 +1,13 @@
-# @illapa/cms
+# @illapa/cms — Payload central de Illapa
 
-Instalación base de **Payload 3.93.0** (línea estable, no beta) + Next.js 16.3.3 + PostgreSQL.
+Payload 3.93.0 + Next.js 16.3.3 + PostgreSQL.
 
-## Ejecutar localmente
+Un solo CMS de Illapa administrará los mercados inglés, español y portugués. TERANDES tendrá su propio sistema totalmente independiente.
 
-1. Crear `.env` a partir de `.env.example` y generar un `PAYLOAD_SECRET` seguro.
-2. Levantar PostgreSQL con el Compose de `infrastructure/docker`.
-3. Ejecutar `pnpm --filter @illapa/cms dev`. Visitar `http://localhost:3001/admin`.
-4. La primera creación de usuario es únicamente para el entorno local o staging.
-5. Antes de producción: migraciones PostgreSQL revisadas, roles y permisos, doble aprobación editorial, medios aprobados y object storage.
+En `src/collections/sites`, `content`, `taxonomy` y `editorial` se reservaron módulos de modelo; **todavía no son colecciones registradas**.
+Actualmente solo están configuradas `Users` y `Media`, sin flujos completos de permisos ni aprobación.
 
-## Estado intencional
+Para ejecutar en local: configurar `apps/cms/.env` desde `.env.example`, levantar la base local y ejecutar `pnpm --filter @illapa/cms dev`.
 
-- Solo existen `Users` y `Media`; la modelación editorial se hará en un PR independiente.
-- Los medios tienen acceso restringido hasta disponer de una política real de publicación.
-- No hay integraciones ni datos importados de WordPress.
-- Para cambios de esquema en producción, utilizar migraciones versionadas: no sincronización automática.
-- Después de instalar dependencias, regenerar import map y tipos mediante `pnpm --filter @illapa/cms generate:importmap` y `generate:types`.
+Antes de abrir a editores o producción son obligatorios: identidad por sitio, RBAC, separación autor/aprobador, aprobación de versión, medioteca gobernada, migraciones y backups verificados.
+Las migraciones de PostgreSQL deben versionarse; el frontend público nunca debe escribir directamente tablas del CMS.
