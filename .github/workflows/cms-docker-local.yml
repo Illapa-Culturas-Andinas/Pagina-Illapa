@@ -1,0 +1,72 @@
+name: Illapa CMS Docker local smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cms-docker-local.yml'
+      - '.dockerignore'
+      - 'infra/local/cms/**'
+      - 'apps/cms/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cms-docker-local.yml'
+      - '.dockerignore'
+      - 'infra/local/cms/**'
+      - 'apps/cms/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  cms-docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate disposable CI secrets (never committed)
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > infra/local/cms/.env
+          echo "PAYLOAD_SECRET=$(openssl rand -hex 48)" >> infra/local/cms/.env
+      - name: Validate Compose and build CMS
+        run: |
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml config --quiet
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml build cms
+      - name: Start PostgreSQL and migrate via real CMS CLI
+        run: |
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d postgres
+          set -o pipefail
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml run --rm cms pnpm --filter @illapa/cms db:preflight 2>&1 | tee /tmp/cms-preflight.log
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml run --rm cms pnpm --filter @illapa/cms migrate 2>&1 | tee /tmp/cms-migrate.log
+          if grep -q 'ERR_PNPM_UNEXPECTED_STORE' /tmp/cms-preflight.log /tmp/cms-migrate.log; then
+            echo 'ERROR: pnpm store location mismatched between build and runtime'; exit 1
+          fi
+      - name: Start CMS and verify private admin route
+        run: |
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d cms
+          for i in $(seq 1 100); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/admin || true)
+            if [ "$code" = 200 ] || [ "$code" = 307 ] || [ "$code" = 302 ] || [ "$code" = 308 ]; then
+              echo "CMS admin route accessible over localhost (HTTP $code)"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml ps
+          exit 1
+      - name: Prove database survives CMS restart
+        run: |
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml restart cms
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml exec -T postgres psql -U illapa -d illapa_cms -Atc "SELECT COUNT(*) > 0 FROM pg_tables WHERE schemaname='public' AND tablename='sites'" | grep -x t
+      - name: Inspect failures
+        if: failure()
+        run: |
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml ps || true
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml logs --no-color --tail=60 cms || true
+      - name: Cleanup disposable CI volumes only
+        if: always()
+        run: docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml down -v --remove-orphans || true

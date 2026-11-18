@@ -1,0 +1,82 @@
+# Illapa CMS — Docker Desktop local (TER-36)
+
+**Scope:** Payload CMS + PostgreSQL only. This runs **no** `apps/web` or `apps/api` process and does not touch WordPress, DNS or production. The developer image includes monorepo workspace files to resolve pnpm symlinks, but only the CMS service starts. **Do not run this Compose file on a public server.**
+
+**Requirements:** Windows 10/11 with WSL2, Docker Desktop with Linux containers and Compose v2, enough free disk/RAM for Next.js and PostgreSQL. Image versions: Node `24.22.1-bookworm-slim`, pnpm `11.28.11`, PostgreSQL `17-alpine`; the workspace `pnpm-lock.yaml` pins Payload `3.93.0` / Next.js `16.3.3`. No need to install local PostgreSQL, pnpm or Node for this workflow.
+
+## PowerShell — first run (from repository root)
+
+```powershell
+Copy-Item infra/local/cms/example.env infra/local/cms/.env
+# Generate random printable hex credentials without showing them in shell history.
+# Compatible with Windows PowerShell 5.1 and PowerShell 7.
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$pgBytes = New-Object byte[] 24
+$payloadBytes = New-Object byte[] 48
+$rng.GetBytes($pgBytes)
+$rng.GetBytes($payloadBytes)
+$pg = ([BitConverter]::ToString($pgBytes)).Replace('-', '').ToLowerInvariant()
+$payload = ([BitConverter]::ToString($payloadBytes)).Replace('-', '').ToLowerInvariant()
+$rng.Dispose()
+@("POSTGRES_PASSWORD=$pg", "PAYLOAD_SECRET=$payload") | Set-Content infra/local/cms/.env -Encoding ascii
+Remove-Variable pg,payload,pgBytes,payloadBytes
+
+$compose = @("--env-file", "infra/local/cms/.env", "-f", "infra/local/cms/compose.yaml")
+docker compose @compose config --quiet
+docker compose @compose build cms
+docker compose @compose up -d postgres
+docker compose @compose run --rm cms pnpm --filter @illapa/cms db:preflight
+docker compose @compose run --rm cms pnpm --filter @illapa/cms migrate
+docker compose @compose up -d cms
+docker compose @compose ps
+```
+
+Open **http://localhost:3001/admin**. There are **no commercial Tours/Articles/Pages collections or editor-facing workflow screens yet**: TER-10 and the editorial UI remain pending. TER-9's service and roles exist in the branch on which this Docker PR is based, but the Admin Panel is intentionally restricted to global administrators.
+
+### Provision the first administrator (one time only)
+
+The CLI must run against an already migrated, empty Users table. Do **not** keep administrator credentials in `.env` or Compose. Use a trusted PowerShell terminal:
+
+```powershell
+$env:ILLAPA_ADMIN_EMAIL = Read-Host "Administrator email"
+$secure = Read-Host "Initial admin password (20+ chars)" -AsSecureString
+$env:ILLAPA_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+try {
+  docker compose @compose run --rm -e ILLAPA_ADMIN_EMAIL -e ILLAPA_ADMIN_PASSWORD cms pnpm --filter @illapa/cms admin:provision
+} finally {
+  Remove-Item Env:ILLAPA_ADMIN_EMAIL,Env:ILLAPA_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Variable secure -ErrorAction SilentlyContinue
+}
+```
+
+Never paste the password into a tracked file or command-line argument. The CLI will reject an existing Users table according to TER-8. Protect local admin sessions and keep Docker bound to `127.0.0.1`.
+
+## Daily workflow
+
+```powershell
+$compose = @("--env-file", "infra/local/cms/.env", "-f", "infra/local/cms/compose.yaml")
+docker compose @compose up -d
+docker compose @compose ps
+docker compose @compose logs -f --tail=60 cms
+# When finished:
+docker compose @compose down
+```
+
+`docker compose down` **preserves named volumes**. Do not use `down -v` or `volume prune`: those operations may permanently remove PostgreSQL data and uploaded media. Take backups before destructive local changes or credential rotation. Never use `migrate:down` as a rollback mechanism.
+
+## Diagnostics and storage
+
+- CMS: `http://127.0.0.1:3001/admin`; REST: `http://127.0.0.1:3001/api/sites` (access restricted). A 401/403 is expected for restricted endpoints.
+- Database is reachable **only by containers** at `postgres:5432`; no host port is exposed.
+- `docker compose @compose logs postgres`, `docker compose @compose logs cms`, `docker compose @compose ps`.
+- If packages or the lockfile change: `docker compose @compose build --no-cache cms` and recreate the CMS container. Never run `pnpm install` on the Windows-mounted tree for Linux native dependencies.
+- If changes to `apps/cms` do not hot reload under Docker Desktop: verify WSL2 bind mount/file sharing, move your repo into WSL2 for better filesystem performance, or temporarily rebuild.
+- `cms_pgdata` persists PostgreSQL; `cms_media` persists local media, `cms_pnpm_store` preserves the Linux pnpm store at the same absolute path used during image build; `cms_root_modules` / `cms_app_modules` hold Linux node_modules, and `cms_next` holds generated Next files. `ERR_PNPM_UNEXPECTED_STORE` is treated as a failure, not as a harmless warning.
+- If port 3001 is already in use, stop the conflicting service; do not expose CMS on `0.0.0.0` without an explicit security design.
+- Changing `POSTGRES_PASSWORD` in .env **does not** rotate an existing PostgreSQL user password in the persisted volume. Use a controlled DB credential-rotation procedure instead.
+
+## Verification / limitations
+
+CI runs `docker compose config`, image build with `--frozen-lockfile`, PostgreSQL health, `db:preflight`, `migrate` and an HTTP smoke check of `/admin`; a second start checks that PostgreSQL data persists. This is **local dev-only**, not a production Docker release. Backups, RBAC editor UI, real-media governance, SEO content models, exposed public APIs and deployment hardening are separate tasks.
+
+The Compose stack is intentionally independent of Royer's `apps/web` work. Coordinate only over documented `siteId` and future published-content contracts; never import CMS internals directly into the public frontend.
