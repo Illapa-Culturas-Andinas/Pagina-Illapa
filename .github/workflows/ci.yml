@@ -74,3 +74,53 @@ jobs:
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/cms-recovery.sh
+
+  editorial-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_editorial_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_editorial_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate the production schema on a clean database
+        run: pnpm --filter @illapa/cms migrate
+      - name: Install integration-only schema and build real REST server
+        run: |
+          PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
+          # Only this disposable checkout selects the fixture for Next's alias.
+          # Production config and production build remain covered by verify.
+          node --input-type=module -e "import fs from 'node:fs'; const p='apps/cms/tsconfig.json'; const c=JSON.parse(fs.readFileSync(p)); c.compilerOptions.paths['@payload-config']=['./test/editorial.config.ts']; fs.writeFileSync(p, JSON.stringify(c,null,2));"
+          pnpm --filter @illapa/cms build
+      - name: Mandatory editorial REST, Local API and PostgreSQL races
+        run: |
+          pnpm --filter @illapa/cms start > /tmp/illapa-editorial.log 2>&1 &
+          CMS_PID=$!
+          trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-editorial.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -s -o /dev/null http://127.0.0.1:3001/api/editorial-fixture; then break; fi
+            sleep 2
+          done
+          NODE_ENV=production PAYLOAD_CONFIG_PATH=test/editorial.config.ts CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-editorial.log pnpm --filter @illapa/cms test:editorial
