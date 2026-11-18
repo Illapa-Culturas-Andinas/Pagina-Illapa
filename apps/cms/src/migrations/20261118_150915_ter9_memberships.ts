@@ -27,6 +27,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     CREATE TABLE editorial_revisions (
       collection text NOT NULL, document_id text NOT NULL, version_id text NOT NULL,
       author_id integer NOT NULL, site_id integer NOT NULL REFERENCES sites(id) ON DELETE RESTRICT,
+      content_hash text NOT NULL CHECK (content_hash ~ '^[a-f0-9]{64}$'),
       created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
       PRIMARY KEY (collection, document_id, version_id)
     );

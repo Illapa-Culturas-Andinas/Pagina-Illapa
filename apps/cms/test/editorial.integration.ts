@@ -85,6 +85,8 @@ try {
   const old = doc
   doc = await local(editor, command('edit', doc, { content: { title: 'Revision two' } }))
   assert.notEqual(doc.version, old.version)
+  const preserved = await payload.findVersionByID({ collection: slug, id: old.version, overrideAccess: true, depth: 0 })
+  assert.equal(Reflect.get(preserved.version, 'title'), 'Revision one', 'reviewed native content remains unchanged after editing')
   await assert.rejects(() => local(publisher, command('publish', old)))
   await assert.rejects(() => local(publisher, command('publish', doc)))
   await local(editor, command('submit', doc))
@@ -94,6 +96,10 @@ try {
   if (edit.status === 'fulfilled') doc = edit.value
   await assert.rejects(() => local(publisher, command('publish', doc)))
   await local(editor, command('submit', doc)); await local(reviewer, command('approve', doc))
+  // Simulate an adapter regression that changes content without changing its ID.
+  await payload.db.pool.query('UPDATE _editorial_fixture_v SET version_title=$1 WHERE id=$2', ['Tampered', doc.version])
+  await assert.rejects(() => local(publisher, command('publish', doc)), 'same native ID with different content must fail')
+  await payload.db.pool.query('UPDATE _editorial_fixture_v SET version_title=$1 WHERE id=$2', ['Revision three', doc.version])
   // Two processes cannot consume the same approval twice.
   const publishes = await Promise.allSettled([local(publisher, command('publish', doc)), local(publisher, command('publish', doc))])
   assert.equal(publishes.filter(result => result.status === 'fulfilled').length, 1)

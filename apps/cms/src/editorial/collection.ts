@@ -14,6 +14,10 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
     if (!('name' in field) || ['site', '_status', 'id', 'createdAt', 'updatedAt'].includes(field.name)) {
       throw new Error('Editorial fields must have unreserved names')
     }
+    if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
+    if (['array', 'blocks', 'group', 'tabs', 'row', 'collapsible', 'ui', 'join'].includes(field.type)) {
+      throw new Error('Editorial factory currently supports flat persisted fields')
+    }
     return field.name
   })
   return {

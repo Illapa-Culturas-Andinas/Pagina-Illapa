@@ -1,4 +1,5 @@
 import { sql } from '@payloadcms/db-postgres'
+import { createHash } from 'node:crypto'
 import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, type RequiredDataFromCollectionSlug, type DataFromCollectionSlug } from 'payload'
 import { lockAuthority, requireRole } from './authority'
 
@@ -11,6 +12,15 @@ function invalid(message: string): never { throw new APIError(message, 409) }
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new APIError('Object required', 400)
   return value as Record<string, unknown>
+}
+
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => [key, canonical(item)]))
+  return value
+}
+function fingerprint(version: object, fields: readonly string[], site: number) {
+  return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(fields.map(key => [key, Reflect.get(version, key)])) }))).digest('hex')
 }
 
 /** The sole write entry point, for authenticated REST and trusted server callers.
@@ -56,6 +66,17 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
     const role = action === 'approve' || action === 'reject' ? 'reviewer' : action === 'publish' ? 'publisher' : 'editor'
     const actor = await requireRole(req, site, role)
     if (resource && resource.version_id !== command.expectedVersion) invalid('Stale version')
+    // Native IDs are server-generated; a digest additionally detects an in-place
+    // change to their content through future adapter/version behavior.
+    let reviewedSnapshot: object | undefined
+    if (resource && ['approve', 'reject', 'publish'].includes(String(action))) {
+      const latest = await payload.findVersions({ collection, req, overrideAccess: true, where: { parent: { equals: resource.document_id } }, sort: '-id', limit: 1, depth: 0 })
+      const evidence = await db.execute<{ content_hash: string }>(sql`SELECT content_hash FROM editorial_revisions
+        WHERE collection = ${slug} AND document_id = ${resource.document_id} AND version_id = ${resource.version_id}`)
+      if (String(latest.docs[0]?.id) !== resource.version_id || !latest.docs[0] ||
+        fingerprint(latest.docs[0].version, fields, site) !== evidence.rows[0]?.content_hash) invalid('Native revision changed')
+      reviewedSnapshot = latest.docs[0].version
+    }
     let next: State = 'draft'
     let version = resource?.version_id ?? ''
     let id = resource?.document_id ?? ''
@@ -72,8 +93,9 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       const versions = await payload.findVersions({ collection, req, overrideAccess: true, where: { parent: { equals: doc.id } }, sort: '-id', limit: 1, depth: 0 })
       if (!versions.docs[0]) throw new APIError('Native version missing', 500)
       version = String(versions.docs[0].id)
-      await db.execute(sql`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id)
-        VALUES (${slug}, ${id}, ${version}, ${actor}, ${site})`)
+      const hash = fingerprint(versions.docs[0].version, fields, site)
+      await db.execute(sql`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
+        VALUES (${slug}, ${id}, ${version}, ${actor}, ${site}, ${hash})`)
       await db.execute(sql`INSERT INTO editorial_resources (collection, document_id, site_id, version_id, author_id, state)
         VALUES (${slug}, ${id}, ${site}, ${version}, ${actor}, 'draft')
         ON CONFLICT (collection, document_id) DO UPDATE SET version_id = EXCLUDED.version_id, author_id = EXCLUDED.author_id, state = 'draft'`)
@@ -100,12 +122,11 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           WHERE m.user_id = ${decision.rows[0].actor_id} AND m.site_id = ${site} AND m.role = 'reviewer'
           AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`)
         if (!reviewer.rows.length) invalid('Approving reviewer authority was revoked')
-        const latest = await payload.findVersions({ collection, req, overrideAccess: true, where: { parent: { equals: id } }, sort: '-id', limit: 1, depth: 0 })
-        if (String(latest.docs[0]?.id) !== version) invalid('Native version changed')
+        if (!reviewedSnapshot) invalid('Native snapshot required')
         // Publish the exact stored native snapshot, never content supplied by the publisher.
         writes.add(req)
         await payload.update({ collection, id, req, overrideAccess: false, draft: false,
-          data: { ...Object.fromEntries(fields.map(key => [key, Reflect.get(latest.docs[0].version, key)])), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
+          data: { ...Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)])), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
         writes.delete(req)
         next = 'published'
       }
