@@ -24,8 +24,13 @@ if pnpm --filter @illapa/cms exec payload migrate:down; then
   echo 'ERROR: down was allowed without disposable opt-in'; exit 1
 fi
 test "$(snapshot illapa_down_clone)" = "$before"
-ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down
-ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down
+# Payload reverts a whole batch. Fresh installs have both migrations in one
+# batch; upgraded installations can have two. Stop when bookkeeping is gone.
+while test "$(pg psql -U illapa -d illapa_down_clone -Atc "SELECT to_regclass('public.payload_migrations') IS NOT NULL")" = t; do
+  remaining="$(pg psql -U illapa -d illapa_down_clone -Atc 'SELECT count(*) FROM payload_migrations')"
+  test "$remaining" -gt 0 || break
+  ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down
+done
 test "$(pg psql -U illapa -d illapa_down_clone -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='users'")" = 0
 pnpm --filter @illapa/cms migrate
 test "$(pg psql -U illapa -d illapa_down_clone -Atc 'SELECT count(*) FROM users')" = 0
