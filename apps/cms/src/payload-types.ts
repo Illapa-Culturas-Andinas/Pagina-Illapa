@@ -70,6 +70,7 @@ export interface Config {
     users: User;
     media: Media;
     sites: Site;
+    'site-memberships': SiteMembership;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -80,6 +81,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
+    'site-memberships': SiteMembershipsSelect<false> | SiteMembershipsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -209,6 +211,18 @@ export interface Site {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-memberships".
+ */
+export interface SiteMembership {
+  id: number;
+  user: number | User;
+  site: number | Site;
+  role: 'editor' | 'reviewer' | 'publisher';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -242,6 +256,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'sites';
         value: number | Site;
+      } | null)
+    | ({
+        relationTo: 'site-memberships';
+        value: number | SiteMembership;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -371,6 +389,17 @@ export interface SitesSelect<T extends boolean = true> {
         verificationStatus?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-memberships_select".
+ */
+export interface SiteMembershipsSelect<T extends boolean = true> {
+  user?: T;
+  site?: T;
+  role?: T;
   updatedAt?: T;
   createdAt?: T;
 }
