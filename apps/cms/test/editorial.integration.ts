@@ -147,6 +147,11 @@ try {
     await checked
   } finally { await client.query('ROLLBACK'); client.release() }
   await denied(await http('editorial-fixture/editorial', 'POST', tokens[2], command('publish', doc)))
+  const competingEdits = await Promise.allSettled([
+    local(editor, command('edit', doc, { content: { title: 'Competing local edit' } })),
+    remote(tokens[0], command('edit', doc, { content: { title: 'Competing REST edit' } })),
+  ])
+  assert.equal(competingEdits.filter(result => result.status === 'fulfilled').length, 1, 'no lost updates between processes')
   const secondSiteGrant = await grant(editor, 'editor', sites[1])
   const secondDoc = await local(editor, { action: 'create', siteId: 'illapa-other', content: { title: 'Second site' } })
   await local(editor, command('submit', secondDoc))

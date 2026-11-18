@@ -43,9 +43,10 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   const configured = config.fields.filter(field => 'name' in field && !['site', '_status', 'id', 'createdAt', 'updatedAt'].includes(field.name)).map(field => 'name' in field ? field.name : '')
   if (JSON.stringify(fields) !== JSON.stringify(configured)) throw new APIError('Editorial field contract mismatch', 400)
   const payload = incoming.payload
+  const req = await createLocalReq({ user: incoming.user ?? undefined }, payload)
   const transactionID = await payload.db.beginTransaction({ isolationLevel: 'read committed' })
   if (transactionID == null) throw new APIError('Transactions required', 503)
-  const req = await createLocalReq({ user: incoming.user ?? undefined, req: { transactionID } }, payload)
+  req.transactionID = transactionID
   try {
     const db = await lockAuthority(req)
     let resource: Resource | undefined

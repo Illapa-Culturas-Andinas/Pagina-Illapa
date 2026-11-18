@@ -4,13 +4,12 @@ import { currentActor, lockAuthority } from '../editorial/authority'
 import { sql } from '@payloadcms/db-postgres'
 
 async function authorize(req: PayloadRequest, target: unknown) {
-  await lockAuthority(req)
+  const db = await lockAuthority(req)
   const actor = await currentActor(req)
   const user = typeof target === 'object' && target ? Reflect.get(target, 'id') : target
   if (actor.role !== 'administrator' || Number(user) === actor.id) {
     throw new APIError('Independent administrator required for membership changes', 403)
   }
-  const db = await lockAuthority(req)
   await db.execute(sql`SELECT set_config('illapa.actor', ${String(actor.id)}, true)`)
 }
 
