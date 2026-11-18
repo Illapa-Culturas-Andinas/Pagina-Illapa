@@ -33,7 +33,7 @@ Solo existe la plantilla Home funcional; las demás plantillas están reservadas
 
 ## Orden de trabajo
 1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
-2. Implementar Sites como base segura; después, contenido y revisión asociados a siteId.
+2. Sites ya está implementado como identidad administrativa; implementar ahora contenido y revisión editorial asociados a `siteId` (TER-9 y TER-10).
 3. Exponer contratos de contenido publicado y validado.
 4. Implementar despliegues reales por sitio y aislamiento por host.
 5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cualquier lanzamiento. No hay cambio de DNS aprobado.
