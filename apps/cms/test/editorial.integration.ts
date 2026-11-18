@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { setTimeout } from 'node:timers/promises'
 import { createLocalReq, getPayload, type CollectionSlug, type TypedUser } from 'payload'
 import config from './editorial.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
@@ -19,6 +20,11 @@ const http = (path: string, method = 'GET', token?: string, body?: unknown) => f
 })
 const denied = async (response: Response) => assert.ok([400, 401, 403, 404, 409].includes(response.status), 'denial expected, got ' + response.status)
 const local = async (user: TypedUser | undefined, input: unknown) => editorialCommand(await createLocalReq({ user }, payload), slug, ['title'], input)
+const remote = async (token: string, input: unknown) => {
+  const response = await http('editorial-fixture/editorial', 'POST', token, input)
+  await response.text()
+  if (!response.ok) throw new Error('Editorial REST status ' + response.status)
+}
 const command = (action: string, doc: { id: string; version: string }, extra = {}) => ({ action, id: doc.id, expectedVersion: doc.version, ...extra })
 
 try {
@@ -78,7 +84,9 @@ try {
   await local(editor, command('submit', doc))
   await assert.rejects(() => local(editor, command('approve', doc)))
   await assert.rejects(() => local(outsider, command('approve', doc)))
-  const reviews = await Promise.allSettled([local(reviewer, command('approve', doc)), local(reviewer2, command('reject', doc))])
+  await denied(await http('editorial-fixture/editorial', 'POST', tokens[0], command('approve', doc)))
+  await denied(await http('editorial-fixture/editorial', 'POST', tokens[3], command('approve', doc)))
+  const reviews = await Promise.allSettled([remote(tokens[1], command('approve', doc)), local(reviewer2, command('reject', doc))])
   assert.equal(reviews.filter(result => result.status === 'fulfilled').length, 1)
   // Normalize to approved regardless of which independent decision won.
   await local(editor, command('return', doc)); await local(editor, command('submit', doc)); await local(reviewer, command('approve', doc))
@@ -100,12 +108,14 @@ try {
   await payload.db.pool.query('UPDATE _editorial_fixture_v SET version_title=$1 WHERE id=$2', ['Tampered', doc.version])
   await assert.rejects(() => local(publisher, command('publish', doc)), 'same native ID with different content must fail')
   await payload.db.pool.query('UPDATE _editorial_fixture_v SET version_title=$1 WHERE id=$2', ['Revision three', doc.version])
+  await assert.rejects(() => local(outsider, command('publish', doc)))
   // Two processes cannot consume the same approval twice.
-  const publishes = await Promise.allSettled([local(publisher, command('publish', doc)), local(publisher, command('publish', doc))])
+  const publishes = await Promise.allSettled([local(publisher, command('publish', doc)), remote(tokens[2], command('publish', doc))])
   assert.equal(publishes.filter(result => result.status === 'fulfilled').length, 1)
   const published = await payload.findByID({ collection: slug, id: doc.id, overrideAccess: false, user: editor, draft: false })
   assert.equal(Reflect.get(published, 'title'), 'Revision three')
   assert.equal(Reflect.get(published, '_status'), 'published')
+  await denied(await http(`editorial-fixture/${doc.id}`, 'GET'))
   doc = await local(editor, command('edit', doc, { content: { title: 'Revision four' } }))
   await local(editor, command('submit', doc))
   await local(reviewer, command('approve', doc))
@@ -124,9 +134,18 @@ try {
     await client.query('DELETE FROM site_memberships WHERE id=$1', [publisherGrant.id])
     const pending = local(publisher, command('publish', doc))
     const checked = assert.rejects(() => pending)
+    let queued = false
+    for (let attempt = 0; attempt < 200 && !queued; attempt++) {
+      const waiting = await client.query<{ queued: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+        WHERE wait_event_type = 'Lock' AND query LIKE 'UPDATE illapa_authority_guard SET revision%'
+        AND pid <> pg_backend_pid()) AS queued`)
+      queued = waiting.rows[0].queued
+      if (!queued) await setTimeout(10)
+    }
+    assert.ok(queued, 'publish must actually wait behind the uncommitted revocation')
     await client.query('COMMIT')
     await checked
-  } finally { client.release() }
+  } finally { await client.query('ROLLBACK'); client.release() }
   await denied(await http('editorial-fixture/editorial', 'POST', tokens[2], command('publish', doc)))
   const secondSiteGrant = await grant(editor, 'editor', sites[1])
   const secondDoc = await local(editor, { action: 'create', siteId: 'illapa-other', content: { title: 'Second site' } })
@@ -143,6 +162,7 @@ try {
   assert.ok(memberAudit.rows.some(row => row.operation === 'DELETE'))
   // No GraphQL route or job task exists to bypass the same guards.
   assert.equal((await http('graphql', 'POST', tokens[0], { query: '{ __typename }' })).status, 404)
+  assert.equal((await http('payload-jobs/run', 'POST', tokens[0])).status, 404)
   const logs = await readFile(process.env.CMS_TEST_LOG_FILE!, 'utf8')
   const credentials = await payload.db.pool.query<{ email: string; salt: string; hash: string }>('SELECT email, salt, hash FROM users')
   for (const value of [password, ...tokens, ...credentials.rows.flatMap(row => [row.email, row.salt, row.hash])]) assert.ok(!logs.includes(value), 'Secret in server logs')
