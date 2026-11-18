@@ -1,4 +1,6 @@
 import { buildConfig } from 'payload'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createCMSConfig } from '../src/payload.config'
 import { editorialCollection } from '../src/editorial/collection'
 
@@ -12,5 +14,5 @@ export default buildConfig({
   ...config,
   collections: [...(config.collections ?? []),
     editorialCollection('editorial-fixture', [{ name: 'title', type: 'text', required: true }])],
-  typescript: { outputFile: new URL('./editorial-types.ts', import.meta.url).pathname.replace(/^\/(?=[A-Z]:)/, '') },
+  typescript: { outputFile: path.join(path.dirname(fileURLToPath(import.meta.url)), 'editorial-types.ts') },
 })
