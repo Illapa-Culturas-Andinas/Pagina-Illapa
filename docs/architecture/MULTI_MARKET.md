@@ -29,7 +29,7 @@ Cada release mantiene su versión, pruebas y rollback. El contenido compartido d
 
 ## Estado real
 Las rutas actuales `/`, `/es/` y `/pt/` siguen disponibles en un solo proceso local, con `robots.txt` bloqueando indexación.
-Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado, autenticación multisitio ni CMS con Sites.
+Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado ni aislamiento editorial multisitio. Payload registra Sites como colección administrativa, sin contenido por sitio.
 
 ## Orden de trabajo
 1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.

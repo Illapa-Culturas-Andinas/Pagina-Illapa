@@ -1,6 +1,19 @@
-# Colección Sites (futura)
+# Sites (TER-8, pendiente de nueva revisión técnica)
 
-Representará cada sitio de Illapa con ID estable, dominio verificado, mercado, idioma principal, estado y configuración editorial.
+Sites administra identidad, mercado, idioma principal, estado y dominios pendientes. El piloto tiene el contrato `siteId: illapa-en`, `primaryLocale: en`, `market: global`, alineado con el registro existente de Next.js. El idioma no implica un país; US/GB/PE solo se indican si existe segmentación geográfica explícita. No se modifica apps/web ni se implementa el contrato público de TER-13. La coordinación de ese contrato sigue pendiente con Royer/TER-13.
 
-El aislamiento por roles y documento debe ser deny-by-default y probarse en REST y Local API.
-**No existe todavía una colección Sites funcional ni permisos por sitio.**
+El ID es único, minúsculo e inmutable. El estado administrativo no publica ni activa rutas. Todos los dominios permanecen `pending`: no hay verificación de titularidad, canonicals ni redirecciones automáticas; los dominios candidatos siguen pendientes de aprobación. No hay contenido migrado de WordPress.
+
+Toda operación Sites y la administración de Users usan el mismo predicado `isAdministrator`, que consulta el usuario actual en PostgreSQL, incluso si Local API presenta un rol obsoleto. Un miembro solo puede leer y editar su propio perfil; el acceso de campo impide modificar su rol. El panel administrativo exige administrador.
+
+No existe bootstrap público por correo. Tanto REST create como first-register están denegados antes del aprovisionamiento. El hook de creación cubre el bypass interno de first-register; solo el CLI dispone de una capacidad Symbol en memoria que JSON/HTTP no puede construir. Desde una terminal de confianza, con acceso restringido a los secretos de la base, definir temporalmente `ILLAPA_ADMIN_EMAIL` y `ILLAPA_ADMIN_PASSWORD` (mínimo 20 caracteres, aleatoria y exclusiva), ejecutar `pnpm --filter @illapa/cms admin:provision` y retirar las variables. No pasar la contraseña como argumento ni guardarla en Git o logs. El CLI exige cero usuarios y serializa procesos competidores con un advisory lock de sesión PostgreSQL; no sirve para recuperar una instalación existente.
+
+Un administrador puede crear otros administradores, degradarlos con PATCH role=member o eliminarlos con DELETE /api/users/:id. Un trigger PostgreSQL serializa las escrituras Users mediante una fila de control y rechaza retirar el último administrador no bloqueado. No se deben desactivar estos triggers. La degradación invalida todas las sesiones previas y la eliminación las elimina por FK. El usuario degradado puede volver a iniciar sesión como miembro: se revocan sus privilegios administrativos, no su cuenta. La consulta de autoridad deniega también objetos Local API obsoletos. Una operación ya autorizada y en curso no se cancela retroactivamente.
+
+Local API omite permisos por defecto: las llamadas que actúen en nombre de usuarios necesitan `overrideAccess: false` y el usuario/req autenticado. El aprovisionamiento es la única creación sin autoridad autenticada y usa explícitamente el privilegio interno. El acceso al proceso/DB sigue siendo un límite de confianza operativo.
+
+El esquema usa `push: false`. Ver [preflight, transición y recuperación](../../../../../docs/runbooks/POSTGRESQL.md) antes de migrar. La migración adicional instala la protección administrativa en bases que ya aplicaron la inicial. No se cambian datos de mercados existentes automáticamente. Regenerar tipos/import map al cambiar colecciones.
+
+Los tests incluyen políticas, bootstrap HTTP por ambas rutas, aprovisionamiento concurrente, CRUD REST autorizado/denegado, validación, autoelevación, revocación con sesiones, último administrador y degradaciones/eliminaciones competidoras sobre PostgreSQL real. CI comprueba también la redacción de logs del servidor compilado y recuperación con pg_dump/pg_restore y down/up exclusivamente en clones con identidad y marca desechable verificadas. Ver la [política de logs](../../../../../docs/security/LOGGING.md) y el runbook. El resultado debe verificarse en el HEAD del PR antes de revisión.
+
+No hay aislamiento editorial de Media, contenido futuro, jobs o API pública. Media sigue requiriendo autenticación sin segmentación por sitio. TER-9, TER-10 y TER-13 siguen fuera del alcance. TER-8 no está terminado ni aprobado para producción o merge.

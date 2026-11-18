@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Sites } from '../src/collections/Sites.ts'
+import { Users } from '../src/collections/Users.ts'
+import { isAdministrator } from '../src/access/administrator.ts'
+import { Media } from '../src/collections/Media.ts'
+
+const admin = { id: 1, collection: 'users', role: 'administrator' }
+const member = { id: 2, collection: 'users', role: 'member' }
+const req = (user, current = user) => ({ user, context: {}, payload: { findByID: async () => current } })
+
+test('Sites uses the shared live administrator policy for every operation', async () => {
+  for (const operation of ['read', 'create', 'update', 'delete']) {
+    assert.equal(Sites.access[operation], isAdministrator)
+    assert.equal(await Sites.access[operation]({ req: req(null) }), false)
+    assert.equal(await Sites.access[operation]({ req: req(member) }), false)
+    assert.equal(await Sites.access[operation]({ req: req(admin) }), true)
+    assert.equal(await Sites.access[operation]({ req: req(admin, member) }), false)
+    assert.equal(await Sites.access[operation]({ req: req(admin, null) }), false)
+  }
+})
+
+test('public first registration cannot bypass the write guard', async () => {
+  await assert.rejects(() => Users.hooks.beforeChange[0]({ operation: 'create', data: { email: 'known@example.test', role: 'administrator' }, req: req(null) }), /provisioning required/)
+  assert.equal(await Users.access.create({ req: req(null) }), false)
+  assert.equal(await Users.access.create({ req: req(member) }), false)
+})
+
+test('members have only their own profile and cannot self-promote', async () => {
+  assert.deepEqual(await Users.access.read({ req: req(member) }), { id: { equals: 2 } })
+  assert.deepEqual(await Users.access.update({ req: req(member) }), { id: { equals: 2 } })
+  const role = Users.fields.find(field => field.name === 'role')
+  assert.equal(await role.access.update({ req: req(member) }), false)
+  assert.equal(await role.access.create({ req: req(member) }), false)
+})
+
+test('site identifier, international market and hostname validation', () => {
+  const siteId = Sites.fields.find(field => field.name === 'siteId')
+  const market = Sites.fields.find(field => field.name === 'market')
+  const domains = Sites.fields.find(field => field.name === 'domains')
+  const hostname = domains.fields.find(field => field.name === 'hostname')
+  for (const value of ['illapa-en', 'illapa-es', 'site2']) assert.equal(siteId.validate(value), true)
+  for (const value of ['EN', 'en_us', 'a--', 'es/a']) assert.notEqual(siteId.validate(value), true)
+  assert.equal(market.defaultValue, 'global')
+  for (const value of ['global', 'PE', 'GB']) assert.equal(market.validate(value), true)
+  for (const value of ['us', 'world', '']) assert.notEqual(market.validate(value), true)
+  assert.equal(hostname.validate('example.com'), true)
+  for (const value of ['https://example.com', 'Example.com', 'example.com/path', 'localhost']) assert.notEqual(hostname.validate(value), true)
+})
+
+test('site ID is immutable and domains remain pending', () => {
+  const change = Sites.hooks.beforeChange[0]
+  assert.throws(() => change({ operation: 'update', originalDoc: { siteId: 'site-a' }, data: { siteId: 'site-b' } }), /immutable/)
+  assert.throws(() => change({ operation: 'create', data: { domains: [{ verificationStatus: 'verified' }] } }), /not available/)
+})
+
+test('Media requires authentication but has no site isolation yet', () => {
+  for (const operation of ['read', 'create', 'update', 'delete']) {
+    assert.equal(Media.access[operation]({ req: { user: null } }), false)
+    assert.equal(Media.access[operation]({ req: { user: member } }), true)
+  }
+})
