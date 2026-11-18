@@ -1,4 +1,5 @@
 import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-postgres'
+import { assertDisposableDown } from '../operations/disposableDatabase'
 
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
@@ -30,9 +31,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
-  if (process.env.ILLAPA_ALLOW_DESTRUCTIVE_DOWN !== 'disposable-only') {
-    throw new Error('migrate:down is restricted to disposable databases; use the recovery runbook')
-  }
+  await assertDisposableDown(db)
   await db.execute(sql`
     DROP TRIGGER illapa_authority_protection ON users;
     DROP TRIGGER illapa_authority_lock ON users;

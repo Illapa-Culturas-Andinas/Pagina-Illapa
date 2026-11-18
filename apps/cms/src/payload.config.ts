@@ -7,10 +7,13 @@ import sharp from 'sharp'
 import { Media } from './collections/Media'
 import { Sites } from './collections/Sites'
 import { Users } from './collections/Users'
+import { safeLoggerOptions } from './logging/safeLogger'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default buildConfig({
+  debug: false,
+  logger: { options: safeLoggerOptions },
   admin: {
     user: Users.slug,
     importMap: { baseDir: dirname },
