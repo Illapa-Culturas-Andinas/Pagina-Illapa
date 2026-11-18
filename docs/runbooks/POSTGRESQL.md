@@ -1,5 +1,7 @@
 # PostgreSQL 17: preflight, transición y recuperación
 
+TER-9 añade la migración `20261118_150915_ter9_memberships`: concesiones por sitio, revisiones, estados y auditoría inmutable. Es aditiva y no concede permisos automáticamente. Su down comparte la restricción de base desechable y elimina evidencia; no usarlo como recuperación operativa. Ver el [procedimiento editorial de revocación y recuperación](../security/EDITORIAL.md). CI conserva el ensayo TER-8 de toda la cadena y añade dump/restore con versiones y auditoría editoriales reales.
+
 TER-8 está integrado en `main` con verificaciones de integración en CI; las operaciones de producción todavía requieren revisión y aprobación propias. Mantener PostgreSQL 17, Node 24.22.1, pnpm 11.28.11 y el lockfile. Usar credenciales operativas restringidas; el rol que aplica DDL no debe exponerse al frontend.
 
 ## Preflight de lectura
