@@ -31,7 +31,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   if (incoming.transactionID) throw new APIError('Editorial command owns its transaction', 400)
   const command = object(input)
   const action = command.action
-  if (!['create', 'edit', 'submit', 'approve', 'reject', 'return', 'publish'].includes(String(action))) {
+  if (typeof action !== 'string' || !['create', 'edit', 'submit', 'approve', 'reject', 'return', 'publish'].includes(action)) {
     throw new APIError('Unknown editorial action', 400)
   }
   const allowed = ['action', 'id', 'expectedVersion', ...(action === 'create' ? ['siteId', 'content'] : action === 'edit' ? ['content'] : [])]

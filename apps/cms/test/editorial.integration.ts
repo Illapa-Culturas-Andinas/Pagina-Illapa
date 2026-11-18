@@ -80,6 +80,8 @@ try {
   await denied(await http(`editorial-fixture/versions/${doc.version}`, 'POST', tokens[0]))
   await assert.rejects(() => local(editor, { ...command('edit', doc), content: { title: 'Moved', site: sites[1].id } }))
   await assert.rejects(() => local(editor, { ...command('submit', doc), state: 'approved' }))
+  await assert.rejects(() => local(editor, { ...command('submit', doc), action: ['approve'] }))
+  await denied(await http('editorial-fixture/editorial', 'POST', tokens[0], { ...command('submit', doc), action: ['approve'] }))
   await assert.rejects(() => local(publisher, command('publish', doc)))
   await local(editor, command('submit', doc))
   await assert.rejects(() => local(editor, command('approve', doc)))
