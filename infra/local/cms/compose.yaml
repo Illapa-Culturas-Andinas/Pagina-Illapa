@@ -1,0 +1,64 @@
+name: illapa-cms-local
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: illapa
+      POSTGRES_DB: illapa_cms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/local/cms/.env}
+    # Do not publish PostgreSQL to the host or network.
+    volumes:
+      - cms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U illapa -d illapa_cms"]
+      interval: 5s
+      timeout: 3s
+      retries: 18
+    networks: [backend]
+
+  cms:
+    build:
+      context: ../../..
+      dockerfile: infra/local/cms/Dockerfile.dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+      HOSTNAME: 0.0.0.0
+      DATABASE_URL: postgresql://illapa:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/illapa_cms
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET}
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      # Edit CMS sources on Windows and hot-reload them inside the container.
+      - ../../..:/workspace
+      # Linux dependencies stay isolated from Windows host node_modules.
+      - cms_pnpm_store:/workspace/.pnpm-store
+      - cms_root_modules:/workspace/node_modules
+      - cms_app_modules:/workspace/apps/cms/node_modules
+      - cms_next:/workspace/apps/cms/.next
+      - cms_media:/workspace/apps/cms/public/media
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/admin',{redirect:'manual'}).then(r=>process.exit([200,302,307,308].includes(r.status)?0:1)).catch(()=>process.exit(1))"]
+      start_period: 90s
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks: [backend]
+
+volumes:
+  cms_pgdata:
+  cms_pnpm_store:
+  cms_root_modules:
+  cms_app_modules:
+  cms_next:
+  cms_media:
+
+networks:
+  backend:
+    driver: bridge
