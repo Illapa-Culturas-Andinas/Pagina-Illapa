@@ -1,5 +1,7 @@
 # Seguridad — tareas obligatorias
 
+TER-9 implementa la base de autorización por sitio y revisión por versión: consultar el [modelo editorial, evidencia y límites](EDITORIAL.md). Las siguientes garantías deben mantenerse al integrar colecciones comerciales; Media y controles operativos aún requieren trabajo propio.
+
 - Modelo deny-by-default por rol y por documento.
 - Revisor != autor; aprobación ligada a hash/versión inmutable; cambios posteriores invalidan aprobación.
 - Comprobación en Payload REST, Local API, endpoints internos, hooks y trabajos asíncronos.

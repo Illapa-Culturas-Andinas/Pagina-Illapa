@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test test/*.test.mjs",
     "test:integration": "payload run test/integration.ts",
+    "test:editorial": "payload run test/editorial.integration.ts",
     "generate:types": "payload generate:types",
     "generate:importmap": "payload generate:importmap",
     "migrate": "payload migrate",
