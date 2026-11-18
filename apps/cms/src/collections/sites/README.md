@@ -1,4 +1,4 @@
-# Sites (TER-8, pendiente de nueva revisión técnica)
+# Sites (TER-8, integrado en main)
 
 Sites administra identidad, mercado, idioma principal, estado y dominios pendientes. El piloto tiene el contrato `siteId: illapa-en`, `primaryLocale: en`, `market: global`, alineado con el registro existente de Next.js. El idioma no implica un país; US/GB/PE solo se indican si existe segmentación geográfica explícita. No se modifica apps/web ni se implementa el contrato público de TER-13. La coordinación de ese contrato sigue pendiente con Royer/TER-13.
 
@@ -14,6 +14,6 @@ Local API omite permisos por defecto: las llamadas que actúen en nombre de usua
 
 El esquema usa `push: false`. Ver [preflight, transición y recuperación](../../../../../docs/runbooks/POSTGRESQL.md) antes de migrar. La migración adicional instala la protección administrativa en bases que ya aplicaron la inicial. No se cambian datos de mercados existentes automáticamente. Regenerar tipos/import map al cambiar colecciones.
 
-Los tests incluyen políticas, bootstrap HTTP por ambas rutas, aprovisionamiento concurrente, CRUD REST autorizado/denegado, validación, autoelevación, revocación con sesiones, último administrador y degradaciones/eliminaciones competidoras sobre PostgreSQL real. CI comprueba también la redacción de logs del servidor compilado y recuperación con pg_dump/pg_restore y down/up exclusivamente en clones con identidad y marca desechable verificadas. Ver la [política de logs](../../../../../docs/security/LOGGING.md) y el runbook. El resultado debe verificarse en el HEAD del PR antes de revisión.
+Los tests incluyen políticas, bootstrap HTTP por ambas rutas, aprovisionamiento concurrente, CRUD REST autorizado/denegado, validación, autoelevación, revocación con sesiones, último administrador y degradaciones/eliminaciones competidoras sobre PostgreSQL real. CI comprueba también la redacción de logs del servidor compilado y recuperación con pg_dump/pg_restore y down/up exclusivamente en clones con identidad y marca desechable verificadas. Ver la [política de logs](../../../../../docs/security/LOGGING.md) y el runbook. La integración se verificó en el HEAD del PR y posteriormente en el merge de `main` mediante CI.
 
-No hay aislamiento editorial de Media, contenido futuro, jobs o API pública. Media sigue requiriendo autenticación sin segmentación por sitio. TER-9, TER-10 y TER-13 siguen fuera del alcance. TER-8 no está terminado ni aprobado para producción o merge.
+No hay aislamiento editorial de Media, contenido futuro, jobs o API pública. Media sigue requiriendo autenticación sin segmentación por sitio. TER-9, TER-10 y TER-13 siguen fuera del alcance. TER-8 está integrado como base administrativa; **no está aprobado para producción** ni proporciona aislamiento editorial multisitio.

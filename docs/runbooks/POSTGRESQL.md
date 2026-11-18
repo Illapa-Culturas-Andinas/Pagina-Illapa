@@ -1,6 +1,6 @@
 # PostgreSQL 17: preflight, transición y recuperación
 
-TER-8 permanece en revisión técnica. Mantener PostgreSQL 17, Node 24.22.1, pnpm 11.28.11 y el lockfile. Usar credenciales operativas restringidas; el rol que aplica DDL no debe exponerse al frontend.
+TER-8 está integrado en `main` con verificaciones de integración en CI; las operaciones de producción todavía requieren revisión y aprobación propias. Mantener PostgreSQL 17, Node 24.22.1, pnpm 11.28.11 y el lockfile. Usar credenciales operativas restringidas; el rol que aplica DDL no debe exponerse al frontend.
 
 ## Preflight de lectura
 
