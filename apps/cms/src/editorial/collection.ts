@@ -1,5 +1,6 @@
 import { APIError, type Access, type CollectionConfig, type Field } from 'payload'
 import { editorialCommand, isEditorialWrite } from './workflow'
+import { requireEditorialIdentity } from './authority'
 
 const readSite: Access = async ({ req }) => {
   if (!req.user || req.user.collection !== 'users') return false
@@ -36,6 +37,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
       }],
     },
     endpoints: [{ path: '/editorial', method: 'post', handler: async req => {
+      requireEditorialIdentity(req)
       const input: unknown = await req.json?.()
       return Response.json(await editorialCommand(req, slug, contentFields, input))
     } }],

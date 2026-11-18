@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { createHash } from 'node:crypto'
 import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, type RequiredDataFromCollectionSlug, type DataFromCollectionSlug } from 'payload'
-import { lockAuthority, requireRole } from './authority'
+import { currentActor, lockAuthority, preauthenticate, requireRole } from './authority'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -28,6 +28,7 @@ function fingerprint(version: object, fields: readonly string[], site: number) {
  * The collection/field registry is resolved from server configuration, never HTTP input.
  */
 export async function editorialCommand(incoming: PayloadRequest, slug: string, fields: readonly string[], input: unknown) {
+  await preauthenticate(incoming)
   if (incoming.transactionID) throw new APIError('Editorial command owns its transaction', 400)
   const command = object(input)
   const action = command.action
@@ -49,23 +50,32 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   req.transactionID = transactionID
   try {
     const db = await lockAuthority(req)
+    await currentActor(req)
     let resource: Resource | undefined
     if (action !== 'create') {
       if (typeof command.id !== 'string' || typeof command.expectedVersion !== 'string') throw new APIError('Document and expected version required', 400)
       const result = await db.execute<Resource>(sql`SELECT * FROM editorial_resources WHERE collection = ${slug} AND document_id = ${command.id} FOR UPDATE`)
       resource = result.rows[0]
-      if (!resource) throw new APIError('Resource unavailable', 404)
+      if (!resource) throw new APIError('Editorial resource unavailable', 403)
     }
     let site = resource?.site_id
     if (action === 'create') {
       if (typeof command.siteId !== 'string') throw new APIError('siteId required', 400)
       const result = await db.execute<{ id: number }>(sql`SELECT id FROM sites WHERE site_id = ${command.siteId}`)
       site = result.rows[0]?.id
-      if (!site) throw new APIError('Site unavailable', 404)
+      if (!site) throw new APIError('Editorial resource unavailable', 403)
     }
-    if (!site) throw new APIError('Site required', 400)
+    if (!site) throw new APIError('Editorial resource unavailable', 403)
     const role = action === 'approve' || action === 'reject' ? 'reviewer' : action === 'publish' ? 'publisher' : 'editor'
     const actor = await requireRole(req, site, role)
+    // Hold a shared row lock through commit. Concurrent status changes either
+    // finish first and are observed here, or wait for this editorial operation.
+    const lifecycle = await db.execute<{ status: 'draft' | 'active' | 'archived' }>(sql`SELECT status FROM sites WHERE id = ${site} FOR SHARE`)
+    const status = lifecycle.rows[0]?.status
+    if (!status) throw new APIError('Editorial resource unavailable', 403)
+    if (status === 'archived' || action === 'publish' && status !== 'active') {
+      throw new APIError('Site lifecycle does not allow this editorial action', 409)
+    }
     if (resource && resource.version_id !== command.expectedVersion) invalid('Stale version')
     // Native IDs are server-generated; a digest additionally detects an in-place
     // change to their content through future adapter/version behavior.
