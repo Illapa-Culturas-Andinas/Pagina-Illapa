@@ -1,12 +1,5 @@
-# Identidad de mercado y configuración
+﻿# Identidad de mercado y configuración
 
-Un sitio no equivale a una carpeta de artículos ni a una copia del frontend.
+Un sitio no equivale a un idioma ni a una copia del frontend. El registro tipado vive en `registry.ts`; las carpetas técnicas son `english/`, `spanish/` y `portuguese/`. Los códigos de idioma son `en`, `es` y `pt`.
 
-- `en/`: piloto inglés. `andeancultures.com` es candidato, no destino aprobado.
-- `es/`: español, actualmente publicado en `illapa.com/es/`.
-- `pt/`: portugués, actualmente publicado en `illapa.com/pt/`.
-- `registry.ts`: catálogo tipado de sitios y variantes de portada.
-
-El código actual sigue ofreciendo tres rutas locales en una única instancia Next.js. La separación real por dominios, el aislamiento por Host y los despliegues independientes NO están implementados aún.
-No utilizar dominios candidatos para canonical, sitemap o redirecciones.
-El contenido de cada mercado residirá en Payload; `src/i18n` contiene únicamente cadenas de interfaz.
+El frontend ofrece tres rutas locales de demostración en una única instancia Next.js. El primer sitio nuevo será inglés. La separación por dominios, el aislamiento por Host y los despliegues independientes no están implementados. `andeancultures.com` e `illapaandeancultures.com` son candidatos sin aprobación; no se usan en canonical, sitemap o redirecciones. El contenido editorial futuro residirá en Payload; `src/i18n` contiene cadenas de interfaz.

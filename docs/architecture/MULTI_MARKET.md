@@ -16,7 +16,7 @@
 
 ## Regla principal
 **Compartir diseño base no implica compartir contenido editorial ni despliegue.**
-Un mismo TourPage se compone con contenido aprobado para un `siteId` específico; no se replica automáticamente el mismo texto en todos los dominios.
+La futura TourPage deberá componer contenido aprobado para un `siteId` específico. El identificador de sitio será independiente del idioma; varios sitios podrán compartir `en` sin compartir contenido.
 
 ## Variaciones
 Blogs, tours, destinos y categorías: plantillas comunes. Home: variantes prediseñadas. Excepciones visuales solo mediante composición y casos justificados.
@@ -32,8 +32,10 @@ Las rutas actuales `/`, `/es/` y `/pt/` siguen disponibles en un solo proceso lo
 Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado, autenticación multisitio ni CMS con Sites.
 
 ## Orden de trabajo
-1. Aprobar ADR y nombre comercial inglés.
-2. Implementar en CMS Sites + contenido y revisión asociados a siteId.
+1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
+2. Implementar Sites como base segura; después, contenido y revisión asociados a siteId.
 3. Exponer contratos de contenido publicado y validado.
 4. Implementar despliegues reales por sitio y aislamiento por host.
-5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cambiar DNS.
+5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cualquier lanzamiento. No hay cambio de DNS aprobado.
+
+El futuro modelo editorial deberá admitir destinos, subdestinos, categorías, páginas pilar, hubs y clústeres temáticos con enlaces internos. Su esquema corresponde a TER-10.
