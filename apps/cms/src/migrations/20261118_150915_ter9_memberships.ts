@@ -5,14 +5,14 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
    CREATE TYPE "public"."enum_site_memberships_role" AS ENUM('editor', 'reviewer', 'publisher');
   CREATE TABLE "site_memberships" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"user_id" integer NOT NULL,
-  	"site_id" integer NOT NULL,
-  	"role" "enum_site_memberships_role" NOT NULL,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "user_id" integer NOT NULL,
+    "site_id" integer NOT NULL,
+    "role" "enum_site_memberships_role" NOT NULL,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
-  
+
   ALTER TABLE "payload_locked_documents_rels" ADD COLUMN "site_memberships_id" integer;
   ALTER TABLE "site_memberships" ADD CONSTRAINT "site_memberships_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "site_memberships" ADD CONSTRAINT "site_memberships_site_id_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."sites"("id") ON DELETE set null ON UPDATE no action;
@@ -90,7 +90,7 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
   DROP FUNCTION illapa_immutable_evidence();
   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_site_memberships_fk";
   DROP TABLE "site_memberships";
-  
+
   DROP INDEX "payload_locked_documents_rels_site_memberships_id_idx";
   ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "site_memberships_id";
   DROP TYPE "public"."enum_site_memberships_role";`)
