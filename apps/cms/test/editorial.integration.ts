@@ -195,6 +195,9 @@ try {
     const checked = assert.rejects(() => pending)
     let queued = false
     for (let attempt = 0; attempt < 200 && !queued; attempt++) {
+      // PostgreSQL caches activity information inside a transaction. Refresh
+      // the observer snapshot so a request arriving after the first poll is seen.
+      await client.query('SELECT pg_stat_clear_snapshot()')
       const waiting = await client.query<{ queued: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
         WHERE wait_event_type = 'Lock' AND query LIKE 'UPDATE illapa_authority_guard SET revision%'
         AND pid <> pg_backend_pid()) AS queued`)
@@ -279,6 +282,7 @@ try {
     const checked = assert.rejects(() => pending, /Editorial REST status 409/)
     let queued = false
     for (let attempt = 0; attempt < 200 && !queued; attempt++) {
+      await siteLocker.query('SELECT pg_stat_clear_snapshot()')
       const waiting = await siteLocker.query<{ queued: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
         WHERE wait_event_type='Lock' AND query LIKE 'SELECT status FROM sites%'
         AND pid <> pg_backend_pid()) AS queued`)
