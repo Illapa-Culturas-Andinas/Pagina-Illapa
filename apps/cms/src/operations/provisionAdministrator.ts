@@ -13,7 +13,10 @@ export async function provisionAdministrator(payload: Payload, email: string, pa
     if (existing.totalDocs !== 0) throw new Error('Provisioning requires an empty users collection')
     return await payload.create({ collection: 'users', overrideAccess: true, context: { [trustedProvisioning]: true }, data: { email, password, role: 'administrator' } })
   } finally {
-    await connection.query('SELECT pg_advisory_unlock(81735008)')
-    connection.release()
+    try {
+      await connection.query('SELECT pg_advisory_unlock(81735008)')
+    } finally {
+      connection.release()
+    }
   }
 }
