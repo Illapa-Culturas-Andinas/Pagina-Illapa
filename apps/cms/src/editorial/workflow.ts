@@ -93,9 +93,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       } else if (action === 'publish') {
         if (state !== 'approved') invalid('Current version approval required')
         // Check the most recent transition, including returns/rejections, for THIS revision.
-        const decision = await db.execute<{ action: string }>(sql`SELECT action FROM editorial_events
+        const decision = await db.execute<{ action: string; actor_id: number }>(sql`SELECT action, actor_id FROM editorial_events
           WHERE collection = ${slug} AND document_id = ${id} AND version_id = ${version} ORDER BY id DESC LIMIT 1`)
         if (decision.rows[0]?.action !== 'approve') invalid('Current approval required')
+        const reviewer = await db.execute(sql`SELECT m.id FROM site_memberships m JOIN users u ON u.id = m.user_id
+          WHERE m.user_id = ${decision.rows[0].actor_id} AND m.site_id = ${site} AND m.role = 'reviewer'
+          AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`)
+        if (!reviewer.rows.length) invalid('Approving reviewer authority was revoked')
         const latest = await payload.findVersions({ collection, req, overrideAccess: true, where: { parent: { equals: id } }, sort: '-id', limit: 1, depth: 0 })
         if (String(latest.docs[0]?.id) !== version) invalid('Native version changed')
         // Publish the exact stored native snapshot, never content supplied by the publisher.

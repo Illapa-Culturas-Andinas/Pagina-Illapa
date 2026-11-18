@@ -58,8 +58,8 @@ try {
   const native = await payload.findVersions({ collection: slug, where: { parent: { equals: doc.id } }, overrideAccess: true })
   assert.equal(String(native.docs[0].id), doc.version, 'approval identity must be native version ID')
   for (const user of [undefined, outsider]) {
-    const result = await payload.find({ collection: slug, user, overrideAccess: false, draft: true })
-    assert.equal(result.totalDocs, 0)
+    if (!user) await assert.rejects(() => payload.find({ collection: slug, user, overrideAccess: false, draft: true }))
+    else assert.equal((await payload.find({ collection: slug, user, overrideAccess: false, draft: true })).totalDocs, 0)
     await assert.rejects(() => payload.findByID({ collection: slug, id: doc.id, user, overrideAccess: false, draft: true }))
   }
   for (const token of [undefined, tokens[3]]) await denied(await http(`editorial-fixture/${doc.id}?draft=true`, 'GET', token))
@@ -102,7 +102,10 @@ try {
   assert.equal(Reflect.get(published, '_status'), 'published')
   doc = await local(editor, command('edit', doc, { content: { title: 'Revision four' } }))
   await local(editor, command('submit', doc))
+  await local(reviewer, command('approve', doc))
   await payload.delete({ collection: 'site-memberships', id: reviewerGrant.id, user: admin, overrideAccess: false })
+  await assert.rejects(() => local(publisher, command('publish', doc)), 'reviewer revocation invalidates unconsumed approval')
+  await local(editor, command('return', doc)); await local(editor, command('submit', doc))
   await assert.rejects(() => local(reviewer, command('approve', doc)))
   await denied(await http('editorial-fixture/editorial', 'POST', tokens[1], command('approve', doc)))
   await local(reviewer2, command('approve', doc))
@@ -119,6 +122,12 @@ try {
     await checked
   } finally { client.release() }
   await denied(await http('editorial-fixture/editorial', 'POST', tokens[2], command('publish', doc)))
+  const secondSiteGrant = await grant(editor, 'editor', sites[1])
+  const secondDoc = await local(editor, { action: 'create', siteId: 'illapa-other', content: { title: 'Second site' } })
+  await local(editor, command('submit', secondDoc))
+  await assert.rejects(() => local(reviewer2, command('approve', secondDoc)), 'roles cannot transfer across sites')
+  await payload.delete({ collection: 'site-memberships', id: secondSiteGrant.id, user: admin, overrideAccess: false })
+  await denied(await http(`editorial-fixture/${secondDoc.id}?draft=true`, 'GET', tokens[0]))
   await assert.rejects(() => payload.db.pool.query('UPDATE editorial_events SET actor_id=0'))
   await assert.rejects(() => payload.db.pool.query('DELETE FROM editorial_revisions'))
   const audit = await payload.db.pool.query('SELECT * FROM editorial_events ORDER BY id')

@@ -124,3 +124,7 @@ jobs:
             sleep 2
           done
           NODE_ENV=production PAYLOAD_CONFIG_PATH=test/editorial.config.ts CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-editorial.log pnpm --filter @illapa/cms test:editorial
+      - name: Recover actual editorial versions, grants and immutable audit
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/editorial-recovery.sh
