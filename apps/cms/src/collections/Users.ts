@@ -1,6 +1,8 @@
-import { APIError, type CollectionConfig } from 'payload'
+import { APIError, type Access, type CollectionConfig } from 'payload'
 import { trustedProvisioning } from '../access/provisioning.ts'
 import { isAdministrator } from '../access/administrator.ts'
+
+const administratorOrSelf: Access = async ({ req }) => await isAdministrator({ req }) || (req.user ? { id: { equals: req.user.id } } : false)
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -8,9 +10,9 @@ export const Users: CollectionConfig = {
   admin: { useAsTitle: 'email' },
   access: {
     admin: isAdministrator,
-    read: async ({ req }) => await isAdministrator({ req }) || (req.user ? { id: { equals: req.user.id } } : false),
+    read: administratorOrSelf,
     create: isAdministrator,
-    update: async ({ req }) => await isAdministrator({ req }) || (req.user ? { id: { equals: req.user.id } } : false),
+    update: administratorOrSelf,
     delete: isAdministrator,
   },
   hooks: {
