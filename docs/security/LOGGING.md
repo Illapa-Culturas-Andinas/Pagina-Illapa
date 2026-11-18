@@ -8,4 +8,4 @@ Usar `payload.logger` y códigos de operación para diagnosticar errores. No env
 
 Los tests ejercitan el logger real de Payload/Pino con sentinelas, errores anidados, serializados, cíclicos e interpolación. La integración usa el CMS compilado y rechazos reales de PostgreSQL/REST: compara su archivo de logs con correos, salt, hash, contraseña y JWT de los fixtures, conservados solo en memoria. Una aserción fallida informa de la categoría del problema sin imprimir los valores. Debe observarse un rechazo redactado para evitar que un archivo vacío produzca una falsa evidencia positiva.
 
-El alcance no incluye borrar o reescribir logs históricos. Antes de compartir evidencia previa, revisar acceso y retención sin copiar credenciales a tickets o conversaciones. TER-8 permanece pendiente de revisión técnica.
+El alcance no incluye borrar o reescribir logs históricos. Antes de compartir evidencia previa, revisar acceso y retención sin copiar credenciales a tickets o conversaciones. TER-8 fue integrado tras pruebas del logger en CI; este control no sustituye la configuración segura de PostgreSQL y transportes de logs en cada entorno.
