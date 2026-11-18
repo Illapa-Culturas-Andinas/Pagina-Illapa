@@ -26,7 +26,7 @@ export async function assertDisposableDown(db: MigrateDownArgs['db']): Promise<v
   }
   // Inspect the actual transaction connection, never trust DATABASE_URL alone.
   const result = await db.execute<{ name: string; oid: number; marker: string | null }>(sql`
-    SELECT datname AS name, oid::integer AS oid, obj_description(oid, 'pg_database') AS marker
+    SELECT datname AS name, oid::integer AS oid, shobj_description(oid, 'pg_database') AS marker
     FROM pg_database WHERE datname = current_database()
   `)
   const identity = result.rows[0]
