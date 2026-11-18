@@ -17,9 +17,31 @@ Base reutilizable para el CMS de Illapa, sobre Payload **3.93.0** y PostgreSQL *
 | Editar una concesión existente | No | No | No | No: revocar y conceder |
 | Borrar contenido/restaurar versiones directamente | No | No | No | No |
 
+Estos permisos también están sujetos al ciclo de vida del sitio descrito abajo; tener una membresía no permite escribir en un sitio archivado ni publicar en un sitio draft.
+
 Combinar editor y revisor no permite aprobar una versión propia. El publicador puede ser autor si otra persona autorizada revisó la versión. Usuarios bloqueados o eliminados carecen de autoridad. El bootstrap CLI, los perfiles propios, las sesiones y la protección del último administrador de TER-8 se conservan.
 
 Solo un administrador global vigente puede conceder/revocar; tampoco puede cambiar sus propias concesiones. Si necesita un rol editorial, otro administrador debe concederlo. Las comprobaciones se repiten bajo bloqueo consultando PostgreSQL; no dependen del rol almacenado en un JWT antiguo. Los cambios de membresía dejan evidencia con actor, usuario afectado, sitio, rol, operación y fecha UTC.
+
+## Rechazo temprano y errores externos
+
+El endpoint exige una identidad `users` válida antes de leer el cuerpo JSON. El servicio compartido hace la misma comprobación para Local API y consulta el usuario vigente, no bloqueado, mediante una lectura sin transacción. Una solicitud anónima, de otra colección, con usuario inexistente o bloqueado se rechaza antes de `beginTransaction` y antes del guard global. Esto es una barrera inicial, no una decisión de autorización: dentro de la transacción se vuelven a consultar la identidad actual y la membresía después de adquirir el bloqueo. Una revocación concurrente sigue siendo efectiva.
+
+Para un actor sin el rol requerido, crear en un `siteId` inexistente y crear en uno existente sin acceso producen exactamente el mismo **403** y mensaje `Editorial resource unavailable`. La misma regla se aplica al lookup de documentos en comandos editoriales. El endpoint administrativo Sites conserva la política de TER-8 y también se prueba por REST contra IDs existentes/inexistentes con actores no administradores. No se promete igualdad de tiempos; se evita diferenciar existencia mediante código o cuerpo de respuesta. Los errores de ciclo de vida se emiten únicamente después de comprobar la membresía/rol.
+
+## Ciclo de vida del sitio
+
+| Estado de Sites | Lectura con membresía | Crear/editar y revisar con el rol adecuado | Publicar una revisión aprobada |
+| --- | --- | --- | --- |
+| `draft` | Permitida | Permitido, incluidos envío, devolución, aprobación y rechazo | Denegado |
+| `active` | Permitida | Permitido | Permitido con todas las comprobaciones editoriales |
+| `archived` | Permitida, también para borradores | Denegado: todas las acciones editoriales quedan congeladas | Denegado |
+
+Un rechazo por ciclo de vida devuelve **409**, no crea una revisión ni consume una aprobación ni agrega un evento editorial exitoso. Archivar conserva snapshots, concesiones, decisiones y auditoría; no convierte documentos publicados en borradores. Reactivar tampoco publica automáticamente: una aprobación conservada solo puede consumirse si aún coinciden versión/huella, último estado y permisos vigentes del publicador/revisor. Editar después de reabrir genera otra revisión e invalida la autorización previa normalmente.
+
+El estado se lee bajo `SELECT ... FOR SHARE` en la fila de Sites y ese bloqueo se conserva hasta el commit. Si archivar está escribiendo primero, la publicación espera y observa `archived`; si el comando editorial adquirió primero el bloqueo compartido, el cambio de estado espera a su commit. Esto también cubre un cambio concurrente a `draft`. Se usan los controles de filas ya existentes de PostgreSQL, sin migración adicional ni alteración de las protecciones de TER-8.
+
+`active` habilita únicamente esta elegibilidad editorial privada. Ningún estado verifica dominios, modifica DNS ni activa rutas públicas; los dominios permanecen `pending`. Archivar no implementa retirada de una futura API pública: TER-13 todavía debe definir ese contrato. Actualmente toda lectura de contenido, incluso publicado/archivado, requiere membresía.
 
 ## Transiciones
 
@@ -48,7 +70,7 @@ Se investigó el código instalado y fijado de Payload 3.93.0: `saveVersion` cre
 
 ## Atomicidad y límites de confianza
 
-Cada comando crea una transacción real del adaptador PostgreSQL con aislamiento READ COMMITTED. Antes de leer autoridad actualiza `illapa_authority_guard`, la misma fila que serializa cambios de Users en TER-8. Membresías también utilizan esa fila, tanto en hooks como en trigger SQL. La lectura de roles ocurre después de adquirir el bloqueo. La validación, las escrituras nativas, la revisión y el evento se confirman juntas; un error revierte todo.
+Después de superar la preautenticación de solo lectura, cada comando crea una transacción real del adaptador PostgreSQL con aislamiento READ COMMITTED. Antes de la revalidación de autoridad actualiza `illapa_authority_guard`, la misma fila que serializa cambios de Users en TER-8. Membresías también utilizan esa fila, tanto en hooks como en trigger SQL. La decisión de roles ocurre después de adquirir el bloqueo y el ciclo de vida se comprueba bajo el bloqueo de fila de Sites. La validación, las escrituras nativas, la revisión y el evento se confirman juntas; un error revierte todo.
 
 Además se bloquea el recurso con `FOR UPDATE` y se exige `expectedVersion`. Dos decisiones sobre el mismo estado, dos ediciones con la misma precondición y dos publicaciones de la misma aprobación solo permiten una operación válida. Si la revocación confirma primero, una publicación en espera ve el permiso retirado. Si publicar obtiene primero el bloqueo, confirma antes de la revocación: es el orden serial válido, no una promesa de cancelar operaciones ya confirmadas.
 
@@ -60,7 +82,7 @@ No existe ruta GraphQL en el CMS ni tareas/jobs editoriales configurados. Una in
 
 ## Contrato de integración para TER-10 y TER-13
 
-TER-10 puede registrar `editorialCollection(slug, fields)` de `apps/cms/src/editorial/collection.ts`. La fábrica compone access control, versiones, guards y `POST /api/<slug>/editorial`. Los campos deben ser persistidos, planos, no localizados y tener nombres no reservados; Rich Text y relaciones se conservan como valores del snapshot. Arrays, grupos, bloques, joins, campos UI y campos localizados se rechazan. Ampliarlos exige definir y probar su contrato de revisión; no habilitar localización sin separar revisiones por locale.
+TER-10 puede registrar `editorialCollection(slug, fields)` de `apps/cms/src/editorial/collection.ts`. La fábrica compone access control, versiones, guards y `POST /api/<slug>/editorial`. Los campos deben ser persistidos, planos, no localizados y tener nombres no reservados; Rich Text y relaciones se conservan como valores del snapshot. Arrays, grupos, bloques, joins, campos UI y campos localizados se rechazan. Los campos localizados y compuestos requieren una ampliación posterior del contrato editorial, con diseño y pruebas específicos antes de integrar itinerarios, FAQ o modelos turísticos. No se afirma que esos modelos estén soportados. No habilitar localización sin separar revisiones por locale.
 
 Ejemplos del cuerpo de los comandos:
 
@@ -88,7 +110,11 @@ Para revocar, un administrador distinto elimina la concesión con `DELETE /api/s
 
 ## Evidencia y riesgos para Code Review
 
-La [CI del PR](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/6/checks) ejecuta ambos jobs obligatorios: `verify` y `editorial-integration`. La [ejecución 44335462029](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/actions/runs/44335462029) verificó ambos sobre `a9ee781`: instalación congelada, lint, typecheck, build, 15 tests existentes, regresiones TER-8 con REST/Local API, migraciones limpias, down/up y recuperación; además, la integración editorial real y recuperación con evidencia. También comprueba carreras REST/Local entre procesos y observa `pg_stat_activity` para confirmar la publicación bloqueada detrás de una revocación. El estado definitivo debe verificarse contra el HEAD final del PR.
+La [CI del PR](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/6/checks) ejecuta ambos jobs obligatorios: `verify` y `editorial-integration`. La [ejecución 44357316035](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/actions/runs/44357316035) verificó ambos sobre `4baff16`, antes de esta actualización documental: instalación congelada, lint, typecheck, build, 15 tests existentes, regresiones TER-8 con REST/Local API, migraciones limpias, down/up y recuperación; además, la integración editorial real y recuperación con evidencia. El estado definitivo debe verificarse contra el HEAD final del PR.
+
+Las correcciones del review se prueban sin mocks de autorización: un contador alrededor del adaptador real confirma cero inicios de transacción para identidades rechazadas; una conexión PostgreSQL mantiene ocupado el guard mientras solicitudes anónimas REST/Local API deben fallar sin esperar ni encolarse. Se comparan exactamente status y cuerpo de Sites existentes/inexistentes con el mismo actor sin autoridad. Se prueban todos los comandos congelados en `archived`, lectura autorizada, preparación/revisión en `draft`, publicación privada en `active`, conservación de evidencia y dominios `pending`.
+
+También se observa `pg_stat_activity` para confirmar publicaciones realmente bloqueadas detrás de una revocación y de un archivado concurrente. El observador llama `pg_stat_clear_snapshot()` entre sondeos: PostgreSQL retiene la captura de actividad durante una transacción; ver la [documentación de PostgreSQL 17](https://www.postgresql.org/docs/17/monitoring-stats.html#MONITORING-STATS-VIEWS). La prueba conserva la exigencia de ver la espera y el rechazo posterior, sin sustituirla por una simulación ni deshabilitar controles.
 
 La suite editorial cubre membresías múltiples, aislamiento, concesiones duplicadas, ausencia de privilegios implícitos/self grants, lectura de borradores, separación autor/revisor, rechazo de estados/sitios arbitrarios, bypasses nativos/restore, versiones antiguas y alteradas, decisiones simultáneas, edición durante revisión, publicación doble y revocaciones. Escanea los logs del servidor buscando contraseñas, JWT, emails, salts y hashes reales del ensayo. No sustituye estas comprobaciones por mocks ni inspecciones de archivos.
 

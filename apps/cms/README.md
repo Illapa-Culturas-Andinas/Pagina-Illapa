@@ -6,6 +6,8 @@ Un solo CMS de Illapa administrará sitios de distintos mercados, comenzando por
 
 `Users`, `Media`, `Sites` y `site-memberships` están registradas. TER-9 incorpora membresías por sitio y una fábrica editorial reutilizable, con aprobación de versión nativa y publicación transaccional. No hay colecciones comerciales ni contratos públicos. La política administrativa y el bootstrap se explican en [Sites](src/collections/sites/README.md); los permisos, transiciones y límites editoriales, en [Seguridad editorial](../../docs/security/EDITORIAL.md).
 
+El ciclo de vida de Sites limita el workflow: `draft` permite preparar/revisar sin publicar; `active` permite publicar bajo aprobación; `archived` permite lectura con membresía y congela las acciones editoriales. Ninguno activa dominios o rutas públicas. Campos localizados y compuestos siguen requiriendo una ampliación posterior del contrato.
+
 Para ejecutar en local: configurar `apps/cms/.env` desde `.env.example`, levantar la base local y ejecutar `pnpm --filter @illapa/cms dev`.
 
 Antes de abrir a editores o producción faltan la integración de modelos TER-10, contratos TER-13, interfaz editorial, medioteca gobernada y validación operativa de backups/secretos. El Admin Panel continúa limitado a administradores globales.
