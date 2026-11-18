@@ -1,4 +1,5 @@
 import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
+import { assertDisposableDown } from '../operations/disposableDatabase'
 
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   // Fail before DDL on an untracked dev/bootstrap schema. Never erase or adopt it implicitly.
@@ -188,9 +189,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
-  if (process.env.ILLAPA_ALLOW_DESTRUCTIVE_DOWN !== 'disposable-only') {
-    throw new Error('DESTRUCTIVE: initial down deletes users, media and sites. Disposable databases only; see recovery runbook.')
-  }
+  await assertDisposableDown(db)
   await db.execute(sql`
    DROP TABLE "users_sessions" CASCADE;
   DROP TABLE "users" CASCADE;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { getPayload } from 'payload'
 import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
@@ -6,6 +7,8 @@ import { provisionAdministrator } from '../src/operations/provisionAdministrator
 const password = 'ter8-disposable-password-20-plus'
 const restBase = process.env.CMS_TEST_REST_URL
 assert.ok(restBase, 'REST integration is mandatory; start the built CMS and set CMS_TEST_REST_URL')
+const logFile = process.env.CMS_TEST_LOG_FILE
+assert.ok(logFile, 'CMS_TEST_LOG_FILE is required to verify real server log redaction')
 const payload = await getPayload({ config })
 const request = (path: string, method = 'GET', token?: string, data?: unknown) => fetch(restBase + '/api/' + path, {
   method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'JWT ' + token } : {}) },
@@ -84,6 +87,8 @@ try {
   const secondResponse = await request('users', 'POST', adminToken, { email: 'second-admin@example.test', password, role: 'administrator' })
   assert.equal(secondResponse.status, 201)
   const second = ((await secondResponse.json()) as { doc: { id: number; email: string; role: 'administrator' } }).doc
+  // Keep these only in memory. Never print credential values on assertion failure.
+  const credentials = await payload.db.pool.query<{ email: string; salt: string; hash: string }>('SELECT email, salt, hash FROM users')
   const secondToken = await login(second.email)
   assert.equal((await request('sites', 'GET', secondToken)).status, 200)
   assert.equal((await request('users/' + second.id, 'PATCH', adminToken, { role: 'member' })).status, 200)
@@ -109,7 +114,15 @@ try {
     request('users/' + second.id, 'PATCH', adminToken, { role: 'member' }),
     request('users/' + administrator.id, 'PATCH', freshSecondToken, { role: 'member' }),
   ])
-  assert.equal(revocations.filter(response => response.status === 200).length, 1)
+  // A caller revoked between collection and field access can receive 200 with
+  // role stripped (the same semantics as the self-promotion regression test).
+  // Assert the committed role change, not just an HTTP status.
+  const revocationResults = await Promise.all(revocations.map(async response => ({
+    status: response.status,
+    body: await response.json() as { doc?: { role?: string } },
+  })))
+  assert.equal(revocationResults.filter(result => result.status === 200 && result.body.doc?.role === 'member').length, 1)
+  assert.ok(revocationResults.every(result => result.status >= 400 || result.body.doc?.role === 'member' || result.body.doc?.role === 'administrator'))
   let admins = await payload.find({ collection: 'users', where: { role: { equals: 'administrator' } } })
   assert.equal(admins.totalDocs, 1)
   const survivor = admins.docs[0]
@@ -127,6 +140,13 @@ try {
   assert.equal(admins.totalDocs, 1)
   const deletedToken = admins.docs[0].id === administrator.id ? tokens[1] : tokens[0]
   await denied(await request('sites', 'GET', deletedToken))
+  const serverLogs = await readFile(logFile, 'utf8')
+  for (const value of [...credentials.rows.flatMap(row => [row.email, row.salt, row.hash]), password, adminToken, memberToken, secondToken]) {
+    assert.ok(value && !serverLogs.includes(value), 'Sensitive authentication material appeared in server logs')
+  }
+  assert.ok(serverLogs.includes('Database operation failed; details redacted'), 'must observe an actual redacted database rejection')
+  assert.ok(!serverLogs.includes('Failed query:') && !serverLogs.includes('params:'), 'raw SQL diagnostics appeared in server logs')
+  console.log('TER-8: actual server log scan passed for credential values, JWTs and SQL parameters')
   console.log('TER-8: PostgreSQL + Local API + REST bootstrap, CRUD, revocation, sessions and concurrency passed')
 } finally {
   await payload.destroy()

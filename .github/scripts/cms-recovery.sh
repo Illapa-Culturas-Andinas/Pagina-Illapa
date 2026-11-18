@@ -15,25 +15,43 @@ snapshot() {
 
 pg pg_dump -U illapa -d illapa_cms -Fc -f /tmp/ter8-before.dump
 before="$(snapshot illapa_cms)"
-pg createdb -U illapa illapa_down_clone
-pg pg_restore -U illapa -d illapa_down_clone --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
-test "$(snapshot illapa_down_clone)" = "$before"
-export DATABASE_URL="$base_url/illapa_down_clone"
+# A simple flag must not authorize down on the source, even with its exact name.
+if ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE=illapa_cms pnpm --filter @illapa/cms exec payload migrate:down; then
+  echo 'ERROR: down was allowed on the non-disposable source'; exit 1
+fi
+test "$(snapshot illapa_cms)" = "$before"
+clone="illapa_disposable_$(openssl rand -hex 16)"
+pg createdb -U illapa "$clone"
+pg pg_restore -U illapa -d "$clone" --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
+test "$(snapshot "$clone")" = "$before"
+export DATABASE_URL="$base_url/$clone"
 pnpm --filter @illapa/cms db:preflight
 if pnpm --filter @illapa/cms exec payload migrate:down; then
   echo 'ERROR: down was allowed without disposable opt-in'; exit 1
 fi
-test "$(snapshot illapa_down_clone)" = "$before"
+test "$(snapshot "$clone")" = "$before"
+export ILLAPA_DISPOSABLE_DATABASE="$clone"
+if ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down; then
+  echo 'ERROR: down was allowed on an unmarked database'; exit 1
+fi
+test "$(snapshot "$clone")" = "$before"
+# Out-of-band attestation belongs to this actual database OID and expires.
+clone_oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHERE datname=current_database()')"
+expires_at="$(date -u -d '+1 hour' +%s)"
+pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$clone_oid,\"expiresAt\":$expires_at}';"
+if NODE_ENV=production ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down; then
+  echo 'ERROR: down was allowed with NODE_ENV=production'; exit 1
+fi
 # Payload reverts a whole batch. Fresh installs have both migrations in one
 # batch; upgraded installations can have two. Stop when bookkeeping is gone.
-while test "$(pg psql -U illapa -d illapa_down_clone -Atc "SELECT to_regclass('public.payload_migrations') IS NOT NULL")" = t; do
-  remaining="$(pg psql -U illapa -d illapa_down_clone -Atc 'SELECT count(*) FROM payload_migrations')"
+while test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.payload_migrations') IS NOT NULL")" = t; do
+  remaining="$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM payload_migrations')"
   test "$remaining" -gt 0 || break
   ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only pnpm --filter @illapa/cms exec payload migrate:down
 done
-test "$(pg psql -U illapa -d illapa_down_clone -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='users'")" = 0
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='users'")" = 0
 pnpm --filter @illapa/cms migrate
-test "$(pg psql -U illapa -d illapa_down_clone -Atc 'SELECT count(*) FROM users')" = 0
+test "$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM users')" = 0
 
 # Recovery uses a new empty database; the source and down/up clone are retained.
 pg createdb -U illapa illapa_recovered

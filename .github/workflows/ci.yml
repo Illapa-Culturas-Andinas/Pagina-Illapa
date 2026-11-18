@@ -68,7 +68,7 @@ jobs:
             if curl -s -o /dev/null http://127.0.0.1:3001/api/sites; then break; fi
             sleep 2
           done
-          NODE_ENV=production CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms test:integration
+          NODE_ENV=production CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-cms.log pnpm --filter @illapa/cms test:integration
 
       - name: Disposable rollback and backup recovery
         env:
