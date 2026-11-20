@@ -146,7 +146,7 @@ export function EditorialWorkspace() {
       {resource && !dirty && !loading && <div aria-label="Acciones editoriales">
         {editor && ['draft', 'rejected'].includes(resource.state) && <button disabled={busy} onClick={() => void run('submit')}>Enviar a revisión</button>}
         {editor && ['in-review', 'approved', 'rejected'].includes(resource.state) && <button disabled={busy} onClick={() => void run('return')}>Devolver a borrador</button>}
-        {site?.roles.includes('reviewer') && resource.state === 'in-review' && <><button disabled={busy} onClick={() => void run('approve')}>Aprobar versión</button><button disabled={busy} onClick={() => void run('reject')}>Rechazar versión</button></>}
+        {site?.status !== 'archived' && site?.roles.includes('reviewer') && resource.state === 'in-review' && <><button disabled={busy} onClick={() => void run('approve')}>Aprobar versión</button><button disabled={busy} onClick={() => void run('reject')}>Rechazar versión</button></>}
         {site?.roles.includes('publisher') && site.status === 'active' && resource.state === 'approved' && <button disabled={busy} onClick={() => void run('publish')}>Publicar versión aprobada</button>}
       </div>}
       <button disabled={busy} onClick={() => void reload()}>Recargar versión guardada</button>
