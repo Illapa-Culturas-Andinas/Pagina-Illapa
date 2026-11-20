@@ -11,3 +11,11 @@ La publicación del contenido y la promoción de ruta comparten la transacción 
 Se extiende la fábrica con campos compuestos cerrados, serialización determinista y validación de referencias. La interfaz propia llama al mismo servicio seguro en lugar de habilitar escrituras nativas. No hay localización por campo hasta disponer de revisiones por locale. La contención del guard y el crecimiento sin poda siguen siendo límites conocidos, a medir antes de producción.
 
 Ver [modelos, operación y contratos](../content-model/EDITORIAL_MODELS.md). Los modelos no cambian componentes de Royer ni activan dominios. La medioteca binaria por sitio sigue en TER-11.
+
+## Seguimiento de auditoría del PR #9
+
+El editor operativo reutiliza LexicalComposer, RichTextPlugin, ListPlugin, HistoryPlugin y LinkNode de las dependencias Payload 3.93.0, con un adaptador limitado al comando TER-9. Se descartó usar el guardado del formulario nativo: evita el contrato de aprobación. RenderLexical es experimental y el campo nativo difiere las actualizaciones; la captura síncrona y el selector por sitio permanecen en el adaptador. No se implementa otro motor de edición ni conversión HTML/texto. Los links son identidades tipadas del mismo sitio, indexadas y revisadas con el árbol completo.
+
+Home y `/` son equivalentes dentro de Pages. No cambia el DDL: los enlaces usan JSONB y el índice de referencias existentes; los constraints de rutas siguen vigentes. Datos legados incoherentes requieren una nueva revisión, sin modificar evidencia histórica.
+
+La protección local compara snapshots completos, cancela cargas obsoletas y pide guardar/continuar/descartar antes de reemplazar datos. `beforeunload` no ofrece recuperación persistente. La aprobación de Royer sobre campos/plantillas y Categories continúa pendiente de evidencia externa.

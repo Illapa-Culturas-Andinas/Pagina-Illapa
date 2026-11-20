@@ -125,3 +125,9 @@ Riesgos que requieren revisión:
 3. No se certifican colecciones comerciales, contenido localizado/compuesto, medios gobernados, publicación pública, interfaz editorial ni operación de producción. Tampoco se protege contra un propietario de PostgreSQL que desactive triggers deliberadamente.
 
 No se realizó merge ni despliegue. No hay herramienta Linear conectada en esta sesión: el ticket no se modificó. Estado recomendado cuando el HEAD final esté verde: **In Review**, nunca Done antes de aprobación y merge.
+
+## Seguimiento TER-10: cuerpo estructurado
+
+`src/editorial/lexical.ts` acepta una gramática cerrada y el LinkNode interno v3 de Payload. Sus referencias primitivas se autorizan por sitio bajo el mismo guard TER-9 y se revalidan al publicar. No se aceptan HTML, CSS, URLs inline externas ni documentos poblados. La huella incluye encabezados, orden, formatos y destino de cada enlace. Las pruebas manipulan una referencia directamente en JSONB después de aprobar y comprueban el rechazo; también revocan al revisor y rechazan la publicación.
+
+El adaptador del panel no agrega privilegios ni habilita escrituras nativas. Conservar el borrador ante errores y navegación no constituye autosave ni almacenamiento persistente. La decisión de descartar usa un diálogo modal y el navegador controla el aviso de salida. Un POST reconocido con GET fallido conserva identidad y versión para reintentar un edit; una respuesta POST perdida sigue siendo un caso de resultado incierto, sin promesa de idempotencia.

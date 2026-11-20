@@ -10,7 +10,7 @@ Node 24.22.1, pnpm 11.28.11, Payload 3.93.0 y PostgreSQL 17-alpine. Se usa un co
 
 | Área | Comprobación |
 | --- | --- |
-| Herramientas | Install frozen, lint, typecheck, build y 17 tests del monorepo |
+| Herramientas | Install frozen, lint, typecheck, build y 22 tests del monorepo |
 | Modelos | Los cinco tipos, contenido Lexical/arrays/bloques/SEO, referencias y publicación real |
 | Rutas | Normalización, técnicas/malformadas, colisión entre tipos, sitios distintos, raíz, carrera de reserva y contención de clave PostgreSQL desde conexiones independientes |
 | Aprobación | Cambios de itinerario, FAQ, relaciones y pathname cambian revisión; ID nativo/huella exacta; manipulación SQL de fila anidada tras aprobación rechazada |
@@ -30,7 +30,22 @@ El PR y sus checks son la evidencia del HEAD concreto. El workflow `content-inte
 - TER-13/27: contrato público definitivo, caché/retirada y plantillas frontend. No se cambia `apps/web` ni se ofrece una API pública paralela.
 - TER-16/Marketing: aprobación comercial de arquitectura, oferta, intención, mercado y dominio.
 - TER-29: canonicals absolutos, hreflang real, sitemap y redirecciones activas. El CMS solo registra propuestas y conserva URLs anteriores.
-- El editor de texto del panel crea párrafos Lexical; no incluye toda la barra de herramientas. El subconjunto permitido excluye HTML, estilos arbitrarios, uploads y enlaces embebidos; los enlaces internos usan relaciones.
+- El panel usa los plugins/nodos oficiales de Lexical mediante un adaptador TER-9 acotado: H2/H3, listas, cita, formato y links internos por identidad. Excluye HTML, estilos arbitrarios, uploads y URLs inline externas; no es una plantilla frontend pública.
+- `beforeunload` depende del navegador y no recupera contenido tras cierre forzado; no se implementa autosave persistente.
 - Se preservan contención del guard global e historial sin poda de TER-9. Medir rendimiento/retención antes de producción.
 
 El PR permanece en borrador para revisión. No hay merge automático ni declaración de TER-10 Done.
+
+
+## Auditoría de seguimiento: 20 de noviembre de 2026
+
+Se leyeron todos los comentarios del PR #9 (incluida la auditoría `7029280071`), sin reviews ni comentarios inline adicionales. HEAD inicial/remoto: `81e2ee7751801be50fcfe6d75b4d1f8dbd03d376`. La reproducción inicial ejecutada contra las funciones originales demostró que editar un heading producía un paragraph. La regresión definitiva comprueba el árbol real en Payload/PostgreSQL y Chromium, sin basarse en buscar texto en el fuente.
+
+Se agregan `audit-regressions.test.mjs`, fixture estructurado, aserciones REST/Local API de equivalencia home/raíz y links inline, restauración histórica deliberada, manipulación SQL de referencias y revocación del revisor. Chromium verifica el recorrido estructurado completo y los casos A-F, búsqueda de relaciones, Atrás/recarga, doble clic, guardar y continuar, fallo de refresh posterior al commit y home por sitio. El reporte del PR y sus jobs identifican el HEAD ejecutado; no deben reutilizarse los checks del HEAD inicial como evidencia del cierre.
+
+El entorno Windows tenía Node 24.21.0; se instaló Node 24.22.1 en una carpeta temporal sin cambiar las versiones exigidas ni el lockfile. PostgreSQL 17 se ejecuta en contenedores creados exclusivamente para el ensayo. La copia temporal de TER-9 usa su fixture y webpack porque Turbopack rechaza el junction a node_modules fuera de su raíz; el build principal y CI usan Turbopack. Los logs de servidores de ensayo se capturan en UTF-8 para que las aserciones de redacción lean sus bytes reales.
+
+
+Resultados locales de seguimiento: instalacion congelada, lint sin warnings, typecheck, build global y 22 tests unitarios aprobados. `test:content` usa PostgreSQL 17.12 y servidor REST real; `test:panel` termino con **6/6 recorridos Chromium aprobados**. TER-8 y TER-9 REST/Local API, concurrencia/revocaciones y los tres procedimientos de recuperacion pasaron. Docker: imagen construida, migracion limpia, `/admin` HTTP 200 y cinco migraciones conservadas tras reiniciar. No hay migracion nueva ni cambio de lockfile.
+
+Los ensayos intermedios detectaron codificacion de etiquetas al escribir desde PowerShell, un selector de prueba Dashboard sin nombre accesible y la espera de `load` despues de cancelar `beforeunload`; se corrigieron y se repitieron las aserciones, sin retirar casos. Una primera recuperacion coincidio con escrituras Chromium y detecto que cambiaba el origen; se repitio sobre origen estable y paso con igualdad de snapshots. Los dumps completos se restauraron sin deshabilitar triggers; las advertencias del dump solo-de-datos afectan al calculo de huella, no al formato de recuperacion.
