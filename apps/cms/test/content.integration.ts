@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { structuredBody } from './structured-fixture.mjs'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
@@ -66,6 +67,35 @@ try {
   const home = await create('pages', '/')
   await publish('pages', home)
   await assert.rejects(() => create('tours', '/'))
+  // The inverse home rule applies to draft commands, through Local API and REST.
+  for (const path of ['/home/', '/index/', '/another-home/']) {
+    await assert.rejects(() => create('pages', path, { pageKind: 'home' }), /portada/)
+    const invalid = await http('/api/pages/editorial', tokens[0], { action: 'create', siteId: 'ter10-en', content: fixture('pages', path, { pageKind: 'home' }) })
+    assert.equal(invalid.status, 400)
+  }
+  await assert.rejects(() => call(editor, 'pages', action('edit', home, { pathname: '/home/' })), /portada/)
+  await assert.rejects(() => call(editor, 'pages', action('edit', home, { pageKind: 'institutional' })), /portada/)
+  const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/') })
+  assert.ok(otherHome.id)
+  const structured = await create('articles', '/structured-audit/', { body: structuredBody(Number(home.id)) })
+  const opened = await payload.findByID({ collection: 'articles', id: structured.id, user: editor, overrideAccess: false, draft: true, depth: 0 })
+  assert.deepEqual(opened.body, structuredBody(Number(home.id)))
+  const updatedBody = structuredClone(opened.body)
+  ;(updatedBody.root.children[7] as { children: { text: string }[] }).children[0].text = 'Edited paragraph only'
+  const editedStructure = await call(editor, 'articles', action('edit', structured, { body: updatedBody }))
+  await publish('articles', editedStructure)
+  const publishedStructure = await payload.findByID({ collection: 'articles', id: structured.id, user: editor, overrideAccess: false, draft: false, depth: 0 })
+  assert.deepEqual(publishedStructure.body, updatedBody)
+  assert.deepEqual(publishedStructure.body.root.children.slice(0, 7), opened.body.root.children.slice(0, 7))
+  assert.equal((await payload.db.pool.query("SELECT count(*) FROM content_links WHERE collection='articles' AND document_id=$1 AND target_collection='pages' AND target_id=$2 AND slot='published'", [structured.id, home.id])).rows[0].count, '1')
+  await assert.rejects(() => call(publisher, 'articles', { ...action('publish', editedStructure), content: { body: rich('Substitution') } }), /Unknown command field/)
+  const shapeChange = structuredClone(updatedBody)
+  ;(shapeChange.root.children[0] as { tag: string }).tag = 'h3'
+  const changedStructure = await call(editor, 'articles', action('edit', editedStructure, { body: shapeChange }))
+  await assert.rejects(() => call(publisher, 'articles', action('publish', changedStructure)), /approval/)
+  assert.deepEqual((await payload.findByID({ collection: 'articles', id: structured.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).body, updatedBody)
+  await publish('articles', changedStructure)
+  console.log('TER-10 structured content: exact Lexical round trip, independent approval, inline identity index, shape edits require review; bidirectional home rules REST/Local API passed')
   const collision = await Promise.allSettled([create('pages', '/race/'), create('articles', '/race/')])
   assert.equal(collision.filter(result => result.status === 'fulfilled').length, 1)
   const released = await create('pages', '/release-reservation/')
@@ -84,6 +114,7 @@ try {
   console.log('TER-10 routes: cross-collection collision, site isolation, root, malformed routes, concurrent reservations and raw PostgreSQL uniqueness passed')
   const foreign = await call(outsider, 'destinations', { action: 'create', siteId: 'ter10-other', content: fixture('destinations', '/other-cusco/') })
   await assert.rejects(() => create('tours', '/cross-site/', { destinations: [Number(foreign.id)] }))
+  await assert.rejects(() => create('articles', '/cross-site-inline/', { body: { root: { ...rich('root').root, children: [{ ...rich('p').root.children[0], children: [{ type: 'link', version: 3, direction: null, format: '', indent: 0, fields: { linkType: 'internal', newTab: false, doc: { relationTo: 'destinations', value: Number(foreign.id) } }, children: rich('text').root.children[0].children }] }] } } }), /Referencia/)
   const foreignTour = await call(outsider, 'tours', { action: 'create', siteId: 'ter10-other', content: fixture('tours', '/foreign-tour/') })
   const victim = await payload.findByID({ collection: 'tours', id: foreignTour.id, user: outsider, overrideAccess: false, draft: true, depth: 0 })
   const forgedRow = { ...victim.itinerary![0], title: 'Own document only' }
@@ -125,6 +156,13 @@ try {
   assert.equal((await payload.findByID({ collection: 'tours', id: related.id, user: editor, overrideAccess: false, draft: false })).pathname, '/salkantay-custom/')
   assert.equal((await payload.db.pool.query("SELECT count(*) FROM content_links WHERE collection='pages' AND document_id=$1 AND target_collection='tours' AND target_id=$2 AND slot='published'", [hub.id, related.id])).rows[0].count, '1')
   await assert.rejects(() => create('pages', String(original.pathname)), 'previous URL retained against reuse')
+  // A historical URL can be reclaimed only by its original owner, after review.
+  const restoredRoute = await call(editor, 'tours', action('edit', revised, { pathname: original.pathname, routeChange: { reason: 'Deliberate historical restoration', decision: 'replace', note: 'Identity preserved' } }))
+  await publish('tours', restoredRoute)
+  assert.equal((await resolvePublishedRoute(await createLocalReq({ user: editor }, payload), 'ter10-en', String(original.pathname)))?.contentId, related.id)
+  const movedAgain = await call(editor, 'tours', action('edit', restoredRoute, { pathname: '/salkantay-custom/', routeChange: { reason: 'Restore fixture path', decision: 'replace', note: 'Reviewed again' } }))
+  await publish('tours', movedAgain)
+  Object.assign(revised, movedAgain)
   const history = await payload.db.pool.query('SELECT * FROM route_events WHERE collection=$1 AND document_id=$2 ORDER BY id DESC', ['tours', related.id])
   assert.equal(history.rows[0].old_pathname, original.pathname); assert.equal(history.rows[0].reviewer_id, reviewer.id)
   await assert.rejects(() => payload.db.pool.query('UPDATE route_events SET actor_id=0'))
@@ -149,6 +187,19 @@ try {
   await assert.rejects(() => call(publisher, 'tours', action('publish', tampered)), /Native revision changed/)
   await payload.db.pool.query('UPDATE _tours_v_version_itinerary SET title=$1 WHERE _parent_id=$2', [itinerary.rows[0].title, tampered.version])
   await call(publisher, 'tours', action('publish', tampered))
+  const linkTamper = await create('articles', '/tamper-inline-fixture/', { body: structuredBody(Number(home.id)) })
+  await call(editor, 'articles', action('submit', linkTamper)); await call(reviewer, 'articles', action('approve', linkTamper))
+  const stored = await payload.db.pool.query('SELECT version_body FROM _articles_v WHERE id=$1', [linkTamper.version])
+  const forgedBody = structuredClone(stored.rows[0].version_body)
+  forgedBody.root.children[6].children[0].fields.doc.value = Number(docs.pages!.id)
+  await payload.db.pool.query('UPDATE _articles_v SET version_body=$1 WHERE id=$2', [JSON.stringify(forgedBody), linkTamper.version])
+  await assert.rejects(() => call(publisher, 'articles', action('publish', linkTamper)), /Native revision changed/)
+  await payload.db.pool.query('UPDATE _articles_v SET version_body=$1 WHERE id=$2', [JSON.stringify(stored.rows[0].version_body), linkTamper.version])
+  await payload.delete({ collection: 'site-memberships', id: grants[1].id, user: admin, overrideAccess: false })
+  await assert.rejects(() => call(publisher, 'articles', action('publish', linkTamper)), /authority was revoked/)
+  await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: reviewer.id, site: sites[0].id, role: 'reviewer' } })
+  await call(publisher, 'articles', action('publish', linkTamper))
+  console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
   for (const token of tokens.slice(0, 3)) {
     const workspace = await http('/api/editorial/workspace?siteId=ter10-en&collection=tours&id=' + related.id, token)
     assert.equal(workspace.status, 200)
@@ -163,5 +214,8 @@ try {
   assert.equal((await http('/api/editorial/workspace?siteId=ter10-en', tokens[0])).status, 403)
   // Restore this explicit disposable grant for the subsequent browser journey.
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: sites[0].id, role: 'editor' } })
+  // A second genuinely authorized site for browser navigation-loss tests.
+  const sandbox = await payload.create({ collection: 'sites', user: admin, overrideAccess: false, data: { siteId: 'ter10-sandbox', name: 'Editorial sandbox', primaryLocale: 'en', market: 'global', status: 'active' } })
+  await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: sandbox.id, role: 'editor' } })
   console.log('TER-10 workspace: authenticated editor/reviewer/publisher admin route, site-filtered fields/data, route conflict feedback, revocation passed')
 } finally { await payload.destroy() }

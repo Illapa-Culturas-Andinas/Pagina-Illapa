@@ -14,8 +14,12 @@ export async function reserveRoute(req: PayloadRequest, site: number, collection
     throw new APIError(`La ruta ya pertenece a un contenido ${taken.rows[0].collection} de este sitio.`, 409)
   }
   await db.execute(sql`DELETE FROM route_claims WHERE site_id = ${site} AND collection = ${collection} AND document_id = ${id} AND state = 'reserved' AND pathname <> ${path}`)
-  await db.execute(sql`INSERT INTO route_claims (site_id, pathname, collection, document_id, state)
-    VALUES (${site}, ${path}, ${collection}, ${id}, 'reserved') ON CONFLICT (site_id, pathname) DO NOTHING`)
+  const claim = await db.execute(sql`INSERT INTO route_claims (site_id, pathname, collection, document_id, state)
+    VALUES (${site}, ${path}, ${collection}, ${id}, 'reserved') ON CONFLICT (site_id, pathname)
+    DO UPDATE SET pathname = EXCLUDED.pathname
+    WHERE route_claims.collection = EXCLUDED.collection AND route_claims.document_id = EXCLUDED.document_id
+    RETURNING document_id`)
+  if (!claim.rows.length) throw new APIError('La ruta fue reservada por otro contenido. Elija otra ruta.', 409)
 }
 
 export async function publishRoute(req: PayloadRequest, site: number, collection: string, id: string, version: string, actor: number, reviewer: number, snapshot: object) {

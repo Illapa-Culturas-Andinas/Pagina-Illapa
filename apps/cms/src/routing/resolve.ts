@@ -1,7 +1,7 @@
 import { APIError, createLocalReq, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { currentActor, lockAuthority, transactionDB, requireEditorialIdentity, preauthenticate } from '../editorial/authority'
-import { normalizePathname } from './pathname'
+import { assertHomeRoute, normalizePathname } from './pathname'
 import type { ContentType } from '../collections/content/fields'
 
 export type PublishedRoute = {
@@ -41,6 +41,7 @@ async function resolveInTransaction(req: PayloadRequest, siteId: string, pathnam
   const owner = result.rows[0]
   if (!owner) return null
   const doc = await req.payload.findByID({ collection: owner.collection, id: owner.document_id, req, overrideAccess: false, draft: false, depth: 0 })
+  try { assertHomeRoute(owner.collection, doc) } catch { throw new APIError('Portada publicada incoherente; requiere una corrección editorial revisada.', 409) }
   const paths = new Set<string>(['/'])
   const segments = path.split('/').filter(Boolean)
   if (owner.collection === 'destinations') {

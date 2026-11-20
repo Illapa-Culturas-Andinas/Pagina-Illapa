@@ -4,7 +4,7 @@ import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, typ
 import { currentActor, lockAuthority, preauthenticate, requireRole } from './authority'
 import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
 import { contentTypes } from '../collections/content/fields'
-import { normalizePathname } from '../routing/pathname'
+import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
 
 const writes = new WeakSet<PayloadRequest>()
@@ -107,6 +107,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       const previous = action === 'edit' ? await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 }) : {}
       if (slug === 'tours' && Reflect.get(previous, 'productIdentity') && content.productIdentity !== undefined && content.productIdentity !== Reflect.get(previous, 'productIdentity')) invalid('La identidad del producto es estable; cree otro producto si corresponde')
       const merged = { ...Object.fromEntries(fields.map(key => [key, Reflect.get(previous, key)])), ...content }
+      if (routable) { try { assertHomeRoute(slug, merged) } catch (error) { throw new APIError((error as Error).message, 400) } }
       const refs = validateContent(schema, merged, false)
       await authorizeReferences(req, refs, site, slug, id)
       writes.add(req)
@@ -141,8 +142,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (routable) {
           const draft = await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 })
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
+          try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
           const refs = validateContent(schema, content, true)
-          if (content.pathname === '/' && (slug !== 'pages' || content.pageKind !== 'home')) invalid('La raíz requiere una página de tipo home')
           await authorizeReferences(req, refs, site, slug, id)
           await reserveRoute(req, site, slug, id, content.pathname)
           const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
@@ -170,6 +171,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (!reviewedSnapshot) invalid('Native snapshot required')
         if (routable) {
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
+          try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
           const refs = validateContent(schema, content, true)
           await authorizeReferences(req, refs, site, slug, id, true)
           await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)

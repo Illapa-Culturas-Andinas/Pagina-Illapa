@@ -1,9 +1,10 @@
 import { APIError, type Field, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { transactionDB } from './authority'
+import { validateLexical, type Reference } from './lexical.ts'
 
 function fail(path: string): never { throw new APIError(`Contenido inválido: ${path}`, 400) }
-export type Reference = { collection: string; id: string; path: string }
+export type { Reference } from './lexical.ts'
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** Array/block row IDs belong to Payload, not the client. Do not let a request
@@ -30,7 +31,7 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
 
 /** A closed input contract. Draft saves allow absent required values; submit and
  * publish require completeness. No localized fields, populated relations or
- * embedded Lexical uploads/HTML/URLs can bypass relationship authorization.
+ * embedded Lexical uploads/HTML/unchecked references can bypass relationship authorization.
  */
 export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean): Reference[] {
   const refs: Reference[] = []
@@ -72,7 +73,10 @@ export function validateContent(fields: Field[], content: Record<string, unknown
         }
         continue
       }
-      if (field.type === 'richText') { validateLexical(value, path, complete); continue }
+      if (field.type === 'richText') {
+        try { refs.push(...validateLexical(value, path, complete)) } catch { fail(path + ' contenido enriquecido no permitido') }
+        continue
+      }
       if (field.type === 'number') {
         if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || field.min !== undefined && value < field.min || field.max !== undefined && value > field.max) fail(path)
       } else if (field.type === 'select') {
@@ -90,30 +94,6 @@ export function validateContent(fields: Field[], content: Record<string, unknown
     for (const key of ['label', 'commercialReference', 'verificationEvidence']) if (typeof content.cta[key] !== 'string' || !(content.cta[key] as string).trim()) fail('cta.' + key)
   }
   return refs
-}
-
-function validateLexical(value: unknown, path: string, complete: boolean) {
-  if (!record(value) || !record(value.root) || value.root.type !== 'root') fail(path)
-  let count = 0
-  let meaningful = false
-  function node(item: unknown, depth: number) {
-    if (!record(item) || ++count > 5000 || depth > 30 || typeof item.type !== 'string' ||
-      !['root', 'paragraph', 'text', 'heading', 'quote', 'list', 'listitem', 'linebreak'].includes(item.type) ||
-      Object.keys(item).some(key => !['type', 'version', 'children', 'direction', 'format', 'indent', 'text', 'detail', 'mode', 'style', 'tag', 'listType', 'start', 'value', 'checked', 'textFormat', 'textStyle'].includes(key)) ||
-      'style' in item && item.style !== '' || 'textStyle' in item && item.textStyle !== '') fail(path)
-    if (item.type === 'text' && (typeof item.text !== 'string' || item.text.length > 50000)) fail(path)
-    if (typeof item.text === 'string' && item.text.trim()) meaningful = true
-    if (item.version !== 1 || item.direction !== undefined && ![null, 'ltr', 'rtl'].includes(item.direction as string | null) ||
-      item.indent !== undefined && (typeof item.indent !== 'number' || !Number.isInteger(item.indent) || item.indent < 0 || item.indent > 20) ||
-      item.type === 'heading' && !['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(String(item.tag)) ||
-      item.type === 'list' && (!['ol', 'ul'].includes(String(item.tag)) || !['number', 'bullet', 'check'].includes(String(item.listType)))) fail(path)
-    if (item.children !== undefined) {
-      if (!Array.isArray(item.children)) fail(path)
-      item.children.forEach(child => node(child, depth + 1))
-    }
-  }
-  node(value.root, 0)
-  if (complete && !meaningful) fail(path + ' requiere texto')
 }
 
 export async function authorizeReferences(req: PayloadRequest, refs: Reference[], site: number, collection: string, id: string, published = false) {

@@ -1,3 +1,11 @@
+/** Every effective home owns the unique root, in both directions. */
+export function assertHomeRoute(collection: string, content: { pathname?: unknown; pageKind?: unknown }) {
+  if (content.pathname === '/' && (collection !== 'pages' || content.pageKind !== 'home') ||
+    collection === 'pages' && content.pageKind === 'home' && content.pathname !== '/') {
+    throw new Error('La portada debe ser una Page de tipo home y su ruta debe ser /.')
+  }
+}
+
 /** Router contract v1: ASCII paths, lowercase, hyphen separators, trailing slash.
  * Percent encoding is deliberately unsupported (including equivalent encodings).
  */
