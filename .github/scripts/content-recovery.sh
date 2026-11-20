@@ -18,7 +18,14 @@ test "$(snapshot "$clone")" = "$before"
 clone_oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHERE datname=current_database()')"
 expires_at="$(date -u -d '+1 hour' +%s)"
 pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$clone_oid,\"expiresAt\":$expires_at}';"
-DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms exec payload migrate:down
+DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms test:route-migration
+# Upgraded databases have more than one migration batch. Rehearse every batch
+# only in this attested clone, retaining the original full-schema assertion.
+while test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.payload_migrations') IS NOT NULL")" = t; do
+  remaining="$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM payload_migrations')"
+  test "$remaining" -gt 0 || break
+  DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms exec payload migrate:down
+done
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.route_claims') IS NULL")" = t
 DATABASE_URL="$base_url/$clone" pnpm --filter @illapa/cms migrate
 test "$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM route_claims')" = 0
@@ -29,6 +36,7 @@ test "$(pg psql -U illapa -d illapa_ter10_recovered -Atc 'SELECT count(*) > 0 FR
 if pg psql -U illapa -d illapa_ter10_recovered -v ON_ERROR_STOP=1 -c 'UPDATE route_events SET actor_id=0'; then
   echo 'ERROR: restored route evidence was mutable'; exit 1
 fi
+docker exec -i "$POSTGRES_SERVICE_ID" psql -U illapa -d illapa_ter10_recovered -v ON_ERROR_STOP=1 < apps/cms/test/route-evidence-restored.sql
 test "$(snapshot illapa_ter10_recovered)" = "$before"
 test "$(snapshot illapa_ter10_test)" = "$before"
 echo 'TER-10: populated compound snapshots, routes and audit recovered; disposable down/up passed'

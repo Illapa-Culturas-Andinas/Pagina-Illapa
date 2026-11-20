@@ -13,6 +13,7 @@
     "test:integration": "payload run test/integration.ts",
     "test:editorial": "payload run test/editorial.integration.ts",
     "test:content": "payload run test/content.integration.ts",
+    "test:route-migration": "payload run test/route-migration.integration.ts",
     "test:panel": "playwright test",
     "generate:types": "payload generate:types",
     "generate:importmap": "payload generate:importmap",

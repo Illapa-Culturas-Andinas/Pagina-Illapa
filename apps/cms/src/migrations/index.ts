@@ -3,6 +3,7 @@ import * as migration_20261117_200000 from './20261117_200000';
 import * as migration_20261118_150915_ter9_memberships from './20261118_150915_ter9_memberships';
 import * as migration_20261120_020446_ter10_content from './20261120_020446_ter10_content';
 import * as migration_20261120_021000_ter10_routes from './20261120_021000_ter10_routes';
+import * as migration_20261120_200000_ter10_integrity from './20261120_200000_ter10_integrity';
 
 export const migrations = [
   {
@@ -26,4 +27,5 @@ export const migrations = [
     name: '20261120_020446_ter10_content'
   },
   { up: migration_20261120_021000_ter10_routes.up, down: migration_20261120_021000_ter10_routes.down, name: '20261120_021000_ter10_routes' },
+  { up: migration_20261120_200000_ter10_integrity.up, down: migration_20261120_200000_ter10_integrity.down, name: '20261120_200000_ter10_integrity' },
 ];
