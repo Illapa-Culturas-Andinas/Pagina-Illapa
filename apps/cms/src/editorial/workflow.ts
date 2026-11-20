@@ -154,6 +154,14 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       } else if (action === 'approve' || action === 'reject') {
         if (state !== 'in-review') invalid('Version must be in review')
         if (resource.author_id === actor) throw new APIError('Author cannot review their own version', 403)
+        // A legacy in-review snapshot may predate a stricter completion rule.
+        // Reject remains available; approval must meet the current contract.
+        if (action === 'approve' && routable) {
+          if (!reviewedSnapshot) invalid('Native snapshot required')
+          const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
+          const refs = validateContent(schema, content, true)
+          await authorizeReferences(req, refs, site, slug, id)
+        }
         next = action === 'approve' ? 'approved' : 'rejected'
       } else if (action === 'return') {
         if (!['in-review', 'approved', 'rejected'].includes(state)) invalid('Review state required')

@@ -1,6 +1,6 @@
 import { APIError, type Field, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
-import { transactionDB } from './authority'
+import { transactionDB } from './authority.ts'
 import { validateLexical, type Reference } from './lexical.ts'
 
 function fail(path: string): never { throw new APIError(`Contenido inválido: ${path}`, 400) }
@@ -41,10 +41,14 @@ export function validateContent(fields: Field[], content: Record<string, unknown
     for (const field of named) {
       if (!('name' in field)) continue
       const value = data[field.name], path = prefix + field.name
-      if (value === undefined || value === null || value === '') {
+      if (value === undefined || value === null || value === '' && ['text', 'textarea', 'date', 'select'].includes(field.type)) {
         if (complete && field.type === 'group') walk(field.fields, {}, path + '.')
         if (complete && 'required' in field && field.required) fail(path + ' es obligatorio')
         continue
+      }
+      if (complete && 'required' in field && field.required && Array.isArray(value) && value.length === 0 &&
+        (field.type === 'array' || field.type === 'blocks' || field.type === 'relationship' && field.hasMany)) {
+        fail(path + ' es obligatorio: seleccione al menos un elemento')
       }
       if (field.type === 'group') { if (!record(value)) fail(path); walk(field.fields, value, path + '.'); continue }
       if (field.type === 'array' || field.type === 'blocks') {

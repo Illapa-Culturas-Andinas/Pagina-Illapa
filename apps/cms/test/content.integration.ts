@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { verifyRouteEvidence } from './route-evidence.integration'
 import { structuredBody } from './structured-fixture.mjs'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
@@ -86,6 +87,55 @@ try {
   await assert.rejects(() => call(editor, 'pages', action('edit', home, { pageKind: 'institutional' })), /portada/)
   const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/') })
   assert.ok(otherHome.id)
+  await verifyRouteEvidence(payload)
+  const emptySelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [] }]
+  const validSelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [{ relationTo: 'tours', value: Number(docs.tours!.id) }] }]
+  for (const mode of ['Local API', 'REST']) {
+    const perform = async (actor: number, input: object): Promise<Doc> => {
+      if (mode === 'Local API') return call(users[actor], 'pages', input)
+      const response = await http('/api/pages/editorial', tokens[actor], input)
+      assert.equal(response.status, 200, await response.clone().text())
+      return response.json()
+    }
+    let selection = await perform(0, { action: 'create', siteId: 'ter10-en', content: fixture('pages', '/b2-selection-' + (mode === 'REST' ? 'rest' : 'local') + '/', { title: 'B2 ' + mode + ' selection fixture', sections: emptySelection }) })
+    for (let round = 0; round < 2; round++) {
+      const draft = await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: true, depth: 0 })
+      assert.equal(draft.sections?.[0].blockType, 'selection')
+      const publishedBefore = round ? await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: false, depth: 0 }) : null
+      const versions = await payload.db.pool.query('SELECT count(*) FROM _pages_v WHERE parent_id=$1', [selection.id])
+      const events = await payload.db.pool.query("SELECT count(*) FROM editorial_events WHERE collection='pages' AND document_id=$1", [selection.id])
+      await assert.rejects(() => call(editor, 'pages', action('submit', selection)), /sections.items.*obligatorio/)
+      const deniedSubmit = await http('/api/pages/editorial', tokens[0], action('submit', selection))
+      assert.equal(deniedSubmit.status, 400)
+      assert.match(await deniedSubmit.text(), /sections.items.*obligatorio/)
+      const state = (await payload.db.pool.query("SELECT state,version_id FROM editorial_resources WHERE collection='pages' AND document_id=$1", [selection.id])).rows[0]
+      assert.equal(state.state, 'draft'); assert.equal(state.version_id, selection.version)
+      assert.deepEqual((await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: true, depth: 0 })).sections, draft.sections)
+      assert.equal((await payload.db.pool.query('SELECT count(*) FROM _pages_v WHERE parent_id=$1', [selection.id])).rows[0].count, versions.rows[0].count)
+      assert.equal((await payload.db.pool.query("SELECT count(*) FROM editorial_events WHERE collection='pages' AND document_id=$1", [selection.id])).rows[0].count, events.rows[0].count)
+      await assert.rejects(() => call(reviewer, 'pages', action('approve', selection)), /in review/)
+      await assert.rejects(() => call(publisher, 'pages', action('publish', selection)), /approval/)
+      if (publishedBefore) assert.deepEqual((await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).sections, publishedBefore.sections)
+      if (mode === 'Local API' && round === 0) {
+        // Simulate a legacy in-review snapshot accepted by the previous validator.
+        // The native revision and hash are unchanged; current approval must refuse it.
+        await payload.db.pool.query("UPDATE editorial_resources SET state='in-review' WHERE collection='pages' AND document_id=$1", [selection.id])
+        await payload.db.pool.query("INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action) VALUES('pages',$1,$2,$3,'submit')", [selection.id, selection.version, editor.id])
+        await assert.rejects(() => call(reviewer, 'pages', action('approve', selection)), /sections.items.*obligatorio/)
+        assert.equal((await http('/api/pages/editorial', tokens[1], action('approve', selection))).status, 400)
+        assert.equal((await payload.db.pool.query("SELECT count(*) FROM editorial_events WHERE collection='pages' AND document_id=$1 AND action='approve'", [selection.id])).rows[0].count, '0')
+      }
+      selection = await perform(0, action('edit', selection, { sections: validSelection }))
+      const approvedSnapshot = await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: true, depth: 0 })
+      await perform(0, action('submit', selection)); await perform(1, action('approve', selection)); await perform(2, action('publish', selection))
+      assert.deepEqual((await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).sections, approvedSnapshot.sections)
+      if (!round) selection = await perform(0, action('edit', selection, { sections: emptySelection }))
+    }
+  }
+  const crossSelection = [{ ...validSelection[0], items: [{ relationTo: 'pages', value: Number(otherHome.id) }] }]
+  await assert.rejects(() => create('pages', '/b2-cross-selection/', { sections: crossSelection }), /Referencia/)
+  assert.equal((await http('/api/pages/editorial', tokens[0], { action: 'create', siteId: 'ter10-en', content: fixture('pages', '/b2-cross-rest/', { sections: crossSelection }) })).status, 400)
+  console.log('B2 Local API + REST: incomplete selections retained as drafts, submit/legacy approval denied, published snapshot preserved, completed selections independently approved and published; cross-site selection denied')
   const structured = await create('articles', '/structured-audit/', { body: structuredBody(Number(home.id)) })
   const opened = await payload.findByID({ collection: 'articles', id: structured.id, user: editor, overrideAccess: false, draft: true, depth: 0 })
   assert.deepEqual(opened.body, structuredBody(Number(home.id)))
