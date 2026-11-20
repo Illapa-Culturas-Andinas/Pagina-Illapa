@@ -9,6 +9,9 @@ import { Sites } from './collections/Sites'
 import { Users } from './collections/Users'
 import { SiteMemberships } from './collections/SiteMemberships'
 import { safeLoggerOptions } from './logging/safeLogger'
+import { editorialCollection } from './editorial/collection'
+import { contentFields, contentTypes } from './collections/content/fields'
+import { workspace } from './editorial/workspace'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -18,8 +21,13 @@ export function createCMSConfig(): Config { return {
   admin: {
     user: Users.slug,
     importMap: { baseDir: dirname },
+    components: {
+      afterNavLinks: ['/admin/EditorialLink#EditorialLink'],
+      views: { editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
+    },
   },
-  collections: [Users, Media, Sites, SiteMemberships],
+  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection(type, contentFields(type)))],
+  endpoints: [{ path: '/editorial/workspace', method: 'get', handler: workspace }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },

@@ -1,14 +1,15 @@
 import type { CollectionConfig } from 'payload'
+import { isAdministrator } from '../access/administrator.ts'
 
 // Assets remain private during the initial bootstrap.
 // Public read access requires a reviewed media publication policy.
 export const Media: CollectionConfig = {
   slug: 'media',
   access: {
-    read: ({ req }) => Boolean(req.user),
-    create: ({ req }) => Boolean(req.user),
-    update: ({ req }) => Boolean(req.user),
-    delete: ({ req }) => Boolean(req.user),
+    read: isAdministrator,
+    create: isAdministrator,
+    update: isAdministrator,
+    delete: isAdministrator,
   },
   fields: [
     { name: 'title', type: 'text', localized: true, required: true },

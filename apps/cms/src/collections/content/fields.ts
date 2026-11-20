@@ -1,0 +1,50 @@
+import type { Field } from 'payload'
+
+export const contentTypes = ['tours', 'destinations', 'experiences', 'articles', 'pages'] as const
+export type ContentType = typeof contentTypes[number]
+const text = (name: string, required = false): Field => ({ name, type: 'text', required })
+const rich = (name: string): Field => ({ name, type: 'richText', required: true })
+const list = (name: string, fields: Field[]): Field => ({ name, type: 'array', fields, maxRows: 100 })
+const relation = (name: string, relationTo: ContentType, hasMany = true): Field => ({ name, type: 'relationship', relationTo, hasMany,
+  filterOptions: ({ data }) => ({ site: { equals: data?.site } }) })
+
+const common = (): Field[] => [
+  text('title', true), { name: 'summary', type: 'textarea', required: true }, rich('body'),
+  { name: 'pathname', label: 'Ruta propuesta', type: 'text', required: true },
+  { name: 'routeChange', type: 'group', fields: [text('reason'),
+    { name: 'decision', type: 'select', options: ['replace', 'redirect-proposal'] }, text('note')] },
+  { name: 'seo', type: 'group', fields: [text('title', true), { name: 'description', type: 'textarea', required: true },
+    text('openGraphTitle'), text('openGraphDescription'),
+    { name: 'indexIntent', type: 'select', required: true, defaultValue: 'noindex', options: ['noindex', 'index'] },
+    text('primaryTopic'), text('searchIntent'), text('market'), { name: 'reviewAt', type: 'date' }] },
+  // Media governance is owned by TER-11. Only documented, site-scoped external
+  // asset references are accepted here; these do not grant access to Media.
+  list('mediaReferences', [text('assetReference', true), text('rightsEvidence', true), text('alt', true),
+    { name: 'usage', type: 'select', required: true, options: ['gallery', 'social'] }]),
+  list('contextualLinks', [text('label', true), { name: 'target', type: 'relationship', relationTo: [...contentTypes], required: true }]),
+]
+
+export function contentFields(type: ContentType): Field[] {
+  const fields = common()
+  if (type === 'tours') fields.push(text('productIdentity', true),
+    { name: 'durationDays', type: 'number', required: true, min: 1, max: 365 },
+    list('itinerary', [{ name: 'stage', type: 'number', required: true, min: 1 }, text('title', true), rich('description')]),
+    list('inclusions', [text('item', true)]), list('exclusions', [text('item', true)]),
+    { name: 'difficulty', type: 'select', options: ['easy', 'moderate', 'challenging', 'expert'] },
+    list('faq', [text('question', true), { name: 'answer', type: 'textarea', required: true }]),
+    { name: 'cta', type: 'group', fields: [text('label'), text('commercialReference'), text('verificationEvidence')] })
+  if (type === 'destinations') fields.push(relation('parent', 'destinations', false), text('geographicDescription', true))
+  if (type === 'experiences') fields.push(text('activityIdentity', true))
+  if (type === 'articles') fields.push(text('primaryTopic', true), text('searchIntent', true), text('authorName', true),
+    { name: 'editorialKind', type: 'select', required: true, options: ['guide', 'pillar', 'cluster', 'comparison'] },
+    list('sources', [text('label', true), text('url', true), { name: 'consultedAt', type: 'date', required: true }]),
+    { name: 'reviewedAt', type: 'date' }, { name: 'contentUpdatedAt', type: 'date' })
+  if (type === 'pages') fields.push({ name: 'pageKind', type: 'select', required: true, options: ['home', 'institutional', 'commercial-hub', 'library'] },
+    { name: 'sections', type: 'blocks', blocks: [
+      { slug: 'prose', fields: [text('heading', true), rich('body')] },
+      { slug: 'selection', fields: [text('heading', true), { name: 'items', type: 'relationship', relationTo: [...contentTypes], hasMany: true, required: true }] },
+    ] })
+  for (const target of contentTypes.filter(target => target !== type)) fields.push(relation(target, target))
+  fields.push(list('highlights', [{ name: 'target', type: 'relationship', relationTo: [...contentTypes], required: true }, text('caption')]))
+  return fields
+}
