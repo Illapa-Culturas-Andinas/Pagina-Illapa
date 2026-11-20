@@ -19,7 +19,7 @@ Node 24.22.1, pnpm 11.28.11, Payload 3.93.0 y PostgreSQL 17-alpine. Se usa un co
 | Lectura interna | Resolver privado con control de sitio, ruta vieja sin alias, breadcrumbs y jerarquía geográfica publicada |
 | Panel | Login por rol, tour con itinerario/FAQ y relaciones, página/hub, revisión independiente, publicación, cambio de URL, errores recuperables e historial; capturas reales Chromium |
 | Regresiones | CI conserva TER-8 REST/Local API/recuperación y TER-9 permisos/revocación concurrente/ciclo de vida/auditoría |
-| Migraciones | Dos nuevas migraciones aditivas, push:false y down restringido; CI agrega recuperación de rutas pobladas y down/up únicamente en clon atestiguado |
+| Migraciones | Migraciones originales de contenido/rutas y CHECK incremental B1, push:false y down restringido; recuperación de rutas pobladas y down/up únicamente en clon atestiguado |
 | Docker local | Imagen desarrolladora construida con lockfile, /admin HTTP 200 y datos conservados al reiniciar CMS; no es una imagen de producción |
 
 El PR y sus checks son la evidencia del HEAD concreto. El workflow `content-integration` conserva reportes/capturas en `ter10-editorial-panel-evidence` durante siete días. Una prueba definida en el repositorio no debe declararse ejecutada hasta que pase; los resultados locales y de CI se registran en el PR.

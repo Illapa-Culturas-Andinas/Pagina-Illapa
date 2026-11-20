@@ -112,7 +112,7 @@ TER-13 debe convertir cada `link.fields.doc` por identidad y sitio a la ruta pub
 
 ## Migraciones y operación
 
-`20261120_020446_ter10_content`: esquema generado por Payload para las cinco colecciones, relaciones, bloques/arrays y versiones. `20261120_021000_ter10_routes`: registro derivado, índices, referencias e historial inmutable. Los nombres usan la fecha UTC del generador. Up es aditivo, sin cambios de datos existentes ni concesiones de roles. `push: false` permanece. Down exige la marca desechable ligada al OID/caducidad de TER-8 y elimina datos: nunca es rollback operativo.
+`20261120_020446_ter10_content`: esquema generado por Payload para las cinco colecciones, relaciones, bloques/arrays y versiones. `20261120_021000_ter10_routes`: registro derivado, índices, referencias e historial inmutable. Estas dos migraciones originales son aditivas. `20261120_200000_ter10_integrity` reemplaza el CHECK de evidencia mediante preflight transaccional: conserva datos/roles y puede bloquearse ante un historial incompatible. Las migraciones originales no se reescriben; `push: false` permanece. Los down exigen la marca desechable ligada al OID/caducidad de TER-8. El down incremental conserva datos pero restaura la política débil anterior; los down originales eliminan esquema/datos. Ninguno es rollback operativo de producción.
 
 Siga [PostgreSQL](../runbooks/POSTGRESQL.md): preflight, respaldo restaurado en clon, revisión del DDL y migrate. No se adopta un esquema legado sin historial. En Docker Desktop use [el runbook local](../../infra/local/cms/README.md); reconstruya CMS tras cambios de dependencias y aplique migraciones antes de abrir el espacio editorial.
 
