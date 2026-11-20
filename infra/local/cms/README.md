@@ -31,7 +31,7 @@ docker compose @compose up -d cms
 docker compose @compose ps
 ```
 
-Open **http://localhost:3001/admin**. There are **no commercial Tours/Articles/Pages collections or editor-facing workflow screens yet**: TER-10 and the editorial UI remain pending. TER-9's service and roles exist in the branch on which this Docker PR is based, but the Admin Panel is intentionally restricted to global administrators.
+Open **http://localhost:3001/admin**. TER-10 registers Tours, Articles, Pages, Destinations and Experiences. Open the menu → **Espacio editorial** for site-scoped drafting, route proposals, review and publication. A separate administrator must explicitly grant editor/reviewer/publisher memberships; global administrators have no implicit editorial roles. See [the editorial manual](../../../docs/content-model/EDITORIAL_MODELS.md). Publication remains private; TER-13/29 own public delivery and SEO.
 
 ### Provision the first administrator (one time only)
 
@@ -77,6 +77,6 @@ docker compose @compose down
 
 ## Verification / limitations
 
-CI runs `docker compose config`, image build with `--frozen-lockfile`, PostgreSQL health, `db:preflight`, `migrate` and an HTTP smoke check of `/admin`; a second start checks that PostgreSQL data persists. This is **local dev-only**, not a production Docker release. Backups, RBAC editor UI, real-media governance, SEO content models, exposed public APIs and deployment hardening are separate tasks.
+CI runs `docker compose config`, image build with `--frozen-lockfile`, PostgreSQL health, `db:preflight`, `migrate` and an HTTP smoke check of `/admin`; a second start checks that PostgreSQL data persists. This is **local dev-only**, not a production Docker release. Production backup operations, binary media governance, public content APIs and deployment hardening remain separate tasks. The editorial panel and SEO content models are implemented in TER-10; they do not make this a production release.
 
 The Compose stack is intentionally independent of Royer's `apps/web` work. Coordinate only over documented `siteId` and future published-content contracts; never import CMS internals directly into the public frontend.

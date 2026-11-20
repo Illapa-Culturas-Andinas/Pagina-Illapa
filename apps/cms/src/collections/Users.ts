@@ -1,6 +1,7 @@
 import { APIError, type Access, type CollectionConfig } from 'payload'
 import { trustedProvisioning } from '../access/provisioning.ts'
 import { isAdministrator } from '../access/administrator.ts'
+import { canAccessAdmin } from '../access/editorialAdmin.ts'
 
 const administratorOrSelf: Access = async ({ req }) => await isAdministrator({ req }) || (req.user ? { id: { equals: req.user.id } } : false)
 
@@ -9,7 +10,7 @@ export const Users: CollectionConfig = {
   auth: { useSessions: true },
   admin: { useAsTitle: 'email' },
   access: {
-    admin: isAdministrator,
+    admin: canAccessAdmin,
     read: administratorOrSelf,
     create: isAdministrator,
     update: administratorOrSelf,

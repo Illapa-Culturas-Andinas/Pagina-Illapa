@@ -54,9 +54,11 @@ test('site ID is immutable and domains remain pending', () => {
   assert.throws(() => change({ operation: 'create', data: { domains: [{ verificationStatus: 'verified' }] } }), /not available/)
 })
 
-test('Media requires authentication but has no site isolation yet', () => {
+test('Media remains administrator-only until TER-11 provides site authorization', async () => {
   for (const operation of ['read', 'create', 'update', 'delete']) {
-    assert.equal(Media.access[operation]({ req: { user: null } }), false)
-    assert.equal(Media.access[operation]({ req: { user: member } }), true)
+    assert.equal(await Media.access[operation]({ req: req(null) }), false)
+    assert.equal(await Media.access[operation]({ req: req(member) }), false)
+    assert.equal(await Media.access[operation]({ req: req(admin) }), true)
+    assert.equal(await Media.access[operation]({ req: req(admin, member) }), false)
   }
 })
