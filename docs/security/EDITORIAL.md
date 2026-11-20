@@ -1,6 +1,6 @@
 # TER-9: autorización y revisión editorial
 
-Base reutilizable para el CMS de Illapa, sobre Payload **3.93.0** y PostgreSQL **17**. No registra Pages, Articles, Tours, Destinations ni Categories. No habilita una API pública de contenido. PR: [#6](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/6); ticket: [TER-9](https://linear.app/terandes/issue/TER-9).
+Base reutilizable para el CMS de Illapa, sobre Payload **3.93.0** y PostgreSQL **17**. TER-10 registra Pages, Articles, Tours, Destinations y Experiences sobre esta base; Categories no se agrega sin una responsabilidad independiente. No habilita una API pública de contenido. PR: [#6](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/6); ticket: [TER-9](https://linear.app/terandes/issue/TER-9).
 
 ## Membresías y permisos
 
@@ -82,7 +82,7 @@ No existe ruta GraphQL en el CMS ni tareas/jobs editoriales configurados. Una in
 
 ## Contrato de integración para TER-10 y TER-13
 
-TER-10 puede registrar `editorialCollection(slug, fields)` de `apps/cms/src/editorial/collection.ts`. La fábrica compone access control, versiones, guards y `POST /api/<slug>/editorial`. Los campos deben ser persistidos, planos, no localizados y tener nombres no reservados; Rich Text y relaciones se conservan como valores del snapshot. Arrays, grupos, bloques, joins, campos UI y campos localizados se rechazan. Los campos localizados y compuestos requieren una ampliación posterior del contrato editorial, con diseño y pruebas específicos antes de integrar itinerarios, FAQ o modelos turísticos. No se afirma que esos modelos estén soportados. No habilitar localización sin separar revisiones por locale.
+TER-10 registra `editorialCollection(slug, fields)` de `apps/cms/src/editorial/collection.ts`. La fábrica compone access control, versiones, guards y `POST /api/<slug>/editorial`. TER-10 amplía el contrato a arrays, grupos, bloques aprobados, Rich Text limitado y relaciones autorizadas por sitio. Sus valores completos participan en la huella determinista; se rechazan campos localizados, JSON libre, joins, uploads y campos UI. No habilitar localización sin separar revisiones por locale. Ver [modelos, validación y panel TER-10](../content-model/EDITORIAL_MODELS.md).
 
 Ejemplos del cuerpo de los comandos:
 
@@ -96,7 +96,7 @@ Ejemplos del cuerpo de los comandos:
 
 `edit` añade `content` al segundo formato. La respuesta es `{ id, version, state }`. Conservar la versión devuelta para las siguientes acciones. Para Local API, crear un `PayloadRequest` autenticado con `createLocalReq` y llamar a `editorialCommand(req, slug, fields, input)`: slug y fields proceden de configuración servidor, nunca de parámetros HTTP. No usar `payload.update` como atajo ni añadir endpoints que acepten un usuario arbitrario.
 
-TER-10 sigue siendo responsable de modelos comerciales, validaciones propias del contenido, dependencias, medios y experiencia editorial. El Admin Panel sigue limitado a administradores globales; TER-9 ofrece el servicio y sus endpoints, no una interfaz de revisión para miembros. TER-13 definirá los contratos de lectura pública y deberá resolver qué snapshot aprobado/publicado exponer. Actualmente incluso el contenido publicado requiere membresía: no hay acceso público implícito.
+TER-10 implementa cinco modelos, validación de referencias, registro SQL de rutas y el espacio editorial `/admin/editorial`. El panel permite miembros con concesiones vigentes; las APIs administrativas conservan su autorización propia. Media binaria por sitio sigue en TER-11. TER-13 definirá los contratos de lectura pública y deberá resolver qué snapshot aprobado/publicado exponer. Actualmente incluso el contenido publicado requiere membresía: no hay acceso público implícito.
 
 La colección `editorial-fixture` vive exclusivamente en `test/editorial.config.ts`. Producción no importa ese archivo. Su configuración y esquema exigen la base `illapa_editorial_test`; CI selecciona explícitamente esa configuración en un checkout desechable para construir el servidor REST. La configuración y las migraciones de producción no registran la colección fixture.
 

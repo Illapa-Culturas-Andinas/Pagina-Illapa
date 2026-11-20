@@ -2,6 +2,10 @@ import { sql } from '@payloadcms/db-postgres'
 import { createHash } from 'node:crypto'
 import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, type RequiredDataFromCollectionSlug, type DataFromCollectionSlug } from 'payload'
 import { currentActor, lockAuthority, preauthenticate, requireRole } from './authority'
+import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
+import { contentTypes } from '../collections/content/fields'
+import { normalizePathname } from '../routing/pathname'
+import { publishRoute, reserveRoute } from '../routing/registry'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -31,6 +35,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   await preauthenticate(incoming)
   if (incoming.transactionID) throw new APIError('Editorial command owns its transaction', 400)
   const command = object(input)
+  if (JSON.stringify(command).length > 1000000) throw new APIError('El contenido supera el límite de 1 MB por comando', 413)
   const action = command.action
   if (typeof action !== 'string' || !['create', 'edit', 'submit', 'approve', 'reject', 'return', 'publish'].includes(action)) {
     throw new APIError('Unknown editorial action', 400)
@@ -44,6 +49,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   const configured = config.fields.filter(field => 'name' in field && !['site', '_status', 'id', 'createdAt', 'updatedAt'].includes(field.name)).map(field => 'name' in field ? field.name : '')
   if (JSON.stringify(fields) !== JSON.stringify(configured)) throw new APIError('Editorial field contract mismatch', 400)
   const payload = incoming.payload
+  const routable = (contentTypes as readonly string[]).includes(slug)
+  const schema = config.fields.filter(field => 'name' in field && fields.includes(field.name))
   const req = await createLocalReq({ user: incoming.user ?? undefined }, payload)
   const transactionID = await payload.db.beginTransaction({ isolationLevel: 'read committed' })
   if (transactionID == null) throw new APIError('Transactions required', 503)
@@ -92,8 +99,16 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
     let version = resource?.version_id ?? ''
     let id = resource?.document_id ?? ''
     if (action === 'create' || action === 'edit') {
-      const content = object(command.content)
+      const content = draftInput(schema, object(command.content))
       if (!Object.keys(content).length || Object.keys(content).some(key => !fields.includes(key))) throw new APIError('Invalid content fields', 400)
+      if (routable && content.pathname != null) {
+        try { content.pathname = normalizePathname(content.pathname) } catch (error) { throw new APIError((error as Error).message, 400) }
+      }
+      const previous = action === 'edit' ? await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 }) : {}
+      if (slug === 'tours' && Reflect.get(previous, 'productIdentity') && content.productIdentity !== undefined && content.productIdentity !== Reflect.get(previous, 'productIdentity')) invalid('La identidad del producto es estable; cree otro producto si corresponde')
+      const merged = { ...Object.fromEntries(fields.map(key => [key, Reflect.get(previous, key)])), ...content }
+      const refs = validateContent(schema, merged, false)
+      await authorizeReferences(req, refs, site, slug, id)
       writes.add(req)
       const data = { ...content, site, _status: 'draft' as const }
       const doc = action === 'create'
@@ -104,17 +119,36 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       const versions = await payload.findVersions({ collection, req, overrideAccess: true, where: { parent: { equals: doc.id } }, sort: '-id', limit: 1, depth: 0 })
       if (!versions.docs[0]) throw new APIError('Native version missing', 500)
       version = String(versions.docs[0].id)
+      const saved = Object.fromEntries(fields.map(key => [key, Reflect.get(versions.docs[0].version, key)]))
+      const savedRefs = validateContent(schema, saved, false)
+      await authorizeReferences(req, savedRefs, site, slug, id)
       const hash = fingerprint(versions.docs[0].version, fields, site)
       await db.execute(sql`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
         VALUES (${slug}, ${id}, ${version}, ${actor}, ${site}, ${hash})`)
       await db.execute(sql`INSERT INTO editorial_resources (collection, document_id, site_id, version_id, author_id, state)
         VALUES (${slug}, ${id}, ${site}, ${version}, ${actor}, 'draft')
         ON CONFLICT (collection, document_id) DO UPDATE SET version_id = EXCLUDED.version_id, author_id = EXCLUDED.author_id, state = 'draft'`)
+      if (routable) {
+        if (saved.pathname) await reserveRoute(req, site, slug, id, saved.pathname)
+        else await db.execute(sql`DELETE FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'reserved'`)
+        await saveReferences(req, savedRefs, slug, id, 'draft')
+      }
     } else {
       if (!resource) throw new APIError('Resource required', 404)
       const state = resource.state
       if (action === 'submit') {
         if (!['draft', 'rejected'].includes(state)) invalid('Draft or rejected version required')
+        if (routable) {
+          const draft = await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 })
+          const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
+          const refs = validateContent(schema, content, true)
+          if (content.pathname === '/' && (slug !== 'pages' || content.pageKind !== 'home')) invalid('La raíz requiere una página de tipo home')
+          await authorizeReferences(req, refs, site, slug, id)
+          await reserveRoute(req, site, slug, id, content.pathname)
+          const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
+          const change = content.routeChange as { reason?: string; note?: string; decision?: string } | undefined
+          if (old.rows[0] && old.rows[0].pathname !== content.pathname && (!change?.reason?.trim() || !change.note?.trim() || !change.decision)) invalid('Documente motivo, decisión e impacto del cambio de URL antes de enviar a revisión')
+        }
         next = 'in-review'
       } else if (action === 'approve' || action === 'reject') {
         if (state !== 'in-review') invalid('Version must be in review')
@@ -134,6 +168,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`)
         if (!reviewer.rows.length) invalid('Approving reviewer authority was revoked')
         if (!reviewedSnapshot) invalid('Native snapshot required')
+        if (routable) {
+          const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
+          const refs = validateContent(schema, content, true)
+          await authorizeReferences(req, refs, site, slug, id, true)
+          await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
+          await saveReferences(req, refs, slug, id, 'published')
+        }
         // Publish the exact stored native snapshot, never content supplied by the publisher.
         writes.add(req)
         await payload.update({ collection, id, req, overrideAccess: false, draft: false,

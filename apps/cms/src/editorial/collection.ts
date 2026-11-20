@@ -1,28 +1,35 @@
 import { APIError, type Access, type CollectionConfig, type Field } from 'payload'
 import { editorialCommand, isEditorialWrite } from './workflow'
 import { requireEditorialIdentity } from './authority'
+import { assertSameOrigin } from './workspace'
 
-const readSite: Access = async ({ req }) => {
+export const readSite: Access = async ({ req }) => {
   if (!req.user || req.user.collection !== 'users') return false
   const result = await req.payload.db.pool.query<{ site_id: number }>(`SELECT m.site_id FROM site_memberships m
     JOIN users u ON u.id = m.user_id WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`, [req.user.id])
   return { site: { in: result.rows.map(row => row.site_id) } }
 }
 
-/** Compose into TER-10. Only flat, named content fields; no client-owned metadata. */
+/** Closed persisted field contract, recursively checked; locales need a separate
+ * version contract. Compound values are included in the native version digest.
+ */
 export function editorialCollection(slug: string, fields: Field[]): CollectionConfig {
+  function check(field: Field) {
+    if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
+    if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
+    if ('fields' in field) field.fields.forEach(check)
+    if (field.type === 'blocks') field.blocks.forEach(block => block.fields.forEach(check))
+  }
   const contentFields = fields.map(field => {
     if (!('name' in field) || ['site', '_status', 'id', 'createdAt', 'updatedAt'].includes(field.name)) {
       throw new Error('Editorial fields must have unreserved names')
     }
-    if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
-    if (['array', 'blocks', 'group', 'tabs', 'row', 'collapsible', 'ui', 'join'].includes(field.type)) {
-      throw new Error('Editorial factory currently supports flat persisted fields')
-    }
+    check(field)
     return field.name
   })
   return {
     slug,
+    admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
       read: readSite, readVersions: () => false,
@@ -38,6 +45,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
     },
     endpoints: [{ path: '/editorial', method: 'post', handler: async req => {
       requireEditorialIdentity(req)
+      assertSameOrigin(req)
       const input: unknown = await req.json?.()
       return Response.json(await editorialCommand(req, slug, contentFields, input))
     } }],

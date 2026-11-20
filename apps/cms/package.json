@@ -12,6 +12,8 @@
     "test": "node --experimental-strip-types --test test/*.test.mjs",
     "test:integration": "payload run test/integration.ts",
     "test:editorial": "payload run test/editorial.integration.ts",
+    "test:content": "payload run test/content.integration.ts",
+    "test:panel": "playwright test",
     "generate:types": "payload generate:types",
     "generate:importmap": "payload generate:importmap",
     "migrate": "payload migrate",
@@ -30,6 +32,7 @@
     "sharp": "0.35.4"
   },
   "devDependencies": {
+    "@playwright/test": "1.56.1",
     "@types/node": "^24.0.0",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",

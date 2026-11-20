@@ -75,6 +75,64 @@ jobs:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/cms-recovery.sh
 
+  content-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_ter10_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_ter10_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      CMS_TEST_REST_URL: http://127.0.0.1:3001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+      - run: pnpm --filter @illapa/cms migrate
+      - run: pnpm --filter @illapa/cms build
+      - name: Real models, PostgreSQL routing races and editorial browser journey
+        run: |
+          pnpm --filter @illapa/cms start > /tmp/illapa-content.log 2>&1 &
+          CMS_PID=$!
+          trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-content.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -s -o /dev/null http://127.0.0.1:3001/api/pages; then break; fi
+            sleep 2
+          done
+          NODE_ENV=production pnpm --filter @illapa/cms test:content
+          pnpm --filter @illapa/cms test:panel
+      - name: Recover populated route history and rehearse disposable down/up
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/content-recovery.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ter10-editorial-panel-evidence
+          path: |
+            apps/cms/playwright-report
+            apps/cms/test-results
+          retention-days: 7
+
   editorial-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25

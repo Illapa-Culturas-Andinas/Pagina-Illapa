@@ -107,7 +107,7 @@ El hub `/experiences/trekking/` debe tener contenido introductorio original y ú
 
 - Reutilizar `Sites` (existente) y crear `Tours`, `Destinations`, `Experiences`, `Articles` y `Pages` con campos tipados y relaciones; `Pages` puede representar portadas y hubs tipados por `pageKind` sin crear una colección nueva por sección del menú. Usar `Categories` solo para una clasificación editorial independiente y demostrada, sin publicar nuevas URLs por defecto. Media y Redirects requieren sus propios controles.
 - Centralizar la propiedad de `pathname`, validaciones, unicidad, estados y publicación en CMS. Next.js **renderiza** páginas a partir de contratos publicados/versionados; no construye URLs canónicas concatenando categorías, ni consulta tablas PostgreSQL ni decide permisos.
-- Payload actual (TER-9) solo soporta workflow seguro para campos planos no localizados: **antes** de introducir itinerarios, FAQs, bloques, arrays y relaciones anidadas, definir una serialización/snapshot determinista, autorización sobre referencias y pruebas de edición concurrente, aprobación de versión, acceso cruzado y rollback. No abrir accesos de escritura directos para sortear la fábrica.
+- TER-10 extiende el workflow TER-9 a itinerarios, FAQs, bloques, arrays y relaciones con serialización determinista, autorización por sitio y pruebas de versión/rollback. Se opera desde el espacio editorial, sin habilitar escrituras nativas. Ver [contrato y manual](../content-model/EDITORIAL_MODELS.md).
 - Compartir código/plantillas entre mercados, pero conservar contenido, rutas, intención, aprobación, dominio y sitemap **por `siteId`**. `hreflang` solo cuando dos piezas sean equivalentes y realmente publicadas en sus respectivos sitios. `apps/web` pertenece a Royer; `apps/cms` y contrato de lectura a Leonardo.
 - Priorizar **pocas colecciones con responsabilidades claras**. SRP y separación de contratos son relevantes; añadir capas/servicios/abstracciones nuevas solo para un caso real comprobado, no para cumplir SOLID ceremonialmente.
 
@@ -128,7 +128,7 @@ No derivar una colección física por cada sección de menú.
 
 Cada entrada publicable debe tener `siteId`, identidad estable, slug único en el **ámbito de su sitio y tipo/ruta**, intención, estado editorial, canonical por URL aprobada, metadatos SEO, propietario de contenido y enlaces relacionados. Definir cómo se representa una relación por múltiples sitios antes de compartir contenidos.
 
-**Dependencia crítica TER-9:** la fábrica editorial actual solo admite campos planos no localizados. Arrays, bloques/itinerarios, FAQs y campos por locale NO están soportados por el contrato de versionado/aprobación; diseñar la extensión y los tests antes de integrar modelos ricos. No permitir guardados directos que salten la aprobación.
+**Integración TER-10:** la fábrica admite los campos compuestos cerrados documentados y rutas versionadas; los campos por locale siguen rechazados. Los guardados directos no pueden saltar la aprobación. La arquitectura comercial y las URLs candidatas de este documento siguen pendientes de aprobación TER-16/Marketing.
 
 ## Política de enlaces y coexistencia con WordPress
 

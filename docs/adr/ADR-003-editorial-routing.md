@@ -1,0 +1,13 @@
+# ADR-003 — Registro de rutas derivado de versiones editoriales
+
+Estado: implementado para revisión en TER-10; no autoriza un lanzamiento público.
+
+Las cuatro entradas de navegación no son cuatro almacenes de datos. Tours, Articles, Pages, Destinations y Experiences conservan identidad independiente de URLs y relaciones por sitio. Categories no se agrega sin una responsabilidad distinta.
+
+Se conserva `pathname` en la versión nativa aprobable. Un registro SQL derivado reserva propuestas y mantiene la única ruta publicada por propietario/sitio. La clave global por sitio evita colisiones entre tipos. No se introduce una colección Routes editable, que permitiría separar la revisión de la URL y la del contenido. Su coste es mantener DDL explícito e inspección privada mediante el espacio editorial.
+
+La publicación del contenido y la promoción de ruta comparten la transacción y guard TER-9. El índice SQL conserva la protección de unicidad bajo concurrencia. Se retienen URLs históricas y evidencia inmutable; no hay alias canónicos ni redirecciones implícitas. TER-13/29 decidirán activación y liberación futura.
+
+Se extiende la fábrica con campos compuestos cerrados, serialización determinista y validación de referencias. La interfaz propia llama al mismo servicio seguro en lugar de habilitar escrituras nativas. No hay localización por campo hasta disponer de revisiones por locale. La contención del guard y el crecimiento sin poda siguen siendo límites conocidos, a medir antes de producción.
+
+Ver [modelos, operación y contratos](../content-model/EDITORIAL_MODELS.md). Los modelos no cambian componentes de Royer ni activan dominios. La medioteca binaria por sitio sigue en TER-11.

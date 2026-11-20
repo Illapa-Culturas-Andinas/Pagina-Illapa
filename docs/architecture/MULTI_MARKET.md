@@ -10,7 +10,7 @@
 | Plantillas comunes (blog, tour, destino, categoría y home) | `apps/web/src/templates` |
 | Composición por caso de uso | `apps/web/src/features` |
 | Textos de interfaz | `apps/web/src/i18n` |
-| Contenido editorial y SEO | `apps/cms` (por implementar) |
+| Contenido editorial y SEO | `apps/cms` (modelos, workflow y rutas privadas TER-10) |
 | APIs comerciales | `apps/api` cuando exista caso de uso |
 | Despliegues separados por mercado | `infrastructure/deployment/markets` (por implementar) |
 
@@ -29,7 +29,7 @@ Cada release mantiene su versión, pruebas y rollback. El contenido compartido d
 
 ## Estado real
 Las rutas actuales `/`, `/es/` y `/pt/` siguen disponibles en un solo proceso local, con `robots.txt` bloqueando indexación.
-Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado ni aislamiento editorial multisitio. Payload registra Sites como colección administrativa, sin contenido por sitio.
+Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado. Payload registra Sites, membresías y cinco modelos editoriales con aislamiento por sitio, aprobación exacta y rutas privadas TER-10. El contrato público TER-13 y su consumo frontend siguen pendientes.
 
 ## Orden de trabajo
 1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
