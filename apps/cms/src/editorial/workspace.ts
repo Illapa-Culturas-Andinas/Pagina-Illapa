@@ -57,6 +57,15 @@ export async function workspace(req: PayloadRequest) {
   if (!(contentTypes as readonly string[]).includes(collection)) throw new APIError('Colección no permitida', 400)
   const documents = await req.payload.find({ collection: collection as CollectionSlug, req, overrideAccess: false, depth: 0, draft: true,
     where: { site: { equals: site.id } }, limit: 100, page: Math.max(1, Math.min(100000, Number(params.get('page')) || 1)), sort: '-updatedAt' })
+  // A selected document can move off this page after another author's update.
+  // Resolve it explicitly with ordinary access, never replace it with an empty form.
+  const selectedId = params.get('id')
+  if (selectedId && !documents.docs.some(doc => String(doc.id) === selectedId)) {
+    const selected = await req.payload.find({ collection: collection as CollectionSlug, req, overrideAccess: false, depth: 0, draft: true,
+      where: { and: [{ site: { equals: site.id } }, { id: { equals: selectedId } }] }, limit: 1 })
+    if (!selected.docs[0]) throw new APIError('Documento no disponible en este sitio', 404)
+    documents.docs.push(selected.docs[0])
+  }
   const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname FROM editorial_resources r
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id))])

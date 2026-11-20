@@ -88,7 +88,7 @@ test('editor, independent reviewer and publisher create, relate and move a custo
     await editor.getByLabel('Documento', { exact: true }).selectOption('')
     await editor.locator('[id="pathname"]').fill('/api/unsafe/')
     await expect(editor.getByRole('status').filter({ hasText: 'reservada' })).toBeVisible()
-    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option')).toHaveCount(2)
+    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option')).toHaveCount(3)
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
 })
 
@@ -116,8 +116,201 @@ test('tour itinerary and FAQ can be authored and published from the panel with s
     await editor.getByRole('button', { name: 'Enviar a revisión', exact: true }).click()
     await expect(editor.getByText(/Operación completada: in-review/)).toBeVisible()
     await reviewAndPublish(reviewer, publisher, 'tours', title)
-    await expect(publisher.locator('[id="itinerary.0.description"]')).toHaveValue('Confirm with Operations before any commercial use')
+    await expect(publisher.locator('[id="itinerary.0.description"]')).toHaveText('Confirm with Operations before any commercial use')
     await publisher.screenshot({ path: testInfo.outputPath('published-tour-panel.png'), fullPage: true })
     await testInfo.attach('Published tour with itinerary and FAQ', { path: testInfo.outputPath('published-tour-panel.png'), contentType: 'image/png' })
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
+})
+
+
+test('unsaved article and itinerary survive cancelled selection, reload, save failure and stale requests', async ({ page }, testInfo) => {
+  await login(page, 'editor')
+  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('articles')
+  await expect(page.locator('[id="authorName"]')).toBeVisible()
+  const longGuide = 'Extensive SEO guide paragraph. '.repeat(150)
+  await page.locator('[id="body"]').fill(longGuide)
+  await page.locator('[id="title"]').fill('Unsaved guide fixture')
+  // A: switch site and stay, preserving the entire rich document.
+  await page.getByLabel('Sitio', { exact: true }).selectOption('ter10-sandbox')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
+  await expect(page.locator('[id="body"]')).toHaveText(longGuide.trim())
+  await expect(page.getByLabel('Sitio', { exact: true })).toHaveValue('ter10-en')
+  // Relationship search is a read and must not demand a discard decision.
+  await page.getByLabel('Buscar relaciones por título').fill('Cusco')
+  await page.getByRole('button', { name: 'Buscar contenidos relacionados', exact: true }).click()
+  await expect(page.getByText('Selecciones relacionadas actualizadas.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.locator('[id="body"]')).toHaveText(longGuide.trim())
+  // F: explicit reload decision; Escape is also an accessible way to stay.
+  await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[id="body"]')).toHaveText(longGuide.trim())
+  // D: failed writes retain dirty state and support retry.
+  await page.route('**/api/articles/editorial', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Injected save failure' }] }) }))
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+  await expect(page.locator('.editorial-workspace').getByRole('alert')).toContainText('Injected save failure')
+  await expect(page.locator('[id="body"]')).toHaveText(longGuide.trim())
+  await expect(page.getByText('Hay cambios sin guardar.', { exact: false })).toBeVisible()
+  await page.unroute('**/api/articles/editorial')
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+  await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
+  // C: server-confirmed save clears the warning; navigation succeeds directly.
+  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('tours')
+  await expect(page.locator('[id="productIdentity"]')).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await page.getByRole('button', { name: 'Añadir Itinerario', exact: true }).click()
+  await page.locator('[id="itinerary.0.description"]').fill('Unsubmitted itinerary changes')
+  // B: selecting another document must preserve the itinerary when staying.
+  await page.getByLabel('Documento', { exact: true }).selectOption({ label: 'Development fixture tours' })
+  await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
+  await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
+  await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
+  const unload = page.waitForEvent('dialog')
+  // Chromium cancels the navigation; Playwright may leave reload waiting for a
+  // load event that must never occur. Bound that wait and still assert the
+  // actual beforeunload dialog and intact local content below.
+  const reloading = page.reload({ timeout: 2000 }).catch(error => {
+    expect(error.message).toMatch(/Timeout|ERR_ABORTED|interrupted/)
+  })
+  const confirmation = await unload
+  expect(confirmation.type()).toBe('beforeunload')
+  await confirmation.dismiss(); await reloading
+  await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
+  // Panel navigation links use the same decision.
+  const menu = page.getByRole('button', { name: 'Open Menu', exact: true })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('link', { name: 'Tours', exact: true }).click()
+  await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
+  await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
+  const close = page.getByRole('button', { name: 'Close Menu', exact: true }); if (await close.isVisible()) await close.click()
+  // Discard is deliberate. E: a delayed old selection cannot replace the latest.
+  await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
+  await page.getByRole('button', { name: 'Descartar y continuar', exact: true }).click()
+  await expect(page.locator('[id="itinerary.0.description"]')).toHaveCount(0)
+  let release!: () => void
+  const delayed = new Promise<void>(resolve => { release = resolve })
+  let seen!: () => void
+  const started = new Promise<void>(resolve => { seen = resolve })
+  let delivered!: () => void
+  const finished = new Promise<void>(resolve => { delivered = resolve })
+  await page.route('**/api/editorial/workspace?*', async route => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('collection') === 'articles' && url.searchParams.get('mode') !== 'choices') {
+      const response = await route.fetch(); seen(); await delayed
+      await route.fulfill({ response }).catch(() => {})
+      delivered()
+    } else await route.continue()
+  })
+  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('articles')
+  await started
+  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('destinations')
+  await expect(page.locator('[id="geographicDescription"]')).toBeVisible()
+  release()
+  await finished
+  await expect(page.getByLabel('Tipo de contenido', { exact: true })).toHaveValue('destinations')
+  await expect(page.locator('[id="geographicDescription"]')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('unsaved-and-stale-protection.png'), fullPage: true })
+})
+
+test('structured article authored with Lexical controls survives reopen, edit, independent review and exact publication', async ({ browser }, testInfo) => {
+  const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()])
+  const [editor, reviewer, publisher] = await Promise.all(contexts.map(context => context.newPage()))
+  const title = 'Structured panel article ' + Date.now().toString(36)
+  try {
+    await login(editor, 'editor'); await login(reviewer, 'reviewer'); await login(publisher, 'publisher')
+    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('articles')
+    await expect(editor.locator('[id="authorName"]')).toBeVisible()
+    for (const [field, value] of Object.entries({ title, summary: 'Structured SEO fixture', pathname: '/structured-panel-' + Date.now().toString(36) + '/', 'seo.title': title, 'seo.description': 'No commercial offer', primaryTopic: 'Preparation', searchIntent: 'Information', authorName: 'Fixture writer' })) await editor.locator(`[id="${field}"]`).fill(value)
+    await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
+    await editor.locator('[id="editorialKind"]').selectOption('guide')
+    const body = editor.locator('[id="body"]'), tools = editor.getByRole('group', { name: 'Formato de body', exact: true })
+    const newParagraph = async () => { await body.press('Control+End'); await body.press('Enter'); await tools.getByRole('button', { name: 'Párrafo', exact: true }).click() }
+    await body.fill('Heading two'); await tools.getByRole('button', { name: 'H2', exact: true }).click()
+    await newParagraph(); await editor.keyboard.type('Heading three'); await tools.getByRole('button', { name: 'H3', exact: true }).click()
+    await newParagraph(); await editor.keyboard.type('Ordered item'); await tools.getByRole('button', { name: 'Lista ordenada', exact: true }).click()
+    await body.press('End'); await body.press('Enter'); await body.press('Enter')
+    await tools.getByRole('button', { name: 'Párrafo', exact: true }).click(); await editor.keyboard.type('Bullet item'); await tools.getByRole('button', { name: 'Lista sin orden', exact: true }).click()
+    await body.press('End'); await body.press('Enter'); await body.press('Enter')
+    await tools.getByRole('button', { name: 'Párrafo', exact: true }).click(); await editor.keyboard.type('A quotation'); await tools.getByRole('button', { name: 'Cita', exact: true }).click()
+    await newParagraph(); await editor.keyboard.type('Bold and italic')
+    await body.press('Home'); await body.press('Shift+End'); await tools.getByRole('button', { name: 'Negrita', exact: true }).click(); await tools.getByRole('button', { name: 'Énfasis', exact: true }).click()
+    await newParagraph(); await editor.keyboard.type('Internal link')
+    await body.press('Home'); await body.press('Shift+End')
+    await editor.locator('[id="body-link"]').selectOption({ label: 'pages: Salkantay commercial hub fixture' })
+    await tools.getByRole('button', { name: 'Aplicar enlace', exact: true }).click()
+    await newParagraph(); await editor.keyboard.type('Editable paragraph')
+    await expect(body.locator('h2')).toHaveText('Heading two'); await expect(body.locator('h3')).toHaveText('Heading three')
+    await expect(body.locator('ol li')).toContainText('Ordered item'); await expect(body.locator('ul li')).toContainText('Bullet item')
+    await expect(body.locator('blockquote')).toContainText('A quotation'); await expect(body.locator('a')).toHaveText('Internal link')
+    const savedResponse = editor.waitForResponse(response => response.url().endsWith('/api/articles/editorial') && response.request().method() === 'POST')
+    await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+    const result = await (await savedResponse).json()
+    await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
+    const draft = await (await editor.request.get(`/api/articles/${result.id}?draft=true&depth=0`)).json()
+    await editor.getByLabel('Documento', { exact: true }).selectOption('')
+    await editor.getByLabel('Documento', { exact: true }).selectOption(String(result.id))
+    await expect(body.locator('h2')).toHaveText('Heading two')
+    await body.press('Control+End'); await editor.keyboard.type(' edited')
+    await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+    await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
+    const revised = await (await editor.request.get(`/api/articles/${result.id}?draft=true&depth=0`)).json()
+    expect(revised.body.root.children.slice(0, -1)).toEqual(draft.body.root.children.slice(0, -1))
+    await editor.getByRole('button', { name: 'Enviar a revisión', exact: true }).click()
+    await expect(editor.getByText(/Operación completada: in-review/)).toBeVisible()
+    await reviewAndPublish(reviewer, publisher, 'articles', title)
+    const published = await (await publisher.request.get(`/api/articles/${result.id}?draft=false&depth=0`)).json()
+    expect(published.body).toEqual(revised.body)
+    await publisher.screenshot({ path: testInfo.outputPath('structured-article-published.png'), fullPage: true })
+    await testInfo.attach('Exact approved Lexical tree', { body: JSON.stringify(published.body, null, 2), contentType: 'application/json' })
+  } finally { await Promise.allSettled(contexts.map(context => context.close())) }
+})
+
+test('acknowledged save followed by failed refresh retains changes and retries without duplicate creation', async ({ page }) => {
+  await login(page, 'editor')
+  await page.locator('[id="title"]').fill('Acknowledged save fixture')
+  await page.locator('[id="body"]').fill('Preserve this work even if the refresh fails')
+  const commands: string[] = []
+  page.on('request', request => { if (request.url().endsWith('/api/pages/editorial')) commands.push(request.postDataJSON().action) })
+  let failRefresh = true
+  await page.route('**/api/editorial/workspace?*', async route => {
+    if (new URL(route.request().url()).searchParams.has('id') && failRefresh) {
+      failRefresh = false
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Refresh failed after commit' }] }) })
+    } else await route.continue()
+  })
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).dblclick()
+  await expect(page.locator('.editorial-workspace').getByRole('alert')).toContainText('Refresh failed after commit')
+  await expect(page.locator('[id="body"]')).toHaveText('Preserve this work even if the refresh fails')
+  await expect(page.getByText('Hay cambios sin guardar.', { exact: false })).toBeVisible()
+  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('tours')
+  await page.getByRole('button', { name: 'Guardar y continuar', exact: true }).click()
+  await expect(page.locator('[id="productIdentity"]')).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(commands).toEqual(['create', 'edit'])
+})
+
+test('home requires root in the panel while different sites own independent roots', async ({ page }) => {
+  await login(page, 'editor')
+  await page.getByLabel('Sitio', { exact: true }).selectOption('ter10-sandbox')
+  await expect(page.locator('[id="pageKind"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar borrador', exact: true })).toBeEnabled()
+  // Reuse this site's fixture if a local rerun already reserved its root.
+  const existing = page.getByLabel('Documento', { exact: true }).locator('option').filter({ hasText: 'Sandbox home fixture' })
+  if (await existing.count()) {
+    await page.getByLabel('Documento', { exact: true }).selectOption({ label: 'Sandbox home fixture' })
+    await expect(page.locator('[id="title"]')).toHaveValue('Sandbox home fixture')
+  }
+  await page.locator('[id="title"]').fill('Sandbox home fixture')
+  await page.locator('[id="pageKind"]').selectOption('home')
+  await page.locator('[id="pathname"]').fill('/home/')
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+  await expect(page.locator('.editorial-workspace').getByRole('alert')).toContainText('portada')
+  await page.locator('[id="pathname"]').fill('/')
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+  await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
 })

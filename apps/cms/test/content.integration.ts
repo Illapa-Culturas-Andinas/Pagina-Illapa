@@ -60,11 +60,20 @@ try {
     await assert.rejects(() => payload.delete({ collection: type, id: docs[type]!.id, user: editor, overrideAccess: true }))
     assert.equal((await http(`/api/${type}/${docs[type]!.id}`)).status, 403)
   }
-  console.log('TER-10 models: all five entities created, validated and published via native snapshots; anonymous/native bypass denied')
+  for (const type of contentTypes) {
+    const doc = docs[type]!
+    const before = await payload.findByID({ collection: type, id: doc.id, user: editor, overrideAccess: false, draft: false, depth: 0 })
+    const edited = await call(editor, type, action('edit', doc, { summary: 'Edited development fixture ' + type }))
+    assert.equal((await payload.findByID({ collection: type, id: doc.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).summary, before.summary)
+    await publish(type, edited)
+    assert.equal((await payload.findByID({ collection: type, id: doc.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).summary, 'Edited development fixture ' + type)
+    Object.assign(doc, edited)
+  }
+  console.log('TER-10 models: all five entities created, edited, validated and published via native snapshots; anonymous/native bypass denied')
   for (const path of ['/api/test', '/a/../b', '/%61dmin', '/bad?query', 'https://example.test']) await assert.rejects(() => create('pages', path))
   await assert.rejects(() => create('articles', '/TOURS/fixture'))
   await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/tours/fixture/') })
-  const home = await create('pages', '/')
+  const home = await create('pages', '/', { title: 'Home development fixture' })
   await publish('pages', home)
   await assert.rejects(() => create('tours', '/'))
   // The inverse home rule applies to draft commands, through Local API and REST.
@@ -96,9 +105,9 @@ try {
   assert.deepEqual((await payload.findByID({ collection: 'articles', id: structured.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).body, updatedBody)
   await publish('articles', changedStructure)
   console.log('TER-10 structured content: exact Lexical round trip, independent approval, inline identity index, shape edits require review; bidirectional home rules REST/Local API passed')
-  const collision = await Promise.allSettled([create('pages', '/race/'), create('articles', '/race/')])
+  const collision = await Promise.allSettled([create('pages', '/race/', { title: 'Route collision page fixture' }), create('articles', '/race/')])
   assert.equal(collision.filter(result => result.status === 'fulfilled').length, 1)
-  const released = await create('pages', '/release-reservation/')
+  const released = await create('pages', '/release-reservation/', { title: 'Released reservation fixture' })
   await call(editor, 'pages', action('edit', released, { pathname: null }))
   await create('articles', '/release-reservation/')
   // Database uniqueness also holds independently of the application lock.
@@ -118,7 +127,7 @@ try {
   const foreignTour = await call(outsider, 'tours', { action: 'create', siteId: 'ter10-other', content: fixture('tours', '/foreign-tour/') })
   const victim = await payload.findByID({ collection: 'tours', id: foreignTour.id, user: outsider, overrideAccess: false, draft: true, depth: 0 })
   const forgedRow = { ...victim.itinerary![0], title: 'Own document only' }
-  const own = await create('tours', '/row-identity-fixture/', { itinerary: [forgedRow] })
+  const own = await create('tours', '/row-identity-fixture/', { title: 'Row identity fixture', itinerary: [forgedRow] })
   const ownDoc = await payload.findByID({ collection: 'tours', id: own.id, user: editor, overrideAccess: false, draft: true, depth: 0 })
   assert.notEqual(ownDoc.itinerary![0].id, victim.itinerary![0].id)
   assert.deepEqual((await payload.findByID({ collection: 'tours', id: foreignTour.id, user: outsider, overrideAccess: false, draft: true, depth: 0 })).itinerary, victim.itinerary)
@@ -179,7 +188,7 @@ try {
   try { await assert.rejects(() => call(publisher, 'pages', action('publish', rollback))) } finally { payload.update = update }
   assert.equal((await payload.db.pool.query("SELECT pathname FROM route_claims WHERE collection='pages' AND document_id=$1 AND state='published'", [rollback.id])).rows[0].pathname, '/pages/fixture/')
   console.log('TER-10 publication: compound edits invalidate approval; public snapshot preserved; reviewed route/history atomic; concurrent publish and injected rollback passed')
-  const tampered = await create('tours', '/tamper-itinerary-fixture/')
+  const tampered = await create('tours', '/tamper-itinerary-fixture/', { title: 'Tampered itinerary fixture' })
   await call(editor, 'tours', action('submit', tampered)); await call(reviewer, 'tours', action('approve', tampered))
   const itinerary = await payload.db.pool.query('SELECT title FROM _tours_v_version_itinerary WHERE _parent_id=$1', [tampered.version])
   assert.equal(itinerary.rows.length, 1)
@@ -208,6 +217,10 @@ try {
     assert.ok(state.resources.some((resource: { published_pathname: string }) => resource.published_pathname === '/salkantay-custom/'))
     assert.equal((await fetch(rest + '/admin/editorial', { headers: { cookie: 'payload-token=' + token } })).status, 200)
   }
+  const offPage = await http('/api/editorial/workspace?siteId=ter10-en&collection=pages&page=999&id=' + docs.pages!.id, tokens[0])
+  assert.equal(offPage.status, 200)
+  assert.ok((await offPage.json()).documents.some((doc: { id: number }) => String(doc.id) === docs.pages!.id), 'selected document remains available outside the result page')
+  assert.equal((await http('/api/editorial/workspace?siteId=ter10-en&collection=pages&page=999&id=' + otherHome.id, tokens[0])).status, 404)
   const conflict = await http('/api/editorial/workspace?siteId=ter10-en&pathname=/salkantay-custom/', tokens[0])
   assert.equal((await conflict.json()).owner.collection, 'tours')
   await payload.delete({ collection: 'site-memberships', id: grants[0].id, user: admin, overrideAccess: false })
