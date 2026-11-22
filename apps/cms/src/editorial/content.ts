@@ -73,7 +73,7 @@ export function validateContent(fields: Field[], content: Record<string, unknown
           const id = polymorphic && record(item) ? item.value : item
           if (typeof target !== 'string' || polymorphic && !(field.relationTo as string[]).includes(target) ||
             !(typeof id === 'number' && Number.isSafeInteger(id) && id > 0 || typeof id === 'string' && /^[1-9]\d*$/.test(id))) fail(path)
-          refs.push({ collection: target, id: String(id), path })
+          refs.push({ collection: target, id: String(id), path, ...(target === 'media' && typeof data.usage === 'string' ? { mediaUsage: data.usage } : {}) })
         }
         continue
       }
@@ -103,6 +103,12 @@ export function validateContent(fields: Field[], content: Record<string, unknown
 export async function authorizeReferences(req: PayloadRequest, refs: Reference[], site: number, collection: string, id: string, published = false) {
   const db = await transactionDB(req)
   for (const ref of refs) {
+    if (ref.collection === 'media') {
+      const media = await db.execute<{ kind: string }>(sql`SELECT kind FROM media WHERE id::text=${ref.id} AND site_id=${site} AND state='published' FOR SHARE`)
+      if (!media.rows.length) throw new APIError('Medio publicado requerido en este sitio', 400)
+      if (ref.mediaUsage && (ref.mediaUsage === 'document') !== (media.rows[0].kind === 'document')) throw new APIError('Uso incompatible con el tipo de medio', 400)
+      continue
+    }
     const result = await db.execute(sql`SELECT document_id FROM editorial_resources WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site}`)
     if (!result.rows.length) throw new APIError('Referencia no disponible en este sitio', 400)
     if (ref.path === 'parent' && ref.collection === collection) {
@@ -123,6 +129,7 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
 export async function saveReferences(req: PayloadRequest, refs: Reference[], collection: string, id: string, slot: 'draft' | 'published') {
   const db = await transactionDB(req)
   await db.execute(sql`DELETE FROM content_links WHERE collection = ${collection} AND document_id = ${id} AND slot = ${slot}`)
-  for (const ref of refs) await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
+  // Native foreign keys in the document and version arrays pin immutable media IDs.
+  for (const ref of refs.filter(ref => ref.collection !== 'media')) await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
     VALUES (${collection}, ${id}, ${slot}, ${ref.collection}, ${ref.id}, ${ref.path}) ON CONFLICT DO NOTHING`)
 }

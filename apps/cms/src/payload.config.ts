@@ -1,3 +1,4 @@
+import { mediaEndpoints } from './media/endpoints'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'node:path'
@@ -23,11 +24,11 @@ export function createCMSConfig(): Config { return {
     importMap: { baseDir: dirname },
     components: {
       afterNavLinks: ['/admin/EditorialLink#EditorialLink'],
-      views: { editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
+      views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
     },
   },
   collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection(type, contentFields(type)))],
-  endpoints: [{ path: '/editorial/workspace', method: 'get', handler: workspace }],
+  endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },
