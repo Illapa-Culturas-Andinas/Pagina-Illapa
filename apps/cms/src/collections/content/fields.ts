@@ -17,10 +17,9 @@ const common = (): Field[] => [
     text('openGraphTitle'), text('openGraphDescription'),
     { name: 'indexIntent', type: 'select', required: true, defaultValue: 'noindex', options: ['noindex', 'index'] },
     text('primaryTopic'), text('searchIntent'), text('market'), { name: 'reviewAt', type: 'date' }] },
-  // Media governance is owned by TER-11. Only documented, site-scoped external
-  // asset references are accepted here; these do not grant access to Media.
-  list('mediaReferences', [text('assetReference', true), text('rightsEvidence', true), text('alt', true),
-    { name: 'usage', type: 'select', required: true, options: ['gallery', 'social'] }]),
+  list('mediaReferences', [{ name: 'asset', type: 'relationship', relationTo: 'media', required: true },
+    text('assetReference'), text('rightsEvidence'), text('alt'),
+    { name: 'usage', type: 'select', required: true, options: ['gallery', 'social', 'document'] }]),
   list('contextualLinks', [text('label', true), { name: 'target', type: 'relationship', relationTo: [...contentTypes], required: true }]),
 ]
 

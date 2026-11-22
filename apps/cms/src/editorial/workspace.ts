@@ -25,6 +25,13 @@ function clientField(field: Field): object {
   }
 }
 
+async function mediaChoices(req: PayloadRequest, site: number, query: string) {
+  const media = await req.payload.db.pool.query(`SELECT m.id,l.title FROM media m JOIN sites s ON s.id=m.site_id
+    JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text
+    WHERE m.site_id=$1 AND m.state='published' AND l.title ILIKE $2 ORDER BY l.title,m.id LIMIT 100`, [site, '%' + query + '%'])
+  return media.rows
+}
+
 export async function workspace(req: PayloadRequest) {
   await preauthenticate(req)
   const user = requireEditorialIdentity(req)
@@ -39,7 +46,7 @@ export async function workspace(req: PayloadRequest) {
   if (!site) return Response.json({ sites })
   if (params.get('mode') === 'choices') {
     const query = (params.get('q') ?? '').slice(0, 100)
-    const choices: Record<string, unknown> = {}
+    const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, query) }
     for (const type of contentTypes) {
       const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
         where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }] }, limit: 100, sort: 'title' })
@@ -69,7 +76,7 @@ export async function workspace(req: PayloadRequest) {
   const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname FROM editorial_resources r
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id))])
-  const choices: Record<string, unknown> = {}
+  const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, '') }
   for (const type of contentTypes) {
     const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
       where: { site: { equals: site.id } }, limit: 100, sort: 'title' })

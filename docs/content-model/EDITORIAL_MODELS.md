@@ -18,7 +18,7 @@ Se comparten título, resumen, contenido Lexical, ruta propuesta, decisión de c
 
 **Categories:** no se crea otra taxonomía en esta entrega. La geografía corresponde a Destinations; la actividad a Experiences; los hubs con intención comercial a Pages. Una categoría editorial independiente necesita un caso funcional que no duplique esos conceptos. Ninguna relación/faceta genera automáticamente una URL indexable.
 
-**Medios / TER-11:** `mediaReferences` conserva identificador documental, evidencia de derechos, alt y uso gallery/social para revisión humana. No son uploads aprobados ni una API de acceso al archivo, ni una verificación automática de licencia. Media permanece solo para administradores hasta su contrato de autorización por sitio; los editores no reciben acceso transversal a la medioteca. TER-11 debe definir referencias binariamente verificables, variantes y entrega de imágenes. No se declara esa dependencia terminada.
+**Medios.** Las cinco colecciones relacionan cada uso con una revisión publicada de su sitio. Consulte el [manual de medios, recuperación y propuesta TER-13](MEDIA.md).
 
 ## Registro de rutas y fuente de verdad
 

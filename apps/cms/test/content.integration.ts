@@ -1,3 +1,4 @@
+import { verifyMedia } from './media.integration'
 import assert from 'node:assert/strict'
 import { verifyRouteEvidence } from './route-evidence.integration'
 import { structuredBody } from './structured-fixture.mjs'
@@ -51,10 +52,16 @@ try {
   assert.equal((await http('/api/editorial/workspace?siteId=missing-site', tokens[3])).status, 403)
   const originDenied = await fetch(rest + '/api/pages/editorial', { method: 'POST', headers: { authorization: 'JWT ' + tokens[0], origin: 'https://untrusted.example', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', siteId: 'ter10-en', content: fixture('pages', '/origin-denied/') }) })
   assert.equal(originDenied.status, 403)
+  const dualRole = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: sites[0].id, role: 'reviewer' } })
+  const asset = await verifyMedia(payload, users, tokens, rest)
+  await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id: dualRole.id })
+  await assert.rejects(create('pages', '/wrong-media-kind/', { mediaReferences: [{ asset, usage: 'document' }] }))
+  const mediaReferences = [{ asset, usage: 'gallery' }]
+  await assert.rejects(call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages','/foreign-media/',{ mediaReferences }) }))
   const docs: Partial<Record<ContentType, Doc>> = {}
   for (const type of contentTypes) {
     await assert.rejects(() => create(type, '/invalid-' + type, { body: { root: { type: 'root', children: [{ type: 'upload', value: 1 }] } } }))
-    docs[type] = await create(type, '/' + type + '/fixture/', { title: type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type })
+    docs[type] = await create(type, '/' + type + '/fixture/', { mediaReferences, title: type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type })
     await publish(type, docs[type]!)
     for (const overrideAccess of [true, false]) await assert.rejects(() => payload.update({ collection: type, id: docs[type]!.id, user: editor, overrideAccess, data: { title: 'Native bypass' } }))
     await assert.rejects(() => payload.restoreVersion({ collection: type, id: docs[type]!.version, user: editor, overrideAccess: true }))
