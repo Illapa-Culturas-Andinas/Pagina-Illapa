@@ -54,11 +54,10 @@ test('site ID is immutable and domains remain pending', () => {
   assert.throws(() => change({ operation: 'create', data: { domains: [{ verificationStatus: 'verified' }] } }), /not available/)
 })
 
-test('Media remains administrator-only until TER-11 provides site authorization', async () => {
-  for (const operation of ['read', 'create', 'update', 'delete']) {
-    assert.equal(await Media.access[operation]({ req: req(null) }), false)
-    assert.equal(await Media.access[operation]({ req: req(member) }), false)
-    assert.equal(await Media.access[operation]({ req: req(admin) }), true)
-    assert.equal(await Media.access[operation]({ req: req(admin, member) }), false)
+test('Media requires membership and rejects native mutations for every role', async () => {
+  assert.equal(await Media.access.read({ req: req(null) }), false)
+  for (const operation of ['create','update','delete']) for (const user of [null, member, admin]) {
+    assert.equal(await Media.access[operation]({ req: req(user) }), false)
+    assert.throws(() => Media.hooks.beforeOperation[0]({ operation, args: { overrideAccess: true } }))
   }
 })
