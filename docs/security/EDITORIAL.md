@@ -134,6 +134,6 @@ El adaptador del panel no agrega privilegios ni habilita escrituras nativas. Con
 
 ## Medios retirados y cargas
 
-El publicador del sitio registra el motivo de retirada en `media_withdrawals`. La clave única identifica el medio inmutable y su UUID. El bloqueo de autoridad serializa publicación, retirada y asociación de revisiones. La consulta que autoriza cada descarga establece el orden frente a la retirada. Conserve el historial de licencias y actores para auditoría.
+El publicador del sitio registra el motivo de retirada en `media_withdrawals` y un evento `withdraw` en `media_events`. La clave única identifica el medio inmutable y su UUID. El bloqueo de autoridad serializa publicación, retirada y asociación de revisiones. La consulta que autoriza cada descarga establece el orden frente a la retirada. Conserve el historial de licencias y actores para auditoría.
 
 Cada editor dispone de 20 intentos de decodificación por minuto en total. El límite acota la transformación de imágenes de hasta 32 megapíxeles y 12 MiB por archivo. Se comprueba de nuevo su autoridad dentro de la transacción antes de escribir archivos. La reconciliación usa el mismo bloqueo y un margen de 24 horas para recuperar escrituras parciales. Los PDF permanecen privados y requieren revisión adicional antes de cualquier entrega anónima.

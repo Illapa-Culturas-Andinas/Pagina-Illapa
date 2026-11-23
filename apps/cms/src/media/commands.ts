@@ -123,6 +123,8 @@ export async function transitionMedia(incoming: PayloadRequest, id: number, revi
       const entry = await db.execute(sql`INSERT INTO media_withdrawals (media_id,actor_id,reason)
         VALUES (${id},${actor},${explanation}) ON CONFLICT DO NOTHING RETURNING media_id`)
       if (!entry.rows.length) throw new APIError('Revisión ya retirada', 409)
+      await db.execute(sql`INSERT INTO media_events (media_id,revision,action,actor_id)
+        VALUES (${id},${revision},'withdraw',${actor})`)
       return { id, revision, state: after }
     }
     if (media.status === 'archived' || action === 'publish' && media.status !== 'active' || media.state !== before || media.revision !== revision) throw new APIError('Estado o versión no vigente', 409)
