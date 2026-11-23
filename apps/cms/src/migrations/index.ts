@@ -1,3 +1,4 @@
+import * as governance from './20261123_010000_media_governance';
 import * as media from './20261122_230000_ter11_media';
 import * as migration_20261117_175051 from './20261117_175051';
 import * as migration_20261117_200000 from './20261117_200000';
@@ -30,4 +31,5 @@ export const migrations = [
   { up: migration_20261120_021000_ter10_routes.up, down: migration_20261120_021000_ter10_routes.down, name: '20261120_021000_ter10_routes' },
   { up: migration_20261120_200000_ter10_integrity.up, down: migration_20261120_200000_ter10_integrity.down, name: '20261120_200000_ter10_integrity' },
   { ...media, name: '20261122_230000_ter11_media' },
+  { ...governance, name: '20261123_010000_media_governance' },
 ];

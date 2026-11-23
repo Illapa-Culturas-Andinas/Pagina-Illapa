@@ -26,9 +26,9 @@ function clientField(field: Field): object {
 }
 
 async function mediaChoices(req: PayloadRequest, site: number, query: string) {
-  const media = await req.payload.db.pool.query(`SELECT m.id,l.title FROM media m JOIN sites s ON s.id=m.site_id
+  const media = await req.payload.db.pool.query(`SELECT m.id,l.title FROM available_media m JOIN sites s ON s.id=m.site_id
     JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text
-    WHERE m.site_id=$1 AND m.state='published' AND l.title ILIKE $2 ORDER BY l.title,m.id LIMIT 100`, [site, '%' + query + '%'])
+    WHERE m.site_id=$1 AND s.status<>'archived' AND m.state IN ('draft','in-review','approved','published') AND l.title ILIKE $2 ORDER BY l.title,m.id LIMIT 100`, [site, '%' + query + '%'])
   return media.rows
 }
 

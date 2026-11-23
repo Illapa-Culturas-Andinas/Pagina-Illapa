@@ -31,7 +31,7 @@ export const mediaEndpoints: Endpoint[] = [
     assertSameOrigin(req)
     await preauthenticate(req)
     const input = await req.json?.()
-    if (!input || Object.keys(input).some(k => !['id', 'revision', 'action'].includes(k))) throw new APIError('Comando inválido', 400)
-    return Response.json(await transitionMedia(req, input.id, input.revision, input.action))
+    if (!input || Object.keys(input).some(k => !['id', 'revision', 'action', 'reason'].includes(k))) throw new APIError('Comando inválido', 400)
+    return Response.json(await transitionMedia(req, input.id, input.revision, input.action, input.reason))
   } },
 ]
