@@ -40,4 +40,8 @@ docker run --rm -v "$CLONE_VOLUME:/restore" -v "$PWD:/backup:ro" postgres:17-alp
 
 Compare el SHA-256 de cada archivo referenciado con su nombre y los hashes de `media.manifest` en el clon. Verifique GET y HEAD para una variante publicada, la denegación de otro sitio y la autoría de `media_events`. Reanude escritores una vez capturados ambos respaldos. Un fallo después de escribir bytes y antes del commit puede dejar archivos huérfanos sin URL utilizable. Siga el procedimiento de reconciliación en el runbook PostgreSQL. Las revisiones históricas y retiradas también protegen sus hashes.
 
+### Prueba automatizada de recuperación
+
+La CI del PR TER-11, en su job `content-integration`, archiva los binarios de la suite desechable, restaura el archivo dentro de un **volumen Docker nuevo**, restaura PostgreSQL en una base distinta, comprueba que **todos los hashes de todos los manifiestos** coincidan con los bytes recuperados y arranca el CMS contra la base y archivos recuperados. Verifica sesión, GET/HEAD del WebP publicado, 404 anónimo, 404 de otro sitio y 404 de medios retirados. El script `.github/scripts/media-volume-recovery.sh` falla si falta un archivo o no existe un medio publicado/retirado en el fixture. Ninguna prueba utiliza datos de producción. Esto demuestra restauración del fixture en Linux CI; **no demuestra aún un ensayo operativo de Docker Desktop en Windows ni staging**, reservados para TER-36/TER-33.
+
 La implementación se contrastó con Payload 3.93.0 instalado y su [documentación versionada de uploads](https://github.com/payloadcms/payload/blob/v3.93.0/docs/upload/overview.mdx). La colección de metadatos usa una ruta de carga propia para evitar rutas nativas de archivos.

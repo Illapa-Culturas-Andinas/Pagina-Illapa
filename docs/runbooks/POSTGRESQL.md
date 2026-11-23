@@ -29,6 +29,10 @@ Recuperación operativa: detener escritores; crear una base nueva vacía; ejecut
 
 CI usa un servicio PostgreSQL 17 desechable. Después de REST/Local API hace dump/restore a un clon con identificador aleatorio y marca ligada a su OID. Comprueba que down se deniega sobre el origen aunque tenga el flag, sobre el clon sin marca y con NODE_ENV=production. Revierte ambas migraciones solo en el clon validado, reaplica up y restaura el dump en otra base vacía. Compara el dump de datos restaurado y conserva el original. También verifica que un esquema previo no registrado falle preflight/up sin perder una fila testigo. Este ensayo no certifica un esquema legado desconocido ni una recuperación de archivos de Media de producción. Ver también la [política de logs SQL](../security/LOGGING.md).
 
+## Ensayo de recuperación completa de medios en CI
+
+El job `content-integration` primero ejecuta `.github/scripts/content-recovery.sh` para restaurar la base en `illapa_ter10_recovered`. Después `.github/scripts/media-volume-recovery.sh` crea **un volumen Docker desechable**, restaura allí el archivo de medios, verifica los SHA-256 referenciados —incluidos los retirados— y ejecuta el CMS contra ese clon y su copia de archivos. El ensayo incluye una imagen publicada utilizable, una retirada que debe seguir negada, HEAD y permisos por sitio. La prueba está limitada mediante `CI=true`, un nombre de DB fixture y una ruta de medios fixture exacta. No sustituye un backup periódico, un cron de reconciliación ni un restore operacional en staging/Windows.
+
 ## Retirada y recuperación de medios privados
 
 Al aplicar `20261123_010000_media_governance`, compare en el clon el número de medios publicados y sus manifiestos antes y después. Los borradores cuyo último evento fue una devolución pasan a `returned`. La vista `available_media` excluye las retiradas. Respalde conjuntamente la base y el volumen de bytes. El down se limita a clones desechables y descarta evidencia de retirada y linaje.
