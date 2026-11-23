@@ -125,6 +125,10 @@ jobs:
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/content-recovery.sh
+      - name: Restore governed media volume with cloned PostgreSQL and verify private GET HEAD
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/media-volume-recovery.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
