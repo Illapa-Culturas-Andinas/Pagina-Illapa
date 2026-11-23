@@ -6,7 +6,7 @@ import { reconcileMedia } from '../src/media/reconcile'
 import { mkdir, readdir, writeFile, readFile, unlink, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { transitionMedia } from '../src/media/commands'
+import { transitionMedia, uploadMedia } from '../src/media/commands'
 import { publishedMediaURLs } from '../src/media/projection'
 
 export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: string[], base: string) {
@@ -34,6 +34,24 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   assert.equal((await upload(0, duplicateLocale)).status, 400)
   assert.deepEqual(await readdir(directory), filesBefore)
   assert.equal((await payload.db.pool.query('SELECT id FROM media')).rowCount, 0)
+  const blockedRoot = join(directory, 'blocked-root')
+  await writeFile(blockedRoot, 'not a directory')
+  const previousRoot = process.env.ILLAPA_MEDIA_DIR
+  try {
+    process.env.ILLAPA_MEDIA_DIR = blockedRoot
+    await assert.rejects(uploadMedia(await createLocalReq({user:users[0]},payload),form()), /Almacenamiento temporalmente no disponible/)
+    assert.equal((await payload.db.pool.query('SELECT id FROM media')).rowCount, 0)
+    assert.deepEqual(await readdir(directory), ['blocked-root'])
+  } finally {
+    process.env.ILLAPA_MEDIA_DIR = previousRoot
+    await unlink(blockedRoot)
+  }
+  await payload.db.pool.query('UPDATE media_upload_windows SET attempts=20,opened_at=now() WHERE actor_id=$1',[users[0].id])
+  assert.equal((await upload(0)).status,429)
+  assert.deepEqual(await readdir(directory), filesBefore)
+  await payload.db.pool.query("UPDATE media_upload_windows SET opened_at=now()-interval '2 minutes' WHERE actor_id=$1",[users[0].id])
+  assert.equal((await upload(0,wrong)).status,400)
+  assert.equal((await payload.db.pool.query('SELECT attempts FROM media_upload_windows WHERE actor_id=$1',[users[0].id])).rows[0].attempts,1)
   await payload.db.pool.query("ALTER TABLE media ADD CONSTRAINT fixture_reject CHECK (license <> 'Injected failure')")
   const rejected = form()
   rejected.set('license', 'Injected failure')
