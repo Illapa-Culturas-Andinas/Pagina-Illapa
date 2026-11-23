@@ -2,7 +2,7 @@
 
 Payload 3.93.0 + Next.js 16.3.3 + PostgreSQL 17. Node 24.22.1 y pnpm 11.28.11.
 
-Registra Users, Media (administradores), Sites, site-memberships y las colecciones TER-10: Tours, Destinations, Experiences, Articles y Pages. Usa versiones exactas, aprobaciones independientes, rutas configurables y registro SQL transaccional. No existe API pública de contenido TER-13 ni redirecciones activas.
+Registra Users, Media (administradores), Sites, site-memberships y las colecciones TER-10: Tours, Destinations, Experiences, Articles y Pages. Usa versiones exactas, aprobaciones independientes, rutas configurables y registro SQL transaccional. La Fase A de TER-13 añade [lectura pública de contenido v1](../../docs/content-model/TER-13-PUBLIC-V1.md) sin medios; no hay redirecciones activas.
 
 El panel admite administradores vigentes y miembros con roles por sitio. Abra el menú → **Espacio editorial** (`/admin/editorial`) para crear/recuperar borradores, proponer rutas, relacionar contenido, revisar y publicar. Las escrituras nativas permanecen bloqueadas. Un administrador distinto debe conceder cada rol; no hay privilegios editoriales globales implícitos.
 
