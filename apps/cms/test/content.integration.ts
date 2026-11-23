@@ -53,11 +53,15 @@ try {
   const originDenied = await fetch(rest + '/api/pages/editorial', { method: 'POST', headers: { authorization: 'JWT ' + tokens[0], origin: 'https://untrusted.example', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', siteId: 'ter10-en', content: fixture('pages', '/origin-denied/') }) })
   assert.equal(originDenied.status, 403)
   const dualRole = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: sites[0].id, role: 'reviewer' } })
-  const asset = await verifyMedia(payload, users, tokens, rest)
+  const { asset, pending, withdraw } = await verifyMedia(payload, users, tokens, rest)
   await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id: dualRole.id })
   await assert.rejects(create('pages', '/wrong-media-kind/', { mediaReferences: [{ asset, usage: 'document' }] }))
   const mediaReferences = [{ asset, usage: 'gallery' }]
   await assert.rejects(call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages','/foreign-media/',{ mediaReferences }) }))
+  for (const type of contentTypes) {
+    const pendingDoc = await create(type, '/pending-media-' + type + '/', { title: 'Pending media fixture ' + type, mediaReferences: [{asset: pending, usage:'gallery'}] })
+    await assert.rejects(call(editor,type,action('submit',pendingDoc)), /Medio no disponible/)
+  }
   const docs: Partial<Record<ContentType, Doc>> = {}
   for (const type of contentTypes) {
     await assert.rejects(() => create(type, '/invalid-' + type, { body: { root: { type: 'root', children: [{ type: 'upload', value: 1 }] } } }))
@@ -287,5 +291,26 @@ try {
   // A second genuinely authorized site for browser navigation-loss tests.
   const sandbox = await payload.create({ collection: 'sites', user: admin, overrideAccess: false, data: { siteId: 'ter10-sandbox', name: 'Editorial sandbox', primaryLocale: 'en', market: 'global', status: 'active' } })
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: sandbox.id, role: 'editor' } })
+  const gates = []
+  for (const type of contentTypes) {
+    const review = await create(type, '/withdraw-review-' + type + '/', { title: 'Withdrawal review fixture ' + type, mediaReferences })
+    const approved = await create(type, '/withdraw-approved-' + type + '/', { title: 'Withdrawal approval fixture ' + type, mediaReferences })
+    await call(editor,type,action('submit',review))
+    await call(editor,type,action('submit',approved))
+    await call(reviewer,type,action('approve',approved))
+    gates.push({type,review,approved})
+  }
+  const contender = await create('articles','/withdraw-publication-race/',{title:'Withdrawal publication race',mediaReferences})
+  await call(editor,'articles',action('submit',contender))
+  await call(reviewer,'articles',action('approve',contender))
+  const [, publication] = await Promise.all([withdraw(), Promise.allSettled([call(publisher,'articles',action('publish',contender))])])
+  if (publication[0].status === 'rejected') assert.match(String(publication[0].reason), /Medio no disponible/)
+  for (const {type,review,approved} of gates) {
+    await assert.rejects(create(type,'/withdrawn-' + type + '/', {mediaReferences}), /Medio no disponible/)
+    await assert.rejects(call(reviewer,type,action('approve',review)), /Medio no disponible/)
+    await assert.rejects(call(publisher,type,action('publish',approved)), /Medio no disponible/)
+    const historical = await payload.findByID({collection:type,id:docs[type]!.id,user:editor,overrideAccess:false,draft:false,depth:0})
+    assert.equal(historical.mediaReferences?.[0]?.asset, asset)
+  }
   console.log('TER-10 workspace: authenticated editor/reviewer/publisher admin route, site-filtered fields/data, route conflict feedback, revocation passed')
 } finally { await payload.destroy() }

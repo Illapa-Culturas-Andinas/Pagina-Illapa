@@ -93,6 +93,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      ILLAPA_MEDIA_DIR: /tmp/illapa-ter11-content-fixture
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       CMS_TEST_REST_URL: http://127.0.0.1:3001

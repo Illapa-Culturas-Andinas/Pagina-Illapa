@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { link, mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { link, mkdir, readdir, stat, readFile, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -11,16 +11,19 @@ export type Manifest = Partial<Record<Variant, string>>
 const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 const invalid = () => new APIError('Archivo no admitido o dañado', 400)
 
-function blobPath(hash: string) {
-  if (!/^[a-f0-9]{64}$/.test(hash)) throw invalid()
+function storageRoot() {
   const root = path.normalize(process.env.ILLAPA_MEDIA_DIR || path.join(homedir(), '.illapa', 'media'))
   if (!path.isAbsolute(root)) throw new Error('ILLAPA_MEDIA_DIR must be an absolute private path')
   if (root.split(path.sep).some(part => part.toLowerCase() === 'public')) throw new Error('Private storage required')
-  return path.join(root, hash)
+  return root
 }
 
-async function store(data: Buffer) {
-  const hash = digest(data)
+function blobPath(hash: string) {
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw invalid()
+  return path.join(storageRoot(), hash)
+}
+
+async function store(hash: string, data: Buffer) {
   const dest = blobPath(hash)
   await mkdir(path.dirname(dest), { recursive: true, mode: 0o700 })
   // Unique temporary file followed by an atomic hard link keeps partial bytes invisible.
@@ -31,7 +34,6 @@ async function store(data: Buffer) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || digest(await readFile(dest)) !== hash) throw error
   } finally { await unlink(temp) }
-  return hash
 }
 
 export async function validatedVariants(bytes: Buffer, mime: string): Promise<Record<string, Buffer>> {
@@ -59,8 +61,27 @@ export async function validatedVariants(bytes: Buffer, mime: string): Promise<Re
   } catch { throw invalid() }
 }
 
-export async function persistVariants(variants: Record<string, Buffer>): Promise<Manifest> {
-  return Object.fromEntries(await Promise.all(Object.entries(variants).map(async ([key, bytes]) => [key, await store(bytes)])))
+export function variantManifest(variants: Record<string, Buffer>): Manifest {
+  return Object.fromEntries(Object.entries(variants).map(([key, bytes]) => [key, digest(bytes)]))
+}
+
+export async function persistVariants(variants: Record<string, Buffer>, manifest: Manifest) {
+  for (const [key, hash] of Object.entries(manifest)) await store(hash, variants[key])
+}
+
+/** Caller holds the transaction guard used by upload writers until commit. */
+export async function reconcileStorage(referenced: Set<string>, apply: boolean) {
+  const root = storageRoot()
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000
+  let eligible = 0
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isFile() || !/^[a-f0-9]{64}(?:\.[a-f0-9-]{36})?$/.test(entry.name) || referenced.has(entry.name)) continue
+    const candidate = path.join(root, entry.name)
+    if ((await stat(candidate)).mtimeMs >= cutoff) continue
+    eligible++
+    if (apply) await unlink(candidate)
+  }
+  return eligible
 }
 
 export async function loadVariant(hash: string) {
