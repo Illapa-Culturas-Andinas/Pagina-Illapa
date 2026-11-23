@@ -9,6 +9,7 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   const form = () => {
     const data = new FormData()
     for (const [k,v] of Object.entries({siteId:'ter10-en',title:'Media integration',alt:'Green rectangle',rightsHolder:'Fixture',license:'Test only',rightsEvidence:'Generated fixture'})) data.set(k,v)
+    data.set('title_es','Medio de integración'); data.set('alt_es','Rectángulo verde')
     data.set('file',new Blob([new Uint8Array(image)],{type:'image/png'}),'fixture.png')
     return data
   }
@@ -20,6 +21,8 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   const saved = await upload(0)
   assert.equal(saved.status,201,await saved.clone().text())
   const {id,revision} = await saved.json()
+  const translated = await payload.findByID({collection:'media',id,user:users[0],overrideAccess:false,locale:'es',depth:0})
+  assert.equal(translated.alt,'Rectángulo verde')
   const path = base + '/assets/' + revision + '/card'
   const get = (at: number,method='GET',url=path) => fetch(url,{method,headers:headers(at)})
   const change = async (at: number, action: string, version=revision) => transitionMedia(await createLocalReq({user:users[at]},payload),id,version,action)
@@ -44,7 +47,10 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   assert.equal((await sharp(Buffer.from(await body.arrayBuffer())).metadata()).format,'webp')
   assert.equal((await get(0,'POST')).status,405)
   assert.equal(await publishedMediaURLs(payload,users[3],'ter10-en',id),null)
-  assert.deepEqual(await publishedMediaURLs(payload,users[0],'ter10-en',id),{card:'/assets/'+revision+'/card',hero:'/assets/'+revision+'/hero'})
+  assert.deepEqual(await publishedMediaURLs(payload,users[0],'ter10-en',id),{original:'/assets/'+revision+'/original',card:'/assets/'+revision+'/card',hero:'/assets/'+revision+'/hero'})
+  const original = await get(0,'GET',base + '/assets/' + revision + '/original')
+  assert.equal(original.status,200)
+  assert.equal((await sharp(Buffer.from(await original.arrayBuffer())).metadata()).format,'webp')
   await assert.rejects(payload.findByID({collection:'media',id,user:users[3],overrideAccess:true}))
   await assert.rejects(payload.update({collection:'media',id,user:users[0],overrideAccess:true,data:{title:'Replacement'}}))
   const optimized = await get(0,'GET',base + '/_next/image?url=' + encodeURIComponent('/assets/' + revision + '/card') + '&w=640&q=75')

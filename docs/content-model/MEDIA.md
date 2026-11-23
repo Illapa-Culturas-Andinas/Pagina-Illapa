@@ -1,6 +1,6 @@
 # Medios por sitio
 
-En **Medios editoriales** seleccione un sitio y cargue un JPEG, PNG, WebP, AVIF o PDF de hasta 12 MiB. Escriba título y descripción alternativa en el idioma principal del sitio, titular, licencia y evidencia del permiso. Verifique que el permiso cubra el uso previsto. La aplicación conserva esa declaración. La verificación legal corresponde al equipo editorial.
+En **Medios editoriales** seleccione un sitio y cargue un JPEG, PNG, WebP, AVIF o PDF de hasta 12 MiB. Escriba título y descripción alternativa en el idioma principal del sitio; puede añadir pares completos de título y alt en los otros idiomas `en`, `es` y `pt`. Titular, licencia y evidencia del permiso son comunes a la revisión. Verifique que el permiso cubra el uso previsto. La aplicación conserva esa declaración. La verificación legal corresponde al equipo editorial.
 
 Cada carga crea una revisión independiente con ID y UUID estables. Para corregir metadatos o sustituir bytes, cargue una revisión y actualice las relaciones del contenido que deba usarla. El editor envía el borrador, un revisor distinto examina la previsualización y la licencia y aprueba o devuelve, y un publicador publica en un sitio activo. La retirada del rol del revisor impide publicar con esa aprobación. Los sitios archivados congelan las transiciones.
 
@@ -8,17 +8,17 @@ En cada uno de los cinco tipos editoriales, añada un elemento a Medios y selecc
 
 ## Contrato de entrega propuesto para TER-13
 
-Royer puede consumir la proyección interna `publishedMediaURLs` con el sitio, el actor y el ID tomado del snapshot aprobado. Devuelve rutas relativas `card` y `hero` para imágenes o `document` para PDF. La ruta comprueba de nuevo la sesión, membresía actual, estado publicado, revisión y sitio activo en GET y HEAD. La previsualización del panel requiere rol editorial y permite revisar borradores de un sitio vigente. Esta entrega es privada.
+Royer puede consumir la proyección interna `publishedMediaURLs` con el sitio, el actor y el ID tomado del snapshot aprobado. Devuelve rutas relativas `original`, `card` y `hero` para imágenes o `document` para PDF. La ruta comprueba de nuevo la sesión, membresía actual, estado publicado, revisión y sitio activo en GET y HEAD. La previsualización del panel requiere rol editorial y permite revisar borradores de un sitio vigente. Esta entrega es privada.
 
-Las imágenes se decodifican con un límite de 32 megapíxeles y se vuelven a codificar en WebP sin metadatos. Los PDF se comprueban por cabecera y terminador y se descargan como adjuntos. El control de formato no analiza malware dentro de un PDF. Los nombres del cliente se descartan. Los hashes de almacenamiento, bytes originales de imagen, evidencia y datos personales quedan fuera de la proyección.
+Las imágenes se decodifican con un límite de 32 megapíxeles y se vuelven a codificar en WebP sin metadatos, incluido el original entregable a resolución completa. Los bytes de imagen recibidos no se sirven. Los PDF se comprueban por cabecera y terminador, se rechazan diccionarios de acciones y contenido embebido conocidos y se descargan como adjuntos. Esta comprobación conservadora no analiza malware ni sustituye un escáner o parser completo; una entrega pública de PDF requiere ese control adicional en TER-13. Los nombres del cliente se descartan. Los hashes de almacenamiento, bytes originales recibidos, evidencia y datos personales quedan fuera de la proyección.
 
 ## Almacenamiento y recuperación local
 
-En Docker Compose aplique los archivos en orden desde la raíz y conserve el mismo nombre de proyecto y env del stack. La segunda configuración monta un volumen privado separado del árbol servido por Next.
+El Compose local monta `governed_media` en `/var/lib/illapa/media`, fuera del árbol servido por Next. El volumen anterior `cms_media` no se borra automáticamente: inventaríe y respalde sus archivos antes de cualquier reclasificación.
 
 ```sh
-docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml -f infrastructure/docker/compose.media.yaml config --quiet
-docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml -f infrastructure/docker/compose.media.yaml up -d
+docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml config --quiet
+docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d
 ```
 
 Fuera de Docker configure `ILLAPA_MEDIA_DIR` con la ruta absoluta de una carpeta persistente privada. Por defecto se usa `.illapa/media` bajo el directorio del usuario del proceso. Incluya esa carpeta en las copias de seguridad. Antes de migrar, inventaríe filas Media, archivos del directorio legado y referencias editoriales en un clon. La migración añade columnas y claves foráneas y conserva los valores anteriores. El down exige la atestación desechable del runbook PostgreSQL y elimina la nueva evidencia. Conserva la etiqueta de enum aditiva «document» hasta revertir la migración que creó el enum.
