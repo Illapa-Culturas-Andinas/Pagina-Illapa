@@ -86,26 +86,27 @@ try {
   ]) assert.equal((await http(url)).status, 400)
   const forgedHost = await fetch(rest + '/public/v1/content?siteId=ter10-other&pathname=%2F', { headers: { host: 'trusted.example', 'x-forwarded-host': 'trusted.example' } })
   assert.equal(forgedHost.status, 404)
-  await create('pages', '/draft-public-fixture/')
+  await create('pages', '/draft-public-fixture/', { title: 'Public draft isolation fixture' })
   assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fdraft-public-fixture%2F')).status, 404)
   await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'archived' } })
   const archived = await http('/public/v1/content?siteId=ter10-en&pathname=%2Ftours%2Ffixture%2F')
   assert.equal(archived.status, 404)
   assert.deepEqual(await archived.json(), { error: { code: 'NOT_FOUND', message: 'Content unavailable' } })
   await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'active' } })
-  const exactBefore = await readPublicContent(payload, 'ter10-en', '/tours/fixture/')
-  const draftEdit = await call(editor, 'tours', action('edit', docs.tours!, { title: 'Unpublished title fixture' }))
-  assert.equal((await readPublicContent(payload, 'ter10-en', '/tours/fixture/')).title, exactBefore.title)
-  await publish('tours', draftEdit); Object.assign(docs.tours!, draftEdit)
-  assert.equal((await readPublicContent(payload, 'ter10-en', '/tours/fixture/')).title, 'Unpublished title fixture')
-  const concurrentEdit = await call(editor, 'tours', action('edit', docs.tours!, { title: 'Concurrent public fixture' }))
+  const publicTour = await create('tours', '/public-version-fixture/', { title: 'Public version isolation fixture' })
+  await publish('tours', publicTour)
+  const exactBefore = await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')
+  const draftEdit = await call(editor, 'tours', action('edit', publicTour, { title: 'Unpublished title fixture' }))
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')).title, exactBefore.title)
+  await publish('tours', draftEdit)
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')).title, 'Unpublished title fixture')
+  const concurrentEdit = await call(editor, 'tours', action('edit', draftEdit, { title: 'Concurrent public fixture' }))
   const [generations] = await Promise.all([
-    Promise.all(Array.from({ length: 4 }, () => readPublicContent(payload, 'ter10-en', '/tours/fixture/'))),
+    Promise.all(Array.from({ length: 4 }, () => readPublicContent(payload, 'ter10-en', '/public-version-fixture/'))),
     publish('tours', concurrentEdit),
   ])
   for (const dto of generations) assert.ok(['Unpublished title fixture', 'Concurrent public fixture'].includes(dto.title))
-  Object.assign(docs.tours!, concurrentEdit)
-  assert.equal((await readPublicContent(payload, 'ter10-en', '/tours/fixture/')).title, 'Concurrent public fixture')
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')).title, 'Concurrent public fixture')
   console.log('TER-13 public v1: five anonymous DTOs, private API denial, site/path/Host negatives, draft and exact-version reads passed')
   for (const type of contentTypes) {
     const doc = docs[type]!
