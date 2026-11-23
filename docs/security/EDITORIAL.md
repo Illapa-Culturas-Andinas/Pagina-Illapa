@@ -131,3 +131,9 @@ No se realizó merge ni despliegue. No hay herramienta Linear conectada en esta 
 `src/editorial/lexical.ts` acepta una gramática cerrada y el LinkNode interno v3 de Payload. Sus referencias primitivas se autorizan por sitio bajo el mismo guard TER-9 y se revalidan al publicar. No se aceptan HTML, CSS, URLs inline externas ni documentos poblados. La huella incluye encabezados, orden, formatos y destino de cada enlace. Las pruebas manipulan una referencia directamente en JSONB después de aprobar y comprueban el rechazo; también revocan al revisor y rechazan la publicación.
 
 El adaptador del panel no agrega privilegios ni habilita escrituras nativas. Conservar el borrador ante errores y navegación no constituye autosave ni almacenamiento persistente. La decisión de descartar usa un diálogo modal y el navegador controla el aviso de salida. Un POST reconocido con GET fallido conserva identidad y versión para reintentar un edit; una respuesta POST perdida sigue siendo un caso de resultado incierto, sin promesa de idempotencia.
+
+## Medios retirados y cargas
+
+El publicador del sitio registra el motivo de retirada en `media_withdrawals`. La clave única identifica el medio inmutable y su UUID. El bloqueo de autoridad serializa publicación, retirada y asociación de revisiones. La consulta que autoriza cada descarga establece el orden frente a la retirada. Conserve el historial de licencias y actores para auditoría.
+
+Cada editor dispone de 20 intentos de decodificación por minuto en total. El límite acota la transformación de imágenes de hasta 32 megapíxeles y 12 MiB por archivo. Se comprueba de nuevo su autoridad dentro de la transacción antes de escribir archivos. La reconciliación usa el mismo bloqueo y un margen de 24 horas para recuperar escrituras parciales. Los PDF permanecen privados y requieren revisión adicional antes de cualquier entrega anónima.

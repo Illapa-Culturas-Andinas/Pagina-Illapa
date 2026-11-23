@@ -33,6 +33,8 @@ La forma siguiente es ilustrativa para revisión con Royer. TER-13 debe fijar no
 }
 ```
 
+Una retirada en TER-11 hace que `publishedMediaURLs` devuelva `null` aun para un ID en un snapshot publicado. Omita la variante retirada y conserve la referencia histórica. Las URL privadas emitidas anteriormente vuelven a comprobar la autorización en GET y HEAD. Una revisión sustituta requiere otra aprobación del contenido para cambiar esa referencia.
+
 El ejemplo usa datos ficticios. `/proposed/` es solo un marcador de diseño y no una ruta activa. El DTO debe proyectar campos permitidos por tipo de colección y resolver enlaces internos por identidad a rutas publicadas del mismo sitio. No debe exponer hashes de almacenamiento, evidencia de derechos, actores, estados de borrador, versiones no aprobadas ni IDs de membresía. Para documentos, el diseño de entrega y revisión adicional de PDF debe aprobarse antes de emitir una URL anónima.
 
 ## Decisiones y pruebas de TER-13

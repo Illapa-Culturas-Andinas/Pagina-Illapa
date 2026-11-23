@@ -100,12 +100,13 @@ export function validateContent(fields: Field[], content: Record<string, unknown
   return refs
 }
 
-export async function authorizeReferences(req: PayloadRequest, refs: Reference[], site: number, collection: string, id: string, published = false) {
+export async function authorizeReferences(req: PayloadRequest, refs: Reference[], site: number, collection: string, id: string, stage: 'draft' | 'review' | 'publish' = 'draft') {
   const db = await transactionDB(req)
   for (const ref of refs) {
     if (ref.collection === 'media') {
-      const media = await db.execute<{ kind: string }>(sql`SELECT kind FROM media WHERE id::text=${ref.id} AND site_id=${site} AND state='published' FOR SHARE`)
-      if (!media.rows.length) throw new APIError('Medio publicado requerido en este sitio', 400)
+      const media = await db.execute<{ kind: string }>(sql`SELECT kind FROM available_media WHERE id::text=${ref.id} AND site_id=${site}
+        AND (state='published' OR (${stage === 'draft'} AND state IN ('draft','in-review','approved')))`)
+      if (!media.rows.length) throw new APIError('Medio no disponible para esta etapa en el sitio', 400)
       if (ref.mediaUsage && (ref.mediaUsage === 'document') !== (media.rows[0].kind === 'document')) throw new APIError('Uso incompatible con el tipo de medio', 400)
       continue
     }
@@ -119,7 +120,7 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
       ) SELECT id FROM ancestors WHERE id = ${id}`)
       if (cycle.rows.length) throw new APIError('La jerarquía de destinos contiene un ciclo', 400)
     }
-    if (published) {
+    if (stage === 'publish') {
       const target = await db.execute(sql`SELECT document_id FROM route_claims WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site} AND state = 'published'`)
       if (!target.rows.length) throw new APIError(`Publique primero el contenido relacionado: ${ref.collection} #${ref.id}`, 409)
     }

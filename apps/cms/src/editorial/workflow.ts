@@ -144,7 +144,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
           try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
           const refs = validateContent(schema, content, true)
-          await authorizeReferences(req, refs, site, slug, id)
+          await authorizeReferences(req, refs, site, slug, id, 'review')
           await reserveRoute(req, site, slug, id, content.pathname)
           const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
           const change = content.routeChange as { reason?: string; note?: string; decision?: string } | undefined
@@ -160,7 +160,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           if (!reviewedSnapshot) invalid('Native snapshot required')
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
           const refs = validateContent(schema, content, true)
-          await authorizeReferences(req, refs, site, slug, id)
+          await authorizeReferences(req, refs, site, slug, id, 'review')
         }
         next = action === 'approve' ? 'approved' : 'rejected'
       } else if (action === 'return') {
@@ -181,7 +181,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
           try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
           const refs = validateContent(schema, content, true)
-          await authorizeReferences(req, refs, site, slug, id, true)
+          await authorizeReferences(req, refs, site, slug, id, 'publish')
           await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
           await saveReferences(req, refs, slug, id, 'published')
         }
