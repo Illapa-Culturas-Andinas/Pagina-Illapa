@@ -1,9 +1,0 @@
-# Apply after infra/local/cms/compose.yaml with the same project and env file.
-services:
-  cms:
-    environment:
-      ILLAPA_MEDIA_DIR: /var/lib/illapa/media
-    volumes:
-      - governed_media:/var/lib/illapa/media
-volumes:
-  governed_media:

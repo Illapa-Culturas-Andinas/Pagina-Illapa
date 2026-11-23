@@ -20,7 +20,11 @@ test('publicación de un documento por tres operadores en el panel', async ({bro
   await editor.getByLabel('Titular de derechos').fill('Equipo de prueba')
   await editor.getByLabel('Licencia',{exact:true}).fill('Solo pruebas')
   await editor.getByLabel('Evidencia del permiso').fill('Documento generado para esta prueba')
-  const pdf = await editor.pdf()
+  // A document rendered from the CMS page contains live links, which the
+  // conservative PDF admission policy intentionally rejects.
+  const source = await browser.newPage()
+  const pdf = await source.pdf()
+  await source.close()
   await editor.locator('input[type=file]').setInputFiles({ name:'sample.pdf',mimeType:'application/pdf',buffer:pdf })
   await editor.getByRole('button',{name:'Crear borrador'}).click()
   const section = (page: typeof editor) => page.locator('section').filter({has:page.getByRole('heading',{name:title,exact:true})})

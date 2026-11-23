@@ -12,5 +12,5 @@ export async function publishedMediaURLs(payload: Payload, user: TypedUser, site
   const media = rows[0]
   if (!media) return null
   const root = '/assets/' + media.revision + '/'
-  return media.kind === 'document' ? { document: root + 'document' } : { card: root + 'card', hero: root + 'hero' }
+  return media.kind === 'document' ? { document: root + 'document' } : { original: root + 'original', card: root + 'card', hero: root + 'hero' }
 }

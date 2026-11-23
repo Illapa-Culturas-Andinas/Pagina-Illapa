@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 
-type Site = { id: number; site_id: string; roles: string[] }
+type Site = { id: number; site_id: string; primary_locale: string; roles: string[] }
 type Asset = { id: number; kind: string; title?: string; alt?: string; rightsHolder: string; license: string; rightsEvidence: string; state: string; revision: string }
 async function api(url: string, init?: RequestInit) {
   const response = await fetch(url, { ...init, cache: 'no-store' })
@@ -38,13 +38,18 @@ export function MediaWorkspace() {
       <h2>Cargar una revisión</h2>
       {Object.entries({title:'Título en el idioma del sitio',alt:'Texto alternativo o descripción',rightsHolder:'Titular de derechos',license:'Licencia',rightsEvidence:'Evidencia del permiso'}).map(([name,label]) =>
         <p key={name}><label>{label} <input name={name} required maxLength={2000} /></label></p>)}
+      {(['en','es','pt'] as const).filter(locale => locale !== site.primary_locale).map(locale =>
+        <fieldset key={locale}><legend>Traducción opcional {locale.toUpperCase()}</legend>
+          <label>Título {locale.toUpperCase()} <input name={'title_' + locale} maxLength={2000} /></label>
+          <label>Alt {locale.toUpperCase()} <input name={'alt_' + locale} maxLength={2000} /></label>
+        </fieldset>)}
       <label>Archivo (máximo 12 MiB) <input type="file" required name="file" accept="image/png,image/webp,image/avif,image/jpeg,application/pdf" /></label>
       <button type="submit">Crear borrador</button></form>}
     <p role="status">{message}</p>
     {site && assets.map(asset => <section key={asset.id}><h2>{localized(asset.title)}</h2>
       <p>{localized(asset.alt)}</p><p>{asset.rightsHolder} · {asset.license} · {asset.rightsEvidence}</p>
       <p>{asset.state} · {asset.revision}</p>
-      {['card','hero','document'].filter(v => asset.kind === 'document' ? v === 'document' : v !== 'document').map(v =>
+      {['original','card','hero','document'].filter(v => asset.kind === 'document' ? v === 'document' : v !== 'document').map(v =>
         <p key={v}><a href={'/assets/' + asset.revision + '/' + v + (asset.state === 'published' ? '' : '?preview=1')}>{v}</a></p>)}
       {([['draft','editor','submit','Enviar a revisión'],['in-review','reviewer','approve','Aprobar'],['in-review','reviewer','return','Devolver'],['approved','publisher','publish','Publicar']] as const)
         .filter(([state,role]) => state === asset.state && site.roles.includes(role)).map(([, ,action,label]) =>

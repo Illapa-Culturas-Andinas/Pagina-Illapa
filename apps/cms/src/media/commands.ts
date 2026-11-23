@@ -36,6 +36,12 @@ export async function uploadMedia(incoming: PayloadRequest, form: FormData) {
   const holder = field(form.get('rightsHolder'), 'Titular requerido')
   const license = field(form.get('license'), 'Licencia requerida')
   const evidence = field(form.get('rightsEvidence'), 'Evidencia de derechos requerida')
+  const translations = (['en', 'es', 'pt'] as const).flatMap(locale => {
+    const translatedTitle = form.get('title_' + locale)
+    const translatedAlt = form.get('alt_' + locale)
+    if (!translatedTitle && !translatedAlt) return []
+    return [{ locale, title: field(translatedTitle, 'Título traducido requerido'), alt: field(translatedAlt, 'Alt traducido requerido') }]
+  })
   // Decode outside the shared authority lock. Permission is rechecked at commit.
   await preauthenticate(incoming)
   const eligible = await incoming.payload.db.pool.query(`SELECT 1 FROM site_memberships m JOIN sites s ON s.id=m.site_id
@@ -47,6 +53,7 @@ export async function uploadMedia(incoming: PayloadRequest, form: FormData) {
     const sites = await db.execute<{ id: number; primary_locale: string }>(sql`SELECT id,primary_locale FROM sites WHERE site_id=${siteId} AND status <> 'archived' FOR SHARE`)
     const site = sites.rows[0]
     if (!site) throw new APIError('Sitio no disponible', 403)
+    if (translations.some(item => item.locale === site.primary_locale)) throw new APIError('El idioma principal se registra en los campos obligatorios', 400)
     const actor = await requireRole(req, site.id, 'editor')
     const revision = randomUUID()
     const { rows } = await db.execute<{ id: number }>(sql`INSERT INTO media
@@ -54,6 +61,8 @@ export async function uploadMedia(incoming: PayloadRequest, form: FormData) {
       VALUES (${site.id},${holder},${license},${evidence},${revision},'draft',${actor},${JSON.stringify(manifest)}::jsonb) RETURNING id`)
     const id = rows[0].id
     await db.execute(sql`INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES (${id},${site.primary_locale}::_locales,${title},${alt})`)
+    for (const item of translations) await db.execute(sql`INSERT INTO media_locales (_parent_id,_locale,title,alt)
+      VALUES (${id},${item.locale}::_locales,${item.title},${item.alt})`)
     return { id, revision, state: 'draft' }
   })
 }
