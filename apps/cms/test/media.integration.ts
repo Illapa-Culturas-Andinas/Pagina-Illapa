@@ -82,6 +82,16 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
     guard.release()
     await payload.db.pool.query('UPDATE users SET lock_until=NULL WHERE id=$1',[users[0].id])
   }
+  const concurrent = await Promise.all([upload(0), upload(0)])
+  for (const response of concurrent) assert.equal(response.status,201,await response.clone().text())
+  const concurrentIDs = await Promise.all(concurrent.map(response => response.json()))
+  assert.notEqual(concurrentIDs[0].id,concurrentIDs[1].id)
+  const shared = await payload.db.pool.query('SELECT manifest FROM media WHERE id=ANY($1::int[])',
+    [concurrentIDs.map(row => row.id)])
+  assert.equal(shared.rowCount,2)
+  assert.deepEqual(shared.rows[0].manifest,shared.rows[1].manifest)
+  assert.equal((await readdir(directory)).length,new Set(Object.values(shared.rows[0].manifest)).size,
+    'concurrent uploads retain one private blob per distinct hash')
   const saved = await upload(0)
   assert.equal(saved.status,201,await saved.clone().text())
   const parent = await saved.json()
