@@ -96,6 +96,7 @@ jobs:
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       CMS_TEST_REST_URL: http://127.0.0.1:3001
+      PUBLIC_READ_SITE_IDS: ter10-en
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

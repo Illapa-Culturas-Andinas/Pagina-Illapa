@@ -7,6 +7,7 @@ import { provisionAdministrator } from '../src/operations/provisionAdministrator
 import { editorialCommand } from '../src/editorial/workflow'
 import { contentFields, contentTypes, type ContentType } from '../src/collections/content/fields'
 import { resolvePublishedRoute } from '../src/routing/resolve'
+import { readPublicContent } from '../src/public/v1'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') throw new Error('Dedicated disposable TER-10 database required')
 const rest = process.env.CMS_TEST_REST_URL
@@ -61,6 +62,51 @@ try {
     await assert.rejects(() => payload.delete({ collection: type, id: docs[type]!.id, user: editor, overrideAccess: true }))
     assert.equal((await http(`/api/${type}/${docs[type]!.id}`)).status, 403)
   }
+  for (const type of contentTypes) {
+    const url = `/public/v1/content?siteId=ter10-en&pathname=%2F${type}%2Ffixture%2F`
+    const response = await http(url)
+    assert.equal(response.status, 200, type)
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    const dto = await response.json()
+    assert.equal(dto.schemaVersion, 1); assert.equal(dto.collection, type)
+    assert.equal(dto.siteId, 'ter10-en'); assert.equal(dto.pathname, `/${type}/fixture/`)
+    assert.equal(dto.title, type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type)
+    assert.ok(!JSON.stringify(dto).includes('mediaReferences'))
+    assert.ok(!JSON.stringify(dto).includes('approvedVersion'))
+    assert.ok(!JSON.stringify(dto).includes('/assets'))
+  }
+  for (const url of [
+    '/public/v1/content?siteId=ter10-en&pathname=%2Fmissing%2F',
+    '/public/v1/content?siteId=ter10-other&pathname=%2Ftours%2Ffixture%2F',
+  ]) assert.equal((await http(url)).status, 404)
+  for (const url of [
+    '/public/v1/content?siteId=ter10-en&pathname=https%3A%2F%2Fevil.test',
+    '/public/v1/content?siteId=ter10-en&siteId=ter10-other&pathname=%2F',
+    '/public/v1/content?siteId=ter10-en&pathname=%2F%2561dmin%2F',
+  ]) assert.equal((await http(url)).status, 400)
+  const forgedHost = await fetch(rest + '/public/v1/content?siteId=ter10-other&pathname=%2F', { headers: { host: 'trusted.example', 'x-forwarded-host': 'trusted.example' } })
+  assert.equal(forgedHost.status, 404)
+  await create('pages', '/draft-public-fixture/')
+  assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fdraft-public-fixture%2F')).status, 404)
+  await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'archived' } })
+  const archived = await http('/public/v1/content?siteId=ter10-en&pathname=%2Ftours%2Ffixture%2F')
+  assert.equal(archived.status, 404)
+  assert.deepEqual(await archived.json(), { error: { code: 'NOT_FOUND', message: 'Content unavailable' } })
+  await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'active' } })
+  const exactBefore = await readPublicContent(payload, 'ter10-en', '/tours/fixture/')
+  const draftEdit = await call(editor, 'tours', action('edit', docs.tours!, { title: 'Unpublished title fixture' }))
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/tours/fixture/')).title, exactBefore.title)
+  await publish('tours', draftEdit); Object.assign(docs.tours!, draftEdit)
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/tours/fixture/')).title, 'Unpublished title fixture')
+  const concurrentEdit = await call(editor, 'tours', action('edit', docs.tours!, { title: 'Concurrent public fixture' }))
+  const [generations] = await Promise.all([
+    Promise.all(Array.from({ length: 4 }, () => readPublicContent(payload, 'ter10-en', '/tours/fixture/'))),
+    publish('tours', concurrentEdit),
+  ])
+  for (const dto of generations) assert.ok(['Unpublished title fixture', 'Concurrent public fixture'].includes(dto.title))
+  Object.assign(docs.tours!, concurrentEdit)
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/tours/fixture/')).title, 'Concurrent public fixture')
+  console.log('TER-13 public v1: five anonymous DTOs, private API denial, site/path/Host negatives, draft and exact-version reads passed')
   for (const type of contentTypes) {
     const doc = docs[type]!
     const before = await payload.findByID({ collection: type, id: doc.id, user: editor, overrideAccess: false, draft: false, depth: 0 })
