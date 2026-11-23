@@ -33,9 +33,9 @@ Solo existe la plantilla Home funcional; las demás plantillas están reservadas
 
 ## Orden de trabajo
 1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
-2. Sites ya está implementado como identidad administrativa; implementar ahora contenido y revisión editorial asociados a `siteId` (TER-9 y TER-10).
+2. Sites, roles por sitio y modelos/editoriales ya están integrados (TER-8/9/10). Completar TER-11 de medios y validar el handoff de DTO públicos de TER-13 antes del consumo real por Next.js.
 3. Exponer contratos de contenido publicado y validado.
 4. Implementar despliegues reales por sitio y aislamiento por host.
 5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cualquier lanzamiento. No hay cambio de DNS aprobado.
 
-El futuro modelo editorial deberá admitir destinos, subdestinos, categorías, páginas pilar, hubs y clústeres temáticos con enlaces internos. Su esquema corresponde a TER-10.
+El modelo editorial integrado (TER-10) contiene Destinations jerárquicos, Experiences, Tours, Articles y Pages (incluidos hubs/pilares), relaciones e índices de rutas internas. No existe colección `Categories` separada: las categorías comerciales usan `Pages/commercial-hub`, y la segmentación geográfica/actividad usa Destinations/Experiences. La arquitectura SEO/comercial y dominios definitivos dependen de TER-16/Marketing. Ver [capacidades y gates](./CMS_CAPABILITIES_AND_GATES.md).
