@@ -3,7 +3,7 @@ import config from '../../../../payload.config'
 import { parsePublicQuery, PublicReadError, readPublicContent } from '../../../../public/v1'
 
 export const dynamic = 'force-dynamic'
-const headers = { 'Cache-Control': 'private, no-store, max-age=0', 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff' }
+const headers = { 'Cache-Control': 'private, no-store, max-age=0', 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' }
 export async function GET(request: Request) {
   try {
     const { siteId, pathname } = parsePublicQuery(request.url, process.env.PUBLIC_READ_SITE_IDS ?? '')
