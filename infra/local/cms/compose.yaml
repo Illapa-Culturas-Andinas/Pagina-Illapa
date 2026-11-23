@@ -32,6 +32,7 @@ services:
       HOSTNAME: 0.0.0.0
       DATABASE_URL: postgresql://illapa:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/illapa_cms
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET}
+      ILLAPA_MEDIA_DIR: /var/lib/illapa/media
     ports:
       - "127.0.0.1:3001:3001"
     volumes:
@@ -42,7 +43,7 @@ services:
       - cms_root_modules:/workspace/node_modules
       - cms_app_modules:/workspace/apps/cms/node_modules
       - cms_next:/workspace/apps/cms/.next
-      - cms_media:/workspace/apps/cms/public/media
+      - governed_media:/var/lib/illapa/media
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/admin',{redirect:'manual'}).then(r=>process.exit([200,302,307,308].includes(r.status)?0:1)).catch(()=>process.exit(1))"]
       start_period: 90s
@@ -57,7 +58,7 @@ volumes:
   cms_root_modules:
   cms_app_modules:
   cms_next:
-  cms_media:
+  governed_media:
 
 networks:
   backend:

@@ -36,7 +36,7 @@ export async function workspace(req: PayloadRequest) {
   await preauthenticate(req)
   const user = requireEditorialIdentity(req)
   const params = new URL(req.url || '', 'http://localhost').searchParams
-  const grants = await req.payload.db.pool.query(`SELECT s.id, s.site_id, s.name, s.status, array_agg(m.role::text) AS roles
+  const grants = await req.payload.db.pool.query(`SELECT s.id, s.site_id, s.name, s.status, s.primary_locale, array_agg(m.role::text) AS roles
     FROM site_memberships m JOIN sites s ON s.id=m.site_id JOIN users u ON u.id=m.user_id
     WHERE m.user_id=$1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)
     GROUP BY s.id ORDER BY s.site_id`, [user])
