@@ -207,5 +207,16 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
     const choices = await (await get(0,'GET',base+'/api/editorial/workspace?siteId=ter10-en&mode=choices')).json()
     assert.ok(!choices.choices.media.some((row: {id:number}) => row.id === id))
   }
+  // Preserve one independently approved, non-withdrawn revision in the
+  // disposable fixture so CI can serve an existing blob after DB+volume restore.
+  const recoveryResponse = await upload(0)
+  assert.equal(recoveryResponse.status, 201, await recoveryResponse.clone().text())
+  const recoveryRevision = await recoveryResponse.json() as { id: number; revision: string }
+  const recoveryCommand = async (at: number, action: string) =>
+    transitionMedia(await createLocalReq({ user: users[at] }, payload), recoveryRevision.id, recoveryRevision.revision, action)
+  await recoveryCommand(0, 'submit')
+  await recoveryCommand(1, 'approve')
+  await recoveryCommand(2, 'publish')
+  assert.ok(await publishedMediaURLs(payload, users[0], 'ter10-en', recoveryRevision.id))
   return { asset: id as number, pending: pending.id as number, withdraw }
 }
