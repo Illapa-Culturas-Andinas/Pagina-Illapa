@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { transitionMedia, uploadMedia } from '../src/media/commands'
 import { publishedMediaURLs } from '../src/media/projection'
+import { maxBytes } from '../src/media/storage'
 
 export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: string[], base: string) {
   const image = await sharp({ create: { width: 70,height: 40,channels: 3,background: 'green' } }).png().toBuffer()
@@ -31,7 +32,14 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   const duplicateLocale = form()
   duplicateLocale.set('title_en', 'Duplicate')
   duplicateLocale.set('alt_en', 'Duplicate')
-  assert.equal((await upload(0, duplicateLocale)).status, 400)
+  for (let attempt=0; attempt<3; attempt++) assert.equal((await upload(0, duplicateLocale)).status, 400)
+  const oversized = form()
+  oversized.set('file',new Blob([new Uint8Array(maxBytes+1)],{type:'image/png'}),'oversized.png')
+  assert.equal((await upload(0,oversized)).status,413)
+  const malformed = await fetch(base+'/api/editorial/media/upload',{
+    method:'POST',headers:{...headers(0),'content-type':'multipart/form-data; boundary=broken'},body:'not multipart',
+  })
+  assert.equal(malformed.status,400)
   assert.deepEqual(await readdir(directory), filesBefore)
   assert.equal((await payload.db.pool.query('SELECT id FROM media')).rowCount, 0)
   const blockedRoot = join(directory, 'blocked-root')
@@ -189,7 +197,13 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
     assert.equal(await publishedMediaURLs(payload,users[0],'ter10-en',id),null)
     const audit = await payload.db.pool.query('SELECT m.state,w.actor_id,w.reason FROM media_withdrawals w JOIN media m ON w.media_id=m.id WHERE m.id=$1',[id])
     assert.deepEqual(audit.rows,[{state:'published',actor_id:users[2].id,reason:'License expired'}])
+    const event = await payload.db.pool.query("SELECT action,actor_id FROM media_events WHERE media_id=$1 AND action='withdraw'",[id])
+    assert.deepEqual(event.rows,[{action:'withdraw',actor_id:users[2].id}])
     await assert.rejects(payload.db.pool.query('DELETE FROM media_withdrawals WHERE media_id=$1',[id]))
+    const history = await (await get(0,'GET',base+'/api/editorial/workspace?siteId=ter10-en&mode=withdrawals')).json()
+    assert.ok(history.withdrawals.some((row: {media_id:number;reason:string}) => row.media_id === id && row.reason === 'License expired'))
+    const historicalMetadata = await payload.findByID({collection:'media',id,user:users[0],overrideAccess:false,depth:0})
+    assert.equal(historicalMetadata.revision,revision)
     const choices = await (await get(0,'GET',base+'/api/editorial/workspace?siteId=ter10-en&mode=choices')).json()
     assert.ok(!choices.choices.media.some((row: {id:number}) => row.id === id))
   }

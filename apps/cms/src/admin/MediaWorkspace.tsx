@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 type Site = { id: number; site_id: string; primary_locale: string; roles: string[] }
 type Asset = { id: number; kind: string; title?: string; alt?: string; rightsHolder: string; license: string; rightsEvidence: string; state: string; revision: string }
+type Withdrawal = { media_id: number; reason: string; actor_id: number; occurred_at: string }
 async function api(url: string, init?: RequestInit) {
   const response = await fetch(url, { ...init, cache: 'no-store' })
   const result = await response.json()
@@ -14,6 +15,7 @@ export function MediaWorkspace() {
   const [sites, setSites] = useState<Site[]>([])
   const [siteId, select] = useState('')
   const [assets, setAssets] = useState<Asset[]>([])
+  const [withdrawals, setWithdrawals] = useState<Record<number, Withdrawal>>({})
   const [message, report] = useState('')
   const [previous, correct] = useState('')
   const [refresh, reload] = useState(0)
@@ -23,8 +25,13 @@ export function MediaWorkspace() {
   useEffect(() => { api('/api/editorial/workspace').then(result => setSites(result.sites)).catch(error => report(error.message)) }, [])
   useEffect(() => {
     let active = true
-    if (site) api('/api/media?depth=0&locale=all&where[site][equals]=' + site.id + '&page=' + page)
-      .then(result => { if (active) { setAssets(result.docs); setPages(result.totalPages) } })
+    if (site) Promise.all([
+      api('/api/media?depth=0&locale=all&where[site][equals]=' + site.id + '&page=' + page),
+      api('/api/editorial/workspace?siteId=' + encodeURIComponent(site.site_id) + '&mode=withdrawals'),
+    ]).then(([result,audit]) => { if (active) {
+      setAssets(result.docs); setPages(result.totalPages)
+      setWithdrawals(Object.fromEntries((audit.withdrawals as Withdrawal[]).map(row => [row.media_id,row])))
+    } })
       .catch(error => { if (active) report(error.message) })
     return () => { active = false }
   }, [site, refresh, page])
@@ -40,7 +47,7 @@ export function MediaWorkspace() {
     return locale && value && typeof value === 'object' ? String(Reflect.get(value, locale) || '') : ''
   }
   const localized = (value: unknown) => value && typeof value === 'object' ? Object.values(value).filter(Boolean).join(' / ') : String(value || '')
-  return <main><h1>Medios editoriales</h1><label>Sitio <select value={siteId} onChange={event => { correct(''); select(event.target.value); setAssets([]); setPage(1); report('') }}>
+  return <main><h1>Medios editoriales</h1><label>Sitio <select value={siteId} onChange={event => { correct(''); select(event.target.value); setAssets([]); setWithdrawals({}); setPage(1); report('') }}>
     <option value="">Seleccione un sitio</option>{sites.map(s => <option key={s.id}>{s.site_id}</option>)}</select></label>
     {site?.roles.includes('editor') && <form key={siteId + previous} onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); data.set('siteId',siteId); void submit('/api/editorial/media/upload',{ method:'POST',body:data }) }}>
       <h2>{previous ? 'Corregir revisión ' + previous : 'Cargar una revisión'}</h2>
@@ -58,11 +65,12 @@ export function MediaWorkspace() {
     <p role="status">{message}</p>
     {site && assets.map(asset => <section key={asset.id}><h2>{localized(asset.title)}</h2>
       <p>{localized(asset.alt)}</p><p>{asset.rightsHolder} · {asset.license} · {asset.rightsEvidence}</p>
-      <p>{asset.state} · {asset.revision}</p>
-      {['original','card','hero','document'].filter(v => asset.kind === 'document' ? v === 'document' : v !== 'document').map(v =>
+      <p>{withdrawals[asset.id] ? 'withdrawn' : asset.state} · {asset.revision}</p>
+      {withdrawals[asset.id] && <p>Retirado: {withdrawals[asset.id].reason} · actor #{withdrawals[asset.id].actor_id} · {withdrawals[asset.id].occurred_at}</p>}
+      {!withdrawals[asset.id] && ['original','card','hero','document'].filter(v => asset.kind === 'document' ? v === 'document' : v !== 'document').map(v =>
         <p key={v}><a href={'/assets/' + asset.revision + '/' + v + (asset.state === 'published' ? '' : '?preview=1')}>{v}</a></p>)}
       {asset.state === 'returned' && site.roles.includes('editor') && <button onClick={() => { correct(asset.revision); window.scrollTo(0, 0) }}>Corregir con una nueva revisión</button>}
-      {asset.state === 'published' && site.roles.includes('publisher') && <form onSubmit={event => {
+      {asset.state === 'published' && !withdrawals[asset.id] && site.roles.includes('publisher') && <form onSubmit={event => {
         event.preventDefault()
         const reason = new FormData(event.currentTarget).get('reason')
         void submit('/api/editorial/media/transition', { method: 'POST', headers: { 'content-type': 'application/json' },

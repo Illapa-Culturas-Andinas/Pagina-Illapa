@@ -44,6 +44,12 @@ export async function workspace(req: PayloadRequest) {
   const site = sites.find(row => row.site_id === params.get('siteId'))
   if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
   if (!site) return Response.json({ sites })
+  if (params.get('mode') === 'withdrawals') {
+    const audit = await req.payload.db.pool.query(`SELECT w.media_id,w.reason,w.actor_id,w.occurred_at
+      FROM media_withdrawals w JOIN media m ON m.id=w.media_id
+      WHERE m.site_id=$1 ORDER BY w.occurred_at DESC LIMIT 1000`, [site.id])
+    return Response.json({ withdrawals: audit.rows })
+  }
   if (params.get('mode') === 'choices') {
     const query = (params.get('q') ?? '').slice(0, 100)
     const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, query) }
