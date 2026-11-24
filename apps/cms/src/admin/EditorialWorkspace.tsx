@@ -6,7 +6,7 @@ import { StructuredEditor } from './StructuredEditor'
 import { snapshot } from './draftState'
 
 type Data = Record<string, unknown>
-type Field = { name: string; type: string; required?: boolean; fields?: Field[]; blocks?: { slug: string; label: string; fields: Field[] }[]; options?: (string | { label: string; value: string })[]; relationTo?: string | string[]; hasMany?: boolean }
+type Field = { name: string; type: string; defaultValue?: boolean; step?: 1 | 'any'; min?: number; max?: number; required?: boolean; fields?: Field[]; blocks?: { slug: string; label: string; fields: Field[] }[]; options?: (string | { label: string; value: string })[]; relationTo?: string | string[]; hasMany?: boolean }
 type Site = { site_id: string; name: string; roles: string[]; status: string }
 type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string }
 type Selection = { siteId: string; collection: string; id: string; page: number }
@@ -52,10 +52,12 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
         {!field.hasMany && <option value="">Sin selección</option>}{available.map(option => <option key={option.key} value={option.key}>{option.text}</option>)}
       </select></label>
     }
+    if (field.type === 'checkbox') return <label key={id} htmlFor={id}><input id={id} type="checkbox" checked={value === undefined ? field.defaultValue === true : value === true} onChange={event => set(event.target.checked)} />{title}</label>
+    if (field.type === 'number') return <label key={id} htmlFor={id}>{title}<input id={id} type="number" step={field.step} min={field.min} max={field.max} value={typeof value === 'number' ? value : ''} onChange={event => set(event.target.value === '' ? null : event.target.valueAsNumber)} /></label>
     if (field.type === 'select') return <label key={id} htmlFor={id}>{title}<select id={id} value={String(value ?? '')} onChange={event => set(event.target.value || null)}><option value="">Seleccionar</option>{field.options?.map(option => { const key = typeof option === 'string' ? option : option.value; return <option key={key} value={key}>{typeof option === 'string' ? optionLabels[option] ?? option : option.label}</option> })}</select></label>
     if (field.type === 'richText') return <StructuredEditor key={id} id={id} title={title} value={value} update={set} choices={choices} readOnly={readOnly} />
     if (field.type === 'textarea') return <label key={id} htmlFor={id}>{title}<textarea id={id} rows={5} value={String(value ?? '')} onChange={event => set(event.target.value)} /></label>
-    return <label key={id} htmlFor={id}>{title}<input id={id} type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} value={field.type === 'date' ? String(value ?? '').slice(0, 10) : String(value ?? '')} onChange={event => set(field.type === 'number' ? event.target.value === '' ? null : Number(event.target.value) : event.target.value || null)} /></label>
+    return <label key={id} htmlFor={id}>{title}<input id={id} type={field.type === 'date' ? 'date' : 'text'} value={field.type === 'date' ? String(value ?? '').slice(0, 10) : String(value ?? '')} onChange={event => set(event.target.value || null)} /></label>
   })}</>
 }
 

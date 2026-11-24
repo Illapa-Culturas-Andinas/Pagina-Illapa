@@ -93,8 +93,10 @@ export function validateContent(fields: Field[], content: Record<string, unknown
         try { refs.push(...validateLexical(value, path, complete)) } catch { fail(path + ' contenido enriquecido no permitido') }
         continue
       }
-      if (field.type === 'number') {
-        if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || field.min !== undefined && value < field.min || field.max !== undefined && value > field.max) fail(path)
+      if (field.type === 'checkbox') {
+        if (typeof value !== 'boolean') fail(path)
+      } else if (field.type === 'number') {
+        if (typeof value !== 'number' || !Number.isFinite(value) || (field.custom?.illapaDecimal !== true && !Number.isInteger(value)) || field.min !== undefined && value < field.min || field.max !== undefined && value > field.max) fail(path)
       } else if (field.type === 'select') {
         if (!field.options.some(option => (typeof option === 'string' ? option : option.value) === value)) fail(path)
       } else if (field.type === 'text' || field.type === 'textarea' || field.type === 'date') {
