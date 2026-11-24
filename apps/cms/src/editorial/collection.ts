@@ -15,6 +15,8 @@ export const readSite: Access = async ({ req }) => {
  */
 export type EditorialExtension = {
   publishedReferencesOnly?: boolean
+  /** Permit draft references, but require published targets at publication. */
+  publishedReferencesOnPublish?: boolean
   uniqueSite?: boolean
   slug: string
   fields: Field[]
@@ -22,7 +24,7 @@ export type EditorialExtension = {
   routable?: boolean
 }
 
-export function editorialCollection({ slug, fields, publishedReferencesOnly = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
+export function editorialCollection({ slug, fields, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
     if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
@@ -38,7 +40,7 @@ export function editorialCollection({ slug, fields, publishedReferencesOnly = fa
   })
   return {
     slug,
-    custom: { illapaEditorial: { routable, publishedReferencesOnly } },
+    custom: { illapaEditorial: { routable, publishedReferencesOnly, publishedReferencesOnPublish } },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
