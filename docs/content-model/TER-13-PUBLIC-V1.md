@@ -1,6 +1,6 @@
 # TER-13 Fase A: lectura pública de contenido v1
 
-> Estado del candidato: esta primera lectura publica por ruta esta implementada en `apps/cms/src/public/` y `apps/cms/src/app/public/v1/content/route.ts`, sujeta a allowlist, no-store y noindex. Los parrafos de Fase A y B siguientes conservan contexto historico; no describen una fusion a `main` ni una API de listados/navegacion estable.
+> Estado del candidato: `GET /public/v1/content`, `GET /public/v1/listing` y `GET /public/v1/settings` estan implementados en `apps/cms/src/public/` y sujetos a allowlist, no-store y noindex. Los parrafos de Fase A y B siguientes conservan contexto historico; no describen una fusion a `main` ni la aceptacion del contrato por Royer. Consulte [el contrato de catalogo](../../packages/contracts/public-catalog-v1.md) para filtros, paginacion, navegacion y errores vigentes.
 
 ## Proyección optativa de imagen gobernada (borrador)
 
@@ -16,7 +16,7 @@ Respuesta 200: `schemaVersion: 1`, `siteId`, `pathname`, `collection`, `title`, 
 
 Errores: 400 `INVALID_REQUEST`, 404 `NOT_FOUND` para sitio/ruta no disponibles, 503 `UNAVAILABLE` para configuración ausente, fallo o inconsistencia de snapshot. El cuerpo es `{ "error": { "code": "...", "message": "..." } }`; no incluye datos de excepción. Las respuestas 200 y errores usan `no-store`.
 
-La lectura usa `route_claims.state=published`, el evento de publicacion de esa ruta y la version nativa exacta con hash editorial. Una transaccion PostgreSQL de lectura consistente impide mezclar generaciones. `seo.indexIntent` es dato editorial y no activa canonical, hreflang ni indexacion. El candidato incorpora TER-11 y metadata de imagen gobernada, pero el binario publico y los listados/navegacion estables aun no forman parte de este contrato inicial. Royer debe aceptar la forma exacta antes de estabilizar v1.
+La lectura usa `route_claims.state=published`, el evento de publicacion de esa ruta y la version nativa exacta con hash editorial. Una transaccion PostgreSQL de lectura consistente impide mezclar generaciones. `seo.indexIntent` es dato editorial y no activa canonical, hreflang ni indexacion. El candidato incorpora TER-11 y metadata de imagen gobernada; la entrega publica de binarios sigue pendiente. Los listados y ajustes estan disponibles en el candidato mediante el contrato de catalogo separado. Royer debe aceptar las formas exactas antes de estabilizar v1.
 
 Fixture sintético de forma mínima:
 
