@@ -281,5 +281,15 @@ try {
   // A second genuinely authorized site for browser navigation-loss tests.
   const sandbox = await payload.create({ collection: 'sites', user: admin, overrideAccess: false, data: { siteId: 'ter10-sandbox', name: 'Editorial sandbox', primaryLocale: 'en', market: 'global', status: 'active' } })
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: sandbox.id, role: 'editor' } })
+  const sandboxReview = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: reviewer.id, site: sandbox.id, role: 'editor' } })
+  const reviewerWorkspace = await http('/api/editorial/workspace?siteId=ter10-sandbox', tokens[1])
+  assert.equal(reviewerWorkspace.status, 200)
+  const reviewerSites = (await reviewerWorkspace.json()).sites as { site_id: string; roles: string[] }[]
+  assert.deepEqual(reviewerSites.find(site => site.site_id === 'ter10-en')?.roles, ['reviewer'])
+  assert.deepEqual(reviewerSites.find(site => site.site_id === 'ter10-sandbox')?.roles, ['editor'])
+  await payload.delete({ collection: 'site-memberships', id: sandboxReview.id, user: admin, overrideAccess: false })
+  assert.equal((await http('/api/editorial/workspace?siteId=ter10-sandbox', tokens[1])).status, 403)
+  assert.equal((await http('/api/editorial/workspace?siteId=ter10-en', tokens[1])).status, 200)
   console.log('TER-10 workspace: authenticated editor/reviewer/publisher admin route, site-filtered fields/data, route conflict feedback, revocation passed')
 } finally { await payload.destroy() }
