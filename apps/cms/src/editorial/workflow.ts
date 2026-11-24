@@ -133,8 +133,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (routable) {
         if (saved.pathname) await reserveRoute(req, site, slug, id, saved.pathname)
         else await db.execute(sql`DELETE FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'reserved'`)
-        await saveReferences(req, savedRefs, slug, id, 'draft')
       }
+      await saveReferences(req, savedRefs, slug, id, 'draft')
     } else {
       if (!resource) throw new APIError('Resource required', 404)
       const state = resource.state
@@ -186,8 +186,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (routable) {
           try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
           await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
-          await saveReferences(req, refs, slug, id, 'published')
         }
+        await saveReferences(req, refs, slug, id, 'published')
         // Publish the exact stored native snapshot, never content supplied by the publisher.
         writes.add(req)
         await payload.update({ collection, id, req, overrideAccess: false, draft: false,

@@ -41,6 +41,9 @@ try {
   const published = await payload.find({ collection: 'pages', user: editor, overrideAccess: false, where: { _status: { equals: 'published' } } })
   assert.ok(published.docs[0])
   const edited = await call(editor, { ...update, action: 'edit', content: link(published.docs[0].id) })
+  const links = async (slot: string) => (await payload.db.pool.query(`SELECT target_collection, target_id, field_path FROM content_links
+    WHERE collection='site-settings' AND document_id=$1 AND slot=$2`, [doc.id, slot])).rows
+  assert.deepEqual(await links('draft'), [{ target_collection: 'pages', target_id: String(published.docs[0].id), field_path: 'mainNavigation.target' }])
   const current = { ...update, expectedVersion: edited.version }
   await call(editor, { ...current, action: 'submit' })
   await assert.rejects(() => call(reviewer, { ...update, action: 'approve' }))
@@ -48,4 +51,5 @@ try {
   await call(reviewer, { ...current, action: 'approve' })
   await assert.rejects(() => call(reviewer, { ...current, action: 'publish' }))
   await call(publisher, { ...current, action: 'publish' })
+  assert.deepEqual(await links('published'), await links('draft'))
 } finally { await payload.destroy() }
