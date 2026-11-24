@@ -1,0 +1,45 @@
+# TER-13 Fase A: lectura pública de contenido v1
+
+Estado: contrato candidato para revisión de Royer. El PR es DRAFT. No implica despliegue, indexación ni autorización de dominios.
+
+`GET /public/v1/content?siteId=ter10-en&pathname=%2Ftours%2Ffixture%2F` acepta exactamente un `siteId` y un `pathname`. El proceso CMS debe configurar `PUBLIC_READ_SITE_IDS` como lista de identificadores de sitio separados por coma, aprobados para este entorno. Sin esa variable, responde 503. `Host`, `X-Forwarded-Host` y dominios candidatos no conceden confianza. Un sitio debe existir y estar `active`.
+
+La ruta se normaliza al contrato TER-10: ASCII, minúsculas, guiones y barra final. No acepta codificación dentro del valor de ruta, dominios, query, fragmentos ni segmentos reservados. La respuesta es JSON con `Cache-Control: private, no-store, max-age=0` y `X-Robots-Tag: noindex, nofollow`; no hay CDN ni TTL. El costo es una lectura PostgreSQL y reconstrucción de DTO por solicitud; reevaluar caché solo con invalidación probada de rutas, sitios y medios.
+
+Respuesta 200: `schemaVersion: 1`, `siteId`, `pathname`, `collection`, `title`, `summary`, `body` (árbol Lexical reducido, texto y enlaces internos con `pathname`), `seo`, `breadcrumbs`, `contextualLinks`, `related`, `highlights` y `details`. `details` tiene campos de cada tipo: Tours (duración, dificultad, itinerario, inclusiones, exclusiones y preguntas), Destinations (descripción geográfica y padre), Experiences (identidad de actividad), Articles (tema, intención, autor, tipo, fuentes y fechas), Pages (tipo y secciones). Los vínculos apuntan solo a rutas publicadas del mismo sitio. El árbol no contiene HTML, estilos, URL arbitraria ni IDs privados. Enlaces internos sin ruta publicada se convierten en texto sin enlace.
+
+Errores: 400 `INVALID_REQUEST`, 404 `NOT_FOUND` para sitio/ruta no disponibles, 503 `UNAVAILABLE` para configuración ausente, fallo o inconsistencia de snapshot. El cuerpo es `{ "error": { "code": "...", "message": "..." } }`; no incluye datos de excepción. Las respuestas 200 y errores usan `no-store`.
+
+La lectura usa `route_claims.state=published`, último evento de publicación de esa ruta y versión nativa exacta con hash editorial. Una transacción PostgreSQL de lectura consistente impide mezclar generaciones durante publicaciones concurrentes. El contrato omite `mediaReferences`, archivos, PDFs, `/assets`, canonical absoluto, hreflang y redirecciones. `seo.indexIntent` es un dato editorial y no activa indexación, canonical ni hreflang. TER-11 sigue en PR #10; Fase B debe integrar media pública solo tras revisión y merge autorizados. Royer debe revisar nombres y forma del DTO antes de llamar estable a v1.
+
+Fixture sintético de forma mínima:
+
+```json
+{
+  "schemaVersion": 1,
+  "siteId": "ter10-en",
+  "pathname": "/tours/fixture/",
+  "collection": "tours",
+  "title": "Development fixture tours",
+  "summary": "Not an approved commercial offer",
+  "body": { "type": "root", "children": [{ "type": "paragraph", "children": [{ "type": "text", "text": "Original development fixture", "format": 0 }] }] },
+  "seo": { "title": "Development fixture", "description": "Development fixture, not an approved commercial offer", "indexIntent": "noindex" },
+  "breadcrumbs": [],
+  "contextualLinks": [],
+  "related": {},
+  "highlights": [],
+  "details": { "durationDays": 5, "itinerary": [], "inclusions": [], "exclusions": [], "faq": [] }
+}
+```
+
+El fixture ilustra el esquema y usa datos de prueba. `apps/cms/test/public-fixtures.ts` contiene fixtures tipados para las cinco colecciones. La prueba de integración en `apps/cms/test/content.integration.ts` valida las cinco colecciones contra REST real y PostgreSQL desechable.
+
+## Contrato y jerarquía de v1
+
+`apps/cms/src/public/contract.ts` exporta `PublicContentV1` y `isPublicContentV1` sin importar Payload. Los campos opcionales nulos de Payload se omiten del JSON. El servidor valida la respuesta real antes de enviarla; una forma no reconocida produce 503. Next.js debe consumir un contrato versionado extraído de ese módulo, sin importar `v1.ts`, que accede al runtime privado. Royer debe aceptar la forma exacta antes de estabilizar v1.
+
+Los breadcrumbs de Destinations siguen `parent` en las versiones publicadas del mismo sitio, incluso cuando sus rutas no comparten prefijo. El recorrido detecta ciclos y limita la profundidad. Un padre sin ruta publicada no aparece. Los demás modelos usan ancestros publicados por pathname; no se inventan hubs para segmentos vacíos.
+
+## Costo de lectura de enlaces
+
+La proyección anónima limita a 200 los destinos de enlace publicados por respuesta. El registro de rutas y eventos se consulta en una sola operación SQL acotada; las versiones nativas se leen en lotes por colección y se validan por ID, propietario, ruta y hash. Destinations conserva un recorrido de hasta 20 padres publicados para breadcrumbs. Una respuesta que exceda los límites devuelve 503 sin datos privados. `no-store` permanece vigente: antes de una carga pública se deben medir conexiones, latencia y cardinalidad reales con el contenido aprobado.
