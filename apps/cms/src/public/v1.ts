@@ -10,6 +10,20 @@ export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
 /** One MVCC generation covers route ownership, exact native version and links. */
 export async function readPublicContent(payload: Payload, siteId: string, pathname: string): Promise<PublicContentV1> {
+  // A concurrent publication can invalidate a row lock in a repeatable-read
+  // snapshot. Retry the entire read with a fresh snapshot, never a partial DTO.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await readPublicContentOnce(payload, siteId, pathname)
+    } catch (error) {
+      const cause = error instanceof Error && 'cause' in error ? error.cause : undefined
+      if (attempt === 2 || !cause || typeof cause !== 'object' || !('code' in cause) || cause.code !== '40001') throw error
+    }
+  }
+  throw new PublicReadError(503)
+}
+
+async function readPublicContentOnce(payload: Payload, siteId: string, pathname: string): Promise<PublicContentV1> {
   const req = await createLocalReq({}, payload)
   const transactionID = await payload.db.beginTransaction({ isolationLevel: 'repeatable read' })
   if (transactionID == null) throw new PublicReadError(503)
