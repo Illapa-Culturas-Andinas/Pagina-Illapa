@@ -6,6 +6,11 @@ export const proseBlock = () => ({ slug: 'prose', labels: { singular: 'Texto', p
 export const selectionBlock = () => ({ slug: 'selection', labels: { singular: 'Selección editorial', plural: 'Selecciones editoriales' }, fields: [text('heading', true),
   contentReference('items', true)] })
 
+/** Reusable private image block; reference policy is enforced in the shared workflow. */
+export const governedImageBlock = (): Block => ({ slug: 'governed-image',
+  fields: [text('heading', true), { name: 'image', type: 'relationship', relationTo: 'media', required: true,
+    custom: { illapaMediaKind: 'image' }, filterOptions: ({ data }) => ({ site: { equals: data?.site } }) }] })
+
 const catalog = { prose: proseBlock, selection: selectionBlock } satisfies Record<PageBlockV1['blockType'], () => Block>
 
 export const permittedBlocks = {
