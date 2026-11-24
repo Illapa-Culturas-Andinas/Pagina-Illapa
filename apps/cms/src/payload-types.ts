@@ -76,6 +76,8 @@ export interface Config {
     experiences: Experience;
     articles: Article;
     pages: Page;
+    categories: Category;
+    tags: Tag;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -92,6 +94,8 @@ export interface Config {
     experiences: ExperiencesSelect<false> | ExperiencesSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
+    categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    tags: TagsSelect<false> | TagsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -359,6 +363,8 @@ export interface Tour {
     commercialReference?: string | null;
     verificationEvidence?: string | null;
   };
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   destinations?: (number | Destination)[] | null;
   experiences?: (number | Experience)[] | null;
   articles?: (number | Article)[] | null;
@@ -475,6 +481,8 @@ export interface Destination {
     | null;
   parent?: (number | null) | Destination;
   geographicDescription: string;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   experiences?: (number | Experience)[] | null;
   articles?: (number | Article)[] | null;
@@ -590,6 +598,8 @@ export interface Experience {
       }[]
     | null;
   activityIdentity: string;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   destinations?: (number | Destination)[] | null;
   articles?: (number | Article)[] | null;
@@ -718,6 +728,8 @@ export interface Article {
     | null;
   reviewedAt?: string | null;
   contentUpdatedAt?: string | null;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   destinations?: (number | Destination)[] | null;
   experiences?: (number | Experience)[] | null;
@@ -886,6 +898,8 @@ export interface Page {
           }
       )[]
     | null;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   destinations?: (number | Destination)[] | null;
   experiences?: (number | Experience)[] | null;
@@ -917,6 +931,38 @@ export interface Page {
         id?: string | null;
       }[]
     | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Cree, edite y revise desde el Espacio editorial del menú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: number;
+  site: number | Site;
+  title: string;
+  description?: string | null;
+  parent?: (number | null) | Category;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Cree, edite y revise desde el Espacio editorial del menú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags".
+ */
+export interface Tag {
+  id: number;
+  site: number | Site;
+  title: string;
+  description?: string | null;
+  parent?: (number | null) | Tag;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -980,6 +1026,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'pages';
         value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'categories';
+        value: number | Category;
+      } | null)
+    | ({
+        relationTo: 'tags';
+        value: number | Tag;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1206,6 +1260,8 @@ export interface ToursSelect<T extends boolean = true> {
         commercialReference?: T;
         verificationEvidence?: T;
       };
+  categories?: T;
+  tags?: T;
   destinations?: T;
   experiences?: T;
   articles?: T;
@@ -1269,6 +1325,8 @@ export interface DestinationsSelect<T extends boolean = true> {
       };
   parent?: T;
   geographicDescription?: T;
+  categories?: T;
+  tags?: T;
   tours?: T;
   experiences?: T;
   articles?: T;
@@ -1331,6 +1389,8 @@ export interface ExperiencesSelect<T extends boolean = true> {
         id?: T;
       };
   activityIdentity?: T;
+  categories?: T;
+  tags?: T;
   tours?: T;
   destinations?: T;
   articles?: T;
@@ -1406,6 +1466,8 @@ export interface ArticlesSelect<T extends boolean = true> {
       };
   reviewedAt?: T;
   contentUpdatedAt?: T;
+  categories?: T;
+  tags?: T;
   tours?: T;
   destinations?: T;
   experiences?: T;
@@ -1488,6 +1550,8 @@ export interface PagesSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  categories?: T;
+  tags?: T;
   tours?: T;
   destinations?: T;
   experiences?: T;
@@ -1499,6 +1563,32 @@ export interface PagesSelect<T extends boolean = true> {
         caption?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories_select".
+ */
+export interface CategoriesSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  description?: T;
+  parent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags_select".
+ */
+export interface TagsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  description?: T;
+  parent?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
