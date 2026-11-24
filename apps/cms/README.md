@@ -24,4 +24,22 @@ pnpm --filter @illapa/cms db:preflight
 pnpm --filter @illapa/cms migrate
 ```
 
-Las pruebas de integración requieren bases desechables vacías y servidor REST real. `test:integration` conserva TER-8; `test:editorial` usa su config y base fixture TER-9. `test:content` requiere la base `illapa_ter10_test` y un directorio privado vacío y exclusivo, con el mismo `ILLAPA_MEDIA_DIR` en el servidor y la suite; después, `test:panel` recorre el panel en Chromium (`pnpm --filter @illapa/cms exec playwright install chromium`). CI ejecuta las tres integraciones y conserva capturas del panel durante siete días. No ejecute estas suites sobre datos reales.
+Las pruebas de integración requieren bases desechables vacías y servidor REST real. `test:integration` conserva TER-8; `test:editorial` usa su config y base fixture TER-9. `test:content` requiere la base `illapa_ter10_test` y un directorio privado vac?o y exclusivo, con el mismo `ILLAPA_MEDIA_DIR` en el servidor y la suite; después, `test:panel` recorre el panel en Chromium (`pnpm --filter @illapa/cms exec playwright install chromium`). CI ejecuta las tres integraciones y conserva capturas del panel durante siete días. No ejecute estas suites sobre datos reales.
+
+## Administración de cuentas y permisos por sitio
+
+1. Inicia sesión en `/admin/login` con una cuenta administradora. Abre **Users** en `/admin/collections/users`, pulsa **Create New**, introduce correo y contraseña, selecciona **member** en **Role** y guarda con **Save**.
+2. Abre **Site Memberships** en `/admin/collections/site-memberships` y pulsa **Create New**. En **User** selecciona el correo de la persona, en **Site** el sitio y en **Role** el permiso editorial. Pulsa **Save**. Cada registro concede un rol en un solo sitio.
+3. Para que la misma persona edite en un sitio y revise en otro, crea dos registros con el mismo usuario, cada uno con su sitio y rol. En **Espacio editorial** selecciona el sitio para ver las acciones disponibles.
+4. Para revocar un permiso, abre la lista **Site Memberships**, identifica la fila por usuario, sitio y rol, y marca su casilla de selección. Pulsa **Delete** en las acciones de la lista y confirma la eliminación. Selecciona solo la fila del permiso que deseas revocar. Para cambiar un rol, revoca el anterior y crea el nuevo. La siguiente petición comprueba los permisos vigentes, incluso si la sesión ya estaba abierta.
+
+| Permiso efectivo | Alcance | Acciones |
+| --- | --- | --- |
+| member sin membresía | Cuenta propia | Consultar y actualizar su perfil. Sin acceso editorial. |
+| administrator | Global | Administrar cuentas, sitios y membresías de terceros. Requiere una concesión editorial explícita de otro administrador para trabajar en un sitio. |
+| editor | Sitio concedido | Crear y editar borradores, enviar a revisión. |
+| reviewer | Sitio concedido | Revisar versiones y aprobarlas conforme a las reglas de independencia. |
+| publisher | Sitio concedido | Publicar versiones con aprobación vigente. |
+
+Los roles de varios registros se acumulan dentro de su sitio. Los permisos editoriales no habilitan la administración de cuentas o membresías ni la modificación de código o esquemas.
+
