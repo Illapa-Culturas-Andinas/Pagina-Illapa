@@ -188,6 +188,9 @@ try {
     const result = await payload.db.pool.query(`SELECT count(*) FROM ${table} WHERE collection=$1 AND document_id=$2`, [slug, doc.id])
     assert.equal(result.rows[0].count, '0', `private extension must not write ${table}`)
   }
+  const privateRead = await fetch(rest + '/public/v1/content?siteId=illapa-en&pathname=%2Fprivate-resource%2F')
+  assert.equal(privateRead.status, 404, 'published private extension has no public projection')
+  assert.match(privateRead.headers.get('cache-control') ?? '', /no-store/)
   doc = await local(editor, command('edit', doc, { content: { title: 'Revision four' } }))
   await local(editor, command('submit', doc))
   await local(reviewer, command('approve', doc))
