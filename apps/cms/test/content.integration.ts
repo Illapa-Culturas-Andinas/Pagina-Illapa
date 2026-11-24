@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { verifyRouteEvidence } from './route-evidence.integration'
+import { verifyMedia } from './media.integration'
 import { structuredBody } from './structured-fixture.mjs'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { editorialCommand } from '../src/editorial/workflow'
-import { contentFields, contentTypes, type ContentType } from '../src/collections/content/fields'
+import { editorialFields, contentTypes, taxonomyTypes, type ContentType, type EditorialType } from '../src/collections/content/fields'
 import { resolvePublishedRoute } from '../src/routing/resolve'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') throw new Error('Dedicated disposable TER-10 database required')
@@ -23,7 +24,7 @@ export const fixture = (type: ContentType, pathname: string, extra = {}) => ({ t
   ...(type === 'pages' ? { pageKind: pathname === '/' ? 'home' : 'commercial-hub', sections: [{ blockType: 'prose', heading: 'Original hub', body: rich('Original introduction') }] } : {}), ...extra })
 type Doc = { id: string; version: string; state: string }
 const action = (action: string, doc: Doc, content?: object) => ({ action, id: doc.id, expectedVersion: doc.version, ...(content ? { content } : {}) })
-const call = async (user: TypedUser | undefined, type: ContentType, input: unknown) => editorialCommand(await createLocalReq({ user }, payload), type, contentFields(type).map(field => 'name' in field ? field.name : ''), input)
+const call = async (user: TypedUser | undefined, type: EditorialType, input: unknown) => editorialCommand(await createLocalReq({ user }, payload), type, editorialFields(type).map(field => 'name' in field ? field.name : ''), input)
 const http = (path: string, token?: string, body?: object) => fetch(rest + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'JWT ' + token } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
 
 try {
@@ -44,17 +45,104 @@ try {
   for (const [at, role] of ['editor', 'reviewer', 'publisher'].entries()) grants.push(await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: users[at].id, site: sites[0].id, role: role as 'editor' | 'reviewer' | 'publisher' } }))
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: outsider.id, site: sites[1].id, role: 'editor' } })
   const create = (type: ContentType, path: string, extra = {}) => call(editor, type, { action: 'create', siteId: 'ter10-en', content: fixture(type, path, extra) })
-  const publish = async (type: ContentType, doc: Doc) => { await call(editor, type, action('submit', doc)); await call(reviewer, type, action('approve', doc)); return call(publisher, type, action('publish', doc)) }
+  const publish = async (type: EditorialType, doc: Doc) => { await call(editor, type, action('submit', doc)); await call(reviewer, type, action('approve', doc)); return call(publisher, type, action('publish', doc)) }
   for (const user of [undefined, outsider, admin, reviewer]) await assert.rejects(() => call(user, 'pages', { action: 'create', siteId: 'ter10-en', content: fixture('pages', '/denied/') }))
   assert.equal((await http('/api/editorial/workspace')).status, 403)
   assert.equal((await http('/api/editorial/workspace?siteId=ter10-en', tokens[3])).status, 403)
   assert.equal((await http('/api/editorial/workspace?siteId=missing-site', tokens[3])).status, 403)
   const originDenied = await fetch(rest + '/api/pages/editorial', { method: 'POST', headers: { authorization: 'JWT ' + tokens[0], origin: 'https://untrusted.example', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', siteId: 'ter10-en', content: fixture('pages', '/origin-denied/') }) })
   assert.equal(originDenied.status, 403)
+  const dualRole = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: editor.id, site: sites[0].id, role: 'reviewer' } })
+  const { asset, pending, withdraw } = await verifyMedia(payload, users, tokens, rest)
+  await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id: dualRole.id })
+  const mediaReferences = [{ asset, usage: 'gallery' }]
+  await assert.rejects(() => create('pages', '/wrong-media-kind/', { mediaReferences: [{ asset, usage: 'document' }] }))
+  await assert.rejects(() => call(outsider, 'pages', { action: 'create', siteId: 'ter10-other',
+    content: fixture('pages', '/foreign-media/', { mediaReferences }) }))
+  for (const type of contentTypes) {
+    const draft = await create(type, '/pending-media-' + type + '/', { mediaReferences: [{ asset: pending, usage: 'gallery' }] })
+    await assert.rejects(() => call(editor, type, action('submit', draft)), /Medio no disponible/)
+  }
+  const termsWithMedia: { type: EditorialType; doc: Doc }[] = []
+  for (const type of taxonomyTypes) {
+    const term = (title: string, parent?: string) => call(editor, type, { action: 'create', siteId: 'ter10-en',
+      content: { title, ...(parent ? { parent: Number(parent) } : {}) } })
+    const foreign = await call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Foreign private term' } })
+    await assert.rejects(() => term('Invalid', foreign.id), /Referencia no disponible/)
+    const root = await term('Root')
+    assert.equal((await http('/api/' + type + '/editorial', tokens[0], { action: 'create', siteId: 'ter10-en',
+      content: { title: 'Duplicate', slug: ' RÓOT ' } })).status, 409)
+    await call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Root' } })
+    await assert.rejects(() => call(editor, type, { action: 'create', siteId: 'ter10-en', content: { title: 'Invalid slug', slug: '../root' } }), /slug/i)
+    await assert.rejects(() => call(editor, type, { action: 'create', siteId: 'ter10-en', content: { title: 'Pending image', image: pending } }), /Medio no disponible/)
+    await assert.rejects(() => call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Foreign image', image: asset } }), /Medio no disponible/)
+    const pictured = await call(editor, type, { action: 'create', siteId: 'ter10-en', content: { title: 'Pictured term', image: asset } })
+    await publish(type, pictured)
+    const picturedDraft = await call(editor, type, action('edit', pictured, { description: 'Image remains associated' }))
+    await call(editor, type, action('submit', picturedDraft))
+    await call(reviewer, type, action('approve', picturedDraft))
+    termsWithMedia.push({ type, doc: picturedDraft })
+    const child = await term('Child', root.id)
+    const leaf = await term('Leaf', child.id)
+    if (type === 'categories') {
+      let deepest = leaf
+      for (let depth = 3; depth <= 32; depth++) deepest = await term('Depth ' + depth, deepest.id)
+      await assert.rejects(() => term('Beyond depth limit', deepest.id), /32 ancestros/)
+    }
+    await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(root.id) })), /propio padre/)
+    await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(leaf.id) })), /ciclo/)
+    await assert.rejects(() => publish(type, child), /Publique primero/)
+    await publish(type, root)
+    await call(publisher, type, action('publish', child))
+    await publish(type, leaf)
+    await assert.rejects(() => call(editor, type, action('edit', child, { parent: null })), /término en uso/)
+    const changed = await call(editor, type, action('edit', child, { sortOrder: 42 }))
+    assert.notEqual(changed.version, child.version)
+    await assert.rejects(() => call(editor, type, action('submit', child)), /Stale version/)
+    await assert.rejects(() => call(publisher, type, action('publish', changed)), /approval/)
+    await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(leaf.id) })), /ciclo/)
+    const live = await payload.findByID({ collection: type, id: child.id, user: editor, overrideAccess: false, depth: 0 })
+    assert.equal(live.parent, Number(root.id))
+    assert.equal(live.sortOrder, 0)
+    const renamed = await call(editor, type, action('edit', changed, { slug: ' NÚEVO hijo ' }))
+    const audit = await http(`/api/editorial/workspace?siteId=ter10-en&collection=${type}&id=${child.id}`, tokens[0])
+    assert.equal(audit.status, 200)
+    const entries = (await audit.json()).history
+    assert.ok(entries.some((entry: { previous_slug: string; next_slug: string; version_id: string }) =>
+      entry.previous_slug === 'child' && entry.next_slug === 'nuevo-hijo' && entry.version_id === renamed.version))
+    assert.equal((await http('/api/' + type + '/editorial', tokens[0], { action: 'create', siteId: 'ter10-en',
+      content: { title: 'Child' } })).status, 409, 'Published slug remains reserved during editing')
+    await publish(type, renamed)
+    const updated = await payload.findByID({ collection: type, id: child.id, depth: 0 })
+    assert.equal(updated.sortOrder, 42)
+    assert.equal(updated.slug, 'nuevo-hijo')
+    assert.equal(updated.indexIntent, 'noindex')
+    await term('Child')
+    await assert.rejects(() => payload.update({ collection: type, id: root.id, user: editor, overrideAccess: true, data: { title: 'Denied' } }), /workflow/)
+    for (const overrideAccess of [false, true]) {
+      await assert.rejects(() => payload.delete({ collection: type, id: root.id, user: editor, overrideAccess }), /workflow/)
+    }
+    const deleted: Response = await fetch(rest + '/api/' + type + '/' + root.id, { method: 'DELETE', headers: { authorization: 'JWT ' + tokens[0] } })
+    assert.equal(deleted.status, 403)
+    assert.equal((await http('/api/' + type, tokens[0], { title: 'Denied', site: sites[0].id })).status, 403)
+    assert.equal((await http('/api/' + type + '/' + root.id)).status, 403)
+    const panel = await http('/api/editorial/workspace?collection=' + type + '&siteId=ter10-en', tokens[0])
+    assert.equal(panel.status, 200)
+    const data = await panel.json()
+    assert.ok(data.choices[type].some((row: { id: number }) => row.id === Number(root.id)))
+    assert.ok(!JSON.stringify(data).includes('Foreign private term'))
+    assert.deepEqual(data.fields.map((f: { name: string }) => f.name), ['title', 'slug', 'description', 'sortOrder', 'indexIntent', 'parent', 'image'])
+    assert.equal((await payload.db.pool.query('SELECT 1 FROM route_claims WHERE collection=$1', [type])).rowCount, 0)
+    await assert.rejects(() => create('articles', '/invalid-assignment/', { [type]: [Number(foreign.id)] }), /Referencia no disponible/)
+    await publish('articles', await create('articles', '/with-' + type + '/', { title: 'Article assigned to ' + type, [type]: [Number(child.id)] }))
+  }
   const docs: Partial<Record<ContentType, Doc>> = {}
   for (const type of contentTypes) {
+    assert.equal(payload.collections[type].config.custom?.illapaEditorial?.routable, true)
     await assert.rejects(() => create(type, '/invalid-' + type, { body: { root: { type: 'root', children: [{ type: 'upload', value: 1 }] } } }))
-    docs[type] = await create(type, '/' + type + '/fixture/', { title: type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type })
+    docs[type] = await create(type, '/' + type + '/fixture/', { mediaReferences,
+      title: type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type })
     await publish(type, docs[type]!)
     for (const overrideAccess of [true, false]) await assert.rejects(() => payload.update({ collection: type, id: docs[type]!.id, user: editor, overrideAccess, data: { title: 'Native bypass' } }))
     await assert.rejects(() => payload.restoreVersion({ collection: type, id: docs[type]!.version, user: editor, overrideAccess: true }))
@@ -85,7 +173,7 @@ try {
   }
   await assert.rejects(() => call(editor, 'pages', action('edit', home, { pathname: '/home/' })), /portada/)
   await assert.rejects(() => call(editor, 'pages', action('edit', home, { pageKind: 'institutional' })), /portada/)
-  const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/') })
+  const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/', { title: 'Other site private home' }) })
   assert.ok(otherHome.id)
   await verifyRouteEvidence(payload)
   const emptySelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [] }]
@@ -131,6 +219,38 @@ try {
       assert.deepEqual((await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).sections, approvedSnapshot.sections)
       if (!round) selection = await perform(0, action('edit', selection, { sections: emptySelection }))
     }
+    const prose = { blockType: 'prose', heading: 'Introduction', body: rich('Introduction text') }
+    const ordered = await perform(0, action('edit', selection, { sections: [prose, ...validSelection] }))
+    await perform(0, action('submit', ordered))
+    await perform(1, action('approve', ordered))
+    const reordered = await perform(0, action('edit', ordered, { sections: [...validSelection, prose] }))
+    assert.notEqual(reordered.version, ordered.version)
+    const historical = await payload.findVersionByID({ collection: 'pages', id: ordered.version, depth: 0 })
+    assert.deepEqual(historical.version.sections?.map(row => row.blockType), ['prose', 'selection'])
+    const revisions = await payload.db.pool.query(
+      "SELECT content_hash FROM editorial_revisions WHERE collection='pages' AND document_id=$1 AND version_id IN ($2,$3)",
+      [ordered.id, ordered.version, reordered.version])
+    assert.equal(new Set(revisions.rows.map(row => row.content_hash)).size, 2)
+    const unknown = action('edit', reordered, { sections: [{ blockType: 'unregistered' }] })
+    if (mode === 'REST') {
+      assert.equal((await http('/api/pages/editorial', tokens[0], unknown)).status, 400)
+      assert.equal((await http('/api/pages/editorial', tokens[2], action('publish', ordered))).status, 409)
+      assert.equal((await http('/api/pages/editorial', tokens[2], action('publish', reordered))).status, 409)
+      const native: Response = await fetch(rest + '/api/pages/' + reordered.id, { method: 'PATCH',
+        headers: { authorization: 'JWT ' + tokens[0], 'content-type': 'application/json' }, body: JSON.stringify({ sections: [] }) })
+      assert.equal(native.status, 403)
+    } else {
+      await assert.rejects(() => call(editor, 'pages', unknown), /bloque desconocido/)
+      await assert.rejects(() => call(publisher, 'pages', action('publish', ordered)), /Stale version/)
+      await assert.rejects(() => call(publisher, 'pages', action('publish', reordered)), /approval/)
+      await assert.rejects(() => payload.update({ collection: 'pages', id: reordered.id, user: editor,
+        overrideAccess: true, data: { sections: [] } }), /authorized editorial workflow/)
+    }
+    await perform(0, action('submit', reordered))
+    await perform(1, action('approve', reordered))
+    await perform(2, action('publish', reordered))
+    const published = await payload.findByID({ collection: 'pages', id: reordered.id, user: publisher, overrideAccess: false, depth: 0 })
+    assert.deepEqual(published.sections?.map(row => row.blockType), ['selection', 'prose'])
   }
   const crossSelection = [{ ...validSelection[0], items: [{ relationTo: 'pages', value: Number(otherHome.id) }] }]
   await assert.rejects(() => create('pages', '/b2-cross-selection/', { sections: crossSelection }), /Referencia/)
@@ -259,6 +379,17 @@ try {
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: reviewer.id, site: sites[0].id, role: 'reviewer' } })
   await call(publisher, 'articles', action('publish', linkTamper))
   console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
+  await withdraw()
+  for (const { type, doc } of termsWithMedia) {
+    await assert.rejects(() => call(publisher, type, action('publish', doc)), /Medio no disponible/)
+    await assert.rejects(() => call(editor, type, action('edit', doc, { sortOrder: 3 })), /Medio no disponible/)
+  }
+  for (const type of contentTypes) {
+    await assert.rejects(() => create(type, '/withdrawn-' + type + '/', { mediaReferences }), /Medio no disponible/)
+    const historical = await payload.findByID({ collection: type, id: docs[type]!.id, user: editor,
+      overrideAccess: false, draft: false, depth: 0 })
+    assert.equal(historical.mediaReferences?.[0]?.asset, asset)
+  }
   for (const token of tokens.slice(0, 3)) {
     const workspace = await http('/api/editorial/workspace?siteId=ter10-en&collection=tours&id=' + related.id, token)
     assert.equal(workspace.status, 200)

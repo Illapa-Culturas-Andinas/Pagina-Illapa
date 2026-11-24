@@ -76,6 +76,9 @@ export interface Config {
     experiences: Experience;
     articles: Article;
     pages: Page;
+    categories: Category;
+    tags: Tag;
+    'site-settings': SiteSetting;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -92,6 +95,9 @@ export interface Config {
     experiences: ExperiencesSelect<false> | ExperiencesSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
+    categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    tags: TagsSelect<false> | TagsSelect<true>;
+    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -159,44 +165,25 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Use Medios editoriales para cargar, revisar y publicar.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
+  site?: (number | null) | Site;
   title: string;
   alt?: string | null;
   rightsHolder: string;
   sourceUrl?: string | null;
+  license?: string | null;
+  rightsEvidence?: string | null;
+  revision?: string | null;
+  kind?: string | null;
+  state?: string | null;
   updatedAt: string;
   createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-  sizes?: {
-    card?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    hero?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -276,10 +263,11 @@ export interface Tour {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -359,6 +347,8 @@ export interface Tour {
     commercialReference?: string | null;
     verificationEvidence?: string | null;
   };
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   destinations?: (number | Destination)[] | null;
   experiences?: (number | Experience)[] | null;
   articles?: (number | Article)[] | null;
@@ -439,10 +429,11 @@ export interface Destination {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -475,6 +466,8 @@ export interface Destination {
     | null;
   parent?: (number | null) | Destination;
   geographicDescription: string;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   experiences?: (number | Experience)[] | null;
   articles?: (number | Article)[] | null;
@@ -555,10 +548,11 @@ export interface Experience {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -590,6 +584,8 @@ export interface Experience {
       }[]
     | null;
   activityIdentity: string;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   destinations?: (number | Destination)[] | null;
   articles?: (number | Article)[] | null;
@@ -670,10 +666,11 @@ export interface Article {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -718,6 +715,8 @@ export interface Article {
     | null;
   reviewedAt?: string | null;
   contentUpdatedAt?: string | null;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   destinations?: (number | Destination)[] | null;
   experiences?: (number | Experience)[] | null;
@@ -798,10 +797,11 @@ export interface Page {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -886,6 +886,8 @@ export interface Page {
           }
       )[]
     | null;
+  categories?: (number | Category)[] | null;
+  tags?: (number | Tag)[] | null;
   tours?: (number | Tour)[] | null;
   destinations?: (number | Destination)[] | null;
   experiences?: (number | Experience)[] | null;
@@ -917,6 +919,121 @@ export interface Page {
         id?: string | null;
       }[]
     | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Cree, edite y revise desde el Espacio editorial del menú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: number;
+  site: number | Site;
+  title: string;
+  slug?: string | null;
+  description?: string | null;
+  sortOrder?: number | null;
+  indexIntent?: ('noindex' | 'index') | null;
+  parent?: (number | null) | Category;
+  image?: (number | null) | Media;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Cree, edite y revise desde el Espacio editorial del menú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags".
+ */
+export interface Tag {
+  id: number;
+  site: number | Site;
+  title: string;
+  slug?: string | null;
+  description?: string | null;
+  sortOrder?: number | null;
+  indexIntent?: ('noindex' | 'index') | null;
+  parent?: (number | null) | Tag;
+  image?: (number | null) | Media;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Cree, edite y revise desde el Espacio editorial del menú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings".
+ */
+export interface SiteSetting {
+  id: number;
+  site: number | Site;
+  title: string;
+  tagline?: string | null;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  mainNavigation?:
+    | {
+        label: string;
+        target:
+          | {
+              relationTo: 'tours';
+              value: number | Tour;
+            }
+          | {
+              relationTo: 'destinations';
+              value: number | Destination;
+            }
+          | {
+              relationTo: 'experiences';
+              value: number | Experience;
+            }
+          | {
+              relationTo: 'articles';
+              value: number | Article;
+            }
+          | {
+              relationTo: 'pages';
+              value: number | Page;
+            };
+        id?: string | null;
+      }[]
+    | null;
+  footerNavigation?:
+    | {
+        label: string;
+        target:
+          | {
+              relationTo: 'tours';
+              value: number | Tour;
+            }
+          | {
+              relationTo: 'destinations';
+              value: number | Destination;
+            }
+          | {
+              relationTo: 'experiences';
+              value: number | Experience;
+            }
+          | {
+              relationTo: 'articles';
+              value: number | Article;
+            }
+          | {
+              relationTo: 'pages';
+              value: number | Page;
+            };
+        id?: string | null;
+      }[]
+    | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  indexIntent?: ('unspecified' | 'noindex') | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -980,6 +1097,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'pages';
         value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'categories';
+        value: number | Category;
+      } | null)
+    | ({
+        relationTo: 'tags';
+        value: number | Tag;
+      } | null)
+    | ({
+        relationTo: 'site-settings';
+        value: number | SiteSetting;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1052,45 +1181,18 @@ export interface UsersSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  site?: T;
   title?: T;
   alt?: T;
   rightsHolder?: T;
   sourceUrl?: T;
+  license?: T;
+  rightsEvidence?: T;
+  revision?: T;
+  kind?: T;
+  state?: T;
   updatedAt?: T;
   createdAt?: T;
-  url?: T;
-  thumbnailURL?: T;
-  filename?: T;
-  mimeType?: T;
-  filesize?: T;
-  width?: T;
-  height?: T;
-  focalX?: T;
-  focalY?: T;
-  sizes?:
-    | T
-    | {
-        card?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        hero?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1156,6 +1258,7 @@ export interface ToursSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1206,6 +1309,8 @@ export interface ToursSelect<T extends boolean = true> {
         commercialReference?: T;
         verificationEvidence?: T;
       };
+  categories?: T;
+  tags?: T;
   destinations?: T;
   experiences?: T;
   articles?: T;
@@ -1254,6 +1359,7 @@ export interface DestinationsSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1269,6 +1375,8 @@ export interface DestinationsSelect<T extends boolean = true> {
       };
   parent?: T;
   geographicDescription?: T;
+  categories?: T;
+  tags?: T;
   tours?: T;
   experiences?: T;
   articles?: T;
@@ -1317,6 +1425,7 @@ export interface ExperiencesSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1331,6 +1440,8 @@ export interface ExperiencesSelect<T extends boolean = true> {
         id?: T;
       };
   activityIdentity?: T;
+  categories?: T;
+  tags?: T;
   tours?: T;
   destinations?: T;
   articles?: T;
@@ -1379,6 +1490,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1406,6 +1518,8 @@ export interface ArticlesSelect<T extends boolean = true> {
       };
   reviewedAt?: T;
   contentUpdatedAt?: T;
+  categories?: T;
+  tags?: T;
   tours?: T;
   destinations?: T;
   experiences?: T;
@@ -1454,6 +1568,7 @@ export interface PagesSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1488,6 +1603,8 @@ export interface PagesSelect<T extends boolean = true> {
               blockName?: T;
             };
       };
+  categories?: T;
+  tags?: T;
   tours?: T;
   destinations?: T;
   experiences?: T;
@@ -1499,6 +1616,72 @@ export interface PagesSelect<T extends boolean = true> {
         caption?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories_select".
+ */
+export interface CategoriesSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  slug?: T;
+  description?: T;
+  sortOrder?: T;
+  indexIntent?: T;
+  parent?: T;
+  image?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags_select".
+ */
+export interface TagsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  slug?: T;
+  description?: T;
+  sortOrder?: T;
+  indexIntent?: T;
+  parent?: T;
+  image?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings_select".
+ */
+export interface SiteSettingsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  tagline?: T;
+  contactName?: T;
+  contactEmail?: T;
+  contactPhone?: T;
+  mainNavigation?:
+    | T
+    | {
+        label?: T;
+        target?: T;
+        id?: T;
+      };
+  footerNavigation?:
+    | T
+    | {
+        label?: T;
+        target?: T;
+        id?: T;
+      };
+  seoTitle?: T;
+  seoDescription?: T;
+  indexIntent?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;

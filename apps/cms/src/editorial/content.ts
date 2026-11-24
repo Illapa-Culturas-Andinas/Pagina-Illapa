@@ -21,7 +21,8 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
       result[field.name] = value.map(row => {
         if (!record(row)) return row
         const data = { ...row }; delete data.id
-        const schema = field.type === 'array' ? field.fields : field.blocks.find(block => block.slug === row.blockType)?.fields ?? []
+        const schema = field.type === 'array' ? field.fields : field.blocks.find(block => block.slug === row.blockType)?.fields
+        if (!schema) fail(field.name + ' bloque desconocido')
         return draftInput(schema, data)
       })
     }
@@ -55,7 +56,15 @@ export function validateContent(fields: Field[], content: Record<string, unknown
         if (!Array.isArray(value) || value.length > 100) fail(path)
         for (const row of value) {
           if (!record(row)) fail(path)
-          if (field.type === 'array') walk(field.fields, row, path + '.')
+          if (field.type === 'array') {
+            const first = refs.length
+            walk(field.fields, row, path + '.')
+            if (field.custom?.illapaMediaUsageField === 'usage') {
+              const usage = row.usage
+              const kind = usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' ? 'image' : undefined
+              if (kind) for (const ref of refs.slice(first)) if (ref.collection === 'media') ref.mediaUsage = kind
+            }
+          }
           else {
             const block = field.blocks.find(b => b.slug === row.blockType)
             if (!block) fail(path)
@@ -73,7 +82,10 @@ export function validateContent(fields: Field[], content: Record<string, unknown
           const id = polymorphic && record(item) ? item.value : item
           if (typeof target !== 'string' || polymorphic && !(field.relationTo as string[]).includes(target) ||
             !(typeof id === 'number' && Number.isSafeInteger(id) && id > 0 || typeof id === 'string' && /^[1-9]\d*$/.test(id))) fail(path)
-          refs.push({ collection: target, id: String(id), path })
+          const mediaKind = field.custom?.illapaMediaKind
+          if (mediaKind !== undefined && (target !== 'media' || mediaKind !== 'image' && mediaKind !== 'document')) fail(path)
+          refs.push({ collection: target, id: String(id), path, ...(mediaKind ? { mediaUsage: mediaKind as string } : {}),
+            ...(field.custom?.illapaApprovedMedia === true ? { approvedMedia: true } : {}) })
         }
         continue
       }
@@ -100,21 +112,36 @@ export function validateContent(fields: Field[], content: Record<string, unknown
   return refs
 }
 
-export async function authorizeReferences(req: PayloadRequest, refs: Reference[], site: number, collection: string, id: string, published = false) {
+export async function authorizeReferences(req: PayloadRequest, refs: Reference[], site: number, collection: string, id: string, published = false, mediaPublished = false) {
   const db = await transactionDB(req)
   for (const ref of refs) {
+    if (ref.collection === 'media') {
+      const media = await db.execute<{ kind: string }>(sql`SELECT kind FROM available_media WHERE id = ${ref.id} AND site_id = ${site}
+        AND state IN ('draft','in-review','approved','published')
+        AND (NOT ${ref.approvedMedia === true} OR state IN ('approved','published'))
+        AND (${mediaPublished} = false OR state = 'published')`)
+      if (!media.rows.length || ref.mediaUsage && media.rows[0].kind !== ref.mediaUsage) {
+        throw new APIError('Medio no disponible para este sitio o uso', mediaPublished ? 409 : 400)
+      }
+      continue
+    }
     const result = await db.execute(sql`SELECT document_id FROM editorial_resources WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site}`)
     if (!result.rows.length) throw new APIError('Referencia no disponible en este sitio', 400)
     if (ref.path === 'parent' && ref.collection === collection) {
-      if (ref.id === id) throw new APIError('Un destino no puede ser su propio padre', 400)
-      const cycle = await db.execute(sql`WITH RECURSIVE ancestors(id) AS (
+      if (ref.id === id) throw new APIError('Un término no puede ser su propio padre', 400)
+      const ancestors = await db.execute<{ id: string }>(sql`WITH RECURSIVE ancestors(id) AS (
         SELECT ${ref.id}::text UNION SELECT l.target_id FROM content_links l JOIN ancestors a ON l.document_id = a.id
-        WHERE l.collection = 'destinations' AND l.target_collection = 'destinations' AND l.field_path = 'parent'
-      ) SELECT id FROM ancestors WHERE id = ${id}`)
-      if (cycle.rows.length) throw new APIError('La jerarquía de destinos contiene un ciclo', 400)
+        WHERE l.collection = ${collection} AND l.target_collection = ${collection} AND l.field_path = 'parent'
+      ) SELECT id FROM ancestors LIMIT 33`)
+      if (ancestors.rows.some(row => row.id === id)) throw new APIError('La jerarquía contiene un ciclo', 400)
+      if (ancestors.rows.length === 33) throw new APIError('La jerarquía supera 32 ancestros', 400)
     }
     if (published) {
-      const target = await db.execute(sql`SELECT document_id FROM route_claims WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site} AND state = 'published'`)
+      const target = ref.collection === 'categories'
+        ? await db.execute(sql`SELECT 1 FROM categories WHERE id = ${ref.id} AND site_id = ${site} AND _status = 'published'`)
+        : ref.collection === 'tags'
+          ? await db.execute(sql`SELECT 1 FROM tags WHERE id = ${ref.id} AND site_id = ${site} AND _status = 'published'`)
+          : await db.execute(sql`SELECT 1 FROM route_claims WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site} AND state = 'published'`)
       if (!target.rows.length) throw new APIError(`Publique primero el contenido relacionado: ${ref.collection} #${ref.id}`, 409)
     }
   }
@@ -123,6 +150,9 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
 export async function saveReferences(req: PayloadRequest, refs: Reference[], collection: string, id: string, slot: 'draft' | 'published') {
   const db = await transactionDB(req)
   await db.execute(sql`DELETE FROM content_links WHERE collection = ${collection} AND document_id = ${id} AND slot = ${slot}`)
-  for (const ref of refs) await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
+  // This ledger has an FK to editorial_resources. Media relations are stored in
+  // Payload's native versioned relationship tables and checked above against
+  // the effective media view at every workflow transition.
+  for (const ref of refs) if (ref.collection !== 'media') await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
     VALUES (${collection}, ${id}, ${slot}, ${ref.collection}, ${ref.id}, ${ref.path}) ON CONFLICT DO NOTHING`)
 }
