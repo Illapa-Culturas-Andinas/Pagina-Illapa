@@ -1,5 +1,7 @@
 # TER-10: contenido y rutas editoriales
 
+> Estado documental: las secciones TER-10 y PR #9 de este archivo son historicas. El candidato `agent/illapa-cms-release-candidate` agrega `categories`, `tags`, medios, site-settings y lectura publica por ruta; no esta integrado en `main`. Las categorias y etiquetas son clasificaciones independientes, no destinos ni experiencias; su landing publica y la intencion de indexacion requieren decision con TER-24/Royer.
+
 Implementación privada sobre Payload 3.93.0 y PostgreSQL 17. La navegación inglesa propuesta sigue pendiente de TER-16/Marketing. Ningún prefijo comercial es obligatorio. No se modifica `apps/web`, WordPress, DNS ni producción.
 
 ## Modelos y relaciones
@@ -123,7 +125,7 @@ Pruebas: instalación congelada, lint/typecheck/build/test; TER-8 REST/Local API
 
 Los links Lexical se guardan en JSONB existente y `content_links` ya admite sus referencias. El seguimiento B1 agrega `20261120_200000_ter10_integrity` para reemplazar el CHECK de evidencia de cambios de URL sin modificar migraciones aplicadas ni eventos existentes; consulte el [runbook](../runbooks/ROUTE_EVIDENCE_MIGRATION.md). Los CHECK e índices originales respaldan la unicidad de raíz/rutas; la equivalencia pageKind/pathname se valida en el servicio editorial y en la resolución privada. Antes de desplegar en una base existente, inventaríe `pages` con `page_kind='home'` y `pathname IS DISTINCT FROM '/'`, o con `/` y otro tipo; corríjalas mediante nueva revisión independiente. No se alteran snapshots ya aprobados ni se corrigen datos en silencio. La reserva SQL devuelve el propietario y falla explícitamente si otra transacción ganó la clave. El workspace recupera el documento seleccionado aunque haya cambiado de página por actualizaciones concurrentes.
 
-Royer debe validar TourPage, ArticlePage, DestinationPage y CategoryPage/hubs, incluida la decisión de no crear Categories y el tratamiento de enlaces. Esa aprobación no se ha obtenido. TER-10 continúa para revisión independiente; no se marca Done ni se cambian estados de Marketing/Royer.
+Royer debe validar TourPage, ArticlePage, DestinationPage y CategoryPage/hubs. Categories y Tags existen en el candidato; la URL de CategoryPage y el tratamiento de enlaces aun requieren decision comercial. TER-10 historico permanece Done, mientras el nuevo alcance se sigue en TER-37/38; no se cambian tareas de Royer.
 
 
 ## Seguimiento B1/B2 del PR #9

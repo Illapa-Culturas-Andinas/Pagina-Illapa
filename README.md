@@ -1,6 +1,6 @@
 # Illapa Culturas Andinas — plataforma digital
 
-> Estado: bootstrap greenfield; no hay despliegue a producción.
+> Estado: `main` contiene TER-8/9/10; el candidato `agent/illapa-cms-release-candidate` consolida los PR Draft #10-25. No hay despliegue a produccion.
 
 Este repositorio es **solo de Illapa**, independiente de TERANDES.
 
@@ -36,7 +36,7 @@ Puertos locales iniciales: web 3000, CMS 3001, API 3002.
 
 ## Estado y restricciones
 
-El frontend sirve rutas locales `/`, `/es/`, `/pt/` como demostración. No existen despliegues independientes, dominios aprobados ni publicación multisitio en Payload. Los modelos comerciales y el aislamiento editorial están pendientes.
+El frontend sirve rutas locales `/`, `/es/`, `/pt/` como demostracion. No hay dominios aprobados ni despliegues por mercado. `main` tiene modelos editoriales y aislamiento por sitio; el candidato incorpora taxonomias, medios, ajustes y lectura publica limitada. Ninguna de esas ampliaciones esta fusionada o desplegada.
 El frontend está intencionalmente **noindex** y no tiene contenido turístico real.
 
 Linear es la fuente operativa de tareas. Leonardo es responsable de arquitectura, CMS, PostgreSQL, seguridad y contratos; Royer, de frontend público, componentes, SEO técnico y despliegues frontend.
