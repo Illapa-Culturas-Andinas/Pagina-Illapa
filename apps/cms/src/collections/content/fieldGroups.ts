@@ -30,9 +30,11 @@ export const seoField = (): Field => ({
 export const commonFields = (): Field[] => [
   text('title', true), { name: 'summary', type: 'textarea', required: true }, rich('body'),
   ...routeFields(), seoField(),
-  // Media governance is owned by TER-11. Only documented, site-scoped external
-  // asset references are accepted here; these do not grant access to Media.
-  list('mediaReferences', [text('assetReference', true), text('rightsEvidence', true), text('alt', true),
-    { name: 'usage', type: 'select', required: true, options: ['gallery', 'social'] }]),
+  { name: 'mediaReferences', type: 'array', maxRows: 100, custom: { illapaMediaUsageField: 'usage' }, fields: [
+    { name: 'asset', type: 'relationship', relationTo: 'media', required: true,
+      filterOptions: ({ data }) => ({ site: { equals: data?.site } }) },
+    text('assetReference'), text('rightsEvidence'), text('alt'),
+    { name: 'usage', type: 'select', required: true, options: ['gallery', 'social', 'document'] },
+  ] },
   list('contextualLinks', [text('label', true), contentReference('target')]),
 ]

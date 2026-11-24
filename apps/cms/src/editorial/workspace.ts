@@ -26,11 +26,19 @@ function clientField(field: Field): object {
   }
 }
 
+async function mediaChoices(req: PayloadRequest, site: number, query: string) {
+  const media = await req.payload.db.pool.query(`SELECT m.id,l.title FROM available_media m JOIN sites s ON s.id=m.site_id
+    JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text
+    WHERE m.site_id=$1 AND s.status<>'archived' AND m.state IN ('draft','in-review','approved','published')
+      AND l.title ILIKE $2 ORDER BY l.title,m.id LIMIT 100`, [site, '%' + query + '%'])
+  return media.rows
+}
+
 export async function workspace(req: PayloadRequest) {
   await preauthenticate(req)
   const user = requireEditorialIdentity(req)
   const params = new URL(req.url || '', 'http://localhost').searchParams
-  const grants = await req.payload.db.pool.query(`SELECT s.id, s.site_id, s.name, s.status, array_agg(m.role::text) AS roles
+  const grants = await req.payload.db.pool.query(`SELECT s.id, s.site_id, s.name, s.status, s.primary_locale, array_agg(m.role::text) AS roles
     FROM site_memberships m JOIN sites s ON s.id=m.site_id JOIN users u ON u.id=m.user_id
     WHERE m.user_id=$1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)
     GROUP BY s.id ORDER BY s.site_id`, [user])
@@ -38,10 +46,16 @@ export async function workspace(req: PayloadRequest) {
   const site = sites.find(row => row.site_id === params.get('siteId'))
   if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
   if (!site) return Response.json({ sites })
+  if (params.get('mode') === 'withdrawals') {
+    const audit = await req.payload.db.pool.query(`SELECT w.media_id,w.reason,w.actor_id,w.occurred_at
+      FROM media_withdrawals w JOIN media m ON m.id=w.media_id
+      WHERE m.site_id=$1 ORDER BY w.occurred_at DESC LIMIT 1000`, [site.id])
+    return Response.json({ withdrawals: audit.rows })
+  }
   const settings = params.get('collection') === 'site-settings'
   if (params.get('mode') === 'choices') {
     const query = (params.get('q') ?? '').slice(0, 100)
-    const choices: Record<string, unknown> = {}
+    const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, query) }
     for (const type of editorialTypes) {
       const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
         where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }, ...(settings ? [{ _status: { equals: 'published' } }] : [])] }, limit: 100, sort: 'title' })
@@ -71,7 +85,7 @@ export async function workspace(req: PayloadRequest) {
   const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname FROM editorial_resources r
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id))])
-  const choices: Record<string, unknown> = {}
+  const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, '') }
   for (const type of editorialTypes) {
     const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
       where: { site: { equals: site.id }, ...(settings ? { _status: { equals: 'published' } } : {}) }, limit: 100, sort: 'title' })

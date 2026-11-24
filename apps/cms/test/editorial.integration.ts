@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { setTimeout } from 'node:timers/promises'
+import { randomUUID } from 'node:crypto'
 import { APIError, createLocalReq, getPayload, type CollectionSlug, type TypedUser } from 'payload'
 import config from './editorial.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
@@ -314,6 +315,50 @@ try {
   const activeSite = await payload.findByID({ collection: 'sites', id: lifecycleSite.id, user: admin, overrideAccess: false })
   assert.equal(activeSite.domains?.[0].verificationStatus, 'pending', 'active never verifies domains')
   await denied(await http(`travel-resources/${lifecycleDoc.id}`, 'GET'))
+  // Disposable SQL media fixtures exercise the real PostgreSQL relationship and
+  // effective withdrawal view without writing binaries or touching production.
+  const fixtureMedia = async (siteId: number, kind: 'image' | 'document', state: 'draft' | 'published' | 'returned') => {
+    const result = await payload.db.pool.query<{ id: number }>(`INSERT INTO media
+      (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
+      VALUES ($1,'Fixture','Test only','Generated fixture',$2,$3,$4,$5::jsonb) RETURNING id`,
+      [siteId, randomUUID(), state, editor.id, JSON.stringify(kind === 'image' ? { original: 'fixture' } : { document: 'fixture' })])
+    return result.rows[0].id
+  }
+  const pendingImage = await fixtureMedia(lifecycleSite.id, 'image', 'draft')
+  const returnedImage = await fixtureMedia(lifecycleSite.id, 'image', 'returned')
+  const foreignImage = await fixtureMedia(sites[1].id, 'image', 'published')
+  const pdf = await fixtureMedia(lifecycleSite.id, 'document', 'published')
+  const imageBlock = (image: number) => ({ blockType: 'governed-image', heading: 'Fixture image', image })
+  const mediaCreate = (image: number) => ({ action: 'create', siteId: lifecycleSite.siteId,
+    content: { title: 'Governed image', sections: [imageBlock(image)] } })
+  await assert.rejects(() => local(editor, mediaCreate(foreignImage)), 'cross-site media must fail')
+  await assert.rejects(() => local(editor, mediaCreate(returnedImage)), 'returned media cannot be newly associated')
+  await denied(await http('travel-resources/editorial', 'POST', tokens[0], mediaCreate(foreignImage)))
+  await assert.rejects(() => local(editor, mediaCreate(pdf)), 'PDF cannot fill an image block')
+  let mediaDoc = await local(editor, mediaCreate(pendingImage))
+  await assert.rejects(() => local(editor, command('submit', mediaDoc)), 'pending media cannot enter review')
+  await denied(await http('travel-resources/editorial', 'POST', tokens[0], command('submit', mediaDoc)))
+  await payload.db.pool.query("UPDATE media SET state='published' WHERE id=$1", [pendingImage])
+  await remote(tokens[0], command('submit', mediaDoc))
+  await local(reviewer2, command('approve', mediaDoc))
+  await payload.db.pool.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)',
+    [pendingImage, publisher.id, 'Fixture rights withdrawn after approval'])
+  await assert.rejects(() => local(publisher, command('publish', mediaDoc)), 'withdrawn media must invalidate approval')
+  await denied(await http('travel-resources/editorial', 'POST', tokens[2], command('publish', mediaDoc)))
+  const currentImage = await fixtureMedia(lifecycleSite.id, 'image', 'published')
+  mediaDoc = await local(editor, mediaCreate(currentImage))
+  await remote(tokens[0], command('submit', mediaDoc))
+  await local(reviewer2, command('approve', mediaDoc))
+  await remote(tokens[2], command('publish', mediaDoc))
+  const publishedMediaDoc = await payload.findByID({ collection: slug, id: mediaDoc.id, user: editor, overrideAccess: false, depth: 0 })
+  assert.equal(Reflect.get(publishedMediaDoc, 'sections')?.[0]?.image, currentImage)
+  await assert.rejects(() => payload.update({ collection: slug, id: mediaDoc.id, user: editor, overrideAccess: true,
+    data: { sections: [imageBlock(foreignImage)] } as never }), 'direct Local API write remains blocked')
+  await denied(await http(`travel-resources/${mediaDoc.id}`, 'PATCH', tokens[0], { sections: [imageBlock(foreignImage)] }))
+  await assert.rejects(() => payload.db.pool.query(`INSERT INTO travel_resources_blocks_governed_image
+    (_order,_parent_id,_path,id,heading,image_id) VALUES (0,$1,'sections',$2,'Missing',2147483000)`,
+    [mediaDoc.id, randomUUID()]), 'PostgreSQL must enforce the media relationship FK')
+  console.log('Governed media: same-site image block, current state, withdrawn approval, REST/Local bypass and FK passed')
   console.log('TER-9 review lifecycle: draft reviews without publication; archived read-only; active private publication; concurrent archive blocks publication')
   await assert.rejects(() => payload.db.pool.query('UPDATE editorial_events SET actor_id=0'))
   await assert.rejects(() => payload.db.pool.query('DELETE FROM editorial_revisions'))

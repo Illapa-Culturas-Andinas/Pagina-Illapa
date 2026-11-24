@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { verifyRouteEvidence } from './route-evidence.integration'
+import { verifyMedia } from './media.integration'
 import { structuredBody } from './structured-fixture.mjs'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
@@ -51,6 +52,18 @@ try {
   assert.equal((await http('/api/editorial/workspace?siteId=missing-site', tokens[3])).status, 403)
   const originDenied = await fetch(rest + '/api/pages/editorial', { method: 'POST', headers: { authorization: 'JWT ' + tokens[0], origin: 'https://untrusted.example', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', siteId: 'ter10-en', content: fixture('pages', '/origin-denied/') }) })
   assert.equal(originDenied.status, 403)
+  const dualRole = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: editor.id, site: sites[0].id, role: 'reviewer' } })
+  const { asset, pending, withdraw } = await verifyMedia(payload, users, tokens, rest)
+  await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id: dualRole.id })
+  const mediaReferences = [{ asset, usage: 'gallery' }]
+  await assert.rejects(() => create('pages', '/wrong-media-kind/', { mediaReferences: [{ asset, usage: 'document' }] }))
+  await assert.rejects(() => call(outsider, 'pages', { action: 'create', siteId: 'ter10-other',
+    content: fixture('pages', '/foreign-media/', { mediaReferences }) }))
+  for (const type of contentTypes) {
+    const draft = await create(type, '/pending-media-' + type + '/', { mediaReferences: [{ asset: pending, usage: 'gallery' }] })
+    await assert.rejects(() => call(editor, type, action('submit', draft)), /Medio no disponible/)
+  }
   for (const type of taxonomyTypes) {
     const term = (title: string, parent?: string) => call(editor, type, { action: 'create', siteId: 'ter10-en',
       content: { title, ...(parent ? { parent: Number(parent) } : {}) } })
@@ -98,7 +111,8 @@ try {
   for (const type of contentTypes) {
     assert.equal(payload.collections[type].config.custom?.illapaEditorial?.routable, true)
     await assert.rejects(() => create(type, '/invalid-' + type, { body: { root: { type: 'root', children: [{ type: 'upload', value: 1 }] } } }))
-    docs[type] = await create(type, '/' + type + '/fixture/', { title: type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type })
+    docs[type] = await create(type, '/' + type + '/fixture/', { mediaReferences,
+      title: type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type })
     await publish(type, docs[type]!)
     for (const overrideAccess of [true, false]) await assert.rejects(() => payload.update({ collection: type, id: docs[type]!.id, user: editor, overrideAccess, data: { title: 'Native bypass' } }))
     await assert.rejects(() => payload.restoreVersion({ collection: type, id: docs[type]!.version, user: editor, overrideAccess: true }))
@@ -335,6 +349,13 @@ try {
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: reviewer.id, site: sites[0].id, role: 'reviewer' } })
   await call(publisher, 'articles', action('publish', linkTamper))
   console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
+  await withdraw()
+  for (const type of contentTypes) {
+    await assert.rejects(() => create(type, '/withdrawn-' + type + '/', { mediaReferences }), /Medio no disponible/)
+    const historical = await payload.findByID({ collection: type, id: docs[type]!.id, user: editor,
+      overrideAccess: false, draft: false, depth: 0 })
+    assert.equal(historical.mediaReferences?.[0]?.asset, asset)
+  }
   for (const token of tokens.slice(0, 3)) {
     const workspace = await http('/api/editorial/workspace?siteId=ter10-en&collection=tours&id=' + related.id, token)
     assert.equal(workspace.status, 200)
