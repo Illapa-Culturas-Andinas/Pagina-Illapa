@@ -23,7 +23,7 @@ export const fixture = (type: ContentType, pathname: string, extra = {}) => ({ t
   ...(type === 'pages' ? { pageKind: pathname === '/' ? 'home' : 'commercial-hub', sections: [{ blockType: 'prose', heading: 'Original hub', body: rich('Original introduction') }] } : {}), ...extra })
 type Doc = { id: string; version: string; state: string }
 const action = (action: string, doc: Doc, content?: object) => ({ action, id: doc.id, expectedVersion: doc.version, ...(content ? { content } : {}) })
-const call = async (user: TypedUser | undefined, type: ContentType, input: unknown) => editorialCommand(await createLocalReq({ user }, payload), type, contentFields(type).map(field => 'name' in field ? field.name : ''), input, { routable: true })
+const call = async (user: TypedUser | undefined, type: ContentType, input: unknown) => editorialCommand(await createLocalReq({ user }, payload), type, contentFields(type).map(field => 'name' in field ? field.name : ''), input)
 const http = (path: string, token?: string, body?: object) => fetch(rest + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'JWT ' + token } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
 
 try {
@@ -53,6 +53,7 @@ try {
   assert.equal(originDenied.status, 403)
   const docs: Partial<Record<ContentType, Doc>> = {}
   for (const type of contentTypes) {
+    assert.equal(payload.collections[type].config.custom?.illapaEditorial?.routable, true)
     await assert.rejects(() => create(type, '/invalid-' + type, { body: { root: { type: 'root', children: [{ type: 'upload', value: 1 }] } } }))
     docs[type] = await create(type, '/' + type + '/fixture/', { title: type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type })
     await publish(type, docs[type]!)

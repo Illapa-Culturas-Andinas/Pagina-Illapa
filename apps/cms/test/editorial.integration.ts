@@ -9,6 +9,7 @@ import type { Site } from '../src/payload-types'
 
 const payload = await getPayload({ config })
 const slug = 'editorial-fixture' as CollectionSlug
+assert.equal(payload.collections[slug].config.custom?.illapaEditorial?.routable, false)
 const password = 'ter9-disposable-integration-password'
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'Real REST server required')

@@ -30,8 +30,7 @@ function fingerprint(version: object, fields: readonly string[], site: number) {
  * Owns a fresh transaction. The caller must not compose it into another transaction.
  * The collection/field registry is resolved from server configuration, never HTTP input.
  */
-export async function editorialCommand(incoming: PayloadRequest, slug: string, fields: readonly string[], input: unknown,
-  policy: Readonly<{ routable: boolean }> = { routable: false }) {
+export async function editorialCommand(incoming: PayloadRequest, slug: string, fields: readonly string[], input: unknown) {
   await preauthenticate(incoming)
   if (incoming.transactionID) throw new APIError('Editorial command owns its transaction', 400)
   const command = object(input)
@@ -49,7 +48,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   const configured = config.fields.filter(field => 'name' in field && !['site', '_status', 'id', 'createdAt', 'updatedAt'].includes(field.name)).map(field => 'name' in field ? field.name : '')
   if (JSON.stringify(fields) !== JSON.stringify(configured)) throw new APIError('Editorial field contract mismatch', 400)
   const payload = incoming.payload
-  const routable = policy.routable
+  // Collection custom metadata is server-owned; callers cannot alter route policy.
+  const routable = config.custom?.illapaEditorial?.routable === true
   const schema = config.fields.filter(field => 'name' in field && fields.includes(field.name))
   const req = await createLocalReq({ user: incoming.user ?? undefined }, payload)
   const transactionID = await payload.db.beginTransaction({ isolationLevel: 'read committed' })

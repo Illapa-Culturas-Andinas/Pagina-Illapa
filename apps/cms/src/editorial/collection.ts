@@ -36,6 +36,7 @@ export function editorialCollection({ slug, fields, routable = false }: Editoria
   })
   return {
     slug,
+    custom: { illapaEditorial: { routable } },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
@@ -54,7 +55,7 @@ export function editorialCollection({ slug, fields, routable = false }: Editoria
       requireEditorialIdentity(req)
       assertSameOrigin(req)
       const input: unknown = await req.json?.()
-      return Response.json(await editorialCommand(req, slug, contentFields, input, { routable }))
+      return Response.json(await editorialCommand(req, slug, contentFields, input))
     } }],
     fields: [
       { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true },
