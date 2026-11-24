@@ -106,15 +106,17 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
     const result = await db.execute(sql`SELECT document_id FROM editorial_resources WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site}`)
     if (!result.rows.length) throw new APIError('Referencia no disponible en este sitio', 400)
     if (ref.path === 'parent' && ref.collection === collection) {
-      if (ref.id === id) throw new APIError('Un destino no puede ser su propio padre', 400)
+      if (ref.id === id) throw new APIError('Un término no puede ser su propio padre', 400)
       const cycle = await db.execute(sql`WITH RECURSIVE ancestors(id) AS (
         SELECT ${ref.id}::text UNION SELECT l.target_id FROM content_links l JOIN ancestors a ON l.document_id = a.id
-        WHERE l.collection = 'destinations' AND l.target_collection = 'destinations' AND l.field_path = 'parent'
+        WHERE l.collection = ${collection} AND l.target_collection = ${collection} AND l.field_path = 'parent'
       ) SELECT id FROM ancestors WHERE id = ${id}`)
-      if (cycle.rows.length) throw new APIError('La jerarquía de destinos contiene un ciclo', 400)
+      if (cycle.rows.length) throw new APIError('La jerarquía contiene un ciclo', 400)
     }
     if (published) {
-      const target = await db.execute(sql`SELECT document_id FROM route_claims WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site} AND state = 'published'`)
+      const target = ref.collection === 'categories' || ref.collection === 'tags'
+        ? await db.execute(sql`SELECT 1 FROM editorial_events WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND action = 'publish' LIMIT 1`)
+        : await db.execute(sql`SELECT 1 FROM route_claims WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site} AND state = 'published'`)
       if (!target.rows.length) throw new APIError(`Publique primero el contenido relacionado: ${ref.collection} #${ref.id}`, 409)
     }
   }

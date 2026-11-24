@@ -2,10 +2,13 @@ import type { Field } from 'payload'
 
 export const contentTypes = ['tours', 'destinations', 'experiences', 'articles', 'pages'] as const
 export type ContentType = typeof contentTypes[number]
+export const taxonomyTypes = ['categories', 'tags'] as const
+export const editorialTypes = [...contentTypes, ...taxonomyTypes] as const
+export type EditorialType = typeof editorialTypes[number]
 const text = (name: string, required = false): Field => ({ name, type: 'text', required })
 const rich = (name: string): Field => ({ name, type: 'richText', required: true })
 const list = (name: string, fields: Field[]): Field => ({ name, type: 'array', fields, maxRows: 100 })
-const relation = (name: string, relationTo: ContentType, hasMany = true): Field => ({ name, type: 'relationship', relationTo, hasMany,
+const relation = (name: string, relationTo: EditorialType, hasMany = true): Field => ({ name, type: 'relationship', relationTo, hasMany,
   filterOptions: ({ data }) => ({ site: { equals: data?.site } }) })
 
 const common = (): Field[] => [
@@ -48,8 +51,13 @@ const typeFields: Record<ContentType, () => Field[]> = {
 }
 
 export function contentFields(type: ContentType): Field[] {
-  const fields = [...common(), ...typeFields[type]()]
+  const fields = [...common(), ...typeFields[type](), ...taxonomyTypes.map(target => relation(target, target))]
   for (const target of contentTypes.filter(target => target !== type)) fields.push(relation(target, target))
   fields.push(list('highlights', [{ name: 'target', type: 'relationship', relationTo: [...contentTypes], required: true }, text('caption')]))
   return fields
+}
+
+export function editorialFields(type: EditorialType): Field[] {
+  if (type === 'categories' || type === 'tags') return [text('title', true), { name: 'description', type: 'textarea' }, relation('parent', type, false)]
+  return contentFields(type)
 }
