@@ -71,6 +71,7 @@ export interface Config {
     media: Media;
     sites: Site;
     'site-memberships': SiteMembership;
+    'site-settings': SiteSetting;
     tours: Tour;
     destinations: Destination;
     experiences: Experience;
@@ -87,6 +88,7 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     'site-memberships': SiteMembershipsSelect<false> | SiteMembershipsSelect<true>;
+    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     tours: ToursSelect<false> | ToursSelect<true>;
     destinations: DestinationsSelect<false> | DestinationsSelect<true>;
     experiences: ExperiencesSelect<false> | ExperiencesSelect<true>;
@@ -230,6 +232,81 @@ export interface SiteMembership {
   role: 'editor' | 'reviewer' | 'publisher';
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * Cree, edite y revise desde el Espacio editorial del menú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings".
+ */
+export interface SiteSetting {
+  id: number;
+  site: number | Site;
+  title: string;
+  tagline?: string | null;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  mainNavigation?:
+    | {
+        label: string;
+        target:
+          | {
+              relationTo: 'tours';
+              value: number | Tour;
+            }
+          | {
+              relationTo: 'destinations';
+              value: number | Destination;
+            }
+          | {
+              relationTo: 'experiences';
+              value: number | Experience;
+            }
+          | {
+              relationTo: 'articles';
+              value: number | Article;
+            }
+          | {
+              relationTo: 'pages';
+              value: number | Page;
+            };
+        id?: string | null;
+      }[]
+    | null;
+  footerNavigation?:
+    | {
+        label: string;
+        target:
+          | {
+              relationTo: 'tours';
+              value: number | Tour;
+            }
+          | {
+              relationTo: 'destinations';
+              value: number | Destination;
+            }
+          | {
+              relationTo: 'experiences';
+              value: number | Experience;
+            }
+          | {
+              relationTo: 'articles';
+              value: number | Article;
+            }
+          | {
+              relationTo: 'pages';
+              value: number | Page;
+            };
+        id?: string | null;
+      }[]
+    | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  indexIntent?: ('unspecified' | 'noindex') | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * Cree, edite y revise desde el Espacio editorial del menú.
@@ -962,6 +1039,10 @@ export interface PayloadLockedDocument {
         value: number | SiteMembership;
       } | null)
     | ({
+        relationTo: 'site-settings';
+        value: number | SiteSetting;
+      } | null)
+    | ({
         relationTo: 'tours';
         value: number | Tour;
       } | null)
@@ -1122,6 +1203,38 @@ export interface SiteMembershipsSelect<T extends boolean = true> {
   role?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings_select".
+ */
+export interface SiteSettingsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  tagline?: T;
+  contactName?: T;
+  contactEmail?: T;
+  contactPhone?: T;
+  mainNavigation?:
+    | T
+    | {
+        label?: T;
+        target?: T;
+        id?: T;
+      };
+  footerNavigation?:
+    | T
+    | {
+        label?: T;
+        target?: T;
+        id?: T;
+      };
+  seoTitle?: T;
+  seoDescription?: T;
+  indexIntent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

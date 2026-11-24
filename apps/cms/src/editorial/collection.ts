@@ -14,13 +14,15 @@ export const readSite: Access = async ({ req }) => {
  * version contract. Compound values are included in the native version digest.
  */
 export type EditorialExtension = {
+  publishedReferencesOnly?: boolean
+  uniqueSite?: boolean
   slug: string
   fields: Field[]
   /** Route ownership is opt-in and requires an approved route migration. */
   routable?: boolean
 }
 
-export function editorialCollection({ slug, fields, routable = false }: EditorialExtension): CollectionConfig {
+export function editorialCollection({ slug, fields, publishedReferencesOnly = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
     if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
@@ -36,7 +38,7 @@ export function editorialCollection({ slug, fields, routable = false }: Editoria
   })
   return {
     slug,
-    custom: { illapaEditorial: { routable } },
+    custom: { illapaEditorial: { routable, publishedReferencesOnly } },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
@@ -58,7 +60,7 @@ export function editorialCollection({ slug, fields, routable = false }: Editoria
       return Response.json(await editorialCommand(req, slug, contentFields, input))
     } }],
     fields: [
-      { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true },
+      { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true, unique: uniqueSite },
       ...fields,
     ],
   }
