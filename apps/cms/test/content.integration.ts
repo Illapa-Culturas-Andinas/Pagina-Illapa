@@ -8,6 +8,8 @@ import { provisionAdministrator } from '../src/operations/provisionAdministrator
 import { editorialCommand } from '../src/editorial/workflow'
 import { editorialFields, contentTypes, taxonomyTypes, type ContentType, type EditorialType } from '../src/collections/content/fields'
 import { resolvePublishedRoute } from '../src/routing/resolve'
+import { readPublicContent } from '../src/public/v1'
+import { isPublicContentV1 } from '../src/public/contract'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') throw new Error('Dedicated disposable TER-10 database required')
 const rest = process.env.CMS_TEST_REST_URL
@@ -119,6 +121,105 @@ try {
     await assert.rejects(() => payload.delete({ collection: type, id: docs[type]!.id, user: editor, overrideAccess: true }))
     assert.equal((await http(`/api/${type}/${docs[type]!.id}`)).status, 403)
   }
+  for (const type of contentTypes) {
+    const url = `/public/v1/content?siteId=ter10-en&pathname=%2F${type}%2Ffixture%2F`
+    const response = await http(url)
+    assert.equal(response.status, 200, type)
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow')
+    const dto = await response.json()
+    assert.equal(isPublicContentV1(dto), true, `wire contract: ${type}`)
+    assert.equal(dto.schemaVersion, 1); assert.equal(dto.collection, type)
+    assert.equal(dto.siteId, 'ter10-en'); assert.equal(dto.pathname, `/${type}/fixture/`)
+    assert.equal(dto.title, type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type)
+    assert.ok(!JSON.stringify(dto).includes('mediaReferences'))
+    assert.ok(!JSON.stringify(dto).includes('approvedVersion'))
+    assert.ok(!JSON.stringify(dto).includes('/assets'))
+  }
+  // Two active sites share locale and path. The allowlist authorizes both, but
+  // route ownership and every projected relation remain bound to siteId.
+  const otherReviewer = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: reviewer.id, site: sites[1].id, role: 'reviewer' } })
+  const otherPublisher = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: publisher.id, site: sites[1].id, role: 'publisher' } })
+  const createOther = (type: ContentType, path: string, extra = {}) => call(outsider, type,
+    { action: 'create', siteId: 'ter10-other', content: fixture(type, path, extra) })
+  const publishOther = async (type: ContentType, doc: Doc) => {
+    await call(outsider, type, action('submit', doc))
+    await call(reviewer, type, action('approve', doc))
+    await call(publisher, type, action('publish', doc))
+  }
+  const otherDestination = await createOther('destinations', '/destinations/fixture/', { title: 'Other site destination' })
+  await publishOther('destinations', otherDestination)
+  const otherPage = await createOther('pages', '/pages/fixture/',
+    { title: 'Other site page', destinations: [Number(otherDestination.id)] })
+  await publishOther('pages', otherPage)
+  const sameRoute = '/public/v1/content?pathname=%2Fpages%2Ffixture%2F&siteId='
+  const firstSiteResponse = await http(sameRoute + 'ter10-en')
+  const secondSiteResponse = await http(sameRoute + 'ter10-other')
+  assert.equal(firstSiteResponse.status, 200); assert.equal(secondSiteResponse.status, 200)
+  const firstSite = await firstSiteResponse.json(), secondSite = await secondSiteResponse.json()
+  assert.equal(isPublicContentV1(firstSite), true); assert.equal(isPublicContentV1(secondSite), true)
+  assert.equal(firstSite.title, 'Development fixture pages')
+  assert.equal(secondSite.title, 'Other site page')
+  assert.deepEqual(secondSite.related.destinations, [{ collection: 'destinations', pathname: '/destinations/fixture/', title: 'Other site destination' }])
+  assert.ok(!JSON.stringify(secondSite).includes('Cusco development fixture'))
+  assert.equal((await http(sameRoute + 'ter10-unlisted')).status, 404)
+  const manyDestinations = [Number(otherDestination.id)]
+  for (let at = 0; at < 6; at++) {
+    const destination = await createOther('destinations', `/destinations/extra-${at}/`, { title: `Other destination ${at}` })
+    await publishOther('destinations', destination)
+    manyDestinations.push(Number(destination.id))
+  }
+  const expandedPage = await call(outsider, 'pages', action('edit', otherPage, { destinations: manyDestinations }))
+  await publishOther('pages', expandedPage)
+  const originalFindVersions = payload.findVersions
+  let versionReads = 0
+  payload.findVersions = new Proxy(originalFindVersions, { apply(target, thisArg, args) {
+    versionReads++
+    return Reflect.apply(target, thisArg, args)
+  } })
+  try {
+    const expanded = await readPublicContent(payload, 'ter10-other', '/pages/fixture/')
+    assert.equal(expanded.related.destinations?.length, 7)
+    assert.ok(versionReads <= 3, `Expected grouped Payload version reads; got ${versionReads}`)
+  } finally { payload.findVersions = originalFindVersions }
+  await payload.delete({ collection: 'site-memberships', id: otherReviewer.id, user: admin, overrideAccess: false })
+  await payload.delete({ collection: 'site-memberships', id: otherPublisher.id, user: admin, overrideAccess: false })
+  for (const url of [
+    '/public/v1/content?siteId=ter10-en&pathname=%2Fmissing%2F',
+    '/public/v1/content?siteId=ter10-other&pathname=%2Ftours%2Ffixture%2F',
+  ]) assert.equal((await http(url)).status, 404)
+  for (const url of [
+    '/public/v1/content?siteId=ter10-en&pathname=https%3A%2F%2Fevil.test',
+    '/public/v1/content?siteId=ter10-en&siteId=ter10-other&pathname=%2F',
+    '/public/v1/content?siteId=ter10-en&pathname=%2F%2561dmin%2F',
+  ]) assert.equal((await http(url)).status, 400)
+  const forgedHost = await fetch(rest + '/public/v1/content?siteId=ter10-other&pathname=%2F', { headers: { host: 'trusted.example', 'x-forwarded-host': 'trusted.example' } })
+  assert.equal(forgedHost.status, 404)
+  await create('pages', '/draft-public-fixture/', { title: 'Public draft isolation fixture' })
+  assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fdraft-public-fixture%2F')).status, 404)
+  await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'archived' } })
+  const archived = await http('/public/v1/content?siteId=ter10-en&pathname=%2Ftours%2Ffixture%2F')
+  assert.equal(archived.status, 404)
+  assert.deepEqual(await archived.json(), { error: { code: 'NOT_FOUND', message: 'Content unavailable' } })
+  await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'active' } })
+  const publicTour = await create('tours', '/public-version-fixture/', { title: 'Public version isolation fixture', destinations: [Number(docs.destinations!.id)] })
+  await publish('tours', publicTour)
+  const exactBefore = await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')
+  assert.deepEqual(exactBefore.related.destinations, [{ collection: 'destinations', pathname: '/destinations/fixture/', title: 'Cusco development fixture' }])
+  const draftEdit = await call(editor, 'tours', action('edit', publicTour, { title: 'Unpublished title fixture' }))
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')).title, exactBefore.title)
+  await publish('tours', draftEdit)
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')).title, 'Unpublished title fixture')
+  const concurrentEdit = await call(editor, 'tours', action('edit', draftEdit, { title: 'Concurrent public fixture' }))
+  const [generations] = await Promise.all([
+    Promise.all(Array.from({ length: 4 }, () => readPublicContent(payload, 'ter10-en', '/public-version-fixture/'))),
+    publish('tours', concurrentEdit),
+  ])
+  for (const dto of generations) assert.ok(['Unpublished title fixture', 'Concurrent public fixture'].includes(dto.title))
+  assert.equal((await readPublicContent(payload, 'ter10-en', '/public-version-fixture/')).title, 'Concurrent public fixture')
+  console.log('TER-13 public v1: five anonymous DTOs, private API denial, site/path/Host negatives, draft and exact-version reads passed')
   for (const type of contentTypes) {
     const doc = docs[type]!
     const before = await payload.findByID({ collection: type, id: doc.id, user: editor, overrideAccess: false, draft: false, depth: 0 })
@@ -276,6 +377,12 @@ try {
   await assert.rejects(() => call(editor, 'destinations', action('edit', parent, { parent: Number(parent.id) })))
   await assert.rejects(() => call(editor, 'destinations', action('edit', parent, { parent: Number(child.id) })))
   await publish('destinations', child)
+  const nonPrefixed = await create('destinations', '/cusco-independent/', { title: 'Independent path fixture', parent: Number(parent.id) })
+  await publish('destinations', nonPrefixed)
+  const publicChild = await readPublicContent(payload, 'ter10-en', '/cusco-independent/')
+  assert.equal(publicChild.collection, 'destinations')
+  assert.deepEqual(publicChild.breadcrumbs.map(crumb => crumb.pathname), ['/', '/destinations/fixture/', '/cusco-independent/'])
+  assert.deepEqual(publicChild.details.parent, { collection: 'destinations', pathname: '/destinations/fixture/', title: 'Cusco development fixture' })
   const childRoute = await resolvePublishedRoute(await createLocalReq({ user: editor }, payload), 'ter10-en', '/destinations/child/')
   assert.deepEqual(childRoute?.breadcrumbs.map(crumb => crumb.pathname), ['/', '/destinations/fixture/', '/destinations/child/'])
   const related = await create('tours', '/peru-tours/salkantay-fixture/', { title: 'Salkantay development fixture', destinations: [Number(parent.id)], experiences: [Number(docs.experiences!.id)] })

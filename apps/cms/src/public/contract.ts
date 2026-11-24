@@ -1,0 +1,79 @@
+/** Public wire contract. This module has no Payload or server imports. */
+export const publicCollections = ['tours', 'destinations', 'experiences', 'articles', 'pages'] as const
+export type PublicCollection = typeof publicCollections[number]
+export type PublicLink = { collection: PublicCollection; pathname: string; title: string }
+export type RichNode = { type: string; children?: RichNode[]; text?: string; format?: number; tag?: string; pathname?: string; listType?: string; start?: number; value?: number; checked?: boolean }
+export type PublicDetails = {
+  tours: { durationDays: number; difficulty?: 'easy' | 'moderate' | 'challenging' | 'expert'; itinerary: { stage: number; title: string; description: RichNode }[]; inclusions: string[]; exclusions: string[]; faq: { question: string; answer: string }[] }
+  destinations: { geographicDescription: string; parent: PublicLink | null }
+  experiences: { activityIdentity: string }
+  articles: { primaryTopic: string; searchIntent: string; authorName: string; editorialKind: 'guide' | 'pillar' | 'cluster' | 'comparison'; sources: { label: string; url: string; consultedAt: string }[]; reviewedAt?: string; contentUpdatedAt?: string }
+  pages: { pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library'; sections: ({ type: 'prose'; heading: string; body: RichNode } | { type: 'selection'; heading: string; items: PublicLink[] })[] }
+}
+type Common = {
+  schemaVersion: 1; siteId: string; pathname: string; title: string; summary: string; body: RichNode
+  seo: { title: string; description: string; indexIntent: 'noindex' | 'index'; openGraphTitle?: string; openGraphDescription?: string }
+  breadcrumbs: { pathname: string; title: string }[]
+  contextualLinks: { label: string; target: PublicLink }[]
+  related: Partial<Record<PublicCollection, PublicLink[]>>
+  highlights: { caption?: string; target: PublicLink }[]
+}
+export type PublicContentV1 = { [K in PublicCollection]: Common & { collection: K; details: PublicDetails[K] } }[PublicCollection]
+
+type Shape = Record<string, unknown>
+const object = (value: unknown): value is Shape => value !== null && typeof value === 'object' && !Array.isArray(value)
+const exact = (value: unknown, required: readonly string[], optional: readonly string[] = []): value is Shape =>
+  object(value) && required.every(key => key in value) && Object.keys(value).every(key => required.includes(key) || optional.includes(key))
+const string = (value: unknown): value is string => typeof value === 'string'
+const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(string)
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const oneOf = (value: unknown, options: readonly string[]): boolean => string(value) && options.includes(value)
+const arrayOf = (value: unknown, check: (item: unknown) => boolean): boolean => Array.isArray(value) && value.every(check)
+const link = (value: unknown): boolean => exact(value, ['collection', 'pathname', 'title']) &&
+  oneOf(value.collection, publicCollections) && string(value.pathname) && string(value.title)
+const crumb = (value: unknown): boolean => exact(value, ['pathname', 'title']) && string(value.pathname) && string(value.title)
+
+function rich(value: unknown, depth = 0, budget = { nodes: 0 }): boolean {
+  if (depth > 30 || ++budget.nodes > 5000 || !exact(value, ['type'], ['children', 'text', 'format', 'tag', 'pathname', 'listType', 'start', 'value', 'checked']) || !string(value.type)) return false
+  if (value.children !== undefined && !arrayOf(value.children, child => rich(child, depth + 1, budget)) ||
+    value.text !== undefined && !string(value.text) || value.format !== undefined && !finite(value.format) ||
+    value.tag !== undefined && !string(value.tag) || value.pathname !== undefined && !string(value.pathname) ||
+    value.listType !== undefined && !string(value.listType) || value.start !== undefined && !finite(value.start) ||
+    value.value !== undefined && !finite(value.value) || value.checked !== undefined && typeof value.checked !== 'boolean') return false
+  if (value.type === 'text') return string(value.text) && value.children === undefined
+  if (value.type === 'link') return string(value.pathname) && Array.isArray(value.children)
+  return ['root', 'paragraph', 'heading', 'quote', 'list', 'listitem', 'linebreak', 'span'].includes(value.type)
+}
+
+function details(collection: PublicCollection, value: unknown): boolean {
+  if (collection === 'tours') return exact(value, ['durationDays', 'itinerary', 'inclusions', 'exclusions', 'faq'], ['difficulty']) &&
+    finite(value.durationDays) && (value.difficulty === undefined || oneOf(value.difficulty, ['easy', 'moderate', 'challenging', 'expert'])) &&
+    arrayOf(value.itinerary, row => exact(row, ['stage', 'title', 'description']) && finite(row.stage) && string(row.title) && rich(row.description)) &&
+    strings(value.inclusions) && strings(value.exclusions) && arrayOf(value.faq, row => exact(row, ['question', 'answer']) && string(row.question) && string(row.answer))
+  if (collection === 'destinations') return exact(value, ['geographicDescription', 'parent']) && string(value.geographicDescription) && (value.parent === null || link(value.parent))
+  if (collection === 'experiences') return exact(value, ['activityIdentity']) && string(value.activityIdentity)
+  if (collection === 'articles') return exact(value, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources'], ['reviewedAt', 'contentUpdatedAt']) &&
+    string(value.primaryTopic) && string(value.searchIntent) && string(value.authorName) && oneOf(value.editorialKind, ['guide', 'pillar', 'cluster', 'comparison']) &&
+    arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && string(row.url) && string(row.consultedAt)) &&
+    (value.reviewedAt === undefined || string(value.reviewedAt)) && (value.contentUpdatedAt === undefined || string(value.contentUpdatedAt))
+  return exact(value, ['pageKind', 'sections']) && oneOf(value.pageKind, ['home', 'institutional', 'commercial-hub', 'library']) &&
+    arrayOf(value.sections, row => object(row) && oneOf(row.type, ['prose', 'selection']) &&
+      exact(row, ['type', 'heading', row.type === 'prose' ? 'body' : 'items']) && string(row.heading) &&
+      (row.type === 'prose' ? rich(row.body) : arrayOf(row.items, link)))
+}
+
+/** Closed runtime check for the actual JSON returned to anonymous clients. */
+export function isPublicContentV1(value: unknown): value is PublicContentV1 {
+  if (!exact(value, ['schemaVersion', 'siteId', 'pathname', 'collection', 'title', 'summary', 'body', 'seo', 'breadcrumbs', 'contextualLinks', 'related', 'highlights', 'details']) ||
+    value.schemaVersion !== 1 || !string(value.siteId) || !string(value.pathname) || !string(value.title) || !string(value.summary) ||
+    !oneOf(value.collection, publicCollections) || !rich(value.body) ||
+    !exact(value.seo, ['title', 'description', 'indexIntent'], ['openGraphTitle', 'openGraphDescription']) ||
+    !string(value.seo.title) || !string(value.seo.description) || !oneOf(value.seo.indexIntent, ['noindex', 'index']) ||
+    value.seo.openGraphTitle !== undefined && !string(value.seo.openGraphTitle) ||
+    value.seo.openGraphDescription !== undefined && !string(value.seo.openGraphDescription) ||
+    !arrayOf(value.breadcrumbs, crumb) ||
+    !arrayOf(value.contextualLinks, row => exact(row, ['label', 'target']) && string(row.label) && link(row.target)) ||
+    !object(value.related) || Object.entries(value.related).some(([key, links]) => !publicCollections.includes(key as PublicCollection) || !arrayOf(links, link)) ||
+    !arrayOf(value.highlights, row => exact(row, ['target'], ['caption']) && link(row.target) && (row.caption === undefined || string(row.caption)))) return false
+  return details(value.collection as PublicCollection, value.details)
+}
