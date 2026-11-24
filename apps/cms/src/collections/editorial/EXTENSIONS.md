@@ -15,6 +15,23 @@ La definición en `apps/cms/test/editorial.config.ts` registra título, categor�
 
 No existe proyección pública para `travel-resources`. Habilitarla requiere derivar el opt-in de configuración confiable del servidor y revisar el resolver, la restricción SQL, la política de publicación y SEO y las pruebas de denegación con políticas fabricadas.
 
+El lector v1 verifica el hash con los mismos nombres de campos registrados
+por la colección editorial. La proyección v1 y `routable: true` siguen
+siendo requisitos independientes para leer una versión nativa. La prueba
+`test/combined.integration.ts` comprueba una página publicada y el 404
+para un recurso privado publicado.
+
+Para una prueba pública desechable de `travel-resources` quedan pendientes
+dos cambios de contrato. PostgreSQL debe admitir el slug mediante una
+migración incremental de `route_claims_collection_check`, con reversión
+verificada sobre la base de pruebas. Un punto de composición independiente
+debe asociar ese slug a un DTO versionado y validado en ejecución. Agregarlo
+a la unión existente cambiaría el contrato de cinco modelos que consumen
+los clientes v1. La aceptación del DTO por Royer queda pendiente, incluida
+la representación pública de categorías y etiquetas privadas. La prueba
+positiva REST y Local API, el rechazo de bloques desconocidos y el 404
+tras retirar una imagen deben cubrir el nuevo DTO cuando se habilite.
+
 La prueba privada incluye `governedImageBlock()` de `src/collections/content/blocks.ts`. El bloque usa una relación Payload real a `media`, con FK en `test/fixture-schema.ts`; no acepta PDF como imagen. `test/editorial.integration.ts` comprueba borrador con medio pendiente, rechazo de otro sitio y de medio retirado tras aprobar, publicación con imagen vigente y denegación de escrituras nativas REST/Local. No hay bloque público ni renderer web para esta prueba.
 
 Las cinco colecciones de contenido usan `mediaReferences.asset`, una relación gobernada en `src/collections/content/fieldGroups.ts` y la migración incremental de #10. `src/editorial/content.ts` valida las relaciones contra `available_media`, que excluye retiradas; el workflow vuelve a exigir publicación vigente en submit, approve y publish. El panel solo ofrece medios del sitio que siguen disponibles. `content_links` conserva referencias entre recursos editoriales; las relaciones Media viven en las tablas nativas de Payload y sus versiones, porque su FK apunta exclusivamente a `editorial_resources`.
