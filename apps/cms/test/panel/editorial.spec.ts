@@ -243,6 +243,8 @@ test('structured article authored with Lexical controls survives reopen, edit, i
     await body.press('Home'); await body.press('Shift+End')
     await editor.locator('[id="body-link"]').selectOption({ label: 'pages: Salkantay commercial hub fixture' })
     await tools.getByRole('button', { name: 'Aplicar enlace', exact: true }).click()
+    // Wait for Lexical's asynchronous editor update before moving the cursor.
+    await expect(body.locator('a')).toHaveText('Internal link')
     await newParagraph(); await editor.keyboard.type('Editable paragraph')
     await expect(body.locator('h2')).toHaveText('Heading two'); await expect(body.locator('h3')).toHaveText('Heading three')
     await expect(body.locator('ol li')).toContainText('Ordered item'); await expect(body.locator('ul li')).toContainText('Bullet item')

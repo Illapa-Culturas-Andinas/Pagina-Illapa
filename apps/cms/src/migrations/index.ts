@@ -5,6 +5,7 @@ import * as migration_20261120_020446_ter10_content from './20261120_020446_ter1
 import * as migration_20261120_021000_ter10_routes from './20261120_021000_ter10_routes';
 import * as migration_20261120_200000_ter10_integrity from './20261120_200000_ter10_integrity';
 import * as migration_20261124_024719_private_taxonomies from './20261124_024719_private_taxonomies';
+import * as migration_20261124_042958_site_settings from './20261124_042958_site_settings';
 
 export const migrations = [
   {
@@ -41,5 +42,10 @@ export const migrations = [
     up: migration_20261124_024719_private_taxonomies.up,
     down: migration_20261124_024719_private_taxonomies.down,
     name: '20261124_024719_private_taxonomies'
+  },
+  {
+    up: migration_20261124_042958_site_settings.up,
+    down: migration_20261124_042958_site_settings.down,
+    name: '20261124_042958_site_settings'
   },
 ];

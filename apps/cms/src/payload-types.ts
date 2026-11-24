@@ -78,6 +78,7 @@ export interface Config {
     pages: Page;
     categories: Category;
     tags: Tag;
+    'site-settings': SiteSetting;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -96,6 +97,7 @@ export interface Config {
     pages: PagesSelect<false> | PagesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
+    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -968,6 +970,81 @@ export interface Tag {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Cree, edite y revise desde el Espacio editorial del menú.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings".
+ */
+export interface SiteSetting {
+  id: number;
+  site: number | Site;
+  title: string;
+  tagline?: string | null;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  mainNavigation?:
+    | {
+        label: string;
+        target:
+          | {
+              relationTo: 'tours';
+              value: number | Tour;
+            }
+          | {
+              relationTo: 'destinations';
+              value: number | Destination;
+            }
+          | {
+              relationTo: 'experiences';
+              value: number | Experience;
+            }
+          | {
+              relationTo: 'articles';
+              value: number | Article;
+            }
+          | {
+              relationTo: 'pages';
+              value: number | Page;
+            };
+        id?: string | null;
+      }[]
+    | null;
+  footerNavigation?:
+    | {
+        label: string;
+        target:
+          | {
+              relationTo: 'tours';
+              value: number | Tour;
+            }
+          | {
+              relationTo: 'destinations';
+              value: number | Destination;
+            }
+          | {
+              relationTo: 'experiences';
+              value: number | Experience;
+            }
+          | {
+              relationTo: 'articles';
+              value: number | Article;
+            }
+          | {
+              relationTo: 'pages';
+              value: number | Page;
+            };
+        id?: string | null;
+      }[]
+    | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  indexIntent?: ('unspecified' | 'noindex') | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -1034,6 +1111,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'tags';
         value: number | Tag;
+      } | null)
+    | ({
+        relationTo: 'site-settings';
+        value: number | SiteSetting;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1589,6 +1670,38 @@ export interface TagsSelect<T extends boolean = true> {
   title?: T;
   description?: T;
   parent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings_select".
+ */
+export interface SiteSettingsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  tagline?: T;
+  contactName?: T;
+  contactEmail?: T;
+  contactPhone?: T;
+  mainNavigation?:
+    | T
+    | {
+        label?: T;
+        target?: T;
+        id?: T;
+      };
+  footerNavigation?:
+    | T
+    | {
+        label?: T;
+        target?: T;
+        id?: T;
+      };
+  seoTitle?: T;
+  seoDescription?: T;
+  indexIntent?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
