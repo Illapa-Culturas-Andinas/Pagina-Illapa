@@ -35,6 +35,13 @@ try {
   await publish('travel-resources', resource) // Private references need site membership, not a route claim.
   assert.equal(Reflect.get(await payload.findByID({ collection: 'travel-resources' as CollectionSlug, id: resource.id, draft: false, overrideAccess: true }), '_status'), 'published')
 
+  const child = await call(editor, 'categories', { action: 'create', siteId: first.siteId, content: { title: 'Child category', parent: Number(category.id) } })
+  await call(editor, 'categories', action('submit', child))
+  await call(reviewer, 'categories', action('approve', child))
+  await assert.rejects(() => call(publisher, 'categories', action('publish', child)), /Publique primero/)
+  await publish('categories', category)
+  await call(publisher, 'categories', action('publish', child))
+
   const page = await call(editor, 'pages', { action: 'create', siteId: first.siteId, content: { title: 'Published page', summary: 'Development fixture', body: rich, pathname: '/combined-page/', pageKind: 'commercial-hub', seo: { title: 'Development fixture', description: 'Development fixture', indexIntent: 'noindex' }, sections: [{ blockType: 'prose', heading: 'Notes', body: rich }] } })
   const settings = await call(editor, 'site-settings', { action: 'create', siteId: first.siteId, content: { title: 'Private site settings' } })
   const navigation = { mainNavigation: [{ label: 'Page', target: { relationTo: 'pages', value: Number(page.id) } }] }
