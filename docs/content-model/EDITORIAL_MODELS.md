@@ -22,6 +22,8 @@ Se comparten título, resumen, contenido Lexical, ruta propuesta, decisión de c
 
 **Medios.** Las cinco colecciones relacionan cada uso con una revisión publicada de su sitio. Consulte el [manual de medios, recuperación y propuesta TER-13](MEDIA.md).
 
+Las extensiones declarativas pueden registrar campos `checkbox` y `number` decimal finito con `custom: { illapaDecimal: true }`; los numeros existentes `durationDays` y `sortOrder` siguen siendo enteros. La validacion recursiva se aplica a borradores y snapshots completos. Para introducir nuevos campos en una coleccion persistida, revisar primero la migracion de tablas de documentos y versiones en un clon de la base; no usar `push` para adoptar el esquema.
+
 ## Registro de rutas y fuente de verdad
 
 El único pathname editable es `pathname` dentro del snapshot nativo. Se normaliza antes de guardar y forma parte de su SHA-256. `route_claims` es un índice de propiedad derivado por el servicio; no tiene endpoint de escritura ni un segundo formulario de pathname.
