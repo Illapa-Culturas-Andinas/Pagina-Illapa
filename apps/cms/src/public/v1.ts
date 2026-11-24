@@ -36,29 +36,40 @@ export async function readPublicContent(payload: Payload, siteId: string, pathna
     if (!snapshot || fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
     const data = snapshot as unknown as Record<string, unknown>
     const links = new Map<string, PublicLink>()
-    const rows = await db.execute<{ collection: ContentType; document_id: string; pathname: string }>(sql`
-      SELECT c.collection,c.document_id,c.pathname FROM route_claims c JOIN sites s ON s.id=c.site_id
+    const rows = await db.execute<{ collection: ContentType; document_id: string; pathname: string; version_id: string; content_hash: string }>(sql`
+      SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash
+      FROM route_claims c JOIN sites s ON s.id=c.site_id
+      JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
+        AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
+      JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
+        AND r.version_id=e.version_id AND r.site_id=c.site_id
       WHERE c.site_id=${owner.site_id} AND s.status='active' AND c.state='published'
       AND (EXISTS (SELECT 1 FROM content_links l WHERE l.collection=${owner.collection} AND l.document_id=${owner.document_id}
         AND l.slot='published' AND l.target_collection=c.collection AND l.target_id=c.document_id)
-        OR c.pathname='/' OR c.pathname=${pathname} OR ${pathname} LIKE c.pathname || '%')`)
-    for (const row of rows.rows) if (types.has(row.collection)) links.set(`${row.collection}:${row.document_id}`, { collection: row.collection, pathname: row.pathname, title: '' })
-    // Titles come from exact published versions, never current drafts.
-    for (const [key, link] of links) {
-      const [collection, documentId] = key.split(':') as [ContentType, string]
-      const event = (await db.execute<{ version_id: string; content_hash: string }>(sql`
-        SELECT e.version_id,r.content_hash FROM route_events e JOIN editorial_revisions r
-        ON r.collection=e.collection AND r.document_id=e.document_id AND r.version_id=e.version_id AND r.site_id=e.site_id
-        WHERE e.site_id=${owner.site_id} AND e.collection=${collection} AND e.document_id=${documentId} AND e.pathname=${link.pathname}
-        ORDER BY e.id DESC LIMIT 1`)).rows[0]
-      if (!event) { links.delete(key); continue }
-      const version = await payload.findVersions({ collection, req, overrideAccess: true, where: { id: { equals: event.version_id }, parent: { equals: documentId } }, limit: 1, depth: 0 })
-      const targetSnapshot = version.docs[0]?.version
-      const title = Reflect.get(targetSnapshot ?? {}, 'title')
+        OR c.pathname='/' OR c.pathname=${pathname} OR ${pathname} LIKE c.pathname || '%')
+      LIMIT 201`)
+    if (rows.rows.length > 200) throw new PublicReadError(503)
+    const byCollection = new Map<ContentType, typeof rows.rows>()
+    for (const row of rows.rows) if (types.has(row.collection)) {
+      const group = byCollection.get(row.collection) ?? []
+      group.push(row)
+      byCollection.set(row.collection, group)
+    }
+    // Payload returns exact native versions in one bounded query per collection.
+    for (const [collection, targets] of byCollection) {
+      const versions = await payload.findVersions({ collection, req, overrideAccess: true,
+        where: { id: { in: targets.map(row => row.version_id) } }, limit: targets.length, pagination: false, depth: 0 })
+      const byVersion = new Map(versions.docs.map(version => [String(version.id), version]))
       const targetFields = contentFields(collection).map(field => 'name' in field ? field.name : '')
-      if (!targetSnapshot || fingerprint(targetSnapshot, targetFields, owner.site_id) !== event.content_hash ||
-        Reflect.get(targetSnapshot, 'pathname') !== link.pathname || typeof title !== 'string') { links.delete(key); continue }
-      link.title = title
+      for (const row of targets) {
+        const version = byVersion.get(row.version_id)
+        const targetSnapshot = version?.version
+        const title = Reflect.get(targetSnapshot ?? {}, 'title')
+        if (!targetSnapshot || String(version?.parent) !== row.document_id ||
+          fingerprint(targetSnapshot, targetFields, owner.site_id) !== row.content_hash ||
+          Reflect.get(targetSnapshot, 'pathname') !== row.pathname || typeof title !== 'string') continue
+        links.set(`${collection}:${row.document_id}`, { collection, pathname: row.pathname, title })
+      }
     }
     const resolve = (value: unknown, fallback?: ContentType): PublicLink | null => {
       const relation = record(value) && 'relationTo' in value ? value : null

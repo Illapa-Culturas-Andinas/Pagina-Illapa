@@ -107,6 +107,25 @@ try {
   assert.deepEqual(secondSite.related.destinations, [{ collection: 'destinations', pathname: '/destinations/fixture/', title: 'Other site destination' }])
   assert.ok(!JSON.stringify(secondSite).includes('Cusco development fixture'))
   assert.equal((await http(sameRoute + 'ter10-unlisted')).status, 404)
+  const manyDestinations = [Number(otherDestination.id)]
+  for (let at = 0; at < 6; at++) {
+    const destination = await createOther('destinations', `/destinations/extra-${at}/`, { title: `Other destination ${at}` })
+    await publishOther('destinations', destination)
+    manyDestinations.push(Number(destination.id))
+  }
+  const expandedPage = await call(outsider, 'pages', action('edit', otherPage, { destinations: manyDestinations }))
+  await publishOther('pages', expandedPage)
+  const originalFindVersions = payload.findVersions
+  let versionReads = 0
+  payload.findVersions = new Proxy(originalFindVersions, { apply(target, thisArg, args) {
+    versionReads++
+    return Reflect.apply(target, thisArg, args)
+  } })
+  try {
+    const expanded = await readPublicContent(payload, 'ter10-other', '/pages/fixture/')
+    assert.equal(expanded.related.destinations?.length, 7)
+    assert.ok(versionReads <= 3, `Expected grouped Payload version reads; got ${versionReads}`)
+  } finally { payload.findVersions = originalFindVersions }
   await payload.delete({ collection: 'site-memberships', id: otherReviewer.id, user: admin, overrideAccess: false })
   await payload.delete({ collection: 'site-memberships', id: otherPublisher.id, user: admin, overrideAccess: false })
   for (const url of [
