@@ -107,6 +107,8 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
     transitionMedia(await createLocalReq({user:users[at]},payload), parent.id, parent.revision, action)
   await parentCommand(0,'submit')
   await parentCommand(1,'return')
+  for (const method of ['GET', 'HEAD']) assert.equal((await fetch(base + '/assets/' + parent.revision + '/card?preview=1',
+    { method, headers: headers(0) })).status, 404, 'returned revision preview must be denied')
   await assert.rejects(parentCommand(0,'submit'))
   const correction = form()
   correction.set('previousRevision', parent.revision)
@@ -118,6 +120,8 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   const {id,revision} = await corrected.json()
   assert.notEqual(id, parent.id)
   assert.notEqual(revision, parent.revision)
+  for (const method of ['GET', 'HEAD']) assert.equal((await fetch(base + '/assets/' + parent.revision + '/card?preview=1',
+    { method, headers: headers(0) })).status, 404, 'superseded revision preview must be denied')
   assert.equal((await upload(0, correction)).status, 409)
   assert.equal((await payload.db.pool.query('SELECT previous_revision FROM media WHERE id=$1',[id])).rows[0].previous_revision,parent.revision)
   const revisions = await payload.db.pool.query('SELECT id,manifest FROM media WHERE id=ANY($1::int[]) ORDER BY id',[[parent.id,id]])
