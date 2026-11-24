@@ -9,4 +9,4 @@ Pages, Tours, Articles, Destinations y Experiences se registran mediante la fáb
 3. Revise el [contrato de lectura v1](../../../../../docs/content-model/PAGE_BLOCKS_V1.md) y sus tipos. Un consumidor de v1 conoce todos sus discriminantes. Añadir uno requiere acordar otra versión y su compatibilidad con las páginas existentes.
 4. Actualice las pruebas de esquema, `test/content.integration.ts` y `test/panel/editorial.spec.ts`. Si cambia el esquema persistido, regenere los tipos, genere la migración incremental, proteja su down y pruebe la cadena en PostgreSQL desechable.
 
-Consulte [modelos, manual SEO, seguridad y contratos](../../../../../docs/content-model/EDITORIAL_MODELS.md). Media binaria autorizada por sitio sigue pendiente de TER-11; no hay API pública TER-13.
+Consulte [modelos, manual SEO, seguridad y contratos](../../../../../docs/content-model/EDITORIAL_MODELS.md). Los medios publicados se seleccionan por sitio según el [manual de medios](../../../../../docs/content-model/MEDIA.md).

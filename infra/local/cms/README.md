@@ -71,12 +71,12 @@ docker compose @compose down
 - `docker compose @compose logs postgres`, `docker compose @compose logs cms`, `docker compose @compose ps`.
 - If packages or the lockfile change: `docker compose @compose build --no-cache cms` and recreate the CMS container. Never run `pnpm install` on the Windows-mounted tree for Linux native dependencies.
 - If changes to `apps/cms` do not hot reload under Docker Desktop: verify WSL2 bind mount/file sharing, move your repo into WSL2 for better filesystem performance, or temporarily rebuild.
-- `cms_pgdata` persists PostgreSQL; `cms_media` persists local media, `cms_pnpm_store` preserves the Linux pnpm store at the same absolute path used during image build; `cms_root_modules` / `cms_app_modules` hold Linux node_modules, and `cms_next` holds generated Next files. `ERR_PNPM_UNEXPECTED_STORE` is treated as a failure, not as a harmless warning.
+- `cms_pgdata` persists PostgreSQL; `governed_media` persists private media outside the served tree. Existing `cms_media` volumes must be inventoried and backed up before migration. `cms_pnpm_store` preserves the Linux pnpm store at the same absolute path used during image build; `cms_root_modules` / `cms_app_modules` hold Linux node_modules, and `cms_next` holds generated Next files. `ERR_PNPM_UNEXPECTED_STORE` is treated as a failure, not as a harmless warning.
 - If port 3001 is already in use, stop the conflicting service; do not expose CMS on `0.0.0.0` without an explicit security design.
 - Changing `POSTGRES_PASSWORD` in .env **does not** rotate an existing PostgreSQL user password in the persisted volume. Use a controlled DB credential-rotation procedure instead.
 
 ## Verification / limitations
 
-CI runs `docker compose config`, image build with `--frozen-lockfile`, PostgreSQL health, `db:preflight`, `migrate` and an HTTP smoke check of `/admin`; a second start checks that PostgreSQL data persists. This is **local dev-only**, not a production Docker release. Production backup operations, binary media governance, public content APIs and deployment hardening remain separate tasks. The editorial panel and SEO content models are implemented in TER-10; they do not make this a production release.
+CI runs `docker compose config`, image build with `--frozen-lockfile`, PostgreSQL health, `db:preflight`, `migrate` and an HTTP smoke check of `/admin`; a second start checks that PostgreSQL data persists. This is **local dev-only**, not a production Docker release. A paired database and private media volume backup is required for recovery; see `docs/content-model/MEDIA.md`. Public content APIs and deployment hardening remain separate tasks.
 
 The Compose stack is intentionally independent of Royer's `apps/web` work. Coordinate only over documented `siteId` and future published-content contracts; never import CMS internals directly into the public frontend.

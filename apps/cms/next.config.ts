@@ -6,6 +6,8 @@ import { fileURLToPath } from 'url'
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const config: NextConfig = {
+  // Private variants must never be cached through the Next image optimizer.
+  images: { unoptimized: true },
   poweredByHeader: false,
   reactStrictMode: true,
   webpack: (webpackConfig) => {

@@ -165,44 +165,25 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Use Medios editoriales para cargar, revisar y publicar.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
+  site?: (number | null) | Site;
   title: string;
   alt?: string | null;
   rightsHolder: string;
   sourceUrl?: string | null;
+  license?: string | null;
+  rightsEvidence?: string | null;
+  revision?: string | null;
+  kind?: string | null;
+  state?: string | null;
   updatedAt: string;
   createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-  sizes?: {
-    card?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    hero?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -282,10 +263,11 @@ export interface Tour {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -447,10 +429,11 @@ export interface Destination {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -565,10 +548,11 @@ export interface Experience {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -682,10 +666,11 @@ export interface Article {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -812,10 +797,11 @@ export interface Page {
   };
   mediaReferences?:
     | {
-        assetReference: string;
-        rightsEvidence: string;
-        alt: string;
-        usage: 'gallery' | 'social';
+        asset: number | Media;
+        assetReference?: string | null;
+        rightsEvidence?: string | null;
+        alt?: string | null;
+        usage: 'gallery' | 'social' | 'document';
         id?: string | null;
       }[]
     | null;
@@ -1187,45 +1173,18 @@ export interface UsersSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  site?: T;
   title?: T;
   alt?: T;
   rightsHolder?: T;
   sourceUrl?: T;
+  license?: T;
+  rightsEvidence?: T;
+  revision?: T;
+  kind?: T;
+  state?: T;
   updatedAt?: T;
   createdAt?: T;
-  url?: T;
-  thumbnailURL?: T;
-  filename?: T;
-  mimeType?: T;
-  filesize?: T;
-  width?: T;
-  height?: T;
-  focalX?: T;
-  focalY?: T;
-  sizes?:
-    | T
-    | {
-        card?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        hero?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1291,6 +1250,7 @@ export interface ToursSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1391,6 +1351,7 @@ export interface DestinationsSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1456,6 +1417,7 @@ export interface ExperiencesSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1520,6 +1482,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
@@ -1597,6 +1560,7 @@ export interface PagesSelect<T extends boolean = true> {
   mediaReferences?:
     | T
     | {
+        asset?: T;
         assetReference?: T;
         rightsEvidence?: T;
         alt?: T;
