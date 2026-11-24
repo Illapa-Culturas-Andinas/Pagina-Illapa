@@ -13,7 +13,14 @@ export const readSite: Access = async ({ req }) => {
 /** Closed persisted field contract, recursively checked; locales need a separate
  * version contract. Compound values are included in the native version digest.
  */
-export function editorialCollection(slug: string, fields: Field[]): CollectionConfig {
+export type EditorialExtension = {
+  slug: string
+  fields: Field[]
+  /** Route ownership is opt-in and requires an approved route migration. */
+  routable?: boolean
+}
+
+export function editorialCollection({ slug, fields, routable = false }: EditorialExtension): CollectionConfig {
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
     if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
@@ -47,7 +54,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
       requireEditorialIdentity(req)
       assertSameOrigin(req)
       const input: unknown = await req.json?.()
-      return Response.json(await editorialCommand(req, slug, contentFields, input))
+      return Response.json(await editorialCommand(req, slug, contentFields, input, { routable }))
     } }],
     fields: [
       { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true },

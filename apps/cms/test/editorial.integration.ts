@@ -175,6 +175,10 @@ try {
   assert.equal(Reflect.get(published, 'title'), 'Revision three')
   assert.equal(Reflect.get(published, '_status'), 'published')
   await denied(await http(`editorial-fixture/${doc.id}`, 'GET'))
+  for (const table of ['route_claims', 'route_events', 'content_links']) {
+    const result = await payload.db.pool.query(`SELECT count(*) FROM ${table} WHERE collection=$1 AND document_id=$2`, [slug, doc.id])
+    assert.equal(result.rows[0].count, '0', `private extension must not write ${table}`)
+  }
   doc = await local(editor, command('edit', doc, { content: { title: 'Revision four' } }))
   await local(editor, command('submit', doc))
   await local(reviewer, command('approve', doc))
