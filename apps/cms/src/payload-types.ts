@@ -884,6 +884,13 @@ export interface Page {
             blockName?: string | null;
             blockType: 'selection';
           }
+        | {
+            heading: string;
+            image: number | Media;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'governed-image';
+          }
       )[]
     | null;
   categories?: (number | Category)[] | null;
@@ -1591,6 +1598,14 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               heading?: T;
               items?: T;
+              id?: T;
+              blockName?: T;
+            };
+        'governed-image'?:
+          | T
+          | {
+              heading?: T;
+              image?: T;
               id?: T;
               blockName?: T;
             };

@@ -1,5 +1,9 @@
 # TER-13 Fase A: lectura pública de contenido v1
 
+## Proyección optativa de imagen gobernada (borrador)
+
+Pages permite un bloque nativo `governed-image` con `heading` e `image` (relación a una revisión Media). El workflow común exige una imagen publicada del mismo sitio antes de publicar la versión exacta. La lectura anónima sólo acepta los cinco modelos de la lista cerrada, un sitio activo en `PUBLIC_READ_SITE_IDS` y la última versión nativa publicada de la ruta. Cada petición vuelve a consultar `available_media` para todas las referencias Media de ese snapshot, incluidas las del bloque. Una retirada posterior responde 404; una forma de bloque desconocida responde 503. La respuesta del bloque contiene sólo `{ type: "governed-image", heading, image: { title, alt } }` en el idioma principal del sitio, sin ID, revisión, URL ni bytes. El DTO es discriminado y validado antes de enviarse. La migración `20261124_090000_public_image_block` agrega las tablas de bloques nativos y versionados de Pages. La entrega pública de binarios, variantes, PDF y URLs sigue pendiente de una autorización de uso por snapshot en cada solicitud de asset.
+
 Estado: contrato candidato para revisión de Royer. El PR es DRAFT. No implica despliegue, indexación ni autorización de dominios.
 
 `GET /public/v1/content?siteId=ter10-en&pathname=%2Ftours%2Ffixture%2F` acepta exactamente un `siteId` y un `pathname`. El proceso CMS debe configurar `PUBLIC_READ_SITE_IDS` como lista de identificadores de sitio separados por coma, aprobados para este entorno. Sin esa variable, responde 503. `Host`, `X-Forwarded-Host` y dominios candidatos no conceden confianza. Un sitio debe existir y estar `active`.

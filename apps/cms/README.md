@@ -1,5 +1,7 @@
 # @illapa/cms — Payload central de Illapa
 
+TER-13 integra de forma optativa el bloque `governed-image` de Pages en el DTO público v1. Sólo proyecta título y alt de una imagen vigente; consulta `available_media` en cada lectura. No existe una URL pública de imagen ni PDF para este bloque. Consulte el [contrato público](../../docs/content-model/TER-13-PUBLIC-V1.md) antes de consumirlo.
+
 Payload 3.93.0 + Next.js 16.3.3 + PostgreSQL 17. Node 24.22.1 y pnpm 11.28.11.
 
 Registra Users, Media gobernada por sitio, Sites, site-memberships y las colecciones TER-10: Tours, Destinations, Experiences, Articles y Pages. Usa versiones exactas, aprobaciones independientes, rutas configurables y registro SQL transaccional. La Fase A de TER-13 añade [lectura pública de contenido v1](../../docs/content-model/TER-13-PUBLIC-V1.md) para cinco modelos; la integración de bloques y medios permanece bajo revisión. No hay redirecciones activas.

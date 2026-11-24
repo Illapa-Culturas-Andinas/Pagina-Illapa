@@ -66,6 +66,18 @@ try {
     const draft = await create(type, '/pending-media-' + type + '/', { mediaReferences: [{ asset: pending, usage: 'gallery' }] })
     await assert.rejects(() => call(editor, type, action('submit', draft)), /Medio no disponible/)
   }
+  const imagePage = await create('pages', '/governed-image-fixture/', { sections: [
+    { blockType: 'governed-image', heading: 'Approved image', image: asset },
+  ] })
+  await publish('pages', imagePage)
+  const imageResponse = await http('/public/v1/content?siteId=ter10-en&pathname=%2Fgoverned-image-fixture%2F')
+  assert.equal(imageResponse.status, 200)
+  assert.match(imageResponse.headers.get('cache-control') ?? '', /no-store/)
+  assert.equal(imageResponse.headers.get('x-robots-tag'), 'noindex, nofollow')
+  const imageDTO = await imageResponse.json()
+  assert.deepEqual(imageDTO.details.sections[0], { type: 'governed-image', heading: 'Approved image',
+    image: { title: 'Media integration', alt: 'Corrected description' } })
+  assert.ok(!JSON.stringify(imageDTO).includes('/assets'))
   for (const type of taxonomyTypes) {
     const term = (title: string, parent?: string) => call(editor, type, { action: 'create', siteId: 'ter10-en',
       content: { title, ...(parent ? { parent: Number(parent) } : {}) } })
@@ -144,6 +156,9 @@ try {
     data: { user: publisher.id, site: sites[1].id, role: 'publisher' } })
   const createOther = (type: ContentType, path: string, extra = {}) => call(outsider, type,
     { action: 'create', siteId: 'ter10-other', content: fixture(type, path, extra) })
+  await assert.rejects(() => createOther('pages', '/foreign-image/', { sections: [
+    { blockType: 'governed-image', heading: 'Wrong site', image: asset },
+  ] }), /Medio no disponible/)
   const publishOther = async (type: ContentType, doc: Doc) => {
     await call(outsider, type, action('submit', doc))
     await call(reviewer, type, action('approve', doc))
@@ -199,6 +214,8 @@ try {
   assert.equal(forgedHost.status, 404)
   await create('pages', '/draft-public-fixture/', { title: 'Public draft isolation fixture' })
   assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fdraft-public-fixture%2F')).status, 404)
+  await create('pages', '/draft-image-fixture/', { sections: [{ blockType: 'governed-image', heading: 'Draft', image: asset }] })
+  assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fdraft-image-fixture%2F')).status, 404)
   await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'archived' } })
   const archived = await http('/public/v1/content?siteId=ter10-en&pathname=%2Ftours%2Ffixture%2F')
   assert.equal(archived.status, 404)
@@ -457,6 +474,8 @@ try {
   await call(publisher, 'articles', action('publish', linkTamper))
   console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
   await withdraw()
+  assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fgoverned-image-fixture%2F')).status, 404)
+  assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fpages%2Ffixture%2F')).status, 404)
   for (const type of contentTypes) {
     await assert.rejects(() => create(type, '/withdrawn-' + type + '/', { mediaReferences }), /Medio no disponible/)
     const historical = await payload.findByID({ collection: type, id: docs[type]!.id, user: editor,
