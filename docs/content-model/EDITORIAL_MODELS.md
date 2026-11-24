@@ -18,7 +18,7 @@ Se comparten título, resumen, contenido Lexical, ruta propuesta, decisión de c
 
 **Categorías y etiquetas:** las dos taxonomías privadas clasifican contenido del sitio. El panel permite administrar términos jerárquicos y asignarlos sin generar una URL ni incorporar campos SEO. La geografía, las actividades y los hubs comerciales conservan sus propias colecciones.
 
-**Medios / TER-11:** `mediaReferences` conserva identificador documental, evidencia de derechos, alt y uso gallery/social para revisión humana. No son uploads aprobados ni una API de acceso al archivo, ni una verificación automática de licencia. Media permanece solo para administradores hasta su contrato de autorización por sitio; los editores no reciben acceso transversal a la medioteca. TER-11 debe definir referencias binariamente verificables, variantes y entrega de imágenes. No se declara esa dependencia terminada.
+**Medios.** Las cinco colecciones relacionan cada uso con una revisión publicada de su sitio. Consulte el [manual de medios, recuperación y propuesta TER-13](MEDIA.md).
 
 ## Registro de rutas y fuente de verdad
 

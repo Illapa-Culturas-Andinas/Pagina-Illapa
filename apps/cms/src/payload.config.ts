@@ -13,6 +13,7 @@ import { safeLoggerOptions } from './logging/safeLogger'
 import { editorialCollection } from './editorial/collection'
 import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
+import { mediaEndpoints } from './media/endpoints'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -24,13 +25,13 @@ export function createCMSConfig(): Config { return {
     importMap: { baseDir: dirname },
     components: {
       afterNavLinks: ['/admin/EditorialLink#EditorialLink'],
-      views: { editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
+      views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
     },
   },
   collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true })),
     ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true })),
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true })],
-  endpoints: [{ path: '/editorial/workspace', method: 'get', handler: workspace }],
+  endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },
