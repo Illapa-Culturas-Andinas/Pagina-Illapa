@@ -1,6 +1,5 @@
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, type Payload } from 'payload'
-import { contentFields } from '../collections/content/fields'
 import { getPublicProjection, record, id, requiredString, optionalString, array } from './projections'
 import { fingerprint } from '../editorial/workflow'
 import { validateLexical } from '../editorial/lexical'
@@ -8,6 +7,16 @@ import { PublicReadError } from './query'
 import { isPublicContentV1, type PublicContentV1, publicCollections, type PublicCollection, type PublicLink, type RichNode } from './contract'
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
+
+function publicationFields(payload: Payload, collection: PublicCollection): readonly string[] {
+  const editorial = payload.collections[collection]?.config.custom?.illapaEditorial
+  if (editorial?.routable !== true || !Array.isArray(editorial.contentFields) ||
+    !editorial.contentFields.length || !editorial.contentFields.every((field: unknown) => typeof field === 'string')) {
+    throw new PublicReadError(503)
+  }
+  return editorial.contentFields
+}
+
 /** One MVCC generation covers route ownership, exact native version and links. */
 export async function readPublicContent(payload: Payload, siteId: string, pathname: string): Promise<PublicContentV1> {
   // A concurrent publication can invalidate a row lock in a repeatable-read
@@ -41,9 +50,9 @@ async function readPublicContentOnce(payload: Payload, siteId: string, pathname:
     const projection = getPublicProjection(owner?.collection)
     if (!owner || !projection) throw new PublicReadError(404)
     const { collection } = projection
+    const fields = publicationFields(payload, collection)
     const versions = await payload.findVersions({ collection, req, overrideAccess: true, where: { id: { equals: owner.version_id }, parent: { equals: owner.document_id } }, limit: 1, depth: 0 })
     const snapshot = versions.docs[0]?.version
-    const fields = contentFields(collection).map(field => 'name' in field ? field.name : '')
     if (!snapshot || fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
     const data = snapshot as unknown as Record<string, unknown>
     const sections = projection.sections?.(data) ?? []
@@ -88,10 +97,10 @@ async function readPublicContentOnce(payload: Payload, siteId: string, pathname:
     }
     // Payload returns exact native versions in one bounded query per collection.
     for (const [collection, targets] of byCollection) {
+      const targetFields = publicationFields(payload, collection)
       const versions = await payload.findVersions({ collection, req, overrideAccess: true,
         where: { id: { in: targets.map(row => row.version_id) } }, limit: targets.length, pagination: false, depth: 0 })
       const byVersion = new Map(versions.docs.map(version => [String(version.id), version]))
-      const targetFields = contentFields(collection).map(field => 'name' in field ? field.name : '')
       for (const row of targets) {
         const version = byVersion.get(row.version_id)
         const targetSnapshot = version?.version

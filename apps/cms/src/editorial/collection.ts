@@ -40,7 +40,7 @@ export function editorialCollection({ slug, fields, publishedReferencesOnly = fa
   })
   return {
     slug,
-    custom: { illapaEditorial: { routable, publishedReferencesOnly, publishedReferencesOnPublish } },
+    custom: { illapaEditorial: { routable, publishedReferencesOnly, publishedReferencesOnPublish, contentFields: Object.freeze(contentFields) } },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
