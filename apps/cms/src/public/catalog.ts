@@ -1,0 +1,126 @@
+import { sql } from '@payloadcms/db-postgres'
+import type { Payload } from 'payload'
+import { fingerprint } from '../editorial/workflow'
+import { PublicReadError, type parseListingQuery } from './query'
+import { getPublicProjection, id, record } from './projections'
+import { publicSnapshot, type PublicContext } from './snapshot'
+import { projectRoute } from './v1'
+import { isPublicListingV1, isPublicSettingsV1, type TermModel } from './catalog-contract'
+
+type ListingQuery = ReturnType<typeof parseListingQuery>
+type Evidence = { document_id: string; version_id: string; content_hash: string }
+
+async function activeSite(ctx: PublicContext, siteId: string) {
+  const { rows: [site] } = await ctx.db.execute<{ id: number }>(sql`
+    SELECT id FROM sites WHERE site_id=${siteId} AND status='active' FOR SHARE`)
+  if (!site) throw new PublicReadError(404)
+  return site.id
+}
+
+// The working revision advances on edit. Only a publish event identifies the approved native snapshot.
+async function publishedSnapshot(ctx: PublicContext, site: number, collection: TermModel | 'site-settings', document: string) {
+  const { rows: [proof] } = await ctx.db.execute<Evidence>(sql`
+    SELECT e.document_id,e.version_id,r.content_hash FROM
+      (SELECT document_id,version_id FROM editorial_events WHERE collection=${collection}
+       AND document_id=${document} AND action='publish' ORDER BY id DESC LIMIT 1) e
+    JOIN editorial_revisions r ON r.collection=${collection} AND r.document_id=e.document_id
+      AND r.version_id=e.version_id AND r.site_id=${site}`)
+  if (!proof) throw new PublicReadError(503)
+  const { docs: [revision] } = await ctx.payload.findVersions({ collection, req: ctx.req, overrideAccess: true,
+    where: { id: { equals: proof.version_id }, parent: { equals: document } }, limit: 1, depth: 0 })
+  const data = revision?.version
+  const fields = ctx.payload.collections[collection].config.custom?.illapaEditorial?.contentFields
+  if (!record(data) || !Array.isArray(fields) || !fields.length || id(data.site) !== String(site) ||
+    fingerprint(data, fields, site, collection !== 'site-settings') !== proof.content_hash) throw new PublicReadError(503)
+  return data
+}
+
+async function terms(ctx: PublicContext, site: number, model: TermModel, offset: number, limit: number, slug?: string) {
+  const table = model === 'tags' ? sql`tags` : sql`categories`
+  const { rows } = await ctx.db.execute<{ document_id: string; slug: string }>(sql`
+    SELECT c.document_id,c.slug FROM taxonomy_slug_claims c JOIN ${table} t
+      ON t.id::text=c.document_id AND t.slug=c.slug AND t.site_id=c.site_id AND t._status='published'
+    WHERE c.site_id=${site} AND c.collection=${model} AND c.published
+      ${slug ? sql`AND c.slug=${slug}` : sql``}
+    ORDER BY c.slug COLLATE "C" LIMIT ${limit} OFFSET ${offset}`)
+  const items = []
+  for (const row of rows) {
+    const version = await publishedSnapshot(ctx, site, model, row.document_id)
+    if (row.slug !== version.slug || typeof version.title !== 'string') throw new PublicReadError(503)
+    items.push({ document: row.document_id, slug: row.slug, title: version.title })
+  }
+  return items
+}
+
+async function visibleRoute(ctx: PublicContext, siteId: string, pathname: string) {
+  try { return await projectRoute(ctx, siteId, pathname) }
+  catch (error) {
+    if (error instanceof PublicReadError && error.status === 404) return null
+    throw error
+  }
+}
+
+export function readListing(payload: Payload, query: ListingQuery) {
+  return publicSnapshot(payload, async ctx => {
+    const { siteId, model, page, limit } = query
+    const site = await activeSite(ctx, siteId)
+    const offset = (page - 1) * limit
+    const items = []
+    let more = false
+    if (model === 'categories' || model === 'tags') {
+      const rows = await terms(ctx, site, model, offset, limit + 1)
+      more = rows.length > limit
+      items.push(...rows.slice(0, limit).map(({ slug, title }) => ({ slug, title })))
+    } else {
+      const filters = []
+      for (const [kind, slug] of [['categories', query.category], ['tags', query.tag]] as const) {
+        if (!slug) continue
+        const [term] = await terms(ctx, site, kind, 0, 1, slug)
+        filters.push(term ? sql`AND EXISTS (SELECT 1 FROM content_links l WHERE l.collection=c.collection
+          AND l.document_id=c.document_id AND l.slot='published' AND l.target_collection=${kind}
+          AND l.target_id=${term.document} AND l.field_path=${kind})` : sql`AND false`)
+      }
+      const { rows } = await ctx.db.execute<{ pathname: string }>(sql`
+        SELECT c.pathname FROM route_claims c WHERE c.site_id=${site} AND c.collection=${model}
+        AND c.state='published' ${sql.join(filters, sql` `)} ORDER BY c.pathname COLLATE "C" LIMIT ${limit + 1} OFFSET ${offset}`)
+      more = rows.length > limit
+      for (const { pathname } of rows.slice(0, limit)) {
+        const content = await visibleRoute(ctx, siteId, pathname)
+        if (content) items.push({ pathname, title: content.title, summary: content.summary })
+      }
+    }
+    const result = { schemaVersion: 1, siteId, model, page, nextPage: more ? page + 1 : null, items }
+    if (!isPublicListingV1(result)) throw new PublicReadError(503)
+    return result
+  })
+}
+
+export function readSettings(payload: Payload, siteId: string) {
+  return publicSnapshot(payload, async ctx => {
+    const site = await activeSite(ctx, siteId)
+    const { rows: [settings] } = await ctx.db.execute<{ document: string }>(sql`
+      SELECT id::text AS document FROM site_settings WHERE site_id=${site} AND _status='published'`)
+    if (!settings) throw new PublicReadError(404)
+    const data = await publishedSnapshot(ctx, site, 'site-settings', settings.document)
+    async function navigation(value: unknown) {
+      if (value == null) return []
+      if (!Array.isArray(value) || value.length > 100) throw new PublicReadError(503)
+      const items = []
+      for (const row of value) {
+        if (!record(row) || typeof row.label !== 'string' || !record(row.target)) throw new PublicReadError(503)
+        const model = getPublicProjection(row.target.relationTo)
+        const target = id(row.target.value)
+        if (!model || !target) continue
+        const { rows: [claim] } = await ctx.db.execute<{ pathname: string }>(sql`
+          SELECT pathname FROM route_claims WHERE site_id=${site} AND collection=${model.collection}
+          AND document_id=${target} AND state='published'`)
+        if (claim && await visibleRoute(ctx, siteId, claim.pathname)) items.push({ label: row.label, pathname: claim.pathname })
+      }
+      return items
+    }
+    const result = { schemaVersion: 1, siteId, title: data.title, ...(data.tagline != null ? { tagline: data.tagline } : {}),
+      mainNavigation: await navigation(data.mainNavigation), footerNavigation: await navigation(data.footerNavigation) }
+    if (!isPublicSettingsV1(result)) throw new PublicReadError(503)
+    return result
+  })
+}
