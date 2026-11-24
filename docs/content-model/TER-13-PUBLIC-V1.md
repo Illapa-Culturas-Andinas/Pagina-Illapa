@@ -47,3 +47,11 @@ Los breadcrumbs de Destinations siguen `parent` en las versiones publicadas del 
 ## Costo de lectura de enlaces
 
 La proyección anónima limita a 200 los destinos de enlace publicados por respuesta. El registro de rutas y eventos se consulta en una sola operación SQL acotada; las versiones nativas se leen en lotes por colección y se validan por ID, propietario, ruta y hash. Destinations conserva un recorrido de hasta 20 padres publicados para breadcrumbs. Una respuesta que exceda los límites devuelve 503 sin datos privados. `no-store` permanece vigente: antes de una carga pública se deben medir conexiones, latencia y cardinalidad reales con el contenido aprobado.
+
+## Agregar una proyecci?n p?blica
+
+1. Para un modelo, registrar su esquema editorial en `apps/cms/src/collections/content/fields.ts`. Para un bloque de Pages, definir sus campos nativos y su admisi?n al cat?logo de Pages en `apps/cms/src/collections/content/blocks.ts`, y agregar la migraci?n de tablas nativas y versionadas en `apps/cms/src/migrations/`.
+2. Autorizar expl?citamente el modelo o bloque y enumerar los campos de salida en `apps/cms/src/public/projections.ts`. Declarar el tipo y el validador de su forma JSON en `apps/cms/src/public/contract.ts`.
+3. Agregar el ejemplo tipado en `apps/cms/test/public-fixtures.ts`, probar el contrato en `apps/cms/test/public-read.test.mjs` y la respuesta real en `apps/cms/test/content.integration.ts`. Royer debe aceptar el DTO exacto antes de estabilizarlo o integrar el adaptador de TER-27.
+
+`travel-resources` sirve de prueba de extensi?n privada en `apps/cms/test/editorial.config.ts` y `apps/cms/test/editorial.integration.ts`. Publicar su revisi?n editorial devuelve 404 en v1 aun con el sitio activo y permitido. Habilitarlo p?blicamente requerir?a otro PR que habilite la colecci?n en el registro editorial de rutas y migre el CHECK de colecci?n de `route_claims`, con pruebas de ruta y versi?n publicada.

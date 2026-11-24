@@ -45,22 +45,28 @@ function rich(value: unknown, depth = 0, budget = { nodes: 0 }): boolean {
   return ['root', 'paragraph', 'heading', 'quote', 'list', 'listitem', 'linebreak', 'span'].includes(value.type)
 }
 
-function details(collection: PublicCollection, value: unknown): boolean {
-  if (collection === 'tours') return exact(value, ['durationDays', 'itinerary', 'inclusions', 'exclusions', 'faq'], ['difficulty']) &&
+export type PageBlockType = PublicDetails['pages']['sections'][number]['type']
+const blockSchemas: Record<PageBlockType, (value: unknown) => boolean> = {
+  prose: value => exact(value, ['type', 'heading', 'body']) && string(value.heading) && rich(value.body),
+  selection: value => exact(value, ['type', 'heading', 'items']) && string(value.heading) && arrayOf(value.items, link),
+  'governed-image': value => exact(value, ['type', 'heading', 'image']) && string(value.heading) &&
+    exact(value.image, ['title', 'alt']) && string(value.image.title) && string(value.image.alt),
+}
+
+const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
+  tours: value => exact(value, ['durationDays', 'itinerary', 'inclusions', 'exclusions', 'faq'], ['difficulty']) &&
     finite(value.durationDays) && (value.difficulty === undefined || oneOf(value.difficulty, ['easy', 'moderate', 'challenging', 'expert'])) &&
     arrayOf(value.itinerary, row => exact(row, ['stage', 'title', 'description']) && finite(row.stage) && string(row.title) && rich(row.description)) &&
-    strings(value.inclusions) && strings(value.exclusions) && arrayOf(value.faq, row => exact(row, ['question', 'answer']) && string(row.question) && string(row.answer))
-  if (collection === 'destinations') return exact(value, ['geographicDescription', 'parent']) && string(value.geographicDescription) && (value.parent === null || link(value.parent))
-  if (collection === 'experiences') return exact(value, ['activityIdentity']) && string(value.activityIdentity)
-  if (collection === 'articles') return exact(value, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources'], ['reviewedAt', 'contentUpdatedAt']) &&
+    strings(value.inclusions) && strings(value.exclusions) && arrayOf(value.faq, row => exact(row, ['question', 'answer']) && string(row.question) && string(row.answer)),
+  destinations: value => exact(value, ['geographicDescription', 'parent']) && string(value.geographicDescription) && (value.parent === null || link(value.parent)),
+  experiences: value => exact(value, ['activityIdentity']) && string(value.activityIdentity),
+  articles: value => exact(value, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources'], ['reviewedAt', 'contentUpdatedAt']) &&
     string(value.primaryTopic) && string(value.searchIntent) && string(value.authorName) && oneOf(value.editorialKind, ['guide', 'pillar', 'cluster', 'comparison']) &&
     arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && string(row.url) && string(row.consultedAt)) &&
-    (value.reviewedAt === undefined || string(value.reviewedAt)) && (value.contentUpdatedAt === undefined || string(value.contentUpdatedAt))
-  return exact(value, ['pageKind', 'sections']) && oneOf(value.pageKind, ['home', 'institutional', 'commercial-hub', 'library']) &&
-    arrayOf(value.sections, row => object(row) && oneOf(row.type, ['prose', 'selection', 'governed-image']) &&
-      exact(row, ['type', 'heading', row.type === 'prose' ? 'body' : row.type === 'selection' ? 'items' : 'image']) && string(row.heading) &&
-      (row.type === 'prose' ? rich(row.body) : row.type === 'selection' ? arrayOf(row.items, link) :
-        exact(row.image, ['title', 'alt']) && string(row.image.title) && string(row.image.alt)))
+    (value.reviewedAt === undefined || string(value.reviewedAt)) && (value.contentUpdatedAt === undefined || string(value.contentUpdatedAt)),
+  pages: value => exact(value, ['pageKind', 'sections']) && oneOf(value.pageKind, ['home', 'institutional', 'commercial-hub', 'library']) &&
+    arrayOf(value.sections, row => object(row) && string(row.type) && Object.hasOwn(blockSchemas, row.type) &&
+      blockSchemas[row.type as PageBlockType](row)),
 }
 
 /** Closed runtime check for the actual JSON returned to anonymous clients. */
@@ -76,5 +82,5 @@ export function isPublicContentV1(value: unknown): value is PublicContentV1 {
     !arrayOf(value.contextualLinks, row => exact(row, ['label', 'target']) && string(row.label) && link(row.target)) ||
     !object(value.related) || Object.entries(value.related).some(([key, links]) => !publicCollections.includes(key as PublicCollection) || !arrayOf(links, link)) ||
     !arrayOf(value.highlights, row => exact(row, ['target'], ['caption']) && link(row.target) && (row.caption === undefined || string(row.caption)))) return false
-  return details(value.collection as PublicCollection, value.details)
+  return detailsSchemas[value.collection as PublicCollection](value.details)
 }
