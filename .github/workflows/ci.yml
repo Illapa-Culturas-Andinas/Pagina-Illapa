@@ -93,6 +93,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      ILLAPA_MEDIA_DIR: /tmp/illapa-ter11-content-fixture
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       CMS_TEST_REST_URL: http://127.0.0.1:3001
@@ -119,11 +120,16 @@ jobs:
             sleep 2
           done
           NODE_ENV=production pnpm --filter @illapa/cms test:content
+          NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/site-settings.integration.ts
           pnpm --filter @illapa/cms test:panel
       - name: Recover populated route history and rehearse disposable down/up
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/content-recovery.sh
+      - name: Restore governed media volume with cloned PostgreSQL and verify private GET HEAD
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/media-volume-recovery.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -134,7 +140,7 @@ jobs:
           retention-days: 7
 
   editorial-integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
       postgres:
@@ -178,11 +184,47 @@ jobs:
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-editorial.log' EXIT
           for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api/editorial-fixture; then break; fi
+            if curl -s -o /dev/null http://127.0.0.1:3001/api/travel-resources; then break; fi
             sleep 2
           done
           NODE_ENV=production PAYLOAD_CONFIG_PATH=test/editorial.config.ts CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-editorial.log pnpm --filter @illapa/cms test:editorial
+          pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+          TRAVEL_PROOF_PANEL=1 CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec playwright test travel-resources.spec.ts
       - name: Recover actual editorial versions, grants and immutable audit
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/editorial-recovery.sh
+
+  composed-policy-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_editorial_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_editorial_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @illapa/cms migrate
+      - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
+      - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/combined.integration.ts

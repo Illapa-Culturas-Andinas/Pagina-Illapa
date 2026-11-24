@@ -96,9 +96,9 @@ Ejemplos del cuerpo de los comandos:
 
 `edit` añade `content` al segundo formato. La respuesta es `{ id, version, state }`. Conservar la versión devuelta para las siguientes acciones. Para Local API, crear un `PayloadRequest` autenticado con `createLocalReq` y llamar a `editorialCommand(req, slug, fields, input)`: slug y fields proceden de configuración servidor, nunca de parámetros HTTP. No usar `payload.update` como atajo ni añadir endpoints que acepten un usuario arbitrario.
 
-TER-10 implementa cinco modelos, validación de referencias, registro SQL de rutas y el espacio editorial `/admin/editorial`. El panel permite miembros con concesiones vigentes; las APIs administrativas conservan su autorización propia. Media binaria por sitio sigue en TER-11. TER-13 definirá los contratos de lectura pública y deberá resolver qué snapshot aprobado/publicado exponer. Actualmente incluso el contenido publicado requiere membresía: no hay acceso público implícito.
+TER-10 implementa cinco modelos, validación de referencias, registro SQL de rutas y el espacio editorial `/admin/editorial`. El panel permite miembros con concesiones vigentes; las APIs administrativas conservan su autorización propia. TER-11 gobierna la carga, la revisión y la entrega privada de archivos por sitio. Consulte el [contrato de medios y recuperación](../content-model/MEDIA.md). TER-13 definirá los contratos de lectura pública y deberá resolver qué snapshot aprobado/publicado exponer. Actualmente incluso el contenido publicado requiere membresía: no hay acceso público implícito.
 
-La colección `editorial-fixture` vive exclusivamente en `test/editorial.config.ts`. Producción no importa ese archivo. Su configuración y esquema exigen la base `illapa_editorial_test`; CI selecciona explícitamente esa configuración en un checkout desechable para construir el servidor REST. La configuración y las migraciones de producción no registran la colección fixture.
+La colección `travel-resources` vive exclusivamente en `test/editorial.config.ts`. Producción no importa ese archivo. Su configuración y esquema exigen la base `illapa_editorial_test`; CI selecciona explícitamente esa configuración en un checkout desechable para construir el servidor REST. La configuración y las migraciones de producción no registran la colección fixture.
 
 ## Operación, migraciones y recuperación
 
@@ -131,3 +131,9 @@ No se realizó merge ni despliegue. No hay herramienta Linear conectada en esta 
 `src/editorial/lexical.ts` acepta una gramática cerrada y el LinkNode interno v3 de Payload. Sus referencias primitivas se autorizan por sitio bajo el mismo guard TER-9 y se revalidan al publicar. No se aceptan HTML, CSS, URLs inline externas ni documentos poblados. La huella incluye encabezados, orden, formatos y destino de cada enlace. Las pruebas manipulan una referencia directamente en JSONB después de aprobar y comprueban el rechazo; también revocan al revisor y rechazan la publicación.
 
 El adaptador del panel no agrega privilegios ni habilita escrituras nativas. Conservar el borrador ante errores y navegación no constituye autosave ni almacenamiento persistente. La decisión de descartar usa un diálogo modal y el navegador controla el aviso de salida. Un POST reconocido con GET fallido conserva identidad y versión para reintentar un edit; una respuesta POST perdida sigue siendo un caso de resultado incierto, sin promesa de idempotencia.
+
+## Medios retirados y cargas
+
+El publicador del sitio registra el motivo de retirada en `media_withdrawals` y un evento `withdraw` en `media_events`. La clave única identifica el medio inmutable y su UUID. El bloqueo de autoridad serializa publicación, retirada y asociación de revisiones. La consulta que autoriza cada descarga establece el orden frente a la retirada. Conserve el historial de licencias y actores para auditoría.
+
+Cada editor dispone de 20 intentos de decodificación por minuto en total. El límite acota la transformación de imágenes de hasta 32 megapíxeles y 12 MiB por archivo. Se comprueba de nuevo su autoridad dentro de la transacción antes de escribir archivos. La reconciliación usa el mismo bloqueo y un margen de 24 horas para recuperar escrituras parciales. Los PDF permanecen privados y requieren revisión adicional antes de cualquier entrega anónima.

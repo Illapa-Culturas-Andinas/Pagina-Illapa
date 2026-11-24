@@ -13,7 +13,18 @@ export const readSite: Access = async ({ req }) => {
 /** Closed persisted field contract, recursively checked; locales need a separate
  * version contract. Compound values are included in the native version digest.
  */
-export function editorialCollection(slug: string, fields: Field[]): CollectionConfig {
+export type EditorialExtension = {
+  publishedReferencesOnly?: boolean
+  /** Permit draft references, but require published targets at publication. */
+  publishedReferencesOnPublish?: boolean
+  uniqueSite?: boolean
+  slug: string
+  fields: Field[]
+  /** Route ownership is opt-in and requires an approved route migration. */
+  routable?: boolean
+}
+
+export function editorialCollection({ slug, fields, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
     if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
@@ -29,6 +40,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
   })
   return {
     slug,
+    custom: { illapaEditorial: { routable, publishedReferencesOnly, publishedReferencesOnPublish } },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
@@ -50,7 +62,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
       return Response.json(await editorialCommand(req, slug, contentFields, input))
     } }],
     fields: [
-      { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true },
+      { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true, unique: uniqueSite },
       ...fields,
     ],
   }

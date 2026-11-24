@@ -1,28 +1,24 @@
-import type { CollectionConfig } from 'payload'
-import { isAdministrator } from '../access/administrator.ts'
+import { APIError, type CollectionConfig } from 'payload'
+import { mediaRead } from '../media/read.ts'
 
-// Assets remain private during the initial bootstrap.
-// Public read access requires a reviewed media publication policy.
 export const Media: CollectionConfig = {
   slug: 'media',
-  access: {
-    read: isAdministrator,
-    create: isAdministrator,
-    update: isAdministrator,
-    delete: isAdministrator,
-  },
+  admin: { useAsTitle: 'title', description: 'Use Medios editoriales para cargar, revisar y publicar.' },
+  access: { read: mediaRead, create: () => false, update: () => false, delete: () => false },
+  hooks: { beforeOperation: [({ operation, args }) => {
+    if (!['read', 'count'].includes(operation)) throw new APIError('Use el flujo de medios', 403)
+    return { ...args, overrideAccess: false }
+  }] },
   fields: [
+    { name: 'site', type: 'relationship', relationTo: 'sites', index: true },
     { name: 'title', type: 'text', localized: true, required: true },
     { name: 'alt', type: 'text', localized: true },
     { name: 'rightsHolder', type: 'text', required: true },
     { name: 'sourceUrl', type: 'text' },
+    { name: 'license', type: 'text' },
+    { name: 'rightsEvidence', type: 'text' },
+    { name: 'revision', type: 'text' },
+    { name: 'kind', type: 'text' },
+    { name: 'state', type: 'text' },
   ],
-  upload: {
-    staticDir: 'media',
-    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'application/pdf'],
-    imageSizes: [
-      { name: 'card', width: 640, height: 427 },
-      { name: 'hero', width: 1440 },
-    ],
-  },
 }

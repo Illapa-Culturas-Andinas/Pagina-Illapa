@@ -16,9 +16,9 @@ Implementación privada sobre Payload 3.93.0 y PostgreSQL 17. La navegación ing
 
 Se comparten título, resumen, contenido Lexical, ruta propuesta, decisión de cambio de URL, SEO, referencias documentales de medios, enlaces contextuales y destacados ordenados. Los IDs se referencian sin duplicar documentos. El orden de arrays/selecciones forma parte de la versión aprobada.
 
-**Categories:** no se crea otra taxonomía en esta entrega. La geografía corresponde a Destinations; la actividad a Experiences; los hubs con intención comercial a Pages. Una categoría editorial independiente necesita un caso funcional que no duplique esos conceptos. Ninguna relación/faceta genera automáticamente una URL indexable.
+**Categorías y etiquetas:** las dos taxonomías privadas clasifican contenido del sitio. El panel permite administrar términos jerárquicos y asignarlos sin generar una URL ni incorporar campos SEO. La geografía, las actividades y los hubs comerciales conservan sus propias colecciones.
 
-**Medios / TER-11:** `mediaReferences` conserva identificador documental, evidencia de derechos, alt y uso gallery/social para revisión humana. No son uploads aprobados ni una API de acceso al archivo, ni una verificación automática de licencia. Media permanece solo para administradores hasta su contrato de autorización por sitio; los editores no reciben acceso transversal a la medioteca. TER-11 debe definir referencias binariamente verificables, variantes y entrega de imágenes. No se declara esa dependencia terminada.
+**Medios.** Las cinco colecciones relacionan cada uso con una revisión publicada de su sitio. Consulte el [manual de medios, recuperación y propuesta TER-13](MEDIA.md).
 
 ## Registro de rutas y fuente de verdad
 
