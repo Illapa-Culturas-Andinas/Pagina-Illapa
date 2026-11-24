@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, getPayload } from 'payload'
 import config from '../src/payload.config'
 import { editorialFields } from '../src/collections/content/fields'
 import { legacyTermSlugCounts } from '../src/collections/taxonomy/adoption'
-import { editorialCommand } from '../src/editorial/workflow'
+import { editorialCommand, fingerprint } from '../src/editorial/workflow'
 import { assertDisposableDown } from '../src/operations/disposableDatabase'
 import { down, up } from '../src/migrations/20261124_120000_taxonomy_admin'
 
@@ -41,8 +42,47 @@ try {
   const call = async (user: typeof editor, action: string, id: string, version: string, content?: object) =>
     editorialCommand(await createLocalReq({ user }, payload), 'categories', fields,
       { action, id, expectedVersion: version, ...(content ? { content } : {}) })
+  // Reconstruct a pre-migration native draft and its approval without changing any existing evidence.
+  const pool = payload.db.pool
+  const id = String(original.id)
+  const native = (await pool.query<{ id: number; version_site_id: number }>(`
+    INSERT INTO _categories_v(parent_id,version_site_id,version_title,version_created_at,version_updated_at,version__status,latest)
+    SELECT id,site_id,title,created_at,updated_at,'draft',true FROM categories WHERE id=$1 RETURNING id,version_site_id`, [id])).rows[0]
+  const version = String(native.id)
+  const snapshot = async () => (await payload.findVersionByID({ collection: 'categories', id: version, depth: 0 })).version
+  const historical = await snapshot()
+  const hash = fingerprint(historical, ['title', 'description', 'parent'], native.version_site_id)
+  await pool.query(`INSERT INTO editorial_revisions(collection,document_id,version_id,author_id,site_id,content_hash)
+    VALUES ('categories',$1,$2,$3,$4,$5)`, [id, version, editor.id, native.version_site_id, hash])
+  await pool.query("UPDATE editorial_resources SET state='in-review',version_id=$1,author_id=$2 WHERE collection='categories' AND document_id=$3",
+    [version, editor.id, id])
+  await assert.rejects(() => call(reviewer, 'approve', id, version), /slug normalizado/)
+  await pool.query("UPDATE editorial_resources SET state='approved' WHERE collection='categories' AND document_id=$1", [id])
+  await pool.query("INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action) VALUES('categories',$1,$2,$3,'approve')",
+    [id, version, reviewer.id])
+  await assert.rejects(() => call(publisher, 'publish', id, version), /slug normalizado/)
+  assert.equal((await pool.query("SELECT action FROM editorial_events WHERE collection='categories' AND document_id=$1 AND version_id=$2", [id, version])).rowCount, 1)
+  assert.equal((await pool.query("SELECT slug FROM taxonomy_slug_claims WHERE collection='categories' AND document_id=$1", [id])).rowCount, 0)
+  assert.equal((await pool.query('SELECT slug FROM categories WHERE id=$1', [id])).rows[0].slug, null)
+
+  // Exercise both lifecycle dispositions and a broken owner inside a rolled-back transaction.
+  await assert.rejects(payload.db.drizzle.transaction(async tx => {
+    for (const [status, disposition] of [['active', 'adopt'], ['draft', 'defer-publication'], ['archived', 'retain-archived']] as const) {
+      await tx.execute(sql`UPDATE sites SET status=${status} WHERE id=${native.version_site_id}`)
+      const rows = await legacyTermSlugCounts(tx)
+      assert.equal(rows.find(row => row.siteId === 'ter10-en' && row.collection === 'categories')?.disposition, disposition)
+    }
+    await tx.execute(sql`INSERT INTO tags(site_id,title,_status) VALUES (NULL,'Unassigned','published')`)
+    const orphan = (await legacyTermSlugCounts(tx)).find(row => row.siteId === null && row.collection === 'tags')
+    assert.equal(orphan?.integrityErrorCount, 1)
+    assert.equal(orphan?.disposition, 'investigate-integrity')
+    tx.rollback()
+  }), /Rollback/)
+
   const slug = `adopted-root-${original.id}`
-  const edited = await call(editor, 'edit', String(original.id), original.version_id, { slug })
+  const edited = await call(editor, 'edit', id, version, { slug })
+  assert.notEqual(edited.version, version)
+  await assert.rejects(() => call(publisher, 'publish', edited.id, edited.version), /approval/)
   await call(editor, 'submit', edited.id, edited.version)
   await call(reviewer, 'approve', edited.id, edited.version)
   await call(publisher, 'publish', edited.id, edited.version)
@@ -52,6 +92,15 @@ try {
   assert.equal((await payload.db.pool.query('SELECT slug FROM categories WHERE id=$1', [original.id])).rows[0].slug, slug)
   assert.equal((await payload.db.pool.query('SELECT published FROM taxonomy_slug_claims WHERE collection=$1 AND document_id=$2 AND slug=$3',
     ['categories', String(original.id), slug])).rows[0].published, true)
+  await assert.rejects(payload.db.drizzle.transaction(async tx => {
+    await tx.execute(sql`DELETE FROM taxonomy_slug_claims WHERE collection='categories' AND document_id=${id}`)
+    const rows = await legacyTermSlugCounts(tx)
+    const row = rows.find(row => row.siteId === 'ter10-en' && row.collection === 'categories')
+    assert.ok(row)
+    assert.equal(row.integrityErrorCount, 1)
+    assert.equal(row.disposition, 'investigate-integrity')
+    tx.rollback()
+  }), /Rollback/)
   const nextSlug = `${slug}-revised`
   const revised = await call(editor, 'edit', edited.id, edited.version, { slug: nextSlug })
   assert.notEqual(revised.version, edited.version)
@@ -68,6 +117,8 @@ try {
   assert.equal((await payload.db.pool.query("SELECT count(*)::integer AS n FROM route_claims WHERE collection='categories'")).rows[0].n, 0)
   assert.equal((await payload.db.pool.query('SELECT content_hash FROM editorial_revisions WHERE collection=$1 AND document_id=$2 AND version_id=$3',
     ['categories', String(original.id), original.version_id])).rows[0].content_hash, original.content_hash)
+  assert.deepEqual(await snapshot(), historical)
+  assert.equal((await pool.query("SELECT content_hash FROM editorial_revisions WHERE collection='categories' AND document_id=$1 AND version_id=$2", [id, version])).rows[0].content_hash, hash)
   console.log('Taxonomy legacy adoption: populated migration detects null slugs; authorized edit/review/publication resolves one without changing approved history')
 } finally {
   await payload.destroy()
