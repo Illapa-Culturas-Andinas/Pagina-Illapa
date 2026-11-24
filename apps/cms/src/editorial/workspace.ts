@@ -1,5 +1,5 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
-import { contentFields, contentTypes } from '../collections/content/fields'
+import { editorialFields, editorialTypes } from '../collections/content/fields'
 import { preauthenticate, requireEditorialIdentity } from './authority'
 import { normalizePathname } from '../routing/pathname'
 
@@ -40,7 +40,7 @@ export async function workspace(req: PayloadRequest) {
   if (params.get('mode') === 'choices') {
     const query = (params.get('q') ?? '').slice(0, 100)
     const choices: Record<string, unknown> = {}
-    for (const type of contentTypes) {
+    for (const type of editorialTypes) {
       const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
         where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }] }, limit: 100, sort: 'title' })
       choices[type] = result.docs.map(doc => ({ id: doc.id, title: doc.title }))
@@ -54,7 +54,7 @@ export async function workspace(req: PayloadRequest) {
     return Response.json({ pathname, owner: claim.rows[0] ?? null })
   }
   const collection = params.get('collection') ?? 'pages'
-  if (!(contentTypes as readonly string[]).includes(collection)) throw new APIError('Colección no permitida', 400)
+  if (!(editorialTypes as readonly string[]).includes(collection)) throw new APIError('Colección no permitida', 400)
   const documents = await req.payload.find({ collection: collection as CollectionSlug, req, overrideAccess: false, depth: 0, draft: true,
     where: { site: { equals: site.id } }, limit: 100, page: Math.max(1, Math.min(100000, Number(params.get('page')) || 1)), sort: '-updatedAt' })
   // A selected document can move off this page after another author's update.
@@ -70,7 +70,7 @@ export async function workspace(req: PayloadRequest) {
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id))])
   const choices: Record<string, unknown> = {}
-  for (const type of contentTypes) {
+  for (const type of editorialTypes) {
     const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
       where: { site: { equals: site.id } }, limit: 100, sort: 'title' })
     choices[type] = result.docs.map(doc => ({ id: doc.id, title: doc.title }))
@@ -83,5 +83,5 @@ export async function workspace(req: PayloadRequest) {
   const inbound = id ? await req.payload.db.pool.query(`SELECT l.* FROM content_links l JOIN editorial_resources r ON r.collection=l.collection AND r.document_id=l.document_id
     WHERE r.site_id=$1 AND l.target_collection=$2 AND l.target_id=$3`, [site.id, collection, id]) : { rows: [] }
   return Response.json({ sites, documents: documents.docs, totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
-    fields: contentFields(collection as typeof contentTypes[number]).map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows })
+    fields: editorialFields(collection as typeof editorialTypes[number]).map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows })
 }
