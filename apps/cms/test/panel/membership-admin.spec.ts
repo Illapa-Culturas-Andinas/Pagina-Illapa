@@ -34,7 +34,9 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   await page.waitForURL(/\/admin\/collections\/users\/\d+$/)
 
   const retainedGrant = await grant(page, email, 'ter10-en', 'editor')
-  const revokedGrant = await grant(page, email, 'ter10-sandbox', 'reviewer')
+  // Sites uses `name` as its native Payload option title, while the workspace
+  // and authorization contract use the stable `siteId`.
+  const revokedGrant = await grant(page, email, 'Editorial sandbox', 'reviewer')
   expect(retainedGrant).not.toBe(revokedGrant)
 
   const login = await page.request.post('/api/users/login', { data: { email, password } })
