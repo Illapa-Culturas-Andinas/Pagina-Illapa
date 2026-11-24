@@ -80,7 +80,7 @@ function EditorControls({ id, value, choices, readOnly }: { id: string; value: u
       {button('Negrita', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold'))}{button('Énfasis', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic'))}
       {button('Deshacer', () => editor.dispatchCommand(UNDO_COMMAND, undefined))}{button('Rehacer', () => editor.dispatchCommand(REDO_COMMAND, undefined))}
       <label htmlFor={id + '-link'}>Destino del enlace interno<select id={id + '-link'} disabled={readOnly} value={target} onChange={event => setTarget(event.target.value)}>
-        <option value="">Seleccionar contenido del sitio</option>{Object.entries(choices ?? {}).flatMap(([type, docs]) => docs.map(doc => <option key={`${type}:${doc.id}`} value={`${type}:${doc.id}`}>{type}: {doc.title}</option>))}
+        <option value="">Seleccionar contenido del sitio</option>{Object.entries(choices ?? {}).filter(([type]) => type !== 'categories' && type !== 'tags').flatMap(([type, docs]) => docs.map(doc => <option key={`${type}:${doc.id}`} value={`${type}:${doc.id}`}>{type}: {doc.title}</option>))}
       </select></label>
       {button('Aplicar enlace', () => link())}{button('Quitar enlace', () => link(true))}
     </div><p role="status">{message}</p>

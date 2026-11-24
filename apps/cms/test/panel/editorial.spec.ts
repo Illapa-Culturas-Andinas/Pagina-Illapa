@@ -349,3 +349,20 @@ test('required selection stays a draft until completed, independently reviewed a
     await testInfo.attach('Approved required selection', { body: JSON.stringify(published.sections), contentType: 'application/json' })
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
 })
+
+test('editor saves a private category with a parent from the selected site', async ({ page }) => {
+  await login(page, 'editor')
+  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('categories')
+  const parent = page.locator('[id="parent"]')
+  await expect(parent).toBeVisible()
+  await expect(page.locator('[id="pathname"]')).toHaveCount(0)
+  await expect(parent.getByRole('option', { name: /Foreign private term/ })).toHaveCount(0)
+  await parent.selectOption({ label: 'Categorías: Root' })
+  const title = 'Categoría de prueba ' + Date.now()
+  await page.locator('[id="title"]').fill(title)
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
+  await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
+  await expect(page.locator('[id="title"]')).toHaveValue(title)
+  await expect(parent.locator('option:checked')).toHaveText('Categorías: Root')
+})

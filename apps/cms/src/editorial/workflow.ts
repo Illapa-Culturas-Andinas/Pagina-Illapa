@@ -23,7 +23,9 @@ function canonical(value: unknown): unknown {
   return value
 }
 function fingerprint(version: object, fields: readonly string[], site: number) {
-  return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(fields.map(key => [key, Reflect.get(version, key)])) }))).digest('hex')
+  // Historical snapshots predate taxonomy assignments. Payload materializes absent hasMany values as [].
+  const digestFields = fields.filter(key => !(['categories', 'tags'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length))
+  return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(digestFields.map(key => [key, Reflect.get(version, key)])) }))).digest('hex')
 }
 
 /** The sole write entry point, for authenticated REST and trusted server callers.
@@ -132,19 +134,19 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (routable) {
         if (saved.pathname) await reserveRoute(req, site, slug, id, saved.pathname)
         else await db.execute(sql`DELETE FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'reserved'`)
-        await saveReferences(req, savedRefs, slug, id, 'draft')
       }
+      await saveReferences(req, savedRefs, slug, id, 'draft')
     } else {
       if (!resource) throw new APIError('Resource required', 404)
       const state = resource.state
       if (action === 'submit') {
         if (!['draft', 'rejected'].includes(state)) invalid('Draft or rejected version required')
+        const draft = await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 })
+        const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
+        if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
+        const refs = validateContent(schema, content, true)
+        await authorizeReferences(req, refs, site, slug, id)
         if (routable) {
-          const draft = await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 })
-          const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
-          try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
-          const refs = validateContent(schema, content, true)
-          await authorizeReferences(req, refs, site, slug, id)
           await reserveRoute(req, site, slug, id, content.pathname)
           const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
           const change = content.routeChange as { reason?: string; note?: string; decision?: string } | undefined
@@ -156,7 +158,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (resource.author_id === actor) throw new APIError('Author cannot review their own version', 403)
         // A legacy in-review snapshot may predate a stricter completion rule.
         // Reject remains available; approval must meet the current contract.
-        if (action === 'approve' && routable) {
+        if (action === 'approve') {
           if (!reviewedSnapshot) invalid('Native snapshot required')
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
           const refs = validateContent(schema, content, true)
@@ -177,14 +179,12 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`)
         if (!reviewer.rows.length) invalid('Approving reviewer authority was revoked')
         if (!reviewedSnapshot) invalid('Native snapshot required')
-        if (routable) {
-          const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
-          try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
-          const refs = validateContent(schema, content, true)
-          await authorizeReferences(req, refs, site, slug, id, true)
-          await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
-          await saveReferences(req, refs, slug, id, 'published')
-        }
+        const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
+        if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
+        const refs = validateContent(schema, content, true)
+        await authorizeReferences(req, refs, site, slug, id, true)
+        if (routable) await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
+        await saveReferences(req, refs, slug, id, 'published')
         // Publish the exact stored native snapshot, never content supplied by the publisher.
         writes.add(req)
         await payload.update({ collection, id, req, overrideAccess: false, draft: false,
