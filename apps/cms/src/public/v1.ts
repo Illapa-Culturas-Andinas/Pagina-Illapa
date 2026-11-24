@@ -1,6 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
-import { createLocalReq, type Payload } from 'payload'
-import { getPublicProjection, record, id, requiredString, optionalString, array } from './projections'
+import { createLocalReq, type CollectionSlug, type Payload } from 'payload'
+import { getPublicProjection, record, id, requiredString, optionalString, array, type PublicExtensionProjection } from './projections'
 import { fingerprint } from '../editorial/workflow'
 import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
@@ -8,7 +8,7 @@ import { isPublicContentV1, type PublicContentV1, publicCollections, type Public
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
 
-function publicationFields(payload: Payload, collection: PublicCollection): readonly string[] {
+function publicationFields(payload: Payload, collection: CollectionSlug): readonly string[] {
   const editorial = payload.collections[collection]?.config.custom?.illapaEditorial
   if (editorial?.routable !== true || !Array.isArray(editorial.contentFields) ||
     !editorial.contentFields.length || !editorial.contentFields.every((field: unknown) => typeof field === 'string')) {
@@ -19,11 +19,19 @@ function publicationFields(payload: Payload, collection: PublicCollection): read
 
 /** One MVCC generation covers route ownership, exact native version and links. */
 export async function readPublicContent(payload: Payload, siteId: string, pathname: string): Promise<PublicContentV1> {
+  return readWithRetry(payload, siteId, pathname, false) as Promise<PublicContentV1>
+}
+
+export function readConfiguredPublicContent(payload: Payload, siteId: string, pathname: string) {
+  return readWithRetry(payload, siteId, pathname, true)
+}
+
+async function readWithRetry(payload: Payload, siteId: string, pathname: string, extensions: boolean) {
   // A concurrent publication can invalidate a row lock in a repeatable-read
   // snapshot. Retry the entire read with a fresh snapshot, never a partial DTO.
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await readPublicContentOnce(payload, siteId, pathname)
+      return await readPublicContentOnce(payload, siteId, pathname, extensions)
     } catch (error) {
       const cause = error instanceof Error && 'cause' in error ? error.cause : undefined
       if (attempt === 2 || !cause || typeof cause !== 'object' || !('code' in cause) || cause.code !== '40001') throw error
@@ -32,7 +40,7 @@ export async function readPublicContent(payload: Payload, siteId: string, pathna
   throw new PublicReadError(503)
 }
 
-async function readPublicContentOnce(payload: Payload, siteId: string, pathname: string): Promise<PublicContentV1> {
+async function readPublicContentOnce(payload: Payload, siteId: string, pathname: string, extensions: boolean) {
   const req = await createLocalReq({}, payload)
   const transactionID = await payload.db.beginTransaction({ isolationLevel: 'repeatable read' })
   if (transactionID == null) throw new PublicReadError(503)
@@ -48,14 +56,19 @@ async function readPublicContentOnce(payload: Payload, siteId: string, pathname:
       WHERE s.site_id=${siteId} AND s.status='active' AND c.pathname=${pathname} AND c.state='published'
       FOR SHARE OF s, c`)).rows[0]
     const projection = getPublicProjection(owner?.collection)
-    if (!owner || !projection) throw new PublicReadError(404)
-    const { collection } = projection
+    if (!owner) throw new PublicReadError(404)
+    const collection = owner.collection as CollectionSlug
+    const config = Object.hasOwn(payload.collections, collection) ? payload.collections[collection].config.custom : undefined
+    const extension: PublicExtensionProjection | undefined = extensions && !projection &&
+      config?.illapaEditorial?.routable === true ? config.illapaPublicExtension : undefined
+    if (!projection && !extension) throw new PublicReadError(404)
     const fields = publicationFields(payload, collection)
     const versions = await payload.findVersions({ collection, req, overrideAccess: true, where: { id: { equals: owner.version_id }, parent: { equals: owner.document_id } }, limit: 1, depth: 0 })
     const snapshot = versions.docs[0]?.version
-    if (!snapshot || fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
+    if (!snapshot || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
+      fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
     const data = snapshot as unknown as Record<string, unknown>
-    const sections = projection.sections?.(data) ?? []
+    const sections = (projection ?? extension)?.sections?.(data) ?? []
     const mediaRows = Array.isArray(data.mediaReferences) ? data.mediaReferences : []
     if (mediaRows.length > 100) throw new PublicReadError(503)
     const imageIds = sections.flatMap(({ block, row }) => block.imageId ? [block.imageId(row)] : [])
@@ -138,6 +151,14 @@ async function readPublicContentOnce(payload: Payload, siteId: string, pathname:
       }
       return convert((value as { root: unknown }).root) as RichNode
     }
+    if (extension) {
+      const result = await extension.project(data, { db, site: owner.site_id, siteId, pathname, rich, resolve, media, sections, parentLink: null })
+      if (!extension.validate(result)) throw new PublicReadError(503)
+      await payload.db.commitTransaction(transactionID)
+      return result
+    }
+    if (!projection) throw new PublicReadError(503)
+    const publicCollection = projection.collection
     const contextualLinks = array(data.contextualLinks).flatMap(row => { const target = resolve(row.target); return target && typeof row.label === 'string' ? [{ label: row.label, target }] : [] })
     const related: PublicContentV1['related'] = {}
     for (const type of publicCollections) if (type !== collection) related[type] = (Array.isArray(data[type]) ? data[type] : []).flatMap((value: unknown) => resolve(value, type) ? [resolve(value, type)!] : [])
@@ -172,7 +193,7 @@ async function readPublicContentOnce(payload: Payload, siteId: string, pathname:
         const ancestor = version.docs[0]?.version
         if (!ancestor || fingerprint(ancestor, fields, owner.site_id) !== event.content_hash ||
           Reflect.get(ancestor, 'pathname') !== claim.pathname || typeof Reflect.get(ancestor, 'title') !== 'string') throw new PublicReadError(503)
-        const link: PublicLink = { collection, pathname: claim.pathname, title: Reflect.get(ancestor, 'title') as string }
+        const link: PublicLink = { collection: publicCollection, pathname: claim.pathname, title: Reflect.get(ancestor, 'title') as string }
         if (!parentLink) parentLink = link
         ancestors.unshift(link)
         parent = id(Reflect.get(ancestor, 'parent'))

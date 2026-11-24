@@ -22,7 +22,7 @@ export type PublicContentV1 = { [K in PublicCollection]: Common & { collection: 
 
 type Shape = Record<string, unknown>
 const object = (value: unknown): value is Shape => value !== null && typeof value === 'object' && !Array.isArray(value)
-const exact = (value: unknown, required: readonly string[], optional: readonly string[] = []): value is Shape =>
+export const exact = (value: unknown, required: readonly string[], optional: readonly string[] = []): value is Shape =>
   object(value) && required.every(key => key in value) && Object.keys(value).every(key => required.includes(key) || optional.includes(key))
 const string = (value: unknown): value is string => typeof value === 'string'
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(string)
@@ -51,6 +51,11 @@ const blockSchemas: Record<PageBlockType, (value: unknown) => boolean> = {
   selection: value => exact(value, ['type', 'heading', 'items']) && string(value.heading) && arrayOf(value.items, link),
   'governed-image': value => exact(value, ['type', 'heading', 'image']) && string(value.heading) &&
     exact(value.image, ['title', 'alt']) && string(value.image.title) && string(value.image.alt),
+}
+
+export function isPublicSection(value: unknown, types: readonly PageBlockType[]): boolean {
+  return object(value) && string(value.type) && types.includes(value.type as PageBlockType) &&
+    blockSchemas[value.type as PageBlockType](value)
 }
 
 const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
