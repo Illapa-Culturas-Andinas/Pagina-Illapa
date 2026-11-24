@@ -1,4 +1,4 @@
-export type Reference = { collection: string; id: string; path: string; mediaUsage?: string }
+export type Reference = { collection: string; id: string; path: string; mediaUsage?: string; approvedMedia?: boolean }
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const collections = ['tours', 'destinations', 'experiences', 'articles', 'pages']
 

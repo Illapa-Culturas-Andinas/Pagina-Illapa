@@ -1,3 +1,4 @@
+import * as taxonomyAdmin from './20261124_120000_taxonomy_admin'
 import * as migration_20261117_175051 from './20261117_175051';
 import * as migration_20261117_200000 from './20261117_200000';
 import * as migration_20261118_150915_ter9_memberships from './20261118_150915_ter9_memberships';
@@ -52,4 +53,5 @@ export const migrations = [
     down: migration_20261124_042958_site_settings.down,
     name: '20261124_042958_site_settings'
   },
+  { ...taxonomyAdmin, name: '20261124_120000_taxonomy_admin' },
 ];

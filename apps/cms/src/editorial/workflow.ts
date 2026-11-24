@@ -5,6 +5,8 @@ import { currentActor, lockAuthority, preauthenticate, requireRole } from './aut
 import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
 import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
+import { isTaxonomy } from '../collections/content/fields'
+import { claimTermSlug, normalizeTermSlug, protectTermParent, taxonomyMetadata } from './taxonomy'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -22,9 +24,10 @@ function canonical(value: unknown): unknown {
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => [key, canonical(item)]))
   return value
 }
-function fingerprint(version: object, fields: readonly string[], site: number) {
+function fingerprint(version: object, fields: readonly string[], site: number, taxonomy: boolean) {
   // Historical snapshots predate taxonomy assignments. Payload materializes absent hasMany values as [].
-  const digestFields = fields.filter(key => !(['categories', 'tags'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length))
+  const digestFields = fields.filter(key => !(['categories', 'tags'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length) &&
+    !(taxonomy && taxonomyMetadata.includes(key) && Reflect.get(version, key) == null))
   return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(digestFields.map(key => [key, Reflect.get(version, key)])) }))).digest('hex')
 }
 
@@ -52,6 +55,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   const payload = incoming.payload
   // Collection custom metadata is server-owned; callers cannot alter route policy.
   const routable = config.custom?.illapaEditorial?.routable === true
+  const taxonomy = isTaxonomy(slug)
   const publishedOnly = config.custom?.illapaEditorial?.publishedReferencesOnly === true
   const publishedOnPublish = config.custom?.illapaEditorial?.publishedReferencesOnPublish === true
   const schema = config.fields.filter(field => 'name' in field && fields.includes(field.name))
@@ -96,12 +100,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       const evidence = await db.execute<{ content_hash: string }>(sql`SELECT content_hash FROM editorial_revisions
         WHERE collection = ${slug} AND document_id = ${resource.document_id} AND version_id = ${resource.version_id}`)
       if (String(latest.docs[0]?.id) !== resource.version_id || !latest.docs[0] ||
-        fingerprint(latest.docs[0].version, fields, site) !== evidence.rows[0]?.content_hash) invalid('Native revision changed')
+        fingerprint(latest.docs[0].version, fields, site, taxonomy) !== evidence.rows[0]?.content_hash) invalid('Native revision changed')
       reviewedSnapshot = latest.docs[0].version
     }
     let next: State = 'draft'
     let version = resource?.version_id ?? ''
     let id = resource?.document_id ?? ''
+    let slugChange: { from: string | null; to: string } | undefined
     if (action === 'create' || action === 'edit') {
       const content = draftInput(schema, object(command.content))
       if (!Object.keys(content).length || Object.keys(content).some(key => !fields.includes(key))) throw new APIError('Invalid content fields', 400)
@@ -109,11 +114,20 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         try { content.pathname = normalizePathname(content.pathname) } catch (error) { throw new APIError((error as Error).message, 400) }
       }
       const previous = action === 'edit' ? await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 }) : {}
+      if (taxonomy) {
+        const oldSlug = Reflect.get(previous, 'slug') as string | null | undefined
+        const termSlug = normalizeTermSlug(content.slug ?? oldSlug ?? content.title ?? Reflect.get(previous, 'title'))
+        content.slug = termSlug
+        content.sortOrder = content.sortOrder ?? Reflect.get(previous, 'sortOrder') ?? 0
+        content.indexIntent = content.indexIntent ?? Reflect.get(previous, 'indexIntent') ?? 'noindex'
+        if (termSlug !== oldSlug) slugChange = { from: oldSlug ?? null, to: termSlug }
+      }
       if (slug === 'tours' && Reflect.get(previous, 'productIdentity') && content.productIdentity !== undefined && content.productIdentity !== Reflect.get(previous, 'productIdentity')) invalid('La identidad del producto es estable; cree otro producto si corresponde')
       const merged = { ...Object.fromEntries(fields.map(key => [key, Reflect.get(previous, key)])), ...content }
       if (routable) { try { assertHomeRoute(slug, merged) } catch (error) { throw new APIError((error as Error).message, 400) } }
       const refs = validateContent(schema, merged, false)
       await authorizeReferences(req, refs, site, slug, id, publishedOnly)
+      if (taxonomy && id) await protectTermParent(db, slug, id, merged.parent, 'draft')
       writes.add(req)
       const data = { ...content, site, _status: 'draft' as const }
       const doc = action === 'create'
@@ -127,12 +141,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       const saved = Object.fromEntries(fields.map(key => [key, Reflect.get(versions.docs[0].version, key)]))
       const savedRefs = validateContent(schema, saved, false)
       await authorizeReferences(req, savedRefs, site, slug, id, publishedOnly)
-      const hash = fingerprint(versions.docs[0].version, fields, site)
+      const hash = fingerprint(versions.docs[0].version, fields, site, taxonomy)
       await db.execute(sql`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
         VALUES (${slug}, ${id}, ${version}, ${actor}, ${site}, ${hash})`)
       await db.execute(sql`INSERT INTO editorial_resources (collection, document_id, site_id, version_id, author_id, state)
         VALUES (${slug}, ${id}, ${site}, ${version}, ${actor}, 'draft')
         ON CONFLICT (collection, document_id) DO UPDATE SET version_id = EXCLUDED.version_id, author_id = EXCLUDED.author_id, state = 'draft'`)
+      if (taxonomy) await claimTermSlug(db, slug, site, id, String(saved.slug), false)
       if (routable) {
         if (saved.pathname) await reserveRoute(req, site, slug, id, saved.pathname)
         else await db.execute(sql`DELETE FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'reserved'`)
@@ -147,7 +162,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
         const refs = validateContent(schema, content, true)
-        await authorizeReferences(req, refs, site, slug, id, publishedOnly, true)
+        await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
         if (routable) {
           await reserveRoute(req, site, slug, id, content.pathname)
           const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
@@ -164,7 +179,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           if (!reviewedSnapshot) invalid('Native snapshot required')
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
           const refs = validateContent(schema, content, true)
-          await authorizeReferences(req, refs, site, slug, id, publishedOnly, true)
+          await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
         }
         next = action === 'approve' ? 'approved' : 'rejected'
       } else if (action === 'return') {
@@ -186,6 +201,10 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const refs = validateContent(schema, content, true)
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
+        if (taxonomy) {
+          await protectTermParent(db, slug, id, content.parent, 'published')
+          if (typeof content.slug === 'string') await claimTermSlug(db, slug, site, id, content.slug, true)
+        }
         if (routable) await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
         await saveReferences(req, refs, slug, id, 'published')
         // Publish the exact stored native snapshot, never content supplied by the publisher.
@@ -197,8 +216,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       }
       await db.execute(sql`UPDATE editorial_resources SET state = ${next} WHERE collection = ${slug} AND document_id = ${id}`)
     }
-    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action)
-      VALUES (${slug}, ${id}, ${version}, ${actor}, ${String(action)})`)
+    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, previous_slug, next_slug)
+      VALUES (${slug}, ${id}, ${version}, ${actor}, ${String(action)}, ${slugChange?.from ?? null}, ${slugChange?.to ?? null})`)
     await payload.db.commitTransaction(transactionID)
     return { id, version, state: next }
   } catch (error) {

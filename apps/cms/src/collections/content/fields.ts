@@ -7,6 +7,7 @@ export { proseBlock, selectionBlock } from './blocks.ts'
 export const taxonomyTypes = ['categories', 'tags'] as const
 export const editorialTypes = [...contentTypes, ...taxonomyTypes] as const
 export type EditorialType = typeof editorialTypes[number]
+export const isTaxonomy = (type: string) => taxonomyTypes.some(taxonomy => taxonomy === type)
 
 // Each type owns its fields; the common contract and workflow do not branch on a slug.
 const typeFields: Record<ContentType, () => Field[]> = {
@@ -35,6 +36,12 @@ export function contentFields(type: ContentType): Field[] {
 }
 
 export function editorialFields(type: EditorialType): Field[] {
-  if (type === 'categories' || type === 'tags') return [text('title', true), { name: 'description', type: 'textarea' }, relation('parent', type, false)]
+  if (type === 'categories' || type === 'tags') return [
+    text('title', true), text('slug'), { name: 'description', type: 'textarea' },
+    { name: 'sortOrder', type: 'number', min: 0, max: 1000000 },
+    { name: 'indexIntent', type: 'select', options: ['noindex', 'index'] },
+    relation('parent', type, false),
+    { name: 'image', type: 'relationship', relationTo: 'media', custom: { illapaMediaKind: 'image', illapaApprovedMedia: true } },
+  ]
   return contentFields(type)
 }
