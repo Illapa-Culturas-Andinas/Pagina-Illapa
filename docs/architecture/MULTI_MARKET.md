@@ -33,9 +33,9 @@ Solo existe la plantilla Home funcional; las demas siguen reservadas. No hay mul
 
 ## Orden de trabajo
 1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
-2. Revisar e integrar el candidato con TER-11 y la lectura publica inicial TER-13; validar los DTO con Royer antes del consumo real por Next.js.
-3. Exponer contratos de contenido publicado y validado.
+2. Revisar e integrar el candidato con TER-11 y los endpoints TER-13 de contenido, listados y ajustes; validar los DTO con Royer antes del consumo real por Next.js.
+3. Consumir los contratos de contenido publicado y validado en el adaptador frontend cuando Royer los acepte.
 4. Implementar despliegues reales por sitio y aislamiento por host.
 5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cualquier lanzamiento. No hay cambio de DNS aprobado.
 
-El modelo editorial integrado (TER-10) contiene Destinations jerárquicos, Experiences, Tours, Articles y Pages (incluidos hubs/pilares), relaciones e índices de rutas internas. No existe colección `Categories` separada: las categorías comerciales usan `Pages/commercial-hub`, y la segmentación geográfica/actividad usa Destinations/Experiences. La arquitectura SEO/comercial y dominios definitivos dependen de TER-16/Marketing. Ver [capacidades y gates](./CMS_CAPABILITIES_AND_GATES.md).
+El modelo editorial integrado (TER-10) contiene Destinations jerárquicos, Experiences, Tours, Articles y Pages (incluidos hubs/pilares), relaciones e índices de rutas internas. El candidato agrega `categories` y `tags` como taxonomías editoriales independientes, con slug y lectura de términos publicados; no reemplazan Destinations, Experiences ni los hubs comerciales de Pages. La arquitectura SEO/comercial y dominios definitivos dependen de TER-16/Marketing. Ver [capacidades y gates](./CMS_CAPABILITIES_AND_GATES.md).
