@@ -43,3 +43,15 @@ Las pruebas de integración requieren bases desechables vacías y servidor REST 
 
 Los roles de varios registros se acumulan dentro de su sitio. Los permisos editoriales no habilitan la administración de cuentas o membresías ni la modificación de código o esquemas.
 
+## Candidato CMS (rama de integracion, sin despliegue)
+
+El arbol de `agent/illapa-cms-release-candidate` reune los PR Draft #10-25; `main` sigue separado. El panel `/admin/editorial` obtiene modelos, campos, relaciones y bloques de la configuracion confiable de Payload. Las escrituras pasan por `POST /api/{collection}/editorial`, con membresia vigente y revision exacta. `travel-resources` existe solo en `test/editorial.config.ts` y requiere la base desechable `illapa_editorial_test`; no es una coleccion comercial.
+
+- Desarrollador: registre `editorialCollection({ slug, fields, workspace: { label } })` en la configuracion del servidor. Use funciones de campos/bloques de `src/collections/content/`; genere tipos y una migracion incremental para cualquier cambio persistido. Para lectura anonima, registre y pruebe por separado una proyeccion cerrada. Consulte `src/collections/editorial/EXTENSIONS.md` y `../../docs/content-model/TER-13-PUBLIC-V1.md`.
+- Redactor: seleccione sitio en **Espacio editorial**, elija modelo, complete campos, guarde borrador y envie a revision. Para categorias/etiquetas, use slug normalizado, jerarquia del mismo sitio, imagen aprobada e intencion de indexacion. No use una categoria para duplicar un destino o una experiencia.
+- Revisor: abra la version exacta en el mismo sitio y apruebe o rechace; el autor no puede autoaprobar. Publicador: publique la version aprobada en sitio activo. Cambios posteriores crean otra revision y conservan la publicacion previa hasta nueva aprobacion.
+- Administrador: gestione Users y Site Memberships en las colecciones nativas del panel. Conceda roles por sitio, revoque la fila exacta y revise el historial. Un administrador global no recibe permisos editoriales implicitos.
+- Frontend: consuma solo DTO de `GET /public/v1/content` y el contrato versionado. La respuesta usa allowlist `PUBLIC_READ_SITE_IDS`, `no-store` y `noindex`; dominios, canonical, indexacion y adaptador de Royer requieren decisiones aparte.
+- Operacion: aplique `db:preflight` y `migrate` solo con backup coherente de PostgreSQL y volumen privado. Ejecute `taxonomy:adoption:preflight` y trate sus disposiciones por estado del sitio. Los ensayos destructivos y restore solo se permiten en clones marcados por OID; consulte `../../docs/runbooks/POSTGRESQL.md`.
+
+Para reproducir el CI de contenido en una base **desechable**: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test`; luego `migrate`, un servidor CMS real, `test:content`, `payload run test/site-settings.integration.ts` y `test:panel`, en ese orden. El fixture de `travel-resources` requiere `test/setup-editorial.ts`, un build con `test/editorial.config.ts` y su propio servidor. Nunca use estas suites en una base persistente.
