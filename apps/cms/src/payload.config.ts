@@ -28,7 +28,7 @@ export function createCMSConfig(): Config { return {
     },
   },
   collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true })),
-    ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type) })),
+    ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true })),
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true })],
   endpoints: [{ path: '/editorial/workspace', method: 'get', handler: workspace }],
   localization: {
