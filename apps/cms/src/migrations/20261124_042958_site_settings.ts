@@ -12,95 +12,95 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum__site_settings_v_version_status" AS ENUM('draft', 'published');
   CREATE TYPE "public"."enum__site_settings_v_published_locale" AS ENUM('en', 'es', 'pt');
   CREATE TABLE "site_settings_main_navigation" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
-  	"label" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL,
+    "label" varchar
   );
 
   CREATE TABLE "site_settings_footer_navigation" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
-  	"label" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL,
+    "label" varchar
   );
 
   CREATE TABLE "site_settings" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"site_id" integer,
-  	"title" varchar,
-  	"tagline" varchar,
-  	"contact_name" varchar,
-  	"contact_email" varchar,
-  	"contact_phone" varchar,
-  	"seo_title" varchar,
-  	"seo_description" varchar,
-  	"index_intent" "enum_site_settings_index_intent",
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"_status" "enum_site_settings_status" DEFAULT 'draft'
+    "id" serial PRIMARY KEY NOT NULL,
+    "site_id" integer,
+    "title" varchar,
+    "tagline" varchar,
+    "contact_name" varchar,
+    "contact_email" varchar,
+    "contact_phone" varchar,
+    "seo_title" varchar,
+    "seo_description" varchar,
+    "index_intent" "enum_site_settings_index_intent",
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "_status" "enum_site_settings_status" DEFAULT 'draft'
   );
 
   CREATE TABLE "site_settings_rels" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"tours_id" integer,
-  	"destinations_id" integer,
-  	"experiences_id" integer,
-  	"articles_id" integer,
-  	"pages_id" integer
+    "id" serial PRIMARY KEY NOT NULL,
+    "order" integer,
+    "parent_id" integer NOT NULL,
+    "path" varchar NOT NULL,
+    "tours_id" integer,
+    "destinations_id" integer,
+    "experiences_id" integer,
+    "articles_id" integer,
+    "pages_id" integer
   );
 
   CREATE TABLE "_site_settings_v_version_main_navigation" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"label" varchar,
-  	"_uuid" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" serial PRIMARY KEY NOT NULL,
+    "label" varchar,
+    "_uuid" varchar
   );
 
   CREATE TABLE "_site_settings_v_version_footer_navigation" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"label" varchar,
-  	"_uuid" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" serial PRIMARY KEY NOT NULL,
+    "label" varchar,
+    "_uuid" varchar
   );
 
   CREATE TABLE "_site_settings_v" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"parent_id" integer,
-  	"version_site_id" integer,
-  	"version_title" varchar,
-  	"version_tagline" varchar,
-  	"version_contact_name" varchar,
-  	"version_contact_email" varchar,
-  	"version_contact_phone" varchar,
-  	"version_seo_title" varchar,
-  	"version_seo_description" varchar,
-  	"version_index_intent" "enum__site_settings_v_version_index_intent",
-  	"version_updated_at" timestamp(3) with time zone,
-  	"version_created_at" timestamp(3) with time zone,
-  	"version__status" "enum__site_settings_v_version_status" DEFAULT 'draft',
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"snapshot" boolean,
-  	"published_locale" "enum__site_settings_v_published_locale",
-  	"latest" boolean
+    "id" serial PRIMARY KEY NOT NULL,
+    "parent_id" integer,
+    "version_site_id" integer,
+    "version_title" varchar,
+    "version_tagline" varchar,
+    "version_contact_name" varchar,
+    "version_contact_email" varchar,
+    "version_contact_phone" varchar,
+    "version_seo_title" varchar,
+    "version_seo_description" varchar,
+    "version_index_intent" "enum__site_settings_v_version_index_intent",
+    "version_updated_at" timestamp(3) with time zone,
+    "version_created_at" timestamp(3) with time zone,
+    "version__status" "enum__site_settings_v_version_status" DEFAULT 'draft',
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "snapshot" boolean,
+    "published_locale" "enum__site_settings_v_published_locale",
+    "latest" boolean
   );
 
   CREATE TABLE "_site_settings_v_rels" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"tours_id" integer,
-  	"destinations_id" integer,
-  	"experiences_id" integer,
-  	"articles_id" integer,
-  	"pages_id" integer
+    "id" serial PRIMARY KEY NOT NULL,
+    "order" integer,
+    "parent_id" integer NOT NULL,
+    "path" varchar NOT NULL,
+    "tours_id" integer,
+    "destinations_id" integer,
+    "experiences_id" integer,
+    "articles_id" integer,
+    "pages_id" integer
   );
 
   ALTER TABLE "payload_locked_documents_rels" ADD COLUMN "site_settings_id" integer;
