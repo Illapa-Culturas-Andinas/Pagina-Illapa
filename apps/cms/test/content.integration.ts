@@ -78,6 +78,37 @@ try {
     assert.ok(!JSON.stringify(dto).includes('approvedVersion'))
     assert.ok(!JSON.stringify(dto).includes('/assets'))
   }
+  // Two active sites share locale and path. The allowlist authorizes both, but
+  // route ownership and every projected relation remain bound to siteId.
+  const otherReviewer = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: reviewer.id, site: sites[1].id, role: 'reviewer' } })
+  const otherPublisher = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: publisher.id, site: sites[1].id, role: 'publisher' } })
+  const createOther = (type: ContentType, path: string, extra = {}) => call(outsider, type,
+    { action: 'create', siteId: 'ter10-other', content: fixture(type, path, extra) })
+  const publishOther = async (type: ContentType, doc: Doc) => {
+    await call(outsider, type, action('submit', doc))
+    await call(reviewer, type, action('approve', doc))
+    await call(publisher, type, action('publish', doc))
+  }
+  const otherDestination = await createOther('destinations', '/destinations/fixture/', { title: 'Other site destination' })
+  await publishOther('destinations', otherDestination)
+  const otherPage = await createOther('pages', '/pages/fixture/',
+    { title: 'Other site page', destinations: [Number(otherDestination.id)] })
+  await publishOther('pages', otherPage)
+  const sameRoute = '/public/v1/content?pathname=%2Fpages%2Ffixture%2F&siteId='
+  const firstSiteResponse = await http(sameRoute + 'ter10-en')
+  const secondSiteResponse = await http(sameRoute + 'ter10-other')
+  assert.equal(firstSiteResponse.status, 200); assert.equal(secondSiteResponse.status, 200)
+  const firstSite = await firstSiteResponse.json(), secondSite = await secondSiteResponse.json()
+  assert.equal(isPublicContentV1(firstSite), true); assert.equal(isPublicContentV1(secondSite), true)
+  assert.equal(firstSite.title, 'Development fixture pages')
+  assert.equal(secondSite.title, 'Other site page')
+  assert.deepEqual(secondSite.related.destinations, [{ collection: 'destinations', pathname: '/destinations/fixture/', title: 'Other site destination' }])
+  assert.ok(!JSON.stringify(secondSite).includes('Cusco development fixture'))
+  assert.equal((await http(sameRoute + 'ter10-unlisted')).status, 404)
+  await payload.delete({ collection: 'site-memberships', id: otherReviewer.id, user: admin, overrideAccess: false })
+  await payload.delete({ collection: 'site-memberships', id: otherPublisher.id, user: admin, overrideAccess: false })
   for (const url of [
     '/public/v1/content?siteId=ter10-en&pathname=%2Fmissing%2F',
     '/public/v1/content?siteId=ter10-other&pathname=%2Ftours%2Ffixture%2F',
