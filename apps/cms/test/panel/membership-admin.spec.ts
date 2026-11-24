@@ -1,0 +1,65 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const password = 'ter10-disposable-editorial-password'
+
+async function selectField(page: Page, field: string, query: string) {
+  const input = page.locator(`#field-${field} input`)
+  await input.fill(query)
+  await page.getByRole('option', { name: query, exact: true }).click()
+}
+
+async function grant(page: Page, email: string, site: string, role: string) {
+  await page.goto('/admin/collections/site-memberships/create')
+  await selectField(page, 'user', email)
+  await selectField(page, 'site', site)
+  await selectField(page, 'role', role)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.waitForURL(/\/admin\/collections\/site-memberships\/\d+$/)
+  return page.url()
+}
+
+test('administrator grants two site roles in native Payload UI and revokes one', async ({ page }) => {
+  const email = `panel-grants-${Date.now()}@example.test`
+  await page.goto('/admin/login')
+  await page.locator('input[name="email"]').fill('ter10-admin@example.test')
+  await page.locator('input[name="password"]').fill(password)
+  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await page.waitForURL('**/admin')
+
+  await page.goto('/admin/collections/users/create')
+  await page.locator('#field-email').fill(email)
+  await page.locator('#field-password').fill(password)
+  await page.locator('#field-confirm-password').fill(password)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.waitForURL(/\/admin\/collections\/users\/\d+$/)
+
+  const retainedGrant = await grant(page, email, 'ter10-en', 'editor')
+  const revokedGrant = await grant(page, email, 'ter10-sandbox', 'reviewer')
+  expect(retainedGrant).not.toBe(revokedGrant)
+
+  const login = await page.request.post('/api/users/login', { data: { email, password } })
+  expect(login.status()).toBe(200)
+  const { token } = await login.json() as { token: string }
+  const workspace = (siteId: string) => page.request.get(`/api/editorial/workspace?siteId=${siteId}`, {
+    headers: { authorization: `JWT ${token}` },
+  })
+  for (const [siteId, role] of [['ter10-en', 'editor'], ['ter10-sandbox', 'reviewer']]) {
+    const response = await workspace(siteId)
+    expect(response.status()).toBe(200)
+    const body = await response.json() as { sites: { site_id: string; roles: string[] }[] }
+    expect(body.sites.find(site => site.site_id === siteId)?.roles).toContain(role)
+  }
+
+  await page.goto(revokedGrant)
+  await page.locator('.doc-controls__popup .popup__trigger-wrap button').click()
+  await page.locator('#action-delete').click()
+  await page.locator('#confirm-action').click()
+  await page.waitForURL(/\/admin\/collections\/site-memberships\/?$/)
+  expect((await workspace('ter10-sandbox')).status()).toBe(403)
+  expect((await workspace('ter10-en')).status()).toBe(200)
+
+  const memberGrant = await page.request.post('/api/site-memberships', {
+    headers: { authorization: `JWT ${token}` }, data: { user: 1, site: 1, role: 'publisher' },
+  })
+  expect(memberGrant.status()).toBe(403)
+})
