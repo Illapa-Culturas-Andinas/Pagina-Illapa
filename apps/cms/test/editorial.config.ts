@@ -13,6 +13,6 @@ const config = createCMSConfig()
 export default buildConfig({
   ...config,
   collections: [...(config.collections ?? []),
-    editorialCollection('editorial-fixture', [{ name: 'title', type: 'text', required: true }])],
+    editorialCollection({ slug: 'editorial-fixture', fields: [{ name: 'title', type: 'text', required: true }] })],
   typescript: { outputFile: path.join(path.dirname(fileURLToPath(import.meta.url)), 'editorial-types.ts') },
 })

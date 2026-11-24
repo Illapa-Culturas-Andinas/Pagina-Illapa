@@ -26,7 +26,7 @@ export function createCMSConfig(): Config { return {
       views: { editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
     },
   },
-  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection(type, contentFields(type)))],
+  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection({ slug: type, fields: contentFields(type), routable: true }))],
   endpoints: [{ path: '/editorial/workspace', method: 'get', handler: workspace }],
   localization: {
     locales: [
