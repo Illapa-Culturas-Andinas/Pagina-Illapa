@@ -72,6 +72,11 @@ try {
     const live = await payload.findByID({ collection: type, id: child.id, user: editor, overrideAccess: false, depth: 0 })
     assert.equal(live.parent, Number(root.id))
     await assert.rejects(() => payload.update({ collection: type, id: root.id, user: editor, overrideAccess: true, data: { title: 'Denied' } }), /workflow/)
+    for (const overrideAccess of [false, true]) {
+      await assert.rejects(() => payload.delete({ collection: type, id: root.id, user: editor, overrideAccess }), /workflow/)
+    }
+    const deleted: Response = await fetch(rest + '/api/' + type + '/' + root.id, { method: 'DELETE', headers: { authorization: 'JWT ' + tokens[0] } })
+    assert.equal(deleted.status, 403)
     assert.equal((await http('/api/' + type, tokens[0], { title: 'Denied', site: sites[0].id })).status, 403)
     assert.equal((await http('/api/' + type + '/' + root.id)).status, 403)
     const panel = await http('/api/editorial/workspace?collection=' + type + '&siteId=ter10-en', tokens[0])
