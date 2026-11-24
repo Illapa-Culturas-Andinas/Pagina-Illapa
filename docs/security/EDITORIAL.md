@@ -98,7 +98,7 @@ Ejemplos del cuerpo de los comandos:
 
 TER-10 implementa cinco modelos, validación de referencias, registro SQL de rutas y el espacio editorial `/admin/editorial`. El panel permite miembros con concesiones vigentes; las APIs administrativas conservan su autorización propia. Media binaria por sitio sigue en TER-11. TER-13 definirá los contratos de lectura pública y deberá resolver qué snapshot aprobado/publicado exponer. Actualmente incluso el contenido publicado requiere membresía: no hay acceso público implícito.
 
-La colección `editorial-fixture` vive exclusivamente en `test/editorial.config.ts`. Producción no importa ese archivo. Su configuración y esquema exigen la base `illapa_editorial_test`; CI selecciona explícitamente esa configuración en un checkout desechable para construir el servidor REST. La configuración y las migraciones de producción no registran la colección fixture.
+La colección `travel-resources` vive exclusivamente en `test/editorial.config.ts`. Producción no importa ese archivo. Su configuración y esquema exigen la base `illapa_editorial_test`; CI selecciona explícitamente esa configuración en un checkout desechable para construir el servidor REST. La configuración y las migraciones de producción no registran la colección fixture.
 
 ## Operación, migraciones y recuperación
 

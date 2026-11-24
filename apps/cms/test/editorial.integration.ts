@@ -8,7 +8,7 @@ import { editorialCommand } from '../src/editorial/workflow'
 import type { Site } from '../src/payload-types'
 
 const payload = await getPayload({ config })
-const slug = 'editorial-fixture' as CollectionSlug
+const slug = 'travel-resources' as CollectionSlug
 assert.equal(payload.collections[slug].config.custom?.illapaEditorial?.routable, false)
 const password = 'ter9-disposable-integration-password'
 const rest = process.env.CMS_TEST_REST_URL
@@ -21,9 +21,9 @@ const http = (path: string, method = 'GET', token?: string, body?: unknown, sign
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 })
 const denied = async (response: Response) => assert.ok([400, 401, 403, 404, 409].includes(response.status), 'denial expected, got ' + response.status)
-const local = async (user: TypedUser | undefined, input: unknown) => editorialCommand(await createLocalReq({ user }, payload), slug, ['title'], input)
+const local = async (user: TypedUser | undefined, input: unknown) => editorialCommand(await createLocalReq({ user }, payload), slug, ['title', 'category', 'tag', 'sections'], input)
 const remote = async (token: string, input: unknown) => {
-  const response = await http('editorial-fixture/editorial', 'POST', token, input)
+  const response = await http('travel-resources/editorial', 'POST', token, input)
   await response.text()
   if (!response.ok) throw new Error('Editorial REST status ' + response.status)
 }
@@ -79,7 +79,7 @@ try {
     ]), authenticationDenied)
     await assert.rejects(() => local(undefined, null), authenticationDenied)
     for (const body of [create, null, { ...create, siteId: 'missing-site' }]) {
-      const response = await http('editorial-fixture/editorial', 'POST', undefined, body, AbortSignal.timeout(2000))
+      const response = await http('travel-resources/editorial', 'POST', undefined, body, AbortSignal.timeout(2000))
       assert.equal(response.status, 403)
       assert.deepEqual(await response.json(), { errors: [{ message: 'Authentication required' }] })
     }
@@ -95,8 +95,8 @@ try {
   assert.equal((await payload.db.pool.query('SELECT count(*) FROM editorial_resources')).rows[0].count, '0')
   console.log('TER-9 review P1: anonymous/invalid actors open zero transactions; anonymous REST/Local API reject while authority is locked')
   for (const token of [undefined, tokens[3], tokens[1]]) {
-    const existing = await http('editorial-fixture/editorial', 'POST', token, create)
-    const missing = await http('editorial-fixture/editorial', 'POST', token, { ...create, siteId: 'missing-site' })
+    const existing = await http('travel-resources/editorial', 'POST', token, create)
+    const missing = await http('travel-resources/editorial', 'POST', token, { ...create, siteId: 'missing-site' })
     assert.equal(existing.status, 403); assert.equal(missing.status, 403)
     assert.deepEqual(await existing.json(), await missing.json(), 'site existence must not change the external error')
     const existingSite = await http(`sites/${sites[0].id}`, 'GET', token)
@@ -107,11 +107,18 @@ try {
   console.log('TER-9 review P2: existing inaccessible and nonexistent Sites have identical REST status and body')
   await assert.rejects(() => local(outsider, create))
   await assert.rejects(() => local(admin, create), 'global administrator has no implicit editorial role')
-  const response = await http('editorial-fixture/editorial', 'POST', tokens[0], create)
+  const response = await http('travel-resources/editorial', 'POST', tokens[0], create)
   assert.equal(response.status, 200, await response.text())
   // Read again via Local API after REST creation; immutable server ledger supplies IDs.
   const ledger = await payload.db.pool.query<{ document_id: string; version_id: string }>('SELECT document_id, version_id FROM editorial_resources')
   let doc = { id: ledger.rows[0].document_id, version: ledger.rows[0].version_id }
+  for (const target of ['categories', 'tags'] as const) {
+    const other = await http(target + '/editorial', 'POST', tokens[3], { ...create, siteId: 'illapa-other' })
+    assert.equal(other.ok, true)
+    const { id } = await other.json()
+    await denied(await http('travel-resources/editorial', 'POST', tokens[0], { ...create, content: { ...create.content, [target === 'tags' ? 'tag' : 'category']: Number(id) } }))
+  }
+  await denied(await http('travel-resources/editorial', 'POST', tokens[0], { ...create, content: { ...create.content, sections: [{ blockType: 'unknown' }] } }))
   const native = await payload.findVersions({ collection: slug, where: { parent: { equals: doc.id } }, overrideAccess: true })
   assert.equal(String(native.docs[0].id), doc.version, 'approval identity must be native version ID')
   for (const user of [undefined, outsider]) {
@@ -119,26 +126,26 @@ try {
     else assert.equal((await payload.find({ collection: slug, user, overrideAccess: false, draft: true })).totalDocs, 0)
     await assert.rejects(() => payload.findByID({ collection: slug, id: doc.id, user, overrideAccess: false, draft: true }))
   }
-  for (const token of [undefined, tokens[3]]) await denied(await http(`editorial-fixture/${doc.id}?draft=true`, 'GET', token))
-  assert.equal((await http(`editorial-fixture/${doc.id}?draft=true`, 'GET', tokens[0])).status, 200)
+  for (const token of [undefined, tokens[3]]) await denied(await http(`travel-resources/${doc.id}?draft=true`, 'GET', token))
+  assert.equal((await http(`travel-resources/${doc.id}?draft=true`, 'GET', tokens[0])).status, 200)
   for (const overrideAccess of [false, true]) {
     await assert.rejects(() => payload.update({ collection: slug, id: doc.id, user: editor, overrideAccess, data: { _status: 'published' } as never }))
     await assert.rejects(() => payload.restoreVersion({ collection: slug, id: doc.version, user: editor, overrideAccess }))
     await assert.rejects(() => payload.delete({ collection: slug, id: doc.id, user: editor, overrideAccess }))
     await assert.rejects(() => payload.create({ collection: slug, user: editor, overrideAccess, data: { title: 'Bypass', site: sites[0].id } as never }))
   }
-  await denied(await http(`editorial-fixture/${doc.id}`, 'PATCH', tokens[0], { _status: 'published' }))
-  await denied(await http(`editorial-fixture/versions/${doc.version}`, 'POST', tokens[0]))
+  await denied(await http(`travel-resources/${doc.id}`, 'PATCH', tokens[0], { _status: 'published' }))
+  await denied(await http(`travel-resources/versions/${doc.version}`, 'POST', tokens[0]))
   await assert.rejects(() => local(editor, { ...command('edit', doc), content: { title: 'Moved', site: sites[1].id } }))
   await assert.rejects(() => local(editor, { ...command('submit', doc), state: 'approved' }))
   await assert.rejects(() => local(editor, { ...command('submit', doc), action: ['approve'] }))
-  await denied(await http('editorial-fixture/editorial', 'POST', tokens[0], { ...command('submit', doc), action: ['approve'] }))
+  await denied(await http('travel-resources/editorial', 'POST', tokens[0], { ...command('submit', doc), action: ['approve'] }))
   await assert.rejects(() => local(publisher, command('publish', doc)))
   await local(editor, command('submit', doc))
   await assert.rejects(() => local(editor, command('approve', doc)))
   await assert.rejects(() => local(outsider, command('approve', doc)))
-  await denied(await http('editorial-fixture/editorial', 'POST', tokens[0], command('approve', doc)))
-  await denied(await http('editorial-fixture/editorial', 'POST', tokens[3], command('approve', doc)))
+  await denied(await http('travel-resources/editorial', 'POST', tokens[0], command('approve', doc)))
+  await denied(await http('travel-resources/editorial', 'POST', tokens[3], command('approve', doc)))
   const reviews = await Promise.allSettled([remote(tokens[1], command('approve', doc)), local(reviewer2, command('reject', doc))])
   assert.equal(reviews.filter(result => result.status === 'fulfilled').length, 1)
   // Normalize to approved regardless of which independent decision won.
@@ -146,7 +153,7 @@ try {
   // A draft SITE may prepare and approve content, but may not publish it.
   const lifecycleDenied = (error: unknown) => error instanceof APIError && error.status === 409 && error.message === 'Site lifecycle does not allow this editorial action'
   await assert.rejects(() => local(publisher, command('publish', doc)), lifecycleDenied)
-  const draftPublish = await http('editorial-fixture/editorial', 'POST', tokens[2], command('publish', doc))
+  const draftPublish = await http('travel-resources/editorial', 'POST', tokens[2], command('publish', doc))
   assert.equal(draftPublish.status, 409)
   assert.deepEqual(await draftPublish.json(), { errors: [{ message: 'Site lifecycle does not allow this editorial action' }] })
   await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'active' } })
@@ -165,9 +172,9 @@ try {
   await assert.rejects(() => local(publisher, command('publish', doc)))
   await local(editor, command('submit', doc)); await local(reviewer, command('approve', doc))
   // Simulate an adapter regression that changes content without changing its ID.
-  await payload.db.pool.query('UPDATE _editorial_fixture_v SET version_title=$1 WHERE id=$2', ['Tampered', doc.version])
+  await payload.db.pool.query('UPDATE _travel_resources_v SET version_title=$1 WHERE id=$2', ['Tampered', doc.version])
   await assert.rejects(() => local(publisher, command('publish', doc)), 'same native ID with different content must fail')
-  await payload.db.pool.query('UPDATE _editorial_fixture_v SET version_title=$1 WHERE id=$2', ['Revision three', doc.version])
+  await payload.db.pool.query('UPDATE _travel_resources_v SET version_title=$1 WHERE id=$2', ['Revision three', doc.version])
   await assert.rejects(() => local(outsider, command('publish', doc)))
   // Two processes cannot consume the same approval twice.
   const publishes = await Promise.allSettled([local(publisher, command('publish', doc)), remote(tokens[2], command('publish', doc))])
@@ -175,7 +182,7 @@ try {
   const published = await payload.findByID({ collection: slug, id: doc.id, overrideAccess: false, user: editor, draft: false })
   assert.equal(Reflect.get(published, 'title'), 'Revision three')
   assert.equal(Reflect.get(published, '_status'), 'published')
-  await denied(await http(`editorial-fixture/${doc.id}`, 'GET'))
+  await denied(await http(`travel-resources/${doc.id}`, 'GET'))
   for (const table of ['route_claims', 'route_events', 'content_links']) {
     const result = await payload.db.pool.query(`SELECT count(*) FROM ${table} WHERE collection=$1 AND document_id=$2`, [slug, doc.id])
     assert.equal(result.rows[0].count, '0', `private extension must not write ${table}`)
@@ -187,7 +194,7 @@ try {
   await assert.rejects(() => local(publisher, command('publish', doc)), 'reviewer revocation invalidates unconsumed approval')
   await local(editor, command('return', doc)); await local(editor, command('submit', doc))
   await assert.rejects(() => local(reviewer, command('approve', doc)))
-  await denied(await http('editorial-fixture/editorial', 'POST', tokens[1], command('approve', doc)))
+  await denied(await http('travel-resources/editorial', 'POST', tokens[1], command('approve', doc)))
   await local(reviewer2, command('approve', doc))
   // Hold the actual authority guard, revoke, and queue a publish behind it.
   const client = await payload.db.pool.connect()
@@ -213,7 +220,7 @@ try {
     await client.query('COMMIT')
     await checked
   } finally { await client.query('ROLLBACK'); client.release() }
-  await denied(await http('editorial-fixture/editorial', 'POST', tokens[2], command('publish', doc)))
+  await denied(await http('travel-resources/editorial', 'POST', tokens[2], command('publish', doc)))
   const competingEdits = await Promise.allSettled([
     local(editor, command('edit', doc, { content: { title: 'Competing local edit' } })),
     remote(tokens[0], command('edit', doc, { content: { title: 'Competing REST edit' } })),
@@ -224,9 +231,9 @@ try {
   await local(editor, command('submit', secondDoc))
   await assert.rejects(() => local(reviewer2, command('approve', secondDoc)), 'roles cannot transfer across sites')
   await payload.delete({ collection: 'site-memberships', id: secondSiteGrant.id, user: admin, overrideAccess: false })
-  await denied(await http(`editorial-fixture/${secondDoc.id}?draft=true`, 'GET', tokens[0]))
-  const hiddenResource = await http('editorial-fixture/editorial', 'POST', tokens[0], command('submit', secondDoc))
-  const absentResource = await http('editorial-fixture/editorial', 'POST', tokens[0], { action: 'submit', id: '2147483000', expectedVersion: '1' })
+  await denied(await http(`travel-resources/${secondDoc.id}?draft=true`, 'GET', tokens[0]))
+  const hiddenResource = await http('travel-resources/editorial', 'POST', tokens[0], command('submit', secondDoc))
+  const absentResource = await http('travel-resources/editorial', 'POST', tokens[0], { action: 'submit', id: '2147483000', expectedVersion: '1' })
   assert.equal(hiddenResource.status, 403); assert.equal(absentResource.status, 403)
   assert.deepEqual(await hiddenResource.json(), await absentResource.json())
 
@@ -258,15 +265,15 @@ try {
   ] as const
   for (const [user, token, input] of archivedActions) {
     await assert.rejects(() => local(user, input), lifecycleDenied)
-    const response = await http('editorial-fixture/editorial', 'POST', token, input)
+    const response = await http('travel-resources/editorial', 'POST', token, input)
     assert.equal(response.status, 409)
     assert.deepEqual(await response.json(), { errors: [{ message: 'Site lifecycle does not allow this editorial action' }] })
   }
   assert.deepEqual(await evidence(), frozenEvidence, 'archival denial must preserve revision, state and audit')
   assert.equal(Reflect.get(await payload.findByID({ collection: slug, id: lifecycleDoc.id, user: editor, overrideAccess: false, draft: true }), 'title'), 'Lifecycle revision')
-  assert.equal((await http(`editorial-fixture/${lifecycleDoc.id}?draft=true`, 'GET', tokens[0])).status, 200, 'archived content remains readable to members')
+  assert.equal((await http(`travel-resources/${lifecycleDoc.id}?draft=true`, 'GET', tokens[0])).status, 200, 'archived content remains readable to members')
   for (const siteId of [lifecycleSite.siteId, 'missing-site']) {
-    const response = await http('editorial-fixture/editorial', 'POST', tokens[3], { ...create, siteId })
+    const response = await http('travel-resources/editorial', 'POST', tokens[3], { ...create, siteId })
     assert.equal(response.status, 403)
     assert.deepEqual(await response.json(), { errors: [{ message: 'Editorial resource unavailable' }] })
   }
@@ -306,7 +313,7 @@ try {
   assert.equal(Reflect.get(lifecyclePublished, 'title'), 'Reviewed while site is draft')
   const activeSite = await payload.findByID({ collection: 'sites', id: lifecycleSite.id, user: admin, overrideAccess: false })
   assert.equal(activeSite.domains?.[0].verificationStatus, 'pending', 'active never verifies domains')
-  await denied(await http(`editorial-fixture/${lifecycleDoc.id}`, 'GET'))
+  await denied(await http(`travel-resources/${lifecycleDoc.id}`, 'GET'))
   console.log('TER-9 review lifecycle: draft reviews without publication; archived read-only; active private publication; concurrent archive blocks publication')
   await assert.rejects(() => payload.db.pool.query('UPDATE editorial_events SET actor_id=0'))
   await assert.rejects(() => payload.db.pool.query('DELETE FROM editorial_revisions'))
