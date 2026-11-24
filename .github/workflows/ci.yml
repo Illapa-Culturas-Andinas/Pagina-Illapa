@@ -160,6 +160,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      PUBLIC_READ_SITE_IDS: illapa-en
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
