@@ -49,3 +49,16 @@ export function parsePublicQuery(url: string, allowed: string): { siteId: string
   try { pathname = normalizePathname(raw) } catch { throw new PublicReadError(400) }
   return { siteId: authorizedSite(params, allowed), pathname }
 }
+
+export function parseImageQuery(url: string, allowed: string): { siteId: string; pathname: string; section: number; variant: 'original' | 'card' | 'hero' } {
+  const params = closedParams(url, ['siteId', 'pathname', 'section', 'variant'])
+  if (params.getAll('pathname').length !== 1 || params.getAll('section').length !== 1 ||
+    params.getAll('variant').length !== 1) throw new PublicReadError(400)
+  let pathname: string
+  try { pathname = normalizePathname(params.get('pathname')!) } catch { throw new PublicReadError(400) }
+  const raw = params.get('section')!
+  if (!/^(0|[1-9][0-9]?)$/.test(raw)) throw new PublicReadError(400)
+  const variant = params.get('variant')
+  if (variant !== 'original' && variant !== 'card' && variant !== 'hero') throw new PublicReadError(400)
+  return { siteId: authorizedSite(params, allowed), pathname, section: Number(raw), variant }
+}

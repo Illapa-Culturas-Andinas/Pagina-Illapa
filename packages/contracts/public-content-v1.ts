@@ -8,7 +8,7 @@ export type PublicDetails = {
   destinations: { geographicDescription: string; parent: PublicLink | null }
   experiences: { activityIdentity: string }
   articles: { primaryTopic: string; searchIntent: string; authorName: string; editorialKind: 'guide' | 'pillar' | 'cluster' | 'comparison'; sources: { label: string; url: string; consultedAt: string }[]; reviewedAt?: string; contentUpdatedAt?: string }
-  pages: { pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library'; sections: ({ type: 'prose'; heading: string; body: RichNode } | { type: 'selection'; heading: string; items: PublicLink[] } | { type: 'governed-image'; heading: string; image: { title: string; alt: string } })[] }
+  pages: { pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library'; sections: ({ type: 'prose'; heading: string; body: RichNode } | { type: 'selection'; heading: string; items: PublicLink[] } | { type: 'governed-image'; heading: string; image: { title: string; alt: string; urls?: { original: string; card: string; hero: string } } })[] }
 }
 type Common = {
   schemaVersion: 1; siteId: string; pathname: string; title: string; summary: string; body: RichNode
@@ -50,7 +50,13 @@ const blockSchemas: Record<PageBlockType, (value: unknown) => boolean> = {
   prose: value => exact(value, ['type', 'heading', 'body']) && string(value.heading) && rich(value.body),
   selection: value => exact(value, ['type', 'heading', 'items']) && string(value.heading) && arrayOf(value.items, link),
   'governed-image': value => exact(value, ['type', 'heading', 'image']) && string(value.heading) &&
-    exact(value.image, ['title', 'alt']) && string(value.image.title) && string(value.image.alt),
+    exact(value.image, ['title', 'alt'], ['urls']) && string(value.image.title) && string(value.image.alt) &&
+    (value.image.urls === undefined || exact(value.image.urls, ['original', 'card', 'hero']) &&
+      ['original', 'card', 'hero'].every(key => {
+        const image = value.image as Shape
+        const url = (image.urls as Shape)[key]
+        return string(url) && url.startsWith('/public/v1/image?')
+      })),
 }
 
 export function isPublicSection(value: unknown, types: readonly PageBlockType[]): boolean {

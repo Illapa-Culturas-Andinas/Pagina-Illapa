@@ -76,8 +76,33 @@ try {
   assert.match(imageResponse.headers.get('cache-control') ?? '', /no-store/)
   assert.equal(imageResponse.headers.get('x-robots-tag'), 'noindex, nofollow')
   const imageDTO = await imageResponse.json()
+  const imagePath = '/public/v1/image?siteId=ter10-en&pathname=%2Fgoverned-image-fixture%2F&section=0&variant=card'
   assert.deepEqual(imageDTO.details.sections[0], { type: 'governed-image', heading: 'Approved image',
-    image: { title: 'Media integration', alt: 'Corrected description' } })
+    image: { title: 'Media integration', alt: 'Corrected description', urls: {
+      original: imagePath.replace('variant=card', 'variant=original'), card: imagePath,
+      hero: imagePath.replace('variant=card', 'variant=hero'),
+    } } })
+  const imageBytes = await http(imagePath)
+  assert.equal(imageBytes.status, 200)
+  assert.equal(imageBytes.headers.get('content-type'), 'image/webp')
+  assert.match(imageBytes.headers.get('cache-control') ?? '', /no-store/)
+  assert.match(imageBytes.headers.get('x-robots-tag') ?? '', /noindex/)
+  assert.ok((await imageBytes.arrayBuffer()).byteLength > 0)
+  const imageHead = await fetch(rest + imagePath, { method: 'HEAD' })
+  assert.equal(imageHead.status, 200)
+  assert.ok(Number(imageHead.headers.get('content-length')) > 0)
+  assert.equal((await imageHead.arrayBuffer()).byteLength, 0)
+  for (const variant of ['original', 'hero']) {
+    const response = await http(imagePath.replace('variant=card', 'variant=' + variant))
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'image/webp')
+    assert.ok((await response.arrayBuffer()).byteLength > 0)
+  }
+  for (const invalid of ['&variant=document', '&section=99', '&extra=1']) {
+    const path = invalid.startsWith('&variant=') ? imagePath.replace('variant=card', 'variant=document') : imagePath + invalid
+    assert.ok([400, 404].includes((await http(path)).status))
+  }
+  assert.equal((await http(imagePath.replace('siteId=ter10-en', 'siteId=ter10-other'))).status, 404)
   assert.ok(!JSON.stringify(imageDTO).includes('/assets'))
   for (const type of taxonomyTypes) {
     const term = (title: string, parent?: string) => call(editor, type, { action: 'create', siteId: 'ter10-en',
@@ -245,6 +270,7 @@ try {
   await create('pages', '/draft-public-fixture/', { title: 'Public draft isolation fixture' })
   assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fdraft-public-fixture%2F')).status, 404)
   await create('pages', '/draft-image-fixture/', { sections: [{ blockType: 'governed-image', heading: 'Draft', image: asset }] })
+  assert.equal((await http(imagePath.replace('governed-image-fixture', 'draft-image-fixture'))).status, 404)
   assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fdraft-image-fixture%2F')).status, 404)
   await payload.update({ collection: 'sites', id: sites[0].id, user: admin, overrideAccess: false, data: { status: 'archived' } })
   const archived = await http('/public/v1/content?siteId=ter10-en&pathname=%2Ftours%2Ffixture%2F')
@@ -503,7 +529,10 @@ try {
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: reviewer.id, site: sites[0].id, role: 'reviewer' } })
   await call(publisher, 'articles', action('publish', linkTamper))
   console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
-  await withdraw()
+  const [racedImage] = await Promise.all([http(imagePath), withdraw()])
+  assert.ok([200, 404].includes(racedImage.status), 'a concurrent read may finish if authorized before withdrawal')
+  assert.equal((await http(imagePath)).status, 404)
+  assert.equal((await fetch(rest + imagePath, { method: 'HEAD' })).status, 404)
   for (const { type, doc } of termsWithMedia) {
     await assert.rejects(() => call(publisher, type, action('publish', doc)), /Medio no disponible/)
     await assert.rejects(() => call(editor, type, action('edit', doc, { sortOrder: 3 })), /Medio no disponible/)

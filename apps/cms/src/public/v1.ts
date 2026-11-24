@@ -131,8 +131,10 @@ export async function projectRoute({ payload, req, db }: PublicContext, siteId: 
     }
     return convert((value as { root: unknown }).root) as RichNode
   }
+  const imageURL = (section: number, variant: 'original' | 'card' | 'hero') =>
+    '/public/v1/image?' + new URLSearchParams({ siteId, pathname, section: String(section), variant }).toString()
   if (extension) {
-    const result = await extension.project(data, { db, site: owner.site_id, siteId, pathname, rich, resolve, media, sections, parentLink: null })
+    const result = await extension.project(data, { db, site: owner.site_id, siteId, pathname, rich, resolve, media, sections, parentLink: null, imageURL })
     if (!extension.validate(result)) throw new PublicReadError(503)
     return result
   }
@@ -183,7 +185,7 @@ export async function projectRoute({ payload, req, db }: PublicContext, siteId: 
       .filter((item, index, all) => all.findIndex(other => other.pathname === item.pathname) === index)
   }
   const seo = record(data.seo) ? data.seo : {}
-  const details = projection.project(data, { rich, resolve, media, parentLink, sections })
+  const details = projection.project(data, { rich, resolve, media, parentLink, sections, imageURL })
   const result = { schemaVersion: 1, siteId, pathname, collection,
     title: requiredString(data.title), summary: requiredString(data.summary), body: rich(data.body),
     seo: { title: requiredString(seo.title), description: requiredString(seo.description), indexIntent: seo.indexIntent,
