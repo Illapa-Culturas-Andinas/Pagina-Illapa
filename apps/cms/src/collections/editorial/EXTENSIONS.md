@@ -18,3 +18,5 @@ No existe proyección pública para `travel-resources`. Habilitarla requiere der
 ## Ajustes privados por sitio
 
 Site settings is a private editorial collection based on PR #13 at 35d50cfb9c6a11206db354c8f9ccc1c7588e82f6. It depends only on the existing CMS memberships, native versions, editorial commands and published route claims. A site can create one settings document and revise it through the existing workspace. Both navigation lists keep editorial order and reference published content on the same site. Contact fields, branding and SEO intent are editorial data. This slice adds no public API or routing, indexing or deployment integration.
+
+Set `publishedReferencesOnly: true` when references must target published content even in drafts, as site navigation does. Set `publishedReferencesOnPublish: true` when drafts may refer to unpublished content but publication must wait for its targets. Both policies are registered by server configuration; callers cannot supply them to editorial commands. Private extensions default to same-site reference checks without route claims.
