@@ -340,7 +340,10 @@ try {
       (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
       VALUES ($1,'Fixture','Test only','Generated fixture',$2,$3,$4,$5::jsonb) RETURNING id`,
       [siteId, randomUUID(), state, editor.id, JSON.stringify(kind === 'image' ? { original: 'fixture' } : { document: 'fixture' })])
-    return result.rows[0].id
+    const id = result.rows[0].id
+    await payload.db.pool.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en',$2,'Fixture alt')",
+      [id, state === 'published' && kind === 'image' ? 'Workspace image' : `Fixture ${state} ${kind} ${id}`])
+    return id
   }
   const pendingImage = await fixtureMedia(lifecycleSite.id, 'image', 'draft')
   const returnedImage = await fixtureMedia(lifecycleSite.id, 'image', 'returned')
