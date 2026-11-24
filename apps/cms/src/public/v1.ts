@@ -67,7 +67,11 @@ export async function readPublicContent(payload: Payload, siteId: string, pathna
         const title = Reflect.get(targetSnapshot ?? {}, 'title')
         if (!targetSnapshot || String(version?.parent) !== row.document_id ||
           fingerprint(targetSnapshot, targetFields, owner.site_id) !== row.content_hash ||
-          Reflect.get(targetSnapshot, 'pathname') !== row.pathname || typeof title !== 'string') continue
+          Reflect.get(targetSnapshot, 'pathname') !== row.pathname || typeof title !== 'string') {
+          payload.logger.warn({ msg: 'Published relation snapshot rejected', siteId,
+            collection: row.collection, documentId: row.document_id })
+          continue
+        }
         links.set(`${collection}:${row.document_id}`, { collection, pathname: row.pathname, title })
       }
     }
