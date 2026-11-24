@@ -119,6 +119,7 @@ jobs:
             sleep 2
           done
           NODE_ENV=production pnpm --filter @illapa/cms test:content
+          NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/site-settings.integration.ts
           pnpm --filter @illapa/cms test:panel
       - name: Recover populated route history and rehearse disposable down/up
         env:

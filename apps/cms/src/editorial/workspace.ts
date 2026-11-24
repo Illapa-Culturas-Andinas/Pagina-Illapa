@@ -1,5 +1,6 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
 import { editorialFields, editorialTypes } from '../collections/content/fields'
+import { settingsFields } from '../collections/SiteSettings'
 import { preauthenticate, requireEditorialIdentity } from './authority'
 import { normalizePathname } from '../routing/pathname'
 
@@ -37,12 +38,13 @@ export async function workspace(req: PayloadRequest) {
   const site = sites.find(row => row.site_id === params.get('siteId'))
   if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
   if (!site) return Response.json({ sites })
+  const settings = params.get('collection') === 'site-settings'
   if (params.get('mode') === 'choices') {
     const query = (params.get('q') ?? '').slice(0, 100)
     const choices: Record<string, unknown> = {}
     for (const type of editorialTypes) {
-      const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
-        where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }] }, limit: 100, sort: 'title' })
+      const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
+        where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }, ...(settings ? [{ _status: { equals: 'published' } }] : [])] }, limit: 100, sort: 'title' })
       choices[type] = result.docs.map(doc => ({ id: doc.id, title: doc.title }))
     }
     return Response.json({ choices })
@@ -54,7 +56,7 @@ export async function workspace(req: PayloadRequest) {
     return Response.json({ pathname, owner: claim.rows[0] ?? null })
   }
   const collection = params.get('collection') ?? 'pages'
-  if (!(editorialTypes as readonly string[]).includes(collection)) throw new APIError('Colección no permitida', 400)
+  if (![...editorialTypes, 'site-settings'].includes(collection)) throw new APIError('Colección no permitida', 400)
   const documents = await req.payload.find({ collection: collection as CollectionSlug, req, overrideAccess: false, depth: 0, draft: true,
     where: { site: { equals: site.id } }, limit: 100, page: Math.max(1, Math.min(100000, Number(params.get('page')) || 1)), sort: '-updatedAt' })
   // A selected document can move off this page after another author's update.
@@ -71,8 +73,8 @@ export async function workspace(req: PayloadRequest) {
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id))])
   const choices: Record<string, unknown> = {}
   for (const type of editorialTypes) {
-    const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
-      where: { site: { equals: site.id } }, limit: 100, sort: 'title' })
+    const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
+      where: { site: { equals: site.id }, ...(settings ? { _status: { equals: 'published' } } : {}) }, limit: 100, sort: 'title' })
     choices[type] = result.docs.map(doc => ({ id: doc.id, title: doc.title }))
   }
   const id = params.get('id')
@@ -83,5 +85,5 @@ export async function workspace(req: PayloadRequest) {
   const inbound = id ? await req.payload.db.pool.query(`SELECT l.* FROM content_links l JOIN editorial_resources r ON r.collection=l.collection AND r.document_id=l.document_id
     WHERE r.site_id=$1 AND l.target_collection=$2 AND l.target_id=$3`, [site.id, collection, id]) : { rows: [] }
   return Response.json({ sites, documents: documents.docs, totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
-    fields: editorialFields(collection as typeof editorialTypes[number]).map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows })
+    fields: (collection === 'site-settings' ? settingsFields() : editorialFields(collection as typeof editorialTypes[number])).map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows })
 }
