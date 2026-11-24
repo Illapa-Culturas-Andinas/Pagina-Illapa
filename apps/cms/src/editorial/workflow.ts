@@ -180,7 +180,9 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (!reviewedSnapshot) invalid('Native snapshot required')
         const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
         const refs = validateContent(schema, content, true)
-        await authorizeReferences(req, refs, site, slug, id, true)
+        // Private extensions still enforce same-site references; only routes
+        // or an explicit server-owned policy require published route claims.
+        await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly)
         if (routable) {
           try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
           await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
