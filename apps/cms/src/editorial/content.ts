@@ -21,7 +21,8 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
       result[field.name] = value.map(row => {
         if (!record(row)) return row
         const data = { ...row }; delete data.id
-        const schema = field.type === 'array' ? field.fields : field.blocks.find(block => block.slug === row.blockType)?.fields ?? []
+        const schema = field.type === 'array' ? field.fields : field.blocks.find(block => block.slug === row.blockType)?.fields
+        if (!schema) fail(field.name + ' bloque desconocido')
         return draftInput(schema, data)
       })
     }

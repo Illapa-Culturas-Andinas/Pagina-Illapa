@@ -6,7 +6,7 @@ import { StructuredEditor } from './StructuredEditor'
 import { snapshot } from './draftState'
 
 type Data = Record<string, unknown>
-type Field = { name: string; type: string; required?: boolean; fields?: Field[]; blocks?: { slug: string; fields: Field[] }[]; options?: (string | { label: string; value: string })[]; relationTo?: string | string[]; hasMany?: boolean }
+type Field = { name: string; type: string; required?: boolean; fields?: Field[]; blocks?: { slug: string; label: string; fields: Field[] }[]; options?: (string | { label: string; value: string })[]; relationTo?: string | string[]; hasMany?: boolean }
 type Site = { site_id: string; name: string; roles: string[]; status: string }
 type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string }
 type Selection = { siteId: string; collection: string; id: string; page: number }
@@ -26,11 +26,11 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
     if (field.type === 'group') return <fieldset key={id}><legend>{title}</legend><Fields fields={field.fields ?? []} data={(value as Data) ?? {}} update={set} choices={choices} readOnly={readOnly} collection={collection} prefix={id + '.'} /></fieldset>
     if (field.type === 'array' || field.type === 'blocks') {
       const rows = Array.isArray(value) ? value as Data[] : []
-      return <fieldset key={id}><legend>{title}</legend>{rows.map((row, index) => <fieldset key={index}><legend>{index + 1}</legend>
+      return <fieldset key={id}><legend>{title}</legend>{rows.map((row, index) => <fieldset key={index}><legend>{index + 1} {field.blocks?.find(block => block.slug === row.blockType)?.label}</legend>
         <Fields fields={field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType)?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} collection={collection} prefix={`${id}.${index}.`} update={next => set(rows.map((current, at) => at === index ? next : current))} />
-        <button type="button" onClick={() => set(rows.filter((_, at) => at !== index))}>Quitar {index + 1}</button>
-        {index > 0 && <button type="button" onClick={() => { const next = [...rows]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set(next) }}>Subir {index + 1}</button>}
-      </fieldset>)}{field.type === 'blocks' ? field.blocks?.map(block => <button key={block.slug} type="button" onClick={() => set([...rows, { blockType: block.slug }])}>Añadir {optionLabels[block.slug] ?? block.slug}</button>) : <button type="button" onClick={() => set([...rows, {}])}>Añadir {label(field.name)}</button>}</fieldset>
+        <button type="button" disabled={readOnly} onClick={() => set(rows.filter((_, at) => at !== index))}>Quitar {index + 1}</button>
+        {index > 0 && <button type="button" disabled={readOnly} onClick={() => { const next = [...rows]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set(next) }}>Subir {index + 1}</button>}
+      </fieldset>)}{field.type === 'blocks' ? field.blocks?.map(block => <button key={block.slug} type="button" disabled={readOnly} onClick={() => set([...rows, { blockType: block.slug }])}>Añadir {block.label}</button>) : <button type="button" disabled={readOnly} onClick={() => set([...rows, {}])}>Añadir {label(field.name)}</button>}</fieldset>
     }
     if (field.type === 'relationship') {
       const types = typeof field.relationTo === 'string' ? [field.relationTo] : field.relationTo ?? []
