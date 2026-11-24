@@ -39,3 +39,7 @@ El fixture ilustra el esquema y usa datos de prueba. `apps/cms/test/public-fixtu
 `apps/cms/src/public/contract.ts` exporta `PublicContentV1` y `isPublicContentV1` sin importar Payload. Los campos opcionales nulos de Payload se omiten del JSON. El servidor valida la respuesta real antes de enviarla; una forma no reconocida produce 503. Next.js debe consumir un contrato versionado extraído de ese módulo, sin importar `v1.ts`, que accede al runtime privado. Royer debe aceptar la forma exacta antes de estabilizar v1.
 
 Los breadcrumbs de Destinations siguen `parent` en las versiones publicadas del mismo sitio, incluso cuando sus rutas no comparten prefijo. El recorrido detecta ciclos y limita la profundidad. Un padre sin ruta publicada no aparece. Los demás modelos usan ancestros publicados por pathname; no se inventan hubs para segmentos vacíos.
+
+## Costo de lectura de enlaces
+
+La proyección anónima limita a 200 los destinos de enlace publicados por respuesta. El registro de rutas y eventos se consulta en una sola operación SQL acotada; las versiones nativas se leen en lotes por colección y se validan por ID, propietario, ruta y hash. Destinations conserva un recorrido de hasta 20 padres publicados para breadcrumbs. Una respuesta que exceda los límites devuelve 503 sin datos privados. `no-store` permanece vigente: antes de una carga pública se deben medir conexiones, latencia y cardinalidad reales con el contenido aprobado.
