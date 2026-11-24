@@ -29,7 +29,7 @@ Las pruebas de integración requieren bases desechables vacías y servidor REST 
 1. Inicia sesión en `/admin/login` con una cuenta administradora. Abre **Users** en `/admin/collections/users`, pulsa **Create New**, introduce correo y contraseña, selecciona **member** en **Role** y guarda con **Save**.
 2. Abre **Site Memberships** en `/admin/collections/site-memberships` y pulsa **Create New**. En **User** selecciona el correo de la persona, en **Site** el sitio y en **Role** el permiso editorial. Pulsa **Save**. Cada registro concede un rol en un solo sitio.
 3. Para que la misma persona edite en un sitio y revise en otro, crea dos registros con el mismo usuario, cada uno con su sitio y rol. En **Espacio editorial** selecciona el sitio para ver las acciones disponibles.
-4. Para revocar un permiso, abre su registro en **Site Memberships**, comprueba usuario, sitio y rol, abre el menú de acciones y elige **Delete**. Confirma la eliminación. Para cambiar un rol, revoca el anterior y crea el nuevo. La siguiente petición comprueba los permisos vigentes, incluso si la sesión ya estaba abierta.
+4. Para revocar un permiso, abre la lista **Site Memberships**, identifica la fila por usuario, sitio y rol, y marca su casilla de selección. Pulsa **Delete** en las acciones de la lista y confirma la eliminación. Selecciona solo la fila del permiso que deseas revocar. Para cambiar un rol, revoca el anterior y crea el nuevo. La siguiente petición comprueba los permisos vigentes, incluso si la sesión ya estaba abierta.
 
 | Permiso efectivo | Alcance | Acciones |
 | --- | --- | --- |
