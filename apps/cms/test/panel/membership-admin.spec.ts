@@ -18,13 +18,14 @@ async function grant(page: Page, email: string, site: string, role: string) {
   return page.url()
 }
 
-test('administrator grants two site roles in native Payload UI and revokes one', async ({ page }) => {
+test('administrator grants two site roles in native Payload UI and revokes one', async ({ page, playwright }) => {
   const email = `panel-grants-${Date.now()}@example.test`
   await page.goto('/admin/login')
   await page.locator('input[name="email"]').fill('ter10-admin@example.test')
   await page.locator('input[name="password"]').fill(password)
   await page.getByRole('button', { name: 'Login', exact: true }).click()
   await page.waitForURL('**/admin')
+  await expect(page.getByRole('link', { name: 'Site Memberships', exact: true })).toBeVisible()
 
   await page.goto('/admin/collections/users/create')
   await page.locator('#field-email').fill(email)
@@ -38,11 +39,13 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   // and authorization contract use the stable `siteId`.
   const revokedGrant = await grant(page, email, 'Editorial sandbox', 'reviewer')
   expect(retainedGrant).not.toBe(revokedGrant)
-
-  const login = await page.request.post('/api/users/login', { data: { email, password } })
+  // A member login must use a separate cookie jar, or it replaces the
+  // administrator's browser session before the native revocation step.
+  const memberAPI = await playwright.request.newContext({ baseURL: new URL(page.url()).origin })
+  const login = await memberAPI.post('/api/users/login', { data: { email, password } })
   expect(login.status()).toBe(200)
   const { token } = await login.json() as { token: string }
-  const workspace = (siteId: string) => page.request.get(`/api/editorial/workspace?siteId=${siteId}`, {
+  const workspace = (siteId: string) => memberAPI.get(`/api/editorial/workspace?siteId=${siteId}`, {
     headers: { authorization: `JWT ${token}` },
   })
   for (const [siteId, role] of [['ter10-en', 'editor'], ['ter10-sandbox', 'reviewer']]) {
@@ -64,8 +67,9 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   expect((await workspace('ter10-sandbox')).status()).toBe(403)
   expect((await workspace('ter10-en')).status()).toBe(200)
 
-  const memberGrant = await page.request.post('/api/site-memberships', {
+  const memberGrant = await memberAPI.post('/api/site-memberships', {
     headers: { authorization: `JWT ${token}` }, data: { user: 1, site: 1, role: 'publisher' },
   })
   expect(memberGrant.status()).toBe(403)
+  await memberAPI.dispose()
 })
