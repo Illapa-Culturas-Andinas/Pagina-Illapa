@@ -27,7 +27,9 @@ adoption_output="$(DATABASE_URL="$base_url/$clone" pnpm --filter @illapa/cms tax
 adoption_status=$?
 set -e
 printf '%s\n' "$adoption_output"
-test "$adoption_status" = 1
+# pnpm may propagate the child status 2 (Linux) or wrap it as 1 (Windows).
+# Require the explicit data-gate marker as well, never an arbitrary failure.
+case "$adoption_status" in 1|2) ;; *) exit 1 ;; esac
 printf '%s\n' "$adoption_output" | grep -q 'TAXONOMY_ADOPTION_REQUIRED'
 # Upgraded databases have more than one migration batch. Rehearse every batch
 # only in this attested clone, retaining the original full-schema assertion.
