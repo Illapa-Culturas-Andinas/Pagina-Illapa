@@ -5,7 +5,7 @@ El registro crea versiones y borradores nativos, lectura restringida a membresia
 
 El contrato admite texto, area de texto, numero, fecha, seleccion, relacion, Lexical, grupo, array y bloques. La validacion recursiva rechaza localizacion por campo, JSON libre, uploads y tipos no admitidos. Cada relacion editorial debe referir a un documento del mismo `siteId`. Para reutilizar campos o bloques, use funciones que devuelvan objetos nuevos; `proseBlock()` y `selectionBlock()` son ejemplos.
 
-Integrar una extension al panel, referencias o rutas exige un contrato y una migracion Payload/PostgreSQL revisados. `routable: true` solo se declara hoy para las cinco colecciones existentes: `route_claims` restringe los slugs mediante un CHECK SQL. La extension privada no puede asumir una URL publica. Un cambio de esquema se genera y prueba contra una base desechable; nunca se ejecuta `push` o `migrate` sobre datos persistentes como parte de este registro.
+Integrar una extension al panel, referencias o rutas exige un contrato y una migracion Payload/PostgreSQL revisados. En la configuración productiva, `routable: true` se declara para las cinco colecciones existentes y `route_claims` limita los slugs mediante un CHECK SQL. La extension privada no puede asumir una URL publica. Un cambio de esquema se genera y prueba contra una base desechable; nunca se ejecuta `push` o `migrate` sobre datos persistentes como parte de este registro.
 
 ## Prueba desechable travel-resources
 
@@ -13,7 +13,24 @@ La definición en `apps/cms/test/editorial.config.ts` registra título, categor�
 
 `test/editorial.integration.ts` cubre REST, Local API, membresías, versiones, revisión, concurrencia y publicación privada. `test/panel/travel-resources.spec.ts` verifica la lista nativa y la lectura de un borrador con taxonomías y bloque. La autoría en el espacio editorial personalizado requiere integrar y revisar sus formularios.
 
-No existe proyección pública para `travel-resources`. Habilitarla requiere derivar el opt-in de configuración confiable del servidor y revisar el resolver, la restricción SQL, la política de publicación y SEO y las pruebas de denegación con políticas fabricadas.
+La prueba privada sigue siendo el valor predeterminado. Para la prueba
+pública desechable, `test/editorial.config.ts` habilita el registro de
+`test/travel-resources.ts` con `CMS_TEST_PUBLIC_TRAVEL_RESOURCES=1`.
+El registro de servidor combina `routable: true` con la proyección cerrada
+de `test/travel-resources-public.ts`. Para cambiar la prueba, edite esos
+archivos, la migración `test/travel-resources-route-migration.ts` y los
+casos `test/travel-resources-public.integration.ts`. La prueba usa la
+base `illapa_editorial_test`. La reversión exige que no haya rutas,
+eventos ni documentos con evidencia de ruta de la extensión.
+
+El lector verifica la propiedad de la ruta, el sitio y el hash de la
+versión nativa aprobada. La proyección de prueba solo incluye etiquetas
+publicadas del mismo sitio, prosa y título y alt de una imagen vigente.
+El DTO propone etiquetas de texto y emite `noindex`. Su aceptación por
+Royer sigue pendiente. La prueba integrada publica un bloque nativo
+ajeno a la proyección y verifica el 503 en REST y Local API. El contrato
+productivo v1 mantiene sus cinco modelos y la configuración productiva
+conserva su catálogo.
 
 La prueba privada incluye `governedImageBlock()` de `src/collections/content/blocks.ts`. El bloque usa una relación Payload real a `media`, con FK en `test/fixture-schema.ts`; no acepta PDF como imagen. `test/editorial.integration.ts` comprueba borrador con medio pendiente, rechazo de otro sitio y de medio retirado tras aprobar, publicación con imagen vigente y denegación de escrituras nativas REST/Local. No hay bloque público ni renderer web para esta prueba.
 
