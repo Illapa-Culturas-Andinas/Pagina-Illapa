@@ -1,5 +1,7 @@
 # Taxonomías privadas por sitio
 
+> Estado del candidato: el preflight clasifica pendientes por sitio activo, en preparacion y archivado; los archivados permanecen en solo lectura sin reactivacion automatica. Solo pendientes activos e inconsistencias de integridad bloquean el gate. Una revision historica sin slug necesita edicion autorizada y nueva aprobacion independiente antes de publicar.
+
 En el Espacio editorial, seleccione el sitio y abra Categorías o Etiquetas. Cree o edite el título, el slug, la descripción, el orden editorial y el padre opcional. Los números de orden menores aparecen primero. El slug se propone a partir del título en el primer guardado si el campo queda vacío. El sistema normaliza acentos, mayúsculas y espacios y exige un slug único por sitio y taxonomía. El historial muestra los cambios con actor y versión. El slug publicado permanece reservado hasta que se publique el cambio.
 
 La intención de indexación comienza en `noindex` y forma parte de la revisión editorial. Los términos son privados y la publicación en el CMS solo actualiza el registro editorial. La imagen es opcional y se selecciona de Medios editoriales. Debe ser una revisión disponible, aprobada y del mismo sitio. Para publicar el término, la imagen también debe estar publicada y disponible.

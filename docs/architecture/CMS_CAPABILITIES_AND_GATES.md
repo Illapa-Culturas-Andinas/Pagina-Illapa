@@ -1,5 +1,7 @@
 # CMS Illapa — mapa de capacidades, roles y gates de entrega
 
+> Corte historico del 23/11/2026: esta matriz conserva el estado anterior a la consolidacion. Estado actual del candidato: PR Draft #10-25 reunidos en `agent/illapa-cms-release-candidate`; `main` permanece separado. El candidato incluye medios gobernados, taxonomias, ajustes por sitio y lectura publica por ruta, con revision humana y gates operativos pendientes. Consulte el codigo y CI del HEAD del candidato para verificar cada capacidad.
+
 > Fuente de verdad técnica: código en `main`, migraciones y CI del HEAD exacto.
 > Fuente de verdad de planificación: Linear. Estado de corte: 23/11/2026.
 > Este documento distingue **integrado**, **en PR** y **pendiente**. Ningún elemento
@@ -73,11 +75,7 @@ el snapshot aprobado, no los campos enviados por quien publica.
 | `articles` | Guías, pilares, clusters, comparativas, fuentes | Autor y referencias; intención de búsqueda |
 | `pages` | Home, institucional, `commercial-hub`, biblioteca | Bloques limitados y relación con contenido existente |
 
-**Categories:** no existe una colección independiente; para la implementación
-actual se usan `Destinations` (geografía), `Experiences` (actividad) y
-`Pages/commercial-hub` (categoría/hub comercial). Una taxonomía adicional
-requiere necesidad demostrable y acuerdo con las plantillas de Royer/Marketing;
-no crearla solo para duplicar una URL.
+**Categories y Tags:** en `main` no existen como colecciones separadas. El candidato las registra por sitio con jerarquia, slug, imagen gobernada, orden e intencion de indexacion. No equivalen a Destinations ni Experiences. La CategoryPage y su URL requieren acuerdo con TER-24/Royer; las etiquetas no generan rutas publicas por defecto.
 
 El contenido editorial vive **por sitio**, no por campos localizados. `siteId`,
 mercado e idioma principal son conceptos independientes; dos sitios en inglés

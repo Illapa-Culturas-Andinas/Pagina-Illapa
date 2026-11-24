@@ -1,5 +1,7 @@
 # TER-13 Fase A: lectura pública de contenido v1
 
+> Estado del candidato: esta primera lectura publica por ruta esta implementada en `apps/cms/src/public/` y `apps/cms/src/app/public/v1/content/route.ts`, sujeta a allowlist, no-store y noindex. Los parrafos de Fase A y B siguientes conservan contexto historico; no describen una fusion a `main` ni una API de listados/navegacion estable.
+
 ## Proyección optativa de imagen gobernada (borrador)
 
 Pages permite un bloque nativo `governed-image` con `heading` e `image` (relación a una revisión Media). El workflow común exige una imagen publicada del mismo sitio antes de publicar la versión exacta. La lectura anónima sólo acepta los cinco modelos de la lista cerrada, un sitio activo en `PUBLIC_READ_SITE_IDS` y la última versión nativa publicada de la ruta. Cada petición vuelve a consultar `available_media` para todas las referencias Media de ese snapshot, incluidas las del bloque. Una retirada posterior responde 404; una forma de bloque desconocida responde 503. La respuesta del bloque contiene sólo `{ type: "governed-image", heading, image: { title, alt } }` en el idioma principal del sitio, sin ID, revisión, URL ni bytes. El DTO es discriminado y validado antes de enviarse. La migración `20261124_090000_public_image_block` agrega las tablas de bloques nativos y versionados de Pages. La entrega pública de binarios, variantes, PDF y URLs sigue pendiente de una autorización de uso por snapshot en cada solicitud de asset.
@@ -14,7 +16,7 @@ Respuesta 200: `schemaVersion: 1`, `siteId`, `pathname`, `collection`, `title`, 
 
 Errores: 400 `INVALID_REQUEST`, 404 `NOT_FOUND` para sitio/ruta no disponibles, 503 `UNAVAILABLE` para configuración ausente, fallo o inconsistencia de snapshot. El cuerpo es `{ "error": { "code": "...", "message": "..." } }`; no incluye datos de excepción. Las respuestas 200 y errores usan `no-store`.
 
-La lectura usa `route_claims.state=published`, último evento de publicación de esa ruta y versión nativa exacta con hash editorial. Una transacción PostgreSQL de lectura consistente impide mezclar generaciones durante publicaciones concurrentes. El contrato omite `mediaReferences`, archivos, PDFs, `/assets`, canonical absoluto, hreflang y redirecciones. `seo.indexIntent` es un dato editorial y no activa indexación, canonical ni hreflang. TER-11 sigue en PR #10; Fase B debe integrar media pública solo tras revisión y merge autorizados. Royer debe revisar nombres y forma del DTO antes de llamar estable a v1.
+La lectura usa `route_claims.state=published`, el evento de publicacion de esa ruta y la version nativa exacta con hash editorial. Una transaccion PostgreSQL de lectura consistente impide mezclar generaciones. `seo.indexIntent` es dato editorial y no activa canonical, hreflang ni indexacion. El candidato incorpora TER-11 y metadata de imagen gobernada, pero el binario publico y los listados/navegacion estables aun no forman parte de este contrato inicial. Royer debe aceptar la forma exacta antes de estabilizar v1.
 
 Fixture sintético de forma mínima:
 

@@ -1,7 +1,7 @@
 # Límites arquitectónicos Illapa
 
 1. `apps/web` no importa archivos internos del CMS ni realiza escrituras directas a PostgreSQL.
-2. `apps/cms` es dueño de sus datos y migraciones. `Sites` tiene acceso administrativo estricto. TER-8/9/10 integran membresías y permisos por sitio, revisión editorial independiente y publicación de snapshots exactos; TER-11 (medios) sigue en PR #10 y TER-13 (API pública) está pendiente.
+2. `apps/cms` es responsable de datos y migraciones. TER-8/9/10 estan en `main`; TER-11 y la lectura publica TER-13 estan solo en el candidato de los PR Draft #10-25, pendientes de revision humana.
 3. `apps/api` es dueño de integraciones y lógica comercial cuando se necesiten; no modifica tablas Payload.
 4. `src/sites` define variantes técnicas; el contenido real y SEO pertenecen al CMS.
 5. `src/templates` define estructuras reutilizables. No duplicar tours/blogs/destinos/categorías por idioma.
@@ -14,4 +14,4 @@
 
 Leonardo mantiene arquitectura, CMS, PostgreSQL, seguridad y contratos. Royer mantiene Next.js público, componentes, Design System, plantillas, SEO técnico y despliegues frontend.
 
-Estado y matriz de roles/contratos pendientes: [CMS capabilities y gates](./CMS_CAPABILITIES_AND_GATES.md). No confundir módulos integrados con el PR #10.
+Estado y matriz de roles/contratos: [CMS capabilities y gates](./CMS_CAPABILITIES_AND_GATES.md). Distinguir el HEAD de `main`, el candidato y produccion.
