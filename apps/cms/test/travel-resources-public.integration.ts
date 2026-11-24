@@ -90,7 +90,11 @@ try {
       { type: 'prose', heading: 'Notes', body: { type: 'root', children: [
         { type: 'paragraph', children: [{ type: 'text', text: 'Fixture prose', format: 0 }] },
       ] } },
-      { type: 'governed-image', heading: 'Photo', image: { title: 'Current image', alt: 'Current alt' } },
+      { type: 'governed-image', heading: 'Photo', image: { title: 'Current image', alt: 'Current alt', urls: {
+        original: '/public/v1/image?' + new URLSearchParams({ siteId, pathname: path, section: '1', variant: 'original' }),
+        card: '/public/v1/image?' + new URLSearchParams({ siteId, pathname: path, section: '1', variant: 'card' }),
+        hero: '/public/v1/image?' + new URLSearchParams({ siteId, pathname: path, section: '1', variant: 'hero' }),
+      } } },
     ],
   })
   assert.equal(isTravelResourceV1({ ...result, url: '/private/fixture.pdf' }), false)

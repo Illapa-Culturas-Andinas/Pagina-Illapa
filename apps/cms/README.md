@@ -1,6 +1,6 @@
 # @illapa/cms — Payload central de Illapa
 
-TER-13 integra de forma optativa el bloque `governed-image` de Pages en el DTO público v1. Sólo proyecta título y alt de una imagen vigente; consulta `available_media` en cada lectura. No existe una URL pública de imagen ni PDF para este bloque. Consulte el [contrato público](../../docs/content-model/TER-13-PUBLIC-V1.md) antes de consumirlo.
+TER-13 proyecta el bloque `governed-image` de Pages con título, alt y URLs de variantes WebP. `GET/HEAD /public/v1/image` revalida el snapshot aprobado y el medio vigente en cada solicitud. El PDF continúa privado. Consulte el [contrato público](../../docs/content-model/TER-13-PUBLIC-V1.md) antes de consumirlo.
 
 Payload 3.93.0 + Next.js 16.3.3 + PostgreSQL 17. Node 24.22.1 y pnpm 11.28.11.
 
@@ -10,7 +10,7 @@ El panel admite administradores vigentes y miembros con roles por sitio. Abra el
 
 [Manual editorial, modelos, seguridad y handoff](../../docs/content-model/EDITORIAL_MODELS.md). [Matriz TER-9](../../docs/security/EDITORIAL.md). [PostgreSQL y recuperación](../../docs/runbooks/POSTGRESQL.md). [Docker Desktop local](../../infra/local/cms/README.md).
 
-Sitios draft permiten preparar/revisar; active permite publicación privada; archived conserva lectura con membresía y congela la edición. Un publicador del sitio puede registrar la retirada de un medio publicado por motivos de derechos. Publicar no verifica dominios ni activa URLs públicas. No se habilitan campos editoriales localizados. Consulte el [manual de medios](../../docs/content-model/MEDIA.md) para cargas, revisión independiente y entrega privada.
+Sitios draft permiten preparar/revisar; active permite publicar; archived conserva lectura con membresía y congela la edición. Un publicador del sitio puede registrar la retirada de un medio publicado por motivos de derechos. Publicar no verifica dominios ni activa indexación o redirecciones. No se habilitan campos editoriales localizados. Consulte el [manual de medios](../../docs/content-model/MEDIA.md) para cargas, revisión independiente y entrega privada.
 
 Configuración local desde `.env.example`; `push: false` exige preflight y migraciones versionadas. No use down/reset sobre bases persistentes. Los down requieren identidad desechable ligada al OID/caducidad de TER-8.
 
