@@ -64,12 +64,25 @@ try {
     const draft = await create(type, '/pending-media-' + type + '/', { mediaReferences: [{ asset: pending, usage: 'gallery' }] })
     await assert.rejects(() => call(editor, type, action('submit', draft)), /Medio no disponible/)
   }
+  const termsWithMedia: { type: EditorialType; doc: Doc }[] = []
   for (const type of taxonomyTypes) {
     const term = (title: string, parent?: string) => call(editor, type, { action: 'create', siteId: 'ter10-en',
       content: { title, ...(parent ? { parent: Number(parent) } : {}) } })
     const foreign = await call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Foreign private term' } })
     await assert.rejects(() => term('Invalid', foreign.id), /Referencia no disponible/)
     const root = await term('Root')
+    assert.equal((await http('/api/' + type + '/editorial', tokens[0], { action: 'create', siteId: 'ter10-en',
+      content: { title: 'Duplicate', slug: ' RÓOT ' } })).status, 409)
+    await call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Root' } })
+    await assert.rejects(() => call(editor, type, { action: 'create', siteId: 'ter10-en', content: { title: 'Invalid slug', slug: '../root' } }), /slug/i)
+    await assert.rejects(() => call(editor, type, { action: 'create', siteId: 'ter10-en', content: { title: 'Pending image', image: pending } }), /Medio no disponible/)
+    await assert.rejects(() => call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Foreign image', image: asset } }), /Medio no disponible/)
+    const pictured = await call(editor, type, { action: 'create', siteId: 'ter10-en', content: { title: 'Pictured term', image: asset } })
+    await publish(type, pictured)
+    const picturedDraft = await call(editor, type, action('edit', pictured, { description: 'Image remains associated' }))
+    await call(editor, type, action('submit', picturedDraft))
+    await call(reviewer, type, action('approve', picturedDraft))
+    termsWithMedia.push({ type, doc: picturedDraft })
     const child = await term('Child', root.id)
     const leaf = await term('Leaf', child.id)
     if (type === 'categories') {
@@ -83,12 +96,29 @@ try {
     await publish(type, root)
     await call(publisher, type, action('publish', child))
     await publish(type, leaf)
-    const changed = await call(editor, type, action('edit', child, { parent: null }))
+    await assert.rejects(() => call(editor, type, action('edit', child, { parent: null })), /término en uso/)
+    const changed = await call(editor, type, action('edit', child, { sortOrder: 42 }))
+    assert.notEqual(changed.version, child.version)
     await assert.rejects(() => call(editor, type, action('submit', child)), /Stale version/)
     await assert.rejects(() => call(publisher, type, action('publish', changed)), /approval/)
     await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(leaf.id) })), /ciclo/)
     const live = await payload.findByID({ collection: type, id: child.id, user: editor, overrideAccess: false, depth: 0 })
     assert.equal(live.parent, Number(root.id))
+    assert.equal(live.sortOrder, 0)
+    const renamed = await call(editor, type, action('edit', changed, { slug: ' NÚEVO hijo ' }))
+    const audit = await http(`/api/editorial/workspace?siteId=ter10-en&collection=${type}&id=${child.id}`, tokens[0])
+    assert.equal(audit.status, 200)
+    const entries = (await audit.json()).history
+    assert.ok(entries.some((entry: { previous_slug: string; next_slug: string; version_id: string }) =>
+      entry.previous_slug === 'child' && entry.next_slug === 'nuevo-hijo' && entry.version_id === renamed.version))
+    assert.equal((await http('/api/' + type + '/editorial', tokens[0], { action: 'create', siteId: 'ter10-en',
+      content: { title: 'Child' } })).status, 409, 'Published slug remains reserved during editing')
+    await publish(type, renamed)
+    const updated = await payload.findByID({ collection: type, id: child.id, depth: 0 })
+    assert.equal(updated.sortOrder, 42)
+    assert.equal(updated.slug, 'nuevo-hijo')
+    assert.equal(updated.indexIntent, 'noindex')
+    await term('Child')
     await assert.rejects(() => payload.update({ collection: type, id: root.id, user: editor, overrideAccess: true, data: { title: 'Denied' } }), /workflow/)
     for (const overrideAccess of [false, true]) {
       await assert.rejects(() => payload.delete({ collection: type, id: root.id, user: editor, overrideAccess }), /workflow/)
@@ -102,7 +132,7 @@ try {
     const data = await panel.json()
     assert.ok(data.choices[type].some((row: { id: number }) => row.id === Number(root.id)))
     assert.ok(!JSON.stringify(data).includes('Foreign private term'))
-    assert.deepEqual(data.fields.map((f: { name: string }) => f.name), ['title', 'description', 'parent'])
+    assert.deepEqual(data.fields.map((f: { name: string }) => f.name), ['title', 'slug', 'description', 'sortOrder', 'indexIntent', 'parent', 'image'])
     assert.equal((await payload.db.pool.query('SELECT 1 FROM route_claims WHERE collection=$1', [type])).rowCount, 0)
     await assert.rejects(() => create('articles', '/invalid-assignment/', { [type]: [Number(foreign.id)] }), /Referencia no disponible/)
     await publish('articles', await create('articles', '/with-' + type + '/', { title: 'Article assigned to ' + type, [type]: [Number(child.id)] }))
@@ -350,6 +380,10 @@ try {
   await call(publisher, 'articles', action('publish', linkTamper))
   console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
   await withdraw()
+  for (const { type, doc } of termsWithMedia) {
+    await assert.rejects(() => call(publisher, type, action('publish', doc)), /Medio no disponible/)
+    await assert.rejects(() => call(editor, type, action('edit', doc, { sortOrder: 3 })), /Medio no disponible/)
+  }
   for (const type of contentTypes) {
     await assert.rejects(() => create(type, '/withdrawn-' + type + '/', { mediaReferences }), /Medio no disponible/)
     const historical = await payload.findByID({ collection: type, id: docs[type]!.id, user: editor,
