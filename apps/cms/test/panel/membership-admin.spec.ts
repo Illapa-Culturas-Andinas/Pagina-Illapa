@@ -52,11 +52,15 @@ test('administrator grants two site roles in native Payload UI and revokes one',
     expect(body.sites.find(site => site.site_id === siteId)?.roles).toContain(role)
   }
 
-  await page.goto(revokedGrant)
-  await page.locator('.doc-controls__popup .popup__trigger-wrap button').click()
-  await page.locator('#action-delete').click()
+  // Immutable grants have no edit action menu. Revoke from the native list's
+  // selection action, which remains available to administrators.
+  const revokedId = revokedGrant.match(/\/(\d+)$/)?.[1]
+  expect(revokedId).toBeTruthy()
+  await page.goto('/admin/collections/site-memberships')
+  await page.locator(`tr[data-id="${revokedId}"] .select-row__checkbox input`).check()
+  await page.locator('.delete-documents__toggle').click()
   await page.locator('#confirm-action').click()
-  await page.waitForURL(/\/admin\/collections\/site-memberships\/?$/)
+  await expect(page.locator(`tr[data-id="${revokedId}"]`)).toHaveCount(0)
   expect((await workspace('ter10-sandbox')).status()).toBe(403)
   expect((await workspace('ter10-en')).status()).toBe(200)
 
