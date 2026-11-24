@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { buildConfig, type Config } from 'payload'
 import sharp from 'sharp'
 import { Media } from './collections/Media'
+import { settingsFields } from './collections/SiteSettings'
 import { Sites } from './collections/Sites'
 import { Users } from './collections/Users'
 import { SiteMemberships } from './collections/SiteMemberships'
@@ -26,7 +27,7 @@ export function createCMSConfig(): Config { return {
       views: { editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
     },
   },
-  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection({ slug: type, fields: contentFields(type), routable: true }))],
+  collections: [Users, Media, Sites, SiteMemberships, editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true }), ...contentTypes.map(type => editorialCollection({ slug: type, fields: contentFields(type), routable: true }))],
   endpoints: [{ path: '/editorial/workspace', method: 'get', handler: workspace }],
   localization: {
     locales: [
