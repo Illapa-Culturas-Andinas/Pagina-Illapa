@@ -5,12 +5,25 @@ import { lockAuthority } from './authority'
 export const taxonomyMetadata = ['slug', 'sortOrder', 'indexIntent', 'image']
 type DB = Awaited<ReturnType<typeof lockAuthority>>
 
+const normalizedSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+function isNormalizedTermSlug(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 80 && normalizedSlug.test(value)
+}
+
+export function requireSnapshotSlug(value: unknown): string {
+  if (!isNormalizedTermSlug(value)) {
+    throw new APIError('Edite el slug y solicite una nueva revisión: se requiere un slug normalizado.', 409)
+  }
+  return value
+}
+
 export function normalizeTermSlug(value: unknown) {
   if (typeof value !== 'string' || value.length > 500 || /[\x00-\x1f\x7f]/.test(value)) {
     throw new APIError('Slug inválido', 400)
   }
   const slug = value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/[ -]+/g, '-')
-  if (slug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+  if (!isNormalizedTermSlug(slug)) {
     throw new APIError('Use un slug de hasta 80 letras ASCII, números y guiones', 400)
   }
   return slug
