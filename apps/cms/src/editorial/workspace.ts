@@ -19,7 +19,7 @@ function clientField(field: Field): object {
   return { ...('name' in field ? { name: field.name } : {}), type: field.type,
     required: 'required' in field && field.required,
     ...('fields' in field ? { fields: field.fields.map(clientField) } : {}),
-    ...(field.type === 'blocks' ? { blocks: field.blocks.map(block => ({ slug: block.slug, fields: block.fields.map(clientField) })) } : {}),
+    ...(field.type === 'blocks' ? { blocks: field.blocks.map(block => ({ slug: block.slug, label: typeof block.labels?.singular === 'string' ? block.labels.singular : block.slug, fields: block.fields.map(clientField) })) } : {}),
     ...(field.type === 'select' ? { options: field.options } : {}),
     ...(field.type === 'relationship' ? { relationTo: field.relationTo, hasMany: field.hasMany } : {}),
   }

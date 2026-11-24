@@ -129,7 +129,7 @@ try {
   }
   await assert.rejects(() => call(editor, 'pages', action('edit', home, { pathname: '/home/' })), /portada/)
   await assert.rejects(() => call(editor, 'pages', action('edit', home, { pageKind: 'institutional' })), /portada/)
-  const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/') })
+  const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/', { title: 'Other site private home' }) })
   assert.ok(otherHome.id)
   await verifyRouteEvidence(payload)
   const emptySelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [] }]
@@ -175,6 +175,38 @@ try {
       assert.deepEqual((await payload.findByID({ collection: 'pages', id: selection.id, user: editor, overrideAccess: false, draft: false, depth: 0 })).sections, approvedSnapshot.sections)
       if (!round) selection = await perform(0, action('edit', selection, { sections: emptySelection }))
     }
+    const prose = { blockType: 'prose', heading: 'Introduction', body: rich('Introduction text') }
+    const ordered = await perform(0, action('edit', selection, { sections: [prose, ...validSelection] }))
+    await perform(0, action('submit', ordered))
+    await perform(1, action('approve', ordered))
+    const reordered = await perform(0, action('edit', ordered, { sections: [...validSelection, prose] }))
+    assert.notEqual(reordered.version, ordered.version)
+    const historical = await payload.findVersionByID({ collection: 'pages', id: ordered.version, depth: 0 })
+    assert.deepEqual(historical.version.sections?.map(row => row.blockType), ['prose', 'selection'])
+    const revisions = await payload.db.pool.query(
+      "SELECT content_hash FROM editorial_revisions WHERE collection='pages' AND document_id=$1 AND version_id IN ($2,$3)",
+      [ordered.id, ordered.version, reordered.version])
+    assert.equal(new Set(revisions.rows.map(row => row.content_hash)).size, 2)
+    const unknown = action('edit', reordered, { sections: [{ blockType: 'unregistered' }] })
+    if (mode === 'REST') {
+      assert.equal((await http('/api/pages/editorial', tokens[0], unknown)).status, 400)
+      assert.equal((await http('/api/pages/editorial', tokens[2], action('publish', ordered))).status, 409)
+      assert.equal((await http('/api/pages/editorial', tokens[2], action('publish', reordered))).status, 409)
+      const native: Response = await fetch(rest + '/api/pages/' + reordered.id, { method: 'PATCH',
+        headers: { authorization: 'JWT ' + tokens[0], 'content-type': 'application/json' }, body: JSON.stringify({ sections: [] }) })
+      assert.equal(native.status, 403)
+    } else {
+      await assert.rejects(() => call(editor, 'pages', unknown), /bloque desconocido/)
+      await assert.rejects(() => call(publisher, 'pages', action('publish', ordered)), /Stale version/)
+      await assert.rejects(() => call(publisher, 'pages', action('publish', reordered)), /approval/)
+      await assert.rejects(() => payload.update({ collection: 'pages', id: reordered.id, user: editor,
+        overrideAccess: true, data: { sections: [] } }), /authorized editorial workflow/)
+    }
+    await perform(0, action('submit', reordered))
+    await perform(1, action('approve', reordered))
+    await perform(2, action('publish', reordered))
+    const published = await payload.findByID({ collection: 'pages', id: reordered.id, user: publisher, overrideAccess: false, depth: 0 })
+    assert.deepEqual(published.sections?.map(row => row.blockType), ['selection', 'prose'])
   }
   const crossSelection = [{ ...validSelection[0], items: [{ relationTo: 'pages', value: Number(otherHome.id) }] }]
   await assert.rejects(() => create('pages', '/b2-cross-selection/', { sections: crossSelection }), /Referencia/)
