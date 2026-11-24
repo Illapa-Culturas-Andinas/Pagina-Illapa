@@ -84,7 +84,8 @@ export function validateContent(fields: Field[], content: Record<string, unknown
             !(typeof id === 'number' && Number.isSafeInteger(id) && id > 0 || typeof id === 'string' && /^[1-9]\d*$/.test(id))) fail(path)
           const mediaKind = field.custom?.illapaMediaKind
           if (mediaKind !== undefined && (target !== 'media' || mediaKind !== 'image' && mediaKind !== 'document')) fail(path)
-          refs.push({ collection: target, id: String(id), path, ...(mediaKind ? { mediaUsage: mediaKind as string } : {}) })
+          refs.push({ collection: target, id: String(id), path, ...(mediaKind ? { mediaUsage: mediaKind as string } : {}),
+            ...(field.custom?.illapaApprovedMedia === true ? { approvedMedia: true } : {}) })
         }
         continue
       }
@@ -117,6 +118,7 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
     if (ref.collection === 'media') {
       const media = await db.execute<{ kind: string }>(sql`SELECT kind FROM available_media WHERE id = ${ref.id} AND site_id = ${site}
         AND state IN ('draft','in-review','approved','published')
+        AND (NOT ${ref.approvedMedia === true} OR state IN ('approved','published'))
         AND (${mediaPublished} = false OR state = 'published')`)
       if (!media.rows.length || ref.mediaUsage && media.rows[0].kind !== ref.mediaUsage) {
         throw new APIError('Medio no disponible para este sitio o uso', mediaPublished ? 409 : 400)

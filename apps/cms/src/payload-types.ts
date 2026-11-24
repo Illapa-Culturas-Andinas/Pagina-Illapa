@@ -933,8 +933,12 @@ export interface Category {
   id: number;
   site: number | Site;
   title: string;
+  slug?: string | null;
   description?: string | null;
+  sortOrder?: number | null;
+  indexIntent?: ('noindex' | 'index') | null;
   parent?: (number | null) | Category;
+  image?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -949,8 +953,12 @@ export interface Tag {
   id: number;
   site: number | Site;
   title: string;
+  slug?: string | null;
   description?: string | null;
+  sortOrder?: number | null;
+  indexIntent?: ('noindex' | 'index') | null;
   parent?: (number | null) | Tag;
+  image?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1619,8 +1627,12 @@ export interface PagesSelect<T extends boolean = true> {
 export interface CategoriesSelect<T extends boolean = true> {
   site?: T;
   title?: T;
+  slug?: T;
   description?: T;
+  sortOrder?: T;
+  indexIntent?: T;
   parent?: T;
+  image?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1632,8 +1644,12 @@ export interface CategoriesSelect<T extends boolean = true> {
 export interface TagsSelect<T extends boolean = true> {
   site?: T;
   title?: T;
+  slug?: T;
   description?: T;
+  sortOrder?: T;
+  indexIntent?: T;
   parent?: T;
+  image?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
