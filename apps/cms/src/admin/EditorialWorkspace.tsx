@@ -28,9 +28,9 @@ function Fields({ fields, data, update, choices, readOnly, prefix = '' }: { fiel
       const rows = Array.isArray(value) ? value as Data[] : []
       return <fieldset key={id}><legend>{title}</legend>{rows.map((row, index) => <fieldset key={index}><legend>{index + 1} {field.blocks?.find(block => block.slug === row.blockType)?.label}</legend>
         <Fields fields={field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType)?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} prefix={`${id}.${index}.`} update={next => set(rows.map((current, at) => at === index ? next : current))} />
-        <button type="button" onClick={() => set(rows.filter((_, at) => at !== index))}>Quitar {index + 1}</button>
-        {index > 0 && <button type="button" onClick={() => { const next = [...rows]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set(next) }}>Subir {index + 1}</button>}
-      </fieldset>)}{field.type === 'blocks' ? field.blocks?.map(block => <button key={block.slug} type="button" onClick={() => set([...rows, { blockType: block.slug }])}>Añadir {block.label}</button>) : <button type="button" onClick={() => set([...rows, {}])}>Añadir {label(field.name)}</button>}</fieldset>
+        <button type="button" disabled={readOnly} onClick={() => set(rows.filter((_, at) => at !== index))}>Quitar {index + 1}</button>
+        {index > 0 && <button type="button" disabled={readOnly} onClick={() => { const next = [...rows]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set(next) }}>Subir {index + 1}</button>}
+      </fieldset>)}{field.type === 'blocks' ? field.blocks?.map(block => <button key={block.slug} type="button" disabled={readOnly} onClick={() => set([...rows, { blockType: block.slug }])}>Añadir {block.label}</button>) : <button type="button" disabled={readOnly} onClick={() => set([...rows, {}])}>Añadir {label(field.name)}</button>}</fieldset>
     }
     if (field.type === 'relationship') {
       const types = typeof field.relationTo === 'string' ? [field.relationTo] : field.relationTo ?? []
