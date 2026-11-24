@@ -12,6 +12,6 @@ if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_editorial_test
 const config = createCMSConfig()
 export default buildConfig({
   ...config,
-  collections: [...(config.collections ?? []), travelResources()],
+  collections: [...(config.collections ?? []), travelResources(process.env.CMS_TEST_PUBLIC_TRAVEL_RESOURCES === '1')],
   typescript: { outputFile: path.join(path.dirname(fileURLToPath(import.meta.url)), 'editorial-types.ts') },
 })

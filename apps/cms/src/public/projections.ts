@@ -1,5 +1,6 @@
 import { PublicReadError } from './query.ts'
 import type { PageBlockType, PublicCollection, PublicLink, RichNode } from './contract'
+import type { Payload } from 'payload'
 
 type Row = Record<string, unknown>
 type Media = { title: string; alt: string }
@@ -19,6 +20,19 @@ type ModelProjection<K extends PublicCollection> = {
   project: (data: Row, context: Context) => Row
   parentBreadcrumbs?: true
   sections?: typeof pageSections
+}
+
+export type PublicExtensionContext = Context & {
+  db: Payload['db']['drizzle']
+  site: number
+  siteId: string
+  pathname: string
+}
+
+export type PublicExtensionProjection = {
+  sections: typeof pageSections
+  project: (data: Row, context: PublicExtensionContext) => Promise<Row>
+  validate: (value: unknown) => boolean
 }
 
 export const record = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value)
