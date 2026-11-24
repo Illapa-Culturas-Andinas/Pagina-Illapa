@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parsePublicQuery, PublicReadError } from '../src/public/query.ts'
+import { parsePublicQuery, parseImageQuery, PublicReadError } from '../src/public/query.ts'
 import { getPublicProjection, pageSections } from '../src/public/projections.ts'
 import { isPublicContentV1 } from '../src/public/contract.ts'
 import { publicFixtures } from './public-fixtures.ts'
@@ -14,6 +14,17 @@ test('public v1 uses explicit site allowlist and normalizes routes', () => {
 test('public v1 rejects ambiguous or malformed query and does not use Host', () => {
   for (const query of ['siteId=ter10-en&siteId=other-en&pathname=%2F', 'siteId=ter10-en&pathname=%2F&token=secret', 'siteId=ter10-en&pathname=%2F%2561dmin', 'siteId=ter10-en&pathname=https%3A%2F%2Fevil.test']) {
     assert.throws(() => parsePublicQuery(url(query), 'ter10-en'), error => error instanceof PublicReadError && error.status === 400)
+  }
+})
+
+test('public image URLs require an authorized site, closed use and image variant', () => {
+  const path = 'siteId=ter10-en&pathname=%2Fpage%2F&section=0&variant=card'
+  assert.deepEqual(parseImageQuery(url(path), 'ter10-en'), {
+    siteId: 'ter10-en', pathname: '/page/', section: 0, variant: 'card',
+  })
+  for (const query of [path + '&section=1', path + '&token=1', path.replace('variant=card', 'variant=document'),
+    path.replace('section=0', 'section=100'), path.replace('siteId=ter10-en', 'siteId=other-site')]) {
+    assert.throws(() => parseImageQuery(url(query), 'ter10-en'), error => error instanceof PublicReadError)
   }
 })
 

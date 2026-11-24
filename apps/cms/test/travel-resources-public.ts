@@ -48,7 +48,7 @@ export const travelResourcesProjection: PublicExtensionProjection = {
     return {
       schemaVersion: 1, collection: 'travel-resources', siteId, pathname, title: requiredString(data.title),
       indexIntent: 'noindex', category: taxonomy.category, tag: taxonomy.tag,
-      sections: sections.map(({ block, row }) => block.project(row, context)),
+      sections: sections.map(({ block, row }, index) => block.project(row, context, index)),
     }
   },
   validate: isTravelResourceV1,

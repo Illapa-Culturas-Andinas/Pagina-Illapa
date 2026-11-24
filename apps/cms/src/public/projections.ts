@@ -10,9 +10,10 @@ type Context = {
   media: ReadonlyMap<string, Media>
   parentLink: PublicLink | null
   sections: ReturnType<typeof pageSections>
+  imageURL: (section: number, variant: 'original' | 'card' | 'hero') => string
 }
 type BlockProjection = {
-  project: (row: Row, context: Context) => Row
+  project: (row: Row, context: Context, section?: number) => Row
   imageId?: (row: Row) => string | null
 }
 type ModelProjection<K extends PublicCollection> = {
@@ -60,10 +61,12 @@ const blocks: Readonly<Record<PageBlockType, BlockProjection>> = {
   },
   'governed-image': {
     imageId: row => id(row.image),
-    project: (row, { media }) => {
+    project: (row, { media, imageURL }, section) => {
       const image = media.get(id(row.image) ?? '')
       if (!image) throw new PublicReadError(404)
-      return { type: 'governed-image', heading: row.heading, image: { title: image.title, alt: image.alt } }
+      if (section === undefined) throw new PublicReadError(503)
+      return { type: 'governed-image', heading: row.heading, image: { title: image.title, alt: image.alt,
+        urls: { original: imageURL(section, 'original'), card: imageURL(section, 'card'), hero: imageURL(section, 'hero') } } }
     },
   },
 }
@@ -115,7 +118,7 @@ const models: { readonly [K in PublicCollection]: ModelProjection<K> } = {
     sections: pageSections,
     project: (data, context) => ({
       pageKind: data.pageKind,
-      sections: context.sections.map(({ block, row }) => block.project(row, context)),
+      sections: context.sections.map(({ block, row }, index) => block.project(row, context, index)),
     }),
   },
 }
