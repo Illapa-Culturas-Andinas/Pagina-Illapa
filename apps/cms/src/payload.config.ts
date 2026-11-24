@@ -28,9 +28,9 @@ export function createCMSConfig(): Config { return {
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
     },
   },
-  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true })),
-    ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true })),
-    editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true })],
+  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
+    ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true, workspace: { label: type } })),
+    editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } })],
   endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace }],
   localization: {
     locales: [
