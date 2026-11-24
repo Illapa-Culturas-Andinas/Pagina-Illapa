@@ -107,11 +107,12 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
     if (!result.rows.length) throw new APIError('Referencia no disponible en este sitio', 400)
     if (ref.path === 'parent' && ref.collection === collection) {
       if (ref.id === id) throw new APIError('Un término no puede ser su propio padre', 400)
-      const cycle = await db.execute(sql`WITH RECURSIVE ancestors(id) AS (
+      const ancestors = await db.execute<{ id: string }>(sql`WITH RECURSIVE ancestors(id) AS (
         SELECT ${ref.id}::text UNION SELECT l.target_id FROM content_links l JOIN ancestors a ON l.document_id = a.id
         WHERE l.collection = ${collection} AND l.target_collection = ${collection} AND l.field_path = 'parent'
-      ) SELECT id FROM ancestors WHERE id = ${id}`)
-      if (cycle.rows.length) throw new APIError('La jerarquía contiene un ciclo', 400)
+      ) SELECT id FROM ancestors LIMIT 33`)
+      if (ancestors.rows.some(row => row.id === id)) throw new APIError('La jerarquía contiene un ciclo', 400)
+      if (ancestors.rows.length === 33) throw new APIError('La jerarquía supera 32 ancestros', 400)
     }
     if (published) {
       const target = ref.collection === 'categories'
