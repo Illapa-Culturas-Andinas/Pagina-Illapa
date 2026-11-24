@@ -8,6 +8,7 @@ import { editorialCommand } from '../src/editorial/workflow'
 import { contentFields, contentTypes, type ContentType } from '../src/collections/content/fields'
 import { resolvePublishedRoute } from '../src/routing/resolve'
 import { readPublicContent } from '../src/public/v1'
+import { isPublicContentV1 } from '../src/public/contract'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') throw new Error('Dedicated disposable TER-10 database required')
 const rest = process.env.CMS_TEST_REST_URL
@@ -69,6 +70,7 @@ try {
     assert.match(response.headers.get('cache-control') ?? '', /no-store/)
     assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow')
     const dto = await response.json()
+    assert.equal(isPublicContentV1(dto), true, `wire contract: ${type}`)
     assert.equal(dto.schemaVersion, 1); assert.equal(dto.collection, type)
     assert.equal(dto.siteId, 'ter10-en'); assert.equal(dto.pathname, `/${type}/fixture/`)
     assert.equal(dto.title, type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type)
@@ -235,6 +237,12 @@ try {
   await assert.rejects(() => call(editor, 'destinations', action('edit', parent, { parent: Number(parent.id) })))
   await assert.rejects(() => call(editor, 'destinations', action('edit', parent, { parent: Number(child.id) })))
   await publish('destinations', child)
+  const nonPrefixed = await create('destinations', '/cusco-independent/', { title: 'Independent path fixture', parent: Number(parent.id) })
+  await publish('destinations', nonPrefixed)
+  const publicChild = await readPublicContent(payload, 'ter10-en', '/cusco-independent/')
+  assert.equal(publicChild.collection, 'destinations')
+  assert.deepEqual(publicChild.breadcrumbs.map(crumb => crumb.pathname), ['/', '/destinations/fixture/', '/cusco-independent/'])
+  assert.deepEqual(publicChild.details.parent, { collection: 'destinations', pathname: '/destinations/fixture/', title: 'Cusco development fixture' })
   const childRoute = await resolvePublishedRoute(await createLocalReq({ user: editor }, payload), 'ter10-en', '/destinations/child/')
   assert.deepEqual(childRoute?.breadcrumbs.map(crumb => crumb.pathname), ['/', '/destinations/fixture/', '/destinations/child/'])
   const related = await create('tours', '/peru-tours/salkantay-fixture/', { title: 'Salkantay development fixture', destinations: [Number(parent.id)], experiences: [Number(docs.experiences!.id)] })
