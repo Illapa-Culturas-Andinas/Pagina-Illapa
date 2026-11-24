@@ -20,6 +20,8 @@ function clientField(field: Field): object {
     required: 'required' in field && field.required,
     ...('fields' in field ? { fields: field.fields.map(clientField) } : {}),
     ...(field.type === 'blocks' ? { blocks: field.blocks.map(block => ({ slug: block.slug, label: typeof block.labels?.singular === 'string' ? block.labels.singular : block.slug, fields: block.fields.map(clientField) })) } : {}),
+    ...(field.type === 'checkbox' && typeof field.defaultValue === 'boolean' ? { defaultValue: field.defaultValue } : {}),
+    ...(field.type === 'number' ? { step: field.custom?.illapaDecimal === true ? 'any' : 1, min: field.min, max: field.max } : {}),
     ...(field.type === 'select' ? { options: field.options } : {}),
     ...(field.type === 'relationship' ? { relationTo: field.relationTo, hasMany: field.hasMany } : {}),
   }

@@ -21,6 +21,7 @@ export type EditorialExtension = {
   publishedReferencesOnPublish?: boolean
   uniqueSite?: boolean
   slug: string
+  /** Scalar numbers are integers unless the server sets custom.illapaDecimal to true. */
   fields: Field[]
   /** Route ownership is opt-in and requires an approved route migration. */
   routable?: boolean
@@ -29,7 +30,7 @@ export type EditorialExtension = {
 export function editorialCollection({ slug, fields, workspace = { label: slug }, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
-    if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
+    if (!['text', 'textarea', 'checkbox', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
     if ('fields' in field) field.fields.forEach(check)
     if (field.type === 'blocks') field.blocks.forEach(block => block.fields.forEach(check))
   }
