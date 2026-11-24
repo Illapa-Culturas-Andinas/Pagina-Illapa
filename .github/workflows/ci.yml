@@ -134,7 +134,7 @@ jobs:
           retention-days: 7
 
   editorial-integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
       postgres:
@@ -178,10 +178,12 @@ jobs:
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-editorial.log' EXIT
           for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api/editorial-fixture; then break; fi
+            if curl -s -o /dev/null http://127.0.0.1:3001/api/travel-resources; then break; fi
             sleep 2
           done
           NODE_ENV=production PAYLOAD_CONFIG_PATH=test/editorial.config.ts CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-editorial.log pnpm --filter @illapa/cms test:editorial
+          pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+          TRAVEL_PROOF_PANEL=1 CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec playwright test travel-resources.spec.ts
       - name: Recover actual editorial versions, grants and immutable audit
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
