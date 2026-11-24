@@ -18,16 +18,16 @@ const labels: Record<string, string> = { title: 'Título', summary: 'Resumen', b
 const label = (key: string) => labels[key] ?? key
 Object.assign(labels, { openGraphTitle: 'Título social (Open Graph)', openGraphDescription: 'Descripción social', consultedAt: 'Fecha de consulta', reviewedAt: 'Fecha de revisión', contentUpdatedAt: 'Fecha de actualización', cta: 'Llamada a la acción', url: 'URL de la fuente' })
 const optionLabels: Record<string, string> = { index: 'Indexar (intención editorial)', noindex: 'No indexar', replace: 'Sustituir URL', 'redirect-proposal': 'Proponer redirección (sin activarla)', home: 'Portada', institutional: 'Institucional', 'commercial-hub': 'Hub comercial', library: 'Biblioteca', guide: 'Guía', pillar: 'Pilar', cluster: 'Artículo de cluster', comparison: 'Comparativa', easy: 'Fácil', moderate: 'Moderada', challenging: 'Exigente', expert: 'Experto', gallery: 'Galería', social: 'Imagen social', prose: 'Texto', selection: 'Selección editorial' }
-function Fields({ fields, data, update, choices, readOnly, prefix = '' }: { fields: Field[]; data: Data; update: (data: Data) => void; choices: Workspace['choices']; readOnly: boolean; prefix?: string }) {
+function Fields({ fields, data, update, choices, readOnly, collection, prefix = '' }: { fields: Field[]; data: Data; update: (data: Data) => void; choices: Workspace['choices']; readOnly: boolean; collection: string; prefix?: string }) {
   return <>{fields.map(field => {
     const value = data[field.name], id = prefix + field.name
     const set = (value: unknown) => update({ ...data, [field.name]: value })
-    const title = label(field.name) + (field.required ? ' *' : '')
-    if (field.type === 'group') return <fieldset key={id}><legend>{title}</legend><Fields fields={field.fields ?? []} data={(value as Data) ?? {}} update={set} choices={choices} readOnly={readOnly} prefix={id + '.'} /></fieldset>
+    const title = (field.name === 'parent' && collection === 'destinations' ? 'Destino padre' : label(field.name)) + (field.required ? ' *' : '')
+    if (field.type === 'group') return <fieldset key={id}><legend>{title}</legend><Fields fields={field.fields ?? []} data={(value as Data) ?? {}} update={set} choices={choices} readOnly={readOnly} collection={collection} prefix={id + '.'} /></fieldset>
     if (field.type === 'array' || field.type === 'blocks') {
       const rows = Array.isArray(value) ? value as Data[] : []
       return <fieldset key={id}><legend>{title}</legend>{rows.map((row, index) => <fieldset key={index}><legend>{index + 1}</legend>
-        <Fields fields={field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType)?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} prefix={`${id}.${index}.`} update={next => set(rows.map((current, at) => at === index ? next : current))} />
+        <Fields fields={field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType)?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} collection={collection} prefix={`${id}.${index}.`} update={next => set(rows.map((current, at) => at === index ? next : current))} />
         <button type="button" onClick={() => set(rows.filter((_, at) => at !== index))}>Quitar {index + 1}</button>
         {index > 0 && <button type="button" onClick={() => { const next = [...rows]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set(next) }}>Subir {index + 1}</button>}
       </fieldset>)}{field.type === 'blocks' ? field.blocks?.map(block => <button key={block.slug} type="button" onClick={() => set([...rows, { blockType: block.slug }])}>Añadir {optionLabels[block.slug] ?? block.slug}</button>) : <button type="button" onClick={() => set([...rows, {}])}>Añadir {label(field.name)}</button>}</fieldset>
@@ -208,7 +208,7 @@ export function EditorialWorkspace() {
       <p role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p></>}
       <p>Guardar un borrador conserva la versión publicada. Las relaciones usan IDs y mantienen sus enlaces al cambiar una ruta.</p>
       <form onSubmit={event => { event.preventDefault(); void run(id ? 'edit' : 'create') }}>
-        <fieldset disabled={!editor || busy || loading}><legend>Contenido de la versión</legend><Fields key={generation} fields={workspace.fields ?? []} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /><button type="submit">Guardar borrador</button></fieldset>
+        <fieldset disabled={!editor || busy || loading}><legend>Contenido de la versión</legend><Fields key={generation} fields={workspace.fields ?? []} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /><button type="submit">Guardar borrador</button></fieldset>
       </form>
       {dirty && <p role="status">Hay cambios sin guardar. Guarde el borrador para revisar esta versión.</p>}
       {resource && !dirty && !loading && <div aria-label="Acciones editoriales">

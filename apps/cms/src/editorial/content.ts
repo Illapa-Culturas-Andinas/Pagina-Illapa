@@ -114,9 +114,11 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
       if (cycle.rows.length) throw new APIError('La jerarquía contiene un ciclo', 400)
     }
     if (published) {
-      const target = ref.collection === 'categories' || ref.collection === 'tags'
-        ? await db.execute(sql`SELECT 1 FROM editorial_events WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND action = 'publish' LIMIT 1`)
-        : await db.execute(sql`SELECT 1 FROM route_claims WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site} AND state = 'published'`)
+      const target = ref.collection === 'categories'
+        ? await db.execute(sql`SELECT 1 FROM categories WHERE id = ${ref.id} AND site_id = ${site} AND _status = 'published'`)
+        : ref.collection === 'tags'
+          ? await db.execute(sql`SELECT 1 FROM tags WHERE id = ${ref.id} AND site_id = ${site} AND _status = 'published'`)
+          : await db.execute(sql`SELECT 1 FROM route_claims WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site} AND state = 'published'`)
       if (!target.rows.length) throw new APIError(`Publique primero el contenido relacionado: ${ref.collection} #${ref.id}`, 409)
     }
   }
