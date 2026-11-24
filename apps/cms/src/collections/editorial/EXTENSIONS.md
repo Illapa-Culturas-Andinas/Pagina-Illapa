@@ -1,7 +1,7 @@
 # Extensiones editoriales privadas
 
 Registre una coleccion en `createCMSConfig()` con `editorialCollection({ slug, fields })`.
-El registro crea versiones y borradores nativos, lectura restringida a membresias del sitio y escrituras exclusivamente por `/editorial`. Una extension nueva no recibe rutas por defecto ni aparece automaticamente en el espacio editorial o contratos publicos. `travel-resources` en `test/editorial.config.ts` ejercita ese comportamiento en una base desechable.
+El registro crea versiones y borradores nativos, lectura restringida a membresias del sitio y escrituras exclusivamente por `/editorial`. Una extension nueva no recibe rutas ni contratos publicos por defecto. El registro del servidor la incorpora al espacio editorial mediante `workspace: { label }`; `enabled: false` permite excluirla. `travel-resources` en `test/editorial.config.ts` ejercita ese comportamiento en una base desechable.
 
 El contrato admite texto, area de texto, numero, fecha, seleccion, relacion, Lexical, grupo, array y bloques. La validacion recursiva rechaza localizacion por campo, JSON libre, uploads y tipos no admitidos. Cada relacion editorial debe referir a un documento del mismo `siteId`. Para reutilizar campos o bloques, use funciones que devuelvan objetos nuevos; `proseBlock()` y `selectionBlock()` son ejemplos.
 

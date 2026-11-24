@@ -6,6 +6,7 @@ import { travelResourcesProjection } from './travel-resources-public'
 export function travelResources(publicRoute = false) {
   const collection = editorialCollection({
     slug: 'travel-resources',
+    workspace: { label: 'Recursos de viaje' },
     routable: publicRoute,
     fields: [
       text('title', true),

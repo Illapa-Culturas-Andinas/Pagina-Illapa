@@ -14,6 +14,8 @@ export const readSite: Access = async ({ req }) => {
  * version contract. Compound values are included in the native version digest.
  */
 export type EditorialExtension = {
+  /** Server-owned workspace registration; extensions are discoverable by default. */
+  workspace?: { label: string; enabled?: boolean }
   publishedReferencesOnly?: boolean
   /** Permit draft references, but require published targets at publication. */
   publishedReferencesOnPublish?: boolean
@@ -24,7 +26,7 @@ export type EditorialExtension = {
   routable?: boolean
 }
 
-export function editorialCollection({ slug, fields, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
+export function editorialCollection({ slug, fields, workspace = { label: slug }, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
     if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
@@ -40,7 +42,7 @@ export function editorialCollection({ slug, fields, publishedReferencesOnly = fa
   })
   return {
     slug,
-    custom: { illapaEditorial: { routable, publishedReferencesOnly, publishedReferencesOnPublish, contentFields: Object.freeze(contentFields) } },
+    custom: { illapaEditorial: { routable, publishedReferencesOnly, publishedReferencesOnPublish, contentFields: Object.freeze(contentFields), workspace: { label: workspace.label, enabled: workspace.enabled !== false } } },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
