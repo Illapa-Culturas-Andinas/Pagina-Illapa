@@ -1,5 +1,7 @@
 # Travel resources integration base
 
+> Registro historico de una base temporal anterior. En el candidato de consolidacion, los PR Draft #10-25 son ancestros de HEAD y el workspace descubre `travel-resources` desde la configuracion confiable del servidor. La extension continua siendo fixture, no una coleccion comercial productiva.
+
 This temporary branch combines the reviewed CMS slices for a disposable extension proof. It is not a merge to `main`.
 
 | Layer | Source | Base | Integration |

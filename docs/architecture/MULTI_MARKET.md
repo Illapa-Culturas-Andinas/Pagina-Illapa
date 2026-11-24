@@ -29,11 +29,11 @@ Cada release mantiene su versión, pruebas y rollback. El contenido compartido d
 
 ## Estado real
 Las rutas actuales `/`, `/es/` y `/pt/` siguen disponibles en un solo proceso local, con `robots.txt` bloqueando indexación.
-Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado. Payload registra Sites, membresías y cinco modelos editoriales con aislamiento por sitio, aprobación exacta y rutas privadas TER-10. El contrato público TER-13 y su consumo frontend siguen pendientes.
+Solo existe la plantilla Home funcional; las demas siguen reservadas. No hay multi-frontend desplegado. Sites, membresias y cinco modelos editoriales estan en `main`. La lectura publica por ruta TER-13 esta solo en el candidato; la aceptacion y el consumo de Royer siguen pendientes.
 
 ## Orden de trabajo
 1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
-2. Sites, roles por sitio y modelos/editoriales ya están integrados (TER-8/9/10). Completar TER-11 de medios y validar el handoff de DTO públicos de TER-13 antes del consumo real por Next.js.
+2. Revisar e integrar el candidato con TER-11 y la lectura publica inicial TER-13; validar los DTO con Royer antes del consumo real por Next.js.
 3. Exponer contratos de contenido publicado y validado.
 4. Implementar despliegues reales por sitio y aislamiento por host.
 5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cualquier lanzamiento. No hay cambio de DNS aprobado.
