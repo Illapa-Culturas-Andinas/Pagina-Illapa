@@ -6,7 +6,7 @@ import { authorizeReferences, draftInput, saveReferences, validateContent } from
 import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
 import { isTaxonomy } from '../collections/content/fields'
-import { claimTermSlug, normalizeTermSlug, protectTermParent, taxonomyMetadata } from './taxonomy'
+import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug, taxonomyMetadata } from './taxonomy'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -147,7 +147,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       await db.execute(sql`INSERT INTO editorial_resources (collection, document_id, site_id, version_id, author_id, state)
         VALUES (${slug}, ${id}, ${site}, ${version}, ${actor}, 'draft')
         ON CONFLICT (collection, document_id) DO UPDATE SET version_id = EXCLUDED.version_id, author_id = EXCLUDED.author_id, state = 'draft'`)
-      if (taxonomy) await claimTermSlug(db, slug, site, id, String(saved.slug), false)
+      if (taxonomy) await claimTermSlug(db, slug, site, id, requireSnapshotSlug(saved.slug), false)
       if (routable) {
         if (saved.pathname) await reserveRoute(req, site, slug, id, saved.pathname)
         else await db.execute(sql`DELETE FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'reserved'`)
@@ -160,6 +160,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (!['draft', 'rejected'].includes(state)) invalid('Draft or rejected version required')
         const draft = await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 })
         const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
+        if (taxonomy) requireSnapshotSlug(content.slug)
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
         const refs = validateContent(schema, content, true)
         await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
@@ -178,6 +179,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (action === 'approve') {
           if (!reviewedSnapshot) invalid('Native snapshot required')
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
+          if (taxonomy) requireSnapshotSlug(content.slug)
           const refs = validateContent(schema, content, true)
           await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
         }
@@ -203,7 +205,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
         if (taxonomy) {
           await protectTermParent(db, slug, id, content.parent, 'published')
-          if (typeof content.slug === 'string') await claimTermSlug(db, slug, site, id, content.slug, true)
+          await claimTermSlug(db, slug, site, id, requireSnapshotSlug(content.slug), true)
         }
         if (routable) await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
         await saveReferences(req, refs, slug, id, 'published')
