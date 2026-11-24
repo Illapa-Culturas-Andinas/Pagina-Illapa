@@ -1,3 +1,4 @@
+import { parsePublicQuery } from '../src/public/query'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { setTimeout } from 'node:timers/promises'
@@ -188,6 +189,16 @@ try {
     const result = await payload.db.pool.query(`SELECT count(*) FROM ${table} WHERE collection=$1 AND document_id=$2`, [slug, doc.id])
     assert.equal(result.rows[0].count, '0', `private extension must not write ${table}`)
   }
+  const privateURL = rest + '/public/v1/content?siteId=illapa-en&pathname=%2Fprivate-resource%2F'
+  assert.deepEqual(parsePublicQuery(privateURL, process.env.PUBLIC_READ_SITE_IDS ?? ''), {
+    siteId: 'illapa-en', pathname: '/private-resource/',
+  })
+  assert.equal((await payload.findByID({ collection: 'sites', id: sites[0].id })).status, 'active')
+  const privateRead = await fetch(privateURL)
+  assert.equal(privateRead.status, 404, 'published private extension has no public projection')
+  assert.match(privateRead.headers.get('cache-control') ?? '', /no-store/)
+  assert.equal(privateRead.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.deepEqual(await privateRead.json(), { error: { code: 'NOT_FOUND', message: 'Content unavailable' } })
   doc = await local(editor, command('edit', doc, { content: { title: 'Revision four' } }))
   await local(editor, command('submit', doc))
   await local(reviewer, command('approve', doc))

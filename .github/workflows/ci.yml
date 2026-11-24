@@ -97,6 +97,7 @@ jobs:
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       CMS_TEST_REST_URL: http://127.0.0.1:3001
+      PUBLIC_READ_SITE_IDS: ter10-en,ter10-other
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -159,6 +160,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      PUBLIC_READ_SITE_IDS: illapa-en
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -228,3 +230,23 @@ jobs:
       - run: pnpm --filter @illapa/cms migrate
       - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
       - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/combined.integration.ts
+      - name: Public travel resource fixture over REST, Local API and PostgreSQL
+        env:
+          CMS_TEST_PUBLIC_TRAVEL_RESOURCES: "1"
+          PUBLIC_READ_SITE_IDS: combined-first,combined-second
+          CMS_TEST_REST_URL: http://127.0.0.1:3001
+          CMS_TEST_PRIVATE_REST_URL: http://127.0.0.1:3002
+          PAYLOAD_CONFIG_PATH: test/editorial.config.ts
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const p='apps/cms/tsconfig.json'; const c=JSON.parse(fs.readFileSync(p)); c.compilerOptions.paths['@payload-config']=['./test/editorial.config.ts']; fs.writeFileSync(p, JSON.stringify(c,null,2));"
+          pnpm --filter @illapa/cms build
+          pnpm --filter @illapa/cms start > /tmp/illapa-public-fixture.log 2>&1 &
+          CMS_PID=$!
+          CMS_TEST_PUBLIC_TRAVEL_RESOURCES=0 pnpm --filter @illapa/cms exec next start --port 3002 > /tmp/illapa-private-fixture.log 2>&1 &
+          PRIVATE_PID=$!
+          trap 'kill $CMS_PID $PRIVATE_PID 2>/dev/null || true; cat /tmp/illapa-public-fixture.log /tmp/illapa-private-fixture.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$CMS_TEST_REST_URL/robots.txt" && curl -fsS -o /dev/null "$CMS_TEST_PRIVATE_REST_URL/robots.txt"; then break; fi
+            sleep 2
+          done
+          NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/travel-resources-public.integration.ts
