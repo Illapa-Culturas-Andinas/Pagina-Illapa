@@ -33,3 +33,9 @@ Fixture sintético de forma mínima:
 ```
 
 El fixture ilustra el esquema y usa datos de prueba. `apps/cms/test/public-fixtures.ts` contiene fixtures tipados para las cinco colecciones. La prueba de integración en `apps/cms/test/content.integration.ts` valida las cinco colecciones contra REST real y PostgreSQL desechable.
+
+## Contrato y jerarquía de v1
+
+`apps/cms/src/public/contract.ts` exporta `PublicContentV1` y `isPublicContentV1` sin importar Payload. Los campos opcionales nulos de Payload se omiten del JSON. El servidor valida la respuesta real antes de enviarla; una forma no reconocida produce 503. Next.js debe consumir un contrato versionado extraído de ese módulo, sin importar `v1.ts`, que accede al runtime privado. Royer debe aceptar la forma exacta antes de estabilizar v1.
+
+Los breadcrumbs de Destinations siguen `parent` en las versiones publicadas del mismo sitio, incluso cuando sus rutas no comparten prefijo. El recorrido detecta ciclos y limita la profundidad. Un padre sin ruta publicada no aparece. Los demás modelos usan ancestros publicados por pathname; no se inventan hubs para segmentos vacíos.
