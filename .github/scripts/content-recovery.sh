@@ -19,6 +19,16 @@ clone_oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHE
 expires_at="$(date -u -d '+1 hour' +%s)"
 pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$clone_oid,\"expiresAt\":$expires_at}';"
 DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms test:route-migration
+DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms test:taxonomy-migration
+# The clone still has other historical terms. The read-only adoption command
+# must report them as a gate instead of silently changing approved versions.
+set +e
+adoption_output="$(DATABASE_URL="$base_url/$clone" pnpm --filter @illapa/cms taxonomy:adoption:preflight 2>&1)"
+adoption_status=$?
+set -e
+printf '%s\n' "$adoption_output"
+test "$adoption_status" = 1
+printf '%s\n' "$adoption_output" | grep -q 'TAXONOMY_ADOPTION_REQUIRED'
 # Upgraded databases have more than one migration batch. Rehearse every batch
 # only in this attested clone, retaining the original full-schema assertion.
 while test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.payload_migrations') IS NOT NULL")" = t; do
