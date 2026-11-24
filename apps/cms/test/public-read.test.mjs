@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parsePublicQuery, PublicReadError } from '../src/public/query.ts'
+import { getPublicProjection, pageSections } from '../src/public/projections.ts'
 import { isPublicContentV1 } from '../src/public/contract.ts'
 import { publicFixtures } from './public-fixtures.ts'
 
@@ -39,4 +40,12 @@ test('closed public contract accepts every discriminated model and rejects leaks
   assert.equal(isPublicContentV1(leaked), false)
   const malformed = { ...publicFixtures[0], title: undefined }
   assert.equal(isPublicContentV1(malformed), false)
+})
+
+test('server projections require explicit registration for models and Page blocks', () => {
+  for (const fixture of publicFixtures) assert.equal(getPublicProjection(fixture.collection)?.collection, fixture.collection)
+  for (const name of ['travel-resources', 'constructor', '__proto__']) assert.equal(getPublicProjection(name), undefined)
+  for (const blockType of ['unknown', 'constructor', '__proto__']) {
+    assert.throws(() => pageSections({ sections: [{ blockType }] }), error => error instanceof PublicReadError && error.status === 503)
+  }
 })
