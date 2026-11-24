@@ -338,7 +338,7 @@ test('required selection stays a draft until completed, independently reviewed a
     await openDocument(reviewer, 'pages', title)
     await expect(reviewer.getByRole('button', { name: 'Aprobar versión', exact: true })).toHaveCount(0)
     const sections = editor.getByRole('group', { name: 'Bloques aprobados', exact: true })
-    await expect(sections.getByRole('button', { name: /^Añadir / })).toHaveCount(2)
+    await expect(sections.getByRole('button', { name: /^Añadir / })).toHaveCount(3)
     const items = editor.locator('[id="sections.0.items"]')
     await expect(items.getByRole('option', { name: /Other site private home/ })).toHaveCount(0)
     await items.selectOption({ label: 'Tours: Development fixture tours' })

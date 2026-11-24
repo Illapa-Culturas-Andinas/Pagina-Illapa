@@ -16,17 +16,17 @@ test('registered content types have distinct field contracts and reusable blocks
     }
   }
   assert.deepEqual(contentFields('pages').find(field => field.name === 'sections').blocks.map(block => block.slug),
-    [proseBlock().slug, selectionBlock().slug])
+    [proseBlock().slug, selectionBlock().slug, 'governed-image'])
 })
 
 test('only Pages offers sections and each model receives independent field objects', () => {
   for (const type of contentTypes) {
     const sections = contentFields(type).find(field => field.name === 'sections')
-    assert.deepEqual(sections?.blocks.map(block => block.slug) ?? [], type === 'pages' ? ['prose', 'selection'] : [])
+    assert.deepEqual(sections?.blocks.map(block => block.slug) ?? [], type === 'pages' ? ['prose', 'selection', 'governed-image'] : [])
   }
   const first = contentFields('pages')
   first.find(field => field.name === 'seo').fields.pop()
   first.find(field => field.name === 'sections').blocks.pop()
   assert.ok(contentFields('articles').find(field => field.name === 'seo').fields.some(field => field.name === 'reviewAt'))
-  assert.equal(contentFields('pages').find(field => field.name === 'sections').blocks.length, 2)
+  assert.equal(contentFields('pages').find(field => field.name === 'sections').blocks.length, 3)
 })

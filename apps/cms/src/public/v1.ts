@@ -35,6 +35,25 @@ export async function readPublicContent(payload: Payload, siteId: string, pathna
     const fields = contentFields(owner.collection).map(field => 'name' in field ? field.name : '')
     if (!snapshot || fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
     const data = snapshot as unknown as Record<string, unknown>
+    if (data.sections != null && !Array.isArray(data.sections)) throw new PublicReadError(503)
+    const sections: unknown[] = Array.isArray(data.sections) ? data.sections : []
+    const mediaRows = Array.isArray(data.mediaReferences) ? data.mediaReferences : []
+    if (sections.length > 100 || mediaRows.length > 100) throw new PublicReadError(503)
+    const imageIds = sections.filter(row => record(row) && row.blockType === 'governed-image').map(row => id((row as Record<string, unknown>).image))
+    const referenceIds = mediaRows.map(row => record(row) ? id(row.asset) : null)
+    if ([...imageIds, ...referenceIds].some(value => value === null)) throw new PublicReadError(503)
+    const mediaIds = [...new Set([...imageIds, ...referenceIds] as string[])]
+    const media = new Map<string, { kind: string; title: string; alt: string }>()
+    if (mediaIds.length) {
+      const current = await db.execute<{ id: number; kind: string; title: string; alt: string }>(sql`
+        SELECT m.id,m.kind,l.title,l.alt FROM available_media m
+        JOIN sites s ON s.id=m.site_id AND s.status='active'
+        JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text
+        WHERE m.site_id=${owner.site_id} AND m.state='published'
+          AND m.id IN (${sql.join(mediaIds.map(value => sql`${value}::integer`), sql`,`)})`)
+      for (const row of current.rows) media.set(String(row.id), row)
+      if (media.size !== mediaIds.length || imageIds.some(value => media.get(value!)?.kind !== 'image')) throw new PublicReadError(404)
+    }
     const links = new Map<string, PublicLink>()
     const rows = await db.execute<{ collection: ContentType; document_id: string; pathname: string; version_id: string; content_hash: string }>(sql`
       SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash
@@ -157,7 +176,18 @@ export async function readPublicContent(payload: Payload, siteId: string, pathna
       ...(optionalString(data.reviewedAt) !== undefined ? { reviewedAt: optionalString(data.reviewedAt) } : {}),
       ...(optionalString(data.contentUpdatedAt) !== undefined ? { contentUpdatedAt: optionalString(data.contentUpdatedAt) } : {}) })
     if (owner.collection === 'pages') Object.assign(details, { pageKind: data.pageKind,
-      sections: array(data.sections).flatMap((row): Record<string, unknown>[] => row.blockType === 'prose' ? [{ type: 'prose', heading: row.heading, body: rich(row.body) }] : row.blockType === 'selection' ? [{ type: 'selection', heading: row.heading, items: (Array.isArray(row.items) ? row.items : []).flatMap((item: unknown) => resolve(item) ? [resolve(item)!] : []) }] : []) })
+      sections: sections.map((value): Record<string, unknown> => {
+        if (!record(value)) throw new PublicReadError(503)
+        const row = value
+        if (row.blockType === 'prose') return { type: 'prose', heading: row.heading, body: rich(row.body) }
+        if (row.blockType === 'selection') return { type: 'selection', heading: row.heading, items: (Array.isArray(row.items) ? row.items : []).flatMap((item: unknown) => resolve(item) ? [resolve(item)!] : []) }
+        if (row.blockType === 'governed-image') {
+          const image = media.get(id(row.image) ?? '')
+          if (!image) throw new PublicReadError(404)
+          return { type: 'governed-image', heading: row.heading, image: { title: image.title, alt: image.alt } }
+        }
+        throw new PublicReadError(503)
+      }) })
     const result = { schemaVersion: 1, siteId, pathname, collection: owner.collection,
       title: requiredString(data.title), summary: requiredString(data.summary), body: rich(data.body),
       seo: { title: requiredString(seo.title), description: requiredString(seo.description), indexIntent: seo.indexIntent,

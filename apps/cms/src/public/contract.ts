@@ -8,7 +8,7 @@ export type PublicDetails = {
   destinations: { geographicDescription: string; parent: PublicLink | null }
   experiences: { activityIdentity: string }
   articles: { primaryTopic: string; searchIntent: string; authorName: string; editorialKind: 'guide' | 'pillar' | 'cluster' | 'comparison'; sources: { label: string; url: string; consultedAt: string }[]; reviewedAt?: string; contentUpdatedAt?: string }
-  pages: { pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library'; sections: ({ type: 'prose'; heading: string; body: RichNode } | { type: 'selection'; heading: string; items: PublicLink[] })[] }
+  pages: { pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library'; sections: ({ type: 'prose'; heading: string; body: RichNode } | { type: 'selection'; heading: string; items: PublicLink[] } | { type: 'governed-image'; heading: string; image: { title: string; alt: string } })[] }
 }
 type Common = {
   schemaVersion: 1; siteId: string; pathname: string; title: string; summary: string; body: RichNode
@@ -57,9 +57,10 @@ function details(collection: PublicCollection, value: unknown): boolean {
     arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && string(row.url) && string(row.consultedAt)) &&
     (value.reviewedAt === undefined || string(value.reviewedAt)) && (value.contentUpdatedAt === undefined || string(value.contentUpdatedAt))
   return exact(value, ['pageKind', 'sections']) && oneOf(value.pageKind, ['home', 'institutional', 'commercial-hub', 'library']) &&
-    arrayOf(value.sections, row => object(row) && oneOf(row.type, ['prose', 'selection']) &&
-      exact(row, ['type', 'heading', row.type === 'prose' ? 'body' : 'items']) && string(row.heading) &&
-      (row.type === 'prose' ? rich(row.body) : arrayOf(row.items, link)))
+    arrayOf(value.sections, row => object(row) && oneOf(row.type, ['prose', 'selection', 'governed-image']) &&
+      exact(row, ['type', 'heading', row.type === 'prose' ? 'body' : row.type === 'selection' ? 'items' : 'image']) && string(row.heading) &&
+      (row.type === 'prose' ? rich(row.body) : row.type === 'selection' ? arrayOf(row.items, link) :
+        exact(row.image, ['title', 'alt']) && string(row.image.title) && string(row.image.alt)))
 }
 
 /** Closed runtime check for the actual JSON returned to anonymous clients. */
