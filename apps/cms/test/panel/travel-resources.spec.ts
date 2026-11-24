@@ -47,7 +47,7 @@ test('registered fixture completes a governed editorial journey in the workspace
   }
   const selectModel = async (page: typeof editor, model: string) => {
     await page.getByLabel('Tipo de contenido', { exact: true }).selectOption(model)
-    await expect(page.locator('#editorial-type option:checked')).toHaveValue(model)
+    await expect(page.locator('#editorial-type')).toHaveValue(model)
   }
   const choose = async (page: typeof editor, id: string, text: string) => {
     const option = page.locator(`[id="${id}"] option`).filter({ hasText: text }).first()
@@ -70,7 +70,7 @@ test('registered fixture completes a governed editorial journey in the workspace
     await editor.getByRole('button', { name: /Texto/ }).click()
     await editor.locator('[id="sections.0.heading"]').fill('Practical information')
     await editor.locator('[id="sections.0.body"]').fill('Governed fixture prose')
-    await editor.getByRole('button', { name: /governed-image/ }).click()
+    await editor.getByRole('button', { name: /Governed Image/i }).click()
     await editor.locator('[id="sections.1.heading"]').fill('Governed image')
     await choose(editor, 'sections.1.image', 'Workspace image')
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
