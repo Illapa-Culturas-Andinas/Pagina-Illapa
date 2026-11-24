@@ -8,6 +8,7 @@ import * as media from './20261122_230000_ter11_media';
 import * as governance from './20261123_010000_media_governance';
 import * as migration_20261124_024719_private_taxonomies from './20261124_024719_private_taxonomies';
 import * as migration_20261124_042958_site_settings from './20261124_042958_site_settings';
+import * as publicImageBlock from './20261124_090000_public_image_block';
 
 export const migrations = [
   {
@@ -52,4 +53,5 @@ export const migrations = [
     down: migration_20261124_042958_site_settings.down,
     name: '20261124_042958_site_settings'
   },
+  { ...publicImageBlock, name: '20261124_090000_public_image_block' },
 ];

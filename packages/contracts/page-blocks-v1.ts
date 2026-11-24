@@ -31,5 +31,6 @@ export type ProseBodyV1 = { root: Layout & { type: 'root'; children: (Paragraph 
 export type PageBlockV1 =
   | { blockType: 'prose'; heading: string; body: ProseBodyV1 }
   | { blockType: 'selection'; heading: string; items: ContentReferenceV1[] }
+  | { blockType: 'governed-image'; heading: string; image: number }
 
 export type PageBlocksV1 = { version: 1; sections: PageBlockV1[] }
