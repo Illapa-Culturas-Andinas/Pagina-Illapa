@@ -147,7 +147,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
         const refs = validateContent(schema, content, true)
-        await authorizeReferences(req, refs, site, slug, id, publishedOnly)
+        await authorizeReferences(req, refs, site, slug, id, publishedOnly, true)
         if (routable) {
           await reserveRoute(req, site, slug, id, content.pathname)
           const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
@@ -164,7 +164,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           if (!reviewedSnapshot) invalid('Native snapshot required')
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
           const refs = validateContent(schema, content, true)
-          await authorizeReferences(req, refs, site, slug, id, publishedOnly)
+          await authorizeReferences(req, refs, site, slug, id, publishedOnly, true)
         }
         next = action === 'approve' ? 'approved' : 'rejected'
       } else if (action === 'return') {
@@ -185,7 +185,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
         const refs = validateContent(schema, content, true)
         // Private collections retain same-site checks without requiring route claims.
-        await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish)
+        await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
         if (routable) await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
         await saveReferences(req, refs, slug, id, 'published')
         // Publish the exact stored native snapshot, never content supplied by the publisher.
