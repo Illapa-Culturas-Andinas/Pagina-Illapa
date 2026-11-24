@@ -189,3 +189,37 @@ jobs:
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/editorial-recovery.sh
+
+  composed-policy-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_editorial_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_editorial_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @illapa/cms migrate
+      - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
+      - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/combined.integration.ts
