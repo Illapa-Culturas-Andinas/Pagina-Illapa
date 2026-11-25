@@ -569,6 +569,9 @@ try {
   const listedBefore = await http(pageListing)
   assert.equal(listedBefore.status, 200)
   assert.ok((await listedBefore.json()).items.some((item: { pathname: string }) => item.pathname === '/governed-image-fixture/'))
+  const otherSiteBefore = await readPublicContent(payload, 'ter10-other', '/pages/fixture/')
+  const otherSiteDestinations = otherSiteBefore.related.destinations?.map(link => link.pathname)
+  assert.ok(otherSiteDestinations?.includes('/destinations/fixture/'))
   const [racedImage] = await Promise.all([http(activeImagePath), withdraw()])
   assert.ok([200, 404].includes(racedImage.status), 'a concurrent read may finish if authorized before withdrawal')
   assert.equal((await http(activeImagePath)).status, 404)
@@ -598,7 +601,7 @@ try {
   assert.deepEqual(childAfter.breadcrumbs.map(crumb => crumb.pathname), ['/', '/cusco-independent/'])
   assert.equal(childAfter.details.parent, null)
   assert.deepEqual((await readPublicContent(payload, 'ter10-other', '/pages/fixture/')).related.destinations?.map(
-    link => link.pathname), ['/destinations/fixture/'], 'other site keeps its available relation')
+    link => link.pathname), otherSiteDestinations, 'withdrawal in the first site cannot alter the other site')
   for (const type of contentTypes) {
     await assert.rejects(() => create(type, '/withdrawn-' + type + '/', { mediaReferences }), /Medio no disponible/)
     const historical = await payload.findByID({ collection: type, id: docs[type]!.id, user: editor,

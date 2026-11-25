@@ -83,6 +83,17 @@ try {
   assert.equal((await http(siteId, path, privateRest)).status, 404)
   const result = await read()
   assert.ok(isTravelResourceV1(result))
+  const imageSection = result.sections[1]
+  assert.equal(imageSection.type, 'governed-image')
+  if (imageSection.type !== 'governed-image') throw new Error('Expected governed image')
+  const urls = imageSection.image.urls
+  assert.ok(urls)
+  const cardURL = new URL(urls.card, rest)
+  const generation = cardURL.searchParams.get('generation')
+  assert.match(generation ?? '', /^[a-f0-9]{32}$/)
+  const imageURL = (variant: 'original' | 'card' | 'hero') => '/public/v1/image?' + new URLSearchParams({
+    siteId, pathname: path, section: '1', variant, generation: generation!,
+  })
   assert.deepEqual(result, {
     schemaVersion: 1, collection: 'travel-resources', siteId, pathname: path,
     indexIntent: 'noindex', title: content.title, category: 'Private category', tag: 'Private tag',
@@ -91,9 +102,7 @@ try {
         { type: 'paragraph', children: [{ type: 'text', text: 'Fixture prose', format: 0 }] },
       ] } },
       { type: 'governed-image', heading: 'Photo', image: { title: 'Current image', alt: 'Current alt', urls: {
-        original: '/public/v1/image?' + new URLSearchParams({ siteId, pathname: path, section: '1', variant: 'original' }),
-        card: '/public/v1/image?' + new URLSearchParams({ siteId, pathname: path, section: '1', variant: 'card' }),
-        hero: '/public/v1/image?' + new URLSearchParams({ siteId, pathname: path, section: '1', variant: 'hero' }),
+        original: imageURL('original'), card: imageURL('card'), hero: imageURL('hero'),
       } } },
     ],
   })
