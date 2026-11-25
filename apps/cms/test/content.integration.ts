@@ -529,6 +529,32 @@ try {
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: reviewer.id, site: sites[0].id, role: 'reviewer' } })
   await call(publisher, 'articles', action('publish', linkTamper))
   console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
+  // A remains published when B loses required governed media. Every link surface must
+  // follow B's current public availability, including a parent breadcrumb.
+  const mediaTarget = { relationTo: 'pages', value: Number(imagePage.id) }
+  const linkedArticle = await create('articles', '/media-link-source/', {
+    body: structuredBody(Number(imagePage.id)), pages: [Number(imagePage.id)],
+    contextualLinks: [{ label: 'Image page', target: mediaTarget }],
+    highlights: [{ target: mediaTarget, caption: 'Featured image page' }],
+  })
+  await publish('articles', linkedArticle)
+  const selectedPage = await create('pages', '/media-selection-source/', { sections: [
+    { blockType: 'selection', heading: 'Image page selection', items: [mediaTarget] },
+  ] })
+  await publish('pages', selectedPage)
+  const linkedBefore = await readPublicContent(payload, 'ter10-en', '/media-link-source/')
+  assert.deepEqual(linkedBefore.related.pages?.map(link => link.pathname), ['/governed-image-fixture/'])
+  assert.deepEqual(linkedBefore.contextualLinks.map(link => link.target.pathname), ['/governed-image-fixture/'])
+  assert.deepEqual(linkedBefore.highlights.map(link => link.target.pathname), ['/governed-image-fixture/'])
+  assert.ok(JSON.stringify(linkedBefore.body).includes('/governed-image-fixture/'))
+  const selectedBefore = await http('/public/v1/content?siteId=ter10-en&pathname=%2Fmedia-selection-source%2F')
+  assert.equal(selectedBefore.status, 200)
+  assert.deepEqual((await selectedBefore.json()).details.sections[0].items.map(
+    (link: { pathname: string }) => link.pathname), ['/governed-image-fixture/'])
+  const pageListing = '/public/v1/listing?siteId=ter10-en&model=pages&limit=25'
+  const listedBefore = await http(pageListing)
+  assert.equal(listedBefore.status, 200)
+  assert.ok((await listedBefore.json()).items.some((item: { pathname: string }) => item.pathname === '/governed-image-fixture/'))
   const [racedImage] = await Promise.all([http(imagePath), withdraw()])
   assert.ok([200, 404].includes(racedImage.status), 'a concurrent read may finish if authorized before withdrawal')
   assert.equal((await http(imagePath)).status, 404)
@@ -539,6 +565,26 @@ try {
   }
   assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fgoverned-image-fixture%2F')).status, 404)
   assert.equal((await http('/public/v1/content?siteId=ter10-en&pathname=%2Fpages%2Ffixture%2F')).status, 404)
+  const listedAfter = await http(pageListing)
+  assert.equal(listedAfter.status, 200)
+  assert.ok(!(await listedAfter.json()).items.some((item: { pathname: string }) => item.pathname === '/governed-image-fixture/'))
+  const linkedAfterResponse = await http('/public/v1/content?siteId=ter10-en&pathname=%2Fmedia-link-source%2F')
+  assert.equal(linkedAfterResponse.status, 200)
+  const linkedAfter = await linkedAfterResponse.json()
+  assert.deepEqual(linkedAfter.related.pages, [])
+  assert.deepEqual(linkedAfter.contextualLinks, [])
+  assert.deepEqual(linkedAfter.highlights, [])
+  assert.ok(!JSON.stringify(linkedAfter.body).includes('/governed-image-fixture/'))
+  assert.ok(JSON.stringify(linkedAfter.body).includes('Internal identity link'), 'Lexical text remains after link suppression')
+  const selectedAfterResponse = await http('/public/v1/content?siteId=ter10-en&pathname=%2Fmedia-selection-source%2F')
+  assert.equal(selectedAfterResponse.status, 200)
+  assert.deepEqual((await selectedAfterResponse.json()).details.sections[0].items, [])
+  const childAfter = await readPublicContent(payload, 'ter10-en', '/cusco-independent/')
+  if (childAfter.collection !== 'destinations') throw new Error('Expected destination fixture')
+  assert.deepEqual(childAfter.breadcrumbs.map(crumb => crumb.pathname), ['/', '/cusco-independent/'])
+  assert.equal(childAfter.details.parent, null)
+  assert.deepEqual((await readPublicContent(payload, 'ter10-other', '/pages/fixture/')).related.destinations?.map(
+    link => link.pathname), ['/destinations/fixture/'], 'other site keeps its available relation')
   for (const type of contentTypes) {
     await assert.rejects(() => create(type, '/withdrawn-' + type + '/', { mediaReferences }), /Medio no disponible/)
     const historical = await payload.findByID({ collection: type, id: docs[type]!.id, user: editor,
