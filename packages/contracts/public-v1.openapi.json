@@ -1,0 +1,2498 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Illapa CMS public read API",
+    "version": "1.0.0",
+    "description": "Candidate TER-13 contract. Only the four implemented public routes are covered."
+  },
+  "paths": {
+    "/public/v1/content": {
+      "get": {
+        "operationId": "getContent",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "pathname",
+            "in": "query",
+            "required": true,
+            "description": "ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^/"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published public projection",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicContentV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/listing": {
+      "get": {
+        "operationId": "getListing",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tours",
+                "destinations",
+                "experiences",
+                "articles",
+                "pages",
+                "categories",
+                "tags"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "maxLength": 80
+            },
+            "description": "Only content models; forbidden for categories and tags"
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "maxLength": 80
+            },
+            "description": "Only content models; forbidden for categories and tags"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published public projection",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicListingV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published public projection",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSettingsV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/image": {
+      "get": {
+        "operationId": "getImage",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "pathname",
+            "in": "query",
+            "required": true,
+            "description": "ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^/"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "original",
+                "card",
+                "hero"
+              ]
+            }
+          },
+          {
+            "name": "generation",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "description": "Opaque approved route snapshot generation"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved WebP bytes",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              },
+              "Content-Length": {
+                "description": "Byte length",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            },
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          }
+        },
+        "description": "Only a currently approved governed image use is available; error responses have no body."
+      },
+      "head": {
+        "operationId": "headImage",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "pathname",
+            "in": "query",
+            "required": true,
+            "description": "ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^/"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "original",
+                "card",
+                "hero"
+              ]
+            }
+          },
+          {
+            "name": "generation",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "description": "Opaque approved route snapshot generation"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved WebP bytes",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              },
+              "Content-Length": {
+                "description": "Byte length",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Sandbox",
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "WebP response header, including empty error responses",
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          }
+        },
+        "description": "Only a currently approved governed image use is available; error responses have no body."
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PublicLink": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "enum": [
+              "tours",
+              "destinations",
+              "experiences",
+              "articles",
+              "pages"
+            ]
+          },
+          "pathname": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection",
+          "pathname",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "RichNode": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "root",
+              "paragraph",
+              "heading",
+              "quote",
+              "list",
+              "listitem",
+              "linebreak",
+              "span",
+              "text",
+              "link"
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RichNode"
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "format": {
+            "type": "number"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string"
+          },
+          "listType": {
+            "type": "string"
+          },
+          "start": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "text"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "text"
+              ],
+              "not": {
+                "required": [
+                  "children"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "link"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "required": [
+                "pathname",
+                "children"
+              ]
+            }
+          }
+        ],
+        "description": "Reduced Lexical node. Server also limits depth to 30 and nodes to 5000."
+      },
+      "ProseSection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "prose"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/RichNode"
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "SelectionSection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "selection"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicLink"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "GovernedImageSection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "governed-image"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "image": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "alt": {
+                "type": "string"
+              },
+              "urls": {
+                "type": "object",
+                "properties": {
+                  "original": {
+                    "type": "string",
+                    "pattern": "^/public/v1/image\\?"
+                  },
+                  "card": {
+                    "type": "string",
+                    "pattern": "^/public/v1/image\\?"
+                  },
+                  "hero": {
+                    "type": "string",
+                    "pattern": "^/public/v1/image\\?"
+                  }
+                },
+                "required": [
+                  "original",
+                  "card",
+                  "hero"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "title",
+              "alt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "image"
+        ],
+        "additionalProperties": false
+      },
+      "ContentTours": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/RichNode"
+          },
+          "seo": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "indexIntent": {
+                "type": "string",
+                "enum": [
+                  "noindex",
+                  "index"
+                ]
+              },
+              "openGraphTitle": {
+                "type": "string"
+              },
+              "openGraphDescription": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "additionalProperties": false
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pathname": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pathname",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "contextualLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "required": [
+                "label",
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "related": {
+            "type": "object",
+            "properties": {
+              "tours": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "destinations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "experiences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "articles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                },
+                "caption": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "collection": {
+            "const": "tours"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "durationDays": {
+                "type": "number"
+              },
+              "difficulty": {
+                "type": "string",
+                "enum": [
+                  "easy",
+                  "moderate",
+                  "challenging",
+                  "expert"
+                ]
+              },
+              "itinerary": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "number"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "$ref": "#/components/schemas/RichNode"
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "title",
+                    "description"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "inclusions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "exclusions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "faq": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "question": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "question",
+                    "answer"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "durationDays",
+              "itinerary",
+              "inclusions",
+              "exclusions",
+              "faq"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "pathname",
+          "title",
+          "summary",
+          "body",
+          "seo",
+          "breadcrumbs",
+          "contextualLinks",
+          "related",
+          "highlights",
+          "collection",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "ContentDestinations": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/RichNode"
+          },
+          "seo": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "indexIntent": {
+                "type": "string",
+                "enum": [
+                  "noindex",
+                  "index"
+                ]
+              },
+              "openGraphTitle": {
+                "type": "string"
+              },
+              "openGraphDescription": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "additionalProperties": false
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pathname": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pathname",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "contextualLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "required": [
+                "label",
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "related": {
+            "type": "object",
+            "properties": {
+              "tours": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "destinations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "experiences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "articles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                },
+                "caption": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "collection": {
+            "const": "destinations"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "geographicDescription": {
+                "type": "string"
+              },
+              "parent": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicLink"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "geographicDescription",
+              "parent"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "pathname",
+          "title",
+          "summary",
+          "body",
+          "seo",
+          "breadcrumbs",
+          "contextualLinks",
+          "related",
+          "highlights",
+          "collection",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "ContentExperiences": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/RichNode"
+          },
+          "seo": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "indexIntent": {
+                "type": "string",
+                "enum": [
+                  "noindex",
+                  "index"
+                ]
+              },
+              "openGraphTitle": {
+                "type": "string"
+              },
+              "openGraphDescription": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "additionalProperties": false
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pathname": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pathname",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "contextualLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "required": [
+                "label",
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "related": {
+            "type": "object",
+            "properties": {
+              "tours": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "destinations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "experiences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "articles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                },
+                "caption": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "collection": {
+            "const": "experiences"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "activityIdentity": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "activityIdentity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "pathname",
+          "title",
+          "summary",
+          "body",
+          "seo",
+          "breadcrumbs",
+          "contextualLinks",
+          "related",
+          "highlights",
+          "collection",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "ContentArticles": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/RichNode"
+          },
+          "seo": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "indexIntent": {
+                "type": "string",
+                "enum": [
+                  "noindex",
+                  "index"
+                ]
+              },
+              "openGraphTitle": {
+                "type": "string"
+              },
+              "openGraphDescription": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "additionalProperties": false
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pathname": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pathname",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "contextualLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "required": [
+                "label",
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "related": {
+            "type": "object",
+            "properties": {
+              "tours": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "destinations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "experiences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "articles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                },
+                "caption": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "collection": {
+            "const": "articles"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "primaryTopic": {
+                "type": "string"
+              },
+              "searchIntent": {
+                "type": "string"
+              },
+              "authorName": {
+                "type": "string"
+              },
+              "editorialKind": {
+                "type": "string",
+                "enum": [
+                  "guide",
+                  "pillar",
+                  "cluster",
+                  "comparison"
+                ]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "consultedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "url",
+                    "consultedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "reviewedAt": {
+                "type": "string"
+              },
+              "contentUpdatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "primaryTopic",
+              "searchIntent",
+              "authorName",
+              "editorialKind",
+              "sources"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "pathname",
+          "title",
+          "summary",
+          "body",
+          "seo",
+          "breadcrumbs",
+          "contextualLinks",
+          "related",
+          "highlights",
+          "collection",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "ContentPages": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "body": {
+            "$ref": "#/components/schemas/RichNode"
+          },
+          "seo": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "indexIntent": {
+                "type": "string",
+                "enum": [
+                  "noindex",
+                  "index"
+                ]
+              },
+              "openGraphTitle": {
+                "type": "string"
+              },
+              "openGraphDescription": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "additionalProperties": false
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pathname": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pathname",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "contextualLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "required": [
+                "label",
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "related": {
+            "type": "object",
+            "properties": {
+              "tours": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "destinations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "experiences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "articles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/components/schemas/PublicLink"
+                },
+                "caption": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "collection": {
+            "const": "pages"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "pageKind": {
+                "type": "string",
+                "enum": [
+                  "home",
+                  "institutional",
+                  "commercial-hub",
+                  "library"
+                ]
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProseSection"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SelectionSection"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GovernedImageSection"
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "pageKind",
+              "sections"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "pathname",
+          "title",
+          "summary",
+          "body",
+          "seo",
+          "breadcrumbs",
+          "contextualLinks",
+          "related",
+          "highlights",
+          "collection",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "PublicContentV1": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ContentTours"
+          },
+          {
+            "$ref": "#/components/schemas/ContentDestinations"
+          },
+          {
+            "$ref": "#/components/schemas/ContentExperiences"
+          },
+          {
+            "$ref": "#/components/schemas/ContentArticles"
+          },
+          {
+            "$ref": "#/components/schemas/ContentPages"
+          }
+        ]
+      },
+      "ContentListing": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "tours",
+              "destinations",
+              "experiences",
+              "articles",
+              "pages"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "nextPage": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "pathname": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+                },
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "pathname",
+                "summary"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 25
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "model",
+          "page",
+          "nextPage",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "TermListing": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "categories",
+              "tags"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "nextPage": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                }
+              },
+              "required": [
+                "title",
+                "slug"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 25
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "model",
+          "page",
+          "nextPage",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PublicListingV1": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ContentListing"
+          },
+          {
+            "$ref": "#/components/schemas/TermListing"
+          }
+        ]
+      },
+      "PublicSettingsV1": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tagline": {
+            "type": "string"
+          },
+          "mainNavigation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "pathname": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+                }
+              },
+              "required": [
+                "label",
+                "pathname"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "footerNavigation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "pathname": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+                }
+              },
+              "required": [
+                "label",
+                "pathname"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "title",
+          "mainNavigation",
+          "footerNavigation"
+        ],
+        "additionalProperties": false
+      },
+      "Error400": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "const": "INVALID_REQUEST"
+              },
+              "message": {
+                "const": "Invalid request"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "Error404": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "const": "NOT_FOUND"
+              },
+              "message": {
+                "const": "Content unavailable"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "Error503": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "const": "UNAVAILABLE"
+              },
+              "message": {
+                "const": "Service unavailable"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}
