@@ -1,6 +1,6 @@
 # Handoff CMS para Royer y secuencia backend
 
-Estado: propuesta para TER-13, preparada con TER-11 en el PR #10. Ningún DTO ni endpoint público de esta página está implementado o aprobado. Royer puede usarla para diseñar el adaptador TER-27, pero debe esperar el contrato probado de TER-13 antes de integrarlo.
+> **Archivo histórico del PR #10.** El ejemplo `/proposed/` y el DTO con `contractVersion` son una propuesta descartada como contrato vigente. El candidato PR #26 implementa `/public/v1/content`, `/public/v1/listing`, `/public/v1/settings` y `GET/HEAD /public/v1/image`. Consulte [el contrato de contenido actual](./TER-13-PUBLIC-V1.md), [el catálogo actual](../../packages/contracts/public-catalog-v1.md) y [el estado del candidato](../architecture/CMS_RELEASE_CANDIDATE_STATUS.md). La aceptación del DTO por Royer sigue pendiente; este texto histórico no debe usarse para integrar TER-27.
 
 ## Hechos disponibles en el CMS privado
 
