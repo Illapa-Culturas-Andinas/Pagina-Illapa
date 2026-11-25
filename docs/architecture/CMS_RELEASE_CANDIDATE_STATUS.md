@@ -9,8 +9,8 @@ Corte: 25/11/2026. Base de trabajo: PR [#26](https://github.com/Illapa-Culturas-
 | Categorías y etiquetas | Pendiente | Edición, slug y publicación; listado público `slug`/`title` | Política SEO de CategoryPage, jerarquía y DTO |
 | Ajustes por sitio | Pendiente | Colección editorial; API pública solo marca, tagline y dos listas de navegación | Contacto, branding e intención SEO públicos explícitos |
 | Lectura pública por ruta | Pendiente | Cinco modelos, proyección cerrada, sitio activo permitido y snapshot aprobado | Corrección de enlaces a destinos sin medios y aceptación de Royer |
-| Listados públicos | Pendiente | Siete modelos, filtros `category`/`tag`, `page` hasta 1 000 000, `limit` hasta 25 | Costo de OFFSET y proyección con carga representativa |
-| Imagen pública | Pendiente | GET/HEAD WebP para bloque `governed-image` de Pages | Estabilidad de URL ante reordenamiento y republicación; política de caché |
+| Listados públicos | Pendiente | Siete modelos, filtros `category`/`tag`, `page` hasta 100, `limit` hasta 25 | Costo de OFFSET y proyección con carga representativa |
+| Imagen pública | Pendiente | GET/HEAD WebP para bloque `governed-image` de Pages; URL ligada a generación aprobada | Prueba PostgreSQL de reordenamiento y política de caché |
 | Extensión por código | Pendiente | Registro tipado confiable, workspace y fixture `travel-resources` privado y público de prueba | Límite de SQL/rutas/proyecciones, revisión independiente |
 | Extensión administrativa de esquemas | Pendiente | No implementada | ADR, prueba de concepto, seguridad y migraciones |
 | Bloques de Pages | Pendiente | `prose`, `selection`, `governed-image` | Catálogo mínimo con Royer; preview estructural |
@@ -25,8 +25,8 @@ Corte: 25/11/2026. Base de trabajo: PR [#26](https://github.com/Illapa-Culturas-
 - El código fuente de la lectura está en `apps/cms/src/public/`; los tipos compartidos y validadores están en `packages/contracts/public-content-v1.ts`, `public-catalog-v1.ts` y `page-blocks-v1.ts`.
 - `GET /public/v1/content`, `/listing`, `/settings` y `GET/HEAD /public/v1/image` exigen `siteId` de la allowlist `PUBLIC_READ_SITE_IDS` y sitio activo. Todas las respuestas llevan `Cache-Control: private, no-store, max-age=0` y `X-Robots-Tag: noindex, nofollow`. PDF permanece privado.
 - Los términos del catálogo no tienen `parent`, descripción, imagen, orden ni SEO en su DTO. `site-settings` no proyecta contacto, `seoTitle`, `seoDescription` ni `indexIntent`. Tours no proyecta medios ni datos de CTA. Estas ausencias impiden declarar completo el handoff para TER-22/24/26/27.
-- La URL de imagen identifica `pathname` e índice de sección del snapshot **vigente**. Puede referirse a otro bloque tras reordenamiento o republicación. El consumidor debe tratarla como efímera y evitar optimizadores o CDN hasta contar con generación estable e invalidación probada.
-- La paginación actual usa OFFSET y proyecta hasta 25 rutas por página; settings comprueba hasta 100 enlaces por lista. Falta medir latencia, consultas, concurrencia y límites con datos representativos antes de asignar objetivos operativos.
+- La URL de imagen identifica `pathname`, índice de sección y una generación opaca derivada del snapshot aprobado. Un cambio de versión invalida la URL anterior; las retiradas siguen respondiendo 404. El consumidor debe tratarla como efímera y evitar optimizadores o CDN hasta contar con invalidación probada extremo a extremo.
+- La paginación actual usa OFFSET y proyecta hasta 25 rutas por página, con una ventana máxima de 100 páginas; settings comprueba hasta 100 enlaces por lista. Falta medir latencia, consultas, concurrencia y límites con datos representativos antes de asignar objetivos operativos.
 
 ## Evidencia y decisiones
 

@@ -38,7 +38,7 @@ export function parseListingQuery(url: string, allowed: string) {
     if (!/^[1-9]\d*$/.test(raw) || Number(raw) > max) throw new PublicReadError(400)
     return Number(raw)
   }
-  return { siteId: authorizedSite(params, allowed), model, category, tag, page: number('page', 1, 1000000), limit: number('limit', 10, 25) }
+  return { siteId: authorizedSite(params, allowed), model, category, tag, page: number('page', 1, 100), limit: number('limit', 10, 25) }
 }
 
 export function parsePublicQuery(url: string, allowed: string): { siteId: string; pathname: string } {
@@ -50,15 +50,17 @@ export function parsePublicQuery(url: string, allowed: string): { siteId: string
   return { siteId: authorizedSite(params, allowed), pathname }
 }
 
-export function parseImageQuery(url: string, allowed: string): { siteId: string; pathname: string; section: number; variant: 'original' | 'card' | 'hero' } {
-  const params = closedParams(url, ['siteId', 'pathname', 'section', 'variant'])
+export function parseImageQuery(url: string, allowed: string): { siteId: string; pathname: string; section: number; variant: 'original' | 'card' | 'hero'; generation: string } {
+  const params = closedParams(url, ['siteId', 'pathname', 'section', 'variant', 'generation'])
   if (params.getAll('pathname').length !== 1 || params.getAll('section').length !== 1 ||
-    params.getAll('variant').length !== 1) throw new PublicReadError(400)
+    params.getAll('variant').length !== 1 || params.getAll('generation').length !== 1) throw new PublicReadError(400)
   let pathname: string
   try { pathname = normalizePathname(params.get('pathname')!) } catch { throw new PublicReadError(400) }
   const raw = params.get('section')!
   if (!/^(0|[1-9][0-9]?)$/.test(raw)) throw new PublicReadError(400)
   const variant = params.get('variant')
   if (variant !== 'original' && variant !== 'card' && variant !== 'hero') throw new PublicReadError(400)
-  return { siteId: authorizedSite(params, allowed), pathname, section: Number(raw), variant }
+  const generation = params.get('generation')!
+  if (!/^[a-f0-9]{32}$/.test(generation)) throw new PublicReadError(400)
+  return { siteId: authorizedSite(params, allowed), pathname, section: Number(raw), variant, generation }
 }

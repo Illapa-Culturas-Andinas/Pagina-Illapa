@@ -8,8 +8,9 @@ test('listing accepts only bounded page parameters and explicit model and taxono
   assert.deepEqual(parseListingQuery(url + '&model=articles&tag=inca', 'fixture'), {
     siteId: 'fixture', model: 'articles', tag: 'inca', category: null, page: 1, limit: 10,
   })
+  assert.equal(parseListingQuery(url + '&model=articles&page=100', 'fixture').page, 100)
   for (const suffix of ['&model=users', '&model=pages&model=tours', '&model=articles&limit=26',
-    '&model=tours&page=1e4', '&model=articles&tag=', '&model=categories&category=inca', '&model=pages&where=x']) {
+    '&model=tours&page=1e4', '&model=tours&page=101', '&model=articles&tag=', '&model=categories&category=inca', '&model=pages&where=x']) {
     assert.throws(() => parseListingQuery(url + suffix, 'fixture'), { status: 400 })
   }
   assert.throws(() => parseSettingsQuery(url, ''), { status: 503 })
