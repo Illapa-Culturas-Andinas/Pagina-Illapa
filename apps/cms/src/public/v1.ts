@@ -5,6 +5,7 @@ import { getPublicProjection, record, id, requiredString, optionalString, array,
 import { fingerprint } from '../editorial/workflow'
 import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
+import { imageGeneration } from './image-generation'
 import { isPublicContentV1, type PublicContentV1, publicCollections, type PublicCollection, type PublicLink, type RichNode } from './contract'
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
@@ -164,8 +165,9 @@ export async function projectRoute({ payload, req, db }: PublicContext, siteId: 
     }
     return convert((value as { root: unknown }).root) as RichNode
   }
+  const generation = imageGeneration(siteId, pathname, owner.version_id, owner.content_hash)
   const imageURL = (section: number, variant: 'original' | 'card' | 'hero') =>
-    '/public/v1/image?' + new URLSearchParams({ siteId, pathname, section: String(section), variant }).toString()
+    '/public/v1/image?' + new URLSearchParams({ siteId, pathname, section: String(section), variant, generation }).toString()
   if (extension) {
     const result = await extension.project(data, { db, site: owner.site_id, siteId, pathname, rich, resolve, media, sections, parentLink: null, imageURL })
     if (!extension.validate(result)) throw new PublicReadError(503)
