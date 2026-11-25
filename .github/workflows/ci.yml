@@ -57,6 +57,26 @@ jobs:
         run: pnpm build
       - name: Unit tests
         run: pnpm test
+      - name: Generated public API client typecheck
+        run: pnpm --filter @illapa/cms exec tsc --noEmit --target es2022 --module esnext --moduleResolution bundler --skipLibCheck ../../packages/contracts/public-v1.client.ts
+      - name: Protected Swagger UI smoke
+        env:
+          CMS_API_DOCS_ENABLED: "true"
+          CMS_API_DOCS_BASIC_USER: fixture
+          CMS_API_DOCS_BASIC_PASSWORD: fixture-password
+        run: |
+          pnpm --filter @illapa/cms start > /tmp/illapa-docs.log 2>&1 &
+          CMS_PID=$!
+          trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-docs.log' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -s -o /dev/null http://127.0.0.1:3001/api-docs; then break; fi
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api-docs)" = 401
+          curl -fsS -u fixture:fixture-password http://127.0.0.1:3001/api-docs -o /dev/null
+          curl -fsS -u fixture:fixture-password http://127.0.0.1:3001/api-docs/openapi.json | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(JSON.parse(s).openapi!=='3.1.0')process.exit(1)})"
+          curl -fsS -u fixture:fixture-password http://127.0.0.1:3001/api-docs/assets/swagger-ui.css -o /dev/null
+          curl -fsS -u fixture:fixture-password http://127.0.0.1:3001/api-docs/assets/swagger-ui-bundle.js -o /dev/null
       - name: CMS migration and integration tests
         run: |
           pnpm --filter @illapa/cms db:preflight

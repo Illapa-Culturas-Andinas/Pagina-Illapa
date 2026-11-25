@@ -26,8 +26,10 @@ const listing = validate('PublicListingV1')
 const settings = validate('PublicSettingsV1')
 
 test('committed JSON and TypeScript client reproduce from the source spec', async () => {
-  assert.equal(await readFile(new URL('../../../packages/contracts/public-v1.openapi.json', import.meta.url), 'utf8'), spec)
-  assert.equal(await readFile(new URL('../../../packages/contracts/public-v1.client.ts', import.meta.url), 'utf8'), client)
+  // Git may check files out as CRLF on Windows; compare the generated content as text.
+  const normalized = value => value.replace(/\r\n/g, '\n')
+  assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.openapi.json', import.meta.url), 'utf8')), spec)
+  assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.client.ts', import.meta.url), 'utf8')), client)
   assert.equal(openapi.openapi, '3.1.0')
   assert.deepEqual(Object.keys(openapi.paths), ['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/image'])
   assert.deepEqual(Object.keys(openapi.paths['/public/v1/image']), ['get', 'head'])
