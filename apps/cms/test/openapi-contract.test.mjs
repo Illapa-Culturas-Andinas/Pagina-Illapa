@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { registerHooks } from 'node:module'
+import { test } from 'node:test'
+import Ajv from 'ajv'
+import { spec, client } from '../../../packages/contracts/generate-public-v1.mjs'
+import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
+import { publicFixtures } from './public-fixtures.ts'
+import { isPublicContentV1 } from '../src/public/contract.ts'
+import { isPublicListingV1, isPublicSettingsV1 } from '../src/public/catalog-contract.ts'
+import { parsePublicQuery, parseListingQuery, parseSettingsQuery, parseImageQuery, PublicReadError } from '../src/public/query.ts'
+
+// The app's TS sources use bundler style extensionless imports. Resolve those for Node tests.
+registerHooks({ resolve(specifier, context, nextResolve) {
+  if (specifier.startsWith('.') && !/\.[cm]?[jt]s$/.test(specifier)) {
+    try { return nextResolve(specifier + '.ts', context) } catch { /* Preserve native failure. */ }
+  }
+  return nextResolve(specifier, context)
+} })
+const { publicResponse } = await import('../src/public/http.ts')
+const { PublicV1Client, PublicV1HttpError } = await import('../../../packages/contracts/public-v1.client.ts')
+const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
+const validate = name => ajv.compile({ ...openapi, $ref: `#/components/schemas/${name}` })
+const content = validate('PublicContentV1')
+const listing = validate('PublicListingV1')
+const settings = validate('PublicSettingsV1')
+
+test('committed JSON and TypeScript client reproduce from the source spec', async () => {
+  assert.equal(await readFile(new URL('../../../packages/contracts/public-v1.openapi.json', import.meta.url), 'utf8'), spec)
+  assert.equal(await readFile(new URL('../../../packages/contracts/public-v1.client.ts', import.meta.url), 'utf8'), client)
+  assert.equal(openapi.openapi, '3.1.0')
+  assert.deepEqual(Object.keys(openapi.paths), ['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/image'])
+  assert.deepEqual(Object.keys(openapi.paths['/public/v1/image']), ['get', 'head'])
+})
+
+test('every typed content fixture and catalog shape satisfies the wire schema', () => {
+  for (const fixture of publicFixtures) {
+    assert.equal(isPublicContentV1(fixture), true)
+    assert.equal(content(fixture), true, `${fixture.collection}: ${ajv.errorsText(content.errors)}`)
+  }
+  const term = { schemaVersion: 1, siteId: 'ter10-en', model: 'tags', page: 100, nextPage: null, items: [{ title: 'Inca', slug: 'inca' }] }
+  const route = { schemaVersion: 1, siteId: 'ter10-en', model: 'tours', page: 1, nextPage: 2, items: [{ title: 'Tour', pathname: '/tours/fixture/', summary: 'Summary' }] }
+  for (const item of [term, route]) { assert.equal(isPublicListingV1(item), true); assert.equal(listing(item), true, ajv.errorsText(listing.errors)) }
+  const site = { schemaVersion: 1, siteId: 'ter10-en', title: 'Illapa', mainNavigation: [{ label: 'Home', pathname: '/' }], footerNavigation: [] }
+  assert.equal(isPublicSettingsV1(site), true)
+  assert.equal(settings(site), true, ajv.errorsText(settings.errors))
+})
+
+test('schema rejects extra fields, invalid discriminators, and private media paths', () => {
+  for (const [schema, value] of [[content, { ...publicFixtures[0], privateId: 1 }], [content, { ...publicFixtures[0], collection: 'users' }], [listing, { schemaVersion: 1, siteId: 'x', model: 'tags', page: 1, nextPage: null, items: [{ title: 'X', slug: 'x', pathname: '/x/' }] }], [settings, { schemaVersion: 1, siteId: 'x', title: 'X', mainNavigation: [], footerNavigation: [], contact: 'private' }]]) assert.equal(schema(value), false)
+  const page = structuredClone(publicFixtures[4])
+  page.details.sections.push({ type: 'governed-image', heading: 'Image', image: { title: 'Image', alt: 'Alt', urls: { original: '/assets/private', card: '/public/v1/image?x', hero: '/public/v1/image?x' } } })
+  assert.equal(content(page), false)
+})
+
+test('real JSON response helper matches exact error envelopes and shared headers', async () => {
+  for (const [status, code, message] of [[400, 'INVALID_REQUEST', 'Invalid request'], [404, 'NOT_FOUND', 'Content unavailable'], [503, 'UNAVAILABLE', 'Service unavailable']]) {
+    const response = await publicResponse(async () => { throw new PublicReadError(status) })
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store, max-age=0')
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow')
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+    const body = await response.json()
+    assert.deepEqual(body, { error: { code, message } })
+    assert.equal(validate(`Error${status}`)(body), true)
+  }
+  const response = await publicResponse(async () => publicFixtures[0])
+  assert.equal(response.status, 200)
+  assert.equal(content(await response.json()), true)
+})
+
+test('documented parameters match parser bounds and closed query behavior', () => {
+  const url = path => `https://cms.example/public/v1/${path}`
+  assert.equal(parsePublicQuery(url('content?siteId=ter10-en&pathname=%2FTOURS%2Ffixture'), 'ter10-en').pathname, '/tours/fixture/')
+  assert.equal(parseSettingsQuery(url('settings?siteId=ter10-en'), 'ter10-en'), 'ter10-en')
+  assert.equal(parseListingQuery(url('listing?siteId=ter10-en&model=tours&page=100&limit=25'), 'ter10-en').page, 100)
+  for (const suffix of ['page=101', 'limit=26', 'page=0']) assert.throws(() => parseListingQuery(url(`listing?siteId=ter10-en&model=tours&${suffix}`), 'ter10-en'), { status: 400 })
+  assert.throws(() => parseSettingsQuery(url('settings?siteId=ter10-en&extra=1'), 'ter10-en'), { status: 400 })
+  assert.deepEqual(parseImageQuery(url('image?siteId=ter10-en&pathname=%2Fpage%2F&section=99&variant=hero&generation=0123456789abcdef0123456789abcdef'), 'ter10-en').section, 99)
+  assert.throws(() => parseImageQuery(url('image?siteId=ter10-en&pathname=%2Fpage%2F&section=100&variant=hero&generation=0123456789abcdef0123456789abcdef'), 'ter10-en'), { status: 400 })
+  assert.equal(openapi.paths['/public/v1/listing'].get.parameters.find(p => p.name === 'page').schema.maximum, 100)
+})
+
+test('generated client serializes contract operations and propagates exact errors', async () => {
+  const seen = []
+  const api = new PublicV1Client('https://cms.example', async (url, init) => {
+    seen.push([url, init])
+    if (url.pathname.endsWith('/listing')) return Response.json({ error: { code: 'NOT_FOUND', message: 'Content unavailable' } }, { status: 404 })
+    if (init.method === 'HEAD') return new Response(null, { status: 200 })
+    return Response.json(publicFixtures[0])
+  })
+  assert.equal((await api.getContent({ siteId: 'ter10-en', pathname: '/tours/fixture/' })).collection, 'tours')
+  assert.equal(seen[0][0].searchParams.get('pathname'), '/tours/fixture/')
+  assert.equal(seen[0][1].cache, 'no-store')
+  await assert.rejects(api.getListing({ siteId: 'ter10-en', model: 'tours' }), error => error instanceof PublicV1HttpError && error.status === 404 && error.body.error.code === 'NOT_FOUND')
+  await api.headImage({ siteId: 'ter10-en', pathname: '/page/', section: 0, variant: 'card', generation: '0123456789abcdef0123456789abcdef' })
+  assert.equal(seen[2][1].method, 'HEAD')
+})
+
+test('image route and spec retain empty errors and no-store headers for GET and HEAD', async () => {
+  const source = await readFile(new URL('../src/app/public/v1/image/route.ts', import.meta.url), 'utf8')
+  assert.match(source, /export \{ serve as GET, serve as HEAD \}/)
+  assert.match(source, /new Response\(null, \{ status, headers \}\)/)
+  assert.match(source, /request\.method === 'HEAD' \? null/)
+  assert.match(source, /'Cache-Control': 'private, no-store, max-age=0'/)
+  assert.match(source, /'X-Robots-Tag': 'noindex, nofollow'/)
+  for (const method of ['get', 'head']) for (const status of ['400', '404', '503']) {
+    const response = openapi.paths['/public/v1/image'][method].responses[status]
+    assert.equal(response.content, undefined)
+    assert.equal(response.headers['Cache-Control'].schema.const, 'private, no-store, max-age=0')
+  }
+})
