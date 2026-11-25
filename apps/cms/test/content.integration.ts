@@ -76,7 +76,8 @@ try {
   assert.match(imageResponse.headers.get('cache-control') ?? '', /no-store/)
   assert.equal(imageResponse.headers.get('x-robots-tag'), 'noindex, nofollow')
   const imageDTO = await imageResponse.json()
-  const imagePath = '/public/v1/image?siteId=ter10-en&pathname=%2Fgoverned-image-fixture%2F&section=0&variant=card'
+  const imagePath: string = imageDTO.details.sections[0].image.urls.card
+  assert.match(imagePath, /^\/public\/v1\/image\?siteId=ter10-en&pathname=%2Fgoverned-image-fixture%2F&section=0&variant=card&generation=[a-f0-9]{32}$/)
   assert.deepEqual(imageDTO.details.sections[0], { type: 'governed-image', heading: 'Approved image',
     image: { title: 'Media integration', alt: 'Corrected description', urls: {
       original: imagePath.replace('variant=card', 'variant=original'), card: imagePath,
@@ -529,6 +530,19 @@ try {
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: reviewer.id, site: sites[0].id, role: 'reviewer' } })
   await call(publisher, 'articles', action('publish', linkTamper))
   console.log('TER-10 inline security: SQL reference tampering and revoked approving reviewer block publication')
+  const reorderedImagePage = await call(editor, 'pages', action('edit', imagePage, { sections: [
+    { blockType: 'prose', heading: 'Earlier section', body: rich('Approved order change') },
+    { blockType: 'governed-image', heading: 'Approved image', image: asset },
+  ] }))
+  await publish('pages', reorderedImagePage)
+  const reorderedResponse = await http('/public/v1/content?siteId=ter10-en&pathname=%2Fgoverned-image-fixture%2F')
+  assert.equal(reorderedResponse.status, 200)
+  const activeImagePath: string = (await reorderedResponse.json()).details.sections[1].image.urls.card
+  assert.match(activeImagePath, /section=1&variant=card&generation=[a-f0-9]{32}$/)
+  assert.notEqual(activeImagePath, imagePath)
+  assert.equal((await http(imagePath)).status, 404, 'old generation must not serve a different section')
+  assert.equal((await fetch(rest + imagePath, { method: 'HEAD' })).status, 404)
+  assert.equal((await http(activeImagePath)).status, 200)
   // A remains published when B loses required governed media. Every link surface must
   // follow B's current public availability, including a parent breadcrumb.
   const mediaTarget = { relationTo: 'pages', value: Number(imagePage.id) }
@@ -555,10 +569,10 @@ try {
   const listedBefore = await http(pageListing)
   assert.equal(listedBefore.status, 200)
   assert.ok((await listedBefore.json()).items.some((item: { pathname: string }) => item.pathname === '/governed-image-fixture/'))
-  const [racedImage] = await Promise.all([http(imagePath), withdraw()])
+  const [racedImage] = await Promise.all([http(activeImagePath), withdraw()])
   assert.ok([200, 404].includes(racedImage.status), 'a concurrent read may finish if authorized before withdrawal')
-  assert.equal((await http(imagePath)).status, 404)
-  assert.equal((await fetch(rest + imagePath, { method: 'HEAD' })).status, 404)
+  assert.equal((await http(activeImagePath)).status, 404)
+  assert.equal((await fetch(rest + activeImagePath, { method: 'HEAD' })).status, 404)
   for (const { type, doc } of termsWithMedia) {
     await assert.rejects(() => call(publisher, type, action('publish', doc)), /Medio no disponible/)
     await assert.rejects(() => call(editor, type, action('edit', doc, { sortOrder: 3 })), /Medio no disponible/)

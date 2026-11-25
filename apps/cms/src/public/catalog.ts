@@ -89,7 +89,7 @@ export function readListing(payload: Payload, query: ListingQuery) {
         if (content) items.push({ pathname, title: content.title, summary: content.summary })
       }
     }
-    const result = { schemaVersion: 1, siteId, model, page, nextPage: more ? page + 1 : null, items }
+    const result = { schemaVersion: 1, siteId, model, page, nextPage: more && page < 100 ? page + 1 : null, items }
     if (!isPublicListingV1(result)) throw new PublicReadError(503)
     return result
   })

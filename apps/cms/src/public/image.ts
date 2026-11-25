@@ -10,7 +10,7 @@ import { publicSnapshot } from './snapshot'
 type ImageQuery = ReturnType<typeof parseImageQuery>
 
 /** The URL identifies a use in a published route, never a media row or storage key. */
-export function readPublicImage(payload: Payload, { siteId, pathname, section, variant }: ImageQuery) {
+export function readPublicImage(payload: Payload, { siteId, pathname, section, variant, generation }: ImageQuery) {
   return publicSnapshot(payload, async ctx => {
     // This verifies the active site, current route claim, exact approved native
     // version/hash, public projection and all governed media references first.
@@ -23,7 +23,7 @@ export function readPublicImage(payload: Payload, { siteId, pathname, section, v
       record(output.details) && Array.isArray(output.details.sections) ? output.details.sections : []
     const projected = projectedSections[section]
     const expectedURL = '/public/v1/image?' + new URLSearchParams({
-      siteId, pathname, section: String(section), variant,
+      siteId, pathname, section: String(section), variant, generation,
     }).toString()
     if (!record(projected) || projected.type !== 'governed-image' || !record(projected.image) ||
       !record(projected.image.urls) || projected.image.urls[variant] !== expectedURL) throw new PublicReadError(404)
