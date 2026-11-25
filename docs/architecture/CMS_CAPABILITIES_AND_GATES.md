@@ -1,6 +1,6 @@
 # CMS Illapa — mapa de capacidades, roles y gates de entrega
 
-> Corte historico del 23/11/2026: esta matriz conserva el estado anterior a la consolidacion. Estado actual del candidato: PR Draft #10-25 reunidos en `agent/illapa-cms-release-candidate`; `main` permanece separado. El candidato incluye medios gobernados, taxonomias, ajustes por sitio y lectura publica por ruta, listados y ajustes, con revision humana y gates operativos pendientes. Consulte el codigo y CI del HEAD del candidato para verificar cada capacidad.
+> **Archivo histórico, corte del 23/11/2026.** El cuerpo conserva afirmaciones previas a la consolidación, incluso la frase «No existe aún» sobre una API que sí existe en el candidato. Para el estado vigente del PR #26 consulte [la matriz actual](./CMS_RELEASE_CANDIDATE_STATUS.md). Ninguna afirmación histórica aquí revoca el código del candidato ni acredita integración en `main`.
 
 > Fuente de verdad técnica: código en `main`, migraciones y CI del HEAD exacto.
 > Fuente de verdad de planificación: Linear. Estado de corte: 23/11/2026.
