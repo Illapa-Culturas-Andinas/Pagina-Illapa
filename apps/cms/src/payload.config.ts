@@ -17,6 +17,7 @@ import { workspace } from './editorial/workspace'
 import { pagePreview } from './editorial/pagePreview'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
+import { DeclarativeExposures } from './declarative/exposure'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -34,7 +35,7 @@ export function createCMSConfig(): Config { return {
   collections: [Users, Media, Sites, SiteMemberships, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
     ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true, workspace: { label: type } })),
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
-    DeclarativeDefinitions, DeclarativeEntries],
+    DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures],
   endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
     { path: '/editorial/page-preview', method: 'get', handler: req => pagePreview(req) }],
   localization: {

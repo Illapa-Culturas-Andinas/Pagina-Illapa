@@ -31,7 +31,7 @@ test('committed JSON and TypeScript client reproduce from the source spec', asyn
   assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.openapi.json', import.meta.url), 'utf8')), spec)
   assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.client.ts', import.meta.url), 'utf8')), client)
   assert.equal(openapi.openapi, '3.1.0')
-  assert.deepEqual(Object.keys(openapi.paths), ['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/term', '/public/v1/image'])
+  assert.deepEqual(Object.keys(openapi.paths), ['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/term', '/public/v1/image', '/public/v1/records', '/public/v1/record'])
   assert.deepEqual(Object.keys(openapi.paths['/public/v1/image']), ['get', 'head'])
 })
 

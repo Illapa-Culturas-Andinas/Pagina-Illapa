@@ -1,6 +1,7 @@
 // Source of truth for the versioned OpenAPI artifact. Run `pnpm openapi:generate`.
 import { galleryItems, relatedLinks, sourceURLPattern } from './public-content-v1.ts'
 import { navigationItems, navigationSubItems, relatedTerms } from './public-catalog-v1.ts'
+import { declarativeFieldKeyPattern, declarativeFieldTypes, declarativeFieldsLimit, declarativeRecordIdPattern, declarativeRecordsLimit, declarativeTypePattern } from './public-declarative-v1.ts'
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
 const str = { type: 'string' }
 const internalPath = { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }
@@ -61,8 +62,17 @@ const imageParams = [siteId,
   parameter('generation', { type: 'string', pattern: '^[a-f0-9]{32}$' }, true, 'Opaque approved snapshot generation')]
 const imageOp = method => ({ operationId: method === 'get' ? 'getImage' : 'headImage', summary: method === 'get' ? 'Get an approved image' : 'Inspect an approved image', parameters: imageParams, responses: method === 'get' ? responses(null, true) : Object.fromEntries(Object.entries(responses(null, true)).map(([code, value]) => [code, { ...value, content: undefined }])), description: 'Follow the relative URL from a content, settings or term response. Exactly one target is accepted: pathname with section (and item for a gallery block), pathname with slot, brand, or model with term. Only a currently published use is available; error responses have no body.' })
 
+const declarativeType = { type: 'string', maxLength: 48, pattern: declarativeTypePattern }
+const declarativeId = { type: 'string', pattern: declarativeRecordIdPattern, description: 'Opaque record identifier' }
+const fieldOf = (types, value) => ({ if: { properties: { type: { enum: types } }, required: ['type'] }, then: { properties: { value } } })
+const declarativeField = { ...obj({ key: { type: 'string', pattern: declarativeFieldKeyPattern }, label: { type: 'string', minLength: 1, maxLength: 80 },
+  type: choice([...declarativeFieldTypes]), value: { oneOf: [str, int, { type: 'boolean' }] } }),
+  description: 'Plain text label and value: never interpreted as markup.',
+  allOf: [fieldOf(['text', 'textarea', 'select'], str), fieldOf(['date'], { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }), fieldOf(['integer'], int), fieldOf(['boolean'], { type: 'boolean' })] }
+const recordItem = { id: declarativeId, typeVersion: { type: 'integer', minimum: 1, maximum: 1000 }, fields: arr(ref('DeclarativeField'), declarativeFieldsLimit) }
+
 export const openapi = {
-  openapi: '3.1.0', info: { title: 'Illapa CMS public read API', version: '1.0.0', description: 'Candidate TER-13 contract, not yet accepted by its consumer. Only the five implemented public routes are covered.' },
+  openapi: '3.1.0', info: { title: 'Illapa CMS public read API', version: '1.1.0', description: 'Candidate TER-13 contract, not yet accepted by its consumer. Covers the seven implemented public routes; 1.1.0 adds the TER-42 declarative records, additively.' },
   servers: [{ url: '/' }], security: [],
   paths: {
     '/public/v1/content': { get: { operationId: 'getContent', summary: 'Read published content', parameters: [siteId, pathname], responses: responses('PublicContentV1') } },
@@ -70,6 +80,12 @@ export const openapi = {
     '/public/v1/settings': { get: { operationId: 'getSettings', summary: 'Read published site settings', parameters: [siteId], responses: responses('PublicSettingsV1') } },
     '/public/v1/term': { get: { operationId: 'getTerm', summary: 'Read hub data for a published term', description: 'Does not assign the term a public URL or authorize indexing.', parameters: [siteId, parameter('model', choice(['categories', 'tags']), true), parameter('slug', termSlug, true)], responses: responses('PublicTermV1') } },
     '/public/v1/image': { get: imageOp('get'), head: imageOp('head') },
+    '/public/v1/records': { get: { operationId: 'getRecords', summary: 'List published records of an exposed declarative type',
+      description: 'Only records whose latest lifecycle decision is the publication of an approved revision, written against a type version whose latest governed decision is enable. Each field is an attribute marked public. Ordered by record id. An unknown, private or fully withdrawn type returns 404. nextPage and truncated follow the listing window rules: pages 1–100.',
+      parameters: [siteId, parameter('type', declarativeType, true), parameter('page', { type: 'integer', minimum: 1, maximum: 100, default: 1 }), parameter('limit', { type: 'integer', minimum: 1, maximum: declarativeRecordsLimit, default: 10 })], responses: responses('PublicRecordsV1') } },
+    '/public/v1/record': { get: { operationId: 'getRecord', summary: 'Read one published record of an exposed declarative type',
+      description: 'Same visibility rules as the record listing. Withdrawn, archived, unpublished or unexposed records return 404.',
+      parameters: [siteId, parameter('type', declarativeType, true), parameter('id', declarativeId, true)], responses: responses('PublicRecordV1') } },
   },
   components: { schemas: {
     PublicLink: obj({ collection: choice(models), pathname: internalPath, title: str }),
@@ -99,6 +115,10 @@ export const openapi = {
       seo: obj({ title: str, description: str, indexIntent: choice(['unspecified', 'noindex']) }, []),
       mainNavigation: arr(ref('NavigationItem'), navigationItems), footerNavigation: arr(ref('NavigationItem'), navigationItems) },
       ['schemaVersion', 'siteId', 'title', 'locale', 'market', 'logo', 'mainNavigation', 'footerNavigation']),
+    DeclarativeField: declarativeField,
+    DeclarativeRecordItem: obj(recordItem),
+    PublicRecordsV1: listing({ schemaVersion, siteId: str, type: declarativeType, page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, truncated: { type: 'boolean' }, items: arr(ref('DeclarativeRecordItem'), declarativeRecordsLimit) }),
+    PublicRecordV1: obj({ schemaVersion, siteId: str, type: declarativeType, ...recordItem }),
     ...Object.fromEntries([[400, 'INVALID_REQUEST', 'Invalid request'], [404, 'NOT_FOUND', 'Content unavailable'], [503, 'UNAVAILABLE', 'Service unavailable']].map(([status, code, message]) => [`Error${status}`, obj({ error: obj({ code: { const: code }, message: { const: message } }) })])),
   } },
 }

@@ -84,7 +84,7 @@ export const EditorialPolicies: CollectionConfig = {
       return { ...data, actor: actor.id }
     }],
   },
-  fields: [siteField, { name: 'model', type: 'select', required: true, options: [...editorialTypes, 'site-settings'] },
+  fields: [siteField, { name: 'model', type: 'select', required: true, options: [...editorialTypes, 'site-settings', 'declarative-entries'] },
     { name: 'revision', type: 'number', required: true, min: 1, validate: integer(2147483647) },
     { name: 'reviewers', type: 'number', required: true, min: 1, max: 8, defaultValue: 1, validate: integer(8) },
     { name: 'extraReviewerRole', type: 'select', options: ['editor', 'publisher'], label: 'Additional role required to approve' },

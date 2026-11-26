@@ -1,5 +1,6 @@
 import { galleryItems, imageVariants, isPublicContentV1, type PublicContentV1 } from './public-content-v1.ts'
 import { isPublicListingV1, isPublicSettingsV1, isPublicTermV1, type PublicListingV1, type PublicSettingsV1, type PublicTermV1 } from './public-catalog-v1.ts'
+import { declarativeRecordsLimit, isDeclarativeRecordId, isDeclarativeType, isPublicRecordsV1, isPublicRecordV1, type PublicRecordsV1, type PublicRecordV1 } from './public-declarative-v1.ts'
 
 export class PublicV1HttpError extends Error {
   readonly status: number
@@ -15,7 +16,7 @@ export class PublicV1TimeoutError extends Error {
   constructor() { super('Public v1 request timed out') }
 }
 
-const paths = new Set(['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/term', '/public/v1/image'])
+const paths = new Set(['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/term', '/public/v1/image', '/public/v1/records', '/public/v1/record'])
 const models = new Set(['tours', 'destinations', 'experiences', 'articles', 'pages', 'categories', 'tags'])
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const site = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -65,7 +66,8 @@ async function consume<T>(response: Response, read: () => Promise<T>): Promise<T
 
 function validateParams(path: string, params: Params): void {
   if (!paths.has(path) || !params || typeof params !== 'object' || Array.isArray(params)) throw new PublicV1ContractError('Invalid public v1 operation')
-  const allowed = path.endsWith('/listing') ? ['siteId', 'model', 'category', 'tag', 'related', 'page', 'limit'] :
+  const allowed = path === '/public/v1/records' ? ['siteId', 'type', 'page', 'limit'] : path === '/public/v1/record' ? ['siteId', 'type', 'id'] :
+    path.endsWith('/listing') ? ['siteId', 'model', 'category', 'tag', 'related', 'page', 'limit'] :
     path.endsWith('/image') ? ['siteId', 'pathname', 'section', 'slot', 'item', 'brand', 'model', 'term', 'variant', 'generation'] :
     path.endsWith('/content') ? ['siteId', 'pathname'] : path.endsWith('/term') ? ['siteId', 'model', 'slug'] : ['siteId']
   if (Object.keys(params).some(key => !allowed.includes(key))) throw new PublicV1ContractError('Unexpected public v1 parameter')
@@ -85,6 +87,12 @@ function validateParams(path: string, params: Params): void {
     if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 25)) throw new PublicV1ContractError('Invalid limit')
   }
   if (path.endsWith('/image') && !validImage(params, route, term)) throw new PublicV1ContractError('Invalid image parameters')
+  if (path === '/public/v1/records' || path === '/public/v1/record') {
+    if (!isDeclarativeType(params.type)) throw new PublicV1ContractError('Invalid declarative type')
+    if (path === '/public/v1/record' && !isDeclarativeRecordId(params.id)) throw new PublicV1ContractError('Invalid record id')
+    if (page !== undefined && (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > 100)) throw new PublicV1ContractError('Invalid page')
+    if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > declarativeRecordsLimit)) throw new PublicV1ContractError('Invalid limit')
+  }
 }
 
 /** Exactly one image target, mirroring the server's closed query. */
@@ -144,7 +152,7 @@ export async function requestPublicV1(fetcher: typeof fetch, baseUrl: string, me
   return response
 }
 
-export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings' | 'term', timeoutMs: number, expected: Params): Promise<PublicContentV1 | PublicListingV1 | PublicSettingsV1 | PublicTermV1> {
+export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings' | 'term' | 'records' | 'record', timeoutMs: number, expected: Params): Promise<PublicContentV1 | PublicListingV1 | PublicSettingsV1 | PublicTermV1 | PublicRecordsV1 | PublicRecordV1> {
   if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
     discard(response)
     throw new PublicV1ContractError('Unexpected JSON content type')
@@ -160,6 +168,10 @@ export async function parsePublicV1Json(response: Response, kind: 'content' | 'l
   if (kind === 'settings' && isPublicSettingsV1(value) && value.siteId === expected.siteId) return value
   if (kind === 'term' && isPublicTermV1(value) && value.siteId === expected.siteId &&
     value.model === expected.model && value.slug === expected.slug) return value
+  if (kind === 'records' && isPublicRecordsV1(value) && value.siteId === expected.siteId && value.type === expected.type &&
+    value.page === (expected.page ?? 1) && value.items.length <= Number(expected.limit ?? 10)) return value
+  if (kind === 'record' && isPublicRecordV1(value) && value.siteId === expected.siteId && value.type === expected.type &&
+    value.id === expected.id) return value
   throw new PublicV1ContractError('Invalid public v1 response')
 }
 
