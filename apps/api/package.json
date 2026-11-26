@@ -9,20 +9,28 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "pnpm build && node --test tests/*.test.mjs"
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "test:integration": "pnpm build && node --test tests/inquiry.integration.mjs",
+    "migrate": "node scripts/migrate.mjs up",
+    "migrate:down": "node scripts/migrate.mjs down",
+    "purge": "pnpm build && node scripts/purge.mjs"
   },
   "dependencies": {
     "@nestjs/common": "12.5.0",
     "@nestjs/core": "12.5.0",
     "@nestjs/platform-fastify": "12.5.0",
+    "ajv": "8.20.0",
+    "fastify": "5.12.8",
+    "pg": "8.20.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
     "@eslint/js": "^9.16.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "8.20.0",
     "eslint": "^9.16.0",
-    "typescript-eslint": "^8.0.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.0.0"
   }
 }
