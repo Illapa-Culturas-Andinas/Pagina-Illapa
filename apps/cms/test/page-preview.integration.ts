@@ -104,6 +104,13 @@ export async function verifyPagePreview({ payload, rest, tokens, users, admin, s
     assert.ok(revoked, 'the revocation happened during the preview read')
     assert.equal(raced.status, 403)
     assert.ok(!(await raced.text()).includes('TER-43 structural'))
+    // A lookup that never settles still ends in a bounded, private failure.
+    payload.findVersions = new Proxy(findVersions, { apply: () => new Promise<never>(() => {}) })
+    const owner = Object.assign(await createLocalReq({ user: editor }, payload), { url: request.url,
+      headers: new Headers({ authorization: 'JWT ' + tokens[0] }) })
+    const started = Date.now()
+    privateHeaders(await pagePreview(owner, 500), 503)
+    assert.ok(Date.now() - started < 10000)
   } finally { payload.findVersions = findVersions }
 
   for (const token of tokens.slice(0, 3)) {

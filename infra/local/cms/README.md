@@ -78,6 +78,10 @@ docker compose @compose down
 
 ## Verification / limitations
 
+**Windows evidence, 26 November 2026, commit `0d0ac5e`** (Docker Desktop 29.8.0, Linux containers, separate Compose project and disposable volumes): `config`, image build, PostgreSQL health, `db:preflight` on an empty database, 14 migrations, CMS start, `/admin` 200, anonymous `/api/sites` 403, `down` without `-v`, restart with the same 14 migrations recorded, and `/admin` 200 again. Provisioning an administrator, editorial use through this stack, hot reload and backup/restore were not exercised in that run.
+
+Running the development server in this stack rewrites the tracked `apps/cms/next-env.d.ts` through the bind mount. Discard that change (`git restore apps/cms/next-env.d.ts`) before committing.
+
 CI runs `docker compose config`, image build with `--frozen-lockfile`, PostgreSQL health, `db:preflight`, `migrate` and an HTTP smoke check of `/admin`; a second start checks that PostgreSQL data persists. This is **local dev-only**, not a production Docker release. A paired database and private media volume backup is required for recovery; see `docs/content-model/MEDIA.md`. Public content APIs and deployment hardening remain separate tasks.
 
 The Compose stack is intentionally independent of Royer's `apps/web` work. Coordinate only over documented `siteId` and future published-content contracts; never import CMS internals directly into the public frontend.
