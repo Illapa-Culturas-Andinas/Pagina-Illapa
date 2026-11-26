@@ -108,6 +108,11 @@ export function validateContent(fields: Field[], content: Record<string, unknown
     }
   }
   walk(fields, content)
+  // Public route projection may add a root, the current route and up to 20
+  // ancestors to the published relations. Keep the total below its 200-row bound.
+  if (complete && refs.filter(ref => ref.collection !== 'media').length > 178) {
+    fail('demasiadas referencias publicables (máximo 178)')
+  }
   if (complete && record(content.cta) && Object.values(content.cta).some(value => typeof value === 'string' && value.trim())) {
     for (const key of ['label', 'commercialReference', 'verificationEvidence']) if (typeof content.cta[key] !== 'string' || !(content.cta[key] as string).trim()) fail('cta.' + key)
   }
@@ -134,9 +139,9 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
       const ancestors = await db.execute<{ id: string }>(sql`WITH RECURSIVE ancestors(id) AS (
         SELECT ${ref.id}::text UNION SELECT l.target_id FROM content_links l JOIN ancestors a ON l.document_id = a.id
         WHERE l.collection = ${collection} AND l.target_collection = ${collection} AND l.field_path = 'parent'
-      ) SELECT id FROM ancestors LIMIT 33`)
+      ) SELECT id FROM ancestors LIMIT 21`)
       if (ancestors.rows.some(row => row.id === id)) throw new APIError('La jerarquía contiene un ciclo', 400)
-      if (ancestors.rows.length === 33) throw new APIError('La jerarquía supera 32 ancestros', 400)
+      if (ancestors.rows.length === 21) throw new APIError('La jerarquía supera 20 ancestros', 400)
     }
     if (published) {
       const target = ref.collection === 'categories'

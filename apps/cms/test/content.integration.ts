@@ -127,8 +127,8 @@ try {
     const leaf = await term('Leaf', child.id)
     if (type === 'categories') {
       let deepest = leaf
-      for (let depth = 3; depth <= 32; depth++) deepest = await term('Depth ' + depth, deepest.id)
-      await assert.rejects(() => term('Beyond depth limit', deepest.id), /32 ancestros/)
+      for (let depth = 3; depth <= 20; depth++) deepest = await term('Depth ' + depth, deepest.id)
+      await assert.rejects(() => term('Beyond depth limit', deepest.id), /20 ancestros/)
     }
     await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(root.id) })), /propio padre/)
     await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(leaf.id) })), /ciclo/)
