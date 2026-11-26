@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import process from 'node:process'
+import test from 'node:test'
+import pg from 'pg'
+import { randomUUID } from 'node:crypto'
+import { Ajv2020 } from 'ajv/dist/2020.js'
+import { createApp } from '../dist/bootstrap/bootstrap.js'
+import { readConfig } from '../dist/modules/inquiry/config.js'
+import { openapi } from '../dist/modules/inquiry/contract.js'
+import { InquiryStore } from '../dist/modules/inquiry/store.js'
+import { OutboxWorker } from '../dist/modules/inquiry/delivery.js'
+import { migrate } from '../scripts/migrate.mjs'
+
+// The suite restarts listeners on one mandated port. Do not reuse sockets from a closed server.
+const fetch = (url, init = {}) => globalThis.fetch(url, { ...init, headers: { ...init.headers, connection: 'close' } })
+
+test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox and disposable rollback', async () => {
+  assert.equal(process.env.INQUIRY_DISPOSABLE_DATABASE, 'illapa_ter32_test', 'Explicit disposable attestation required')
+  assert.ok(process.env.INQUIRY_DATABASE_URL)
+  const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL })
+  let app
+  try {
+    assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name, 'illapa_ter32_test')
+    await pool.query("COMMENT ON DATABASE illapa_ter32_test IS 'illapa:ter32:disposable'")
+    await migrate(pool)
+    await assert.rejects(migrate(pool, 'down', 'wrong'))
+    await pool.query('COMMENT ON DATABASE illapa_ter32_test IS NULL')
+    await assert.rejects(migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE))
+    await pool.query("COMMENT ON DATABASE illapa_ter32_test IS 'illapa:ter32:disposable'")
+    await pool.query('TRUNCATE inquiry.requests CASCADE')
+    const config = readConfig({ INQUIRY_CAPTURE_ENABLED: 'true', INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL, INQUIRY_HASH_SECRET: 'synthetic-test-only-secret-with-32-characters', INQUIRY_SITE_IDS: 'fixture,other', INQUIRY_ORIGINS: 'http://127.0.0.1:3200', INQUIRY_RATE_LIMIT: '1000' })
+    app = await createApp(config)
+    await app.listen(3202, '127.0.0.1')
+    const url = 'http://127.0.0.1:3202/v1/inquiries'
+    const body = { siteId: 'fixture', name: 'Synthetic', email: 'test@example.invalid', message: "O'Brien; DROP TABLE requests;", website: '' }
+    const send = (payload = body, key = randomUUID(), overrides = {}) => fetch(url, { method: 'POST', headers: { origin: config.origins[0], 'content-type': 'application/json', 'idempotency-key': key, ...overrides }, body: JSON.stringify(payload) })
+    assert.equal((await send(body, randomUUID(), { origin: 'https://denied.invalid' })).status, 403)
+    assert.equal((await fetch(url, { method: 'POST' })).status, 403)
+    assert.equal((await send({ ...body, siteId: 'denied' })).status, 403)
+    for (const payload of [{ ...body, website: 'bot' }, { ...body, extra: 'no' }, { ...body, email: 'bad' }, { ...body, message: 'a'.repeat(4001) }]) assert.equal((await send(payload)).status, 400)
+    assert.equal((await send(body, 'short')).status, 400)
+    assert.equal((await send({ ...body, message: 'x'.repeat(17000) })).status, 413)
+    assert.equal((await fetch(url, { method: 'POST', headers: { origin: config.origins[0], 'content-type': 'application/json' }, body: '{broken' })).status, 400)
+    assert.equal((await send(body, randomUUID(), { 'content-type': 'text/xml' })).status, 415)
+    const preflight = await fetch(url, { method: 'OPTIONS', headers: { origin: config.origins[0], 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type,idempotency-key' } })
+    assert.equal(preflight.status, 204)
+    assert.equal(preflight.headers.get('access-control-allow-origin'), config.origins[0])
+    const key = randomUUID()
+    const responses = await Promise.all(Array.from({ length: 12 }, () => send(body, key)))
+    for (const response of responses) assert.equal(response.status, 202)
+    const results = await Promise.all(responses.map(r => r.json()))
+    assert.equal(new Set(results.map(r => r.id)).size, 1)
+    assert.equal(new Ajv2020().compile(openapi.components.schemas.Accepted)(results[0]), true)
+    assert.equal((await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count, '1')
+    assert.equal((await send({ ...body, message: 'changed' }, key)).status, 409)
+    assert.equal((await send({ ...body, siteId: 'other' }, key)).status, 202)
+    assert.equal(await new OutboxWorker(pool).runOne(), false)
+    assert.equal((await pool.query("SELECT count(*) FROM inquiry.outbox WHERE state='pending' AND attempts=0")).rows[0].count, '2')
+    const store = new InquiryStore(pool, config.hashSecret)
+    const delivered = new Set()
+    // Test-only adapter: no production network transport exists.
+    const adapter = { async deliver(id) { assert.equal(delivered.has(id), false); delivered.add(id) } }
+    const workers = [new OutboxWorker(pool, adapter), new OutboxWorker(pool, adapter)]
+    await Promise.all(workers.map(w => w.runOne()))
+    assert.equal(delivered.size, 2)
+    assert.equal(await workers[0].runOne(), false)
+    await send(body)
+    const failing = new OutboxWorker(pool, { async deliver() { throw new Error('sensitive provider error must never persist') } })
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await pool.query("UPDATE inquiry.outbox SET next_attempt_at=now() WHERE state IN ('pending','retry')")
+      assert.equal(await failing.runOne(), true)
+      const row = (await pool.query("SELECT * FROM inquiry.outbox WHERE state IN ('retry','failed')")).rows[0]
+      assert.equal(row.attempts, attempt)
+      assert.equal(row.state, attempt === 5 ? 'failed' : 'retry')
+      if (attempt < 5) assert.equal(await failing.runOne(), false)
+    }
+    assert.equal(await failing.runOne(), false)
+    assert.equal((await pool.query("SELECT count(*) FROM inquiry.events WHERE state='failed'")).rows[0].count, '1')
+    assert.equal(await store.purge(), 0)
+    await pool.query("UPDATE inquiry.outbox SET updated_at=now()-interval '3 days'")
+    assert.equal(await store.purge(1), 2)
+    assert.equal((await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count, '1', 'failed work preserved')
+    await app.close(); app = undefined
+    // Restart with strict rate; spoofed XFF must not bypass the socket IP bucket.
+    app = await createApp({ ...config, rateLimit: 1 })
+    await app.listen(3202, '127.0.0.1')
+    assert.equal((await send(body, randomUUID(), { 'x-forwarded-for': '192.0.2.1' })).status, 202)
+    const limited = await send(body, randomUUID(), { 'x-forwarded-for': '192.0.2.2' })
+    assert.equal(limited.status, 429)
+    assert.equal(limited.headers.get('retry-after'), '60')
+    await app.close(); app = undefined
+    app = await createApp({ ...config, origins: [] })
+    await app.listen(3202, '127.0.0.1')
+    assert.equal((await send()).status, 503)
+    await app.close(); app = undefined
+    await migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE)
+    assert.equal((await pool.query("SELECT to_regnamespace('inquiry') AS schema")).rows[0].schema, null)
+    await migrate(pool)
+    await migrate(pool)
+    app = await createApp(config)
+    await app.listen(3202, '127.0.0.1')
+    // Database failure must never acknowledge or expose SQL/body/configuration.
+    await pool.query('ALTER TABLE inquiry.requests RENAME TO unavailable_requests')
+    const unavailable = await send()
+    assert.equal(unavailable.status, 503)
+    assert.deepEqual(await unavailable.json(), { code: 'temporarily_unavailable' })
+    await pool.query('ALTER TABLE inquiry.unavailable_requests RENAME TO requests')
+    const before = (await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count
+    await pool.query('ALTER TABLE inquiry.outbox RENAME TO unavailable_outbox')
+    assert.equal((await send()).status, 503)
+    assert.equal((await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count, before, 'outbox failure rolls back capture')
+    await pool.query('ALTER TABLE inquiry.unavailable_outbox RENAME TO outbox')
+    const raceKey = randomUUID()
+    const race = await Promise.all([send(body, raceKey), send({ ...body, message: 'different' }, raceKey)])
+    assert.deepEqual(race.map(r => r.status).sort(), [202, 409])
+    // A future adapter must abort: actual timeout leaves a durable retry, never a false delivery.
+    const timeoutWorker = new OutboxWorker(pool, { deliver(_id, _body, signal) {
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('test timeout')), { once: true }))
+    } })
+    assert.equal(await timeoutWorker.runOne(), true)
+    assert.equal((await pool.query("SELECT attempts FROM inquiry.outbox WHERE state='retry'")).rows[0].attempts, 1)
+    // Recovery after a failed attempt is auditable.
+    await pool.query("UPDATE inquiry.outbox SET next_attempt_at=now() WHERE state='retry'")
+    assert.equal(await new OutboxWorker(pool, adapter).runOne(), true)
+    assert.equal((await pool.query("SELECT attempts FROM inquiry.outbox WHERE state='delivered'")).rows[0].attempts, 2)
+    await app.close(); app = undefined
+    app = await createApp({ ...config, sites: [] })
+    await app.listen(3202, '127.0.0.1')
+    assert.equal((await send()).status, 503)
+  } finally { await app?.close(); await pool.end() }
+})
