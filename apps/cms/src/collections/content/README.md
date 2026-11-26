@@ -10,3 +10,5 @@ Pages, Tours, Articles, Destinations y Experiences se registran mediante la fáb
 4. Actualice las pruebas de esquema, `test/content.integration.ts` y `test/panel/editorial.spec.ts`. Si cambia el esquema persistido, regenere los tipos, genere la migración incremental, proteja su down y pruebe la cadena en PostgreSQL desechable.
 
 Consulte [modelos, manual SEO, seguridad y contratos](../../../../../docs/content-model/EDITORIAL_MODELS.md). Los medios publicados se seleccionan por sitio según el [manual de medios](../../../../../docs/content-model/MEDIA.md).
+
+Al enviar a revisión, una versión completa admite como máximo 178 referencias publicables a contenidos. Este presupuesto deja espacio para la ruta actual, la portada y hasta 20 ancestros en la proyección pública acotada a 200 rutas. Los borradores pueden superar el presupuesto, pero deben reducir sus referencias antes de enviarse a revisión. Las referencias a medios se validan por separado.
