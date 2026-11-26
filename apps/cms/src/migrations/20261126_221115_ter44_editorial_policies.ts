@@ -62,6 +62,29 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     CREATE TRIGGER immutable_editorial_policies BEFORE UPDATE OR DELETE ON editorial_policies
       FOR EACH ROW EXECUTE FUNCTION illapa_immutable_evidence();
     ALTER TABLE editorial_events ADD COLUMN policy_id integer REFERENCES editorial_policies(id);
+    -- Defense in depth for writes that never reach the collection hooks.
+    CREATE FUNCTION illapa_governance_authority() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM users u WHERE u.id = NEW.actor
+          AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)
+          AND (u.role = 'administrator' OR TG_TABLE_NAME = 'editorial_policies' AND EXISTS (
+            SELECT 1 FROM editorial_policy_managers m WHERE m.user_id = u.id AND m.site_key = NEW.site_key))) THEN
+        RAISE EXCEPTION 'Current governance authority required' USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER illapa_policy_lock BEFORE INSERT ON editorial_policies
+      FOR EACH STATEMENT EXECUTE FUNCTION illapa_serialize_authority();
+    CREATE TRIGGER illapa_delegation_lock BEFORE INSERT ON policy_delegations
+      FOR EACH STATEMENT EXECUTE FUNCTION illapa_serialize_authority();
+    CREATE TRIGGER illapa_policy_authority BEFORE INSERT ON editorial_policies
+      FOR EACH ROW EXECUTE FUNCTION illapa_governance_authority();
+    CREATE TRIGGER illapa_delegation_authority BEFORE INSERT ON policy_delegations
+      FOR EACH ROW EXECUTE FUNCTION illapa_governance_authority();
+    CREATE TRIGGER immutable_policies_truncate BEFORE TRUNCATE ON editorial_policies
+      FOR EACH STATEMENT EXECUTE FUNCTION illapa_immutable_evidence();
+    CREATE TRIGGER immutable_delegations_truncate BEFORE TRUNCATE ON policy_delegations
+      FOR EACH STATEMENT EXECUTE FUNCTION illapa_immutable_evidence();
   `)
 }
 
@@ -72,6 +95,7 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
     ALTER TABLE editorial_events DROP COLUMN policy_id;
     ALTER TABLE payload_locked_documents_rels DROP COLUMN editorial_policies_id, DROP COLUMN policy_delegations_id;
     DROP TABLE policy_delegations, editorial_policies;
+    DROP FUNCTION illapa_governance_authority();
     DROP TYPE enum_editorial_policies_extra_reviewer_role, enum_policy_delegations_decision, enum_editorial_policies_model;
   `)
 }
