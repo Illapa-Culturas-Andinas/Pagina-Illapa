@@ -39,8 +39,13 @@ while test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.pay
   DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms exec payload migrate:down
 done
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.route_claims') IS NULL")" = t
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_definitions') IS NULL")" = t
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_events') IS NULL")" = t
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regprocedure('public.illapa_declarative_actor()') IS NULL")" = t
 DATABASE_URL="$base_url/$clone" pnpm --filter @illapa/cms migrate
 test "$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM route_claims')" = 0
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_definitions') IS NOT NULL")" = t
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_events') IS NOT NULL")" = t
 pg createdb -U illapa illapa_ter10_recovered
 pg pg_restore -U illapa -d illapa_ter10_recovered --exit-on-error --no-owner --no-privileges /tmp/ter10.dump
 test "$(snapshot illapa_ter10_recovered)" = "$before"

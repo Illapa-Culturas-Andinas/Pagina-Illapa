@@ -300,6 +300,20 @@ try {
   await sqlRejects(raw(editorID, insertType('sql', 1)), /Current administrator required/, 'editor is not admin')
   await sqlRejects(raw(adminID, insertType('trail', 9)), /Next definition version required/, 'version gap')
   await sqlRejects(raw(adminID, insertType('sql', 1)), /requires 1 to 30 fields/, 'no fields at commit')
+  const sqlField = (key: string, options: string | null = null) => `INSERT INTO declarative_definitions_attributes
+    (_order,_parent_id,id,key,label,type,options) VALUES (1,
+    currval(pg_get_serial_sequence('declarative_definitions','id')),
+    'sql-field','${key}','SQL','${options === null ? 'boolean' : 'select'}',${options === null ? 'NULL' : `'${options}'`})`
+  for (const key of ['id', 'site', 'prototype', 'constructor', 'toString']) {
+    await sqlRejects(raw(adminID, insertType('sql', 1), sqlField(key)), /declarative_definitions_attributes_key_check|23514/, `reserved SQL field ${key}`)
+  }
+  for (const [label, options] of [
+    ['duplicate', 'same\nsame'], ['too many', Array.from({ length: 51 }, (_, i) => `item${i}`).join('\n')],
+    ['too long', 'x'.repeat(81)], ['surrounding space', ' item'],
+  ] as const) {
+    await sqlRejects(raw(adminID, insertType('sql', 1), sqlField('choice', options)),
+      /Select options must be/, `invalid SQL options: ${label}`)
+  }
   await sqlRejects(raw(adminID, `INSERT INTO declarative_definitions_attributes (_order,_parent_id,id,key,label,type) VALUES (9,${v1.id},'injected','injected','x','boolean')`), /sealed/, 'sealed version')
   for (const statement of [
     `UPDATE declarative_definitions SET label='x'`, `DELETE FROM declarative_definitions WHERE id=${v1.id}`,
