@@ -1,0 +1,84 @@
+// Backup, restore and refusal rehearsal against a local, disposable, migrated database.
+// Requires DATABASE_URL; set ILLAPA_POSTGRES_CONTAINER to use that container's client tools.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { cp, mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+import { test } from 'node:test'
+import { databaseConfig, runPg } from './pg-utils.mjs'
+
+const source = databaseConfig()
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(source.host), 'The rehearsal only runs against a local disposable database')
+
+const run = (script, args, env = {}) => spawnSync(process.execPath, [path.join('tools', 'ops', script), ...args],
+  { encoding: 'utf8', env: { ...process.env, ...env } })
+const sql = (database, statement) => runPg('psql', ['--dbname', database, '--tuples-only', '--no-align',
+  '--set', 'ON_ERROR_STOP=1', '--command', statement], { ...source, database }).trim()
+const urlFor = database => {
+  const url = new URL(process.env.DATABASE_URL)
+  url.pathname = '/' + database
+  return url.toString()
+}
+
+test('backup, verified restore into an attested empty clone, and fail-closed refusals', async () => {
+  const work = await mkdtemp(path.join(tmpdir(), 'illapa-ops-'))
+  const clone = 'illapa_disposable_' + randomBytes(16).toString('hex')
+  try {
+    const media = path.join(work, 'media-source')
+    await mkdir(media)
+    const blob = Buffer.from('synthetic private blob')
+    await writeFile(path.join(media, createHash('sha256').update(blob).digest('hex')), blob)
+    const backup = path.join(work, 'backup')
+    const env = { ILLAPA_MEDIA_DIR: media }
+
+    assert.notEqual(run('backup.mjs', ['--output', backup], env).status, 0, 'a maintenance window is explicit')
+    const created = run('backup.mjs', ['--output', backup, '--maintenance-window'], env)
+    assert.equal(created.status, 0, created.stderr)
+    assert.ok(!(created.stdout + created.stderr).includes(source.password || '\u0000'))
+    assert.ok(!(await readFile(path.join(backup, 'manifest.json'), 'utf8')).includes('postgresql://'))
+    assert.notEqual(run('backup.mjs', ['--output', backup, '--maintenance-window'], env).status, 0, 'never overwrite')
+    assert.equal(run('schema-version.mjs', []).status, 0)
+    assert.equal(run('verify-restore.mjs', ['--backup', backup, '--verify-only']).status, 0)
+
+    const tampered = async change => {
+      const copy = path.join(work, 'tampered-' + randomBytes(4).toString('hex'))
+      await cp(backup, copy, { recursive: true })
+      await change(copy)
+      return run('verify-restore.mjs', ['--backup', copy, '--verify-only'])
+    }
+    assert.match((await tampered(copy => writeFile(path.join(copy, 'postgres.dump'), 'damaged'))).stderr, /checksum mismatch/)
+    assert.match((await tampered(async copy => {
+      const [name] = await readdir(path.join(copy, 'media'))
+      await rm(path.join(copy, 'media', name))
+    })).stderr, /Verification\/restore failed/)
+    assert.match((await tampered(async copy => {
+      const file = path.join(copy, 'manifest.json')
+      const manifest = JSON.parse(await readFile(file, 'utf8'))
+      manifest.media[0].path = '../outside'
+      await writeFile(file, JSON.stringify(manifest))
+    })).stderr, /unsafe path/)
+
+    sql(source.database, `CREATE DATABASE ${clone}`)
+    const restore = () => run('verify-restore.mjs', ['--backup', backup, '--confirm-disposable'], {
+      DESTINATION_DATABASE_URL: urlFor(clone), ILLAPA_RECOVERED_MEDIA_DIR: path.join(work, 'media-recovered') })
+    assert.match(restore().stderr, /attestation/, 'an unattested destination is refused')
+    const oid = sql(clone, 'SELECT oid FROM pg_database WHERE datname=current_database()')
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600
+    sql(source.database, `COMMENT ON DATABASE ${clone} IS '${JSON.stringify({ purpose: 'illapa-disposable', databaseOid: Number(oid), expiresAt })}'`)
+    const restored = restore()
+    assert.equal(restored.status, 0, restored.stderr)
+    assert.equal((await readdir(path.join(work, 'media-recovered'))).length, 1)
+    assert.match(restore().stderr, /not empty/)
+
+    sql(clone, 'DELETE FROM payload_migrations WHERE name=(SELECT max(name) FROM payload_migrations)')
+    assert.equal(run('schema-version.mjs', [], { DATABASE_URL: urlFor(clone) }).status, 10)
+    sql(clone, "INSERT INTO payload_migrations (name,batch) VALUES ('29990101_000000_unknown',9)")
+    assert.equal(run('schema-version.mjs', [], { DATABASE_URL: urlFor(clone) }).status, 12)
+  } finally {
+    sql(source.database, `DROP DATABASE IF EXISTS ${clone} WITH (FORCE)`)
+    await rm(work, { recursive: true, force: true })
+  }
+})
