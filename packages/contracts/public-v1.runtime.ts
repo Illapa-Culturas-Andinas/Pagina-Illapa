@@ -50,6 +50,7 @@ async function consume<T>(response: Response, read: () => Promise<T>): Promise<T
     const value = await Promise.race([read(), new Promise<T>((_, reject) => {
       timer = setTimeout(() => { state.controller.abort(); reject(new PublicV1TimeoutError()) }, remaining)
     })])
+    if (state.controller.signal.aborted || Date.now() >= state.deadline) throw new PublicV1TimeoutError()
     completed = true
     return value
   } catch (error) {
@@ -109,7 +110,7 @@ export async function requestPublicV1(fetcher: typeof fetch, baseUrl: string, me
     throw new PublicV1NetworkError(error)
   }
   pending.set(response, { controller, timer, deadline })
-  if (controller.signal.aborted) {
+  if (controller.signal.aborted || Date.now() >= deadline) {
     discard(response)
     throw new PublicV1TimeoutError()
   }
