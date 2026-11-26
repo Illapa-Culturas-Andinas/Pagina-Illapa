@@ -19,8 +19,11 @@ test('listing accepts only bounded page parameters and explicit model and taxono
 })
 
 test('public DTOs reject internal fields and taxonomy routes', () => {
-  const term = { schemaVersion: 1, siteId: 'fixture', model: 'tags', page: 1, nextPage: null, items: [{ slug: 'inca', title: 'Inca' }] }
+  const term = { schemaVersion: 1, siteId: 'fixture', model: 'tags', page: 1, nextPage: null, truncated: false, items: [{ slug: 'inca', title: 'Inca' }] }
   assert.ok(isPublicListingV1(term))
+  assert.ok(isPublicListingV1({ ...term, page: 100, truncated: true }))
+  assert.equal(isPublicListingV1({ ...term, truncated: true }), false)
+  assert.equal(isPublicListingV1({ ...term, page: 100, truncated: true, nextPage: 101 }), false)
   term.items[0].pathname = '/inca/'
   assert.equal(isPublicListingV1(term), false)
   const settings = { schemaVersion: 1, siteId: 'fixture', title: 'Fixture', mainNavigation: [], footerNavigation: [] }
