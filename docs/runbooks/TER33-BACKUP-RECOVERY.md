@@ -78,12 +78,19 @@ docker exec illapa-ter33-pg createdb -U illapa $clone
 $oid = docker exec illapa-ter33-pg psql -U illapa -d $clone -Atc "SELECT oid FROM pg_database WHERE datname=current_database()"
 $expires = [DateTimeOffset]::UtcNow.AddHours(1).ToUnixTimeSeconds()
 $json = "{`"purpose`":`"illapa-disposable`",`"databaseOid`":$oid,`"expiresAt`":$expires}"
-docker exec illapa-ter33-pg psql -U illapa -d $clone -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE `"$clone`" IS '$json';"
+# Por entrada estándar: Windows PowerShell 5.1 pierde las comillas de un argumento -c.
+"COMMENT ON DATABASE $clone IS '$json';" | docker exec -i illapa-ter33-pg psql -U illapa -d $clone -v ON_ERROR_STOP=1
 
 $env:DESTINATION_DATABASE_URL = "postgresql://illapa:${pgPassword}@127.0.0.1:55437/$clone"
 $env:ILLAPA_RECOVERED_MEDIA_DIR = "C:\temp\illapa-ter33-recovered-media"
 node tools/ops/verify-restore.mjs --backup C:\temp\illapa-ter33-backup --confirm-disposable
 ```
+
+El respaldo copia solo los blobs (nombre = SHA-256), omite temporales de carga y falla si un
+blob está dañado o si la base referencia uno ausente. La restauración exige un destino sin
+objetos, valida el directorio de medios antes de tocar la base, compara el conjunto de tablas
+y sus conteos y publica los medios de una sola vez. El conjunto requiere escritores detenidos:
+`--maintenance-window` es una declaración del operador, no un bloqueo.
 
 La restauración comprueba:
 

@@ -2,7 +2,7 @@
 // Requires DATABASE_URL; set ILLAPA_POSTGRES_CONTAINER to use that container's client tools.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { cp, mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -30,7 +30,14 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     const media = path.join(work, 'media-source')
     await mkdir(media)
     const blob = Buffer.from('synthetic private blob')
-    await writeFile(path.join(media, createHash('sha256').update(blob).digest('hex')), blob)
+    const hash = createHash('sha256').update(blob).digest('hex')
+    await writeFile(path.join(media, hash), blob)
+    await writeFile(path.join(media, hash + '.in-progress'), 'temporary upload')
+    // A real referenced row, so restore proves the database/blob relationship.
+    const reference = sql(source.database, `INSERT INTO media (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
+      SELECT s.id,'Rehearsal','Test only','Synthetic','${randomUUID()}','draft',u.id,'${JSON.stringify({ original: hash })}'::jsonb
+      FROM sites s CROSS JOIN users u LIMIT 1 RETURNING id`)
+    assert.match(reference, /^\d+/, 'the rehearsal needs a database with at least one user and one site, as after the CMS integration suite')
     const backup = path.join(work, 'backup')
     const env = { ILLAPA_MEDIA_DIR: media }
 
@@ -54,12 +61,25 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
       const [name] = await readdir(path.join(copy, 'media'))
       await rm(path.join(copy, 'media', name))
     })).stderr, /Verification\/restore failed/)
-    assert.match((await tampered(async copy => {
+    const manifest = change => async copy => {
       const file = path.join(copy, 'manifest.json')
-      const manifest = JSON.parse(await readFile(file, 'utf8'))
-      manifest.media[0].path = '../outside'
-      await writeFile(file, JSON.stringify(manifest))
-    })).stderr, /unsafe path/)
+      const value = JSON.parse(await readFile(file, 'utf8'))
+      change(value)
+      await writeFile(file, JSON.stringify(value))
+    }
+    for (const unsafe of [value => { value.media[0].path = '../outside' }, value => { value.media[0].path = 'sub/' + value.media[0].path },
+      value => { value.postgresDump.file = '../postgres.dump' }]) {
+      assert.match((await tampered(manifest(unsafe))).stderr, /unsafe path/)
+    }
+    assert.match((await tampered(manifest(value => { value.tableCounts = {} }))).stderr, /lacks table counts/)
+    const damaged = path.join(work, 'damaged-source')
+    await cp(media, damaged, { recursive: true })
+    await writeFile(path.join(damaged, hash), 'damaged before backup')
+    assert.match(run('backup.mjs', ['--output', path.join(work, 'damaged-backup'), '--maintenance-window'],
+      { ILLAPA_MEDIA_DIR: damaged }).stderr, /does not match its hash/)
+    await rm(path.join(damaged, hash))
+    assert.match(run('backup.mjs', ['--output', path.join(work, 'missing-backup'), '--maintenance-window'],
+      { ILLAPA_MEDIA_DIR: damaged }).stderr, /Referenced media absent/)
 
     sql(source.database, `CREATE DATABASE ${clone}`)
     const restore = () => run('verify-restore.mjs', ['--backup', backup, '--confirm-disposable'], {
@@ -72,6 +92,17 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     assert.equal(restored.status, 0, restored.stderr)
     assert.equal((await readdir(path.join(work, 'media-recovered'))).length, 1)
     assert.match(restore().stderr, /not empty/)
+    // Checksums cannot reveal an omitted table; comparing the restored set does.
+    const partial = path.join(work, 'partial-backup')
+    await cp(backup, partial, { recursive: true })
+    await manifest(value => { delete value.tableCounts.users })(partial)
+    sql(source.database, 'DROP DATABASE ' + clone + ' WITH (FORCE)')
+    sql(source.database, 'CREATE DATABASE ' + clone)
+    const freshOid = sql(clone, 'SELECT oid FROM pg_database WHERE datname=current_database()')
+    sql(source.database, `COMMENT ON DATABASE ${clone} IS '${JSON.stringify({ purpose: 'illapa-disposable', databaseOid: Number(freshOid), expiresAt })}'`)
+    const omitted = run('verify-restore.mjs', ['--backup', partial, '--confirm-disposable'], {
+      DESTINATION_DATABASE_URL: urlFor(clone), ILLAPA_RECOVERED_MEDIA_DIR: path.join(work, 'media-partial') })
+    assert.match(omitted.stderr, /Restored tables differ/)
 
     sql(clone, 'DELETE FROM payload_migrations WHERE name=(SELECT max(name) FROM payload_migrations)')
     assert.equal(run('schema-version.mjs', [], { DATABASE_URL: urlFor(clone) }).status, 10)
