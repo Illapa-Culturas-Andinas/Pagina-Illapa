@@ -67,6 +67,7 @@ docker compose @compose down
 ## Diagnostics and storage
 
 - CMS: `http://127.0.0.1:3001/admin`; REST: `http://127.0.0.1:3001/api/sites` (access restricted). A 401/403 is expected for restricted endpoints.
+- Swagger is disabled by default. To enable it only on localhost, add `CMS_API_DOCS_ENABLED=true`, `CMS_API_DOCS_BASIC_USER=<local-user>` and `CMS_API_DOCS_BASIC_PASSWORD=<random-local-password>` to the ignored `infra/local/cms/.env`, then recreate only `cms` with `docker compose @compose up -d --force-recreate cms`. Verify `/api-docs` gives 401 without credentials and that authenticated `/api-docs`, `/api-docs/openapi.json`, and both `/api-docs/assets/*` files load. Swagger is documentary; Try it out is disabled. Do not paste the Compose-rendered configuration into logs because it contains secrets.
 - Database is reachable **only by containers** at `postgres:5432`; no host port is exposed.
 - `docker compose @compose logs postgres`, `docker compose @compose logs cms`, `docker compose @compose ps`.
 - If packages or the lockfile change: `docker compose @compose build --no-cache cms` and recreate the CMS container. Never run `pnpm install` on the Windows-mounted tree for Linux native dependencies.

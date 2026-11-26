@@ -39,7 +39,7 @@ export function authorizeApiDocs(request: Request): Response | null {
 export function apiDocsPage(request: Request): Response {
   const denied = authorizeApiDocs(request)
   if (denied) return denied
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Illapa public v1 API</title><link rel="stylesheet" href="/api-docs/assets/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="/api-docs/assets/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:'/api-docs/openapi.json',dom_id:'#swagger-ui',deepLinking:false,tryItOutEnabled:false,displayRequestDuration:true})</script></body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Illapa public v1 API</title><link rel="stylesheet" href="/api-docs/assets/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="/api-docs/assets/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:'/api-docs/openapi.json',dom_id:'#swagger-ui',deepLinking:false,tryItOutEnabled:false,supportedSubmitMethods:[],displayRequestDuration:true})</script></body></html>`
   return new Response(html, {
     headers: {
       ...headers,

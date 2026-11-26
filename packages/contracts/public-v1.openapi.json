@@ -5,10 +5,17 @@
     "version": "1.0.0",
     "description": "Candidate TER-13 contract. Only the four implemented public routes are covered."
   },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [],
   "paths": {
     "/public/v1/content": {
       "get": {
         "operationId": "getContent",
+        "summary": "Read published content",
         "parameters": [
           {
             "name": "siteId",
@@ -160,6 +167,7 @@
     "/public/v1/listing": {
       "get": {
         "operationId": "getListing",
+        "summary": "List published content or taxonomy terms",
         "parameters": [
           {
             "name": "siteId",
@@ -360,6 +368,7 @@
     "/public/v1/settings": {
       "get": {
         "operationId": "getSettings",
+        "summary": "Read published site settings",
         "parameters": [
           {
             "name": "siteId",
@@ -499,6 +508,7 @@
     "/public/v1/image": {
       "get": {
         "operationId": "getImage",
+        "summary": "Get an approved image",
         "parameters": [
           {
             "name": "siteId",
@@ -717,6 +727,7 @@
       },
       "head": {
         "operationId": "headImage",
+        "summary": "Inspect an approved image",
         "parameters": [
           {
             "name": "siteId",
@@ -2363,6 +2374,50 @@
           },
           "tagline": {
             "type": "string"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "pt"
+            ]
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "seo": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "indexIntent": {
+                "type": "string",
+                "enum": [
+                  "unspecified",
+                  "noindex"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
           },
           "mainNavigation": {
             "type": "array",

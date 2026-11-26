@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import Ajv from 'ajv'
+import openapi from '../../../packages/contracts/public-v1.openapi.json'
 import { randomUUID } from 'node:crypto'
 import { createLocalReq, getPayload, type CollectionSlug } from 'payload'
 import config from './editorial.config'
@@ -11,6 +13,9 @@ assert.equal(new URL(process.env.DATABASE_URL || '').pathname, '/illapa_editoria
 const siteId = 'combined-first'
 process.env.PUBLIC_READ_SITE_IDS = siteId + ',combined-second'
 const payload = await getPayload({ config })
+const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
+const validateListing = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicListingV1' })
+const validateSettings = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicSettingsV1' })
 const get = (handler: typeof listing, query: string, site = siteId) =>
   handler(new Request('http://example.test/?siteId=' + site + query))
 try {
@@ -50,7 +55,9 @@ try {
   assert.equal(list.status, 200)
   assert.match(list.headers.get('x-robots-tag') ?? '', /noindex/)
   assert.match(list.headers.get('cache-control') ?? '', /no-store/)
-  assert.deepEqual((await list.json()).items, [{ title: 'Published page', pathname: '/combined-page/', summary: 'Development fixture' }])
+  const listed = await list.json()
+  assert.equal(validateListing(listed), true, ajv.errorsText(validateListing.errors))
+  assert.deepEqual(listed.items, [{ title: 'Published page', pathname: '/combined-page/', summary: 'Development fixture' }])
   for (const query of ['&model=pages&category=unpublished', '&model=tags', '&model=pages&tag=missing']) {
     assert.deepEqual((await (await get(listing, query)).json()).items, [])
   }
@@ -61,8 +68,13 @@ try {
   const second = await (await get(listing, '&model=categories&limit=1&page=2')).json()
   assert.deepEqual(second.items, [{ slug: 'private-category', title: 'Private category' }])
   assert.equal(second.nextPage, null)
-  assert.deepEqual(await (await get(settings, '')).json(), { schemaVersion: 1, siteId, title: 'Private site settings',
-    mainNavigation: [{ label: 'Page', pathname: '/combined-page/' }], footerNavigation: [] })
+  const settingsDTO = await (await get(settings, '')).json()
+  assert.equal(validateSettings(settingsDTO), true, ajv.errorsText(validateSettings.errors))
+  assert.equal(settingsDTO.title, 'Private site settings')
+  assert.equal(settingsDTO.locale, 'en')
+  assert.deepEqual(settingsDTO.mainNavigation, [{ label: 'Page', pathname: '/combined-page/' }])
+  assert.deepEqual(settingsDTO.footerNavigation, [])
+  assert.equal(Object.hasOwn(settingsDTO, 'domains'), false)
   assert.equal((await get(settings, '', 'combined-second')).status, 404)
   const setNativeTitle = (value: string) => payload.db.pool.query(
     'UPDATE _pages_v SET version_title=$1 WHERE id=$2 AND parent_id=$3', [value, page.version, page.id])
