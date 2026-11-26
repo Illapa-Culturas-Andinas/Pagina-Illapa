@@ -46,7 +46,7 @@ const isPath = (value: unknown): value is string => string(value) && value.lengt
 /** Absolute HTTP(S) URL with a host and without credentials or whitespace. The
  * OpenAPI schema publishes this same expression.
  */
-export const sourceURLPattern = String.raw`^[Hh][Tt][Tt][Pp][Ss]?://[^\\/?#@\s]+(?:[/?#]\S*)?$`
+export const sourceURLPattern = String.raw`^[Hh][Tt][Tt][Pp][Ss]?://(?:\[[0-9A-Fa-f:.]+\]|[^\\/?#@\s:\[\]]+)(?::[0-9]{0,5})?(?:[/?#]\S*)?$`
 const sourceURL = new RegExp(sourceURLPattern, 'u')
 export const isPublicSourceURL = (value: unknown): value is string => {
   if (!string(value) || !sourceURL.test(value)) return false

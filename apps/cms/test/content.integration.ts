@@ -15,6 +15,7 @@ import { editorialFields, contentTypes, taxonomyTypes, type ContentType, type Ed
 import { resolvePublishedRoute } from '../src/routing/resolve'
 import { readPublicContent } from '../src/public/v1'
 import { isPublicContentV1 } from '../src/public/contract'
+import { verifyPagePreview, verifyWithdrawnPagePreview } from './page-preview.integration'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') throw new Error('Dedicated disposable TER-10 database required')
 const rest = process.env.CMS_TEST_REST_URL
@@ -489,6 +490,7 @@ try {
   await publish('tours', related)
   const hub = await create('pages', '/hubs/salkantay-fixture/', { title: 'Salkantay commercial hub fixture', tours: [Number(related.id)] })
   await publish('pages', hub)
+  const previewPage = await verifyPagePreview({ payload, rest, tokens, users, admin, site: sites[0], asset, related, create, call })
   for (const change of [{ itinerary: [{ stage: 2, title: 'Changed', description: rich('Changed itinerary') }] }, { faq: [{ question: 'Changed?', answer: 'Changed FAQ' }] }, { destinations: [] }]) {
     const before = await payload.findByID({ collection: 'tours', id: related.id, user: editor, overrideAccess: false, draft: false, depth: 0 })
     const edited = await call(editor, 'tours', action('edit', related, change))
@@ -602,6 +604,7 @@ try {
   assert.ok([200, 404].includes(racedImage.status), 'a concurrent read may finish if authorized before withdrawal')
   assert.equal((await http(activeImagePath)).status, 404)
   assert.equal((await fetch(rest + activeImagePath, { method: 'HEAD' })).status, 404)
+  await verifyWithdrawnPagePreview(rest, tokens[0], previewPage)
   for (const { type, doc } of termsWithMedia) {
     await assert.rejects(() => call(publisher, type, action('publish', doc)), /Medio no disponible/)
     await assert.rejects(() => call(editor, type, action('edit', doc, { sortOrder: 3 })), /Medio no disponible/)

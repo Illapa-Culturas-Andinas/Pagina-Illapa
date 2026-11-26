@@ -127,5 +127,13 @@ try {
   assert.match(timedOut.headers.get('cache-control') ?? '', /no-store/)
   assert.ok(Date.now() - started < publicReadBudgetMs + 3000, 'the timed out transaction releases its connection')
   assert.equal((await get(settings, '')).status, 200, 'a later public read can reuse the pool')
+  // Work PostgreSQL cannot cancel (storage) must still end the transaction.
+  const stalled = await publicResponse(() => publicSnapshot(payload, ({ bounded }) => bounded(new Promise<never>(() => {}))))
+  assert.equal(stalled.status, 503)
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  const open = await payload.db.pool.query(`SELECT count(*)::int AS total FROM pg_stat_activity
+    WHERE datname=current_database() AND pid<>pg_backend_pid() AND state LIKE 'idle in transaction%'`)
+  assert.equal(open.rows[0].total, 0, 'a stalled public read must not retain its transaction')
+  assert.equal((await get(settings, '')).status, 200)
   console.log('Public listing and settings route handlers passed on PostgreSQL')
 } finally { await payload.destroy() }

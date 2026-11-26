@@ -17,11 +17,12 @@ const image = ref('PublicImage')
 const optionalImage = { oneOf: [image, { type: 'null' }] }
 const imageUrl = { type: 'string', pattern: '^/public/v1/image\\?' }
 const termSlug = { type: 'string', maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+const truncatedChildren = { type: 'boolean', description: `True when more than ${relatedLinks} published direct children exist. Only the first ${relatedLinks} are considered, so fewer may be returned when some are unavailable.` }
 const models = ['tours', 'destinations', 'experiences', 'articles', 'pages']
 const schemaVersion = { const: 1 }
 const details = {
   tours: obj({ durationDays: { type: 'number' }, difficulty: choice(['easy', 'moderate', 'challenging', 'expert']), itinerary: arr(obj({ stage: { type: 'number' }, title: str, description: rich })), inclusions: arr(str), exclusions: arr(str), faq: arr(obj({ question: str, answer: str })), cta: obj({ label: str }) }, ['durationDays', 'itinerary', 'inclusions', 'exclusions', 'faq']),
-  destinations: obj({ geographicDescription: str, parent: { oneOf: [link, { type: 'null' }] }, children: arr(link, relatedLinks), childrenTruncated: { type: 'boolean' } }),
+  destinations: obj({ geographicDescription: str, parent: { oneOf: [link, { type: 'null' }] }, children: arr(link, relatedLinks), childrenTruncated: truncatedChildren }),
   experiences: obj({ activityIdentity: str }),
   articles: obj({ primaryTopic: str, searchIntent: str, authorName: str, editorialKind: choice(['guide', 'pillar', 'cluster', 'comparison']), sources: arr(obj({ label: str, url: httpUrl, consultedAt: str })), reviewedAt: str, contentUpdatedAt: str }, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources']),
   pages: obj({ pageKind: choice(['home', 'institutional', 'commercial-hub', 'library']), sections: arr({ oneOf: ['Prose', 'Selection', 'GovernedImage', 'Hero', 'Cta', 'Gallery'].map(name => ref(`${name}Section`)) }) }),
@@ -88,7 +89,7 @@ export const openapi = {
     TermListing: listing({ schemaVersion, siteId: str, model: choice(['categories', 'tags']), page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, truncated: { type: 'boolean' }, items: arr(obj({ title: str, slug: termSlug, parent: { oneOf: [termSlug, { type: 'null' }] } }), 25) }),
     PublicTermV1: obj({ schemaVersion, siteId: str, model: choice(['categories', 'tags']), slug: termSlug, title: str, description: str,
       indexIntent: choice(['noindex', 'index']), image: optionalImage, ancestors: arr(obj({ slug: termSlug, title: str }), 20),
-      children: arr(obj({ slug: termSlug, title: str }), relatedTerms), childrenTruncated: { type: 'boolean' } },
+      children: arr(obj({ slug: termSlug, title: str }), relatedTerms), childrenTruncated: truncatedChildren },
       ['schemaVersion', 'siteId', 'model', 'slug', 'title', 'indexIntent', 'image', 'ancestors', 'children', 'childrenTruncated']),
     PublicListingV1: { oneOf: [ref('ContentListing'), ref('TermListing')] },
     NavigationLink: obj({ label: str, pathname: internalPath }),
