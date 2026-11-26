@@ -20,7 +20,8 @@ test('public source URLs never carry credentials, and runtime and OpenAPI agree'
   }
   for (const url of ['https://user:secret@example.test/private', 'https://user@example.test', 'https://:secret@example.test',
     'https://', 'https:///path', 'https:example.test', 'https:\\\\example.test', 'https://example.test\\@other.test',
-    ' https://example.test', 'https://example.test/a b', 'ftp://example.test', 'javascript:alert(1)', '']) {
+    ' https://example.test', 'https://example.test/a b', 'ftp://example.test', 'javascript:alert(1)', '',
+    'https://example.test:bad/', 'https://example.test:123456/', 'https://[::1', 'https://ex[ample.test/', 'https://a:b:c/']) {
     assert.equal(isPublicSourceURL(url), false, url)
     assert.equal(isPublicContentV1(article(url)), false, url)
     assert.equal(content(article(url)), false, url)
