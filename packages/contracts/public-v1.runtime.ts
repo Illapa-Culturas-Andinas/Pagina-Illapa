@@ -1,5 +1,5 @@
-import { isPublicContentV1 } from './public-content-v1.ts'
-import { isPublicListingV1, isPublicSettingsV1 } from './public-catalog-v1.ts'
+import { isPublicContentV1, type PublicContentV1 } from './public-content-v1.ts'
+import { isPublicListingV1, isPublicSettingsV1, type PublicListingV1, type PublicSettingsV1 } from './public-catalog-v1.ts'
 
 export class PublicV1HttpError extends Error {
   readonly status: number
@@ -79,13 +79,15 @@ export async function requestPublicV1(fetcher: typeof fetch, baseUrl: string, me
   return response
 }
 
-export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings', timeoutMs: number): Promise<import('./public-content-v1.ts').PublicContentV1 | import('./public-catalog-v1.ts').PublicListingV1 | import('./public-catalog-v1.ts').PublicSettingsV1> {
+export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings', timeoutMs: number): Promise<PublicContentV1 | PublicListingV1 | PublicSettingsV1> {
   if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new PublicV1ContractError('Unexpected JSON content type')
   let value: unknown
   try { value = await readTimed(() => response.json(), timeoutMs) }
   catch (error) { if (error instanceof PublicV1TimeoutError) throw error; throw new PublicV1ContractError('Invalid JSON response') }
-  if (!(kind === 'content' ? isPublicContentV1(value) : kind === 'listing' ? isPublicListingV1(value) : isPublicSettingsV1(value))) throw new PublicV1ContractError('Invalid public v1 response')
-  return value
+  if (kind === 'content' && isPublicContentV1(value)) return value
+  if (kind === 'listing' && isPublicListingV1(value)) return value
+  if (kind === 'settings' && isPublicSettingsV1(value)) return value
+  throw new PublicV1ContractError('Invalid public v1 response')
 }
 
 export function validatePublicV1Image(response: Response): void {
