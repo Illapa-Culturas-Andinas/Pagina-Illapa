@@ -38,6 +38,9 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
       await assert.rejects(migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE), /must not be the CMS database/)
     } finally { await pool.query('DROP TABLE public.payload_migrations') }
     await migrate(pool)
+    await pool.query('CREATE TABLE public.payload_preferences (id integer)')
+    try { await assert.rejects(migrate(pool), /must not be the CMS database/) }
+    finally { await pool.query('DROP TABLE public.payload_preferences') }
     const config = readConfig({ INQUIRY_CAPTURE_ENABLED: 'true', INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL, INQUIRY_HASH_SECRET: 'synthetic-test-only-secret-with-32-characters', INQUIRY_SITE_IDS: 'fixture,other', INQUIRY_ORIGINS: 'http://127.0.0.1:3200', INQUIRY_RATE_LIMIT: '1000' })
     app = await createApp(config)
     await app.listen(3202, '127.0.0.1')

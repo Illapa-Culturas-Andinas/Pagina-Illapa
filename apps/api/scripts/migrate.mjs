@@ -19,8 +19,9 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       }
     }
     // The API owns its database: never create or drop tables beside Payload's.
-    const cms = await client.query("SELECT to_regclass('public.payload_migrations') AS payload")
-    if (cms.rows[0].payload) throw new Error('Inquiry database must not be the CMS database')
+    const cms = await client.query(`SELECT 1 FROM unnest(ARRAY['payload_migrations','payload_preferences','payload_kv']) AS name
+      WHERE to_regclass('public.' || name) IS NOT NULL`)
+    if (cms.rows.length) throw new Error('Inquiry database must not be the CMS database')
     const exists = await client.query("SELECT to_regclass('inquiry.schema_version') AS version")
     if (direction === 'down' || !exists.rows[0].version) {
       const sql = await readFile(new URL(`../migrations/001-inquiry.${direction}.sql`, import.meta.url), 'utf8')
