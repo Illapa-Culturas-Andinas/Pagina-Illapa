@@ -148,6 +148,23 @@ export function readSettings(payload: Payload, siteId: string) {
       SELECT id::text AS document FROM site_settings WHERE site_id=${site} AND _status='published'`)
     if (!settings) throw new PublicReadError(404)
     const data = await publishedSnapshot(ctx, site, 'site-settings', settings.document)
+    // Both menus often repeat the same destination. Resolve its approved
+    // snapshot only once within this request and its consistent DB snapshot.
+    const destinations = new Map<string, Promise<string | null>>()
+    function destination(collection: string, target: string) {
+      const key = `${collection}:${target}`
+      let pending = destinations.get(key)
+      if (!pending) {
+        pending = (async () => {
+          const { rows: [claim] } = await ctx.db.execute<{ pathname: string }>(sql`
+            SELECT pathname FROM route_claims WHERE site_id=${site} AND collection=${collection}
+            AND document_id=${target} AND state='published'`)
+          return claim && await visibleRoute(ctx, siteId, claim.pathname) ? claim.pathname : null
+        })()
+        destinations.set(key, pending)
+      }
+      return pending
+    }
     async function navigation(value: unknown) {
       if (value == null) return []
       if (!Array.isArray(value) || value.length > 100) throw new PublicReadError(503)
@@ -157,10 +174,8 @@ export function readSettings(payload: Payload, siteId: string) {
         const model = getPublicProjection(row.target.relationTo)
         const target = id(row.target.value)
         if (!model || !target) continue
-        const { rows: [claim] } = await ctx.db.execute<{ pathname: string }>(sql`
-          SELECT pathname FROM route_claims WHERE site_id=${site} AND collection=${model.collection}
-          AND document_id=${target} AND state='published'`)
-        if (claim && await visibleRoute(ctx, siteId, claim.pathname)) items.push({ label: row.label, pathname: claim.pathname })
+        const pathname = await destination(model.collection, target)
+        if (pathname) items.push({ label: row.label, pathname })
       }
       return items
     }
