@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import type { Payload, TypedUser } from 'payload'
+import { createLocalReq, type Payload, type TypedUser } from 'payload'
+import { pagePreview } from '../src/editorial/pagePreview'
 import type { ContentType } from '../src/collections/content/fields'
 
 export type PreviewDoc = { id: string; version: string; state: string }
@@ -75,6 +76,35 @@ export async function verifyPagePreview({ payload, rest, tokens, users, admin, s
   privateHeaders(await get(page, tokens[3]), 200)
   await payload.delete({ collection: 'site-memberships', id: temporary.id, user: admin, overrideAccess: false })
   privateHeaders(await get(page, tokens[3]), 403)
+
+  // A locked user loses the preview and the private bytes immediately.
+  await payload.db.pool.query("UPDATE users SET lock_until=now()+interval '1 hour' WHERE id=$1", [editor.id])
+  try { privateHeaders(await get(page, tokens[0]), 403) }
+  finally { await payload.db.pool.query('UPDATE users SET lock_until=NULL WHERE id=$1', [editor.id]) }
+
+  // Revocation that commits while content is being read must not be answered with content.
+  const racing = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: outsider.id, site: site.id, role: 'editor' } })
+  const request = Object.assign(await createLocalReq({ user: outsider }, payload), {
+    url: `http://localhost/api/editorial/page-preview?siteId=ter10-en&id=${page.id}&version=${page.version}`,
+    headers: new Headers({ authorization: 'JWT ' + tokens[3] }),
+  })
+  const findVersions = payload.findVersions
+  let revoked = false
+  payload.findVersions = new Proxy(findVersions, { async apply(target, thisArg, args) {
+    const result = await Reflect.apply(target, thisArg, args)
+    if (!revoked) {
+      revoked = true
+      await payload.delete({ collection: 'site-memberships', id: racing.id, user: admin, overrideAccess: false })
+    }
+    return result
+  } })
+  try {
+    const raced = await pagePreview(request)
+    assert.ok(revoked, 'the revocation happened during the preview read')
+    assert.equal(raced.status, 403)
+    assert.ok(!(await raced.text()).includes('TER-43 structural'))
+  } finally { payload.findVersions = findVersions }
 
   for (const token of tokens.slice(0, 3)) {
     const response = await get(page, token)

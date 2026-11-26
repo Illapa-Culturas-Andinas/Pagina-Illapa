@@ -431,7 +431,7 @@ export function EditorialWorkspace() {
     .field-warning{margin:6px 0 0 0;padding:8px 10px;border:1px solid #b54242;color:#b54242;font-size:.9em}
     .row-actions,.block-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-    .editorial-workspace :where(a,button,input,select,textarea,[contenteditable=true],[tabindex]):focus-visible{outline:2px solid var(--theme-success-500);outline-offset:3px}
+    .editorial-workspace :where(a,button,input,select,textarea,[contenteditable=true],[tabindex]):focus-visible{outline:2px solid var(--theme-text);outline-offset:3px}
     .page-preview{margin:28px 0;padding:18px;border:1px solid var(--theme-elevation-300)}
     .page-preview__header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.page-preview__header h2{margin-top:0}
     .page-preview__sizes{display:flex;gap:8px;flex-wrap:wrap}.page-preview__sizes [aria-pressed=true]{background:var(--theme-elevation-150)}
