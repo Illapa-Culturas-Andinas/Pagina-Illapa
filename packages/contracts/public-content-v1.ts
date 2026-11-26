@@ -25,23 +25,29 @@ const object = (value: unknown): value is Shape => value !== null && typeof valu
 export const exact = (value: unknown, required: readonly string[], optional: readonly string[] = []): value is Shape =>
   object(value) && required.every(key => key in value) && Object.keys(value).every(key => required.includes(key) || optional.includes(key))
 const string = (value: unknown): value is string => typeof value === 'string'
+const isPath = (value: unknown): value is string => string(value) && value.length <= 240 &&
+  /^\/(?:[a-z0-9][a-z0-9_.-]*\/)*$/.test(value)
+const isHttpURL = (value: unknown): value is string => {
+  if (!string(value)) return false
+  try { return ['http:', 'https:'].includes(new URL(value).protocol) } catch { return false }
+}
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(string)
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const oneOf = (value: unknown, options: readonly string[]): boolean => string(value) && options.includes(value)
 const arrayOf = (value: unknown, check: (item: unknown) => boolean): boolean => Array.isArray(value) && value.every(check)
 const link = (value: unknown): boolean => exact(value, ['collection', 'pathname', 'title']) &&
-  oneOf(value.collection, publicCollections) && string(value.pathname) && string(value.title)
-const crumb = (value: unknown): boolean => exact(value, ['pathname', 'title']) && string(value.pathname) && string(value.title)
+  oneOf(value.collection, publicCollections) && isPath(value.pathname) && string(value.title)
+const crumb = (value: unknown): boolean => exact(value, ['pathname', 'title']) && isPath(value.pathname) && string(value.title)
 
 function rich(value: unknown, depth = 0, budget = { nodes: 0 }): boolean {
   if (depth > 30 || ++budget.nodes > 5000 || !exact(value, ['type'], ['children', 'text', 'format', 'tag', 'pathname', 'listType', 'start', 'value', 'checked']) || !string(value.type)) return false
   if (value.children !== undefined && !arrayOf(value.children, child => rich(child, depth + 1, budget)) ||
     value.text !== undefined && !string(value.text) || value.format !== undefined && !finite(value.format) ||
-    value.tag !== undefined && !string(value.tag) || value.pathname !== undefined && !string(value.pathname) ||
+    value.tag !== undefined && !string(value.tag) || value.pathname !== undefined && !isPath(value.pathname) ||
     value.listType !== undefined && !string(value.listType) || value.start !== undefined && !finite(value.start) ||
     value.value !== undefined && !finite(value.value) || value.checked !== undefined && typeof value.checked !== 'boolean') return false
   if (value.type === 'text') return string(value.text) && value.children === undefined
-  if (value.type === 'link') return string(value.pathname) && Array.isArray(value.children)
+  if (value.type === 'link') return isPath(value.pathname) && Array.isArray(value.children)
   return ['root', 'paragraph', 'heading', 'quote', 'list', 'listitem', 'linebreak', 'span'].includes(value.type)
 }
 
@@ -73,7 +79,7 @@ const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
   experiences: value => exact(value, ['activityIdentity']) && string(value.activityIdentity),
   articles: value => exact(value, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources'], ['reviewedAt', 'contentUpdatedAt']) &&
     string(value.primaryTopic) && string(value.searchIntent) && string(value.authorName) && oneOf(value.editorialKind, ['guide', 'pillar', 'cluster', 'comparison']) &&
-    arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && string(row.url) && string(row.consultedAt)) &&
+    arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && isHttpURL(row.url) && string(row.consultedAt)) &&
     (value.reviewedAt === undefined || string(value.reviewedAt)) && (value.contentUpdatedAt === undefined || string(value.contentUpdatedAt)),
   pages: value => exact(value, ['pageKind', 'sections']) && oneOf(value.pageKind, ['home', 'institutional', 'commercial-hub', 'library']) &&
     arrayOf(value.sections, row => object(row) && string(row.type) && Object.hasOwn(blockSchemas, row.type) &&
@@ -83,7 +89,7 @@ const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
 /** Closed runtime check for the actual JSON returned to anonymous clients. */
 export function isPublicContentV1(value: unknown): value is PublicContentV1 {
   if (!exact(value, ['schemaVersion', 'siteId', 'pathname', 'collection', 'title', 'summary', 'body', 'seo', 'breadcrumbs', 'contextualLinks', 'related', 'highlights', 'details']) ||
-    value.schemaVersion !== 1 || !string(value.siteId) || !string(value.pathname) || !string(value.title) || !string(value.summary) ||
+    value.schemaVersion !== 1 || !string(value.siteId) || !isPath(value.pathname) || !string(value.title) || !string(value.summary) ||
     !oneOf(value.collection, publicCollections) || !rich(value.body) ||
     !exact(value.seo, ['title', 'description', 'indexIntent'], ['openGraphTitle', 'openGraphDescription']) ||
     !string(value.seo.title) || !string(value.seo.description) || !oneOf(value.seo.indexIntent, ['noindex', 'index']) ||

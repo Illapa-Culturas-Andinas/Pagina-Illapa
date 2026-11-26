@@ -1,6 +1,8 @@
 // Source of truth for the versioned OpenAPI artifact. Run `pnpm openapi:generate`.
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
 const str = { type: 'string' }
+const internalPath = { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }
+const httpUrl = { type: 'string', pattern: '^https?://' }
 const int = { type: 'integer' }
 const obj = (properties, required = Object.keys(properties), extra = false) => ({ type: 'object', properties, required, additionalProperties: extra })
 const arr = (items, maxItems) => ({ type: 'array', items, ...(maxItems === undefined ? {} : { maxItems }) })
@@ -13,12 +15,12 @@ const details = {
   tours: obj({ durationDays: { type: 'number' }, difficulty: choice(['easy', 'moderate', 'challenging', 'expert']), itinerary: arr(obj({ stage: { type: 'number' }, title: str, description: rich })), inclusions: arr(str), exclusions: arr(str), faq: arr(obj({ question: str, answer: str })) }, ['durationDays', 'itinerary', 'inclusions', 'exclusions', 'faq']),
   destinations: obj({ geographicDescription: str, parent: { oneOf: [link, { type: 'null' }] } }),
   experiences: obj({ activityIdentity: str }),
-  articles: obj({ primaryTopic: str, searchIntent: str, authorName: str, editorialKind: choice(['guide', 'pillar', 'cluster', 'comparison']), sources: arr(obj({ label: str, url: str, consultedAt: str })), reviewedAt: str, contentUpdatedAt: str }, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources']),
+  articles: obj({ primaryTopic: str, searchIntent: str, authorName: str, editorialKind: choice(['guide', 'pillar', 'cluster', 'comparison']), sources: arr(obj({ label: str, url: httpUrl, consultedAt: str })), reviewedAt: str, contentUpdatedAt: str }, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources']),
   pages: obj({ pageKind: choice(['home', 'institutional', 'commercial-hub', 'library']), sections: arr({ oneOf: [ref('ProseSection'), ref('SelectionSection'), ref('GovernedImageSection')] }) }),
 }
-const common = { schemaVersion, siteId: str, pathname: str, title: str, summary: str, body: rich,
+const common = { schemaVersion, siteId: str, pathname: internalPath, title: str, summary: str, body: rich,
   seo: obj({ title: str, description: str, indexIntent: choice(['noindex', 'index']), openGraphTitle: str, openGraphDescription: str }, ['title', 'description', 'indexIntent']),
-  breadcrumbs: arr(obj({ pathname: str, title: str })),
+  breadcrumbs: arr(obj({ pathname: internalPath, title: str })),
   contextualLinks: arr(obj({ label: str, target: link })),
   related: { type: 'object', properties: Object.fromEntries(models.map(model => [model, arr(link)])), additionalProperties: false },
   highlights: arr(obj({ target: link, caption: str }, ['target'])),
@@ -50,8 +52,8 @@ export const openapi = {
     '/public/v1/image': { get: imageOp('get'), head: imageOp('head') },
   },
   components: { schemas: {
-    PublicLink: obj({ collection: choice(models), pathname: str, title: str }),
-    RichNode: { type: 'object', properties: { type: choice(['root', 'paragraph', 'heading', 'quote', 'list', 'listitem', 'linebreak', 'span', 'text', 'link']), children: arr(rich), text: str, format: { type: 'number' }, tag: str, pathname: str, listType: str, start: { type: 'number' }, value: { type: 'number' }, checked: { type: 'boolean' } }, required: ['type'], additionalProperties: false,
+    PublicLink: obj({ collection: choice(models), pathname: internalPath, title: str }),
+    RichNode: { type: 'object', properties: { type: choice(['root', 'paragraph', 'heading', 'quote', 'list', 'listitem', 'linebreak', 'span', 'text', 'link']), children: arr(rich), text: str, format: { type: 'number' }, tag: str, pathname: internalPath, listType: str, start: { type: 'number' }, value: { type: 'number' }, checked: { type: 'boolean' } }, required: ['type'], additionalProperties: false,
       allOf: [{ if: { properties: { type: { const: 'text' } }, required: ['type'] }, then: { required: ['text'], not: { required: ['children'] } } }, { if: { properties: { type: { const: 'link' } }, required: ['type'] }, then: { required: ['pathname', 'children'] } }],
       description: 'Reduced Lexical node. Server also limits depth to 30 and nodes to 5000.' },
     ProseSection: obj({ type: { const: 'prose' }, heading: str, body: rich }),
