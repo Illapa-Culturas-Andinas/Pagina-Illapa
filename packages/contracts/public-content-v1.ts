@@ -27,9 +27,14 @@ export const exact = (value: unknown, required: readonly string[], optional: rea
 const string = (value: unknown): value is string => typeof value === 'string'
 const isPath = (value: unknown): value is string => string(value) && value.length <= 240 &&
   /^\/(?:[a-z0-9][a-z0-9_.-]*\/)*$/.test(value)
-const isHttpURL = (value: unknown): value is string => {
-  if (!string(value)) return false
-  try { return ['http:', 'https:'].includes(new URL(value).protocol) } catch { return false }
+/** Absolute HTTP(S) URL with a host and without credentials or whitespace. The
+ * OpenAPI schema publishes this same expression.
+ */
+export const sourceURLPattern = String.raw`^[Hh][Tt][Tt][Pp][Ss]?://[^\\/?#@\s]+(?:[/?#]\S*)?$`
+const sourceURL = new RegExp(sourceURLPattern, 'u')
+export const isPublicSourceURL = (value: unknown): value is string => {
+  if (!string(value) || !sourceURL.test(value)) return false
+  try { return !!new URL(value).host } catch { return false }
 }
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(string)
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -79,7 +84,7 @@ const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
   experiences: value => exact(value, ['activityIdentity']) && string(value.activityIdentity),
   articles: value => exact(value, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources'], ['reviewedAt', 'contentUpdatedAt']) &&
     string(value.primaryTopic) && string(value.searchIntent) && string(value.authorName) && oneOf(value.editorialKind, ['guide', 'pillar', 'cluster', 'comparison']) &&
-    arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && isHttpURL(row.url) && string(row.consultedAt)) &&
+    arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && isPublicSourceURL(row.url) && string(row.consultedAt)) &&
     (value.reviewedAt === undefined || string(value.reviewedAt)) && (value.contentUpdatedAt === undefined || string(value.contentUpdatedAt)),
   pages: value => exact(value, ['pageKind', 'sections']) && oneOf(value.pageKind, ['home', 'institutional', 'commercial-hub', 'library']) &&
     arrayOf(value.sections, row => object(row) && string(row.type) && Object.hasOwn(blockSchemas, row.type) &&

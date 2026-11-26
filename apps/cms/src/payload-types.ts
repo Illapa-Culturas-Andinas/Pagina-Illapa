@@ -1062,21 +1062,24 @@ export interface DeclarativeDefinition {
    * Identificador estable: minúsculas, números y guiones.
    */
   key: string;
-  /**
-   * 1 para un tipo nuevo; después, la última versión más uno.
-   */
   version: number;
   label: string;
   attributes: {
+    /**
+     * camelCase; identifica el valor entre versiones.
+     */
     key: string;
     label: string;
     type: 'text' | 'textarea' | 'integer' | 'boolean' | 'date' | 'select';
     required?: boolean | null;
+    /**
+     * Vacío: 200 (una línea) o 2000 (texto largo). Máximos: 500 y 10000.
+     */
     maxLength?: number | null;
     min?: number | null;
     max?: number | null;
     /**
-     * Una opción por línea.
+     * Una opción por línea; de 1 a 50, sin líneas vacías.
      */
     options?: string | null;
     id?: string | null;
@@ -1094,10 +1097,10 @@ export interface DeclarativeEntry {
   id: number;
   site?: (number | null) | Site;
   definition: number | DeclarativeDefinition;
-  revision?: number | null;
   /**
-   * Objeto con las claves del tipo. Omita los campos opcionales sin valor.
+   * La asigna el servidor. Si al guardar se informa un conflicto, otra edición se guardó antes: copie sus cambios y recargue la página.
    */
+  revision?: number | null;
   values:
     | {
         [k: string]: unknown;

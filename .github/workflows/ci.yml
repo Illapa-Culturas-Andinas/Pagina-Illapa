@@ -49,6 +49,12 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Committed generated artifacts are current
+        run: |
+          pnpm --filter @illapa/cms generate:types
+          pnpm --filter @illapa/cms generate:importmap
+          pnpm openapi:generate
+          git diff --exit-code -- apps/cms/src/payload-types.ts 'apps/cms/src/app/(payload)/admin/importMap.js' packages/contracts/public-v1.openapi.json packages/contracts/public-v1.client.ts
       - name: Validate OpenAPI 3.1 and generated client
         run: |
           pnpm openapi:validate

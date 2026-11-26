@@ -1,14 +1,19 @@
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, type Payload, type PayloadRequest } from 'payload'
+import { withinDeadline } from './deadline'
 import { PublicReadError } from './query'
 
 export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload['db']['drizzle']; checkBudget: () => Promise<void> }
 export const publicReadBudgetMs = 8000
 
 export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>) {
+  const deadline = Date.now() + publicReadBudgetMs
+  return withinDeadline(attempts(payload, read, deadline), deadline)
+}
+
+async function attempts<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>, deadline: number) {
   // A concurrent publication can invalidate a row lock in a repeatable-read
   // snapshot. Retry the entire read with a fresh snapshot, never a partial DTO.
-  const deadline = Date.now() + publicReadBudgetMs
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await once(payload, read, deadline)
@@ -42,7 +47,9 @@ async function once<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T
     await payload.db.commitTransaction(transactionID)
     return result
   } catch (error) {
-    await payload.db.rollbackTransaction(transactionID)
+    // A failed rollback must not replace the cause: 40001 still has to retry.
+    try { await payload.db.rollbackTransaction(transactionID) }
+    catch { payload.logger.warn({ msg: 'Public read rollback failed' }) }
     throw error
   }
 }

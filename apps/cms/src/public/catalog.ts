@@ -4,10 +4,12 @@ import { fingerprint } from '../editorial/workflow'
 import { PublicReadError, type parseListingQuery } from './query'
 import { getPublicProjection, id, record } from './projections'
 import { publicSnapshot, type PublicContext } from './snapshot'
+import { availableWindow } from './window'
 import { availableMedia, hasRequiredMedia, projectRoute, publicationFields, requiredMedia } from './v1'
 import { isPublicListingV1, isPublicSettingsV1, type TermModel } from './catalog-contract'
 
 type ListingQuery = ReturnType<typeof parseListingQuery>
+const routeBatch = 50
 type Evidence = { document_id: string; version_id: string; content_hash: string }
 
 async function activeSite(ctx: PublicContext, siteId: string) {
@@ -101,7 +103,7 @@ export function readListing(payload: Payload, query: ListingQuery) {
       more = rows.length > limit
       items.push(...rows.slice(0, limit).map(({ slug, title }) => ({ slug, title })))
     } else {
-      const filters = []
+      const filters: ReturnType<typeof sql>[] = []
       for (const [kind, slug] of [['categories', query.category], ['tags', query.tag]] as const) {
         if (!slug) continue
         const [term] = await terms(ctx, site, kind, 0, 1, slug)
@@ -111,35 +113,31 @@ export function readListing(payload: Payload, query: ListingQuery) {
       }
       // A route claim can remain published after required media is withdrawn. Page
       // positions therefore count projected, available documents, not SQL claims.
-      let cursor = ''
-      let available = 0
-      let exhausted = false
-      while (!exhausted && available < offset + limit + 1) {
+      const found = await availableWindow<RouteCandidate>({ offset, limit, batchSize: routeBatch,
+        fetchBatch: async after => {
+          await ctx.checkBudget()
+          const { rows } = await ctx.db.execute<RouteCandidate>(sql`
+            SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c
+            LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
+              AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
+            LEFT JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
+              AND r.version_id=e.version_id AND r.site_id=c.site_id
+            WHERE c.site_id=${site} AND c.collection=${model}
+            AND c.state='published' AND c.pathname COLLATE "C" > ${after?.pathname ?? ''} COLLATE "C"
+            ${sql.join(filters, sql` `)} ORDER BY c.pathname COLLATE "C" LIMIT ${routeBatch}`)
+          return rows
+        },
+        availableIn: async rows => {
+          const visible = await availableRoutes(ctx, site, model, rows)
+          return row => visible.has(row.pathname)
+        },
+      })
+      for (const { pathname } of found.selected) {
         await ctx.checkBudget()
-        const { rows } = await ctx.db.execute<RouteCandidate>(sql`
-          SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c
-          LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
-            AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
-          LEFT JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
-            AND r.version_id=e.version_id AND r.site_id=c.site_id
-          WHERE c.site_id=${site} AND c.collection=${model}
-          AND c.state='published' AND c.pathname COLLATE "C" > ${cursor} COLLATE "C"
-          ${sql.join(filters, sql` `)} ORDER BY c.pathname COLLATE "C" LIMIT 50`)
-        exhausted = rows.length < 50
-        const visible = await availableRoutes(ctx, site, model, rows)
-        for (const { pathname } of rows) {
-          cursor = pathname
-          if (!visible.has(pathname)) continue
-          if (available >= offset && items.length < limit) {
-            await ctx.checkBudget()
-            const content = await projectRoute(ctx, siteId, pathname)
-            items.push({ pathname, title: content.title, summary: content.summary })
-          }
-          available++
-          if (available >= offset + limit + 1) break
-        }
+        const content = await projectRoute(ctx, siteId, pathname)
+        items.push({ pathname, title: content.title, summary: content.summary })
       }
-      more = available > offset + limit
+      more = found.more
     }
     const result = { schemaVersion: 1, siteId, model, page,
       nextPage: more && page < 100 ? page + 1 : null, truncated: more && page === 100, items }

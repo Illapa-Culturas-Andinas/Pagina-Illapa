@@ -5,6 +5,7 @@ import { settingsFields } from '../src/collections/SiteSettings'
 import { editorialCommand } from '../src/editorial/workflow'
 import Ajv from 'ajv'
 import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
+import { PublicV1Client } from '../../../packages/contracts/public-v1.client.ts'
 import { isPublicSettingsV1 } from '../src/public/catalog-contract'
 
 assert.equal(new URL(process.env.DATABASE_URL || '').pathname, '/illapa_ter10_test')
@@ -67,6 +68,7 @@ try {
     return body
   }
   const before = await publicSettings()
+  assert.deepEqual(await new PublicV1Client(process.env.CMS_TEST_REST_URL!).getSettings({ siteId: 'ter10-en' }), before)
   assert.equal(before.contact, undefined)
   assert.equal(before.seo, undefined)
   const revised = await call(editor, { id: doc.id, expectedVersion: publishedSettings.version, action: 'edit', content: {
