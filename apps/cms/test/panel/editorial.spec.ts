@@ -445,7 +445,7 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
     await editor.locator('[id="pageKind"]').selectOption('library')
 
     const sections = editor.getByRole('group', { name: 'Bloques aprobados', exact: true })
-    await sections.getByRole('button', { name: /Governed Image/i }).click()
+    await sections.getByRole('button', { name: 'Añadir Imagen gobernada', exact: true }).click()
     await editor.locator('[id="sections.0.heading"]').fill('Imagen gobernada')
     await expect(editor.locator('[id="sections.0.image"] option').filter({ hasText: pdfTitle })).toHaveCount(0)
     const imageOption = await editor.locator('[id="sections.0.image"] option').filter({ hasText: 'Imagen' }).first().getAttribute('value')
