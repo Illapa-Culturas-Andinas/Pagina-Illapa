@@ -7,6 +7,7 @@ import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
 import { isTaxonomy } from '../collections/content/fields'
 import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug, taxonomyMetadata } from './taxonomy'
+import { selectedPolicy, checkPolicy } from './policy'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -117,6 +118,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         fingerprint(latest.docs[0].version, fields, site, taxonomy) !== evidence.rows[0]?.content_hash) invalid('Native revision changed')
       reviewedSnapshot = latest.docs[0].version
     }
+    let submittedPolicy: number | null = null
     let next: State = 'draft'
     let version = resource?.version_id ?? ''
     let id = resource?.document_id ?? ''
@@ -184,6 +186,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           const change = content.routeChange as { reason?: string; note?: string; decision?: string } | undefined
           if (old.rows[0] && old.rows[0].pathname !== content.pathname && (!change?.reason?.trim() || !change.note?.trim() || !change.decision)) invalid('Documente motivo, decisión e impacto del cambio de URL antes de enviar a revisión')
         }
+        submittedPolicy = await selectedPolicy(req, site, slug)
         next = 'in-review'
       } else if (action === 'approve' || action === 'reject') {
         if (state !== 'in-review') invalid('Version must be in review')
@@ -197,12 +200,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           const refs = validateContent(schema, content, true)
           await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
         }
-        next = action === 'approve' ? 'approved' : 'rejected'
+        next = action === 'approve' ? await checkPolicy(req, slug, site, id, version, 'approve', actor, resource.author_id) : 'rejected'
       } else if (action === 'return') {
         if (!['in-review', 'approved', 'rejected'].includes(state)) invalid('Review state required')
         next = 'draft'
       } else if (action === 'publish') {
         if (state !== 'approved') invalid('Current version approval required')
+        await checkPolicy(req, slug, site, id, version, 'publish', actor, resource.author_id)
         // Check the most recent transition, including returns/rejections, for THIS revision.
         const decision = await db.execute<{ action: string; actor_id: number }>(sql`SELECT action, actor_id FROM editorial_events
           WHERE collection = ${slug} AND document_id = ${id} AND version_id = ${version} ORDER BY id DESC LIMIT 1`)
@@ -232,8 +236,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       }
       await db.execute(sql`UPDATE editorial_resources SET state = ${next} WHERE collection = ${slug} AND document_id = ${id}`)
     }
-    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, previous_slug, next_slug)
-      VALUES (${slug}, ${id}, ${version}, ${actor}, ${String(action)}, ${slugChange?.from ?? null}, ${slugChange?.to ?? null})`)
+    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, previous_slug, next_slug, policy_id)
+      VALUES (${slug}, ${id}, ${version}, ${actor}, ${String(action)}, ${slugChange?.from ?? null}, ${slugChange?.to ?? null}, ${submittedPolicy})`)
     await payload.db.commitTransaction(transactionID)
     return { id, version, state: next }
   } catch (error) {

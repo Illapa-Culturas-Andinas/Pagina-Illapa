@@ -1,3 +1,4 @@
+import * as editorialPolicies from './20261126_221115_ter44_editorial_policies';
 import * as taxonomyAdmin from './20261124_120000_taxonomy_admin'
 import * as migration_20261117_175051 from './20261117_175051';
 import * as migration_20261117_200000 from './20261117_200000';
@@ -60,4 +61,5 @@ export const migrations = [
   { ...taxonomyAdmin, name: '20261124_120000_taxonomy_admin' },
   { ...declarative, name: '20261126_041247_ter42_declarative' },
   { ...publicContract, name: '20261126_212926_ter13_public_contract' },
+  { ...editorialPolicies, name: '20261126_221115_ter44_editorial_policies' },
 ];
