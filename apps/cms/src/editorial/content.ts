@@ -62,7 +62,7 @@ export function validateContent(fields: Field[], content: Record<string, unknown
             walk(field.fields, row, path + '.')
             if (field.custom?.illapaMediaUsageField === 'usage') {
               const usage = row.usage
-              const kind = usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' ? 'image' : undefined
+              const kind = usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' || usage === 'hero' ? 'image' : undefined
               if (kind) for (const ref of refs.slice(first)) if (ref.collection === 'media') ref.mediaUsage = kind
             }
           }
@@ -108,6 +108,10 @@ export function validateContent(fields: Field[], content: Record<string, unknown
     }
   }
   walk(fields, content)
+  // The public projection exposes one hero and one social image per document.
+  if (Array.isArray(content.mediaReferences)) for (const usage of ['hero', 'social']) {
+    if (content.mediaReferences.filter(row => record(row) && row.usage === usage).length > 1) fail(`mediaReferences admite un solo uso ${usage}`)
+  }
   // Public route projection may add a root, the current route and up to 20
   // ancestors to the published relations. Keep the total below its 200-row bound.
   if (complete && refs.filter(ref => ref.collection !== 'media').length > 178) {

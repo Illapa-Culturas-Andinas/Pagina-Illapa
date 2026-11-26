@@ -2,6 +2,10 @@
 
 > Estado del candidato: `GET /public/v1/content`, `GET /public/v1/listing`, `GET /public/v1/settings` y `GET/HEAD /public/v1/image` estan implementados en `apps/cms/src/public/` y sujetos a allowlist, no-store y noindex. Los parrafos de Fase A y B siguientes conservan contexto historico; no describen una fusion a `main` ni la aceptacion del contrato por Royer. Consulte [el contrato de catalogo](../../packages/contracts/public-catalog-v1.md) para filtros, paginacion, navegacion y errores vigentes.
 
+## Ampliación del 26/11/2026
+
+La respuesta de contenido incluye `media`; Tours puede incluir `details.cta.label`, Destinations `details.children`, los listados aceptan `related`, existe `GET /public/v1/term`, y los ajustes incluyen `market`, `logo` y submenús. La referencia vigente de parámetros es [TER-13-OPENAPI.md](TER-13-OPENAPI.md) y su artefacto OpenAPI.
+
 ## Proyección de imagen gobernada
 
 Pages permite un bloque nativo `governed-image` con `heading` e `image` (relación a una revisión Media). El workflow común exige una imagen publicada del mismo sitio antes de publicar la versión exacta. La lectura anónima sólo acepta los cinco modelos de la lista cerrada, un sitio activo en `PUBLIC_READ_SITE_IDS` y la última versión nativa publicada de la ruta. Cada petición vuelve a consultar `available_media` para todas las referencias Media de ese snapshot, incluidas las del bloque. Una retirada posterior responde 404; una forma de bloque desconocida responde 503. La respuesta del bloque contiene `{ type: "governed-image", heading, image: { title, alt, urls: { original, card, hero } } }` en el idioma principal del sitio, sin ID, revisión ni hash. El DTO es discriminado y validado antes de enviarse. La migración `20261124_090000_public_image_block` agrega las tablas de bloques nativos y versionados de Pages. Los PDF siguen privados.

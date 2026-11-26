@@ -44,7 +44,8 @@ test('closed public contract accepts every discriminated model and rejects leaks
   tour.details.difficulty = 'invalid'
   assert.equal(isPublicContentV1(tour), false)
   const page = structuredClone(publicFixtures.find(item => item.collection === 'pages'))
-  page.details.sections.push({ type: 'governed-image', heading: 'Approved image', image: { title: 'Fixture', alt: 'Green rectangle' } })
+  const urls = Object.fromEntries(['original', 'card', 'hero'].map(variant => [variant, '/public/v1/image?variant=' + variant]))
+  page.details.sections.push({ type: 'governed-image', heading: 'Approved image', image: { title: 'Fixture', alt: 'Green rectangle', urls } })
   assert.equal(isPublicContentV1(page), true)
   page.details.sections.at(-1).image.url = '/assets/private'
   assert.equal(isPublicContentV1(page), false)

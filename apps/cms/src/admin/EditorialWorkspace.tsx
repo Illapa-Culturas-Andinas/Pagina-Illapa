@@ -45,7 +45,7 @@ Object.assign(optionLabels, { document: 'Documento privado (PDF)' })
 const mediaKindLabel = (kind?: string) => kind === 'document' ? 'PDF (documento)' : kind === 'image' ? 'Imagen' : 'Medio'
 const mediaKindShort = (kind?: string) => kind === 'document' ? 'PDF' : kind === 'image' ? 'Imagen' : ''
 const mediaStateLabel = (state?: string) => ({ draft: 'borrador', 'in-review': 'en revisión', approved: 'aprobado', published: 'publicado' }[state ?? ''] ?? state ?? '')
-const mediaUsageKind = (usage: unknown): MediaKind | undefined => usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' ? 'image' : undefined
+const mediaUsageKind = (usage: unknown): MediaKind | undefined => usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' || usage === 'hero' ? 'image' : undefined
 const fieldLabel = (field: Field, collection: string) => field.name === 'parent' && collection === 'destinations'
   ? 'Destino padre'
   : field.name === 'title' && collection === 'site-settings'

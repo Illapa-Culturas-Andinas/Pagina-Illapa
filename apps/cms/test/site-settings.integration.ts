@@ -7,6 +7,7 @@ import Ajv from 'ajv'
 import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
 import { PublicV1Client } from '../../../packages/contracts/public-v1.client.ts'
 import { isPublicSettingsV1 } from '../src/public/catalog-contract'
+import { publishImage } from './publish-image'
 
 assert.equal(new URL(process.env.DATABASE_URL || '').pathname, '/illapa_ter10_test')
 const payload = await getPayload({ config })
@@ -84,4 +85,48 @@ try {
   const after = await publicSettings()
   assert.deepEqual(after.contact, { name: 'Fixture contact', email: 'contact@example.test' })
   assert.deepEqual(after.seo, { title: 'Fixture SEO', description: 'Approved test description', indexIntent: 'noindex' })
+  // Market branding and one submenu level, from an approved snapshot only.
+  assert.equal(after.logo, null)
+  assert.equal(after.market, 'global')
+  const base = process.env.CMS_TEST_REST_URL!
+  const listing = await (await fetch(base + '/public/v1/listing?siteId=ter10-en&model=pages&limit=1')).json()
+  const { docs: [target] } = await payload.find({ collection: 'pages', user: editor, overrideAccess: false,
+    where: { pathname: { equals: listing.items[0].pathname }, site: { equals: (await payload.db.pool.query("SELECT id FROM sites WHERE site_id='ter10-en'")).rows[0].id } } })
+  assert.ok(target)
+  const logo = await publishImage({ payload, base, token, actors: { editor, reviewer, publisher }, siteId: 'ter10-en',
+    title: 'Brand logo', color: { r: 20, g: 120, b: 20 } })
+  const menu = (label: string) => ({ label, target: { relationTo: 'pages', value: target.id } })
+  const current2 = await payload.db.pool.query("SELECT version_id FROM editorial_resources WHERE collection='site-settings' AND document_id=$1", [doc.id])
+  const branded = await call(editor, { id: doc.id, expectedVersion: current2.rows[0].version_id, action: 'edit', content: {
+    logo: logo.id, mainNavigation: [{ ...menu('Parent'), subItems: [menu('Child')] }], footerNavigation: [menu('Footer')],
+  } })
+  assert.deepEqual(await publicSettings(), after, 'draft branding must not leak')
+  const step = { id: doc.id, expectedVersion: branded.version }
+  await call(editor, { ...step, action: 'submit' })
+  await call(reviewer, { ...step, action: 'approve' })
+  await call(publisher, { ...step, action: 'publish' })
+  const brand = await publicSettings()
+  const pathname = listing.items[0].pathname
+  assert.deepEqual(brand.mainNavigation, [{ label: 'Parent', pathname, children: [{ label: 'Child', pathname }] }])
+  assert.deepEqual(brand.footerNavigation, [{ label: 'Footer', pathname }])
+  assert.equal(brand.logo.alt, 'Brand logo alt')
+  const logoResponse = await fetch(base + brand.logo.urls.card)
+  assert.equal(logoResponse.status, 200)
+  assert.equal(logoResponse.headers.get('content-type'), 'image/webp')
+  const query = Object.fromEntries(new URL(brand.logo.urls.card, base).searchParams)
+  assert.ok((await new PublicV1Client(base).getImage({ siteId: 'ter10-en', brand: 'logo', variant: 'card', generation: query.generation })).byteLength > 0)
+  assert.equal((await fetch(base + brand.logo.urls.card.replace('siteId=ter10-en', 'siteId=ter10-other'))).status, 404)
+  await logo.withdraw()
+  assert.equal((await publicSettings()).logo, null)
+  assert.equal((await fetch(base + brand.logo.urls.card)).status, 404)
+  // A withdrawn logo blocks further drafts until an editor removes it explicitly.
+  const published2 = (await payload.db.pool.query("SELECT version_id FROM editorial_resources WHERE collection='site-settings' AND document_id=$1", [doc.id])).rows[0].version_id
+  await assert.rejects(() => call(editor, { id: doc.id, expectedVersion: published2, action: 'edit', content: { tagline: 'Blocked' } }), /Medio no disponible/)
+  const cleared = await call(editor, { id: doc.id, expectedVersion: published2, action: 'edit', content: { logo: null } })
+  const clear = { id: doc.id, expectedVersion: cleared.version }
+  await call(editor, { ...clear, action: 'submit' })
+  await call(reviewer, { ...clear, action: 'approve' })
+  await call(publisher, { ...clear, action: 'publish' })
+  assert.equal((await publicSettings()).logo, null)
+  console.log('TER-13 settings: market, governed logo, submenu, draft isolation and withdrawal passed')
 } finally { await payload.destroy() }

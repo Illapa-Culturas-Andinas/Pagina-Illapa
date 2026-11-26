@@ -1,7 +1,7 @@
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { parseSettingsQuery } from '../../../../public/query'
-import { readSettings } from '../../../../public/catalog'
+import { readSettings } from '../../../../public/settings'
 import { publicResponse } from '../../../../public/http'
 
 export const dynamic = 'force-dynamic'

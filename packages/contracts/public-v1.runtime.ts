@@ -1,5 +1,5 @@
-import { isPublicContentV1, type PublicContentV1 } from './public-content-v1.ts'
-import { isPublicListingV1, isPublicSettingsV1, type PublicListingV1, type PublicSettingsV1 } from './public-catalog-v1.ts'
+import { galleryItems, imageVariants, isPublicContentV1, type PublicContentV1 } from './public-content-v1.ts'
+import { isPublicListingV1, isPublicSettingsV1, isPublicTermV1, type PublicListingV1, type PublicSettingsV1, type PublicTermV1 } from './public-catalog-v1.ts'
 
 export class PublicV1HttpError extends Error {
   readonly status: number
@@ -15,7 +15,7 @@ export class PublicV1TimeoutError extends Error {
   constructor() { super('Public v1 request timed out') }
 }
 
-const paths = new Set(['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/image'])
+const paths = new Set(['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/term', '/public/v1/image'])
 const models = new Set(['tours', 'destinations', 'experiences', 'articles', 'pages', 'categories', 'tags'])
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const site = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -65,26 +65,45 @@ async function consume<T>(response: Response, read: () => Promise<T>): Promise<T
 
 function validateParams(path: string, params: Params): void {
   if (!paths.has(path) || !params || typeof params !== 'object' || Array.isArray(params)) throw new PublicV1ContractError('Invalid public v1 operation')
-  const allowed = path.endsWith('/listing') ? ['siteId', 'model', 'category', 'tag', 'page', 'limit'] :
-    path.endsWith('/image') ? ['siteId', 'pathname', 'section', 'variant', 'generation'] :
-    path.endsWith('/content') ? ['siteId', 'pathname'] : ['siteId']
+  const allowed = path.endsWith('/listing') ? ['siteId', 'model', 'category', 'tag', 'related', 'page', 'limit'] :
+    path.endsWith('/image') ? ['siteId', 'pathname', 'section', 'slot', 'item', 'brand', 'model', 'term', 'variant', 'generation'] :
+    path.endsWith('/content') ? ['siteId', 'pathname'] : path.endsWith('/term') ? ['siteId', 'model', 'slug'] : ['siteId']
   if (Object.keys(params).some(key => !allowed.includes(key))) throw new PublicV1ContractError('Unexpected public v1 parameter')
-  const { siteId, pathname, model, category, tag, page, limit, section, variant, generation } = params
+  const { siteId, pathname, model, category, tag, related, page, limit } = params
   if (typeof siteId !== 'string' || siteId.length > 64 || !site.test(siteId)) throw new PublicV1ContractError('Invalid siteId')
-  if (path.endsWith('/content') || path.endsWith('/image')) {
-    if (typeof pathname !== 'string' || pathname.length > 240 || !pathnamePattern.test(pathname)) throw new PublicV1ContractError('Invalid pathname')
-  }
+  const route = (value: unknown) => typeof value === 'string' && value.length <= 240 && pathnamePattern.test(value)
+  const term = (value: unknown) => typeof value === 'string' && value.length <= 80 && slug.test(value)
+  const taxonomy = model === 'categories' || model === 'tags'
+  if (path.endsWith('/content') && !route(pathname)) throw new PublicV1ContractError('Invalid pathname')
+  if (path.endsWith('/term') && (!taxonomy || !term(params.slug))) throw new PublicV1ContractError('Invalid term')
   if (path.endsWith('/listing')) {
     if (typeof model !== 'string' || !models.has(model)) throw new PublicV1ContractError('Invalid model')
     for (const value of [category, tag]) if (value !== undefined && (typeof value !== 'string' || value.length > 80 || !slug.test(value))) throw new PublicV1ContractError('Invalid taxonomy filter')
-    if ((model === 'categories' || model === 'tags') && (category !== undefined || tag !== undefined)) throw new PublicV1ContractError('Taxonomy listings cannot be filtered by taxonomy')
+    if (taxonomy && (category !== undefined || tag !== undefined || related !== undefined)) throw new PublicV1ContractError('Taxonomy listings cannot be filtered')
+    if (related !== undefined && !route(related)) throw new PublicV1ContractError('Invalid related pathname')
     if (page !== undefined && (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > 100)) throw new PublicV1ContractError('Invalid page')
     if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 25)) throw new PublicV1ContractError('Invalid limit')
   }
-  if (path.endsWith('/image')) {
-    if (typeof section !== 'number' || !Number.isInteger(section) || section < 0 || section > 99 ||
-      !['original', 'card', 'hero'].includes(String(variant)) || typeof generation !== 'string' || !/^[a-f0-9]{32}$/.test(generation)) throw new PublicV1ContractError('Invalid image parameters')
+  if (path.endsWith('/image') && !validImage(params, route, term)) throw new PublicV1ContractError('Invalid image parameters')
+}
+
+/** Exactly one image target, mirroring the server's closed query. */
+function validImage(params: Params, route: (value: unknown) => boolean, term: (value: unknown) => boolean) {
+  const { siteId: _, variant, generation, ...target } = params
+  const set = Object.keys(target).filter(key => target[key] !== undefined)
+  const only = (...keys: string[]) => set.every(key => keys.includes(key))
+  const index = (value: unknown, max: number) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
+  if (!(imageVariants as readonly unknown[]).includes(variant) || typeof generation !== 'string' || !/^[a-f0-9]{32}$/.test(generation)) return false
+  if (target.brand !== undefined) return target.brand === 'logo' && only('brand')
+  if (target.model !== undefined || target.term !== undefined) {
+    return (target.model === 'categories' || target.model === 'tags') && term(target.term) && only('model', 'term')
   }
+  if (!route(target.pathname)) return false
+  if (target.slot === undefined) {
+    return index(target.section, 99) && (target.item === undefined || index(target.item, galleryItems - 1)) && only('pathname', 'section', 'item')
+  }
+  if (target.slot === 'gallery') return index(target.item, 99) && only('pathname', 'slot', 'item')
+  return (target.slot === 'hero' || target.slot === 'social') && only('pathname', 'slot')
 }
 
 export async function requestPublicV1(fetcher: typeof fetch, baseUrl: string, method: string, path: string, params: Params, timeoutMs: number): Promise<Response> {
@@ -125,7 +144,7 @@ export async function requestPublicV1(fetcher: typeof fetch, baseUrl: string, me
   return response
 }
 
-export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings', timeoutMs: number, expected: Params): Promise<PublicContentV1 | PublicListingV1 | PublicSettingsV1> {
+export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings' | 'term', timeoutMs: number, expected: Params): Promise<PublicContentV1 | PublicListingV1 | PublicSettingsV1 | PublicTermV1> {
   if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
     discard(response)
     throw new PublicV1ContractError('Unexpected JSON content type')
@@ -139,6 +158,8 @@ export async function parsePublicV1Json(response: Response, kind: 'content' | 'l
     value.model === expected.model && value.page === (expected.page ?? 1) &&
     value.items.length <= Number(expected.limit ?? 10)) return value
   if (kind === 'settings' && isPublicSettingsV1(value) && value.siteId === expected.siteId) return value
+  if (kind === 'term' && isPublicTermV1(value) && value.siteId === expected.siteId &&
+    value.model === expected.model && value.slug === expected.slug) return value
   throw new PublicV1ContractError('Invalid public v1 response')
 }
 

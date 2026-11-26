@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { exact, isPublicSection, type PublicDetails } from '../src/public/contract'
 import { PublicReadError } from '../src/public/query'
-import { id, pageSections, requiredString, type PublicExtensionProjection } from '../src/public/projections'
+import { id, pageSections, projectSections, requiredString, type PublicExtensionProjection } from '../src/public/projections'
 
 type Section = Extract<PublicDetails['pages']['sections'][number], { type: 'prose' | 'governed-image' }>
 export type TravelResourceV1 = {
@@ -34,7 +34,7 @@ export const travelResourcesProjection: PublicExtensionProjection = {
     return sections
   },
   async project(data, context) {
-    const { db, site, siteId, pathname, sections } = context
+    const { db, site, siteId, pathname } = context
     const categoryId = id(data.category)
     const tagId = id(data.tag)
     const { rows: [taxonomy] } = await db.execute<{ category: string | null; tag: string | null }>(sql`
@@ -48,7 +48,7 @@ export const travelResourcesProjection: PublicExtensionProjection = {
     return {
       schemaVersion: 1, collection: 'travel-resources', siteId, pathname, title: requiredString(data.title),
       indexIntent: 'noindex', category: taxonomy.category, tag: taxonomy.tag,
-      sections: sections.map(({ block, row }, index) => block.project(row, context, index)),
+      sections: projectSections(context),
     }
   },
   validate: isTravelResourceV1,

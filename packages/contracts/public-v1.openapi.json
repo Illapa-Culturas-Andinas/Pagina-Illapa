@@ -3,7 +3,7 @@
   "info": {
     "title": "Illapa CMS public read API",
     "version": "1.0.0",
-    "description": "Candidate TER-13 contract. Only the four implemented public routes are covered."
+    "description": "Candidate TER-13 contract, not yet accepted by its consumer. Only the five implemented public routes are covered."
   },
   "servers": [
     {
@@ -230,6 +230,18 @@
               "maxLength": 80
             },
             "description": "Only content models; forbidden for categories and tags"
+          },
+          {
+            "name": "related",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^/"
+            },
+            "description": "Hub filter, content models only: documents that name the published route at this pathname in a relationship field or as parent. An unavailable route matches nothing."
           },
           {
             "name": "page",
@@ -542,6 +554,181 @@
         }
       }
     },
+    "/public/v1/term": {
+      "get": {
+        "operationId": "getTerm",
+        "summary": "Read hub data for a published term",
+        "description": "Does not assign the term a public URL or authorize indexing.",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "categories",
+                "tags"
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published public projection",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTermV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/v1/image": {
       "get": {
         "operationId": "getImage",
@@ -560,24 +747,86 @@
           {
             "name": "pathname",
             "in": "query",
-            "required": true,
-            "description": "ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.",
+            "required": false,
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 240,
               "pattern": "^/"
-            }
+            },
+            "description": "Route uses only, together with section or slot"
           },
           {
             "name": "section",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 0,
               "maximum": 99
-            }
+            },
+            "description": "Native Page block index"
+          },
+          {
+            "name": "slot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hero",
+                "social",
+                "gallery"
+              ]
+            },
+            "description": "Editorial media of a route"
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            "description": "Gallery position: required for slot=gallery, and up to 23 inside a gallery block"
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "logo"
+              ]
+            },
+            "description": "Site branding"
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "categories",
+                "tags"
+              ]
+            },
+            "description": "Term image, together with term"
+          },
+          {
+            "name": "term",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "description": "Term slug"
           },
           {
             "name": "variant",
@@ -600,7 +849,7 @@
               "type": "string",
               "pattern": "^[a-f0-9]{32}$"
             },
-            "description": "Opaque approved route snapshot generation"
+            "description": "Opaque approved snapshot generation"
           }
         ],
         "responses": {
@@ -772,7 +1021,7 @@
             }
           }
         },
-        "description": "Only a currently approved governed image use is available; error responses have no body."
+        "description": "Follow the relative URL from a content, settings or term response. Exactly one target is accepted: pathname with section (and item for a gallery block), pathname with slot, brand, or model with term. Only a currently published use is available; error responses have no body."
       },
       "head": {
         "operationId": "headImage",
@@ -791,24 +1040,86 @@
           {
             "name": "pathname",
             "in": "query",
-            "required": true,
-            "description": "ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.",
+            "required": false,
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 240,
               "pattern": "^/"
-            }
+            },
+            "description": "Route uses only, together with section or slot"
           },
           {
             "name": "section",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 0,
               "maximum": 99
-            }
+            },
+            "description": "Native Page block index"
+          },
+          {
+            "name": "slot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hero",
+                "social",
+                "gallery"
+              ]
+            },
+            "description": "Editorial media of a route"
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            "description": "Gallery position: required for slot=gallery, and up to 23 inside a gallery block"
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "logo"
+              ]
+            },
+            "description": "Site branding"
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "categories",
+                "tags"
+              ]
+            },
+            "description": "Term image, together with term"
+          },
+          {
+            "name": "term",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "description": "Term slug"
           },
           {
             "name": "variant",
@@ -831,7 +1142,7 @@
               "type": "string",
               "pattern": "^[a-f0-9]{32}$"
             },
-            "description": "Opaque approved route snapshot generation"
+            "description": "Opaque approved snapshot generation"
           }
         ],
         "responses": {
@@ -995,7 +1306,7 @@
             }
           }
         },
-        "description": "Only a currently approved governed image use is available; error responses have no body."
+        "description": "Follow the relative URL from a content, settings or term response. Exactly one target is accepted: pathname with section (and item for a gallery block), pathname with slot, brand, or model with term. Only a currently published use is available; error responses have no body."
       }
     }
   },
@@ -1172,6 +1483,46 @@
         ],
         "additionalProperties": false
       },
+      "PublicImage": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "urls": {
+            "type": "object",
+            "properties": {
+              "original": {
+                "type": "string",
+                "pattern": "^/public/v1/image\\?"
+              },
+              "card": {
+                "type": "string",
+                "pattern": "^/public/v1/image\\?"
+              },
+              "hero": {
+                "type": "string",
+                "pattern": "^/public/v1/image\\?"
+              }
+            },
+            "required": [
+              "original",
+              "card",
+              "hero"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "title",
+          "alt",
+          "urls"
+        ],
+        "additionalProperties": false
+      },
       "GovernedImageSection": {
         "type": "object",
         "properties": {
@@ -1182,49 +1533,99 @@
             "type": "string"
           },
           "image": {
-            "type": "object",
-            "properties": {
-              "title": {
-                "type": "string"
-              },
-              "alt": {
-                "type": "string"
-              },
-              "urls": {
-                "type": "object",
-                "properties": {
-                  "original": {
-                    "type": "string",
-                    "pattern": "^/public/v1/image\\?"
-                  },
-                  "card": {
-                    "type": "string",
-                    "pattern": "^/public/v1/image\\?"
-                  },
-                  "hero": {
-                    "type": "string",
-                    "pattern": "^/public/v1/image\\?"
-                  }
-                },
-                "required": [
-                  "original",
-                  "card",
-                  "hero"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "title",
-              "alt"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/PublicImage"
           }
         },
         "required": [
           "type",
           "heading",
           "image"
+        ],
+        "additionalProperties": false
+      },
+      "HeroSection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "hero"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "image": {
+            "$ref": "#/components/schemas/PublicImage"
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "image"
+        ],
+        "additionalProperties": false
+      },
+      "CtaSection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "cta"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/PublicLink"
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "label",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "GallerySection": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "gallery"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "image": {
+                  "$ref": "#/components/schemas/PublicImage"
+                },
+                "caption": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 24
+          }
+        },
+        "required": [
+          "type",
+          "heading",
+          "items"
         ],
         "additionalProperties": false
       },
@@ -1250,6 +1651,44 @@
           },
           "body": {
             "$ref": "#/components/schemas/RichNode"
+          },
+          "media": {
+            "type": "object",
+            "properties": {
+              "hero": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "social": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gallery": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicImage"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "hero",
+              "social",
+              "gallery"
+            ],
+            "additionalProperties": false
           },
           "seo": {
             "type": "object",
@@ -1446,6 +1885,18 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "cta": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1465,6 +1916,7 @@
           "title",
           "summary",
           "body",
+          "media",
           "seo",
           "breadcrumbs",
           "contextualLinks",
@@ -1497,6 +1949,44 @@
           },
           "body": {
             "$ref": "#/components/schemas/RichNode"
+          },
+          "media": {
+            "type": "object",
+            "properties": {
+              "hero": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "social": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gallery": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicImage"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "hero",
+              "social",
+              "gallery"
+            ],
+            "additionalProperties": false
           },
           "seo": {
             "type": "object",
@@ -1640,11 +2130,23 @@
                     "type": "null"
                   }
                 ]
+              },
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                },
+                "maxItems": 100
+              },
+              "childrenTruncated": {
+                "type": "boolean"
               }
             },
             "required": [
               "geographicDescription",
-              "parent"
+              "parent",
+              "children",
+              "childrenTruncated"
             ],
             "additionalProperties": false
           }
@@ -1656,6 +2158,7 @@
           "title",
           "summary",
           "body",
+          "media",
           "seo",
           "breadcrumbs",
           "contextualLinks",
@@ -1688,6 +2191,44 @@
           },
           "body": {
             "$ref": "#/components/schemas/RichNode"
+          },
+          "media": {
+            "type": "object",
+            "properties": {
+              "hero": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "social": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gallery": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicImage"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "hero",
+              "social",
+              "gallery"
+            ],
+            "additionalProperties": false
           },
           "seo": {
             "type": "object",
@@ -1836,6 +2377,7 @@
           "title",
           "summary",
           "body",
+          "media",
           "seo",
           "breadcrumbs",
           "contextualLinks",
@@ -1868,6 +2410,44 @@
           },
           "body": {
             "$ref": "#/components/schemas/RichNode"
+          },
+          "media": {
+            "type": "object",
+            "properties": {
+              "hero": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "social": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gallery": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicImage"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "hero",
+              "social",
+              "gallery"
+            ],
+            "additionalProperties": false
           },
           "seo": {
             "type": "object",
@@ -2066,6 +2646,7 @@
           "title",
           "summary",
           "body",
+          "media",
           "seo",
           "breadcrumbs",
           "contextualLinks",
@@ -2098,6 +2679,44 @@
           },
           "body": {
             "$ref": "#/components/schemas/RichNode"
+          },
+          "media": {
+            "type": "object",
+            "properties": {
+              "hero": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "social": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicImage"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gallery": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicImage"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "hero",
+              "social",
+              "gallery"
+            ],
+            "additionalProperties": false
           },
           "seo": {
             "type": "object",
@@ -2250,6 +2869,15 @@
                     },
                     {
                       "$ref": "#/components/schemas/GovernedImageSection"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HeroSection"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CtaSection"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GallerySection"
                     }
                   ]
                 }
@@ -2269,6 +2897,7 @@
           "title",
           "summary",
           "body",
+          "media",
           "seo",
           "breadcrumbs",
           "contextualLinks",
@@ -2447,11 +3076,24 @@
                   "type": "string",
                   "maxLength": 80,
                   "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "parent": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 80,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
                 "title",
-                "slug"
+                "slug",
+                "parent"
               ],
               "additionalProperties": false
             },
@@ -2493,6 +3135,112 @@
           }
         ]
       },
+      "PublicTermV1": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "categories",
+              "tags"
+            ]
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "indexIntent": {
+            "type": "string",
+            "enum": [
+              "noindex",
+              "index"
+            ]
+          },
+          "image": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ancestors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slug",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slug",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "childrenTruncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "model",
+          "slug",
+          "title",
+          "indexIntent",
+          "image",
+          "ancestors",
+          "children",
+          "childrenTruncated"
+        ],
+        "additionalProperties": false
+      },
       "PublicListingV1": {
         "oneOf": [
           {
@@ -2502,6 +3250,49 @@
             "$ref": "#/components/schemas/TermListing"
           }
         ]
+      },
+      "NavigationLink": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+          }
+        },
+        "required": [
+          "label",
+          "pathname"
+        ],
+        "additionalProperties": false
+      },
+      "NavigationItem": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "pathname": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NavigationLink"
+            },
+            "maxItems": 25
+          }
+        },
+        "required": [
+          "label",
+          "pathname"
+        ],
+        "additionalProperties": false
       },
       "PublicSettingsV1": {
         "type": "object",
@@ -2524,6 +3315,19 @@
               "en",
               "es",
               "pt"
+            ]
+          },
+          "market": {
+            "type": "string"
+          },
+          "logo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicImage"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "contact": {
@@ -2565,44 +3369,14 @@
           "mainNavigation": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "pathname": {
-                  "type": "string",
-                  "maxLength": 240,
-                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
-                }
-              },
-              "required": [
-                "label",
-                "pathname"
-              ],
-              "additionalProperties": false
+              "$ref": "#/components/schemas/NavigationItem"
             },
             "maxItems": 100
           },
           "footerNavigation": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "pathname": {
-                  "type": "string",
-                  "maxLength": 240,
-                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
-                }
-              },
-              "required": [
-                "label",
-                "pathname"
-              ],
-              "additionalProperties": false
+              "$ref": "#/components/schemas/NavigationItem"
             },
             "maxItems": 100
           }
@@ -2611,6 +3385,9 @@
           "schemaVersion",
           "siteId",
           "title",
+          "locale",
+          "market",
+          "logo",
           "mainNavigation",
           "footerNavigation"
         ],

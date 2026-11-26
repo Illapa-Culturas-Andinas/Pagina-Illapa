@@ -1,20 +1,25 @@
 import { PublicReadError } from './query.ts'
-import type { PageBlockType, PublicCollection, PublicLink, RichNode } from './contract'
+import { galleryItems, type PageBlockType, type PublicCollection, type PublicImage, type PublicLink, type RichNode } from './contract.ts'
 import type { Payload } from 'payload'
 
 type Row = Record<string, unknown>
-type Media = { title: string; alt: string }
+type Media = { kind: string; title: string; alt: string }
+/** A use inside the projected route; the core binds it to the approved snapshot. */
+export type RouteImageUse = { section: number; item?: number } | { slot: 'hero' | 'social' } | { slot: 'gallery'; item: number }
 type Context = {
   rich: (value: unknown) => RichNode
   resolve: (value: unknown, fallback?: PublicCollection) => PublicLink | null
   media: ReadonlyMap<string, Media>
   parentLink: PublicLink | null
+  /** Direct published, available descendants of a hierarchical document. */
+  children: { links: PublicLink[]; truncated: boolean }
   sections: ReturnType<typeof pageSections>
-  imageURL: (section: number, variant: 'original' | 'card' | 'hero') => string
+  image: (use: RouteImageUse, mediaId: string | null, alt?: unknown) => PublicImage
 }
 type BlockProjection = {
-  project: (row: Row, context: Context, section?: number) => Row
-  imageId?: (row: Row) => string | null
+  /** Null omits a block whose required destination is not publicly available. */
+  project: (row: Row, context: Context, section?: number) => Row | null
+  imageIds?: (row: Row) => (string | null)[]
 }
 type ModelProjection<K extends PublicCollection> = {
   collection: K
@@ -45,6 +50,17 @@ export const requiredString = (value: unknown): string => {
 export const optionalString = (value: unknown): string | undefined => value == null ? undefined : requiredString(value)
 export const array = (value: unknown): Row[] => Array.isArray(value) ? value.filter(record) : []
 
+const nonEmpty = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined
+const supporting = (row: Row) => nonEmpty(row.text) === undefined ? {} : { text: row.text }
+const position = (section: number | undefined) => {
+  if (section === undefined) throw new PublicReadError(503)
+  return section
+}
+function galleryRows(row: Row): Row[] {
+  if (!Array.isArray(row.items) || row.items.length > galleryItems || !row.items.every(record)) throw new PublicReadError(503)
+  return row.items
+}
+
 // Entries explicitly grant anonymous projection of these native Page blocks.
 const blocks: Readonly<Record<PageBlockType, BlockProjection>> = {
   prose: {
@@ -60,15 +76,46 @@ const blocks: Readonly<Record<PageBlockType, BlockProjection>> = {
     }),
   },
   'governed-image': {
-    imageId: row => id(row.image),
-    project: (row, { media, imageURL }, section) => {
-      const image = media.get(id(row.image) ?? '')
-      if (!image) throw new PublicReadError(404)
-      if (section === undefined) throw new PublicReadError(503)
-      return { type: 'governed-image', heading: row.heading, image: { title: image.title, alt: image.alt,
-        urls: { original: imageURL(section, 'original'), card: imageURL(section, 'card'), hero: imageURL(section, 'hero') } } }
+    imageIds: row => [id(row.image)],
+    project: (row, { image }, section) => ({ type: 'governed-image', heading: row.heading,
+      image: image({ section: position(section) }, id(row.image)) }),
+  },
+  hero: {
+    imageIds: row => [id(row.image)],
+    project: (row, { image }, section) => ({ type: 'hero', heading: row.heading, ...supporting(row),
+      image: image({ section: position(section) }, id(row.image)) }),
+  },
+  cta: {
+    project: (row, { resolve }) => {
+      const target = resolve(row.target)
+      return target ? { type: 'cta', heading: row.heading, ...supporting(row), label: row.label, target } : null
     },
   },
+  gallery: {
+    imageIds: row => galleryRows(row).map(item => id(item.image)),
+    project: (row, { image }, section) => ({ type: 'gallery', heading: row.heading,
+      items: galleryRows(row).map((item, at) => ({ image: image({ section: position(section), item: at }, id(item.image)),
+        ...(nonEmpty(item.caption) === undefined ? {} : { caption: item.caption }) })) }),
+  },
+}
+
+/** Block results in native order; a block never changes the index of another. */
+export function projectSections(context: Context) {
+  return context.sections.flatMap(({ block, row }, index) => block.project(row, context, index) ?? [])
+}
+
+const imageUsages = ['hero', 'social', 'gallery']
+export const isImageUsage = (usage: unknown) => typeof usage === 'string' && imageUsages.includes(usage)
+
+/** Editorial media uses of a document. Documents (PDF) are never projected. */
+export function contentMedia(data: Row, { image }: Pick<Context, 'image'>) {
+  const rows = array(data.mediaReferences)
+  const single = (slot: 'hero' | 'social') => {
+    const row = rows.find(item => item.usage === slot)
+    return row ? image({ slot }, id(row.asset), row.alt) : null
+  }
+  return { hero: single('hero'), social: single('social'),
+    gallery: rows.filter(row => row.usage === 'gallery').map((row, item) => image({ slot: 'gallery', item }, id(row.asset), row.alt)) }
 }
 
 export function pageSections(data: Row): { block: BlockProjection; row: Row }[] {
@@ -86,6 +133,9 @@ const models: { readonly [K in PublicCollection]: ModelProjection<K> } = {
   tours: {
     collection: 'tours',
     project: (data, { rich }) => ({
+      // Only the visible label, and only with recorded verification. The
+      // commercial reference and its evidence stay private.
+      ...(record(data.cta) && nonEmpty(data.cta.label) && nonEmpty(data.cta.verificationEvidence) ? { cta: { label: data.cta.label } } : {}),
       durationDays: data.durationDays,
       ...(optionalString(data.difficulty) !== undefined ? { difficulty: optionalString(data.difficulty) } : {}),
       itinerary: array(data.itinerary).map(row => ({ stage: row.stage, title: row.title, description: rich(row.description) })),
@@ -97,7 +147,8 @@ const models: { readonly [K in PublicCollection]: ModelProjection<K> } = {
   destinations: {
     collection: 'destinations',
     parentBreadcrumbs: true,
-    project: (data, { parentLink }) => ({ geographicDescription: data.geographicDescription, parent: parentLink }),
+    project: (data, { parentLink, children }) => ({ geographicDescription: data.geographicDescription, parent: parentLink,
+      children: children.links, childrenTruncated: children.truncated }),
   },
   experiences: {
     collection: 'experiences',
@@ -116,10 +167,7 @@ const models: { readonly [K in PublicCollection]: ModelProjection<K> } = {
   pages: {
     collection: 'pages',
     sections: pageSections,
-    project: (data, context) => ({
-      pageKind: data.pageKind,
-      sections: context.sections.map(({ block, row }, index) => block.project(row, context, index)),
-    }),
+    project: (data, context) => ({ pageKind: data.pageKind, sections: projectSections(context) }),
   },
 }
 

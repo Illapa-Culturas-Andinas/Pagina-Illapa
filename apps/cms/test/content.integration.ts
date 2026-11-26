@@ -4,6 +4,7 @@ import openapi from '../../../packages/contracts/public-v1.openapi.json'
 import { PublicV1Client, PublicV1HttpError } from '../../../packages/contracts/public-v1.client.ts'
 import { verifyRouteEvidence } from './route-evidence.integration'
 import { verifyMedia } from './media.integration'
+import { verifyPublicContract } from './public-contract.integration'
 import { structuredBody } from './structured-fixture.mjs'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
@@ -664,4 +665,6 @@ try {
   assert.equal((await http('/api/editorial/workspace?siteId=ter10-sandbox', tokens[1])).status, 403)
   assert.equal((await http('/api/editorial/workspace?siteId=ter10-en', tokens[1])).status, 200)
   console.log('TER-10 workspace: authenticated editor/reviewer/publisher admin route, site-filtered fields/data, route conflict feedback, revocation passed')
+  await verifyPublicContract({ payload, base: rest, token: tokens[0], actors: { editor, reviewer, publisher },
+    create: (type, content) => call(editor, type, { action: 'create', siteId: 'ter10-en', content }), publish })
 } finally { await payload.destroy() }

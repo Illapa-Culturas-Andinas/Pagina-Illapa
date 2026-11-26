@@ -3,15 +3,31 @@ export const publicCollections = ['tours', 'destinations', 'experiences', 'artic
 export type PublicCollection = typeof publicCollections[number]
 export type PublicLink = { collection: PublicCollection; pathname: string; title: string }
 export type RichNode = { type: 'root' | 'paragraph' | 'heading' | 'quote' | 'list' | 'listitem' | 'linebreak' | 'span' | 'text' | 'link'; children?: RichNode[]; text?: string; format?: number; tag?: string; pathname?: string; listType?: string; start?: number; value?: number; checked?: boolean }
+export const imageVariants = ['original', 'card', 'hero'] as const
+export type ImageVariant = typeof imageVariants[number]
+/** Images per gallery block. */
+export const galleryItems = 24
+/** Direct descendants returned with a hierarchical document. */
+export const relatedLinks = 100
+/** Relative URLs that stay valid only while the approved use remains published. */
+export type PublicImage = { title: string; alt: string; urls: Record<ImageVariant, string> }
+export type PublicSection =
+  | { type: 'prose'; heading: string; body: RichNode }
+  | { type: 'selection'; heading: string; items: PublicLink[] }
+  | { type: 'governed-image'; heading: string; image: PublicImage }
+  | { type: 'hero'; heading: string; text?: string; image: PublicImage }
+  | { type: 'cta'; heading: string; text?: string; label: string; target: PublicLink }
+  | { type: 'gallery'; heading: string; items: { image: PublicImage; caption?: string }[] }
 export type PublicDetails = {
-  tours: { durationDays: number; difficulty?: 'easy' | 'moderate' | 'challenging' | 'expert'; itinerary: { stage: number; title: string; description: RichNode }[]; inclusions: string[]; exclusions: string[]; faq: { question: string; answer: string }[] }
-  destinations: { geographicDescription: string; parent: PublicLink | null }
+  tours: { durationDays: number; difficulty?: 'easy' | 'moderate' | 'challenging' | 'expert'; itinerary: { stage: number; title: string; description: RichNode }[]; inclusions: string[]; exclusions: string[]; faq: { question: string; answer: string }[]; cta?: { label: string } }
+  destinations: { geographicDescription: string; parent: PublicLink | null; children: PublicLink[]; childrenTruncated: boolean }
   experiences: { activityIdentity: string }
   articles: { primaryTopic: string; searchIntent: string; authorName: string; editorialKind: 'guide' | 'pillar' | 'cluster' | 'comparison'; sources: { label: string; url: string; consultedAt: string }[]; reviewedAt?: string; contentUpdatedAt?: string }
-  pages: { pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library'; sections: ({ type: 'prose'; heading: string; body: RichNode } | { type: 'selection'; heading: string; items: PublicLink[] } | { type: 'governed-image'; heading: string; image: { title: string; alt: string; urls?: { original: string; card: string; hero: string } } })[] }
+  pages: { pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library'; sections: PublicSection[] }
 }
 type Common = {
   schemaVersion: 1; siteId: string; pathname: string; title: string; summary: string; body: RichNode
+  media: { hero: PublicImage | null; social: PublicImage | null; gallery: PublicImage[] }
   seo: { title: string; description: string; indexIntent: 'noindex' | 'index'; openGraphTitle?: string; openGraphDescription?: string }
   breadcrumbs: { pathname: string; title: string }[]
   contextualLinks: { label: string; target: PublicLink }[]
@@ -56,18 +72,27 @@ function rich(value: unknown, depth = 0, budget = { nodes: 0 }): boolean {
   return ['root', 'paragraph', 'heading', 'quote', 'list', 'listitem', 'linebreak', 'span'].includes(value.type)
 }
 
-export type PageBlockType = PublicDetails['pages']['sections'][number]['type']
+export const isPublicImage = (value: unknown): value is PublicImage => {
+  if (!exact(value, ['title', 'alt', 'urls']) || !string(value.title) || !string(value.alt)) return false
+  const urls = value.urls
+  return exact(urls, imageVariants) && imageVariants.every(variant => {
+    const url = urls[variant]
+    return string(url) && url.startsWith('/public/v1/image?')
+  })
+}
+const optionalText = (value: unknown) => value === undefined || string(value)
+
+export type PageBlockType = PublicSection['type']
 const blockSchemas: Record<PageBlockType, (value: unknown) => boolean> = {
   prose: value => exact(value, ['type', 'heading', 'body']) && string(value.heading) && rich(value.body),
   selection: value => exact(value, ['type', 'heading', 'items']) && string(value.heading) && arrayOf(value.items, link),
-  'governed-image': value => exact(value, ['type', 'heading', 'image']) && string(value.heading) &&
-    exact(value.image, ['title', 'alt'], ['urls']) && string(value.image.title) && string(value.image.alt) &&
-    (value.image.urls === undefined || exact(value.image.urls, ['original', 'card', 'hero']) &&
-      ['original', 'card', 'hero'].every(key => {
-        const image = value.image as Shape
-        const url = (image.urls as Shape)[key]
-        return string(url) && url.startsWith('/public/v1/image?')
-      })),
+  'governed-image': value => exact(value, ['type', 'heading', 'image']) && string(value.heading) && isPublicImage(value.image),
+  hero: value => exact(value, ['type', 'heading', 'image'], ['text']) && string(value.heading) && optionalText(value.text) && isPublicImage(value.image),
+  cta: value => exact(value, ['type', 'heading', 'label', 'target'], ['text']) && string(value.heading) && optionalText(value.text) &&
+    string(value.label) && link(value.target),
+  gallery: value => exact(value, ['type', 'heading', 'items']) && string(value.heading) && Array.isArray(value.items) &&
+    value.items.length <= galleryItems && value.items.every(item => exact(item, ['image'], ['caption']) &&
+      isPublicImage(item.image) && optionalText(item.caption)),
 }
 
 export function isPublicSection(value: unknown, types: readonly PageBlockType[]): boolean {
@@ -76,11 +101,14 @@ export function isPublicSection(value: unknown, types: readonly PageBlockType[])
 }
 
 const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
-  tours: value => exact(value, ['durationDays', 'itinerary', 'inclusions', 'exclusions', 'faq'], ['difficulty']) &&
+  tours: value => exact(value, ['durationDays', 'itinerary', 'inclusions', 'exclusions', 'faq'], ['difficulty', 'cta']) &&
+    (value.cta === undefined || exact(value.cta, ['label']) && string(value.cta.label)) &&
     finite(value.durationDays) && (value.difficulty === undefined || oneOf(value.difficulty, ['easy', 'moderate', 'challenging', 'expert'])) &&
     arrayOf(value.itinerary, row => exact(row, ['stage', 'title', 'description']) && finite(row.stage) && string(row.title) && rich(row.description)) &&
     strings(value.inclusions) && strings(value.exclusions) && arrayOf(value.faq, row => exact(row, ['question', 'answer']) && string(row.question) && string(row.answer)),
-  destinations: value => exact(value, ['geographicDescription', 'parent']) && string(value.geographicDescription) && (value.parent === null || link(value.parent)),
+  destinations: value => exact(value, ['geographicDescription', 'parent', 'children', 'childrenTruncated']) && string(value.geographicDescription) &&
+    (value.parent === null || link(value.parent)) && Array.isArray(value.children) && value.children.length <= relatedLinks &&
+    value.children.every(link) && typeof value.childrenTruncated === 'boolean',
   experiences: value => exact(value, ['activityIdentity']) && string(value.activityIdentity),
   articles: value => exact(value, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources'], ['reviewedAt', 'contentUpdatedAt']) &&
     string(value.primaryTopic) && string(value.searchIntent) && string(value.authorName) && oneOf(value.editorialKind, ['guide', 'pillar', 'cluster', 'comparison']) &&
@@ -93,7 +121,10 @@ const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
 
 /** Closed runtime check for the actual JSON returned to anonymous clients. */
 export function isPublicContentV1(value: unknown): value is PublicContentV1 {
-  if (!exact(value, ['schemaVersion', 'siteId', 'pathname', 'collection', 'title', 'summary', 'body', 'seo', 'breadcrumbs', 'contextualLinks', 'related', 'highlights', 'details']) ||
+  if (!exact(value, ['schemaVersion', 'siteId', 'pathname', 'collection', 'title', 'summary', 'body', 'media', 'seo', 'breadcrumbs', 'contextualLinks', 'related', 'highlights', 'details']) ||
+    !exact(value.media, ['hero', 'social', 'gallery']) || value.media.hero !== null && !isPublicImage(value.media.hero) ||
+    value.media.social !== null && !isPublicImage(value.media.social) || !Array.isArray(value.media.gallery) ||
+    value.media.gallery.length > 100 || !value.media.gallery.every(isPublicImage) ||
     value.schemaVersion !== 1 || !string(value.siteId) || !isPath(value.pathname) || !string(value.title) || !string(value.summary) ||
     !oneOf(value.collection, publicCollections) || !rich(value.body) ||
     !exact(value.seo, ['title', 'description', 'indexIntent'], ['openGraphTitle', 'openGraphDescription']) ||

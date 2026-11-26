@@ -3,7 +3,9 @@ import { createLocalReq, type Payload, type PayloadRequest } from 'payload'
 import { withinDeadline } from './deadline'
 import { PublicReadError } from './query'
 
-export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload['db']['drizzle']; checkBudget: () => Promise<void> }
+export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload['db']['drizzle']; checkBudget: () => Promise<void>
+  /** Set only by the image route: canonical URL to media identity, never exposed. */
+  images?: Map<string, string> }
 export const publicReadBudgetMs = 8000
 
 export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>) {

@@ -4,7 +4,27 @@ The machine readable contract is [public-v1.openapi.json](../../packages/contrac
 
 Swagger UI is served by the CMS at `/api-docs`, with its OpenAPI JSON at `/api-docs/openapi.json`. Set `CMS_API_DOCS_ENABLED=true`, `CMS_API_DOCS_BASIC_USER`, and `CMS_API_DOCS_BASIC_PASSWORD` at runtime. Without all three, the routes return 404; invalid credentials receive a Basic authentication challenge. The UI is documentary: `supportedSubmitMethods: []` disables Try it out. Serve this route over TLS outside localhost and restrict access at the deployment boundary as well. The CSS and JavaScript are served from pinned `swagger-ui-dist` assets, without a CDN. All documentation responses are private, uncached, and marked noindex. The local CMS Compose passes these three variables through, with docs disabled by default; store credentials only in its ignored `.env`, never in the Compose file or command history.
 
-Only `GET /public/v1/content`, `GET /public/v1/listing`, `GET /public/v1/settings`, and `GET`/`HEAD /public/v1/image` are included. There is no public PDF endpoint. The allowlist comes from `PUBLIC_READ_SITE_IDS`; an absent allowlist yields 503, an unauthorized site yields 404, and malformed or duplicate query parameters yield 400. `siteId` is required on every route. Listing requires `model`; `category` and `tag` apply only to content models, `page` is 1–100 (default 1), and `limit` is 1–25 (default 10). Image requires a zero based `section` from 0–99, `original`/`card`/`hero` variant, and opaque 32 character lowercase hex `generation`. All image requests revalidate the current approved use.
+Only `GET /public/v1/content`, `GET /public/v1/listing`, `GET /public/v1/settings`, `GET /public/v1/term`, and `GET`/`HEAD /public/v1/image` are included. There is no public PDF endpoint. The allowlist comes from `PUBLIC_READ_SITE_IDS`; an absent allowlist yields 503, an unauthorized site yields 404, and malformed or duplicate query parameters yield 400. `siteId` is required on every route. Listing requires `model`; `category`, `tag` and `related` apply only to content models, `page` is 1–100 (default 1), and `limit` is 1–25 (default 10). All image requests revalidate the current published use.
+
+## Content, hubs and branding
+
+| Response | Fields added by this candidate | Rule |
+| --- | --- | --- |
+| Content, every model | `media.hero`, `media.social` (nullable), `media.gallery` | From `mediaReferences` usages; at most one `hero` and one `social`. Any withdrawn or unpublished referenced medium makes the whole document unavailable. |
+| Tours | `details.cta.label` (optional) | Only when verification evidence is recorded. The commercial reference and evidence are never returned. No action, price or availability is defined. |
+| Destinations | `details.children`, `details.childrenTruncated` | Published, available direct children ordered by pathname, at most 100. |
+| Pages | `hero`, `cta`, `gallery` sections | A `cta` whose target is unavailable is omitted. |
+| Listing | `related=<pathname>`; term items include `parent` | Documents naming that published route in a relationship field or as `parent`. An unavailable route matches nothing. |
+| Term | `model`, `slug`, `title`, `description`, `indexIntent`, `image`, `ancestors`, `children`, `childrenTruncated` | Hub data only: it assigns no URL and authorizes no indexing. `children` are ordered by editorial `sortOrder` within the first 100 by slug. A withdrawn term image becomes `null`. |
+| Settings | `locale`, `market`, `logo`, navigation `children` | One submenu level. An unavailable parent hides its submenu. A withdrawn logo becomes `null`; editors must remove it before saving further drafts. |
+
+## Image targets
+
+Consumers follow the relative URLs returned by the API. Every URL has `siteId`, `variant` (`original`, `card`, `hero`), an opaque `generation`, and exactly one target: `pathname` + `section` (+ `item` 0–23 inside a gallery block); `pathname` + `slot=hero|social`; `pathname` + `slot=gallery` + `item`; `brand=logo`; or `model=categories|tags` + `term`.
+
+## Compatibility
+
+Compared with the previous candidate, `media` (content), `children`/`childrenTruncated` (destinations), `parent` (term listing items), `market`/`logo`/required `locale` (settings) and required `urls` (governed image) are breaking for a strict consumer. The version stays `1.0.0` because no consumer has accepted it; record acceptance before treating v1 as stable. The migration is additive on upgrade, and snapshots approved before branding and submenus keep their digests.
 
 JSON responses use `Cache-Control: private, no-store, max-age=0`, `X-Robots-Tag: noindex, nofollow`, and `X-Content-Type-Options: nosniff`. JSON errors have one exact envelope: `{ "error": { "code": "INVALID_REQUEST|NOT_FOUND|UNAVAILABLE", "message": "..." } }` for 400/404/503 respectively. Image errors have empty bodies, even though the route sends `Content-Type: image/webp`. Image responses also send a sandbox Content Security Policy. `HEAD /public/v1/image` returns no body.
 

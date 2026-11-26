@@ -271,7 +271,7 @@ export interface Tour {
         assetReference?: string | null;
         rightsEvidence?: string | null;
         alt?: string | null;
-        usage: 'gallery' | 'social' | 'document';
+        usage: 'gallery' | 'social' | 'document' | 'hero';
         id?: string | null;
       }[]
     | null;
@@ -437,7 +437,7 @@ export interface Destination {
         assetReference?: string | null;
         rightsEvidence?: string | null;
         alt?: string | null;
-        usage: 'gallery' | 'social' | 'document';
+        usage: 'gallery' | 'social' | 'document' | 'hero';
         id?: string | null;
       }[]
     | null;
@@ -556,7 +556,7 @@ export interface Experience {
         assetReference?: string | null;
         rightsEvidence?: string | null;
         alt?: string | null;
-        usage: 'gallery' | 'social' | 'document';
+        usage: 'gallery' | 'social' | 'document' | 'hero';
         id?: string | null;
       }[]
     | null;
@@ -674,7 +674,7 @@ export interface Article {
         assetReference?: string | null;
         rightsEvidence?: string | null;
         alt?: string | null;
-        usage: 'gallery' | 'social' | 'document';
+        usage: 'gallery' | 'social' | 'document' | 'hero';
         id?: string | null;
       }[]
     | null;
@@ -805,7 +805,7 @@ export interface Page {
         assetReference?: string | null;
         rightsEvidence?: string | null;
         alt?: string | null;
-        usage: 'gallery' | 'social' | 'document';
+        usage: 'gallery' | 'social' | 'document' | 'hero';
         id?: string | null;
       }[]
     | null;
@@ -894,6 +894,54 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'governed-image';
+          }
+        | {
+            heading: string;
+            text?: string | null;
+            image: number | Media;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            heading: string;
+            text?: string | null;
+            label: string;
+            target:
+              | {
+                  relationTo: 'tours';
+                  value: number | Tour;
+                }
+              | {
+                  relationTo: 'destinations';
+                  value: number | Destination;
+                }
+              | {
+                  relationTo: 'experiences';
+                  value: number | Experience;
+                }
+              | {
+                  relationTo: 'articles';
+                  value: number | Article;
+                }
+              | {
+                  relationTo: 'pages';
+                  value: number | Page;
+                };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'cta';
+          }
+        | {
+            heading: string;
+            items: {
+              image: number | Media;
+              caption?: string | null;
+              id?: string | null;
+            }[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
           }
       )[]
     | null;
@@ -985,6 +1033,7 @@ export interface SiteSetting {
   site: number | Site;
   title: string;
   tagline?: string | null;
+  logo?: (number | null) | Media;
   contactName?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
@@ -1012,6 +1061,33 @@ export interface SiteSetting {
               relationTo: 'pages';
               value: number | Page;
             };
+        subItems?:
+          | {
+              label: string;
+              target:
+                | {
+                    relationTo: 'tours';
+                    value: number | Tour;
+                  }
+                | {
+                    relationTo: 'destinations';
+                    value: number | Destination;
+                  }
+                | {
+                    relationTo: 'experiences';
+                    value: number | Experience;
+                  }
+                | {
+                    relationTo: 'articles';
+                    value: number | Article;
+                  }
+                | {
+                    relationTo: 'pages';
+                    value: number | Page;
+                  };
+              id?: string | null;
+            }[]
+          | null;
         id?: string | null;
       }[]
     | null;
@@ -1039,6 +1115,33 @@ export interface SiteSetting {
               relationTo: 'pages';
               value: number | Page;
             };
+        subItems?:
+          | {
+              label: string;
+              target:
+                | {
+                    relationTo: 'tours';
+                    value: number | Tour;
+                  }
+                | {
+                    relationTo: 'destinations';
+                    value: number | Destination;
+                  }
+                | {
+                    relationTo: 'experiences';
+                    value: number | Experience;
+                  }
+                | {
+                    relationTo: 'articles';
+                    value: number | Article;
+                  }
+                | {
+                    relationTo: 'pages';
+                    value: number | Page;
+                  };
+              id?: string | null;
+            }[]
+          | null;
         id?: string | null;
       }[]
     | null;
@@ -1693,6 +1796,39 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        hero?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              image?: T;
+              id?: T;
+              blockName?: T;
+            };
+        cta?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              label?: T;
+              target?: T;
+              id?: T;
+              blockName?: T;
+            };
+        gallery?:
+          | T
+          | {
+              heading?: T;
+              items?:
+                | T
+                | {
+                    image?: T;
+                    caption?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
       };
   categories?: T;
   tags?: T;
@@ -1753,6 +1889,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   site?: T;
   title?: T;
   tagline?: T;
+  logo?: T;
   contactName?: T;
   contactEmail?: T;
   contactPhone?: T;
@@ -1761,6 +1898,13 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | {
         label?: T;
         target?: T;
+        subItems?:
+          | T
+          | {
+              label?: T;
+              target?: T;
+              id?: T;
+            };
         id?: T;
       };
   footerNavigation?:
@@ -1768,6 +1912,13 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | {
         label?: T;
         target?: T;
+        subItems?:
+          | T
+          | {
+              label?: T;
+              target?: T;
+              id?: T;
+            };
         id?: T;
       };
   seoTitle?: T;
