@@ -79,6 +79,8 @@ export interface Config {
     categories: Category;
     tags: Tag;
     'site-settings': SiteSetting;
+    'declarative-definitions': DeclarativeDefinition;
+    'declarative-entries': DeclarativeEntry;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -98,6 +100,8 @@ export interface Config {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     tags: TagsSelect<false> | TagsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
+    'declarative-definitions': DeclarativeDefinitionsSelect<false> | DeclarativeDefinitionsSelect<true>;
+    'declarative-entries': DeclarativeEntriesSelect<false> | DeclarativeEntriesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -1046,6 +1050,67 @@ export interface SiteSetting {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Cada registro es una versión inmutable. Para cambiar un tipo, cree otra con la misma clave y la versión siguiente.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "declarative-definitions".
+ */
+export interface DeclarativeDefinition {
+  id: number;
+  site: number | Site;
+  /**
+   * Identificador estable: minúsculas, números y guiones.
+   */
+  key: string;
+  /**
+   * 1 para un tipo nuevo; después, la última versión más uno.
+   */
+  version: number;
+  label: string;
+  attributes: {
+    key: string;
+    label: string;
+    type: 'text' | 'textarea' | 'integer' | 'boolean' | 'date' | 'select';
+    required?: boolean | null;
+    maxLength?: number | null;
+    min?: number | null;
+    max?: number | null;
+    /**
+     * Una opción por línea.
+     */
+    options?: string | null;
+    id?: string | null;
+  }[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Registros privados. El sitio se obtiene del tipo y no existe publicación.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "declarative-entries".
+ */
+export interface DeclarativeEntry {
+  id: number;
+  site?: (number | null) | Site;
+  definition: number | DeclarativeDefinition;
+  revision?: number | null;
+  /**
+   * Objeto con las claves del tipo. Omita los campos opcionales sin valor.
+   */
+  values:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -1116,6 +1181,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'site-settings';
         value: number | SiteSetting;
+      } | null)
+    | ({
+        relationTo: 'declarative-definitions';
+        value: number | DeclarativeDefinition;
+      } | null)
+    | ({
+        relationTo: 'declarative-entries';
+        value: number | DeclarativeEntry;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1700,6 +1773,43 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "declarative-definitions_select".
+ */
+export interface DeclarativeDefinitionsSelect<T extends boolean = true> {
+  site?: T;
+  key?: T;
+  version?: T;
+  label?: T;
+  attributes?:
+    | T
+    | {
+        key?: T;
+        label?: T;
+        type?: T;
+        required?: T;
+        maxLength?: T;
+        min?: T;
+        max?: T;
+        options?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "declarative-entries_select".
+ */
+export interface DeclarativeEntriesSelect<T extends boolean = true> {
+  site?: T;
+  definition?: T;
+  revision?: T;
+  values?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
