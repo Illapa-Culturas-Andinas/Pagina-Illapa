@@ -1,0 +1,41 @@
+import { readFile } from 'node:fs/promises'
+import { pathToFileURL, URL } from 'node:url'
+import process from 'node:process'
+import pg from 'pg'
+
+export async function migrate(pool, direction = 'up', disposableDatabase) {
+  if (!['up', 'down'].includes(direction)) throw new Error('Invalid migration direction')
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    await client.query('SELECT pg_advisory_xact_lock(32001001)')
+    if (direction === 'down') {
+      const result = await client.query("SELECT current_database() AS name, shobj_description(oid,'pg_database') AS marker FROM pg_database WHERE datname=current_database()")
+      if (disposableDatabase !== 'illapa_ter32_test' || result.rows[0].name !== disposableDatabase || result.rows[0].marker !== 'illapa:ter32:disposable') {
+        throw new Error('Rollback requires attested disposable database')
+      }
+    }
+    const exists = await client.query("SELECT to_regclass('inquiry.schema_version') AS version")
+    if (direction === 'down' || !exists.rows[0].version) {
+      const sql = await readFile(new URL(`../migrations/001-inquiry.${direction}.sql`, import.meta.url), 'utf8')
+      await client.query(sql)
+    } else {
+      const version = await client.query('SELECT version FROM inquiry.schema_version')
+      if (version.rows.length !== 1 || version.rows[0].version !== 1) throw new Error('Unsupported schema version')
+    }
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally { client.release() }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL, connectionTimeoutMillis: 3000 })
+  try {
+    if (!process.env.INQUIRY_DATABASE_URL) throw new Error('Missing configuration')
+    await migrate(pool, process.argv[2] ?? 'up', process.env.INQUIRY_DISPOSABLE_DATABASE)
+    process.stdout.write('Inquiry migration complete\n')
+  } catch { process.stderr.write('Inquiry migration failed\n'); process.exitCode = 1 }
+  finally { await pool.end() }
+}

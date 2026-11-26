@@ -298,3 +298,37 @@ jobs:
             sleep 2
           done
           NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/travel-resources-public.integration.ts
+
+  inquiry-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_ter32_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ter32_ci_disposable
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_ter32_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INQUIRY_DATABASE_URL: postgresql://illapa:ter32_ci_disposable@127.0.0.1:55433/illapa_ter32_test
+      INQUIRY_DISPOSABLE_DATABASE: illapa_ter32_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @illapa/api test
+      - name: Real HTTP PostgreSQL capture, outbox concurrency, retry and disposable rollback
+        run: pnpm --filter @illapa/api test:integration

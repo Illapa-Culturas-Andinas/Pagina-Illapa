@@ -20,3 +20,8 @@ Se usó compilación TypeScript con metadata de decoradores, necesaria para la i
 - Condiciones de uso, atribución, licencias y política de almacenamiento de reseñas.
 - Identificadores de ubicación validados y límites de tasa.
 - Pruebas de timeouts, fallback, errores y registros sin datos personales.
+
+TER-32: closed inquiry contract in `packages/contracts/inquiry-v1.openapi.json`.
+Capture defaults off; no production delivery adapter. See
+`docs/adr/ADR-005-inquiry-api.md` (PROPOSAL) and `docs/runbooks/inquiry-api.md`
+for gates, variables, migrations, integration tests and operational limitations.
