@@ -11,8 +11,8 @@ const stateLabels: Record<string, string> = {
  * leaving the panel would discard unsaved edits.
  */
 function Destination({ pathname, className, children }: { pathname: string; className?: string; children: React.ReactNode }) {
-  return <span className={['page-preview__link', className].filter(Boolean).join(' ')} title={`Destino publicado: ${pathname}`}
-    data-pathname={pathname}>{children}</span>
+  return <span className={['page-preview__destination', className].filter(Boolean).join(' ')} data-pathname={pathname}>
+    <span className="page-preview__link">{children}</span> <small>(destino: {pathname})</small></span>
 }
 
 function RichText({ nodes }: { nodes: PagePreviewRichNode[] }) {
@@ -32,9 +32,10 @@ function RichNode({ node }: { node: PagePreviewRichNode }): React.ReactNode {
       ? <Destination pathname={node.target.pathname}><RichText nodes={node.children} /></Destination>
       : <span className="page-preview__unavailable"><RichText nodes={node.children} /></span>
     case 'paragraph': return <p><RichText nodes={node.children} /></p>
+    // Editorial headings sit below the panel, page and block headings.
     case 'heading': {
-      const Tag = node.tag
-      return <Tag><RichText nodes={node.children} /></Tag>
+      const Tag = node.tag === 'h1' || node.tag === 'h2' ? 'h5' : 'h6'
+      return <Tag data-level={node.tag}><RichText nodes={node.children} /></Tag>
     }
     case 'quote': return <blockquote><RichText nodes={node.children} /></blockquote>
     case 'list': {
@@ -55,7 +56,7 @@ function PreviewImage({ image }: { image: PagePreviewImage | null }) {
 function Block({ block }: { block: PagePreviewBlock }) {
   return <section className={`page-preview__block page-preview__block--${block.type}`} aria-labelledby={`page-preview-block-${block.index}`}
     data-block-index={block.index} data-block-type={block.type}>
-    <h2 id={`page-preview-block-${block.index}`}>{block.heading}</h2>
+    <h4 id={`page-preview-block-${block.index}`}>{block.heading}</h4>
     {block.type === 'prose' && <RichText nodes={block.body} />}
     {block.type === 'selection' && <ol>{block.items.map((item, index) => <li key={index}>{item.target
       ? item.target.pathname ? <Destination pathname={item.target.pathname}>{item.target.title}</Destination> : item.target.title
@@ -65,7 +66,7 @@ function Block({ block }: { block: PagePreviewBlock }) {
     </>}
     {block.type === 'cta' && <>
       {block.text && <p>{block.text}</p>}
-      {block.target?.pathname ? <Destination className="page-preview__cta" pathname={block.target.pathname}>{block.label}</Destination>
+      {block.target?.pathname ? <Destination className="page-preview__cta" pathname={block.target.pathname}>{block.label || 'Enlace sin configurar'}</Destination>
         : <span className="page-preview__cta page-preview__unavailable">{block.label || 'Enlace sin configurar'}</span>}
     </>}
     {block.type === 'gallery' && <ol className="page-preview__gallery">{block.items.map((item, index) => <li key={index}>
@@ -109,10 +110,12 @@ export function PagePreviewPanel({ siteId, id, version, editorialState, dirty }:
   }, [siteId, id, version, editorialState, attempt, requestKey])
 
   const data = current.data
-  return <section className="page-preview" aria-label="Vista previa estructural" aria-busy={current.status === 'loading'}>
+  const loading = current.status === 'loading'
+  return <section className="page-preview" aria-label="Vista previa estructural">
     <div className="page-preview__header">
       <div><h2>Vista previa estructural</h2><p>Muestra la versión guardada, no la plantilla pública de Next.js.</p></div>
-      <button type="button" disabled={current.status === 'loading'} onClick={() => setAttempt(value => value + 1)}>Actualizar vista previa</button>
+      {/* aria-disabled keeps keyboard focus while the request is in flight. */}
+      <button type="button" aria-disabled={loading} onClick={() => { if (!loading) setAttempt(value => value + 1) }}>Actualizar vista previa</button>
     </div>
     <p>Estado editorial: <strong>{stateLabels[editorialState] ?? editorialState}</strong> · Documento {data?.id ?? id} · Versión {data?.version ?? version}</p>
     {dirty && <p role="status" className="page-preview__notice">Hay cambios sin guardar. La preview continúa mostrando exclusivamente el documento {id}, versión {version}.</p>}
@@ -125,10 +128,10 @@ export function PagePreviewPanel({ siteId, id, version, editorialState, dirty }:
         <button type="button" aria-pressed={width === 'mobile'} onClick={() => setWidth('mobile')}>Móvil (390 px)</button>
         <button type="button" aria-pressed={width === 'desktop'} onClick={() => setWidth('desktop')}>Escritorio (960 px)</button>
       </div>
-      <div className="page-preview__canvas" data-testid="page-preview-canvas" data-width={width}
+      <div className="page-preview__canvas" data-testid="page-preview-canvas" data-width={width} aria-busy={loading}
         style={{ width: width === 'mobile' ? '390px' : 'min(100%, 960px)' }}>
         <article>
-          <h1>{data.title}</h1>
+          <h3>{data.title}</h3>
           {data.sections.length ? data.sections.map(block => <Block key={`${block.index}-${block.type}`} block={block} />)
             : <p>La versión guardada todavía no tiene bloques.</p>}
         </article>

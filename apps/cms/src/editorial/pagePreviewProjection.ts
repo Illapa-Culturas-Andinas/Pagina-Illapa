@@ -1,4 +1,5 @@
 import { validateLexical } from './lexical.ts'
+import { galleryItems } from '../../../../packages/contracts/public-content-v1.ts'
 import type {
   PagePreviewBlock,
   PagePreviewDiagnostic,
@@ -139,6 +140,7 @@ export async function projectPageSections(value: unknown, resolvers: PagePreview
       case 'gallery': {
         if (!Array.isArray(input.items)) diagnostics.push(diagnostic('invalid-content', 'La galería todavía no tiene una lista de imágenes.'))
         const rows = Array.isArray(input.items) ? input.items.filter(record) : []
+        if (rows.length > galleryItems) throw new UnsupportedPreviewContent('Gallery exceeds its image limit')
         return { ...base, type, items: await inOrder(rows, async (item, at) => ({
           image: await image(item.image, `Imagen ${at + 1}: `), caption: text(item.caption),
         })), diagnostics: unique(diagnostics) }

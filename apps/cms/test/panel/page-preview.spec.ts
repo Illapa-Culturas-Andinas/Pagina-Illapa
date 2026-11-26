@@ -50,8 +50,10 @@ test('saved six-block preview is structural, responsive, inert and diagnoses wit
   expect(desktopWidth).toBeLessThanOrEqual(960)
 
   await page.route('**/api/editorial/page-preview?*', route => route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Denied' }] }) }))
-  await panel.getByRole('button', { name: 'Actualizar vista previa', exact: true }).click()
+  const refresh = panel.getByRole('button', { name: 'Actualizar vista previa', exact: true })
+  await refresh.press('Enter')
   await expect(panel.getByRole('alert')).toContainText('Sin permiso')
+  await expect(refresh).toBeFocused()
   await page.unroute('**/api/editorial/page-preview?*')
   await panel.getByRole('button', { name: 'Actualizar vista previa', exact: true }).click()
   await expect(canvas).toBeVisible()

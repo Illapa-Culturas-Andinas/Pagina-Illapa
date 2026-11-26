@@ -18,6 +18,16 @@ const failure = (message: string, status: number): never => { throw new APIError
 const unavailable = () => failure('Sin permiso para ver esta vista previa o el sitio está archivado.', 403)
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
+/** Bounds distinct lookups and elapsed time for one preview request. */
+export const previewLookups = 400
+function previewBudget(deadline = Date.now() + 10000) {
+  let lookups = 0
+  return () => {
+    if (++lookups > previewLookups) failure('La página supera el límite de referencias de la vista previa.', 409)
+    if (Date.now() >= deadline) failure('La vista previa superó el tiempo disponible.', 503)
+  }
+}
+
 type Resource = {
   site: number
   site_key: string
@@ -48,17 +58,22 @@ export async function pagePreview(req: PayloadRequest): Promise<Response> {
     await preauthenticate(req)
     const actor = requireEditorialIdentity(req)
     const { siteId, id, version } = query(req)
-    const authorized = await req.payload.db.pool.query<Resource>(`SELECT s.id AS site,s.site_id AS site_key,s.status,
-      r.document_id,r.version_id,r.state,v.content_hash
-      FROM sites s JOIN site_memberships m ON m.site_id=s.id JOIN users u ON u.id=m.user_id
-      JOIN editorial_resources r ON r.site_id=s.id AND r.collection='pages' AND r.document_id=$2
-      JOIN editorial_revisions v ON v.collection=r.collection AND v.document_id=r.document_id
-        AND v.version_id=r.version_id AND v.site_id=r.site_id
-      WHERE s.site_id=$1 AND m.user_id=$3 AND m.role IN ('editor','reviewer','publisher')
-        AND (u.lock_until IS NULL OR u.lock_until<=CURRENT_TIMESTAMP) LIMIT 1`, [siteId, id, actor])
-    const resource = authorized.rows[0]
-    if (!resource || resource.status === 'archived') unavailable()
-    if (resource.version_id !== version) failure('La versión guardada cambió. Recargue el documento antes de consultar la preview.', 409)
+    const authorize = async () => {
+      const authorized = await req.payload.db.pool.query<Resource>(`SELECT s.id AS site,s.site_id AS site_key,s.status,
+        r.document_id,r.version_id,r.state,v.content_hash
+        FROM sites s JOIN site_memberships m ON m.site_id=s.id JOIN users u ON u.id=m.user_id
+        JOIN editorial_resources r ON r.site_id=s.id AND r.collection='pages' AND r.document_id=$2
+        JOIN editorial_revisions v ON v.collection=r.collection AND v.document_id=r.document_id
+          AND v.version_id=r.version_id AND v.site_id=r.site_id
+        WHERE s.site_id=$1 AND m.user_id=$3 AND m.role IN ('editor','reviewer','publisher')
+          AND (u.lock_until IS NULL OR u.lock_until<=CURRENT_TIMESTAMP) LIMIT 1`, [siteId, id, actor])
+      const resource = authorized.rows[0]
+      if (!resource || resource.status === 'archived') unavailable()
+      if (resource.version_id !== version) failure('La versión guardada cambió. Recargue el documento antes de consultar la preview.', 409)
+      return resource
+    }
+    const resource = await authorize()
+    const budget = previewBudget()
     const configured: unknown = req.payload.collections.pages.config.custom?.illapaEditorial?.contentFields
     if (!Array.isArray(configured) || !configured.every(field => typeof field === 'string')) failure('Configuración de preview no disponible.', 503)
     const fields = configured as readonly string[]
@@ -75,18 +90,21 @@ export async function pagePreview(req: PayloadRequest): Promise<Response> {
       let pending = links.get(key)
       if (!pending) {
         pending = (async () => {
+          budget()
           if (!(contentTypes as readonly string[]).includes(reference.collection)) return null
           const owned = await req.payload.db.pool.query<{ pathname: string | null }>(`SELECT c.pathname
             FROM editorial_resources r LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection
               AND c.document_id=r.document_id AND c.state='published'
             WHERE r.collection=$1 AND r.document_id=$2 AND r.site_id=$3 LIMIT 1`, [reference.collection, reference.id, resource.site])
           if (!owned.rows.length) return null
+          // A denial or database failure must fail the preview, not look like a missing link.
           const doc = await req.payload.findByID({ collection: reference.collection as CollectionSlug, id: reference.id,
-            req, overrideAccess: false, draft: true, depth: 0 })
+            req, overrideAccess: false, draft: true, depth: 0, disableErrors: true })
+          if (!doc) return null
           const title = Reflect.get(doc, 'title')
           return { collection: reference.collection, id: reference.id,
             title: typeof title === 'string' && title.trim() ? title : `#${reference.id}`, pathname: owned.rows[0].pathname }
-        })().catch(() => null)
+        })()
         links.set(key, pending)
       }
       return pending
@@ -99,6 +117,7 @@ export async function pagePreview(req: PayloadRequest): Promise<Response> {
       return pending
     }
     const loadMedia = async (mediaId: string): Promise<PreviewMedia | null> => {
+      budget()
       const result = await req.payload.db.pool.query<{
         title: string | null
         alt: string | null
@@ -128,11 +147,15 @@ export async function pagePreview(req: PayloadRequest): Promise<Response> {
 
     let sections
     try { sections = await projectPageSections(snapshot.sections, { link, media }) } catch (error) {
+      if (error instanceof APIError) throw error
       if (!(error instanceof UnsupportedPreviewContent)) throw error
       failure('La versión guardada contiene bloques que no admiten preview estructural.', 409)
     }
+    // Membership, user lock, site status and saved version may have changed while
+    // content was read: nothing is returned unless they still hold now.
+    const current = await authorize()
     return response({
-      siteId: resource.site_key, id: resource.document_id, version: resource.version_id, state: resource.state,
+      siteId: current.site_key, id: current.document_id, version: current.version_id, state: current.state,
       title: typeof snapshot.title === 'string' ? snapshot.title : `Página #${id}`,
       pageKind: typeof snapshot.pageKind === 'string' ? snapshot.pageKind : '', sections,
     })
