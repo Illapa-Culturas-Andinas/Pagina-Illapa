@@ -27,6 +27,19 @@ test('fail-closed configuration and disabled HTTP capture', async () => {
   } finally { await app.close() }
 })
 
+test('trusted proxies must be real addresses or bounded ranges, and the CMS database is refused', () => {
+  const proxies = value => readConfig({ INQUIRY_TRUSTED_PROXIES: value }).trustedProxies
+  assert.deepEqual(proxies('10.0.0.1,10.0.0.0/8,::1,fd00::/8'), ['10.0.0.1', '10.0.0.0/8', '::1', 'fd00::/8'])
+  for (const value of ['192.0.2.999', '10.0.0.0/33', '10.0.0.0/0', '10.0.0.0/', '10.0.0.0/8/8', 'fd00::/129', ':::', 'abc', '1']) {
+    assert.throws(() => proxies(value), value)
+  }
+  const cms = 'postgresql://cms:one@db.example.test:5432/illapa'
+  for (const same of [cms, 'postgresql://api:two@DB.example.test/illapa?sslmode=require']) {
+    assert.throws(() => readConfig({ DATABASE_URL: cms, INQUIRY_DATABASE_URL: same }), same)
+  }
+  readConfig({ DATABASE_URL: cms, INQUIRY_DATABASE_URL: 'postgresql://api:two@db.example.test:5432/illapa_inquiry' })
+})
+
 test('rate limiter denies overflow and capacity, resets expired windows', () => {
   const limiter = new InstanceLimiter(2, 1)
   assert.equal(limiter.allow('a', 0), true)
