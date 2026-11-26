@@ -46,18 +46,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -76,18 +79,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -106,18 +112,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -136,18 +145,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -168,6 +180,7 @@
       "get": {
         "operationId": "getListing",
         "summary": "List published content or taxonomy terms",
+        "description": "Content pages count effectively available documents after media withdrawal. Pages are filled up to limit when enough items remain. nextPage is set only when another available item exists, except page 100 always ends the exposed window. Requests beyond the end return an empty items array. Term pages are ordered by slug.",
         "parameters": [
           {
             "name": "siteId",
@@ -247,18 +260,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -277,18 +293,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -307,18 +326,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -337,18 +359,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -387,18 +412,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -417,18 +445,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -447,18 +478,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -477,18 +511,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -572,18 +609,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -622,18 +662,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -657,18 +700,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -692,18 +738,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -791,18 +840,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -833,18 +885,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -868,18 +923,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }
@@ -903,18 +961,21 @@
             "headers": {
               "Cache-Control": {
                 "description": "Always private, no-store, max-age=0",
+                "required": true,
                 "schema": {
                   "const": "private, no-store, max-age=0"
                 }
               },
               "X-Robots-Tag": {
                 "description": "Always noindex, nofollow",
+                "required": true,
                 "schema": {
                   "const": "noindex, nofollow"
                 }
               },
               "X-Content-Type-Options": {
                 "description": "Always nosniff",
+                "required": true,
                 "schema": {
                   "const": "nosniff"
                 }

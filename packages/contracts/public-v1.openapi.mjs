@@ -27,9 +27,9 @@ const siteId = { name: 'siteId', in: 'query', required: true, schema: { type: 's
 const pathname = { name: 'pathname', in: 'query', required: true, description: 'ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.', schema: { type: 'string', minLength: 1, maxLength: 240, pattern: '^/' } }
 const parameter = (name, schema, required = false, description) => ({ name, in: 'query', required, schema, ...(description ? { description } : {}) })
 const responseHeaders = {
-  'Cache-Control': { description: 'Always private, no-store, max-age=0', schema: { const: 'private, no-store, max-age=0' } },
-  'X-Robots-Tag': { description: 'Always noindex, nofollow', schema: { const: 'noindex, nofollow' } },
-  'X-Content-Type-Options': { description: 'Always nosniff', schema: { const: 'nosniff' } },
+  'Cache-Control': { description: 'Always private, no-store, max-age=0', required: true, schema: { const: 'private, no-store, max-age=0' } },
+  'X-Robots-Tag': { description: 'Always noindex, nofollow', required: true, schema: { const: 'noindex, nofollow' } },
+  'X-Content-Type-Options': { description: 'Always nosniff', required: true, schema: { const: 'nosniff' } },
 }
 const imageHeaders = { ...responseHeaders, 'Content-Security-Policy': { description: 'Sandbox', schema: { const: "default-src 'none'; sandbox" } }, 'Content-Type': { description: 'WebP response header, including empty error responses', schema: { const: 'image/webp' } } }
 const json = name => ({ 'application/json': { schema: ref(name) } })
@@ -45,7 +45,7 @@ export const openapi = {
   servers: [{ url: '/' }], security: [],
   paths: {
     '/public/v1/content': { get: { operationId: 'getContent', summary: 'Read published content', parameters: [siteId, pathname], responses: responses('PublicContentV1') } },
-    '/public/v1/listing': { get: { operationId: 'getListing', summary: 'List published content or taxonomy terms', parameters: [siteId, parameter('model', choice([...models, 'categories', 'tags']), true), parameter('category', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('tag', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('page', { type: 'integer', minimum: 1, maximum: 100, default: 1 }), parameter('limit', { type: 'integer', minimum: 1, maximum: 25, default: 10 })], responses: responses('PublicListingV1') } },
+    '/public/v1/listing': { get: { operationId: 'getListing', summary: 'List published content or taxonomy terms', description: 'Content pages count effectively available documents after media withdrawal. Pages are filled up to limit when enough items remain. nextPage is set only when another available item exists, except page 100 always ends the exposed window. Requests beyond the end return an empty items array. Term pages are ordered by slug.', parameters: [siteId, parameter('model', choice([...models, 'categories', 'tags']), true), parameter('category', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('tag', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('page', { type: 'integer', minimum: 1, maximum: 100, default: 1 }), parameter('limit', { type: 'integer', minimum: 1, maximum: 25, default: 10 })], responses: responses('PublicListingV1') } },
     '/public/v1/settings': { get: { operationId: 'getSettings', summary: 'Read published site settings', parameters: [siteId], responses: responses('PublicSettingsV1') } },
     '/public/v1/image': { get: imageOp('get'), head: imageOp('head') },
   },
