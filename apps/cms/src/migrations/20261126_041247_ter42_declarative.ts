@@ -25,7 +25,11 @@ export async function up({ db }: MigrateUpArgs) {
       "_order" integer NOT NULL,
       "_parent_id" integer NOT NULL,
       "id" varchar PRIMARY KEY NOT NULL,
-      "key" varchar NOT NULL CHECK ("key" ~ '^[a-z][a-zA-Z0-9]{0,47}$'),
+      "key" varchar NOT NULL CHECK (
+        "key" ~ '^[a-z][a-zA-Z0-9]{0,47}$'
+        AND "key" NOT IN ('id', 'site', 'definition', 'revision', 'values', 'createdAt', 'updatedAt',
+          'prototype', 'constructor', 'toString', 'toLocaleString', 'valueOf', 'hasOwnProperty',
+          'isPrototypeOf', 'propertyIsEnumerable')),
       "label" varchar NOT NULL CHECK (char_length("label") BETWEEN 1 AND 80),
       "type" "enum_declarative_definitions_attributes_type" NOT NULL,
       "required" boolean DEFAULT false NOT NULL,
@@ -121,10 +125,21 @@ export async function up({ db }: MigrateUpArgs) {
 
     -- Field rows may only be written before the version is sealed by its event.
     CREATE FUNCTION illapa_declarative_attribute_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE option_count integer; distinct_count integer; invalid_count integer;
     BEGIN
       IF EXISTS (SELECT 1 FROM declarative_events
           WHERE collection = 'declarative-definitions' AND document_id = NEW._parent_id) THEN
         RAISE EXCEPTION 'Definition version is sealed' USING ERRCODE = '23514';
+      END IF;
+      IF NEW.type = 'select' THEN
+        SELECT count(*), count(DISTINCT option), count(*) FILTER (WHERE char_length(option) NOT BETWEEN 1 AND 80
+            OR option <> btrim(option) OR option ~ '[[:cntrl:]]')
+          INTO option_count, distinct_count, invalid_count
+          FROM unnest(string_to_array(NEW.options, E'\n')) AS option;
+        IF option_count NOT BETWEEN 1 AND 50 OR distinct_count <> option_count OR invalid_count <> 0 THEN
+          RAISE EXCEPTION 'Select options must be 1 to 50 unique lines of at most 80 characters'
+            USING ERRCODE = '23514';
+        END IF;
       END IF;
       RETURN NEW;
     END $$;
