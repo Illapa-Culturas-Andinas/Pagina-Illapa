@@ -71,6 +71,8 @@ export interface Config {
     media: Media;
     sites: Site;
     'site-memberships': SiteMembership;
+    'editorial-policies': EditorialPolicy;
+    'policy-delegations': PolicyDelegation;
     tours: Tour;
     destinations: Destination;
     experiences: Experience;
@@ -92,6 +94,8 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     'site-memberships': SiteMembershipsSelect<false> | SiteMembershipsSelect<true>;
+    'editorial-policies': EditorialPoliciesSelect<false> | EditorialPoliciesSelect<true>;
+    'policy-delegations': PolicyDelegationsSelect<false> | PolicyDelegationsSelect<true>;
     tours: ToursSelect<false> | ToursSelect<true>;
     destinations: DestinationsSelect<false> | DestinationsSelect<true>;
     experiences: ExperiencesSelect<false> | ExperiencesSelect<true>;
@@ -219,6 +223,36 @@ export interface SiteMembership {
   user: number | User;
   site: number | Site;
   role: 'editor' | 'reviewer' | 'publisher';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "editorial-policies".
+ */
+export interface EditorialPolicy {
+  id: number;
+  siteKey: string;
+  model: 'tours' | 'destinations' | 'experiences' | 'articles' | 'pages' | 'categories' | 'tags' | 'site-settings';
+  revision: number;
+  reviewers: number;
+  extraReviewerRole?: ('editor' | 'publisher') | null;
+  reviewOnly?: boolean | null;
+  independentPublisher?: boolean | null;
+  actor?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "policy-delegations".
+ */
+export interface PolicyDelegation {
+  id: number;
+  siteKey: string;
+  user: number | User;
+  decision: 'grant' | 'revoke';
+  actor?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1257,6 +1291,14 @@ export interface PayloadLockedDocument {
         value: number | SiteMembership;
       } | null)
     | ({
+        relationTo: 'editorial-policies';
+        value: number | EditorialPolicy;
+      } | null)
+    | ({
+        relationTo: 'policy-delegations';
+        value: number | PolicyDelegation;
+      } | null)
+    | ({
         relationTo: 'tours';
         value: number | Tour;
       } | null)
@@ -1408,6 +1450,34 @@ export interface SiteMembershipsSelect<T extends boolean = true> {
   user?: T;
   site?: T;
   role?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "editorial-policies_select".
+ */
+export interface EditorialPoliciesSelect<T extends boolean = true> {
+  siteKey?: T;
+  model?: T;
+  revision?: T;
+  reviewers?: T;
+  extraReviewerRole?: T;
+  reviewOnly?: T;
+  independentPublisher?: T;
+  actor?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "policy-delegations_select".
+ */
+export interface PolicyDelegationsSelect<T extends boolean = true> {
+  siteKey?: T;
+  user?: T;
+  decision?: T;
+  actor?: T;
   updatedAt?: T;
   createdAt?: T;
 }

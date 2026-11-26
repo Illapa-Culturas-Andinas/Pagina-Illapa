@@ -8,6 +8,7 @@ import { Media } from './collections/Media'
 import { settingsFields } from './collections/SiteSettings'
 import { Sites } from './collections/Sites'
 import { Users } from './collections/Users'
+import { EditorialPolicies, PolicyDelegations } from './collections/EditorialPolicies'
 import { SiteMemberships } from './collections/SiteMemberships'
 import { safeLoggerOptions } from './logging/safeLogger'
 import { editorialCollection } from './editorial/collection'
@@ -29,7 +30,7 @@ export function createCMSConfig(): Config { return {
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
     },
   },
-  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
+  collections: [Users, Media, Sites, SiteMemberships, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
     ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true, workspace: { label: type } })),
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
     DeclarativeDefinitions, DeclarativeEntries],
