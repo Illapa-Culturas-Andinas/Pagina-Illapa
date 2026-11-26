@@ -5,7 +5,12 @@ programación, alertas, cifrado de transporte o cifrado de almacenamiento.
 
 ## Herramientas
 
-Node 24.22.1, pnpm 11.28.11, PostgreSQL 17 `pg_dump`, `pg_restore`, `psql` y Docker.
+Node 24.22.1, pnpm 11.28.11 y PostgreSQL 17 `pg_dump`, `pg_restore`, `psql`. Si el host no
+tiene esas herramientas, o son de otra versión mayor, defina `ILLAPA_POSTGRES_CONTAINER` con
+el nombre de un contenedor PostgreSQL 17: las herramientas se ejecutan dentro de él contra su
+propio servidor, por lo que las URL deben apuntar a loopback y corresponder a ese contenedor.
+`node --test tools/ops/rehearsal.test.mjs` ensaya respaldo, restauración y rechazos sobre una
+base local desechable ya migrada; el job `verify` de CI lo ejecuta.
 Los CLIs son JavaScript sin dependencias nuevas:
 
 - `tools/ops/backup.mjs`: dump PostgreSQL custom y copia de `ILLAPA_MEDIA_DIR`.
@@ -28,7 +33,7 @@ RTO ni retención: son decisiones pendientes.
 ## Contenedor desechable en Windows
 
 ```powershell
-$env:PATH = "C:\Users\User\.local\illapa-toolchain\node-v24.22.1-win-x64;" + $env:PATH
+$env:ILLAPA_POSTGRES_CONTAINER = "illapa-ter33-pg"
 $pgPassword = "ter33-local-only"
 docker rm -f illapa-ter33-pg 2>$null
 docker run -d --name illapa-ter33-pg -p 127.0.0.1:55437:5432 `
