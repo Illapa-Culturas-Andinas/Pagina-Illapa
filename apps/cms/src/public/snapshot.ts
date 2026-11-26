@@ -2,7 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, type Payload, type PayloadRequest } from 'payload'
 import { PublicReadError } from './query'
 
-export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload['db']['drizzle'] }
+export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload['db']['drizzle']; checkBudget: () => Promise<void> }
 export const publicReadBudgetMs = 8000
 
 export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>) {
@@ -29,18 +29,20 @@ async function once<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T
   try {
     const db = payload.db.sessions?.[transactionID]?.db as typeof payload.db.drizzle | undefined
     if (!db) throw new PublicReadError(503)
-    const remaining = deadline - Date.now()
-    if (remaining <= 0) throw new PublicReadError(503)
-    // PostgreSQL 17 terminates the transaction even when many individually
-    // quick queries are issued. The cap is local to this public read.
-    await db.execute(sql`SELECT set_config('transaction_timeout', ${String(remaining)}, true),
-      set_config('statement_timeout', ${String(Math.min(4000, remaining))}, true)`)
-    const result = await read({ payload, req, db })
+    const checkBudget = async () => {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) throw new PublicReadError(503)
+      // A canceled statement leaves the transaction available for rollback;
+      // transaction_timeout instead kills the pooled client connection.
+      await db.execute(sql`SELECT set_config('statement_timeout', ${String(Math.min(4000, remaining))}, true)`)
+    }
+    await checkBudget()
+    const result = await read({ payload, req, db, checkBudget })
+    if (Date.now() >= deadline) throw new PublicReadError(503)
     await payload.db.commitTransaction(transactionID)
     return result
   } catch (error) {
-    // transaction_timeout may already have terminated its pooled connection.
-    try { await payload.db.rollbackTransaction(transactionID) } catch { /* preserve the read failure */ }
+    await payload.db.rollbackTransaction(transactionID)
     throw error
   }
 }

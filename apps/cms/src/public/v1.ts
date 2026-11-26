@@ -58,7 +58,8 @@ export function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyM
     requirement.imageIds.every(value => media.get(value)?.kind === 'image')
 }
 
-export async function projectRoute({ payload, req, db }: PublicContext, siteId: string, pathname: string, extensions = false) {
+export async function projectRoute({ payload, req, db, checkBudget }: PublicContext, siteId: string, pathname: string, extensions = false) {
+  await checkBudget()
   const owner = (await db.execute<{ site_id: number; collection: string; document_id: string; version_id: string; content_hash: string }>(sql`
     SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash
     FROM sites s JOIN route_claims c ON c.site_id=s.id

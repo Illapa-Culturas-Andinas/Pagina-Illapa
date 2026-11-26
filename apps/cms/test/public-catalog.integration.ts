@@ -115,8 +115,11 @@ try {
     assert.equal((await get(settings, '')).status, 404)
   } finally { await payload.db.pool.query("UPDATE sites SET status='active' WHERE id=$1", [site]) }
   const started = Date.now()
-  const timedOut = await publicResponse(() => publicSnapshot(payload, async ({ db }) => {
-    for (let step = 0; step < 3; step++) await db.execute(sql`SELECT pg_sleep(3)`)
+  const timedOut = await publicResponse(() => publicSnapshot(payload, async ({ db, checkBudget }) => {
+    for (let step = 0; step < 3; step++) {
+      await checkBudget()
+      await db.execute(sql`SELECT pg_sleep(3)`)
+    }
   }))
   assert.equal(timedOut.status, 503, 'several short statements must not escape the total public transaction budget')
   assert.match(timedOut.headers.get('cache-control') ?? '', /no-store/)
