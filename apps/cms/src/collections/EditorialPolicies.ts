@@ -19,6 +19,14 @@ function guard(fields: string[]): CollectionBeforeOperationHook {
 }
 
 const deny = () => false
+const integer = (maximum: number) => (value: unknown) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= maximum || `Indique un entero de 1 a ${maximum}.`
+
+async function siteStatus(db: Awaited<ReturnType<typeof lockAuthority>>, siteKey: unknown) {
+  const { rows: [site] } = await db.execute<{ status: string }>(sql`SELECT status::text AS status FROM sites WHERE site_id=${String(siteKey)}`)
+  if (!site) throw new APIError('Unknown Site ID', 400)
+  return site.status
+}
 const siteField: Field = { name: 'siteKey', type: 'text', required: true, label: 'Site ID' }
 const actorField: Field = { name: 'actor', type: 'number', admin: { readOnly: true } }
 
@@ -42,9 +50,11 @@ export const PolicyDelegations: CollectionConfig = {
   hooks: {
     beforeOperation: [guard(['user', 'decision', 'siteKey'])],
     beforeChange: [async ({ req, data }) => {
-      await lockAuthority(req)
+      const db = await lockAuthority(req)
       const actor = await currentActor(req)
       if (actor.role !== 'administrator' || actor.id === Number(data.user)) throw new APIError('Independent administrator required', 403)
+      // Revocation stays available on archived sites.
+      if (await siteStatus(db, data.siteKey) === 'archived' && data.decision === 'grant') throw new APIError('Archived site', 409)
       return { ...data, actor: actor.id }
     }],
   },
@@ -67,6 +77,7 @@ export const EditorialPolicies: CollectionConfig = {
         const grant = await db.execute(sql`SELECT 1 FROM editorial_policy_managers WHERE site_key=${data.siteKey} AND user_id=${actor.id}`)
         if (!grant.rows.length) throw new APIError('Policy authority required', 403)
       }
+      if (await siteStatus(db, data.siteKey) === 'archived') throw new APIError('Archived site', 409)
       const latest = await db.execute<{ revision: number }>(sql`SELECT revision FROM editorial_policies WHERE site_key=${data.siteKey}
         AND model=${data.model} ORDER BY revision DESC LIMIT 1`)
       if (data.revision !== Number(latest.rows[0]?.revision ?? 0) + 1) throw new APIError('Next consecutive policy version required', 409)
@@ -74,8 +85,8 @@ export const EditorialPolicies: CollectionConfig = {
     }],
   },
   fields: [siteField, { name: 'model', type: 'select', required: true, options: [...editorialTypes, 'site-settings'] },
-    { name: 'revision', type: 'number', required: true, min: 1 },
-    { name: 'reviewers', type: 'number', required: true, min: 1, max: 8, defaultValue: 1 },
+    { name: 'revision', type: 'number', required: true, min: 1, validate: integer(2147483647) },
+    { name: 'reviewers', type: 'number', required: true, min: 1, max: 8, defaultValue: 1, validate: integer(8) },
     { name: 'extraReviewerRole', type: 'select', options: ['editor', 'publisher'], label: 'Additional role required to approve' },
     { name: 'reviewOnly', type: 'checkbox', defaultValue: false, label: 'Disable publication for this submission' },
     { name: 'independentPublisher', type: 'checkbox', defaultValue: false, label: 'Require publisher distinct from author and reviewers' }, actorField],

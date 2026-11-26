@@ -65,5 +65,18 @@ export async function verifyPolicies(payload: Payload, base: string, token: stri
   for (const { id } of cleanup) await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id })
   for (const table of ['editorial_policies', 'policy_delegations']) {
     await assert.rejects(() => payload.db.pool.query('UPDATE ' + table + ' SET actor=actor'), /immutable/)
+    await assert.rejects(() => payload.db.pool.query('TRUNCATE ' + table + ' CASCADE'), /immutable/)
   }
+  // Invalid input is a validation error, not a database failure.
+  for (const reviewers of [0, 1.5, 9]) {
+    assert.equal((await fetch(base + '/api/editorial-policies', { method: 'POST', headers: { authorization: 'JWT ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ siteKey, model, revision: 4, reviewers }) })).ok, false)
+    await assert.rejects(() => payload.create({ collection: 'editorial-policies', user: admin, data: { siteKey, model, revision: 4, reviewers } }))
+  }
+  await assert.rejects(() => policy(1, 1, admin, 'ter10-unknown'), /Unknown Site ID/)
+  // Direct SQL that bypasses the hooks cannot mint authority.
+  await assert.rejects(() => payload.db.pool.query(`INSERT INTO policy_delegations (site_key,user_id,decision,actor)
+    VALUES ($1,$2,'grant',$3)`, [siteKey, publisher.id, editor.id]), /governance authority/)
+  await assert.rejects(() => payload.db.pool.query(`INSERT INTO editorial_policies (site_key,model,revision,reviewers,actor)
+    VALUES ($1,$2,9,1,$3)`, [siteKey, model, editor.id]), /governance authority/)
 }
