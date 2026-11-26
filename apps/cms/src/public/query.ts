@@ -1,5 +1,6 @@
 import { normalizePathname } from '../routing/pathname.ts'
-import { isCatalogModel, isTermSlug } from './catalog-contract.ts'
+import { isCatalogModel, isTermSlug, type TermModel } from './catalog-contract.ts'
+import { galleryItems, imageVariants, type ImageVariant } from './contract.ts'
 
 export class PublicReadError extends Error {
   status: 400 | 404 | 503
@@ -28,39 +29,95 @@ export function parseSettingsQuery(url: string, allowed: string) {
 }
 
 export function parseListingQuery(url: string, allowed: string) {
-  const params = closedParams(url, ['siteId', 'model', 'category', 'tag', 'page', 'limit'])
+  const params = closedParams(url, ['siteId', 'model', 'category', 'tag', 'related', 'page', 'limit'])
   const model = params.get('model'), category = params.get('category'), tag = params.get('tag')
+  const rawRelated = params.get('related')
   if (!isCatalogModel(model) || (category !== null && !isTermSlug(category)) || (tag !== null && !isTermSlug(tag)) ||
-    ((model === 'categories' || model === 'tags') && (tag || category))) throw new PublicReadError(400)
+    ((model === 'categories' || model === 'tags') && (tag !== null || category !== null || rawRelated !== null))) throw new PublicReadError(400)
+  const related = rawRelated === null ? null : pathnameValue(rawRelated)
   const number = (key: string, fallback: number, max: number) => {
     const raw = params.get(key)
     if (raw === null) return fallback
     if (!/^[1-9]\d*$/.test(raw) || Number(raw) > max) throw new PublicReadError(400)
     return Number(raw)
   }
-  return { siteId: authorizedSite(params, allowed), model, category, tag, page: number('page', 1, 100), limit: number('limit', 10, 25) }
+  return { siteId: authorizedSite(params, allowed), model, category, tag, related, page: number('page', 1, 100), limit: number('limit', 10, 25) }
+}
+
+function pathnameValue(raw: string) {
+  try { return normalizePathname(raw) } catch { throw new PublicReadError(400) }
+}
+
+export function parseTermQuery(url: string, allowed: string): { siteId: string; model: TermModel; slug: string } {
+  const params = closedParams(url, ['siteId', 'model', 'slug'])
+  const model = params.get('model'), slug = params.get('slug')
+  if (model !== 'categories' && model !== 'tags' || !isTermSlug(slug)) throw new PublicReadError(400)
+  return { siteId: authorizedSite(params, allowed), model, slug }
 }
 
 export function parsePublicQuery(url: string, allowed: string): { siteId: string; pathname: string } {
   const params = new URL(url).searchParams
   if ([...params.keys()].some(key => !['siteId', 'pathname'].includes(key)) || params.getAll('siteId').length !== 1 || params.getAll('pathname').length !== 1) throw new PublicReadError(400)
-  const raw = params.get('pathname')!
-  let pathname: string
-  try { pathname = normalizePathname(raw) } catch { throw new PublicReadError(400) }
-  return { siteId: authorizedSite(params, allowed), pathname }
+  return { siteId: authorizedSite(params, allowed), pathname: pathnameValue(params.get('pathname')!) }
 }
 
-export function parseImageQuery(url: string, allowed: string): { siteId: string; pathname: string; section: number; variant: 'original' | 'card' | 'hero'; generation: string } {
-  const params = closedParams(url, ['siteId', 'pathname', 'section', 'variant', 'generation'])
-  if (params.getAll('pathname').length !== 1 || params.getAll('section').length !== 1 ||
-    params.getAll('variant').length !== 1 || params.getAll('generation').length !== 1) throw new PublicReadError(400)
-  let pathname: string
-  try { pathname = normalizePathname(params.get('pathname')!) } catch { throw new PublicReadError(400) }
-  const raw = params.get('section')!
-  if (!/^(0|[1-9][0-9]?)$/.test(raw)) throw new PublicReadError(400)
-  const variant = params.get('variant')
-  if (variant !== 'original' && variant !== 'card' && variant !== 'hero') throw new PublicReadError(400)
-  const generation = params.get('generation')!
-  if (!/^[a-f0-9]{32}$/.test(generation)) throw new PublicReadError(400)
-  return { siteId: authorizedSite(params, allowed), pathname, section: Number(raw), variant, generation }
+/** A use of one image inside a published snapshot. */
+export type ImageTarget =
+  | { pathname: string; section: number; item?: number }
+  | { pathname: string; slot: 'hero' | 'social' }
+  | { pathname: string; slot: 'gallery'; item: number }
+  | { brand: 'logo' }
+  | { model: TermModel; term: string }
+export type ImageQuery = ImageTarget & { siteId: string; variant: ImageVariant; generation: string }
+
+const imageKeys = ['siteId', 'pathname', 'section', 'slot', 'item', 'brand', 'model', 'term', 'variant', 'generation'] as const
+
+/** Canonical URL: the projection emits it and the image route compares it. */
+export function publicImageURL(query: ImageQuery): string {
+  const values = query as Record<string, unknown>
+  return '/public/v1/image?' + new URLSearchParams(imageKeys.flatMap(key =>
+    values[key] === undefined ? [] : [[key, String(values[key])]])).toString()
+}
+
+export function parseImageQuery(url: string, allowed: string): ImageQuery {
+  const params = closedParams(url, [...imageKeys])
+  const variant = params.get('variant') as ImageVariant
+  const generation = params.get('generation') ?? ''
+  if (!imageVariants.includes(variant) || !/^[a-f0-9]{32}$/.test(generation)) throw new PublicReadError(400)
+  const only = (...keys: string[]) => {
+    if ([...params.keys()].some(key => !['siteId', 'variant', 'generation', ...keys].includes(key))) throw new PublicReadError(400)
+  }
+  const index = (key: string, max: number) => {
+    const raw = params.get(key) ?? ''
+    if (!/^(0|[1-9][0-9]?)$/.test(raw) || Number(raw) > max) throw new PublicReadError(400)
+    return Number(raw)
+  }
+  let target: ImageTarget
+  if (params.has('brand')) {
+    only('brand')
+    if (params.get('brand') !== 'logo') throw new PublicReadError(400)
+    target = { brand: 'logo' }
+  } else if (params.has('model') || params.has('term')) {
+    only('model', 'term')
+    const model = params.get('model'), term = params.get('term')
+    if (model !== 'categories' && model !== 'tags' || !isTermSlug(term)) throw new PublicReadError(400)
+    target = { model, term }
+  } else {
+    const raw = params.get('pathname')
+    if (raw === null || params.has('section') === params.has('slot')) throw new PublicReadError(400)
+    const pathname = pathnameValue(raw)
+    const slot = params.get('slot')
+    if (slot === null) {
+      only('pathname', 'section', 'item')
+      target = { pathname, section: index('section', 99), ...(params.has('item') ? { item: index('item', galleryItems - 1) } : {}) }
+    } else if (slot === 'gallery') {
+      only('pathname', 'slot', 'item')
+      target = { pathname, slot, item: index('item', 99) }
+    } else {
+      only('pathname', 'slot')
+      if (slot !== 'hero' && slot !== 'social') throw new PublicReadError(400)
+      target = { pathname, slot }
+    }
+  }
+  return { ...target, siteId: authorizedSite(params, allowed), variant, generation }
 }

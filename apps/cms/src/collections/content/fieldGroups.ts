@@ -34,7 +34,7 @@ export const commonFields = (): Field[] => [
     { name: 'asset', type: 'relationship', relationTo: 'media', required: true,
       filterOptions: ({ data }) => ({ site: { equals: data?.site } }) },
     text('assetReference'), text('rightsEvidence'), text('alt'),
-    { name: 'usage', type: 'select', required: true, options: ['gallery', 'social', 'document'] },
+    { name: 'usage', type: 'select', required: true, options: ['gallery', 'social', 'document', 'hero'] },
   ] },
   list('contextualLinks', [text('label', true), contentReference('target')]),
 ]

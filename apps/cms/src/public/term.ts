@@ -1,0 +1,83 @@
+import { sql } from '@payloadcms/db-postgres'
+import type { Payload } from 'payload'
+import { PublicReadError } from './query'
+import { id, optionalString } from './projections'
+import { activeSite, publishedSnapshot } from './evidence'
+import { imageGeneration } from './image-generation'
+import { availableMedia, publicImage } from './media'
+import { publicSnapshot, type PublicContext } from './snapshot'
+import { isPublicTermV1, relatedTerms, type TermModel } from './catalog-contract'
+
+type Claim = { document_id: string; slug: string }
+const table = (model: TermModel) => model === 'tags' ? sql`tags` : sql`categories`
+
+/** Published slug claims whose current published row still carries that slug. */
+export async function termClaims(ctx: PublicContext, site: number, model: TermModel, where: ReturnType<typeof sql>, page: ReturnType<typeof sql>) {
+  await ctx.checkBudget()
+  const { rows } = await ctx.db.execute<Claim>(sql`
+    SELECT c.document_id,c.slug FROM taxonomy_slug_claims c JOIN ${table(model)} t
+      ON t.id::text=c.document_id AND t.slug=c.slug AND t.site_id=c.site_id AND t._status='published'
+    WHERE c.site_id=${site} AND c.collection=${model} AND c.published ${where}
+    ORDER BY c.slug COLLATE "C" ${page}`)
+  return rows
+}
+
+export async function readClaimedTerm(ctx: PublicContext, site: number, model: TermModel, claim: Claim) {
+  const snapshot = await publishedSnapshot(ctx, site, model, claim.document_id)
+  if (claim.slug !== snapshot.data.slug || typeof snapshot.data.title !== 'string') throw new PublicReadError(503)
+  return { ...snapshot, document: claim.document_id, slug: claim.slug, title: snapshot.data.title }
+}
+
+const claimFor = async (ctx: PublicContext, site: number, model: TermModel, document: string) =>
+  (await termClaims(ctx, site, model, sql`AND c.document_id=${document}`, sql`LIMIT 1`))[0]
+
+/** Data for a taxonomy hub. It grants no public URL: routing and indexing policy
+ * for categories remain the consumer's pending decision.
+ */
+export async function projectTerm(ctx: PublicContext, siteId: string, model: TermModel, slug: string, { hierarchy = true } = {}) {
+  const { id: site } = await activeSite(ctx, siteId)
+  const [claim] = await termClaims(ctx, site, model, sql`AND c.slug=${slug}`, sql`LIMIT 1`)
+  if (!claim) throw new PublicReadError(404)
+  const term = await readClaimedTerm(ctx, site, model, claim)
+  const mediaId = id(term.data.image)
+  const media = await availableMedia(ctx.db, site, mediaId ? [mediaId] : [])
+  const image = mediaId && media.get(mediaId)?.kind === 'image' ? publicImage({ images: ctx.images, siteId,
+    target: { model, term: slug }, generation: imageGeneration(siteId, `${model}:${slug}`, term.version, term.hash), media, mediaId }) : null
+
+  const ancestors: { slug: string; title: string }[] = []
+  const children: { slug: string; title: string; sortOrder: number }[] = []
+  let childrenTruncated = false
+  if (hierarchy) {
+    const seen = new Set([term.document])
+    let parent = id(term.data.parent)
+    for (let depth = 0; parent; depth++) {
+      if (depth >= 20 || seen.has(parent)) throw new PublicReadError(503)
+      seen.add(parent)
+      const above = await claimFor(ctx, site, model, parent)
+      if (!above) break
+      const ancestor = await readClaimedTerm(ctx, site, model, above)
+      ancestors.unshift({ slug: ancestor.slug, title: ancestor.title })
+      parent = id(ancestor.data.parent)
+    }
+    const linked = await termClaims(ctx, site, model, sql`AND EXISTS (SELECT 1 FROM content_links l
+      WHERE l.collection=${model} AND l.document_id=c.document_id AND l.slot='published' AND l.field_path='parent'
+      AND l.target_collection=${model} AND l.target_id=${term.document})`, sql`LIMIT ${relatedTerms + 1}`)
+    childrenTruncated = linked.length > relatedTerms
+    for (const row of linked.slice(0, relatedTerms)) {
+      const child = await readClaimedTerm(ctx, site, model, row)
+      children.push({ slug: child.slug, title: child.title, sortOrder: Number(child.data.sortOrder ?? 0) })
+    }
+    children.sort((a, b) => a.sortOrder - b.sortOrder || (a.slug < b.slug ? -1 : 1))
+  }
+  const description = optionalString(term.data.description)
+  const result = { schemaVersion: 1, siteId, model, slug, title: term.title,
+    ...(description !== undefined ? { description } : {}),
+    indexIntent: term.data.indexIntent === 'index' ? 'index' : 'noindex', image, ancestors,
+    children: children.map(child => ({ slug: child.slug, title: child.title })), childrenTruncated }
+  if (!isPublicTermV1(result)) throw new PublicReadError(503)
+  return result
+}
+
+export function readTerm(payload: Payload, { siteId, model, slug }: { siteId: string; model: TermModel; slug: string }) {
+  return publicSnapshot(payload, ctx => projectTerm(ctx, siteId, model, slug))
+}

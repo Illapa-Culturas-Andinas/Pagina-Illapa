@@ -32,5 +32,8 @@ export type PageBlockV1 =
   | { blockType: 'prose'; heading: string; body: ProseBodyV1 }
   | { blockType: 'selection'; heading: string; items: ContentReferenceV1[] }
   | { blockType: 'governed-image'; heading: string; image: number }
+  | { blockType: 'hero'; heading: string; text?: string | null; image: number }
+  | { blockType: 'cta'; heading: string; text?: string | null; label: string; target: ContentReferenceV1 }
+  | { blockType: 'gallery'; heading: string; items: { image: number; caption?: string | null }[] }
 
 export type PageBlocksV1 = { version: 1; sections: PageBlockV1[] }

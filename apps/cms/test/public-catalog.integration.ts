@@ -83,10 +83,10 @@ try {
   }
   assert.deepEqual((await (await get(listing, '&model=pages', 'combined-second')).json()).items, [])
   const first = await (await get(listing, '&model=categories&limit=1')).json()
-  assert.deepEqual(first.items, [{ slug: 'child-category', title: 'Child category' }])
+  assert.deepEqual(first.items, [{ slug: 'child-category', title: 'Child category', parent: 'private-category' }])
   assert.equal(first.nextPage, 2)
   const second = await (await get(listing, '&model=categories&limit=1&page=2')).json()
-  assert.deepEqual(second.items, [{ slug: 'private-category', title: 'Private category' }])
+  assert.deepEqual(second.items, [{ slug: 'private-category', title: 'Private category', parent: null }])
   assert.equal(second.nextPage, null)
   assert.equal(second.truncated, false)
   const settingsDTO = await (await get(settings, '')).json()

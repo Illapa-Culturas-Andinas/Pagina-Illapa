@@ -11,6 +11,7 @@ import * as migration_20261124_024719_private_taxonomies from './20261124_024719
 import * as migration_20261124_042958_site_settings from './20261124_042958_site_settings';
 import * as publicImageBlock from './20261124_090000_public_image_block';
 import * as declarative from './20261126_041247_ter42_declarative';
+import * as publicContract from './20261126_212926_ter13_public_contract';
 
 export const migrations = [
   {
@@ -58,4 +59,5 @@ export const migrations = [
   { ...publicImageBlock, name: '20261124_090000_public_image_block' },
   { ...taxonomyAdmin, name: '20261124_120000_taxonomy_admin' },
   { ...declarative, name: '20261126_041247_ter42_declarative' },
+  { ...publicContract, name: '20261126_212926_ter13_public_contract' },
 ];

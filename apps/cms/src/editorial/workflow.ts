@@ -26,9 +26,23 @@ function canonical(value: unknown): unknown {
 }
 export function fingerprint(version: object, fields: readonly string[], site: number, taxonomy = false) {
   // Historical snapshots predate taxonomy assignments. Payload materializes absent hasMany values as [].
+  // Settings snapshots approved before branding and submenus carry neither value.
+  const settings = fields.includes('mainNavigation') && fields.includes('footerNavigation')
   const digestFields = fields.filter(key => !(['categories', 'tags'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length) &&
-    !(taxonomy && taxonomyMetadata.includes(key) && Reflect.get(version, key) == null))
-  return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(digestFields.map(key => [key, Reflect.get(version, key)])) }))).digest('hex')
+    !(taxonomy && taxonomyMetadata.includes(key) && Reflect.get(version, key) == null) &&
+    !(settings && key === 'logo' && Reflect.get(version, key) == null))
+  const value = (key: string) => settings && (key === 'mainNavigation' || key === 'footerNavigation')
+    ? withoutEmptySubItems(Reflect.get(version, key)) : Reflect.get(version, key)
+  return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(digestFields.map(key => [key, value(key)])) }))).digest('hex')
+}
+
+function withoutEmptySubItems(rows: unknown) {
+  if (!Array.isArray(rows)) return rows
+  return rows.map(row => {
+    if (!row || typeof row !== 'object') return row
+    const { subItems, ...rest } = row as Record<string, unknown>
+    return subItems == null || Array.isArray(subItems) && !subItems.length ? rest : row
+  })
 }
 
 /** The sole write entry point, for authenticated REST and trusted server callers.

@@ -1,12 +1,13 @@
 import { sql } from '@payloadcms/db-postgres'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import type { CollectionSlug, Payload } from 'payload'
-import { getPublicProjection, record, id, requiredString, optionalString, array, type PublicExtensionProjection } from './projections'
+import { getPublicProjection, record, id, requiredString, optionalString, array, contentMedia, isImageUsage, type PublicExtensionProjection, type RouteImageUse } from './projections'
 import { fingerprint } from '../editorial/workflow'
 import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
 import { imageGeneration } from './image-generation'
-import { isPublicContentV1, type PublicContentV1, publicCollections, type PublicCollection, type PublicLink, type RichNode } from './contract'
+import { availableMedia, publicImage, type MediaRow } from './media'
+import { isPublicContentV1, relatedLinks, type PublicContentV1, publicCollections, type PublicCollection, type PublicLink, type RichNode } from './contract'
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
 
@@ -28,29 +29,16 @@ export function readConfiguredPublicContent(payload: Payload, siteId: string, pa
   return publicSnapshot(payload, ctx => projectRoute(ctx, siteId, pathname, true))
 }
 
-type MediaRow = { id: number; kind: string; title: string; alt: string }
 type MediaRequirement = { ids: string[]; imageIds: string[] }
 
 export function requiredMedia(data: Record<string, unknown>, sections: ReturnType<NonNullable<PublicExtensionProjection['sections']>>): MediaRequirement {
   const mediaRows = Array.isArray(data.mediaReferences) ? data.mediaReferences : []
   if (mediaRows.length > 100) throw new PublicReadError(503)
-  const imageIds = sections.flatMap(({ block, row }) => block.imageId ? [block.imageId(row)] : [])
+  const blockImages = sections.flatMap(({ block, row }) => block.imageIds?.(row) ?? [])
   const referenceIds = mediaRows.map(row => record(row) ? id(row.asset) : null)
-  if ([...imageIds, ...referenceIds].some(value => value === null)) throw new PublicReadError(503)
-  return { ids: [...new Set([...imageIds, ...referenceIds] as string[])], imageIds: imageIds as string[] }
-}
-
-export async function availableMedia(db: PublicContext['db'], site: number, ids: string[]) {
-  const media = new Map<string, MediaRow>()
-  if (!ids.length) return media
-  const current = await db.execute<MediaRow>(sql`
-    SELECT m.id,m.kind,l.title,l.alt FROM available_media m
-    JOIN sites s ON s.id=m.site_id AND s.status='active'
-    JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text
-    WHERE m.site_id=${site} AND m.state='published'
-      AND m.id IN (${sql.join(ids.map(value => sql`${value}::integer`), sql`,`)})`)
-  for (const row of current.rows) media.set(String(row.id), row)
-  return media
+  const referenceImages = mediaRows.flatMap(row => record(row) && isImageUsage(row.usage) ? [id(row.asset)] : [])
+  if ([...blockImages, ...referenceIds].some(value => value === null)) throw new PublicReadError(503)
+  return { ids: [...new Set([...blockImages, ...referenceIds] as string[])], imageIds: [...blockImages, ...referenceImages] as string[] }
 }
 
 export function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyMap<string, MediaRow>) {
@@ -58,7 +46,9 @@ export function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyM
     requirement.imageIds.every(value => media.get(value)?.kind === 'image')
 }
 
-export async function projectRoute({ payload, req, db, checkBudget }: PublicContext, siteId: string, pathname: string, extensions = false) {
+type RouteRow = { collection: string; document_id: string; pathname: string; version_id: string; content_hash: string }
+
+export async function projectRoute({ payload, req, db, checkBudget, images }: PublicContext, siteId: string, pathname: string, extensions = false) {
   await checkBudget()
   const owner = (await db.execute<{ site_id: number; collection: string; document_id: string; version_id: string; content_hash: string }>(sql`
     SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash
@@ -85,7 +75,7 @@ export async function projectRoute({ payload, req, db, checkBudget }: PublicCont
   const media = await availableMedia(db, owner.site_id, ownerMedia.ids)
   if (!hasRequiredMedia(ownerMedia, media)) throw new PublicReadError(404)
   const links = new Map<string, PublicLink>()
-  const rows = await db.execute<{ collection: string; document_id: string; pathname: string; version_id: string; content_hash: string }>(sql`
+  const rows = await db.execute<RouteRow>(sql`
     SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash
     FROM route_claims c JOIN sites s ON s.id=c.site_id
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
@@ -98,8 +88,25 @@ export async function projectRoute({ payload, req, db, checkBudget }: PublicCont
       OR c.pathname='/' OR c.pathname=${pathname} OR ${pathname} LIKE c.pathname || '%')
     LIMIT 201`)
   if (rows.rows.length > 200) throw new PublicReadError(503)
-  const byCollection = new Map<PublicCollection, typeof rows.rows>()
-  for (const row of rows.rows) {
+  // Descendants have their own bound so a large hub stays readable.
+  let childRows: RouteRow[] = []
+  if (projection?.parentBreadcrumbs) {
+    await checkBudget()
+    childRows = (await db.execute<RouteRow>(sql`
+      SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash
+      FROM content_links l JOIN route_claims c ON c.collection=l.collection AND c.document_id=l.document_id AND c.state='published'
+      JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
+        AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
+      JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
+        AND r.version_id=e.version_id AND r.site_id=c.site_id
+      WHERE c.site_id=${owner.site_id} AND l.collection=${owner.collection} AND l.target_collection=${owner.collection}
+        AND l.target_id=${owner.document_id} AND l.slot='published' AND l.field_path='parent'
+      ORDER BY c.pathname COLLATE "C" LIMIT ${relatedLinks + 1}`)).rows
+  }
+  const childrenTruncated = childRows.length > relatedLinks
+  childRows = childRows.slice(0, relatedLinks)
+  const byCollection = new Map<PublicCollection, RouteRow[]>()
+  for (const row of new Map([...rows.rows, ...childRows].map(row => [`${row.collection}:${row.document_id}`, row])).values()) {
     const target = getPublicProjection(row.collection)
     if (!target) continue
     const group = byCollection.get(target.collection) ?? []
@@ -107,7 +114,7 @@ export async function projectRoute({ payload, req, db, checkBudget }: PublicCont
     byCollection.set(target.collection, group)
   }
   // Payload returns exact native versions in one bounded query per collection.
-  const candidates: { collection: PublicCollection; row: (typeof rows.rows)[number]; title: string; media: MediaRequirement }[] = []
+  const candidates: { collection: PublicCollection; row: RouteRow; title: string; media: MediaRequirement }[] = []
   for (const [collection, targets] of byCollection) {
     const targetFields = publicationFields(payload, collection)
     const versions = await payload.findVersions({ collection, req, overrideAccess: true,
@@ -167,10 +174,12 @@ export async function projectRoute({ payload, req, db, checkBudget }: PublicCont
     return convert((value as { root: unknown }).root) as RichNode
   }
   const generation = imageGeneration(siteId, pathname, owner.version_id, owner.content_hash)
-  const imageURL = (section: number, variant: 'original' | 'card' | 'hero') =>
-    '/public/v1/image?' + new URLSearchParams({ siteId, pathname, section: String(section), variant, generation }).toString()
+  // `media` holds only what this approved snapshot references on its own site.
+  const image = (use: RouteImageUse, mediaId: string | null, alt?: unknown) =>
+    publicImage({ images, siteId, target: { pathname, ...use }, generation, media, mediaId, alt })
+  const children = { links: childRows.flatMap(row => links.get(`${row.collection}:${row.document_id}`) ?? []), truncated: childrenTruncated }
   if (extension) {
-    const result = await extension.project(data, { db, site: owner.site_id, siteId, pathname, rich, resolve, media, sections, parentLink: null, imageURL })
+    const result = await extension.project(data, { db, site: owner.site_id, siteId, pathname, rich, resolve, media, sections, parentLink: null, children, image })
     if (!extension.validate(result)) throw new PublicReadError(503)
     return result
   }
@@ -226,8 +235,9 @@ export async function projectRoute({ payload, req, db, checkBudget }: PublicCont
       .filter((item, index, all) => all.findIndex(other => other.pathname === item.pathname) === index)
   }
   const seo = record(data.seo) ? data.seo : {}
-  const details = projection.project(data, { rich, resolve, media, parentLink, sections, imageURL })
-  const result = { schemaVersion: 1, siteId, pathname, collection,
+  const context = { rich, resolve, media, parentLink, children, sections, image }
+  const details = projection.project(data, context)
+  const result = { schemaVersion: 1, siteId, pathname, collection, media: contentMedia(data, context),
     title: requiredString(data.title), summary: requiredString(data.summary), body: rich(data.body),
     seo: { title: requiredString(seo.title), description: requiredString(seo.description), indexIntent: seo.indexIntent,
       ...(optionalString(seo.openGraphTitle) !== undefined ? { openGraphTitle: optionalString(seo.openGraphTitle) } : {}),
