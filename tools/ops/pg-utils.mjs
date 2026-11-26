@@ -31,14 +31,18 @@ export function runPg(program, args, config, options = {}) {
     '--port', config.port,
     '--username', config.user,
   ]
-  let result = spawnSync(program, [...base, ...args], {
+  const container = process.env.ILLAPA_POSTGRES_CONTAINER
+  // Inside a container the URL host is not used, so only a local URL may opt in.
+  if (container && !['127.0.0.1', 'localhost', '[::1]'].includes(config.host)) {
+    throw new Error('ILLAPA_POSTGRES_CONTAINER requires a loopback database URL')
+  }
+  let result = container ? {} : spawnSync(program, [...base, ...args], {
     env,
     encoding: 'utf8',
     maxBuffer: 50 * 1024 * 1024,
     ...options,
   })
-  if (result.error?.code === 'ENOENT' && process.env.ILLAPA_POSTGRES_CONTAINER) {
-    const container = process.env.ILLAPA_POSTGRES_CONTAINER
+  if (container) {
     if (program === 'pg_dump') {
       const fileIndex = args.indexOf('--file')
       const hostFile = fileIndex >= 0 ? args[fileIndex + 1] : undefined

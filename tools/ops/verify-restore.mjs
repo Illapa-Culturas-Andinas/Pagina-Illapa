@@ -25,6 +25,12 @@ async function main() {
   if (shaFileBuffer(dumpBuffer) !== manifest.postgresDump.sha256) throw new Error('PostgreSQL dump checksum mismatch')
   if (dumpBuffer.length !== manifest.postgresDump.bytes) throw new Error('PostgreSQL dump size mismatch')
 
+  // A manifest never directs reads or writes outside the backup and destination.
+  const contained = value => typeof value === 'string' && value && !path.isAbsolute(value) &&
+    !value.split(/[\\/]/).some(part => part === '..' || part === '' || part.includes(':'))
+  if (manifest.postgresDump.file !== 'postgres.dump' || !manifest.media.every(item => contained(item.path))) {
+    throw new Error('Manifest contains an unsafe path')
+  }
   for (const item of manifest.media) {
     if (!/^[a-f0-9]{64}$/.test(item.sha256)) throw new Error(`Invalid media hash for ${item.path}`)
     const file = path.join(backup, 'media', item.path)
@@ -33,7 +39,7 @@ async function main() {
     if (buffer.length !== item.bytes) throw new Error(`Media size mismatch: ${item.path}`)
   }
 
-  if (arg('--verify-only')) {
+  if (process.argv.includes('--verify-only')) {
     console.log(`Verified backup checksums: ${manifest.mediaCount} media files`)
     return
   }
@@ -109,6 +115,8 @@ async function main() {
     if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error('Database contains an invalid media manifest hash')
     const item = manifest.media.find(entry => entry.path === hash || entry.path.endsWith(`/${hash}`) || path.basename(entry.path) === hash)
     if (!item) throw new Error(`Referenced media missing from backup: ${hash}`)
+    // Blobs are content addressed: damage that predates the backup must not pass.
+    if (item.sha256 !== hash) throw new Error(`Referenced media content does not match its hash: ${hash}`)
   }
 
   const mediaDestination = process.env.ILLAPA_RECOVERED_MEDIA_DIR
