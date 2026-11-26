@@ -1,0 +1,92 @@
+# ADR-004 — Contenido declarativo privado: tipos versionados y valores sin DDL en ejecución
+
+Estado: propuesto para revisión. Cubre **una parte de TER-42**: no la completa, no publica contenido y no autoriza despliegues.
+
+## Contexto
+
+Las extensiones editoriales existentes se registran en código y exigen una migración por cada cambio de esquema. TER-42 pide definir tipos y campos desde el panel. Permitir que el panel genere tablas, SQL, JavaScript o hooks convertiría una acción de contenido en ejecución de código o en cambios de esquema sin revisión.
+
+## Decisión
+
+Dos colecciones Payload estables, registradas por el servidor, más un libro de auditoría:
+
+| Colección o tabla | Contenido | Escritura |
+| --- | --- | --- |
+| `declarative-definitions` | Una fila por **versión** de un tipo: `site`, `key`, `version`, `label`, `attributes` | Solo creación, por un administrador vigente |
+| `declarative-entries` | Registro privado: `definition`, `site` derivado, `revision`, `values` (JSONB) | Creación y edición por `editor` del sitio del tipo |
+| `declarative_events` (solo SQL) | Actor, sitio, operación, definición, revisión y copia completa | Solo desde triggers; inmutable |
+
+La migración `20261126_041247_ter42_declarative` crea las tablas una vez. Crear o cambiar un tipo después es insertar datos: la aplicación no emite DDL. La prueba integrada compara columnas, índices, relaciones, tipos, funciones y triggers antes y después de operar.
+
+Estas colecciones no usan `editorialCollection`: no aparecen en el Espacio editorial, no tienen estados de revisión ni rutas y no entran en `/public/v1`.
+
+### Contrato de campos
+
+Conjunto cerrado en `src/declarative/schema.ts` y en un enum PostgreSQL:
+
+| Tipo | Valor JSON | Restricciones configurables |
+| --- | --- | --- |
+| `text` | cadena de una línea | `maxLength` 1–500 (200 por defecto) |
+| `textarea` | cadena | `maxLength` 1–10000 (2000 por defecto) |
+| `integer` | entero | `min`, `max` dentro de ±2147483647 |
+| `boolean` | booleano | — |
+| `date` | `AAAA-MM-DD` real | — |
+| `select` | una opción exacta | `options`: 1–50, una por línea, 80 caracteres |
+
+Todos admiten `required`. Un tipo tiene de 1 a 30 campos. `key` del tipo: minúsculas con guiones, 48 caracteres. Clave de campo: camelCase, 48 caracteres, sin nombres reservados. Las propiedades desconocidas (`hooks`, `validate`, `sql`, `pattern`, `defaultValue`, `__proto__`, etc.) se rechazan; no se ignoran. No existen expresiones ni patrones definidos por el usuario.
+
+`values` reemplaza el objeto completo: sin coerción, sin `null`, sin claves ajenas; los campos opcionales sin valor se omiten. Límite: 64 KiB de JSON en UTF-8. Las longitudes se miden en unidades UTF-16 en la aplicación y en caracteres en PostgreSQL.
+
+### Versiones y concurrencia
+
+- Las versiones de un tipo son inmutables. El autor indica `version`, que debe ser la última más uno (máximo 1000); un formulario obsoleto recibe 409.
+- Una entrada nueva usa la última versión. Una existente conserva su versión y sus reglas, o avanza explícitamente a la última del mismo `key`, validando de nuevo todos sus valores. No retrocede ni cambia de tipo o sitio. No hay migración automática de datos ni comprobación de compatibilidad entre versiones.
+- Toda edición envía `values` y la `revision` actual (bloqueo optimista). El panel la reenvía como campo de solo lectura.
+- Las escrituras se serializan con el guard de autoridad compartido con TER-8/9 y bloquean la fila del sitio hasta el commit.
+
+### Permisos (deny by default)
+
+| Identidad | Tipos | Entradas |
+| --- | --- | --- |
+| Anónimo, miembro sin concesión, cuenta bloqueada | Nada | Nada |
+| Miembro del sitio (`reviewer`, `publisher`) | Leer los del sitio | Leer las del sitio |
+| `editor` del sitio | Leer los del sitio | Leer, crear y editar en el sitio |
+| `administrator` sin concesión | Leer todos y crear versiones | Nada |
+
+No hay borrado, duplicado, actualización masiva ni GraphQL. Los sitios `archived` conservan lectura y congelan escrituras; `draft` y `active` permiten escribir. Las escrituras con cabecera `Origin` ajena se rechazan.
+
+La decisión de escritura ocurre en `beforeOperation`, por lo que se aplica a REST, panel y Local API, incluso con `overrideAccess: true`, y exige usuario y transacción. Las lecturas de Local API fuerzan `overrideAccess: false`: el código de servidor debe pasar un usuario autorizado.
+
+### Defensa en PostgreSQL
+
+Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`) y vuelven a comprobar administrador o concesión `editor`, sitio escribible, versión siguiente, última definición del mismo sitio y revisión consecutiva. Una clave foránea compuesta impide mezclar sitios. Definiciones, campos y eventos rechazan `UPDATE`, `DELETE` y `TRUNCATE`; las entradas rechazan `DELETE` y `TRUNCATE`. Los campos quedan sellados al confirmar la versión. Cada escritura confirmada genera su evento; las rechazadas no dejan filas.
+
+## Límites conocidos y pendientes de TER-42
+
+- **Sin workflow independiente.** No hay borrador, envío, revisión, aprobación, publicación ni retirada. Cada guardado es la revisión privada vigente. `reviewer` y `publisher` solo leen.
+- **Sin exposición.** No hay proyección pública, contrato para `apps/web`, rutas ni indexación. Activarlos requiere una decisión y pruebas propias.
+- **UI mínima: panel nativo de Payload.** Los valores se editan como JSON, sin formulario generado por tipo. El selector de tipo muestra solo la etiqueta, así que las versiones se ven iguales (una versión superada se rechaza con 409). Los editores no leen `sites`, por lo que el sitio aparece como identificador sin nombre. El número de versión se escribe a mano y cada versión se introduce completa. No hay integración con el Espacio editorial.
+- **Tipos ausentes:** relaciones, medios, texto enriquecido, decimales, selección múltiple, grupos o listas, localización, unicidad, valores por defecto, búsqueda e índices por campo.
+- **Retención.** No se pueden borrar ni archivar tipos o entradas, y la auditoría guarda copias de cada revisión. No almacenar datos personales ni secretos: no hay flujo de supresión. Un sitio con datos declarativos no puede eliminarse.
+- **Alcance de la base de datos.** PostgreSQL no valida `values` contra los campos del tipo. Un operador SQL o código de servidor que fije un actor válido puede insertar valores que la aplicación rechazaría. El propietario de la base puede desactivar triggers. `payload.db.*` omite los controles de lectura.
+- **Operación.** La auditoría solo se consulta por SQL y no registra intentos rechazados. No hay cuotas por sitio, poda ni límites de frecuencia. El guard global añade contención; cualquier cuenta autenticada puede tomarlo brevemente al intentar escribir. Falta medir carga.
+- **CI.** La prueba unitaria entra en `pnpm test`. `declarative-integration` ejecuta REST, Local API y PostgreSQL en una base desechable con Node 24.22.1; su resultado debe comprobarse en el HEAD exacto antes de aceptar esta unidad.
+
+## Verificación
+
+```sh
+pnpm --filter @illapa/cms test
+# Base desechable vacía illapa_ter42_test, migrada, con build y servidor real:
+pnpm --filter @illapa/cms migrate
+pnpm --filter @illapa/cms build
+PUBLIC_READ_SITE_IDS=ter42-a,ter42-b pnpm --filter @illapa/cms start
+CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec payload run test/declarative.integration.ts
+```
+
+La suite cubre negativos por REST, Local API, adaptador y SQL, carreras de versión y revisión, revocación, bloqueo de cuenta, ciclo del sitio y auditoría. Nunca ejecutarla sobre datos reales.
+
+## Despliegue y reversión
+
+La migración es aditiva y no concede permisos. Aplicar con respaldo y ensayo en un clon. Su `down` destruye tipos, valores y auditoría y solo se permite en una base desechable atestiguada (ver `docs/runbooks/POSTGRESQL.md`); en datos persistentes, corregir hacia adelante.
+
+La instantánea `.json` de la migración proviene del generador de Payload; el `.ts` está ajustado a mano (restricciones, triggers y borrado `RESTRICT`). Al integrar otras migraciones paralelas, ordenar `migrations/index.ts` y revisar que el siguiente `migrate:create` no vuelva a proponer tablas existentes.
