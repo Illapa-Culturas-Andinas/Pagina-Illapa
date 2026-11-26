@@ -18,9 +18,11 @@ export const DefinitionSiteField: RelationshipFieldClientComponent = ({ path, re
   const site = sites.find(candidate => candidate.id === siteId)
   return <div className="declarative declarative__field">
     <label htmlFor="declarative-definition-site">Sitio *</label>
-    <FieldError message={errorMessage} showError={showError} />
+    <span id="declarative-definition-site-error"><FieldError message={errorMessage} showError={showError} /></span>
     {readOnly ? <output id="declarative-definition-site">{site ? siteLabel(site) : siteId ? `Sitio #${siteId}` : '—'}</output>
       : <select id="declarative-definition-site" disabled={processing || catalog.loading} value={site ? String(site.id) : ''}
+        aria-invalid={Boolean(showError && errorMessage) || undefined}
+        aria-describedby={showError && errorMessage ? 'declarative-definition-site-error' : undefined}
         onChange={event => setValue(recordId(event.target.value) ?? null)}>
         <option value="">{catalog.loading ? 'Cargando sitios…' : 'Seleccione un sitio'}</option>
         {sites.map(candidate => <option key={candidate.id} value={String(candidate.id)} disabled={candidate.status === 'archived'}>{siteLabel(candidate)}</option>)}
@@ -68,8 +70,10 @@ export const DefinitionVersionField: NumberFieldClientComponent = ({ path, readO
 
   return <div className="declarative declarative__field">
     <label htmlFor="declarative-definition-version">Versión *</label>
-    <FieldError message={errorMessage} showError={showError} />
-    <input id="declarative-definition-version" type="number" min={1} max={limits.versions} step={1} aria-describedby="declarative-definition-version-hint"
+    <span id="declarative-definition-version-error"><FieldError message={errorMessage} showError={showError} /></span>
+    <input id="declarative-definition-version" type="number" min={1} max={limits.versions} step={1}
+      aria-invalid={Boolean(showError && errorMessage) || undefined}
+      aria-describedby={`declarative-definition-version-hint${showError && errorMessage ? ' declarative-definition-version-error' : ''}`}
       readOnly={!creating} disabled={processing} value={typeof value === 'number' ? value : ''}
       onChange={event => setValue(event.target.value === '' ? null : event.target.valueAsNumber)} />
     <p className="declarative__hint" id="declarative-definition-version-hint">
@@ -106,8 +110,9 @@ export const AttributeTypeField: SelectFieldClientComponent = ({ path: schemaNam
   }
   return <div className="declarative declarative__field">
     <label htmlFor={id}>Tipo de campo *</label>
-    <FieldError message={errorMessage} path={path} showError={showError} />
-    <select id={id} disabled={Boolean(readOnly) || processing} value={value ?? ''} onChange={event => change(event.target.value)}>
+    <span id={`${id}-error`}><FieldError message={errorMessage} path={path} showError={showError} /></span>
+    <select id={id} disabled={Boolean(readOnly) || processing} value={value ?? ''} onChange={event => change(event.target.value)}
+      aria-invalid={Boolean(showError && errorMessage) || undefined} aria-describedby={showError && errorMessage ? `${id}-error` : undefined}>
       <option value="">Seleccione un tipo</option>
       {attributeTypes.map(type => <option key={type} value={type}>{typeLabels[type]}</option>)}
     </select>

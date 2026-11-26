@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import { StructuredEditor } from './StructuredEditor'
+import { PagePreviewPanel } from './PagePreview'
 import { snapshot } from './draftState'
 
 type Data = Record<string, unknown>
@@ -60,8 +61,9 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
   // Bump version only on row reorder/removal so nested Lexical editors re-initialize cleanly without losing focus while typing.
   const [version, setVersion] = useState(0)
   const [announcement, setAnnouncement] = useState('')
-  const pendingFocus = useRef<{ index: number; control: 'up' | 'down' | 'remove' | 'add' } | null>(null)
+  const pendingFocus = useRef<{ index: number; control: 'up' | 'down' | 'remove' | 'add' | 'row' } | null>(null)
   const controlRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
+  const rowRefs = useRef<Map<number, HTMLFieldSetElement>>(new Map())
   const addRef = useRef<HTMLButtonElement | null>(null)
   const setControlRef = (index: number, control: 'up' | 'down' | 'remove') => (node: HTMLButtonElement | null) => {
     const refKey = `${index}:${control}`
@@ -75,6 +77,10 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
     pendingFocus.current = null
     if (target.control === 'add') {
       if (addRef.current && !addRef.current.disabled) addRef.current.focus()
+      return
+    }
+    if (target.control === 'row') {
+      rowRefs.current.get(target.index)?.focus()
       return
     }
     const candidates: ('up' | 'down' | 'remove')[] = target.control === 'up'
@@ -117,6 +123,7 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
   const addRow = (initial: Data, addedLabel: string) => {
     if (readOnly) return
     const next = [...rows, initial]
+    pendingFocus.current = { index: next.length - 1, control: 'row' }
     setAnnouncement(`${addedLabel} añadido en la posición ${next.length}.`)
     setRows(next)
   }
@@ -130,14 +137,17 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
       const legendId = `${id}.${index}.legend`
       const blockDescId = blockMeta?.description ? `${id}.${index}.description` : undefined
       const rowMediaKind = field.type === 'array' && field.mediaUsageField === 'usage' ? mediaUsageKind(row.usage) : undefined
-      return <fieldset key={`${version}-${index}`} aria-describedby={blockDescId}>
+      return <fieldset key={`${version}-${index}`} tabIndex={-1} ref={node => {
+        if (node) rowRefs.current.set(index, node)
+        else rowRefs.current.delete(index)
+      }} aria-describedby={blockDescId}>
         <legend id={legendId}>{rowHeading}</legend>
         {blockMeta?.description && <p id={blockDescId} className="field-description">{blockMeta.description}</p>}
         <Fields fields={field.type === 'blocks' ? blockMeta?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} collection={collection} prefix={`${id}.${index}.`} mediaKindHint={rowMediaKind} update={next => setRows(rows.map((current, at) => at === index ? next : current))} />
         <div className="row-actions" role="group" aria-label={`Controles de orden y eliminación para ${rowHeading}`}>
-          <button ref={setControlRef(index, 'up')} type="button" disabled={readOnly || index === 0} aria-describedby={legendId} onClick={() => moveRow(index, -1)}>Subir {index + 1}</button>
-          <button ref={setControlRef(index, 'down')} type="button" disabled={readOnly || index === rows.length - 1} aria-describedby={legendId} onClick={() => moveRow(index, 1)}>Bajar {index + 1}</button>
-          <button ref={setControlRef(index, 'remove')} type="button" disabled={readOnly} aria-describedby={legendId} onClick={() => removeRow(index)}>Quitar {index + 1}</button>
+          <button ref={setControlRef(index, 'up')} type="button" disabled={readOnly || index === 0} aria-label={`Subir ${rowHeading}`} aria-describedby={legendId} onClick={() => moveRow(index, -1)}>Subir {index + 1}</button>
+          <button ref={setControlRef(index, 'down')} type="button" disabled={readOnly || index === rows.length - 1} aria-label={`Bajar ${rowHeading}`} aria-describedby={legendId} onClick={() => moveRow(index, 1)}>Bajar {index + 1}</button>
+          <button ref={setControlRef(index, 'remove')} type="button" disabled={readOnly} aria-label={`Quitar ${rowHeading}`} aria-describedby={legendId} onClick={() => removeRow(index)}>Quitar {index + 1}</button>
         </div>
       </fieldset>
     })}
@@ -421,6 +431,15 @@ export function EditorialWorkspace() {
     .field-warning{margin:6px 0 0 0;padding:8px 10px;border:1px solid #b54242;color:#b54242;font-size:.9em}
     .row-actions,.block-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .editorial-workspace :where(a,button,input,select,textarea,[contenteditable=true],[tabindex]):focus-visible{outline:2px solid var(--theme-success-500);outline-offset:3px}
+    .page-preview{margin:28px 0;padding:18px;border:1px solid var(--theme-elevation-300)}
+    .page-preview__header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.page-preview__header h2{margin-top:0}
+    .page-preview__sizes{display:flex;gap:8px;flex-wrap:wrap}.page-preview__sizes [aria-pressed=true]{background:var(--theme-elevation-150)}
+    .page-preview__canvas{box-sizing:border-box;max-width:100%;margin:16px auto 0;padding:20px;border:1px solid var(--theme-elevation-300);background:var(--theme-elevation-50);overflow-wrap:anywhere}
+    .page-preview__block{margin:16px 0;padding:16px;border-left:3px solid var(--theme-elevation-400);background:var(--theme-elevation-0)}
+    .page-preview__block img{display:block;max-width:100%;height:auto}.page-preview__gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding-left:0;list-style:none}
+    .page-preview__diagnostics{padding:10px 10px 10px 28px;border:1px solid #b54242;color:#b54242}.page-preview__placeholder{padding:16px;border:1px dashed var(--theme-elevation-400)}
+    .page-preview__notice{padding:10px;border:1px solid var(--theme-warning-500)}.page-preview__unavailable{text-decoration:underline dotted}.page-preview__link{text-decoration:underline}.page-preview__cta{display:inline-block;padding:8px 12px;border:1px solid currentColor}
   `}</style><h1>Espacio editorial</h1><p>Los formularios nativos son de consulta; guarde y revise aquí.</p>
     <label htmlFor="editorial-site">Sitio</label><select id="editorial-site" disabled={busy} value={siteId} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, siteId: value, id: '', page: 1 })) }}><option value="">Seleccione un sitio</option>{workspace.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name} ({site.status})</option>)}</select>
     {!loading && !workspace.sites.length && <p>No tiene membresías editoriales vigentes. Otro administrador debe conceder los roles por sitio.</p>}
@@ -436,6 +455,7 @@ export function EditorialWorkspace() {
       <form onSubmit={event => { event.preventDefault(); void run(id ? 'edit' : 'create') }}>
         <fieldset disabled={!editor || busy || loading}><legend>Contenido de la versión</legend><Fields key={generation} fields={workspace.fields ?? []} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /><button type="submit">Guardar borrador</button></fieldset>
       </form>
+      {collection === 'pages' && resource && <PagePreviewPanel key={`${siteId}:${id}:${resource.version_id}`} siteId={siteId} id={id} version={resource.version_id} editorialState={resource.state} dirty={dirty} />}
       {dirty && <p role="status">Hay cambios sin guardar. Guarde el borrador para revisar esta versión.</p>}
       {resource && !dirty && !loading && <div aria-label="Acciones editoriales">
         {editor && ['draft', 'rejected'].includes(resource.state) && <button disabled={busy} onClick={() => void run('submit')}>Enviar a revisión</button>}

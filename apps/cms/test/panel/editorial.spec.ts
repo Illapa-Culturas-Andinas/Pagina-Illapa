@@ -238,7 +238,11 @@ test('structured article authored with Lexical controls survives reopen, edit, i
     await body.press('End'); await body.press('Enter'); await body.press('Enter')
     await tools.getByRole('button', { name: 'Párrafo', exact: true }).click(); await editor.keyboard.type('A quotation'); await tools.getByRole('button', { name: 'Cita', exact: true }).click()
     await newParagraph(); await editor.keyboard.type('Bold and italic')
-    await body.press('Home'); await body.press('Shift+End'); await tools.getByRole('button', { name: 'Negrita', exact: true }).click(); await tools.getByRole('button', { name: 'Énfasis', exact: true }).click()
+    await body.press('Home'); await body.press('Shift+End')
+    await expect(tools.getByRole('button', { name: 'Negrita', exact: true })).toHaveAttribute('aria-pressed', 'false')
+    await tools.getByRole('button', { name: 'Negrita', exact: true }).click(); await tools.getByRole('button', { name: 'Énfasis', exact: true }).click()
+    await expect(tools.getByRole('button', { name: 'Negrita', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(tools.getByRole('button', { name: 'Énfasis', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await newParagraph(); await editor.keyboard.type('Editable paragraph')
     await newParagraph(); await editor.keyboard.type('Internal link')
     await body.press('Home'); await body.press('Shift+End')
@@ -345,10 +349,10 @@ test('required selection stays a draft until completed, independently reviewed a
     await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
     await editor.locator('[id="sections.1.heading"]').fill('Introduction')
     await editor.locator('[id="sections.1.body"]').fill('Approved prose fixture')
-    await sections.getByRole('button', { name: 'Subir 2', exact: true }).click()
+    await sections.getByRole('button', { name: 'Subir 2 Texto', exact: true }).click()
     await expect(editor.locator('[id="sections.0.body"]')).toHaveText('Approved prose fixture')
     await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
-    await sections.getByRole('button', { name: 'Quitar 3', exact: true }).click()
+    await sections.getByRole('button', { name: 'Quitar 3 Texto', exact: true }).click()
     await expect(editor.locator('[id="sections.2.heading"]')).toHaveCount(0)
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
     await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
@@ -453,20 +457,20 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
     await editor.locator('[id="sections.0.image"]').selectOption(imageOption!)
 
     // Single block has both Subir 1 and Bajar 1 disabled.
-    await expect(sections.getByRole('button', { name: 'Subir 1', exact: true })).toBeDisabled()
-    await expect(sections.getByRole('button', { name: 'Bajar 1', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Subir 1 Imagen gobernada', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true })).toBeDisabled()
 
     await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
     await editor.locator('[id="sections.1.heading"]').fill('Bloque texto')
     await editor.locator('[id="sections.1.body"]').fill('Contenido movido arriba')
 
     // Move row 1 down with Bajar 1 and verify order & focus management.
-    await expect(sections.getByRole('button', { name: 'Bajar 1', exact: true })).toBeEnabled()
-    await sections.getByRole('button', { name: 'Bajar 1', exact: true }).click()
+    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true })).toBeEnabled()
+    await sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true }).click()
     await expect(editor.locator('[id="sections.0.body"]')).toHaveText('Contenido movido arriba')
     await expect(editor.locator('[id="sections.1.heading"]')).toHaveValue('Imagen gobernada')
-    await expect(sections.getByRole('button', { name: 'Bajar 2', exact: true })).toBeDisabled()
-    await expect(sections.getByRole('button', { name: 'Subir 2', exact: true })).toBeFocused()
+    await expect(sections.getByRole('button', { name: 'Bajar 2 Imagen gobernada', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Subir 2 Imagen gobernada', exact: true })).toBeFocused()
 
     // mediaReferences filters by usage: gallery -> image only; document -> PDF only.
     const mediaRefs = editor.getByRole('group', { name: /Referencias de medios/ })
@@ -484,7 +488,7 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
 
     // Reviewer sees read-only disabled reorder controls.
     await openDocument(reviewer, 'pages', pageTitle)
-    await expect(reviewer.getByRole('group', { name: 'Bloques aprobados', exact: true }).getByRole('button', { name: 'Subir 2', exact: true })).toBeDisabled()
+    await expect(reviewer.getByRole('group', { name: 'Bloques aprobados', exact: true }).getByRole('button', { name: 'Subir 2 Imagen gobernada', exact: true })).toBeDisabled()
     await expect(publisher.locator('body')).toBeVisible()
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
 })
