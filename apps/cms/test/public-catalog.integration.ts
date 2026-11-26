@@ -3,10 +3,13 @@ import Ajv from 'ajv'
 import openapi from '../../../packages/contracts/public-v1.openapi.json'
 import { randomUUID } from 'node:crypto'
 import { createLocalReq, getPayload, type CollectionSlug } from 'payload'
+import { sql } from '@payloadcms/db-postgres'
 import config from './editorial.config'
 import { editorialCommand } from '../src/editorial/workflow'
 import { GET as listing } from '../src/app/public/v1/listing/route'
 import { GET as settings } from '../src/app/public/v1/settings/route'
+import { publicSnapshot, publicReadBudgetMs } from '../src/public/snapshot'
+import { publicResponse } from '../src/public/http'
 
 // Seed with setup-editorial.ts and combined.integration.ts in a fresh disposable database.
 assert.equal(new URL(process.env.DATABASE_URL || '').pathname, '/illapa_editorial_test')
@@ -111,5 +114,13 @@ try {
     assert.equal((await get(listing, '&model=categories')).status, 404)
     assert.equal((await get(settings, '')).status, 404)
   } finally { await payload.db.pool.query("UPDATE sites SET status='active' WHERE id=$1", [site]) }
+  const started = Date.now()
+  const timedOut = await publicResponse(() => publicSnapshot(payload, async ({ db }) => {
+    for (let step = 0; step < 3; step++) await db.execute(sql`SELECT pg_sleep(3)`)
+  }))
+  assert.equal(timedOut.status, 503, 'several short statements must not escape the total public transaction budget')
+  assert.match(timedOut.headers.get('cache-control') ?? '', /no-store/)
+  assert.ok(Date.now() - started < publicReadBudgetMs + 3000, 'the timed out transaction releases its connection')
+  assert.equal((await get(settings, '')).status, 200, 'a later public read can reuse the pool')
   console.log('Public listing and settings route handlers passed on PostgreSQL')
 } finally { await payload.destroy() }
