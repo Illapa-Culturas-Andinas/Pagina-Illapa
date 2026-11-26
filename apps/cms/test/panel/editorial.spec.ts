@@ -466,6 +466,7 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
     await expect(editor.locator('[id="sections.0.body"]')).toHaveText('Contenido movido arriba')
     await expect(editor.locator('[id="sections.1.heading"]')).toHaveValue('Imagen gobernada')
     await expect(sections.getByRole('button', { name: 'Bajar 2', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Subir 2', exact: true })).toBeFocused()
 
     // mediaReferences filters by usage: gallery -> image only; document -> PDF only.
     const mediaRefs = editor.getByRole('group', { name: /Referencias de medios/ })
