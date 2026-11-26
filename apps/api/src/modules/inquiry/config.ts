@@ -1,3 +1,23 @@
+import { isIP } from 'node:net'
+
+/** A single address or a CIDR range; `/0` would trust every peer. */
+function isProxy(value: string) {
+  const [address, prefix, ...rest] = value.split('/')
+  const family = isIP(address)
+  if (!family || rest.length) return false
+  if (prefix === undefined) return true
+  return /^[1-9]\d{0,2}$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128)
+}
+
+/** Same server and database name, whatever the credentials or options. */
+function sameDatabase(first: string, second: string) {
+  const identity = (value: string) => {
+    const url = new URL(value)
+    return `${url.hostname.toLowerCase()}:${url.port || '5432'}${url.pathname}`
+  }
+  try { return identity(first) === identity(second) } catch { return first === second }
+}
+
 export interface InquiryConfig {
   enabled: boolean
   sites: string[]
@@ -29,7 +49,8 @@ export function readConfig(env = process.env): InquiryConfig {
     const url = new URL(origin)
     if (!['https:', 'http:'].includes(url.protocol) || url.origin !== origin) throw new Error('Invalid inquiry configuration')
   }
-  if (config.trustedProxies.some(p => !/^[a-fA-F0-9.:/]+$/.test(p))) throw new Error('Invalid inquiry configuration')
+  if (!config.trustedProxies.every(isProxy)) throw new Error('Invalid inquiry configuration')
+  if (config.databaseUrl && env.DATABASE_URL && sameDatabase(config.databaseUrl, env.DATABASE_URL)) throw new Error('Invalid inquiry configuration')
   if (config.enabled && (!config.databaseUrl || (config.hashSecret?.length ?? 0) < 32)) throw new Error('Invalid inquiry configuration')
   return config
 }

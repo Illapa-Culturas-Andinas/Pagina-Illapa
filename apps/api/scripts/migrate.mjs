@@ -3,6 +3,9 @@ import { pathToFileURL, URL } from 'node:url'
 import process from 'node:process'
 import pg from 'pg'
 
+// Every relation version 1 creates, including the idempotency constraint index.
+const relations = ['schema_version', 'requests', 'requests_site_id_key_hash_key', 'outbox', 'outbox_due', 'events']
+
 export async function migrate(pool, direction = 'up', disposableDatabase) {
   if (!['up', 'down'].includes(direction)) throw new Error('Invalid migration direction')
   const client = await pool.connect()
@@ -15,6 +18,9 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
         throw new Error('Rollback requires attested disposable database')
       }
     }
+    // The API owns its database: never create or drop tables beside Payload's.
+    const cms = await client.query("SELECT to_regclass('public.payload_migrations') AS payload")
+    if (cms.rows[0].payload) throw new Error('Inquiry database must not be the CMS database')
     const exists = await client.query("SELECT to_regclass('inquiry.schema_version') AS version")
     if (direction === 'down' || !exists.rows[0].version) {
       const sql = await readFile(new URL(`../migrations/001-inquiry.${direction}.sql`, import.meta.url), 'utf8')
@@ -22,6 +28,8 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
     } else {
       const version = await client.query('SELECT version FROM inquiry.schema_version')
       if (version.rows.length !== 1 || version.rows[0].version !== 1) throw new Error('Unsupported schema version')
+      const missing = await client.query("SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass('inquiry.' || name) IS NULL", [relations])
+      if (missing.rows.length) throw new Error('Inconsistent schema')
     }
     await client.query('COMMIT')
   } catch (error) {
