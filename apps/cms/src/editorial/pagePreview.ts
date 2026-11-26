@@ -1,6 +1,7 @@
 import { APIError, type CollectionSlug, type PayloadRequest } from 'payload'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
 import { fingerprint } from './workflow.ts'
+import { withinDeadline } from '../public/deadline.ts'
 import { contentTypes } from '../collections/content/fieldGroups.ts'
 import { projectPageSections, UnsupportedPreviewContent, type PreviewMedia, type PreviewReference } from './pagePreviewProjection.ts'
 import type { PagePreviewLink } from './pagePreviewContract.ts'
@@ -51,9 +52,22 @@ function query(req: PayloadRequest) {
   return { siteId, id, version }
 }
 
+/** The response is bounded even when one lookup never settles. */
+export async function pagePreview(req: PayloadRequest, deadlineMs = 15000): Promise<Response> {
+  try {
+    return await withinDeadline(buildPreview(req), Date.now() + deadlineMs)
+  } catch {
+    // buildPreview answers every failure itself: only the deadline reaches here.
+    return response({ errors: [{ message: 'No se pudo generar la vista previa.' }] }, 503)
+  }
+}
+
 /** Authenticated structural preview of the exact ledger version. This is not a
- * public projection and never accepts editor-supplied HTML or page content. */
-export async function pagePreview(req: PayloadRequest): Promise<Response> {
+ * public projection and never accepts editor-supplied HTML or page content.
+ * Authority is checked again immediately before answering; a revocation that
+ * commits after that check applies to the next request.
+ */
+async function buildPreview(req: PayloadRequest): Promise<Response> {
   try {
     await preauthenticate(req)
     const actor = requireEditorialIdentity(req)

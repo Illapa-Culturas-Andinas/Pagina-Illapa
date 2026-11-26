@@ -35,7 +35,7 @@ export function createCMSConfig(): Config { return {
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
     DeclarativeDefinitions, DeclarativeEntries],
   endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
-    { path: '/editorial/page-preview', method: 'get', handler: pagePreview }],
+    { path: '/editorial/page-preview', method: 'get', handler: req => pagePreview(req) }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },
