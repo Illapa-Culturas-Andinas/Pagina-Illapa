@@ -4,6 +4,9 @@ import { withinDeadline } from './deadline'
 import { PublicReadError } from './query'
 
 export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload['db']['drizzle']; checkBudget: () => Promise<void>
+  /** Applies the read budget to work a statement timeout cannot cancel, so a
+   * stalled filesystem call still rolls back and releases the connection. */
+  bounded: <T>(work: Promise<T>) => Promise<T>
   /** Set only by the image route: canonical URL to media identity, never exposed. */
   images?: Map<string, string> }
 export const publicReadBudgetMs = 8000
@@ -44,7 +47,7 @@ async function once<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T
       await db.execute(sql`SELECT set_config('statement_timeout', ${String(Math.min(4000, remaining))}, true)`)
     }
     await checkBudget()
-    const result = await read({ payload, req, db, checkBudget })
+    const result = await read({ payload, req, db, checkBudget, bounded: work => withinDeadline(work, deadline) })
     if (Date.now() >= deadline) throw new PublicReadError(503)
     await payload.db.commitTransaction(transactionID)
     return result
