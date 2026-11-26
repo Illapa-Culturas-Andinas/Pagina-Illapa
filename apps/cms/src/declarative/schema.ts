@@ -36,6 +36,9 @@ export type Attribute = {
   max: number | null
   /** One option per line; only for select. */
   options: string | null
+  /** Projected by the public read only when this exact version is also exposed
+   * by a governed decision and the record revision is published. */
+  isPublic: boolean
 }
 
 export class DeclarativeError extends Error {}
@@ -92,7 +95,7 @@ export function parseAttributes(input: unknown): Attribute[] {
     const path = `attributes[${index}]`
     const row = plainObject(raw, path)
     // `id` is the panel's transient row identity; it is discarded, never stored.
-    onlyKeys(row, ['id', 'key', 'label', 'type', 'required', 'maxLength', 'min', 'max', 'options'], path)
+    onlyKeys(row, ['id', 'key', 'label', 'type', 'required', 'maxLength', 'min', 'max', 'options', 'isPublic'], path)
     const key = row.key
     if (typeof key !== 'string' || !attributeKeyPattern.test(key) || reservedKeys.has(key) || key in Object.prototype) {
       fail(`${path}.key: unreserved camelCase identifier of at most 48 characters required`)
@@ -102,13 +105,14 @@ export function parseAttributes(input: unknown): Attribute[] {
     const type = attributeTypes.find(candidate => candidate === row.type)
     if (!type) fail(`${path}.type: unsupported field type`)
     if (!absent(row.required) && typeof row.required !== 'boolean') fail(`${path}.required: boolean required`)
+    if (!absent(row.isPublic) && typeof row.isPublic !== 'boolean') fail(`${path}.isPublic: boolean required`)
     const textual = type === 'text' || type === 'textarea'
     if (!textual && !absent(row.maxLength)) fail(`${path}.maxLength: only valid for text fields`)
     if (type !== 'integer' && (!absent(row.min) || !absent(row.max))) fail(`${path}: min and max are only valid for integer fields`)
     if (type !== 'select' && !absent(row.options)) fail(`${path}.options: only valid for select fields`)
     const attribute: Attribute = {
       key, label: line(row.label, limits.label, `${path}.label`), type, required: row.required === true,
-      maxLength: null, min: null, max: null, options: null,
+      maxLength: null, min: null, max: null, options: null, isPublic: row.isPublic === true,
     }
     if (textual) {
       const [fallback, ceiling] = type === 'text' ? [limits.textDefault, limits.textMaximum] : [limits.textareaDefault, limits.textareaMaximum]

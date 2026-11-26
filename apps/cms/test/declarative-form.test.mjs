@@ -110,8 +110,8 @@ test('TER-42 site and version labels are explicit', () => {
   assert.equal(versionLabel(catalog.types[0]), 'Sample · sample · v3')
   assert.deepEqual([5, '5', { id: 5 }, { id: '5' }].map(recordId), [5, 5, 5, 5])
   for (const value of [undefined, null, '', '05', '5a', 0, -1, 1.5, {}, []]) assert.equal(recordId(value), undefined)
-  assert.equal(describeAttribute(attributes[0]), 'Texto de una línea · máximo 10 caracteres · obligatorio')
-  assert.equal(describeAttribute(attributes[5]), 'Selección única · 3 opciones · opcional')
+  assert.equal(describeAttribute(attributes[0]), 'Texto de una línea · máximo 10 caracteres · obligatorio · privado')
+  assert.equal(describeAttribute(attributes[5]), 'Selección única · 3 opciones · opcional · privado')
 })
 
 test('TER-42 panel definition checks agree with the server parsers', () => {

@@ -23,6 +23,10 @@ export type PublicListingV1 = ContentListing | TermListing
 export type NavigationLink = { "label": string; "pathname": string }
 export type NavigationItem = { "label": string; "pathname": string; "children"?: Array<NavigationLink> }
 export type PublicSettingsV1 = { "schemaVersion": 1; "siteId": string; "title": string; "tagline"?: string; "locale": "en" | "es" | "pt"; "market": string; "logo": PublicImage | null; "contact"?: { "name"?: string; "email"?: string; "phone"?: string }; "seo"?: { "title"?: string; "description"?: string; "indexIntent"?: "unspecified" | "noindex" }; "mainNavigation": Array<NavigationItem>; "footerNavigation": Array<NavigationItem> }
+export type DeclarativeField = { "key": string; "label": string; "type": "text" | "textarea" | "integer" | "boolean" | "date" | "select"; "value": string | number | boolean }
+export type DeclarativeRecordItem = { "id": string; "typeVersion": number; "fields": Array<DeclarativeField> }
+export type PublicRecordsV1 = { "schemaVersion": 1; "siteId": string; "type": string; "page": number; "nextPage": number | null; "truncated": boolean; "items": Array<DeclarativeRecordItem> }
+export type PublicRecordV1 = { "schemaVersion": 1; "siteId": string; "type": string; "id": string; "typeVersion": number; "fields": Array<DeclarativeField> }
 export type Error400 = { "error": { "code": "INVALID_REQUEST"; "message": "Invalid request" } }
 export type Error404 = { "error": { "code": "NOT_FOUND"; "message": "Content unavailable" } }
 export type Error503 = { "error": { "code": "UNAVAILABLE"; "message": "Service unavailable" } }
@@ -32,6 +36,8 @@ export type GetSettingsParams = { siteId: string }
 export type GetTermParams = { siteId: string; model: "categories" | "tags"; slug: string }
 export type GetImageParams = { siteId: string; pathname?: string; section?: number; slot?: "hero" | "social" | "gallery"; item?: number; brand?: "logo"; model?: "categories" | "tags"; term?: string; variant: "original" | "card" | "hero"; generation: string }
 export type HeadImageParams = { siteId: string; pathname?: string; section?: number; slot?: "hero" | "social" | "gallery"; item?: number; brand?: "logo"; model?: "categories" | "tags"; term?: string; variant: "original" | "card" | "hero"; generation: string }
+export type GetRecordsParams = { siteId: string; type: string; page?: number; limit?: number }
+export type GetRecordParams = { siteId: string; type: string; id: string }
 
 export class PublicV1Client {
   readonly baseUrl: string
@@ -66,5 +72,13 @@ export class PublicV1Client {
     validatePublicV1Image(response)
     finishPublicV1Response(response)
     return
+  }
+  async getRecords(params: GetRecordsParams): Promise<PublicRecordsV1> {
+    const response = await this.request("GET", "/public/v1/records", params)
+    return parsePublicV1Json(response, "records", this.timeoutMs, params) as Promise<PublicRecordsV1>
+  }
+  async getRecord(params: GetRecordParams): Promise<PublicRecordV1> {
+    const response = await this.request("GET", "/public/v1/record", params)
+    return parsePublicV1Json(response, "record", this.timeoutMs, params) as Promise<PublicRecordV1>
   }
 }

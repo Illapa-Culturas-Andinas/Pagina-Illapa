@@ -3,6 +3,7 @@ import { APIError, type Access, type CollectionBeforeOperationHook, type Payload
 import { isAdministrator } from '../access/administrator'
 import { currentActor, lockAuthority, preauthenticate, requireRole } from '../editorial/authority'
 import { assertSameOrigin } from '../editorial/workspace'
+import { isArchivedEntry } from './publication'
 import { DeclarativeError, limits, onlyKeys, parseAttributes, parseDefinitionKey, parseValues, plainObject, type Attribute } from './schema'
 
 export const definitionSlug = 'declarative-definitions'
@@ -30,8 +31,18 @@ async function memberSites(req: PayloadRequest, role?: 'editor'): Promise<number
 }
 const within = (sites: number[]) => sites.length ? { site: { in: sites } } : false
 
-/** Administrators manage the type catalogue; members see their own sites' types. */
-export const readDefinitions: Access = async ({ req }) => await isAdministrator({ req }) || within(await memberSites(req))
+/** Sites whose policies, and therefore type exposure, this user governs (TER-44). */
+export async function delegatedSites(req: PayloadRequest): Promise<number[]> {
+  if (!req.user || req.user.collection !== 'users') return []
+  const { rows } = await req.payload.db.pool.query<{ id: number }>(`SELECT s.id FROM editorial_policy_managers m
+    JOIN sites s ON s.site_id = m.site_key WHERE m.user_id = $1`, [req.user.id])
+  return rows.map(row => row.id)
+}
+
+/** Administrators manage the type catalogue; members and policy delegates see
+ * their own sites' types (never values). */
+export const readDefinitions: Access = async ({ req }) => await isAdministrator({ req }) ||
+  within([...new Set([...await memberSites(req), ...await delegatedSites(req)])])
 /** Entry values are private to site members. Global administration grants nothing. */
 export const readEntries: Access = async ({ req }) => within(await memberSites(req))
 export const createEntries: Access = async ({ req }) => (await memberSites(req, 'editor')).length > 0
@@ -92,6 +103,7 @@ async function prepareEntry(req: PayloadRequest, input: unknown, id: unknown) {
     current = found.rows[0]
     if (!current) throw unavailable()
     await requireRole(req, current.site_id, 'editor')
+    if (await isArchivedEntry(db, Number(id))) conflict('Archived records are frozen')
   }
   const definitionId = current && absent(raw.definition) ? current.definition_id : identifier(raw.definition, 'definition')
   // Resolve the site before reading the definition document, so a foreign type

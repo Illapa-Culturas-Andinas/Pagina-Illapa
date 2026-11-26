@@ -83,6 +83,7 @@ export interface Config {
     'site-settings': SiteSetting;
     'declarative-definitions': DeclarativeDefinition;
     'declarative-entries': DeclarativeEntry;
+    'declarative-exposures': DeclarativeExposure;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -106,6 +107,7 @@ export interface Config {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'declarative-definitions': DeclarativeDefinitionsSelect<false> | DeclarativeDefinitionsSelect<true>;
     'declarative-entries': DeclarativeEntriesSelect<false> | DeclarativeEntriesSelect<true>;
+    'declarative-exposures': DeclarativeExposuresSelect<false> | DeclarativeExposuresSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -233,7 +235,16 @@ export interface SiteMembership {
 export interface EditorialPolicy {
   id: number;
   siteKey: string;
-  model: 'tours' | 'destinations' | 'experiences' | 'articles' | 'pages' | 'categories' | 'tags' | 'site-settings';
+  model:
+    | 'tours'
+    | 'destinations'
+    | 'experiences'
+    | 'articles'
+    | 'pages'
+    | 'categories'
+    | 'tags'
+    | 'site-settings'
+    | 'declarative-entries';
   revision: number;
   reviewers: number;
   extraReviewerRole?: ('editor' | 'publisher') | null;
@@ -1219,13 +1230,17 @@ export interface DeclarativeDefinition {
      * Una opción por línea; de 1 a 50, sin líneas vacías.
      */
     options?: string | null;
+    /**
+     * Privado por defecto. Solo se lee públicamente si una decisión de exposición habilita esta versión y el registro está publicado.
+     */
+    isPublic?: boolean | null;
     id?: string | null;
   }[];
   updatedAt: string;
   createdAt: string;
 }
 /**
- * Registros privados. El sitio se obtiene del tipo y no existe publicación.
+ * Registros privados por defecto. El sitio se obtiene del tipo. Cada guardado crea una revisión en borrador; solo una revisión aprobada y publicada de una versión expuesta se lee públicamente.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "declarative-entries".
@@ -1247,6 +1262,31 @@ export interface DeclarativeEntry {
     | number
     | boolean
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Decisión gobernada e inmutable. Habilitar permite leer públicamente los registros publicados de esa versión exacta, solo en sus campos marcados como públicos. Retirar la cierra de inmediato. Quien creó la versión no puede decidir su exposición.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "declarative-exposures".
+ */
+export interface DeclarativeExposure {
+  id: number;
+  definition: number | DeclarativeDefinition;
+  decision: 'enable' | 'disable';
+  /**
+   * Quedará en la auditoría. No incluya datos personales ni secretos.
+   */
+  reason: string;
+  /**
+   * Lo asigna el servidor a partir de la versión.
+   */
+  site?: (number | null) | Site;
+  /**
+   * Lo asigna el servidor.
+   */
+  actor?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -1337,6 +1377,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'declarative-entries';
         value: number | DeclarativeEntry;
+      } | null)
+    | ({
+        relationTo: 'declarative-exposures';
+        value: number | DeclarativeExposure;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2018,6 +2062,7 @@ export interface DeclarativeDefinitionsSelect<T extends boolean = true> {
         min?: T;
         max?: T;
         options?: T;
+        isPublic?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -2032,6 +2077,19 @@ export interface DeclarativeEntriesSelect<T extends boolean = true> {
   definition?: T;
   revision?: T;
   values?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "declarative-exposures_select".
+ */
+export interface DeclarativeExposuresSelect<T extends boolean = true> {
+  definition?: T;
+  decision?: T;
+  reason?: T;
+  site?: T;
+  actor?: T;
   updatedAt?: T;
   createdAt?: T;
 }
