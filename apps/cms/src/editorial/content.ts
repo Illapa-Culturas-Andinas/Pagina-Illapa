@@ -1,6 +1,7 @@
 import { APIError, type Field, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { transactionDB } from './authority.ts'
+import { isPublicSourceURL } from '../../../../packages/contracts/public-content-v1.ts'
 import { validateLexical, type Reference } from './lexical.ts'
 
 function fail(path: string): never { throw new APIError(`Contenido inválido: ${path}`, 400) }
@@ -101,9 +102,8 @@ export function validateContent(fields: Field[], content: Record<string, unknown
         if (!field.options.some(option => (typeof option === 'string' ? option : option.value) === value)) fail(path)
       } else if (field.type === 'text' || field.type === 'textarea' || field.type === 'date') {
         if (typeof value !== 'string' || value.length > 50000 || complete && field.required && !value.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value) || field.type === 'date' && !Number.isFinite(Date.parse(value))) fail(path)
-        if (field.name === 'url') {
-          try { if (!['http:', 'https:'].includes(new URL(value).protocol)) fail(path) } catch { fail(path + ' requiere una URL HTTP(S)') }
-        }
+        // Source URLs are republished anonymously: never accept embedded credentials.
+        if (field.name === 'url' && !isPublicSourceURL(value)) fail(path + ' requiere una URL HTTP(S) sin credenciales ni espacios')
       } else fail(path + ' tipo no admitido')
     }
   }

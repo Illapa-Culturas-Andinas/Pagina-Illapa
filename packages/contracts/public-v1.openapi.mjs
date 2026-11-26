@@ -1,8 +1,9 @@
 // Source of truth for the versioned OpenAPI artifact. Run `pnpm openapi:generate`.
+import { sourceURLPattern } from './public-content-v1.ts'
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
 const str = { type: 'string' }
 const internalPath = { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }
-const httpUrl = { type: 'string', pattern: '^https?://' }
+const httpUrl = { type: 'string', pattern: sourceURLPattern, description: 'Absolute HTTP(S) URL with a host and no credentials.' }
 const int = { type: 'integer' }
 const obj = (properties, required = Object.keys(properties), extra = false) => ({ type: 'object', properties, required, additionalProperties: extra })
 const listing = properties => ({ ...obj(properties), allOf: [{ if: { properties: { truncated: { const: true } }, required: ['truncated'] },

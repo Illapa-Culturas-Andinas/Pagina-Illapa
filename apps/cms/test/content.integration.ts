@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import Ajv from 'ajv'
 import openapi from '../../../packages/contracts/public-v1.openapi.json'
+import { PublicV1Client, PublicV1HttpError } from '../../../packages/contracts/public-v1.client.ts'
 import { verifyRouteEvidence } from './route-evidence.integration'
 import { verifyMedia } from './media.integration'
 import { structuredBody } from './structured-fixture.mjs'
@@ -103,6 +104,11 @@ try {
     assert.equal(response.headers.get('content-type'), 'image/webp')
     assert.ok((await response.arrayBuffer()).byteLength > 0)
   }
+  const imageQuery = Object.fromEntries(new URL(imagePath, rest).searchParams)
+  const imageRequest = { siteId: imageQuery.siteId, pathname: imageQuery.pathname, section: Number(imageQuery.section),
+    variant: 'card' as const, generation: imageQuery.generation }
+  assert.ok((await new PublicV1Client(rest).getImage(imageRequest)).byteLength > 0)
+  await new PublicV1Client(rest).headImage(imageRequest)
   for (const invalid of ['&variant=document', '&section=99', '&extra=1']) {
     const path = invalid.startsWith('&variant=') ? imagePath.replace('variant=card', 'variant=document') : imagePath + invalid
     assert.ok([400, 404].includes((await http(path)).status))
@@ -209,6 +215,19 @@ try {
     assert.ok(!JSON.stringify(dto).includes('approvedVersion'))
     assert.ok(!JSON.stringify(dto).includes('/assets'))
   }
+  // The generated consumer against the real server and database, not a mock.
+  const consumer = new PublicV1Client(rest)
+  for (const type of contentTypes) {
+    const dto = await consumer.getContent({ siteId: 'ter10-en', pathname: `/${type}/fixture/` })
+    assert.equal('collection' in dto && dto.collection, type)
+    const listed = await consumer.getListing({ siteId: 'ter10-en', model: type, limit: 25 })
+    assert.ok(listed.items.some(item => 'pathname' in item && item.pathname === `/${type}/fixture/`), `client listing: ${type}`)
+  }
+  await assert.rejects(consumer.getContent({ siteId: 'ter10-en', pathname: '/absent-from-site/' }),
+    error => error instanceof PublicV1HttpError && error.status === 404)
+  await assert.rejects(create('articles', '/credential-source/', { sources: [
+    { label: 'Private', url: 'https://user:secret@example.test/private', consultedAt: '2026-11-19T00:00:00.000Z' },
+  ] }), /sin credenciales/)
   // Two active sites share locale and path. The allowlist authorizes both, but
   // route ownership and every projected relation remain bound to siteId.
   const otherReviewer = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
