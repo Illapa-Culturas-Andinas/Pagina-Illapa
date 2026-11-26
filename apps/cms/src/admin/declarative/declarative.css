@@ -29,6 +29,10 @@
   cursor: pointer;
 }
 .declarative button:disabled { cursor: default; opacity: 0.5; }
+.declarative :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--theme-text);
+  outline-offset: 3px;
+}
 .declarative__hint { margin: 0; color: var(--theme-elevation-600); font-size: 0.9em; }
 .declarative__error { margin: 0; color: var(--theme-error-500); font-size: 0.9em; }
 .declarative__notice,

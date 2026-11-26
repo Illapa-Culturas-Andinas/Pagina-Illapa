@@ -2,7 +2,7 @@
 
 import { FieldError, useField, useFormFields, useFormProcessing, useFormSubmitted } from '@payloadcms/ui'
 import type { JSONFieldClientComponent } from 'payload'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { asValues, describeAttribute, inputText, latestVersion, readAttributes, recordId, valuesReport, versionLabel, withValue, type Values } from '../../declarative/form'
 import { useCatalog, useDefinition } from './client'
 import { ValueInput } from './ValueInput'
@@ -19,11 +19,17 @@ export const EntryValuesField: JSONFieldClientComponent = ({ path, readOnly }) =
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set())
   // Remounting a control also discards text the browser holds but never reported, such as a half typed date.
   const [cleared, setCleared] = useState<ReadonlyMap<string, number>>(new Map())
+  const pendingClear = useRef<string | null>(null)
   const empty = value === undefined || value === null
   // A record with only optional fields left blank still submits an object.
   useEffect(() => {
     if (definitionId && empty && !readOnly) setValue({}, true)
   }, [definitionId, empty, readOnly, setValue])
+  useEffect(() => {
+    if (!pendingClear.current) return
+    document.getElementById(`declarative-value-${pendingClear.current}`)?.focus()
+    pendingClear.current = null
+  }, [cleared])
 
   const heading = <h3 id="declarative-values-heading">Valores</h3>
   const error = <FieldError message={errorMessage} showError={showError} />
@@ -47,6 +53,7 @@ export const EntryValuesField: JSONFieldClientComponent = ({ path, readOnly }) =
   const disabled = Boolean(readOnly) || processing
   const change = (key: string, next: unknown) => setValue(withValue(values, key, next))
   const clear = (key: string) => {
+    pendingClear.current = key
     setCleared(previous => new Map(previous).set(key, (previous.get(key) ?? 0) + 1))
     change(key, undefined)
   }
@@ -64,9 +71,9 @@ export const EntryValuesField: JSONFieldClientComponent = ({ path, readOnly }) =
       // A blank new form is not shouted at; anything present and wrong is flagged at once.
       const visible = problem && (present || submitted || touched.has(attribute.key)) ? problem : undefined
       const textual = attribute.type === 'text' || attribute.type === 'textarea'
-      return <div className="declarative__field" key={`${definitionId}-${attribute.key}-${cleared.get(attribute.key) ?? 0}`}>
+      return <div className="declarative__field" key={`${definitionId}-${attribute.key}`}>
         <label htmlFor={id}>{attribute.label}{attribute.required ? ' *' : ''}</label>
-        <ValueInput attribute={attribute} id={id} value={current} disabled={disabled} invalid={Boolean(visible)}
+        <ValueInput key={cleared.get(attribute.key) ?? 0} attribute={attribute} id={id} value={current} disabled={disabled} invalid={Boolean(visible)}
           describedBy={visible ? `${id}-hint ${id}-error` : `${id}-hint`}
           onChange={next => change(attribute.key, next)}
           onBlur={() => setTouched(previous => new Set(previous).add(attribute.key))} />

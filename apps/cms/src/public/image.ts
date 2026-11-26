@@ -41,6 +41,6 @@ export function readPublicImage(payload: Payload, query: ImageQuery) {
     if (!media) throw new PublicReadError(404)
     const hash = media.manifest?.[query.variant]
     if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) throw new PublicReadError(503)
-    try { return await loadVariant(hash) } catch { throw new PublicReadError(503) }
+    try { return await ctx.bounded(loadVariant(hash)) } catch { throw new PublicReadError(503) }
   })
 }

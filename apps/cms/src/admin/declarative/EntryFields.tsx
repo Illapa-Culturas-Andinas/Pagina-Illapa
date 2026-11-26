@@ -34,8 +34,10 @@ export const EntryDefinitionField: RelationshipFieldClientComponent = ({ path, r
 
   return <div className="declarative declarative__field">
     <label htmlFor="declarative-definition">Tipo y versión *</label>
-    <FieldError message={errorMessage} showError={showError} />
-    <select id="declarative-definition" disabled={Boolean(readOnly) || processing || loading} aria-describedby="declarative-definition-hint"
+    <span id="declarative-definition-error"><FieldError message={errorMessage} showError={showError} /></span>
+    <select id="declarative-definition" disabled={Boolean(readOnly) || processing || loading}
+      aria-invalid={Boolean(showError && errorMessage) || undefined}
+      aria-describedby={`declarative-definition-hint${showError && errorMessage ? ' declarative-definition-error' : ''}`}
       value={selected ? String(selected.id) : ''} onChange={event => setValue(recordId(event.target.value) ?? null)}>
       <option value="">{loading ? 'Cargando tipos…' : 'Seleccione un tipo'}</option>
       {catalog.data && choices.map(type => <option key={type.id} value={String(type.id)}>{optionLabel(catalog.data!, type)}</option>)}
