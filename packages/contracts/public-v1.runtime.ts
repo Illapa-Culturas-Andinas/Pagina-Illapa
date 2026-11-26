@@ -19,12 +19,47 @@ const paths = new Set(['/public/v1/content', '/public/v1/listing', '/public/v1/s
 const models = new Set(['tours', 'destinations', 'experiences', 'articles', 'pages', 'categories', 'tags'])
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const site = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const pathnamePattern = /^\/(?:[a-z0-9][a-z0-9_.-]*\/)*$/
 type Params = Record<string, string | number | undefined>
 
-async function readTimed<T>(read: () => Promise<T>, timeoutMs: number): Promise<T> {
+type PendingResponse = { controller: AbortController; timer: ReturnType<typeof setTimeout>; deadline: number }
+const pending = new WeakMap<Response, PendingResponse>()
+
+function finish(response: Response) {
+  const state = pending.get(response)
+  if (state) clearTimeout(state.timer)
+  pending.delete(response)
+}
+export const finishPublicV1Response = finish
+function discard(response: Response) {
+  pending.get(response)?.controller.abort()
+  finish(response)
+}
+
+async function consume<T>(response: Response, read: () => Promise<T>): Promise<T> {
+  const state = pending.get(response)
+  if (!state) throw new PublicV1ContractError('Unmanaged public v1 response')
+  const remaining = state.deadline - Date.now()
+  if (remaining <= 0 || state.controller.signal.aborted) {
+    discard(response)
+    throw new PublicV1TimeoutError()
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
-  try { return await Promise.race([read(), new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new PublicV1TimeoutError()), timeoutMs) })]) }
-  finally { if (timer) clearTimeout(timer) }
+  let completed = false
+  try {
+    const value = await Promise.race([read(), new Promise<T>((_, reject) => {
+      timer = setTimeout(() => { state.controller.abort(); reject(new PublicV1TimeoutError()) }, remaining)
+    })])
+    completed = true
+    return value
+  } catch (error) {
+    if (state.controller.signal.aborted) throw new PublicV1TimeoutError()
+    throw error
+  } finally {
+    if (timer) clearTimeout(timer)
+    if (completed) finish(response)
+    else discard(response)
+  }
 }
 
 function validateParams(path: string, params: Params): void {
@@ -36,7 +71,7 @@ function validateParams(path: string, params: Params): void {
   const { siteId, pathname, model, category, tag, page, limit, section, variant, generation } = params
   if (typeof siteId !== 'string' || siteId.length > 64 || !site.test(siteId)) throw new PublicV1ContractError('Invalid siteId')
   if (path.endsWith('/content') || path.endsWith('/image')) {
-    if (typeof pathname !== 'string' || pathname.length < 1 || pathname.length > 240 || !pathname.startsWith('/')) throw new PublicV1ContractError('Invalid pathname')
+    if (typeof pathname !== 'string' || pathname.length > 240 || !pathnamePattern.test(pathname)) throw new PublicV1ContractError('Invalid pathname')
   }
   if (path.endsWith('/listing')) {
     if (typeof model !== 'string' || !models.has(model)) throw new PublicV1ContractError('Invalid model')
@@ -53,48 +88,67 @@ function validateParams(path: string, params: Params): void {
 
 export async function requestPublicV1(fetcher: typeof fetch, baseUrl: string, method: string, path: string, params: Params, timeoutMs: number): Promise<Response> {
   validateParams(path, params)
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) throw new PublicV1ContractError('Invalid timeout')
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647) throw new PublicV1ContractError('Invalid timeout')
   let url: URL
   try {
     url = new URL(path, baseUrl)
-    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Unsupported protocol')
+    if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== path || url.username || url.password ||
+      url.search || url.hash || new URL(baseUrl).pathname !== '/') throw new Error('Unsupported CMS base URL')
   } catch { throw new PublicV1ContractError('Invalid CMS base URL') }
   for (const [key, value] of Object.entries(params)) if (value !== undefined) url.searchParams.set(key, String(value))
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let rejectTimeout: (error: PublicV1TimeoutError) => void = () => {}
+  const timedOut = new Promise<never>((_, reject) => { rejectTimeout = reject })
+  const timer = setTimeout(() => { controller.abort(); rejectTimeout(new PublicV1TimeoutError()) }, timeoutMs)
+  const deadline = Date.now() + timeoutMs
   let response: Response
-  try { response = await fetcher(url, { method, cache: 'no-store', signal: controller.signal }) }
+  try { response = await Promise.race([fetcher(url, { method, cache: 'no-store', redirect: 'error', signal: controller.signal }), timedOut]) }
   catch (error) {
+    clearTimeout(timer)
     if (controller.signal.aborted) throw new PublicV1TimeoutError()
     throw new PublicV1NetworkError(error)
-  } finally { clearTimeout(timer) }
+  }
+  pending.set(response, { controller, timer, deadline })
+  if (controller.signal.aborted) {
+    discard(response)
+    throw new PublicV1TimeoutError()
+  }
   if (!response.ok) {
     let body: unknown = null
     if (!path.endsWith('/image')) {
-      try { body = await readTimed(() => response.json(), timeoutMs) }
+      try { body = await consume(response, () => response.json()) }
       catch (error) { if (error instanceof PublicV1TimeoutError) throw error }
-    }
+    } else discard(response)
     throw new PublicV1HttpError(response.status, body)
   }
   return response
 }
 
-export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings', timeoutMs: number): Promise<PublicContentV1 | PublicListingV1 | PublicSettingsV1> {
-  if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new PublicV1ContractError('Unexpected JSON content type')
+export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings', timeoutMs: number, expected: Params): Promise<PublicContentV1 | PublicListingV1 | PublicSettingsV1> {
+  if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+    discard(response)
+    throw new PublicV1ContractError('Unexpected JSON content type')
+  }
   let value: unknown
-  try { value = await readTimed(() => response.json(), timeoutMs) }
+  try { value = await consume(response, () => response.json()) }
   catch (error) { if (error instanceof PublicV1TimeoutError) throw error; throw new PublicV1ContractError('Invalid JSON response') }
-  if (kind === 'content' && isPublicContentV1(value)) return value
-  if (kind === 'listing' && isPublicListingV1(value)) return value
-  if (kind === 'settings' && isPublicSettingsV1(value)) return value
+  if (kind === 'content' && isPublicContentV1(value) && value.siteId === expected.siteId &&
+    value.pathname === expected.pathname) return value
+  if (kind === 'listing' && isPublicListingV1(value) && value.siteId === expected.siteId &&
+    value.model === expected.model && value.page === (expected.page ?? 1) &&
+    value.items.length <= (expected.limit ?? 10)) return value
+  if (kind === 'settings' && isPublicSettingsV1(value) && value.siteId === expected.siteId) return value
   throw new PublicV1ContractError('Invalid public v1 response')
 }
 
 export function validatePublicV1Image(response: Response): void {
-  if (response.headers.get('content-type')?.toLowerCase().split(';')[0].trim() !== 'image/webp') throw new PublicV1ContractError('Unexpected image content type')
+  if (response.headers.get('content-type')?.toLowerCase().split(';')[0].trim() !== 'image/webp') {
+    discard(response)
+    throw new PublicV1ContractError('Unexpected image content type')
+  }
 }
 
 export function readPublicV1Image(response: Response, timeoutMs: number): Promise<ArrayBuffer> {
   validatePublicV1Image(response)
-  return readTimed(() => response.arrayBuffer(), timeoutMs)
+  return consume(response, () => response.arrayBuffer())
 }

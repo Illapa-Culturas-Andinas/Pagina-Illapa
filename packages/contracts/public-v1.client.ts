@@ -1,5 +1,5 @@
 // Generated from public-v1.openapi.json by generate-public-v1.mjs. Do not edit.
-import { requestPublicV1, parsePublicV1Json, validatePublicV1Image, readPublicV1Image } from './public-v1.runtime.ts'
+import { requestPublicV1, parsePublicV1Json, validatePublicV1Image, readPublicV1Image, finishPublicV1Response } from './public-v1.runtime.ts'
 export { PublicV1HttpError, PublicV1ContractError, PublicV1NetworkError, PublicV1TimeoutError } from './public-v1.runtime.ts'
 export type PublicLink = { "collection": "tours" | "destinations" | "experiences" | "articles" | "pages"; "pathname": string; "title": string }
 export type RichNode = { "type": "root" | "paragraph" | "heading" | "quote" | "list" | "listitem" | "linebreak" | "span" | "text" | "link"; "children"?: Array<RichNode>; "text"?: string; "format"?: number; "tag"?: string; "pathname"?: string; "listType"?: string; "start"?: number; "value"?: number; "checked"?: boolean }
@@ -35,15 +35,15 @@ export class PublicV1Client {
   }
   async getContent(params: GetContentParams): Promise<PublicContentV1> {
     const response = await this.request("GET", "/public/v1/content", params)
-    return parsePublicV1Json(response, "content", this.timeoutMs) as Promise<PublicContentV1>
+    return parsePublicV1Json(response, "content", this.timeoutMs, params) as Promise<PublicContentV1>
   }
   async getListing(params: GetListingParams): Promise<PublicListingV1> {
     const response = await this.request("GET", "/public/v1/listing", params)
-    return parsePublicV1Json(response, "listing", this.timeoutMs) as Promise<PublicListingV1>
+    return parsePublicV1Json(response, "listing", this.timeoutMs, params) as Promise<PublicListingV1>
   }
   async getSettings(params: GetSettingsParams): Promise<PublicSettingsV1> {
     const response = await this.request("GET", "/public/v1/settings", params)
-    return parsePublicV1Json(response, "settings", this.timeoutMs) as Promise<PublicSettingsV1>
+    return parsePublicV1Json(response, "settings", this.timeoutMs, params) as Promise<PublicSettingsV1>
   }
   async getImage(params: GetImageParams): Promise<ArrayBuffer> {
     const response = await this.request("GET", "/public/v1/image", params)
@@ -52,6 +52,7 @@ export class PublicV1Client {
   async headImage(params: HeadImageParams): Promise<void> {
     const response = await this.request("HEAD", "/public/v1/image", params)
     validatePublicV1Image(response)
+    finishPublicV1Response(response)
     return
   }
 }

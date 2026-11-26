@@ -94,6 +94,7 @@ test('generated client serializes contract operations and propagates exact error
   assert.equal((await api.getContent({ siteId: 'ter10-en', pathname: '/tours/fixture/' })).collection, 'tours')
   assert.equal(seen[0][0].searchParams.get('pathname'), '/tours/fixture/')
   assert.equal(seen[0][1].cache, 'no-store')
+  assert.equal(seen[0][1].redirect, 'error')
   await assert.rejects(api.getListing({ siteId: 'ter10-en', model: 'tours' }), error => error instanceof PublicV1HttpError && error.status === 404 && error.body.error.code === 'NOT_FOUND')
   await api.headImage({ siteId: 'ter10-en', pathname: '/page/', section: 0, variant: 'card', generation: '0123456789abcdef0123456789abcdef' })
   assert.equal(seen[2][1].method, 'HEAD')
@@ -113,16 +114,44 @@ test('consumer rejects invalid input and unexpected successful responses', async
   await assert.rejects(imageApi.getImage({ siteId: 'ter10-en', pathname: '/page/', section: 0, variant: 'card', generation: '0123456789abcdef0123456789abcdef' }), PublicV1ContractError)
 })
 
+test('consumer binds successful JSON to requested site, route, model and page', async () => {
+  const content = publicFixtures[0]
+  for (const changed of [{ siteId: 'other-site' }, { pathname: '/other/' }]) {
+    const api = new PublicV1Client('https://cms.example', async () => Response.json({ ...content, ...changed }))
+    await assert.rejects(api.getContent({ siteId: content.siteId, pathname: content.pathname }), PublicV1ContractError)
+  }
+  const listing = { schemaVersion: 1, siteId: content.siteId, model: 'tours', page: 1, nextPage: null, items: [] }
+  for (const changed of [{ siteId: 'other-site' }, { model: 'pages' }, { page: 2 }]) {
+    const api = new PublicV1Client('https://cms.example', async () => Response.json({ ...listing, ...changed }))
+    await assert.rejects(api.getListing({ siteId: content.siteId, model: 'tours' }), PublicV1ContractError)
+  }
+  const overLimit = new PublicV1Client('https://cms.example', async () => Response.json({ ...listing,
+    items: Array.from({ length: 11 }, (_, n) => ({ title: 'Fixture', pathname: `/fixture-${n}/`, summary: 'Fixture' })) }))
+  await assert.rejects(overLimit.getListing({ siteId: content.siteId, model: 'tours' }), PublicV1ContractError)
+  const api = new PublicV1Client('https://cms.example', async () => Response.json({ schemaVersion: 1,
+    siteId: 'other-site', title: 'Fixture', mainNavigation: [], footerNavigation: [] }))
+  await assert.rejects(api.getSettings({ siteId: content.siteId }), PublicV1ContractError)
+})
+
 test('consumer preserves HTTP status and distinguishes network failure and timeout', async () => {
   const params = { siteId: 'ter10-en' }
   const invalidError = new PublicV1Client('https://cms.example', async () => new Response('bad gateway', { status: 503 }))
   await assert.rejects(invalidError.getSettings(params), error => error instanceof PublicV1HttpError && error.status === 503 && error.body === null)
   const disconnected = new PublicV1Client('https://cms.example', async () => { throw new TypeError('offline') })
   await assert.rejects(disconnected.getSettings(params), PublicV1NetworkError)
+  const badBase = new PublicV1Client('https://cms.example/prefix/', async () => Response.json({}))
+  await assert.rejects(badBase.getSettings(params), PublicV1ContractError)
+  const oversizedTimeout = new PublicV1Client('https://cms.example', async () => Response.json({}), 2147483648)
+  await assert.rejects(oversizedTimeout.getSettings(params), PublicV1ContractError)
   const hanging = new PublicV1Client('https://cms.example', (_, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted')))), 5)
   await assert.rejects(hanging.getSettings(params), PublicV1TimeoutError)
-  const hangingBody = new PublicV1Client('https://cms.example', async () => new Response(new ReadableStream({ start() {} }), { headers: { 'content-type': 'application/json' } }), 5)
+  let bodySignal
+  const hangingBody = new PublicV1Client('https://cms.example', async (_, init) => {
+    bodySignal = init.signal
+    return new Response(new ReadableStream({ start() {} }), { headers: { 'content-type': 'application/json' } })
+  }, 5)
   await assert.rejects(hangingBody.getSettings(params), PublicV1TimeoutError)
+  assert.equal(bodySignal.aborted, true)
 })
 
 test('image route and spec retain empty errors and no-store headers for GET and HEAD', async () => {
