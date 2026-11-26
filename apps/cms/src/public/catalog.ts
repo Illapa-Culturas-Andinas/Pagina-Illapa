@@ -4,7 +4,7 @@ import { fingerprint } from '../editorial/workflow'
 import { PublicReadError, type parseListingQuery } from './query'
 import { getPublicProjection, id, record } from './projections'
 import { publicSnapshot, type PublicContext } from './snapshot'
-import { projectRoute } from './v1'
+import { availableMedia, hasRequiredMedia, projectRoute, publicationFields, requiredMedia } from './v1'
 import { isPublicListingV1, isPublicSettingsV1, type TermModel } from './catalog-contract'
 
 type ListingQuery = ReturnType<typeof parseListingQuery>
@@ -60,6 +60,31 @@ async function visibleRoute(ctx: PublicContext, siteId: string, pathname: string
   }
 }
 
+type RouteCandidate = { pathname: string; document_id: string; version_id: string | null; content_hash: string | null }
+
+// Check exact approved versions and effective media once per SQL batch. Full DTO
+// projection is needed only for returned items, never for skipped page positions.
+async function availableRoutes(ctx: PublicContext, site: number, model: Exclude<ListingQuery['model'], TermModel>, rows: RouteCandidate[]) {
+  if (!rows.length) return new Set<string>()
+  if (rows.some(row => !row.version_id || !row.content_hash)) throw new PublicReadError(503)
+  const versions = await ctx.payload.findVersions({ collection: model, req: ctx.req, overrideAccess: true,
+    where: { id: { in: rows.map(row => row.version_id!) } }, limit: rows.length, pagination: false, depth: 0 })
+  const byVersion = new Map(versions.docs.map(version => [String(version.id), version]))
+  const fields = publicationFields(ctx.payload, model)
+  const projection = getPublicProjection(model)
+  if (!projection) throw new PublicReadError(503)
+  const candidates = rows.map(row => {
+    const native = byVersion.get(row.version_id!)
+    const snapshot = native?.version
+    if (!record(snapshot) || String(native?.parent) !== row.document_id || id(snapshot.site) !== String(site) ||
+      snapshot.pathname !== row.pathname || fingerprint(snapshot, fields, site) !== row.content_hash) throw new PublicReadError(503)
+    const media = requiredMedia(snapshot, projection.sections?.(snapshot) ?? [])
+    return { pathname: row.pathname, media }
+  })
+  const media = await availableMedia(ctx.db, site, [...new Set(candidates.flatMap(candidate => candidate.media.ids))])
+  return new Set(candidates.filter(candidate => hasRequiredMedia(candidate.media, media)).map(candidate => candidate.pathname))
+}
+
 export function readListing(payload: Payload, query: ListingQuery) {
   return publicSnapshot(payload, async ctx => {
     const { siteId, model, page, limit } = query
@@ -86,16 +111,22 @@ export function readListing(payload: Payload, query: ListingQuery) {
       let available = 0
       let exhausted = false
       while (!exhausted && available < offset + limit + 1) {
-        const { rows } = await ctx.db.execute<{ pathname: string }>(sql`
-          SELECT c.pathname FROM route_claims c WHERE c.site_id=${site} AND c.collection=${model}
+        const { rows } = await ctx.db.execute<RouteCandidate>(sql`
+          SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c
+          LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
+            AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
+          LEFT JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
+            AND r.version_id=e.version_id AND r.site_id=c.site_id
+          WHERE c.site_id=${site} AND c.collection=${model}
           AND c.state='published' AND c.pathname COLLATE "C" > ${cursor} COLLATE "C"
           ${sql.join(filters, sql` `)} ORDER BY c.pathname COLLATE "C" LIMIT 50`)
         exhausted = rows.length < 50
+        const visible = await availableRoutes(ctx, site, model, rows)
         for (const { pathname } of rows) {
           cursor = pathname
-          const content = await visibleRoute(ctx, siteId, pathname)
-          if (!content) continue
+          if (!visible.has(pathname)) continue
           if (available >= offset && items.length < limit) {
+            const content = await projectRoute(ctx, siteId, pathname)
             items.push({ pathname, title: content.title, summary: content.summary })
           }
           available++

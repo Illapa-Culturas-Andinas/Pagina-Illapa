@@ -10,7 +10,7 @@ import { isPublicContentV1, type PublicContentV1, publicCollections, type Public
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
 
-function publicationFields(payload: Payload, collection: CollectionSlug): readonly string[] {
+export function publicationFields(payload: Payload, collection: CollectionSlug): readonly string[] {
   const editorial = payload.collections[collection]?.config.custom?.illapaEditorial
   if (editorial?.routable !== true || !Array.isArray(editorial.contentFields) ||
     !editorial.contentFields.length || !editorial.contentFields.every((field: unknown) => typeof field === 'string')) {
@@ -31,7 +31,7 @@ export function readConfiguredPublicContent(payload: Payload, siteId: string, pa
 type MediaRow = { id: number; kind: string; title: string; alt: string }
 type MediaRequirement = { ids: string[]; imageIds: string[] }
 
-function requiredMedia(data: Record<string, unknown>, sections: ReturnType<NonNullable<PublicExtensionProjection['sections']>>): MediaRequirement {
+export function requiredMedia(data: Record<string, unknown>, sections: ReturnType<NonNullable<PublicExtensionProjection['sections']>>): MediaRequirement {
   const mediaRows = Array.isArray(data.mediaReferences) ? data.mediaReferences : []
   if (mediaRows.length > 100) throw new PublicReadError(503)
   const imageIds = sections.flatMap(({ block, row }) => block.imageId ? [block.imageId(row)] : [])
@@ -40,7 +40,7 @@ function requiredMedia(data: Record<string, unknown>, sections: ReturnType<NonNu
   return { ids: [...new Set([...imageIds, ...referenceIds] as string[])], imageIds: imageIds as string[] }
 }
 
-async function availableMedia(db: PublicContext['db'], site: number, ids: string[]) {
+export async function availableMedia(db: PublicContext['db'], site: number, ids: string[]) {
   const media = new Map<string, MediaRow>()
   if (!ids.length) return media
   const current = await db.execute<MediaRow>(sql`
@@ -53,7 +53,7 @@ async function availableMedia(db: PublicContext['db'], site: number, ids: string
   return media
 }
 
-function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyMap<string, MediaRow>) {
+export function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyMap<string, MediaRow>) {
   return requirement.ids.every(value => media.has(value)) &&
     requirement.imageIds.every(value => media.get(value)?.kind === 'image')
 }
