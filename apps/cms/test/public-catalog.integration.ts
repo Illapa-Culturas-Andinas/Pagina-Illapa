@@ -46,11 +46,26 @@ try {
   await draft('categories', { title: 'UNPUBLISHED', slug: 'unpublished' }, category.id)
   await draft('site-settings', { title: 'UNPUBLISHED' })
 
+  const rich = { root: { type: 'root', version: 1, direction: null, format: '', indent: 0,
+    children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0,
+      children: [{ type: 'text', version: 1, text: 'Fixture', format: 0, detail: 0, mode: 'normal', style: '' }] }] } }
+  const following = await call('editor', 'pages', { action: 'create', siteId, content: {
+    title: 'Following page', summary: 'Development fixture', body: rich, pathname: '/zz-following/',
+    pageKind: 'commercial-hub', seo: { title: 'Fixture', description: 'Fixture', indexIntent: 'noindex' },
+    sections: [{ blockType: 'prose', heading: 'Fixture', body: rich }],
+  } })
+  for (const [role, action] of [['editor', 'submit'], ['reviewer', 'approve'], ['publisher', 'publish']]) {
+    await call(role, 'pages', { action, id: following.id, expectedVersion: following.version })
+  }
+
   const list = await get(listing, '&model=pages&category=private-category')
   assert.equal(list.status, 200)
   assert.match(list.headers.get('x-robots-tag') ?? '', /noindex/)
   assert.match(list.headers.get('cache-control') ?? '', /no-store/)
   assert.deepEqual((await list.json()).items, [{ title: 'Published page', pathname: '/combined-page/', summary: 'Development fixture' }])
+  const beforeWithdrawal = await (await get(listing, '&model=pages&limit=1')).json()
+  assert.equal(beforeWithdrawal.items[0].pathname, '/combined-page/')
+  assert.equal(beforeWithdrawal.nextPage, 2)
   for (const query of ['&model=pages&category=unpublished', '&model=tags', '&model=pages&tag=missing']) {
     assert.deepEqual((await (await get(listing, query)).json()).items, [])
   }
@@ -72,7 +87,10 @@ try {
     assert.equal((await get(settings, '')).status, 503)
   } finally { await setNativeTitle('Published page') }
   await payload.db.pool.query("INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,'Fixture')", [asset.id, asset.author_id])
-  assert.deepEqual((await (await get(listing, '&model=pages')).json()).items, [])
+  const afterWithdrawal = await (await get(listing, '&model=pages&limit=1')).json()
+  assert.deepEqual(afterWithdrawal.items, [{ pathname: '/zz-following/', title: 'Following page', summary: 'Development fixture' }])
+  assert.equal(afterWithdrawal.nextPage, null)
+  assert.deepEqual((await (await get(listing, '&model=pages&limit=1&page=2')).json()).items, [])
   assert.deepEqual((await (await get(settings, '')).json()).mainNavigation, [])
   await payload.db.pool.query("UPDATE sites SET status='archived' WHERE id=$1", [site])
   try {

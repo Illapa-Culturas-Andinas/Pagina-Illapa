@@ -80,14 +80,29 @@ export function readListing(payload: Payload, query: ListingQuery) {
           AND l.document_id=c.document_id AND l.slot='published' AND l.target_collection=${kind}
           AND l.target_id=${term.document} AND l.field_path=${kind})` : sql`AND false`)
       }
-      const { rows } = await ctx.db.execute<{ pathname: string }>(sql`
-        SELECT c.pathname FROM route_claims c WHERE c.site_id=${site} AND c.collection=${model}
-        AND c.state='published' ${sql.join(filters, sql` `)} ORDER BY c.pathname COLLATE "C" LIMIT ${limit + 1} OFFSET ${offset}`)
-      more = rows.length > limit
-      for (const { pathname } of rows.slice(0, limit)) {
-        const content = await visibleRoute(ctx, siteId, pathname)
-        if (content) items.push({ pathname, title: content.title, summary: content.summary })
+      // A route claim can remain published after required media is withdrawn. Page
+      // positions therefore count projected, available documents, not SQL claims.
+      let cursor = ''
+      let available = 0
+      let exhausted = false
+      while (!exhausted && available < offset + limit + 1) {
+        const { rows } = await ctx.db.execute<{ pathname: string }>(sql`
+          SELECT c.pathname FROM route_claims c WHERE c.site_id=${site} AND c.collection=${model}
+          AND c.state='published' AND c.pathname COLLATE "C" > ${cursor} COLLATE "C"
+          ${sql.join(filters, sql` `)} ORDER BY c.pathname COLLATE "C" LIMIT 50`)
+        exhausted = rows.length < 50
+        for (const { pathname } of rows) {
+          cursor = pathname
+          const content = await visibleRoute(ctx, siteId, pathname)
+          if (!content) continue
+          if (available >= offset && items.length < limit) {
+            items.push({ pathname, title: content.title, summary: content.summary })
+          }
+          available++
+          if (available >= offset + limit + 1) break
+        }
       }
+      more = available > offset + limit
     }
     const result = { schemaVersion: 1, siteId, model, page, nextPage: more && page < 100 ? page + 1 : null, items }
     if (!isPublicListingV1(result)) throw new PublicReadError(503)
