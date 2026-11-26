@@ -1,0 +1,98 @@
+import { isPublicContentV1 } from './public-content-v1.ts'
+import { isPublicListingV1, isPublicSettingsV1 } from './public-catalog-v1.ts'
+
+export class PublicV1HttpError extends Error {
+  readonly status: number
+  readonly body: unknown
+  constructor(status: number, body: unknown) { super(`Public v1 HTTP ${status}`); this.status = status; this.body = body }
+}
+export class PublicV1ContractError extends Error {}
+export class PublicV1NetworkError extends Error {
+  readonly cause: unknown
+  constructor(cause: unknown) { super('Public v1 network failure'); this.cause = cause }
+}
+export class PublicV1TimeoutError extends Error {
+  constructor() { super('Public v1 request timed out') }
+}
+
+const paths = new Set(['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/image'])
+const models = new Set(['tours', 'destinations', 'experiences', 'articles', 'pages', 'categories', 'tags'])
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const site = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+type Params = Record<string, string | number | undefined>
+
+async function readTimed<T>(read: () => Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try { return await Promise.race([read(), new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new PublicV1TimeoutError()), timeoutMs) })]) }
+  finally { if (timer) clearTimeout(timer) }
+}
+
+function validateParams(path: string, params: Params): void {
+  if (!paths.has(path) || !params || typeof params !== 'object' || Array.isArray(params)) throw new PublicV1ContractError('Invalid public v1 operation')
+  const allowed = path.endsWith('/listing') ? ['siteId', 'model', 'category', 'tag', 'page', 'limit'] :
+    path.endsWith('/image') ? ['siteId', 'pathname', 'section', 'variant', 'generation'] :
+    path.endsWith('/content') ? ['siteId', 'pathname'] : ['siteId']
+  if (Object.keys(params).some(key => !allowed.includes(key))) throw new PublicV1ContractError('Unexpected public v1 parameter')
+  const { siteId, pathname, model, category, tag, page, limit, section, variant, generation } = params
+  if (typeof siteId !== 'string' || siteId.length > 64 || !site.test(siteId)) throw new PublicV1ContractError('Invalid siteId')
+  if (path.endsWith('/content') || path.endsWith('/image')) {
+    if (typeof pathname !== 'string' || pathname.length < 1 || pathname.length > 240 || !pathname.startsWith('/')) throw new PublicV1ContractError('Invalid pathname')
+  }
+  if (path.endsWith('/listing')) {
+    if (typeof model !== 'string' || !models.has(model)) throw new PublicV1ContractError('Invalid model')
+    for (const value of [category, tag]) if (value !== undefined && (typeof value !== 'string' || value.length > 80 || !slug.test(value))) throw new PublicV1ContractError('Invalid taxonomy filter')
+    if ((model === 'categories' || model === 'tags') && (category !== undefined || tag !== undefined)) throw new PublicV1ContractError('Taxonomy listings cannot be filtered by taxonomy')
+    if (page !== undefined && (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > 100)) throw new PublicV1ContractError('Invalid page')
+    if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 25)) throw new PublicV1ContractError('Invalid limit')
+  }
+  if (path.endsWith('/image')) {
+    if (typeof section !== 'number' || !Number.isInteger(section) || section < 0 || section > 99 ||
+      !['original', 'card', 'hero'].includes(String(variant)) || typeof generation !== 'string' || !/^[a-f0-9]{32}$/.test(generation)) throw new PublicV1ContractError('Invalid image parameters')
+  }
+}
+
+export async function requestPublicV1(fetcher: typeof fetch, baseUrl: string, method: string, path: string, params: Params, timeoutMs: number): Promise<Response> {
+  validateParams(path, params)
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) throw new PublicV1ContractError('Invalid timeout')
+  let url: URL
+  try {
+    url = new URL(path, baseUrl)
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Unsupported protocol')
+  } catch { throw new PublicV1ContractError('Invalid CMS base URL') }
+  for (const [key, value] of Object.entries(params)) if (value !== undefined) url.searchParams.set(key, String(value))
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let response: Response
+  try { response = await fetcher(url, { method, cache: 'no-store', signal: controller.signal }) }
+  catch (error) {
+    if (controller.signal.aborted) throw new PublicV1TimeoutError()
+    throw new PublicV1NetworkError(error)
+  } finally { clearTimeout(timer) }
+  if (!response.ok) {
+    let body: unknown = null
+    if (!path.endsWith('/image')) {
+      try { body = await readTimed(() => response.json(), timeoutMs) }
+      catch (error) { if (error instanceof PublicV1TimeoutError) throw error }
+    }
+    throw new PublicV1HttpError(response.status, body)
+  }
+  return response
+}
+
+export async function parsePublicV1Json(response: Response, kind: 'content' | 'listing' | 'settings', timeoutMs: number): Promise<import('./public-content-v1.ts').PublicContentV1 | import('./public-catalog-v1.ts').PublicListingV1 | import('./public-catalog-v1.ts').PublicSettingsV1> {
+  if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new PublicV1ContractError('Unexpected JSON content type')
+  let value: unknown
+  try { value = await readTimed(() => response.json(), timeoutMs) }
+  catch (error) { if (error instanceof PublicV1TimeoutError) throw error; throw new PublicV1ContractError('Invalid JSON response') }
+  if (!(kind === 'content' ? isPublicContentV1(value) : kind === 'listing' ? isPublicListingV1(value) : isPublicSettingsV1(value))) throw new PublicV1ContractError('Invalid public v1 response')
+  return value
+}
+
+export function validatePublicV1Image(response: Response): void {
+  if (response.headers.get('content-type')?.toLowerCase().split(';')[0].trim() !== 'image/webp') throw new PublicV1ContractError('Unexpected image content type')
+}
+
+export function readPublicV1Image(response: Response, timeoutMs: number): Promise<ArrayBuffer> {
+  validatePublicV1Image(response)
+  return readTimed(() => response.arrayBuffer(), timeoutMs)
+}

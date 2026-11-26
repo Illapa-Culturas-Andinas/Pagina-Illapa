@@ -1,4 +1,6 @@
 // Generated from public-v1.openapi.json by generate-public-v1.mjs. Do not edit.
+import { requestPublicV1, parsePublicV1Json, validatePublicV1Image, readPublicV1Image } from './public-v1.runtime.ts'
+export { PublicV1HttpError, PublicV1ContractError, PublicV1NetworkError, PublicV1TimeoutError } from './public-v1.runtime.ts'
 export type PublicLink = { "collection": "tours" | "destinations" | "experiences" | "articles" | "pages"; "pathname": string; "title": string }
 export type RichNode = { "type": "root" | "paragraph" | "heading" | "quote" | "list" | "listitem" | "linebreak" | "span" | "text" | "link"; "children"?: Array<RichNode>; "text"?: string; "format"?: number; "tag"?: string; "pathname"?: string; "listType"?: string; "start"?: number; "value"?: number; "checked"?: boolean }
 export type ProseSection = { "type": "prose"; "heading": string; "body": RichNode }
@@ -13,7 +15,7 @@ export type PublicContentV1 = ContentTours | ContentDestinations | ContentExperi
 export type ContentListing = { "schemaVersion": 1; "siteId": string; "model": "tours" | "destinations" | "experiences" | "articles" | "pages"; "page": number; "nextPage": number | null; "items": Array<{ "title": string; "pathname": string; "summary": string }> }
 export type TermListing = { "schemaVersion": 1; "siteId": string; "model": "categories" | "tags"; "page": number; "nextPage": number | null; "items": Array<{ "title": string; "slug": string }> }
 export type PublicListingV1 = ContentListing | TermListing
-export type PublicSettingsV1 = { "schemaVersion": 1; "siteId": string; "title": string; "tagline"?: string; "mainNavigation": Array<{ "label": string; "pathname": string }>; "footerNavigation": Array<{ "label": string; "pathname": string }> }
+export type PublicSettingsV1 = { "schemaVersion": 1; "siteId": string; "title": string; "tagline"?: string; "locale"?: "en" | "es" | "pt"; "contact"?: { "name"?: string; "email"?: string; "phone"?: string }; "seo"?: { "title"?: string; "description"?: string; "indexIntent"?: "unspecified" | "noindex" }; "mainNavigation": Array<{ "label": string; "pathname": string }>; "footerNavigation": Array<{ "label": string; "pathname": string }> }
 export type Error400 = { "error": { "code": "INVALID_REQUEST"; "message": "Invalid request" } }
 export type Error404 = { "error": { "code": "NOT_FOUND"; "message": "Content unavailable" } }
 export type Error503 = { "error": { "code": "UNAVAILABLE"; "message": "Service unavailable" } }
@@ -23,44 +25,33 @@ export type GetSettingsParams = { siteId: string }
 export type GetImageParams = { siteId: string; pathname: string; section: number; variant: "original" | "card" | "hero"; generation: string }
 export type HeadImageParams = { siteId: string; pathname: string; section: number; variant: "original" | "card" | "hero"; generation: string }
 
-export class PublicV1HttpError extends Error {
-  readonly status: number
-  readonly body: unknown
-  constructor(status: number, body: unknown) { super(`Public v1 HTTP ${status}`); this.status = status; this.body = body }
-}
-
 export class PublicV1Client {
   readonly baseUrl: string
   readonly fetcher: typeof fetch
-  constructor(baseUrl: string, fetcher: typeof fetch = fetch) { this.baseUrl = baseUrl; this.fetcher = fetcher }
-  private async request(method: string, path: string, params: Record<string, string | number | undefined>): Promise<Response> {
-    const url = new URL(path, this.baseUrl)
-    for (const [key, value] of Object.entries(params)) if (value !== undefined) url.searchParams.set(key, String(value))
-    const response = await this.fetcher(url, { method, cache: 'no-store' })
-    if (!response.ok) {
-      const body = path.endsWith('/image') ? null : await response.json()
-      throw new PublicV1HttpError(response.status, body)
-    }
-    return response
+  readonly timeoutMs: number
+  constructor(baseUrl: string, fetcher: typeof fetch = fetch, timeoutMs = 10000) { this.baseUrl = baseUrl; this.fetcher = fetcher; this.timeoutMs = timeoutMs }
+  private request(method: string, path: string, params: Record<string, string | number | undefined>): Promise<Response> {
+    return requestPublicV1(this.fetcher, this.baseUrl, method, path, params, this.timeoutMs)
   }
   async getContent(params: GetContentParams): Promise<PublicContentV1> {
     const response = await this.request("GET", "/public/v1/content", params)
-    return response.json() as Promise<PublicContentV1>
+    return parsePublicV1Json(response, "content", this.timeoutMs) as Promise<PublicContentV1>
   }
   async getListing(params: GetListingParams): Promise<PublicListingV1> {
     const response = await this.request("GET", "/public/v1/listing", params)
-    return response.json() as Promise<PublicListingV1>
+    return parsePublicV1Json(response, "listing", this.timeoutMs) as Promise<PublicListingV1>
   }
   async getSettings(params: GetSettingsParams): Promise<PublicSettingsV1> {
     const response = await this.request("GET", "/public/v1/settings", params)
-    return response.json() as Promise<PublicSettingsV1>
+    return parsePublicV1Json(response, "settings", this.timeoutMs) as Promise<PublicSettingsV1>
   }
   async getImage(params: GetImageParams): Promise<ArrayBuffer> {
     const response = await this.request("GET", "/public/v1/image", params)
-    return response.arrayBuffer()
+    return readPublicV1Image(response, this.timeoutMs)
   }
   async headImage(params: HeadImageParams): Promise<void> {
-    await this.request("HEAD", "/public/v1/image", params)
+    const response = await this.request("HEAD", "/public/v1/image", params)
+    validatePublicV1Image(response)
     return
   }
 }

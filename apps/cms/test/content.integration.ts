@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import Ajv from 'ajv'
+import openapi from '../../../packages/contracts/public-v1.openapi.json'
 import { verifyRouteEvidence } from './route-evidence.integration'
 import { verifyMedia } from './media.integration'
 import { structuredBody } from './structured-fixture.mjs'
@@ -15,6 +17,8 @@ if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') t
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'Real REST server required')
 const payload = await getPayload({ config })
+const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
+const validatePublicWire = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicContentV1' })
 const password = 'ter10-disposable-editorial-password'
 const rich = (text: string) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] }] } })
 export const fixture = (type: ContentType, pathname: string, extra = {}) => ({ title: 'Development fixture ' + type, summary: 'Not an approved commercial offer', body: rich('Original development fixture'), pathname,
@@ -197,6 +201,7 @@ try {
     assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow')
     const dto = await response.json()
     assert.equal(isPublicContentV1(dto), true, `wire contract: ${type}`)
+    assert.equal(validatePublicWire(dto), true, `OpenAPI response ${type}: ${ajv.errorsText(validatePublicWire.errors)}`)
     assert.equal(dto.schemaVersion, 1); assert.equal(dto.collection, type)
     assert.equal(dto.siteId, 'ter10-en'); assert.equal(dto.pathname, `/${type}/fixture/`)
     assert.equal(dto.title, type === 'destinations' ? 'Cusco development fixture' : type === 'experiences' ? 'Trekking development fixture' : 'Development fixture ' + type)

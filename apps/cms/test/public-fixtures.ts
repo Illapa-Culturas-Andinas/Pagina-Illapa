@@ -1,6 +1,6 @@
-import type { PublicContentV1 } from '../src/public/v1'
+import type { PublicContentV1, RichNode } from '../src/public/v1'
 
-const body = { type: 'root', children: [{ type: 'paragraph', children: [{ type: 'text', text: 'Synthetic development content', format: 0 }] }] }
+const body: RichNode = { type: 'root', children: [{ type: 'paragraph', children: [{ type: 'text', text: 'Synthetic development content', format: 0 }] }] }
 const common = { schemaVersion: 1 as const, siteId: 'ter10-en', title: 'Synthetic development content', summary: 'No commercial offer', body,
   seo: { title: 'Synthetic development content', description: 'No commercial offer', indexIntent: 'noindex' as const },
   breadcrumbs: [], contextualLinks: [], related: {}, highlights: [] }

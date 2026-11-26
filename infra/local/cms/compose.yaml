@@ -32,6 +32,9 @@ services:
       HOSTNAME: 0.0.0.0
       DATABASE_URL: postgresql://illapa:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/illapa_cms
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET}
+      CMS_API_DOCS_ENABLED: ${CMS_API_DOCS_ENABLED:-false}
+      CMS_API_DOCS_BASIC_USER: ${CMS_API_DOCS_BASIC_USER:-}
+      CMS_API_DOCS_BASIC_PASSWORD: ${CMS_API_DOCS_BASIC_PASSWORD:-}
       ILLAPA_MEDIA_DIR: /var/lib/illapa/media
     ports:
       - "127.0.0.1:3001:3001"

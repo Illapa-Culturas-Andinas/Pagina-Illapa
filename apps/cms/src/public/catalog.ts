@@ -11,10 +11,10 @@ type ListingQuery = ReturnType<typeof parseListingQuery>
 type Evidence = { document_id: string; version_id: string; content_hash: string }
 
 async function activeSite(ctx: PublicContext, siteId: string) {
-  const { rows: [site] } = await ctx.db.execute<{ id: number }>(sql`
-    SELECT id FROM sites WHERE site_id=${siteId} AND status='active' FOR SHARE`)
+  const { rows: [site] } = await ctx.db.execute<{ id: number; locale: string }>(sql`
+    SELECT id,primary_locale::text AS locale FROM sites WHERE site_id=${siteId} AND status='active' FOR SHARE`)
   if (!site) throw new PublicReadError(404)
-  return site.id
+  return site
 }
 
 // The working revision advances on edit. Only a publish event identifies the approved native snapshot.
@@ -63,7 +63,7 @@ async function visibleRoute(ctx: PublicContext, siteId: string, pathname: string
 export function readListing(payload: Payload, query: ListingQuery) {
   return publicSnapshot(payload, async ctx => {
     const { siteId, model, page, limit } = query
-    const site = await activeSite(ctx, siteId)
+    const { id: site } = await activeSite(ctx, siteId)
     const offset = (page - 1) * limit
     const items = []
     let more = false
@@ -97,7 +97,7 @@ export function readListing(payload: Payload, query: ListingQuery) {
 
 export function readSettings(payload: Payload, siteId: string) {
   return publicSnapshot(payload, async ctx => {
-    const site = await activeSite(ctx, siteId)
+    const { id: site, locale } = await activeSite(ctx, siteId)
     const { rows: [settings] } = await ctx.db.execute<{ document: string }>(sql`
       SELECT id::text AS document FROM site_settings WHERE site_id=${site} AND _status='published'`)
     if (!settings) throw new PublicReadError(404)
@@ -118,7 +118,15 @@ export function readSettings(payload: Payload, siteId: string) {
       }
       return items
     }
-    const result = { schemaVersion: 1, siteId, title: data.title, ...(data.tagline != null ? { tagline: data.tagline } : {}),
+    const optional = (value: unknown) => value == null ? undefined : value
+    const contact = { ...(optional(data.contactName) !== undefined ? { name: data.contactName } : {}),
+      ...(optional(data.contactEmail) !== undefined ? { email: data.contactEmail } : {}),
+      ...(optional(data.contactPhone) !== undefined ? { phone: data.contactPhone } : {}) }
+    const seo = { ...(optional(data.seoTitle) !== undefined ? { title: data.seoTitle } : {}),
+      ...(optional(data.seoDescription) !== undefined ? { description: data.seoDescription } : {}),
+      ...(optional(data.indexIntent) !== undefined ? { indexIntent: data.indexIntent } : {}) }
+    const result = { schemaVersion: 1, siteId, title: data.title, locale, ...(data.tagline != null ? { tagline: data.tagline } : {}),
+      ...(Object.keys(contact).length ? { contact } : {}), ...(Object.keys(seo).length ? { seo } : {}),
       mainNavigation: await navigation(data.mainNavigation), footerNavigation: await navigation(data.footerNavigation) }
     if (!isPublicSettingsV1(result)) throw new PublicReadError(503)
     return result

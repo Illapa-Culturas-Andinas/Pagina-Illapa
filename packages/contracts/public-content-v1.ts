@@ -2,7 +2,7 @@
 export const publicCollections = ['tours', 'destinations', 'experiences', 'articles', 'pages'] as const
 export type PublicCollection = typeof publicCollections[number]
 export type PublicLink = { collection: PublicCollection; pathname: string; title: string }
-export type RichNode = { type: string; children?: RichNode[]; text?: string; format?: number; tag?: string; pathname?: string; listType?: string; start?: number; value?: number; checked?: boolean }
+export type RichNode = { type: 'root' | 'paragraph' | 'heading' | 'quote' | 'list' | 'listitem' | 'linebreak' | 'span' | 'text' | 'link'; children?: RichNode[]; text?: string; format?: number; tag?: string; pathname?: string; listType?: string; start?: number; value?: number; checked?: boolean }
 export type PublicDetails = {
   tours: { durationDays: number; difficulty?: 'easy' | 'moderate' | 'challenging' | 'expert'; itinerary: { stage: number; title: string; description: RichNode }[]; inclusions: string[]; exclusions: string[]; faq: { question: string; answer: string }[] }
   destinations: { geographicDescription: string; parent: PublicLink | null }

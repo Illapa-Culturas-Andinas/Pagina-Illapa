@@ -38,14 +38,15 @@ const error = (status, image = false) => ({ description: { 400: 'Invalid request
   ...(image ? {} : { content: { 'application/json': { schema: ref(`Error${status}`) } } }) })
 const responses = (name, image = false) => ({ '200': image ? { description: 'Approved WebP bytes', headers: { ...imageHeaders, 'Content-Length': { description: 'Byte length', schema: { type: 'string', pattern: '^[0-9]+$' } } }, content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } } } : success(name), '400': error(400, image), '404': error(404, image), '503': error(503, image) })
 const imageParams = [siteId, pathname, parameter('section', { type: 'integer', minimum: 0, maximum: 99 }, true), parameter('variant', choice(['original', 'card', 'hero']), true), parameter('generation', { type: 'string', pattern: '^[a-f0-9]{32}$' }, true, 'Opaque approved route snapshot generation')]
-const imageOp = method => ({ operationId: method === 'get' ? 'getImage' : 'headImage', parameters: imageParams, responses: method === 'get' ? responses(null, true) : Object.fromEntries(Object.entries(responses(null, true)).map(([code, value]) => [code, { ...value, content: undefined }])), description: 'Only a currently approved governed image use is available; error responses have no body.' })
+const imageOp = method => ({ operationId: method === 'get' ? 'getImage' : 'headImage', summary: method === 'get' ? 'Get an approved image' : 'Inspect an approved image', parameters: imageParams, responses: method === 'get' ? responses(null, true) : Object.fromEntries(Object.entries(responses(null, true)).map(([code, value]) => [code, { ...value, content: undefined }])), description: 'Only a currently approved governed image use is available; error responses have no body.' })
 
 export const openapi = {
   openapi: '3.1.0', info: { title: 'Illapa CMS public read API', version: '1.0.0', description: 'Candidate TER-13 contract. Only the four implemented public routes are covered.' },
+  servers: [{ url: '/' }], security: [],
   paths: {
-    '/public/v1/content': { get: { operationId: 'getContent', parameters: [siteId, pathname], responses: responses('PublicContentV1') } },
-    '/public/v1/listing': { get: { operationId: 'getListing', parameters: [siteId, parameter('model', choice([...models, 'categories', 'tags']), true), parameter('category', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('tag', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('page', { type: 'integer', minimum: 1, maximum: 100, default: 1 }), parameter('limit', { type: 'integer', minimum: 1, maximum: 25, default: 10 })], responses: responses('PublicListingV1') } },
-    '/public/v1/settings': { get: { operationId: 'getSettings', parameters: [siteId], responses: responses('PublicSettingsV1') } },
+    '/public/v1/content': { get: { operationId: 'getContent', summary: 'Read published content', parameters: [siteId, pathname], responses: responses('PublicContentV1') } },
+    '/public/v1/listing': { get: { operationId: 'getListing', summary: 'List published content or taxonomy terms', parameters: [siteId, parameter('model', choice([...models, 'categories', 'tags']), true), parameter('category', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('tag', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('page', { type: 'integer', minimum: 1, maximum: 100, default: 1 }), parameter('limit', { type: 'integer', minimum: 1, maximum: 25, default: 10 })], responses: responses('PublicListingV1') } },
+    '/public/v1/settings': { get: { operationId: 'getSettings', summary: 'Read published site settings', parameters: [siteId], responses: responses('PublicSettingsV1') } },
     '/public/v1/image': { get: imageOp('get'), head: imageOp('head') },
   },
   components: { schemas: {
@@ -61,7 +62,10 @@ export const openapi = {
     ContentListing: obj({ schemaVersion, siteId: str, model: choice(models), page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, items: arr(obj({ title: str, pathname: { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }, summary: str }), 25) }),
     TermListing: obj({ schemaVersion, siteId: str, model: choice(['categories', 'tags']), page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, items: arr(obj({ title: str, slug: { type: 'string', maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' } }), 25) }),
     PublicListingV1: { oneOf: [ref('ContentListing'), ref('TermListing')] },
-    PublicSettingsV1: obj({ schemaVersion, siteId: str, title: str, tagline: str, mainNavigation: arr(obj({ label: str, pathname: { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' } }), 100), footerNavigation: arr(obj({ label: str, pathname: { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' } }), 100) }, ['schemaVersion', 'siteId', 'title', 'mainNavigation', 'footerNavigation']),
+    PublicSettingsV1: obj({ schemaVersion, siteId: str, title: str, tagline: str, locale: choice(['en', 'es', 'pt']),
+      contact: obj({ name: str, email: str, phone: str }, []),
+      seo: obj({ title: str, description: str, indexIntent: choice(['unspecified', 'noindex']) }, []),
+      mainNavigation: arr(obj({ label: str, pathname: { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' } }), 100), footerNavigation: arr(obj({ label: str, pathname: { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' } }), 100) }, ['schemaVersion', 'siteId', 'title', 'mainNavigation', 'footerNavigation']),
     ...Object.fromEntries([[400, 'INVALID_REQUEST', 'Invalid request'], [404, 'NOT_FOUND', 'Content unavailable'], [503, 'UNAVAILABLE', 'Service unavailable']].map(([status, code, message]) => [`Error${status}`, obj({ error: obj({ code: { const: code }, message: { const: message } }) })])),
   } },
 }
