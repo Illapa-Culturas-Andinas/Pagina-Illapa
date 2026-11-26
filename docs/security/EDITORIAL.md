@@ -140,7 +140,7 @@ Cada editor dispone de 20 intentos de decodificación por minuto en total. El l�
 
 ## TER-44 · Gobierno del flujo
 
-En **Policy Delegations**, el administrador global introduce el identificador estable del sitio, selecciona otro usuario y guarda `grant` o `revoke`. El delegado puede entrar al panel para gestionar políticas de ese sitio. Su acceso a borradores y sus acciones editoriales siguen dependiendo de las membresías.
+En **Policy Delegations**, el administrador global introduce el identificador estable del sitio, selecciona otro usuario y guarda `grant` o `revoke`. El delegado puede entrar al panel para gestionar políticas de ese sitio. Su acceso a borradores y sus acciones editoriales siguen dependiendo de las membresías. La auditoría conserva una referencia al usuario delegado incluso después de revocar. Esa referencia impide borrar físicamente su cuenta. La revocación y el bloqueo de la cuenta siguen disponibles.
 
 En **Editorial Policies**, cree una fila con el mismo Site ID, el modelo y la siguiente versión consecutiva desde 1. Por ejemplo, artículos puede exigir dos revisores, mientras páginas exige uno y activa *Require publisher distinct from author and reviewers*. Se admiten de uno a ocho revisores distintos con membresía de revisor del sitio. Si se indica un rol adicional, cada aprobador debe conservar ambos roles hasta publicar. La opción de solo revisión bloquea la publicación de esa ronda. Un voto parcial deja el documento en revisión. Para sustituir una política, cree otra versión. El envío inicial fija la versión, y volver a enviar después de una devolución selecciona la vigente. Si otro administrador guarda antes la misma versión, recargue el listado antes de reintentar.
 
