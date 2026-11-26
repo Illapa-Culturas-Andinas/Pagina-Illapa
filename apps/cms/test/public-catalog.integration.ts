@@ -69,6 +69,7 @@ try {
   const beforeWithdrawal = await (await get(listing, '&model=pages&limit=1')).json()
   assert.equal(beforeWithdrawal.items[0].pathname, '/combined-page/')
   assert.equal(beforeWithdrawal.nextPage, 2)
+  assert.equal(beforeWithdrawal.truncated, false)
   for (const query of ['&model=pages&category=unpublished', '&model=tags', '&model=pages&tag=missing']) {
     assert.deepEqual((await (await get(listing, query)).json()).items, [])
   }
@@ -79,6 +80,7 @@ try {
   const second = await (await get(listing, '&model=categories&limit=1&page=2')).json()
   assert.deepEqual(second.items, [{ slug: 'private-category', title: 'Private category' }])
   assert.equal(second.nextPage, null)
+  assert.equal(second.truncated, false)
   assert.deepEqual(await (await get(settings, '')).json(), { schemaVersion: 1, siteId, title: 'Private site settings',
     mainNavigation: [{ label: 'Page', pathname: '/combined-page/' }], footerNavigation: [] })
   assert.equal((await get(settings, '', 'combined-second')).status, 404)
