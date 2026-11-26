@@ -70,7 +70,7 @@ Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`
 - **Retención.** No se pueden borrar ni archivar tipos o entradas, y la auditoría guarda copias de cada revisión. No almacenar datos personales ni secretos: no hay flujo de supresión. Un sitio con datos declarativos no puede eliminarse.
 - **Alcance de la base de datos.** PostgreSQL no valida `values` contra los campos del tipo. Un operador SQL o código de servidor que fije un actor válido puede insertar valores que la aplicación rechazaría. El propietario de la base puede desactivar triggers. `payload.db.*` omite los controles de lectura.
 - **Operación.** La auditoría solo se consulta por SQL y no registra intentos rechazados. No hay cuotas por sitio, poda ni límites de frecuencia. El guard global añade contención; cualquier cuenta autenticada puede tomarlo brevemente al intentar escribir. Falta medir carga.
-- **CI.** La prueba unitaria entra en `pnpm test`. La integración TER-42 aún no está en `package.json` ni en los workflows.
+- **CI.** La prueba unitaria entra en `pnpm test`. `declarative-integration` ejecuta REST, Local API y PostgreSQL en una base desechable con Node 24.22.1; su resultado debe comprobarse en el HEAD exacto antes de aceptar esta unidad.
 
 ## Verificación
 
