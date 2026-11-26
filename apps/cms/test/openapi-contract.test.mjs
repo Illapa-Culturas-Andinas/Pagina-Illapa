@@ -40,8 +40,8 @@ test('every typed content fixture and catalog shape satisfies the wire schema', 
     assert.equal(isPublicContentV1(fixture), true)
     assert.equal(content(fixture), true, `${fixture.collection}: ${ajv.errorsText(content.errors)}`)
   }
-  const term = { schemaVersion: 1, siteId: 'ter10-en', model: 'tags', page: 100, nextPage: null, items: [{ title: 'Inca', slug: 'inca' }] }
-  const route = { schemaVersion: 1, siteId: 'ter10-en', model: 'tours', page: 1, nextPage: 2, items: [{ title: 'Tour', pathname: '/tours/fixture/', summary: 'Summary' }] }
+  const term = { schemaVersion: 1, siteId: 'ter10-en', model: 'tags', page: 100, nextPage: null, truncated: true, items: [{ title: 'Inca', slug: 'inca' }] }
+  const route = { schemaVersion: 1, siteId: 'ter10-en', model: 'tours', page: 1, nextPage: 2, truncated: false, items: [{ title: 'Tour', pathname: '/tours/fixture/', summary: 'Summary' }] }
   for (const item of [term, route]) { assert.equal(isPublicListingV1(item), true); assert.equal(listing(item), true, ajv.errorsText(listing.errors)) }
   const site = { schemaVersion: 1, siteId: 'ter10-en', title: 'Illapa', locale: 'en', contact: { email: 'hello@example.test' }, seo: { indexIntent: 'noindex' }, mainNavigation: [{ label: 'Home', pathname: '/' }], footerNavigation: [] }
   assert.equal(isPublicSettingsV1(site), true)
@@ -49,7 +49,7 @@ test('every typed content fixture and catalog shape satisfies the wire schema', 
 })
 
 test('schema rejects extra fields, invalid discriminators, and private media paths', () => {
-  for (const [schema, value] of [[content, { ...publicFixtures[0], privateId: 1 }], [content, { ...publicFixtures[0], collection: 'users' }], [listing, { schemaVersion: 1, siteId: 'x', model: 'tags', page: 1, nextPage: null, items: [{ title: 'X', slug: 'x', pathname: '/x/' }] }], [settings, { schemaVersion: 1, siteId: 'x', title: 'X', mainNavigation: [], footerNavigation: [], contact: 'private' }]]) assert.equal(schema(value), false)
+  for (const [schema, value] of [[content, { ...publicFixtures[0], privateId: 1 }], [content, { ...publicFixtures[0], collection: 'users' }], [listing, { schemaVersion: 1, siteId: 'x', model: 'tags', page: 1, nextPage: null, truncated: false, items: [{ title: 'X', slug: 'x', pathname: '/x/' }] }], [settings, { schemaVersion: 1, siteId: 'x', title: 'X', mainNavigation: [], footerNavigation: [], contact: 'private' }]]) assert.equal(schema(value), false)
   const page = structuredClone(publicFixtures[4])
   page.details.sections.push({ type: 'governed-image', heading: 'Image', image: { title: 'Image', alt: 'Alt', urls: { original: '/assets/private', card: '/public/v1/image?x', hero: '/public/v1/image?x' } } })
   assert.equal(content(page), false)
@@ -135,8 +135,8 @@ test('consumer binds successful JSON to requested site, route, model and page', 
     const api = new PublicV1Client('https://cms.example', async () => Response.json({ ...content, ...changed }))
     await assert.rejects(api.getContent({ siteId: content.siteId, pathname: content.pathname }), PublicV1ContractError)
   }
-  const listing = { schemaVersion: 1, siteId: content.siteId, model: 'tours', page: 1, nextPage: null, items: [] }
-  for (const changed of [{ siteId: 'other-site' }, { model: 'pages' }, { page: 2 }]) {
+  const listing = { schemaVersion: 1, siteId: content.siteId, model: 'tours', page: 1, nextPage: null, truncated: false, items: [] }
+  for (const changed of [{ siteId: 'other-site' }, { model: 'pages' }, { page: 2 }, { truncated: true }]) {
     const api = new PublicV1Client('https://cms.example', async () => Response.json({ ...listing, ...changed }))
     await assert.rejects(api.getListing({ siteId: content.siteId, model: 'tours' }), PublicV1ContractError)
   }

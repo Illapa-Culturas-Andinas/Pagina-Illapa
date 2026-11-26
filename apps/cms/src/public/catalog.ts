@@ -141,7 +141,8 @@ export function readListing(payload: Payload, query: ListingQuery) {
       }
       more = available > offset + limit
     }
-    const result = { schemaVersion: 1, siteId, model, page, nextPage: more && page < 100 ? page + 1 : null, items }
+    const result = { schemaVersion: 1, siteId, model, page,
+      nextPage: more && page < 100 ? page + 1 : null, truncated: more && page === 100, items }
     if (!isPublicListingV1(result)) throw new PublicReadError(503)
     return result
   })
