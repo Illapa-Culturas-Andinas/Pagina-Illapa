@@ -61,16 +61,38 @@ La decisión de escritura ocurre en `beforeOperation`, por lo que se aplica a RE
 
 Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`) y vuelven a comprobar administrador o concesión `editor`, sitio escribible, versión siguiente, última definición del mismo sitio y revisión consecutiva. Una clave foránea compuesta impide mezclar sitios. La base también rechaza claves de campo reservadas y opciones de selección vacías, duplicadas, demasiado largas o más de 50. El trigger diferido exige entre 1 y 30 campos antes de sellar la versión. Definiciones, campos y eventos rechazan `UPDATE`, `DELETE` y `TRUNCATE`; las entradas rechazan `DELETE` y `TRUNCATE`. Los campos quedan sellados al confirmar la versión. Cada escritura confirmada genera su evento; las rechazadas no dejan filas.
 
+## Panel tipado
+
+El panel sigue siendo el de Payload: las vistas de lista y documento de ambas colecciones, su sesión, su botón de guardado y su API REST. Se sustituyen solo los controles que lo necesitaban, con componentes propios en `src/admin/declarative/`, registrados en `src/declarative/collections.ts` y en el `importMap.js` generado. No hay vista nueva, ruta de escritura nueva, migración ni cambio de esquema; `assistant` es un campo `ui` sin columna ni propiedad enviada.
+
+| Dónde | Comportamiento |
+| --- | --- |
+| Tipo: sitio | Selector con nombre, `siteId` y estado; los sitios archivados no se pueden elegir |
+| Tipo: versión | Se propone la siguiente al elegir sitio o clave. No se recalcula al guardar: un formulario obsoleto recibe 409 y conserva lo escrito hasta que el autor vuelva a consultar |
+| Tipo: campos | Tipos con nombre en español; al cambiar de tipo se vacían las restricciones que dejan de aplicar. Lista de problemas, vista previa deshabilitada y copia explícita de los campos de la última versión |
+| Registro: tipo y versión | `Sitio (siteId) — Nombre · clave · vN`. Uno nuevo solo ofrece últimas versiones de sitios escribibles donde se es `editor`; uno existente, su versión fijada o la última del mismo tipo |
+| Registro: valores | Un control por tipo: línea, área de texto, entero, Sí/No/sin valor, fecha y selección. Un control vacío omite la clave |
+| Listas | Sitio y versión con nombre, indicando si está superada |
+
+Reglas del formulario:
+
+- La validación del navegador (`src/declarative/form.ts`) ejecuta los mismos analizadores de `schema.ts`. Es orientativa: no bloquea el botón y el servidor decide.
+- No hay coerción ni borrado silencioso. Un entero no válido se envía como se escribió y una fecha a medio escribir se envía vacía; el servidor rechaza ambos. Al cambiar de versión, los valores sin campo se muestran y deben descartarse uno a uno; los incompatibles se señalan y se vacían explícitamente.
+- Etiquetas, opciones y valores se pintan como texto. No se interpreta HTML, expresiones ni código.
+- No se inventan valores por defecto ni datos.
+
+`GET /api/declarative-definitions/catalog` es de solo lectura (`Cache-Control: private, no-store`). Existe porque los miembros no leen `sites`. Devuelve identidad y estado de los sitios con concesión vigente, los roles propios y la última versión de cada tipo de esos sitios; un administrador recibe todos los sitios y tipos, que ya podía leer. Nunca incluye valores. Rechaza anónimos, cuentas bloqueadas, miembros sin concesión y un `Origin` ajeno. El navegador solo comparte peticiones en curso y no conserva respuestas.
+
 ## Límites conocidos y pendientes de TER-42
 
 - **Sin workflow independiente.** No hay borrador, envío, revisión, aprobación, publicación ni retirada. Cada guardado es la revisión privada vigente. `reviewer` y `publisher` solo leen.
 - **Sin exposición.** No hay proyección pública, contrato para `apps/web`, rutas ni indexación. Activarlos requiere una decisión y pruebas propias.
-- **UI mínima: panel nativo de Payload.** Los valores se editan como JSON, sin formulario generado por tipo. El selector de tipo muestra solo la etiqueta, así que las versiones se ven iguales (una versión superada se rechaza con 409). Los editores no leen `sites`, por lo que el sitio aparece como identificador sin nombre. El número de versión se escribe a mano y cada versión se introduce completa. No hay integración con el Espacio editorial.
+- **Límites del panel.** El catálogo se limita a 1000 tipos (avisa si trunca) y las listas hacen una consulta de etiqueta por fila. Los mensajes de rechazo del servidor siguen en inglés. Los filtros de lista y las cabeceras de documento usan los controles de Payload. Tras un conflicto de revisión no hay fusión ni comparación: se copia lo propio y se recarga. Una concesión revocada se aplica en la siguiente petición; lo ya pintado permanece en pantalla hasta entonces. Cada versión se sigue guardando completa. Sin integración con el Espacio editorial, sin revisión de accesibilidad con tecnologías de apoyo ni versiones de los componentes propios en otros idiomas.
 - **Tipos ausentes:** relaciones, medios, texto enriquecido, decimales, selección múltiple, grupos o listas, localización, unicidad, valores por defecto, búsqueda e índices por campo.
 - **Retención.** No se pueden borrar ni archivar tipos o entradas, y la auditoría guarda copias de cada revisión. No almacenar datos personales ni secretos: no hay flujo de supresión. Un sitio con datos declarativos no puede eliminarse.
 - **Alcance de la base de datos.** PostgreSQL no valida `values` contra los campos del tipo ni reproduce todas las reglas de formato de etiquetas y texto de la aplicación. Un operador SQL o código de servidor que fije un actor válido aún puede insertar datos que la aplicación rechazaría. El propietario de la base puede desactivar triggers. `payload.db.*` omite los controles de lectura.
 - **Operación.** La auditoría solo se consulta por SQL y no registra intentos rechazados. No hay cuotas por sitio, poda ni límites de frecuencia. El guard global añade contención; cualquier cuenta autenticada puede tomarlo brevemente al intentar escribir. Falta medir carga.
-- **CI.** La prueba unitaria entra en `pnpm test`. `declarative-integration` ejecuta REST, Local API y PostgreSQL en una base desechable con Node 24.22.1. `content-integration` restaura un clon desechable atestiguado, ejecuta `migrate:down` hasta vaciar las migraciones, verifica que tablas y función TER-42 desaparecieron y luego repite `migrate`; su resultado debe comprobarse en el HEAD exacto antes de aceptar esta unidad.
+- **CI.** Las pruebas unitarias entran en `pnpm test`. `test/panel/declarative.spec.ts` entra en `test:panel` y por tanto en `content-integration`, donde crea sitios, usuarios y registros sintéticos en esa base desechable. `declarative-integration` ejecuta REST, Local API y PostgreSQL en una base desechable con Node 24.22.1. `content-integration` restaura un clon desechable atestiguado, ejecuta `migrate:down` hasta vaciar las migraciones, verifica que tablas y función TER-42 desaparecieron y luego repite `migrate`; su resultado debe comprobarse en el HEAD exacto antes de aceptar esta unidad.
 
 ## Verificación
 
@@ -81,9 +103,11 @@ pnpm --filter @illapa/cms migrate
 pnpm --filter @illapa/cms build
 PUBLIC_READ_SITE_IDS=ter42-a,ter42-b pnpm --filter @illapa/cms start
 CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec payload run test/declarative.integration.ts
+# Panel en Chromium, con un administrador de esa base desechable:
+CMS_TEST_ADMIN_EMAIL=ter42-admin@example.test CMS_TEST_ADMIN_PASSWORD=ter42-disposable-password-20-plus CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec playwright test declarative.spec.ts
 ```
 
-La suite cubre negativos por REST, Local API, adaptador y SQL, carreras de versión y revisión, revocación, bloqueo de cuenta, ciclo del sitio y auditoría. Nunca ejecutarla sobre datos reales.
+La suite integrada cubre negativos por REST, Local API, adaptador y SQL, carreras de versión y revisión, revocación, bloqueo de cuenta, ciclo del sitio y auditoría. La del panel cubre los seis tipos, dos guardados consecutivos, rechazo del servidor, conflicto de revisión y de versión, adopción de versión, lectura sin escritura, alcance del catálogo, revocación con el formulario abierto y etiquetas con marcado inerte. Nunca ejecutarlas sobre datos reales.
 
 ## Despliegue y reversión
 

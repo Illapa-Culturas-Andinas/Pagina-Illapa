@@ -1,7 +1,13 @@
 import type { CollectionConfig } from 'payload'
 import { isAdministrator } from '../access/administrator'
+import { declarativeCatalog } from './catalog'
 import { createEntries, definitionSlug, entrySlug, guard, readDefinitions, readEntries, updateEntries } from './guard'
 import { attributeTypes, limits } from './schema'
+
+// Panel components only change how values are entered and labelled. Every write
+// still goes through Payload REST and the guard below.
+const panel = '/admin/declarative'
+const siteCell = `${panel}/Cells#SiteCell`
 
 /** Type catalogue. Each row is one immutable version of one site's type. */
 export const DeclarativeDefinitions: CollectionConfig = {
@@ -15,22 +21,30 @@ export const DeclarativeDefinitions: CollectionConfig = {
   disableDuplicate: true,
   graphQL: false,
   hooks: { beforeOperation: [guard('definition')] },
+  endpoints: [{ path: '/catalog', method: 'get', handler: declarativeCatalog }],
   indexes: [{ fields: ['site', 'key', 'version'], unique: true }],
   fields: [
-    { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true },
-    { name: 'key', type: 'text', required: true, admin: { description: 'Identificador estable: minúsculas, números y guiones.' } },
-    { name: 'version', type: 'number', required: true, admin: { description: '1 para un tipo nuevo; después, la última versión más uno.' } },
-    { name: 'label', type: 'text', required: true },
-    { name: 'attributes', type: 'array', required: true, labels: { singular: 'Campo', plural: 'Campos' }, maxRows: limits.attributes, fields: [
-      { name: 'key', type: 'text', required: true },
-      { name: 'label', type: 'text', required: true },
-      { name: 'type', type: 'select', required: true, options: [...attributeTypes] },
-      { name: 'required', type: 'checkbox', defaultValue: false },
-      { name: 'maxLength', type: 'number', admin: { condition: (_, row) => row?.type === 'text' || row?.type === 'textarea' } },
-      { name: 'min', type: 'number', admin: { condition: (_, row) => row?.type === 'integer' } },
-      { name: 'max', type: 'number', admin: { condition: (_, row) => row?.type === 'integer' } },
-      { name: 'options', type: 'textarea', admin: { condition: (_, row) => row?.type === 'select', description: 'Una opción por línea.' } },
+    { name: 'site', label: 'Sitio', type: 'relationship', relationTo: 'sites', required: true, index: true,
+      admin: { components: { Field: `${panel}/DefinitionFields#DefinitionSiteField`, Cell: siteCell } } },
+    { name: 'key', label: 'Clave estable', type: 'text', required: true, admin: { description: 'Identificador estable: minúsculas, números y guiones.' } },
+    { name: 'version', label: 'Versión', type: 'number', required: true,
+      admin: { components: { Field: `${panel}/DefinitionFields#DefinitionVersionField` } } },
+    { name: 'label', label: 'Nombre visible', type: 'text', required: true },
+    { name: 'attributes', label: 'Campos', type: 'array', required: true, labels: { singular: 'Campo', plural: 'Campos' }, maxRows: limits.attributes, fields: [
+      { name: 'key', label: 'Clave del campo', type: 'text', required: true, admin: { description: 'camelCase; identifica el valor entre versiones.' } },
+      { name: 'label', label: 'Etiqueta', type: 'text', required: true },
+      { name: 'type', label: 'Tipo de campo', type: 'select', required: true, options: [...attributeTypes],
+        admin: { components: { Field: `${panel}/DefinitionFields#AttributeTypeField` } } },
+      { name: 'required', label: 'Obligatorio', type: 'checkbox', defaultValue: false },
+      { name: 'maxLength', label: 'Longitud máxima', type: 'number', admin: { condition: (_, row) => row?.type === 'text' || row?.type === 'textarea',
+        description: `Vacío: ${limits.textDefault} (una línea) o ${limits.textareaDefault} (texto largo). Máximos: ${limits.textMaximum} y ${limits.textareaMaximum}.` } },
+      { name: 'min', label: 'Mínimo', type: 'number', admin: { condition: (_, row) => row?.type === 'integer' } },
+      { name: 'max', label: 'Máximo', type: 'number', admin: { condition: (_, row) => row?.type === 'integer' } },
+      { name: 'options', label: 'Opciones', type: 'textarea', admin: { condition: (_, row) => row?.type === 'select',
+        description: `Una opción por línea; de 1 a ${limits.options}, sin líneas vacías.` } },
     ] },
+    // Presentation only: no column, type or submitted property.
+    { name: 'assistant', type: 'ui', admin: { disableListColumn: true, components: { Field: `${panel}/DefinitionAssistant#DefinitionAssistant` } } },
   ],
 }
 
@@ -39,7 +53,7 @@ export const DeclarativeEntries: CollectionConfig = {
   slug: entrySlug,
   labels: { singular: 'Registro declarativo', plural: 'Registros declarativos' },
   admin: {
-    defaultColumns: ['id', 'definition', 'revision', 'updatedAt'],
+    defaultColumns: ['id', 'definition', 'site', 'revision', 'updatedAt'],
     description: 'Registros privados. El sitio se obtiene del tipo y no existe publicación.',
   },
   access: { read: readEntries, create: createEntries, update: updateEntries, delete: () => false },
@@ -48,9 +62,12 @@ export const DeclarativeEntries: CollectionConfig = {
   hooks: { beforeOperation: [guard('entry')] },
   fields: [
     // Server-assigned from the definition; not `required` so the panel can omit it.
-    { name: 'site', type: 'relationship', relationTo: 'sites', index: true, admin: { readOnly: true } },
-    { name: 'definition', type: 'relationship', relationTo: definitionSlug, required: true, index: true },
-    { name: 'revision', type: 'number', admin: { readOnly: true } },
-    { name: 'values', type: 'json', required: true, admin: { description: 'Objeto con las claves del tipo. Omita los campos opcionales sin valor.' } },
+    { name: 'site', label: 'Sitio', type: 'relationship', relationTo: 'sites', index: true,
+      admin: { readOnly: true, components: { Field: `${panel}/EntryFields#EntrySiteField`, Cell: siteCell } } },
+    { name: 'definition', label: 'Tipo y versión', type: 'relationship', relationTo: definitionSlug, required: true, index: true,
+      admin: { components: { Field: `${panel}/EntryFields#EntryDefinitionField`, Cell: `${panel}/Cells#DefinitionCell` } } },
+    { name: 'revision', label: 'Revisión', type: 'number', admin: { readOnly: true,
+      description: 'La asigna el servidor. Si al guardar se informa un conflicto, otra edición se guardó antes: copie sus cambios y recargue la página.' } },
+    { name: 'values', label: 'Valores', type: 'json', required: true, admin: { components: { Field: `${panel}/EntryValuesField#EntryValuesField` } } },
   ],
 }
