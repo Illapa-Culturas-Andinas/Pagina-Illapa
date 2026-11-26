@@ -6,7 +6,8 @@ export const dynamic = 'force-dynamic'
 type Context = { params: Promise<{ revision: string; variant: string }> }
 async function download(request: Request, context: Context) {
   const { revision, variant } = await context.params
-  const headers = new Headers({ 'Cache-Control': 'private, no-store', 'Vary': 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" })
+  const headers = new Headers({ 'Cache-Control': 'private, no-store', 'Vary': 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow', 'Content-Security-Policy': "default-src 'none'; sandbox" })
   const missing = () => new Response(null, { status: 404, headers })
   if (!/^[0-9a-f-]{36}$/.test(revision) || !['original', 'card', 'hero', 'document'].includes(variant)) return missing()
   const payload = await getPayload({ config })

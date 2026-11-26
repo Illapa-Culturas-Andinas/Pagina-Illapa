@@ -13,6 +13,7 @@ import { safeLoggerOptions } from './logging/safeLogger'
 import { editorialCollection } from './editorial/collection'
 import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
+import { pagePreview } from './editorial/pagePreview'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
 
@@ -33,7 +34,8 @@ export function createCMSConfig(): Config { return {
     ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true, workspace: { label: type } })),
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
     DeclarativeDefinitions, DeclarativeEntries],
-  endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace }],
+  endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
+    { path: '/editorial/page-preview', method: 'get', handler: pagePreview }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },
