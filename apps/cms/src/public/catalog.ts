@@ -19,6 +19,7 @@ async function activeSite(ctx: PublicContext, siteId: string) {
 
 // The working revision advances on edit. Only a publish event identifies the approved native snapshot.
 async function publishedSnapshot(ctx: PublicContext, site: number, collection: TermModel | 'site-settings', document: string) {
+  await ctx.checkBudget()
   const { rows: [proof] } = await ctx.db.execute<Evidence>(sql`
     SELECT e.document_id,e.version_id,r.content_hash FROM
       (SELECT document_id,version_id FROM editorial_events WHERE collection=${collection}
@@ -36,6 +37,7 @@ async function publishedSnapshot(ctx: PublicContext, site: number, collection: T
 }
 
 async function terms(ctx: PublicContext, site: number, model: TermModel, offset: number, limit: number, slug?: string) {
+  await ctx.checkBudget()
   const table = model === 'tags' ? sql`tags` : sql`categories`
   const { rows } = await ctx.db.execute<{ document_id: string; slug: string }>(sql`
     SELECT c.document_id,c.slug FROM taxonomy_slug_claims c JOIN ${table} t
@@ -45,6 +47,7 @@ async function terms(ctx: PublicContext, site: number, model: TermModel, offset:
     ORDER BY c.slug COLLATE "C" LIMIT ${limit} OFFSET ${offset}`)
   const items = []
   for (const row of rows) {
+    await ctx.checkBudget()
     const version = await publishedSnapshot(ctx, site, model, row.document_id)
     if (row.slug !== version.slug || typeof version.title !== 'string') throw new PublicReadError(503)
     items.push({ document: row.document_id, slug: row.slug, title: version.title })
@@ -66,6 +69,7 @@ type RouteCandidate = { pathname: string; document_id: string; version_id: strin
 // projection is needed only for returned items, never for skipped page positions.
 async function availableRoutes(ctx: PublicContext, site: number, model: Exclude<ListingQuery['model'], TermModel>, rows: RouteCandidate[]) {
   if (!rows.length) return new Set<string>()
+  await ctx.checkBudget()
   if (rows.some(row => !row.version_id || !row.content_hash)) throw new PublicReadError(503)
   const versions = await ctx.payload.findVersions({ collection: model, req: ctx.req, overrideAccess: true,
     where: { id: { in: rows.map(row => row.version_id!) } }, limit: rows.length, pagination: false, depth: 0 })
@@ -111,6 +115,7 @@ export function readListing(payload: Payload, query: ListingQuery) {
       let available = 0
       let exhausted = false
       while (!exhausted && available < offset + limit + 1) {
+        await ctx.checkBudget()
         const { rows } = await ctx.db.execute<RouteCandidate>(sql`
           SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c
           LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
@@ -126,6 +131,7 @@ export function readListing(payload: Payload, query: ListingQuery) {
           cursor = pathname
           if (!visible.has(pathname)) continue
           if (available >= offset && items.length < limit) {
+            await ctx.checkBudget()
             const content = await projectRoute(ctx, siteId, pathname)
             items.push({ pathname, title: content.title, summary: content.summary })
           }
@@ -156,6 +162,7 @@ export function readSettings(payload: Payload, siteId: string) {
       let pending = destinations.get(key)
       if (!pending) {
         pending = (async () => {
+          await ctx.checkBudget()
           const { rows: [claim] } = await ctx.db.execute<{ pathname: string }>(sql`
             SELECT pathname FROM route_claims WHERE site_id=${site} AND collection=${collection}
             AND document_id=${target} AND state='published'`)
@@ -170,6 +177,7 @@ export function readSettings(payload: Payload, siteId: string) {
       if (!Array.isArray(value) || value.length > 100) throw new PublicReadError(503)
       const items = []
       for (const row of value) {
+        await ctx.checkBudget()
         if (!record(row) || typeof row.label !== 'string' || !record(row.target)) throw new PublicReadError(503)
         const model = getPublicProjection(row.target.relationTo)
         const target = id(row.target.value)
