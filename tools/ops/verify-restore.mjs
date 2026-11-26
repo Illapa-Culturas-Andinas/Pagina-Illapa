@@ -1,46 +1,81 @@
-import { readFile, mkdir, readdir, stat, copyFile, lstat, rm, rename } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { constants } from 'node:fs'
+import { chmod, copyFile, lstat, mkdir, readdir, readFile, rename, rm, rmdir } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import { createHash } from 'node:crypto'
 import { databaseConfig, runPg } from './pg-utils.mjs'
-import { randomBytes } from 'node:crypto'
+import { blobName, referencedBlobsSQL, regularFile, sha256File, tableNamesSQL } from './media-files.mjs'
 
 function arg(name) {
   const i = process.argv.indexOf(name)
   return i >= 0 ? process.argv[i + 1] : undefined
 }
 
-function shaFileBuffer(buffer) {
-  return createHash('sha256').update(buffer).digest('hex')
+const record = value => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/** The manifest is validated completely before any file it names is opened. */
+async function verifyBackup(backup) {
+  await regularFile(path.join(backup, 'manifest.json'))
+  const manifest = JSON.parse(await readFile(path.join(backup, 'manifest.json'), 'utf8'))
+  if (manifest.manifestVersion !== 1) throw new Error('Unsupported manifest version')
+  const { postgresDump: dump, media, tableCounts, appliedMigrations } = manifest
+  if (!record(dump) || dump.file !== 'postgres.dump' || !Array.isArray(media) ||
+    !media.every(item => record(item) && blobName.test(item.path ?? '') && item.sha256 === item.path) ||
+    new Set(media.map(item => item.path)).size !== media.length) {
+    throw new Error('Manifest contains an unsafe path or an entry that is not content addressed')
+  }
+  if (!record(tableCounts) || !Object.keys(tableCounts).length || !Object.values(tableCounts).every(Number.isSafeInteger) ||
+    !Array.isArray(appliedMigrations) || !appliedMigrations.length) throw new Error('Manifest lacks table counts or migrations')
+  if (!(await lstat(path.join(backup, 'media'))).isDirectory()) throw new Error('Backup media directory is not a directory')
+  const check = async (file, expected, label) => {
+    const info = await regularFile(file)
+    if (info.size !== expected.bytes || await sha256File(file) !== expected.sha256) throw new Error(`${label} checksum mismatch`)
+  }
+  await check(path.join(backup, 'postgres.dump'), dump, 'PostgreSQL dump')
+  for (const item of media) await check(path.join(backup, 'media', item.path), item, `Media ${item.path}`)
+  return manifest
+}
+
+/** Absent or empty only. Checked before the database is touched. */
+async function emptyMediaDestination(directory) {
+  try {
+    if (!(await lstat(directory)).isDirectory() || (await readdir(directory)).length) {
+      throw new Error('Recovered media destination is not empty')
+    }
+    return true
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    return false
+  }
+}
+
+async function restoreMedia(backup, media, destination, exists) {
+  await mkdir(path.dirname(destination), { recursive: true })
+  const temp = path.join(path.dirname(destination), `.${path.basename(destination)}.${randomBytes(6).toString('hex')}.tmp`)
+  await mkdir(temp, { mode: 0o700 })
+  try {
+    for (const item of media) {
+      const target = path.join(temp, item.path)
+      await copyFile(path.join(backup, 'media', item.path), target, constants.COPYFILE_EXCL)
+      await chmod(target, 0o600)
+      if (await sha256File(target) !== item.sha256) throw new Error(`Recovered media checksum mismatch: ${item.path}`)
+    }
+    // All or nothing: an existing empty directory is replaced by the complete copy.
+    if (exists) await rmdir(destination)
+    await rename(temp, destination)
+  } catch (error) {
+    await rm(temp, { recursive: true, force: true })
+    throw error
+  }
 }
 
 async function main() {
   const backup = arg('--backup')
   if (!backup) throw new Error('Missing --backup')
-  const manifestPath = path.join(backup, 'manifest.json')
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  if (manifest.manifestVersion !== 1) throw new Error('Unsupported manifest version')
-  const dumpPath = path.join(backup, manifest.postgresDump.file)
-  const dumpBuffer = await readFile(dumpPath)
-  if (shaFileBuffer(dumpBuffer) !== manifest.postgresDump.sha256) throw new Error('PostgreSQL dump checksum mismatch')
-  if (dumpBuffer.length !== manifest.postgresDump.bytes) throw new Error('PostgreSQL dump size mismatch')
-
-  // A manifest never directs reads or writes outside the backup and destination.
-  const contained = value => typeof value === 'string' && value && !path.isAbsolute(value) &&
-    !value.split(/[\\/]/).some(part => part === '..' || part === '' || part.includes(':'))
-  if (manifest.postgresDump.file !== 'postgres.dump' || !manifest.media.every(item => contained(item.path))) {
-    throw new Error('Manifest contains an unsafe path')
-  }
-  for (const item of manifest.media) {
-    if (!/^[a-f0-9]{64}$/.test(item.sha256)) throw new Error(`Invalid media hash for ${item.path}`)
-    const file = path.join(backup, 'media', item.path)
-    const buffer = await readFile(file)
-    if (shaFileBuffer(buffer) !== item.sha256) throw new Error(`Media checksum mismatch: ${item.path}`)
-    if (buffer.length !== item.bytes) throw new Error(`Media size mismatch: ${item.path}`)
-  }
+  const manifest = await verifyBackup(backup)
 
   if (process.argv.includes('--verify-only')) {
-    console.log(`Verified backup checksums: ${manifest.mediaCount} media files`)
+    console.log(`Verified backup checksums: ${manifest.media.length} media files`)
     return
   }
 
@@ -53,109 +88,54 @@ async function main() {
   if (!/^illapa_disposable_[a-f0-9]{32}$/.test(destination.database)) {
     throw new Error('Destination database name is not an attested disposable name')
   }
+  const query = statement => runPg('psql', ['--dbname', destination.database, '--tuples-only', '--no-align',
+    '--set', 'ON_ERROR_STOP=1', '--command', statement], destination).trim()
 
-  const oidText = runPg('psql', [
-    '--dbname', destination.database, '--tuples-only', '--no-align',
-    '--set', 'ON_ERROR_STOP=1', '--command',
-    'SELECT oid FROM pg_database WHERE datname=current_database()',
-  ], destination).trim()
-  const comment = runPg('psql', [
-    '--dbname', destination.database, '--tuples-only', '--no-align',
-    '--set', 'ON_ERROR_STOP=1', '--command',
-    'SELECT COALESCE(shobj_description((SELECT oid FROM pg_database WHERE datname=current_database()), \'pg_database\'),\'\')',
-  ], destination).trim()
+  const oid = query('SELECT oid FROM pg_database WHERE datname=current_database()')
+  const comment = query("SELECT COALESCE(shobj_description((SELECT oid FROM pg_database WHERE datname=current_database()), 'pg_database'),'')")
   let attestation
   try { attestation = JSON.parse(comment) } catch { throw new Error('Destination has no valid disposable attestation') }
-  if (attestation.purpose !== 'illapa-disposable' || String(attestation.databaseOid) !== oidText) {
+  if (attestation.purpose !== 'illapa-disposable' || String(attestation.databaseOid) !== oid) {
     throw new Error('Destination disposable attestation does not match its database')
   }
-  if (!Number.isInteger(attestation.expiresAt) || attestation.expiresAt <= Math.floor(Date.now()/1000) || attestation.expiresAt - Math.floor(Date.now()/1000) > 86400) {
+  const remaining = attestation.expiresAt - Math.floor(Date.now() / 1000)
+  if (!Number.isInteger(attestation.expiresAt) || remaining <= 0 || remaining > 86400) {
     throw new Error('Destination disposable attestation is expired or invalid')
   }
+  const objects = query(`SELECT
+    (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname<>'information_schema')
+    + (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typtype='e')
+    + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public')`)
+  if (Number(objects) !== 0) throw new Error('Destination is not empty')
 
-  const existing = runPg('psql', [
-    '--dbname', destination.database, '--tuples-only', '--no-align',
-    '--set', 'ON_ERROR_STOP=1', '--command',
-    `SELECT count(*) FROM pg_tables WHERE schemaname='public'`,
-  ], destination).trim()
-  if (Number(existing) !== 0) throw new Error('Destination is not empty')
+  const mediaDestination = process.env.ILLAPA_RECOVERED_MEDIA_DIR && path.resolve(process.env.ILLAPA_RECOVERED_MEDIA_DIR)
+  if (manifest.media.length && !mediaDestination) throw new Error('Missing ILLAPA_RECOVERED_MEDIA_DIR for a backup with media')
+  const mediaExists = mediaDestination ? await emptyMediaDestination(mediaDestination) : false
 
-  runPg('pg_restore', [
-    '--exit-on-error', '--no-owner', '--no-privileges',
-    '--dbname', destination.database, dumpPath,
-  ], destination)
+  runPg('pg_restore', ['--exit-on-error', '--no-owner', '--no-privileges', '--dbname', destination.database,
+    path.join(backup, 'postgres.dump')], destination)
 
-  const migrations = runPg('psql', [
-    '--dbname', destination.database, '--tuples-only', '--no-align',
-    '--set', 'ON_ERROR_STOP=1', '--command',
-    `SELECT COALESCE(json_agg(name ORDER BY name),'[]'::json) FROM payload_migrations`,
-  ], destination).trim()
-  const restoredMigrations = JSON.parse(migrations)
-  if (JSON.stringify([...restoredMigrations].sort()) !== JSON.stringify([...manifest.appliedMigrations].sort())) {
+  const restored = JSON.parse(query(`SELECT COALESCE(json_agg(name ORDER BY name),'[]'::json) FROM payload_migrations`))
+  if (JSON.stringify([...restored].sort()) !== JSON.stringify([...manifest.appliedMigrations].sort())) {
     throw new Error('Restored migration list differs from backup manifest')
   }
-
-  for (const [table, expected] of Object.entries(manifest.tableCounts || {})) {
-    const quote = '"' + table.replaceAll('"', '""') + '"'
-    const count = Number(runPg('psql', [
-      '--dbname', destination.database, '--tuples-only', '--no-align',
-      '--set', 'ON_ERROR_STOP=1', '--command',
-      `SELECT count(*) FROM public.${quote}`,
-    ], destination).trim())
-    if (count !== expected) throw new Error(`Restored row count mismatch for table ${table}`)
+  const tables = JSON.parse(query(tableNamesSQL))
+  if (JSON.stringify([...tables].sort()) !== JSON.stringify(Object.keys(manifest.tableCounts).sort())) {
+    throw new Error('Restored tables differ from backup manifest')
   }
-
-  const hashesJson = runPg('psql', [
-    '--dbname', destination.database, '--tuples-only', '--no-align',
-    '--set', 'ON_ERROR_STOP=1', '--command',
-    `SELECT COALESCE(json_agg(DISTINCT value),'[]'::json) FROM media CROSS JOIN LATERAL jsonb_each_text(manifest)`,
-  ], destination).trim()
-  const referenced = JSON.parse(hashesJson)
+  for (const table of tables) {
+    if (Number(query(`SELECT count(*) FROM public."${table.replaceAll('"', '""')}"`)) !== manifest.tableCounts[table]) {
+      throw new Error(`Restored row count mismatch for table ${table}`)
+    }
+  }
+  const stored = new Set(manifest.media.map(item => item.sha256))
+  const referenced = JSON.parse(query(referencedBlobsSQL))
   for (const hash of referenced) {
-    if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error('Database contains an invalid media manifest hash')
-    const item = manifest.media.find(entry => entry.path === hash || entry.path.endsWith(`/${hash}`) || path.basename(entry.path) === hash)
-    if (!item) throw new Error(`Referenced media missing from backup: ${hash}`)
-    // Blobs are content addressed: damage that predates the backup must not pass.
-    if (item.sha256 !== hash) throw new Error(`Referenced media content does not match its hash: ${hash}`)
+    if (!stored.has(hash)) throw new Error(`Referenced media missing from backup: ${hash}`)
   }
-
-  const mediaDestination = process.env.ILLAPA_RECOVERED_MEDIA_DIR
-  if (mediaDestination) {
-    const resolved = path.resolve(mediaDestination)
-    let destinationExists = false
-    try {
-      const entries = await readdir(resolved)
-      destinationExists = true
-      if (entries.length !== 0) throw new Error('Recovered media destination is not empty')
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
-    }
-    if (!destinationExists) await mkdir(path.dirname(resolved), { recursive: true })
-    if (destinationExists) {
-      for (const item of manifest.media) {
-        const source = path.join(backup, 'media', item.path)
-        const target = path.join(resolved, item.path)
-        await mkdir(path.dirname(target), { recursive: true })
-        await copyFile(source, target)
-      }
-    } else {
-    const temp = path.join(path.dirname(resolved), `.${path.basename(resolved)}.${randomBytes(6).toString('hex')}.tmp`)
-    await mkdir(temp)
-    try {
-      for (const item of manifest.media) {
-        const source = path.join(backup, 'media', item.path)
-        const target = path.join(temp, item.path)
-        await mkdir(path.dirname(target), { recursive: true })
-        await copyFile(source, target)
-      }
-      await rename(temp, resolved)
-    } catch (error) {
-      await rm(temp, { recursive: true, force: true })
-      throw error
-    }
-    }
-  }
-  console.log(`Restore verified: ${restoredMigrations.length} migrations, ${referenced.length} referenced media hashes`)
+  if (mediaDestination) await restoreMedia(backup, manifest.media, mediaDestination, mediaExists)
+  console.log(`Restore verified: ${restored.length} migrations, ${referenced.length} referenced media hashes`)
 }
 
 main().catch(error => {

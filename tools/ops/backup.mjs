@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto'
-import { mkdir, readdir, stat, copyFile, readFile, writeFile, rename, lstat, rm } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { chmod, copyFile, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { randomBytes } from 'node:crypto'
 import { databaseConfig, runPg } from './pg-utils.mjs'
+import { blobName, referencedBlobsSQL, regularFile, sha256File, tableNamesSQL } from './media-files.mjs'
 
 function arg(name) {
   const i = process.argv.indexOf(name)
@@ -11,35 +12,22 @@ function arg(name) {
   return process.argv[i + 1]
 }
 
-async function shaFile(file) {
-  return createHash('sha256').update(await readFile(file)).digest('hex')
-}
-
+/** Copies every blob and verifies its content address; in-progress temporary files are skipped. */
 async function copyMedia(source, destination) {
-  await mkdir(destination, { recursive: false })
-  const files = []
-  async function walk(current, relative = '') {
-    for (const entry of await readdir(current, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) throw new Error('Symbolic links are not permitted in ILLAPA_MEDIA_DIR')
-      const full = path.join(current, entry.name)
-      const rel = path.join(relative, entry.name)
-      if (entry.isDirectory()) await walk(full, rel)
-      else if (entry.isFile()) {
-        await mkdir(path.dirname(path.join(destination, rel)), { recursive: true })
-        await copyFile(full, path.join(destination, rel), 1)
-        files.push(rel.replaceAll(path.sep, '/'))
-      } else {
-        throw new Error('Unsupported media directory entry')
-      }
-    }
-  }
-  await walk(source)
+  await mkdir(destination, { mode: 0o700 })
   const manifest = []
-  for (const rel of files.sort()) {
-    const file = path.join(destination, rel)
-    manifest.push({ path: rel, sha256: await shaFile(file), bytes: (await stat(file)).size })
+  let skipped = 0
+  for (const entry of (await readdir(source, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : 1)) {
+    if (!entry.isFile()) throw new Error(`Unsupported entry in ILLAPA_MEDIA_DIR: ${entry.name}`)
+    if (!blobName.test(entry.name)) { skipped++; continue }
+    const target = path.join(destination, entry.name)
+    await copyFile(path.join(source, entry.name), target, constants.COPYFILE_EXCL)
+    await chmod(target, 0o600)
+    const sha256 = await sha256File(target)
+    if (sha256 !== entry.name) throw new Error(`Media content does not match its hash: ${entry.name}`)
+    manifest.push({ path: entry.name, sha256, bytes: (await regularFile(target)).size })
   }
-  return manifest
+  return { manifest, skipped }
 }
 
 async function main() {
@@ -50,6 +38,8 @@ async function main() {
   const mediaDir = process.env.ILLAPA_MEDIA_DIR
   if (!mediaDir) throw new Error('ILLAPA_MEDIA_DIR is required')
   const config = databaseConfig()
+  const query = statement => runPg('psql', ['--dbname', config.database, '--tuples-only', '--no-align',
+    '--set', 'ON_ERROR_STOP=1', '--command', statement], config).trim()
 
   const parent = path.dirname(path.resolve(output))
   await mkdir(parent, { recursive: true })
@@ -61,41 +51,26 @@ async function main() {
   }
 
   const temp = path.join(parent, `.${path.basename(output)}.${randomBytes(6).toString('hex')}.tmp`)
-  await mkdir(temp)
+  await mkdir(temp, { mode: 0o700 })
   const dump = path.join(temp, 'postgres.dump')
   try {
     runPg('pg_dump', ['--format=custom', '--dbname', config.database, '--file', dump], config)
-
-    const migrationsJson = runPg('psql', [
-      '--dbname', config.database,
-      '--tuples-only', '--no-align',
-      '--set', 'ON_ERROR_STOP=1',
-      '--command', `SELECT COALESCE(json_agg(name ORDER BY name),'[]'::json) FROM payload_migrations`,
-    ], config)
-    const appliedMigrations = JSON.parse(migrationsJson.trim())
-
-    const tableNamesJson = runPg('psql', [
-      '--dbname', config.database,
-      '--tuples-only', '--no-align',
-      '--set', 'ON_ERROR_STOP=1',
-      '--command', `SELECT json_agg(table_name ORDER BY table_name) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'`,
-    ], config)
-    const tableNames = JSON.parse(tableNamesJson.trim() || '[]')
+    await chmod(dump, 0o600)
+    // These describe the database during the declared maintenance window. They are
+    // read after the dump, so a writer that is still running makes restore fail.
+    const appliedMigrations = JSON.parse(query(`SELECT COALESCE(json_agg(name ORDER BY name),'[]'::json) FROM payload_migrations`))
     const tableCounts = {}
-    for (const tableName of tableNames) {
-      const quote = '"' + tableName.replaceAll('"', '""') + '"'
-      const count = runPg('psql', [
-        '--dbname', config.database, '--tuples-only', '--no-align',
-        '--set', 'ON_ERROR_STOP=1', '--command', `SELECT count(*) FROM public.${quote}`,
-      ], config).trim()
-      tableCounts[tableName] = Number(count)
+    for (const tableName of JSON.parse(query(tableNamesSQL))) {
+      tableCounts[tableName] = Number(query(`SELECT count(*) FROM public."${tableName.replaceAll('"', '""')}"`))
     }
-
-    const media = await copyMedia(mediaDir, path.join(temp, 'media'))
+    const { manifest: media, skipped } = await copyMedia(mediaDir, path.join(temp, 'media'))
+    const stored = new Set(media.map(item => item.sha256))
+    const missing = JSON.parse(query(referencedBlobsSQL)).filter(hash => !stored.has(hash))
+    if (missing.length) throw new Error(`Referenced media absent from ILLAPA_MEDIA_DIR: ${missing.length}`)
     const manifest = {
       manifestVersion: 1,
       createdAt: new Date().toISOString(),
-      postgresDump: { file: 'postgres.dump', sha256: await shaFile(dump), bytes: (await stat(dump)).size, format: 'custom' },
+      postgresDump: { file: 'postgres.dump', sha256: await sha256File(dump), bytes: (await regularFile(dump)).size, format: 'custom' },
       appliedMigrations,
       tableCounts,
       media,
@@ -103,7 +78,7 @@ async function main() {
     }
     await writeFile(path.join(temp, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600 })
     await rename(temp, output)
-    console.log(`Backup created: ${output}`)
+    console.log(`Backup created: ${output} (${media.length} media files, ${skipped} non-blob files skipped)`)
   } catch (error) {
     await rm(temp, { recursive: true, force: true })
     throw error
