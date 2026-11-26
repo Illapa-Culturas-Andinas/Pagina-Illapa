@@ -59,7 +59,7 @@ La decisión de escritura ocurre en `beforeOperation`, por lo que se aplica a RE
 
 ### Defensa en PostgreSQL
 
-Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`) y vuelven a comprobar administrador o concesión `editor`, sitio escribible, versión siguiente, última definición del mismo sitio y revisión consecutiva. Una clave foránea compuesta impide mezclar sitios. Definiciones, campos y eventos rechazan `UPDATE`, `DELETE` y `TRUNCATE`; las entradas rechazan `DELETE` y `TRUNCATE`. Los campos quedan sellados al confirmar la versión. Cada escritura confirmada genera su evento; las rechazadas no dejan filas.
+Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`) y vuelven a comprobar administrador o concesión `editor`, sitio escribible, versión siguiente, última definición del mismo sitio y revisión consecutiva. Una clave foránea compuesta impide mezclar sitios. La base también rechaza claves de campo reservadas y opciones de selección vacías, duplicadas, demasiado largas o más de 50. El trigger diferido exige entre 1 y 30 campos antes de sellar la versión. Definiciones, campos y eventos rechazan `UPDATE`, `DELETE` y `TRUNCATE`; las entradas rechazan `DELETE` y `TRUNCATE`. Los campos quedan sellados al confirmar la versión. Cada escritura confirmada genera su evento; las rechazadas no dejan filas.
 
 ## Límites conocidos y pendientes de TER-42
 
@@ -68,9 +68,9 @@ Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`
 - **UI mínima: panel nativo de Payload.** Los valores se editan como JSON, sin formulario generado por tipo. El selector de tipo muestra solo la etiqueta, así que las versiones se ven iguales (una versión superada se rechaza con 409). Los editores no leen `sites`, por lo que el sitio aparece como identificador sin nombre. El número de versión se escribe a mano y cada versión se introduce completa. No hay integración con el Espacio editorial.
 - **Tipos ausentes:** relaciones, medios, texto enriquecido, decimales, selección múltiple, grupos o listas, localización, unicidad, valores por defecto, búsqueda e índices por campo.
 - **Retención.** No se pueden borrar ni archivar tipos o entradas, y la auditoría guarda copias de cada revisión. No almacenar datos personales ni secretos: no hay flujo de supresión. Un sitio con datos declarativos no puede eliminarse.
-- **Alcance de la base de datos.** PostgreSQL no valida `values` contra los campos del tipo. Un operador SQL o código de servidor que fije un actor válido puede insertar valores que la aplicación rechazaría. El propietario de la base puede desactivar triggers. `payload.db.*` omite los controles de lectura.
+- **Alcance de la base de datos.** PostgreSQL no valida `values` contra los campos del tipo ni reproduce todas las reglas de formato de etiquetas y texto de la aplicación. Un operador SQL o código de servidor que fije un actor válido aún puede insertar datos que la aplicación rechazaría. El propietario de la base puede desactivar triggers. `payload.db.*` omite los controles de lectura.
 - **Operación.** La auditoría solo se consulta por SQL y no registra intentos rechazados. No hay cuotas por sitio, poda ni límites de frecuencia. El guard global añade contención; cualquier cuenta autenticada puede tomarlo brevemente al intentar escribir. Falta medir carga.
-- **CI.** La prueba unitaria entra en `pnpm test`. `declarative-integration` ejecuta REST, Local API y PostgreSQL en una base desechable con Node 24.22.1; su resultado debe comprobarse en el HEAD exacto antes de aceptar esta unidad.
+- **CI.** La prueba unitaria entra en `pnpm test`. `declarative-integration` ejecuta REST, Local API y PostgreSQL en una base desechable con Node 24.22.1. `content-integration` restaura un clon desechable atestiguado, ejecuta `migrate:down` hasta vaciar las migraciones, verifica que tablas y función TER-42 desaparecieron y luego repite `migrate`; su resultado debe comprobarse en el HEAD exacto antes de aceptar esta unidad.
 
 ## Verificación
 
