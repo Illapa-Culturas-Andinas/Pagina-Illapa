@@ -3,10 +3,15 @@ import { createLocalReq, getPayload } from 'payload'
 import config from '../src/payload.config'
 import { settingsFields } from '../src/collections/SiteSettings'
 import { editorialCommand } from '../src/editorial/workflow'
+import Ajv from 'ajv'
+import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
+import { isPublicSettingsV1 } from '../src/public/catalog-contract'
 
 assert.equal(new URL(process.env.DATABASE_URL || '').pathname, '/illapa_ter10_test')
 const payload = await getPayload({ config })
 const fields = settingsFields().map(field => 'name' in field ? field.name : '')
+const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
+const validatePublicSettings = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicSettingsV1' })
 try {
   const actor = async (role: string) => {
     const result = await payload.find({ collection: 'users', where: { email: { equals: `ter10-${role}@example.test` } } })
@@ -50,6 +55,31 @@ try {
   await assert.rejects(() => call(editor, { ...current, action: 'approve' }))
   await call(reviewer, { ...current, action: 'approve' })
   await assert.rejects(() => call(reviewer, { ...current, action: 'publish' }))
-  await call(publisher, { ...current, action: 'publish' })
+  const publishedSettings = await call(publisher, { ...current, action: 'publish' })
   assert.deepEqual(await links('published'), await links('draft'))
+  const publicSettings = async () => {
+    const response = await fetch(process.env.CMS_TEST_REST_URL + '/public/v1/settings?siteId=ter10-en')
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    const body = await response.json()
+    assert.equal(isPublicSettingsV1(body), true)
+    assert.equal(validatePublicSettings(body), true, ajv.errorsText(validatePublicSettings.errors))
+    return body
+  }
+  const before = await publicSettings()
+  assert.equal(before.contact, undefined)
+  assert.equal(before.seo, undefined)
+  const revised = await call(editor, { id: doc.id, expectedVersion: publishedSettings.version, action: 'edit', content: {
+    contactName: 'Fixture contact', contactEmail: 'contact@example.test',
+    seoTitle: 'Fixture SEO', seoDescription: 'Approved test description', indexIntent: 'noindex',
+  } })
+  assert.deepEqual(await publicSettings(), before, 'draft settings must not leak through the public route')
+  const next = { id: doc.id, expectedVersion: revised.version }
+  await call(editor, { ...next, action: 'submit' })
+  await call(reviewer, { ...next, action: 'approve' })
+  assert.deepEqual(await publicSettings(), before, 'approval alone does not change the public snapshot')
+  await call(publisher, { ...next, action: 'publish' })
+  const after = await publicSettings()
+  assert.deepEqual(after.contact, { name: 'Fixture contact', email: 'contact@example.test' })
+  assert.deepEqual(after.seo, { title: 'Fixture SEO', description: 'Approved test description', indexIntent: 'noindex' })
 } finally { await payload.destroy() }
