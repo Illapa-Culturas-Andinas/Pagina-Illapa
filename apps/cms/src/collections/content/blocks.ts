@@ -8,6 +8,7 @@ export const selectionBlock = () => ({ slug: 'selection', labels: { singular: 'S
 
 /** Reusable private image block; reference policy is enforced in the shared workflow. */
 export const governedImageBlock = (): Block => ({ slug: 'governed-image',
+  labels: { singular: 'Imagen gobernada', plural: 'Imágenes gobernadas' },
   fields: [text('heading', true), { name: 'image', type: 'relationship', relationTo: 'media', required: true,
     custom: { illapaMediaKind: 'image' }, filterOptions: ({ data }) => ({ site: { equals: data?.site } }) }] })
 

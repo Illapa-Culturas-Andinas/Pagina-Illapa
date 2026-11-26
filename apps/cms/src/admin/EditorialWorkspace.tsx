@@ -46,7 +46,12 @@ const mediaKindLabel = (kind?: string) => kind === 'document' ? 'PDF (documento)
 const mediaKindShort = (kind?: string) => kind === 'document' ? 'PDF' : kind === 'image' ? 'Imagen' : ''
 const mediaStateLabel = (state?: string) => ({ draft: 'borrador', 'in-review': 'en revisión', approved: 'aprobado', published: 'publicado' }[state ?? ''] ?? state ?? '')
 const mediaUsageKind = (usage: unknown): MediaKind | undefined => usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' ? 'image' : undefined
-const fieldTitle = (field: Field, collection: string) => (field.name === 'parent' && collection === 'destinations' ? 'Destino padre' : (field.label ?? label(field.name))) + (field.required ? ' *' : '')
+const fieldLabel = (field: Field, collection: string) => field.name === 'parent' && collection === 'destinations'
+  ? 'Destino padre'
+  : field.name === 'title' && collection === 'site-settings'
+    ? field.label ?? label(field.name)
+    : labels[field.name] ?? field.label ?? field.name
+const fieldTitle = (field: Field, collection: string) => fieldLabel(field, collection) + (field.required ? ' *' : '')
 const describedIds = (...ids: (string | undefined)[]) => { const list = ids.filter(Boolean); return list.length ? list.join(' ') : undefined }
 
 function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, readOnly, collection }: {
@@ -150,7 +155,7 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
   return <>{fields.map(field => {
     const value = data[field.name], id = prefix + field.name
     const set = (nextValue: unknown) => update({ ...data, [field.name]: nextValue })
-    const baseLabel = field.name === 'parent' && collection === 'destinations' ? 'Destino padre' : (field.label ?? label(field.name))
+    const baseLabel = fieldLabel(field, collection)
     const title = fieldTitle(field, collection)
     const descId = field.description ? `${id}-description` : undefined
     if (field.type === 'group') {
