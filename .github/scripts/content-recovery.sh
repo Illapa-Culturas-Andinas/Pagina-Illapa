@@ -18,6 +18,7 @@ test "$(snapshot "$clone")" = "$before"
 clone_oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHERE datname=current_database()')"
 expires_at="$(date -u -d '+1 hour' +%s)"
 pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$clone_oid,\"expiresAt\":$expires_at}';"
+DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms exec payload run test/policy-migration.integration.ts
 DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms test:route-migration
 DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms test:taxonomy-migration
 # The clone still has other historical terms. The read-only adoption command
