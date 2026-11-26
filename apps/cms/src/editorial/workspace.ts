@@ -1,7 +1,78 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
-import { isTaxonomy } from '../collections/content/fields'
-import { preauthenticate, requireEditorialIdentity } from './authority'
-import { normalizePathname } from '../routing/pathname'
+import { isTaxonomy } from '../collections/content/fields.ts'
+import { preauthenticate, requireEditorialIdentity } from './authority.ts'
+import { normalizePathname } from '../routing/pathname.ts'
+
+export type MediaKind = 'image' | 'document'
+
+export type ClientBlock = {
+  slug: string
+  label: string
+  description?: string
+  fields: ClientField[]
+}
+
+export type ClientField = {
+  name?: string
+  type: string
+  required: boolean
+  label?: string
+  description?: string
+  fields?: ClientField[]
+  blocks?: ClientBlock[]
+  defaultValue?: boolean
+  step?: 1 | 'any'
+  min?: number
+  max?: number
+  options?: (string | { label: string; value: string })[]
+  relationTo?: string | string[]
+  hasMany?: boolean
+  mediaKind?: MediaKind
+  approvedMedia?: boolean
+  mediaUsageField?: 'usage'
+}
+
+export type MediaChoice = {
+  id: number
+  title: string
+  label: string
+  description?: string
+  kind: MediaKind
+  state: string
+}
+
+/** Accept only plain non-empty strings so functions or custom components never cross JSON. */
+function safeText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed ? trimmed : undefined
+}
+
+function safeSelectOptions(options: readonly (string | { label: unknown; value: string })[]) {
+  return options.map(option => {
+    if (typeof option === 'string') return option
+    return { label: safeText(option.label) ?? option.value, value: option.value }
+  })
+}
+
+export function serializeMediaChoice(row: {
+  id: number
+  title: string
+  alt?: string | null
+  kind: MediaKind
+  state: string
+}): MediaChoice {
+  const title = safeText(row.title) ?? `#${row.id}`
+  const description = safeText(row.alt)
+  return {
+    id: row.id,
+    title,
+    label: title,
+    ...(description ? { description } : {}),
+    kind: row.kind,
+    state: row.state,
+  }
+}
 
 export function assertSameOrigin(req: PayloadRequest) {
   const origin = req.headers.get('origin')
@@ -15,25 +86,61 @@ export function assertSameOrigin(req: PayloadRequest) {
   }
 }
 
-function clientField(field: Field): object {
-  return { ...('name' in field ? { name: field.name } : {}), type: field.type,
-    required: 'required' in field && field.required,
+export function clientField(field: Field): ClientField {
+  const label = 'label' in field ? safeText(field.label) : undefined
+  const description = 'admin' in field && field.admin && 'description' in field.admin ? safeText(field.admin.description) : undefined
+  const mediaKind = field.type === 'relationship' && field.relationTo === 'media' &&
+    (field.custom?.illapaMediaKind === 'image' || field.custom?.illapaMediaKind === 'document')
+    ? field.custom.illapaMediaKind
+    : undefined
+  return {
+    ...('name' in field ? { name: field.name } : {}),
+    type: field.type,
+    required: 'required' in field && Boolean(field.required),
+    ...(label ? { label } : {}),
+    ...(description ? { description } : {}),
     ...('fields' in field ? { fields: field.fields.map(clientField) } : {}),
-    ...(field.type === 'blocks' ? { blocks: field.blocks.map(block => ({ slug: block.slug, label: typeof block.labels?.singular === 'string' ? block.labels.singular : block.slug, fields: block.fields.map(clientField) })) } : {}),
+    ...(field.type === 'array' && field.custom?.illapaMediaUsageField === 'usage' ? { mediaUsageField: 'usage' as const } : {}),
+    ...(field.type === 'blocks' ? {
+      blocks: field.blocks.map(block => {
+        const blockDescription = safeText(
+          (block.admin && 'description' in block.admin ? block.admin.description : undefined)
+          ?? (block.admin?.custom && 'description' in block.admin.custom ? block.admin.custom.description : undefined)
+          ?? (block.custom && 'description' in block.custom ? block.custom.description : undefined),
+        )
+        return {
+          slug: block.slug,
+          label: safeText(block.labels?.singular) ?? block.slug,
+          ...(blockDescription ? { description: blockDescription } : {}),
+          fields: block.fields.map(clientField),
+        }
+      }),
+    } : {}),
     ...(field.type === 'checkbox' && typeof field.defaultValue === 'boolean' ? { defaultValue: field.defaultValue } : {}),
-    ...(field.type === 'number' ? { step: field.custom?.illapaDecimal === true ? 'any' : 1, min: field.min, max: field.max } : {}),
-    ...(field.type === 'select' ? { options: field.options } : {}),
-    ...(field.type === 'relationship' ? { relationTo: field.relationTo, hasMany: field.hasMany } : {}),
+    ...(field.type === 'number' ? { step: field.custom?.illapaDecimal === true ? 'any' as const : 1 as const, min: field.min, max: field.max } : {}),
+    ...(field.type === 'select' ? { options: safeSelectOptions(field.options) } : {}),
+    ...(field.type === 'relationship' ? {
+      relationTo: field.relationTo,
+      hasMany: field.hasMany,
+      ...(mediaKind ? { mediaKind } : {}),
+      ...(field.relationTo === 'media' && field.custom?.illapaApprovedMedia === true ? { approvedMedia: true } : {}),
+    } : {}),
   }
 }
 
-async function mediaChoices(req: PayloadRequest, site: number, query: string, taxonomy: boolean) {
-  const media = await req.payload.db.pool.query(`SELECT m.id,l.title FROM available_media m JOIN sites s ON s.id=m.site_id
+async function mediaChoices(req: PayloadRequest, site: number, query: string, taxonomy: boolean): Promise<MediaChoice[]> {
+  const media = await req.payload.db.pool.query<{
+    id: number
+    title: string
+    alt: string | null
+    kind: MediaKind
+    state: string
+  }>(`SELECT m.id,l.title,l.alt,m.kind,m.state FROM available_media m JOIN sites s ON s.id=m.site_id
     JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text
     WHERE m.site_id=$1 AND s.status<>'archived' AND m.state IN ('draft','in-review','approved','published')
       AND (NOT $3 OR (m.kind='image' AND m.state IN ('approved','published')))
       AND l.title ILIKE $2 ORDER BY l.title,m.id LIMIT 100`, [site, '%' + query + '%', taxonomy])
-  return media.rows
+  return media.rows.map(serializeMediaChoice)
 }
 
 type Model = { slug: CollectionSlug; label: string; fields: Field[]; searchable: boolean }
