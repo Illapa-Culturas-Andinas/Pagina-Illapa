@@ -137,7 +137,7 @@ export async function parsePublicV1Json(response: Response, kind: 'content' | 'l
     value.pathname === expected.pathname) return value
   if (kind === 'listing' && isPublicListingV1(value) && value.siteId === expected.siteId &&
     value.model === expected.model && value.page === (expected.page ?? 1) &&
-    value.items.length <= (expected.limit ?? 10)) return value
+    value.items.length <= Number(expected.limit ?? 10)) return value
   if (kind === 'settings' && isPublicSettingsV1(value) && value.siteId === expected.siteId) return value
   throw new PublicV1ContractError('Invalid public v1 response')
 }
