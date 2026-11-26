@@ -105,6 +105,11 @@ jobs:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/cms-recovery.sh
 
+      - name: Backup, restore and refusal rehearsal
+        env:
+          ILLAPA_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: node --test tools/ops/rehearsal.test.mjs
+
   content-integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
