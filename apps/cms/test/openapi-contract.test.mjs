@@ -55,6 +55,21 @@ test('schema rejects extra fields, invalid discriminators, and private media pat
   assert.equal(content(page), false)
 })
 
+test('wire validators reject external or unsafe internal paths and source schemes', () => {
+  const cases = [
+    { ...publicFixtures[0], pathname: '//host/' },
+    { ...publicFixtures[0], breadcrumbs: [{ pathname: 'javascript:alert(1)', title: 'Unsafe' }] },
+    { ...publicFixtures[0], contextualLinks: [{ label: 'Unsafe', target: { collection: 'pages', pathname: '//host/', title: 'Unsafe' } }] },
+    { ...publicFixtures[0], body: { type: 'root', children: [{ type: 'link', pathname: '//host/', children: [] }] } },
+    { ...publicFixtures[3], details: { ...publicFixtures[3].details,
+      sources: [{ label: 'Unsafe', url: 'javascript:alert(1)', consultedAt: '2026-01-01' }] } },
+  ]
+  for (const value of cases) {
+    assert.equal(isPublicContentV1(value), false)
+    assert.equal(content(value), false, ajv.errorsText(content.errors))
+  }
+})
+
 test('real JSON response helper matches exact error envelopes and shared headers', async () => {
   for (const [status, code, message] of [[400, 'INVALID_REQUEST', 'Invalid request'], [404, 'NOT_FOUND', 'Content unavailable'], [503, 'UNAVAILABLE', 'Service unavailable']]) {
     const response = await publicResponse(async () => { throw new PublicReadError(status) })

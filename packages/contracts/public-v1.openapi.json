@@ -1015,7 +1015,9 @@
             ]
           },
           "pathname": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
           },
           "title": {
             "type": "string"
@@ -1062,7 +1064,9 @@
             "type": "string"
           },
           "pathname": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
           },
           "listType": {
             "type": "string"
@@ -1234,7 +1238,9 @@
             "type": "string"
           },
           "pathname": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
           },
           "title": {
             "type": "string"
@@ -1281,7 +1287,9 @@
               "type": "object",
               "properties": {
                 "pathname": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
                 },
                 "title": {
                   "type": "string"
@@ -1477,7 +1485,9 @@
             "type": "string"
           },
           "pathname": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
           },
           "title": {
             "type": "string"
@@ -1524,7 +1534,9 @@
               "type": "object",
               "properties": {
                 "pathname": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
                 },
                 "title": {
                   "type": "string"
@@ -1664,7 +1676,9 @@
             "type": "string"
           },
           "pathname": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
           },
           "title": {
             "type": "string"
@@ -1711,7 +1725,9 @@
               "type": "object",
               "properties": {
                 "pathname": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
                 },
                 "title": {
                   "type": "string"
@@ -1840,7 +1856,9 @@
             "type": "string"
           },
           "pathname": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
           },
           "title": {
             "type": "string"
@@ -1887,7 +1905,9 @@
               "type": "object",
               "properties": {
                 "pathname": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
                 },
                 "title": {
                   "type": "string"
@@ -2006,7 +2026,8 @@
                       "type": "string"
                     },
                     "url": {
-                      "type": "string"
+                      "type": "string",
+                      "pattern": "^https?://"
                     },
                     "consultedAt": {
                       "type": "string"
@@ -2064,7 +2085,9 @@
             "type": "string"
           },
           "pathname": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
           },
           "title": {
             "type": "string"
@@ -2111,7 +2134,9 @@
               "type": "object",
               "properties": {
                 "pathname": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
                 },
                 "title": {
                   "type": "string"
