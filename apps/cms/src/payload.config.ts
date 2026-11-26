@@ -49,6 +49,7 @@ export function createCMSConfig(): Config { return {
     push: false,
     pool: {
       connectionString: process.env.DATABASE_URL || '',
+      connectionTimeoutMillis: 3000,
     },
   }),
   sharp,
