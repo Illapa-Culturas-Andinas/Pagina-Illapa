@@ -5,6 +5,8 @@ const internalPath = { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a
 const httpUrl = { type: 'string', pattern: '^https?://' }
 const int = { type: 'integer' }
 const obj = (properties, required = Object.keys(properties), extra = false) => ({ type: 'object', properties, required, additionalProperties: extra })
+const listing = properties => ({ ...obj(properties), allOf: [{ if: { properties: { truncated: { const: true } }, required: ['truncated'] },
+  then: { properties: { page: { const: 100 }, nextPage: { type: 'null' } } } }] })
 const arr = (items, maxItems) => ({ type: 'array', items, ...(maxItems === undefined ? {} : { maxItems }) })
 const choice = values => ({ type: 'string', enum: values })
 const link = ref('PublicLink')
@@ -61,8 +63,8 @@ export const openapi = {
     GovernedImageSection: obj({ type: { const: 'governed-image' }, heading: str, image: obj({ title: str, alt: str, urls: obj({ original: { type: 'string', pattern: '^/public/v1/image\\?' }, card: { type: 'string', pattern: '^/public/v1/image\\?' }, hero: { type: 'string', pattern: '^/public/v1/image\\?' } }) }, ['title', 'alt']) }),
     ...Object.fromEntries(models.map(model => [`Content${model[0].toUpperCase()}${model.slice(1)}`, obj({ ...common, collection: { const: model }, details: details[model] })])),
     PublicContentV1: { oneOf: models.map(model => ref(`Content${model[0].toUpperCase()}${model.slice(1)}`)) },
-    ContentListing: obj({ schemaVersion, siteId: str, model: choice(models), page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, truncated: { type: 'boolean' }, items: arr(obj({ title: str, pathname: { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }, summary: str }), 25) }),
-    TermListing: obj({ schemaVersion, siteId: str, model: choice(['categories', 'tags']), page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, truncated: { type: 'boolean' }, items: arr(obj({ title: str, slug: { type: 'string', maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' } }), 25) }),
+    ContentListing: listing({ schemaVersion, siteId: str, model: choice(models), page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, truncated: { type: 'boolean' }, items: arr(obj({ title: str, pathname: { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }, summary: str }), 25) }),
+    TermListing: listing({ schemaVersion, siteId: str, model: choice(['categories', 'tags']), page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, truncated: { type: 'boolean' }, items: arr(obj({ title: str, slug: { type: 'string', maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' } }), 25) }),
     PublicListingV1: { oneOf: [ref('ContentListing'), ref('TermListing')] },
     PublicSettingsV1: obj({ schemaVersion, siteId: str, title: str, tagline: str, locale: choice(['en', 'es', 'pt']),
       contact: obj({ name: str, email: str, phone: str }, []),

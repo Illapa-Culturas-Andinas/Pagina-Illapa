@@ -43,6 +43,8 @@ test('every typed content fixture and catalog shape satisfies the wire schema', 
   const term = { schemaVersion: 1, siteId: 'ter10-en', model: 'tags', page: 100, nextPage: null, truncated: true, items: [{ title: 'Inca', slug: 'inca' }] }
   const route = { schemaVersion: 1, siteId: 'ter10-en', model: 'tours', page: 1, nextPage: 2, truncated: false, items: [{ title: 'Tour', pathname: '/tours/fixture/', summary: 'Summary' }] }
   for (const item of [term, route]) { assert.equal(isPublicListingV1(item), true); assert.equal(listing(item), true, ajv.errorsText(listing.errors)) }
+  assert.equal(listing({ ...term, page: 99 }), false, 'truncated requires the final exposed page')
+  assert.equal(listing({ ...term, nextPage: 100 }), false, 'a truncated page cannot advertise another page')
   const site = { schemaVersion: 1, siteId: 'ter10-en', title: 'Illapa', locale: 'en', contact: { email: 'hello@example.test' }, seo: { indexIntent: 'noindex' }, mainNavigation: [{ label: 'Home', pathname: '/' }], footerNavigation: [] }
   assert.equal(isPublicSettingsV1(site), true)
   assert.equal(settings(site), true, ajv.errorsText(settings.errors))

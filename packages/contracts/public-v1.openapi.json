@@ -2372,7 +2372,31 @@
           "truncated",
           "items"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "truncated": {
+                  "const": true
+                }
+              },
+              "required": [
+                "truncated"
+              ]
+            },
+            "then": {
+              "properties": {
+                "page": {
+                  "const": 100
+                },
+                "nextPage": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
       },
       "TermListing": {
         "type": "object",
@@ -2442,7 +2466,31 @@
           "truncated",
           "items"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "truncated": {
+                  "const": true
+                }
+              },
+              "required": [
+                "truncated"
+              ]
+            },
+            "then": {
+              "properties": {
+                "page": {
+                  "const": 100
+                },
+                "nextPage": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
       },
       "PublicListingV1": {
         "oneOf": [
