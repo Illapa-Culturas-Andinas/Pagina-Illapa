@@ -14,6 +14,7 @@ import * as publicImageBlock from './20261124_090000_public_image_block';
 import * as declarative from './20261126_041247_ter42_declarative';
 import * as publicContract from './20261126_212926_ter13_public_contract';
 import * as declarativePublication from './20261126_233411_ter42_declarative_publication';
+import * as dbAuthority from './20261127_100001_db_authority';
 
 export const migrations = [
   {
@@ -64,4 +65,5 @@ export const migrations = [
   { ...publicContract, name: '20261126_212926_ter13_public_contract' },
   { ...editorialPolicies, name: '20261126_221115_ter44_editorial_policies' },
   { ...declarativePublication, name: '20261126_233411_ter42_declarative_publication' },
+  { ...dbAuthority, name: '20261127_100001_db_authority' },
 ];
