@@ -1,6 +1,6 @@
-# ADR-004 — Contenido declarativo privado: tipos versionados y valores sin DDL en ejecución
+# ADR-004 — Contenido declarativo: tipos versionados, valores sin DDL en ejecución y publicación gobernada
 
-Estado: propuesto para revisión. Cubre **una parte de TER-42**: no la completa, no publica contenido y no autoriza despliegues.
+Estado: propuesto para revisión. Cubre **TER-42** en el candidato: tipos y registros privados, flujo editorial, exposición pública explícita, ciclo de vida y lectura pública. No autoriza despliegues, dominios ni indexación. La aceptación y las decisiones de *Pendiente de decisión humana* corresponden al equipo responsable.
 
 ## Contexto
 
@@ -15,10 +15,11 @@ Dos colecciones Payload estables, registradas por el servidor, más un libro de 
 | `declarative-definitions` | Una fila por **versión** de un tipo: `site`, `key`, `version`, `label`, `attributes` | Solo creación, por un administrador vigente |
 | `declarative-entries` | Registro privado: `definition`, `site` derivado, `revision`, `values` (JSONB) | Creación y edición por `editor` del sitio del tipo |
 | `declarative_events` (solo SQL) | Actor, sitio, operación, definición, revisión y copia completa | Solo desde triggers; inmutable |
+| `declarative-exposures` | Decisión `enable`/`disable` sobre **una versión exacta** de un tipo, con motivo, actor y sitio | Solo creación, por una autoridad de gobierno vigente distinta del autor de la versión; inmutable |
 
-La migración `20261126_041247_ter42_declarative` crea las tablas una vez. Crear o cambiar un tipo después es insertar datos: la aplicación no emite DDL. La prueba integrada compara columnas, índices, relaciones, tipos, funciones y triggers antes y después de operar.
+La migración `20261126_041247_ter42_declarative` crea las tablas una vez y `20261126_233411_ter42_declarative_publication` añade la publicación. Crear o cambiar un tipo, exponerlo o publicar un registro después es insertar datos: la aplicación no emite DDL. Las pruebas integradas comparan columnas, índices, funciones y triggers antes y después de operar.
 
-Estas colecciones no usan `editorialCollection`: no aparecen en el Espacio editorial, no tienen estados de revisión ni rutas y no entran en `/public/v1`.
+Estas colecciones no usan `editorialCollection` (que depende de versiones nativas de Payload) ni aparecen en el Espacio editorial: el flujo se maneja desde el documento del registro. No tienen rutas ni `pathname`; su única lectura pública es `/public/v1/records` y `/public/v1/record`.
 
 ### Contrato de campos
 
@@ -33,7 +34,7 @@ Conjunto cerrado en `src/declarative/schema.ts` y en un enum PostgreSQL:
 | `date` | `AAAA-MM-DD` real | — |
 | `select` | una opción exacta | `options`: 1–50, una por línea, 80 caracteres |
 
-Todos admiten `required`. Un tipo tiene de 1 a 30 campos. `key` del tipo: minúsculas con guiones, 48 caracteres. Clave de campo: camelCase, 48 caracteres, sin nombres reservados. Las propiedades desconocidas (`hooks`, `validate`, `sql`, `pattern`, `defaultValue`, `__proto__`, etc.) se rechazan; no se ignoran. No existen expresiones ni patrones definidos por el usuario.
+Todos admiten `required` e `isPublic` (por defecto `false`). Un tipo tiene de 1 a 30 campos. `key` del tipo: minúsculas con guiones, 48 caracteres. Clave de campo: camelCase, 48 caracteres, sin nombres reservados. Las propiedades desconocidas (`hooks`, `validate`, `sql`, `pattern`, `defaultValue`, `__proto__`, etc.) se rechazan; no se ignoran. No existen expresiones ni patrones definidos por el usuario.
 
 `values` reemplaza el objeto completo: sin coerción, sin `null`, sin claves ajenas; los campos opcionales sin valor se omiten. Límite: 64 KiB de JSON en UTF-8. Las longitudes se miden en unidades UTF-16 en la aplicación y en caracteres en PostgreSQL.
 
@@ -46,24 +47,26 @@ Todos admiten `required`. Un tipo tiene de 1 a 30 campos. `key` del tipo: minús
 
 ### Permisos (deny by default)
 
-| Identidad | Tipos | Entradas |
-| --- | --- | --- |
-| Anónimo, miembro sin concesión, cuenta bloqueada | Nada | Nada |
-| Miembro del sitio (`reviewer`, `publisher`) | Leer los del sitio | Leer las del sitio |
-| `editor` del sitio | Leer los del sitio | Leer, crear y editar en el sitio |
-| `administrator` sin concesión | Leer todos y crear versiones | Nada |
+| Identidad | Tipos | Exposición | Registros | Flujo del registro |
+| --- | --- | --- | --- | --- |
+| Anónimo, miembro sin concesión, cuenta bloqueada | Nada | Nada | Nada | Nada |
+| `editor` del sitio | Leer los del sitio | Leer las del sitio | Leer, crear y editar | `submit`, `return` |
+| `reviewer` del sitio | Leer los del sitio | Leer las del sitio | Leer | `approve`, `reject`, nunca sobre un registro del que escribió alguna revisión |
+| `publisher` del sitio | Leer los del sitio | Leer las del sitio | Leer | `publish`, `withdraw`, `archive` |
+| Delegado de políticas TER-44 del sitio | Leer los del sitio | Decidir en el sitio si no es autor de la versión | Nada | Nada |
+| `administrator` sin concesión | Leer todos y crear versiones | Decidir si no es autor de la versión | Nada | Nada |
 
-No hay borrado, duplicado, actualización masiva ni GraphQL. Los sitios `archived` conservan lectura y congelan escrituras; `draft` y `active` permiten escribir. Las escrituras con cabecera `Origin` ajena se rechazan.
+La administración global no concede ningún rol de sitio ni puede concedérselo (TER-9). No hay borrado, duplicado, actualización masiva ni GraphQL. Los sitios `archived` conservan lectura y congelan escrituras; `draft` y `active` permiten escribir. Las escrituras con cabecera `Origin` ajena se rechazan.
 
 La decisión de escritura ocurre en `beforeOperation`, por lo que se aplica a REST, panel y Local API, incluso con `overrideAccess: true`, y exige usuario y transacción. Las lecturas de Local API fuerzan `overrideAccess: false`: el código de servidor debe pasar un usuario autorizado.
 
 ### Defensa en PostgreSQL
 
-Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`) y vuelven a comprobar administrador o concesión `editor`, sitio escribible, versión siguiente, última definición del mismo sitio y revisión consecutiva. Una clave foránea compuesta impide mezclar sitios. La base también rechaza claves de campo reservadas y opciones de selección vacías, duplicadas, demasiado largas o más de 50. El trigger diferido exige entre 1 y 30 campos antes de sellar la versión. Definiciones, campos y eventos rechazan `UPDATE`, `DELETE` y `TRUNCATE`; las entradas rechazan `DELETE` y `TRUNCATE`. Los campos quedan sellados al confirmar la versión. Cada escritura confirmada genera su evento; las rechazadas no dejan filas.
+Los triggers exigen un actor local a la transacción (`illapa.declarative_actor`) y vuelven a comprobar administrador o concesión `editor`, sitio escribible, versión siguiente, última definición del mismo sitio y revisión consecutiva. Una clave foránea compuesta impide mezclar sitios. La base también rechaza claves de campo reservadas y opciones de selección vacías, duplicadas, demasiado largas o más de 50. El trigger diferido exige entre 1 y 30 campos antes de sellar la versión. Definiciones, campos y eventos rechazan `UPDATE`, `DELETE` y `TRUNCATE`; las entradas rechazan `DELETE` y `TRUNCATE`. Los campos quedan sellados al confirmar la versión. Cada escritura confirmada genera su evento; las rechazadas no dejan filas. Desde la migración de publicación, un registro archivado rechaza `UPDATE` y las decisiones de exposición repiten autoridad, cuatro ojos, mismo sitio y campo público (ver abajo).
 
 ## Panel tipado
 
-El panel sigue siendo el de Payload: las vistas de lista y documento de ambas colecciones, su sesión, su botón de guardado y su API REST. Se sustituyen solo los controles que lo necesitaban, con componentes propios en `src/admin/declarative/`, registrados en `src/declarative/collections.ts` y en el `importMap.js` generado. No hay vista nueva, ruta de escritura nueva, migración ni cambio de esquema; `assistant` es un campo `ui` sin columna ni propiedad enviada.
+El panel sigue siendo el de Payload: las vistas de lista y documento de las colecciones, su sesión, su botón de guardado y su API REST. Se sustituyen solo los controles que lo necesitaban, con componentes propios en `src/admin/declarative/`, registrados en `src/declarative/collections.ts`, `src/declarative/exposure.ts` y en el `importMap.js` generado. No hay vista nueva. `assistant` y `workflow` son campos `ui` sin columna ni propiedad enviada; la única ruta de escritura añadida es el comando del flujo.
 
 | Dónde | Comportamiento |
 | --- | --- |
@@ -73,6 +76,9 @@ El panel sigue siendo el de Payload: las vistas de lista y documento de ambas co
 | Registro: tipo y versión | `Sitio (siteId) — Nombre · clave · vN`. Uno nuevo solo ofrece últimas versiones de sitios escribibles donde se es `editor`; uno existente, su versión fijada o la última del mismo tipo |
 | Registro: valores | Un control por tipo: línea, área de texto, entero, Sí/No/sin valor, fecha y selección. Un control vacío omite la clave |
 | Listas | Sitio y versión con nombre, indicando si está superada |
+| Tipo: campo «Público» | Casilla por campo, desmarcada por defecto. El asistente y la vista previa indican «público si se expone y publica» o «privado» |
+| Registro: flujo editorial | Estado y revisión, lectura pública efectiva y su motivo, campos públicos de la versión, roles propios, historial y solo los botones que el servidor considera disponibles. Retirar y archivar piden confirmación. Con cambios sin guardar los botones se desactivan: el flujo actúa sobre la revisión guardada. Tras guardar o actuar se vuelve a consultar |
+| Exposición: versión | Selector `Sitio — Nombre · clave · vN · públicos: …` (o «sin campos públicos»); motivo obligatorio; sitio y actor los asigna el servidor |
 
 Reglas del formulario:
 
@@ -83,34 +89,79 @@ Reglas del formulario:
 
 `GET /api/declarative-definitions/catalog` es de solo lectura (`Cache-Control: private, no-store`). Existe porque los miembros no leen `sites`. Devuelve identidad y estado de los sitios con concesión vigente, los roles propios y la última versión de cada tipo de esos sitios; un administrador recibe todos los sitios y tipos, que ya podía leer. Nunca incluye valores. Rechaza anónimos, cuentas bloqueadas, miembros sin concesión y un `Origin` ajeno. El navegador solo comparte peticiones en curso y no conserva respuestas.
 
-## Límites conocidos y pendientes de TER-42
+## Publicación editorial: reutilización de TER-9 y TER-44
 
-- **Sin workflow independiente.** No hay borrador, envío, revisión, aprobación, publicación ni retirada. Cada guardado es la revisión privada vigente. `reviewer` y `publisher` solo leen.
-- **Sin exposición.** No hay proyección pública, contrato para `apps/web`, rutas ni indexación. Activarlos requiere una decisión y pruebas propias.
-- **Límites del panel.** El catálogo se limita a 1000 tipos (avisa si trunca) y las listas hacen una consulta de etiqueta por fila. Los mensajes de rechazo del servidor siguen en inglés. Los filtros de lista y las cabeceras de documento usan los controles de Payload. Tras un conflicto de revisión no hay fusión ni comparación: se copia lo propio y se recarga. Una concesión revocada se aplica en la siguiente petición; lo ya pintado permanece en pantalla hasta entonces. Cada versión se sigue guardando completa. Sin integración con el Espacio editorial, sin revisión de accesibilidad con tecnologías de apoyo ni versiones de los componentes propios en otros idiomas.
-- **Tipos ausentes:** relaciones, medios, texto enriquecido, decimales, selección múltiple, grupos o listas, localización, unicidad, valores por defecto, búsqueda e índices por campo.
-- **Retención.** No se pueden borrar ni archivar tipos o entradas, y la auditoría guarda copias de cada revisión. No almacenar datos personales ni secretos: no hay flujo de supresión. Un sitio con datos declarativos no puede eliminarse.
-- **Alcance de la base de datos.** PostgreSQL no valida `values` contra los campos del tipo ni reproduce todas las reglas de formato de etiquetas y texto de la aplicación. Un operador SQL o código de servidor que fije un actor válido aún puede insertar datos que la aplicación rechazaría. El propietario de la base puede desactivar triggers. `payload.db.*` omite los controles de lectura.
-- **Operación.** La auditoría solo se consulta por SQL y no registra intentos rechazados. No hay cuotas por sitio, poda ni límites de frecuencia. El guard global añade contención; cualquier cuenta autenticada puede tomarlo brevemente al intentar escribir. Falta medir carga.
-- **CI.** Las pruebas unitarias entran en `pnpm test`. `test/panel/declarative.spec.ts` entra en `test:panel` y por tanto en `content-integration`, donde crea sitios, usuarios y registros sintéticos en esa base desechable. `declarative-integration` ejecuta REST, Local API y PostgreSQL en una base desechable con Node 24.22.1. `content-integration` restaura un clon desechable atestiguado, ejecuta `migrate:down` hasta vaciar las migraciones, verifica que tablas y función TER-42 desaparecieron y luego repite `migrate`; su resultado debe comprobarse en el HEAD exacto antes de aceptar esta unidad.
+**Decisión.** Un registro declarativo es un recurso editorial más: usa las tablas `editorial_resources` (estado), `editorial_revisions` (huella de cada revisión) y `editorial_events` (transiciones) con `collection = 'declarative-entries'`, `document_id` = id del registro y `version_id` = su `revision`. Las políticas TER-44 se aplican sin cambios con el modelo `declarative-entries` (`selectedPolicy` al enviar, `checkPolicy` al aprobar y publicar: quórum, rol adicional, solo revisión y publicador independiente). El guard de autoridad, `requireRole`, el bloqueo de fila del sitio y la separación autor/revisor son los mismos.
+
+**Alternativas descartadas.** Reutilizar `editorialCommand` exige versiones nativas de Payload, `_status` y contenido por campos; adaptarlo con una estrategia de contenido habría tocado el núcleo TER-9/10 con riesgo de regresión para los modelos ya publicados. Duplicar tablas y políticas habría creado un segundo flujo con reglas divergentes. `src/declarative/publication.ts` es un comando paralelo pequeño que depende de las abstracciones compartidas (`editorial/authority`, `editorial/policy`) y de reglas puras propias (`src/declarative/lifecycle.ts`, probadas sin base de datos). Queda abierto un refactor posterior del comando editorial con inversión de dependencias sobre un adaptador de contenido.
+
+| Acción | Desde | Resultado | Rol | Notas |
+| --- | --- | --- | --- | --- |
+| guardar (REST, panel, Local API) | cualquier estado salvo archivado | `draft`, nueva revisión | `editor` | Retira aprobaciones previas, como un `edit` TER-9 |
+| `submit` | `draft`, `rejected` | `in-review` | `editor` | Fija la política TER-44 vigente |
+| `approve` / `reject` | `in-review` | `approved` (o sigue `in-review` hasta el quórum) / `rejected` | `reviewer` | Nunca quien escribió **alguna** revisión del registro (más estricto que TER-9) |
+| `return` | `in-review`, `approved`, `rejected` | `draft` | `editor` | |
+| `publish` | `approved` | `published` | `publisher` | Sitio `active`; último evento de esa revisión = `approve`; revisor aún vigente; política cumplida |
+| `withdraw` | publicación vigente | `draft` si la revisión publicada es la actual | `publisher` | El evento nombra la revisión retirada |
+| `archive` | cualquiera | registro congelado | `publisher` | Irreversible: sin edición ni acciones; retira la lectura pública |
+
+`POST /api/declarative-entries/workflow` recibe `{ action, id, expectedRevision }` (cerrado; la revisión es una precondición optimista). Para Local API: `declarativeCommand(await createLocalReq({ user }, payload), input)`; el comando abre su propia transacción y rechaza una heredada. `GET /api/declarative-entries/workflow?id=` (solo miembros vigentes del sitio, `private, no-store`) devuelve estado, roles propios, publicación vigente, exposición, visibilidad efectiva, historial y acciones orientativas; nunca valores.
+
+**Evidencia.** Cada guardado confirmado añade, en la misma transacción, la revisión con `declarativeFingerprint` (SHA-256 canónico de modelo, sitio, registro, revisión, versión del tipo y valores), calculada sobre la copia inmutable de `declarative_events`. Revisar, publicar y cada lectura pública recalculan la huella desde esa copia y vuelven a validar los valores contra la versión sellada: una discrepancia produce 409 en el flujo y 503 en la lectura. El algoritmo está fijado por un vector de prueba; cambiarlo invalida la evidencia almacenada.
+
+## Exposición pública explícita y gobernada
+
+- Cada campo de una versión es privado salvo `isPublic: true`, fijado al crear la versión (inmutable y sellado en su evento).
+- Una versión exacta solo se lee públicamente cuando su **última** decisión en `declarative-exposures` es `enable`. Habilitar exige al menos un campo público y un sitio no archivado; `disable` sigue disponible en sitios archivados. Repetir la decisión vigente da 409.
+- Decide un administrador global o el delegado de políticas TER-44 del sitio, **distinto de quien creó la versión** (cuatro ojos). Un trigger con actor atestiguado repite las reglas; la fila es inmutable (`UPDATE`, `DELETE` y `TRUNCATE` rechazados) y conserva actor, motivo y fecha.
+- Exponer no publica nada y publicar no expone nada. Un registro aparece solo si (a) la versión de su revisión publicada está expuesta y (b) esa revisión exacta fue aprobada y publicada, sin retirada ni archivo posteriores.
+
+## Lectura pública
+
+`GET /public/v1/records?siteId&type&page&limit` y `GET /public/v1/record?siteId&type&id`: contrato 1.1.0, aditivo, en `packages/contracts/public-declarative-v1.ts`, con OpenAPI 3.1, validador de ejecución y cliente generado. Comparten la base TER-13: `PUBLIC_READ_SITE_IDS`, sitio `active`, consulta cerrada, instantánea `repeatable read` con presupuesto de 8 s (`public/snapshot.ts`), `Cache-Control: private, no-store, max-age=0`, `X-Robots-Tag: noindex, nofollow` y los mismos sobres de error. Un tipo desconocido, privado o retirado da el mismo 404. Cada elemento es `{ id, typeVersion, fields: [{ key, label, type, value }] }`, solo con campos públicos que tienen valor, en el orden de la versión. Etiquetas y valores son texto plano: el consumidor no debe interpretarlos como marcado. El listado ordena por id y sigue la ventana de páginas 1–100 del listado TER-13. `apps/web` no cambia: adoptar estos endpoints es decisión del consumidor.
+
+## Tipos de campo adicionales
+
+No se añade ninguno. Ningún criterio de aceptación lo exige y cada tipo amplía el contrato cerrado, el enum PostgreSQL, la validación, el panel y el contrato público. Candidatos y su riesgo, para decisión posterior: decimal (redondeo y representación), selección múltiple (orden y unicidad), URL (esquemas peligrosos en consumidores) y referencia a un medio gobernado (retirada TER-11 y entrega pública).
+
+## Límites conocidos
+
+- **Panel.** El flujo vive en el documento del registro, no en el Espacio editorial. El bloqueo de documentos de Payload sigue activo: si otra cuenta tiene abierto el registro, el revisor o el publicador ve el aviso de bloqueo (las acciones del flujo funcionan en "View read-only"). El quórum TER-44 solo se ve en el historial. El catálogo se limita a 1000 tipos y el selector de exposición a 500 versiones. Solo los rechazos comunes del servidor se traducen al español. Sin revisión de accesibilidad con tecnologías de apoyo.
+- **Rendimiento.** La lectura pública calcula la publicación vigente recorriendo los eventos declarativos del sitio. Falta medir con volumen representativo antes de una exposición amplia.
+- **Identificador público.** El `id` es la clave interna secuencial y revela el orden de creación.
+- **Retención.** No se borran tipos, decisiones ni registros; archivar congela. La auditoría guarda copias de cada revisión. No almacenar datos personales ni secretos: no hay flujo de supresión. Un sitio con datos declarativos no puede eliminarse.
+- **Alcance de la base de datos.** PostgreSQL no valida `values` contra el tipo ni las transiciones del flujo (como en TER-9, `editorial_events` no tiene trigger de autoridad). El propietario de la base puede desactivar triggers; la huella detecta alteraciones de las copias publicadas, pero no las impide. `payload.db.*` omite los controles de lectura.
+- **Operación.** La auditoría se consulta por SQL y en el historial del registro; no registra intentos rechazados. Sin cuotas ni límites de frecuencia. El guard global serializa todas las escrituras.
+
+## Pendiente de decisión humana
+
+1. Aceptar la regla de cuatro ojos para exponer (impide exponer con un único administrador sin delegado).
+2. Aceptar que ningún autor de alguna revisión pueda revisar el registro (más estricto que TER-9).
+3. Archivo irreversible y reservado a `publisher`: ¿hace falta desarchivar, o que un `editor` archive borradores nunca publicados?
+4. Identificador público estable (slug u opaco) en lugar del id interno.
+5. Políticas por tipo declarativo en lugar de por modelo `declarative-entries` y sitio.
+6. Tipos de campo adicionales (ver arriba) y localización.
+7. Adopción del contrato 1.1.0 por `apps/web`, indexación y rutas públicas (no autorizadas aquí).
+8. Integración del flujo declarativo en el Espacio editorial.
 
 ## Verificación
 
 ```sh
-pnpm --filter @illapa/cms test
+pnpm --filter @illapa/cms test            # incluye test/declarative-publication.test.mjs
+pnpm openapi:generate && pnpm openapi:validate && pnpm openapi:check
 # Base desechable vacía illapa_ter42_test, migrada, con build y servidor real:
 pnpm --filter @illapa/cms migrate
 pnpm --filter @illapa/cms build
 PUBLIC_READ_SITE_IDS=ter42-a,ter42-b pnpm --filter @illapa/cms start
-CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec payload run test/declarative.integration.ts
-# Panel en Chromium, con un administrador de esa base desechable:
-CMS_TEST_ADMIN_EMAIL=ter42-admin@example.test CMS_TEST_ADMIN_PASSWORD=ter42-disposable-password-20-plus CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec playwright test declarative.spec.ts
+PUBLIC_READ_SITE_IDS=ter42-a,ter42-b CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms test:declarative
+# Panel en Chromium (content-integration, donde ter10-other está en la lista pública):
+CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec playwright test declarative
 ```
 
-La suite integrada cubre negativos por REST, Local API, adaptador y SQL, carreras de versión y revisión, revocación, bloqueo de cuenta, ciclo del sitio y auditoría. La del panel cubre los seis tipos, dos guardados consecutivos, rechazo del servidor, conflicto de revisión y de versión, adopción de versión, lectura sin escritura, alcance del catálogo, revocación con el formulario abierto y etiquetas con marcado inerte. Nunca ejecutarlas sobre datos reales.
+`test:declarative` ejecuta `declarative.integration.ts` y después `declarative-publication.integration.ts`: autoridad y separación por REST y Local API, carreras de aprobación y publicación, exposición de cuatro ojos (administrador y delegado), defensas SQL, verificación de la huella en cada lectura (alterando una copia con el trigger desactivado), retirada, archivo, quórum y solo revisión TER-44, revocación, bloqueo de cuenta, ciclo del sitio y lista pública. `test/panel/declarative-publication.spec.ts` recorre el panel con cuentas separadas. `content-recovery.sh` ejecuta `declarative-publication-migration.integration.ts` en el clon atestiguado: down y up dentro de una transacción revertida, comprobando que nada queda expuesto ni publicado y que las huellas aprobadas no cambian; después la cadena completa baja y sube. Nunca ejecutar sobre datos reales.
 
 ## Despliegue y reversión
 
-La migración es aditiva y no concede permisos. Aplicar con respaldo y ensayo en un clon. Su `down` destruye tipos, valores y auditoría y solo se permite en una base desechable atestiguada (ver `docs/runbooks/POSTGRESQL.md`); en datos persistentes, corregir hacia adelante.
+Ambas migraciones son aditivas y no conceden permisos. `20261126_233411_ter42_declarative_publication` deja privados todos los campos existentes, no expone ninguna versión, adopta cada registro existente como borrador privado (huella calculada desde su copia de auditoría, sin inventar eventos) y no toca ninguna revisión editorial existente. Su `down` borra decisiones de exposición, evidencia y políticas declarativas, desactivando temporalmente los triggers de inmutabilidad, y restaura el esquema TER-44. Aplicar con respaldo y ensayo en un clon. El `down` de `20261126_041247_ter42_declarative` destruye tipos, valores y auditoría y solo se permite en una base desechable atestiguada (ver `docs/runbooks/POSTGRESQL.md`); en datos persistentes, corregir hacia adelante.
 
 La instantánea `.json` de la migración proviene del generador de Payload; el `.ts` está ajustado a mano (restricciones, triggers y borrado `RESTRICT`). Al integrar otras migraciones paralelas, ordenar `migrations/index.ts` y revisar que el siguiente `migrate:create` no vuelva a proponer tablas existentes.
