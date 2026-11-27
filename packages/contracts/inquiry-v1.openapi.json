@@ -1,18 +1,45 @@
 {
   "openapi": "3.1.0",
-  "info": { "title": "Illapa inquiry API (proposal)", "version": "1.0.0" },
+  "info": { "title": "Illapa inquiry API (proposal)", "version": "1.0.1", "description": "Proposal (ADR-005). Capture is disabled by default and answers 503 capture_disabled. 1.0.1 documents behavior already implemented (replay, preflight, Retry-After) and changes none." },
+  "servers": [{ "url": "/" }],
+  "security": [],
   "paths": {
     "/v1/inquiries": {
+      "options": {
+        "operationId": "preflightInquiryV1",
+        "summary": "Preflight an inquiry capture",
+        "description": "CORS preflight. It passes the same enablement, Origin allowlist and per process rate limit as the capture, and counts against that limit. Only POST with the Content-Type and Idempotency-Key request headers is allowed.",
+        "parameters": [
+          { "in": "header", "name": "Origin", "required": true, "schema": { "type": "string", "maxLength": 2048 } },
+          { "in": "header", "name": "Access-Control-Request-Method", "required": true, "schema": { "const": "POST" } },
+          { "in": "header", "name": "Access-Control-Request-Headers", "required": false, "description": "Comma separated, case insensitive subset of content-type and idempotency-key.", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "204": {
+            "description": "Preflight accepted",
+            "headers": {
+              "Access-Control-Allow-Origin": { "required": true, "description": "The allowlisted request Origin", "schema": { "type": "string" } },
+              "Access-Control-Allow-Methods": { "required": true, "schema": { "const": "POST" } },
+              "Access-Control-Allow-Headers": { "required": true, "schema": { "const": "Content-Type, Idempotency-Key" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Invalid" },
+          "403": { "$ref": "#/components/responses/Denied" },
+          "429": { "$ref": "#/components/responses/Limited" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      },
       "post": {
         "operationId": "captureInquiryV1",
-        "description": "Capture only; 202 never means delivered. Origin required and allowlisted. Maximum body 16384 bytes. No credentials. Rate limit per process. Honeypot website must be empty.",
+        "summary": "Capture an inquiry",
+        "description": "Capture only; 202 never means delivered. Origin required and allowlisted. Maximum body 16384 bytes. No credentials. Rate limit per process. Honeypot website must be empty. The Origin and siteId allowlists are independent.",
         "parameters": [
           { "in": "header", "name": "Origin", "required": true, "schema": { "type": "string", "maxLength": 2048 } },
           { "in": "header", "name": "Idempotency-Key", "required": true, "schema": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{16,128}$" } }
         ],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Inquiry" } } } },
         "responses": {
-          "202": { "description": "Durably pending delivery, including identical replay", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Accepted" } } } },
+          "202": { "description": "Captured, not delivered. An identical replay (same siteId, Idempotency-Key and body) answers the first receipt again: same id and status pending_delivery. That status is the capture receipt and is not updated when the delivery state later changes, so it never reports delivery or failure. Replay lasts while the inquiry is stored: after a retention purge of a delivered inquiry the same key captures a new one.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Accepted" } } } },
           "400": { "$ref": "#/components/responses/Invalid" },
           "403": { "$ref": "#/components/responses/Denied" },
           "409": { "$ref": "#/components/responses/Conflict" },
@@ -30,7 +57,7 @@
         "type": "object", "additionalProperties": false,
         "required": ["siteId", "name", "email", "message", "website"],
         "properties": {
-          "siteId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "siteId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Must also be listed in the service allowlist. This pattern is looser than the siteId of the public read API (a leading letter and single inner hyphens); use the site identifier of the CMS." },
           "name": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
           "email": { "type": "string", "minLength": 3, "maxLength": 254, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
           "message": { "type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S" },
@@ -50,7 +77,7 @@
       "Invalid": { "description": "Invalid request or size/media limit", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
       "Denied": { "description": "Origin or site denied", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
       "Conflict": { "description": "Key already used with different body for this site", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "Limited": { "description": "Per-instance limit; Retry-After: 60", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Limited": { "description": "Per-instance limit", "headers": { "Retry-After": { "required": true, "description": "Seconds", "schema": { "type": "string", "const": "60" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
       "Unavailable": { "description": "Disabled or persistence unavailable; retry the same key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
     }
   }
