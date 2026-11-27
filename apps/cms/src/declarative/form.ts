@@ -110,6 +110,7 @@ export function describeAttribute(attribute: Attribute): string {
   if (attribute.max !== null) parts.push(`máximo ${attribute.max}`)
   if (attribute.type === 'select') parts.push(`${selectOptions(attribute.options ?? '').length} opciones`)
   parts.push(attribute.required ? 'obligatorio' : 'opcional')
+  parts.push(attribute.isPublic ? 'público si se expone y publica' : 'privado')
   return parts.join(' · ')
 }
 
@@ -176,6 +177,7 @@ function rowMessage(message: string): string {
   if (/\.maxLength:/.test(message)) return `longitud máxima no válida (texto: hasta ${limits.textMaximum}; texto largo: hasta ${limits.textareaMaximum}).`
   if (/min exceeds max/.test(message)) return 'el mínimo no puede superar el máximo.'
   if (/\.min|\.max|min and max/.test(message)) return 'mínimo y máximo deben ser enteros dentro del rango admitido.'
+  if (/\.isPublic/.test(message)) return 'la marca «Público» debe ser sí o no.'
   if (/\.options/.test(message)) return `indique de 1 a ${limits.options} opciones distintas, una por línea, sin líneas vacías ni espacios en los extremos (máximo ${limits.option} caracteres).`
   return 'contiene una propiedad no admitida.'
 }

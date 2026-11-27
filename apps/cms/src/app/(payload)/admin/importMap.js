@@ -30,6 +30,8 @@ import { EntrySiteField as EntrySiteField_055c6b32bae0d0eff1556a40b6120511 } fro
 import { DefinitionCell as DefinitionCell_c53ecfd687387ded5f906d0f78cbde61 } from '../../../admin/declarative/Cells'
 import { EntryDefinitionField as EntryDefinitionField_055c6b32bae0d0eff1556a40b6120511 } from '../../../admin/declarative/EntryFields'
 import { EntryValuesField as EntryValuesField_64f56b5a3459b41f8293ae096f996444 } from '../../../admin/declarative/EntryValuesField'
+import { EntryWorkflow as EntryWorkflow_9dafff36ca20ea08291a9656538399e5 } from '../../../admin/declarative/EntryWorkflow'
+import { ExposureDefinitionField as ExposureDefinitionField_a8847ed7e95aec80efb4bce838b69bb8 } from '../../../admin/declarative/ExposureFields'
 import { EditorialLink as EditorialLink_87a2c609db648781b455cc08143b6561 } from '../../../admin/EditorialLink'
 import { MediaView as MediaView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { EditorialView as EditorialView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
@@ -69,6 +71,8 @@ export const importMap = {
   "/admin/declarative/Cells#DefinitionCell": DefinitionCell_c53ecfd687387ded5f906d0f78cbde61,
   "/admin/declarative/EntryFields#EntryDefinitionField": EntryDefinitionField_055c6b32bae0d0eff1556a40b6120511,
   "/admin/declarative/EntryValuesField#EntryValuesField": EntryValuesField_64f56b5a3459b41f8293ae096f996444,
+  "/admin/declarative/EntryWorkflow#EntryWorkflow": EntryWorkflow_9dafff36ca20ea08291a9656538399e5,
+  "/admin/declarative/ExposureFields#ExposureDefinitionField": ExposureDefinitionField_a8847ed7e95aec80efb4bce838b69bb8,
   "/admin/EditorialLink#EditorialLink": EditorialLink_87a2c609db648781b455cc08143b6561,
   "/admin/EditorialView#MediaView": MediaView_8479265ddf735811df773cc71b5f9877,
   "/admin/EditorialView#EditorialView": EditorialView_8479265ddf735811df773cc71b5f9877,
