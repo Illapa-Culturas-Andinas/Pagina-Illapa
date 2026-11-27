@@ -20,7 +20,7 @@ const pool = payload.db.pool
 const identity = (await pool.query("SELECT datname name, oid::integer, shobj_description(oid,'pg_database') marker FROM pg_database WHERE datname=current_database()")).rows[0]
 assertPerfIdentity(identity)
 const count = Number(process.env.PERF_PER_MODEL || 110)
-assert.ok(Number.isSafeInteger(count) && count >= (process.env.PERF_FAULT_ONLY === '1' || process.env.PERF_SMOKE === '1' ? 1 : 101) && count <= 2500, 'PERF_PER_MODEL must be 101..2500 (or 1..2500 for isolated fault check)')
+assert.ok(Number.isSafeInteger(count) && count >= (process.env.PERF_FAULT_ONLY === '1' || process.env.PERF_SMOKE === '1' || process.env.PERF_QUERY_ONLY === '1' ? 1 : 101) && count <= 2500, 'PERF_PER_MODEL must be 101..2500 (or 1..2500 for isolated fault check)')
 const rich = (text: string) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] }] } })
 type Doc = { id: string; version: string }
 const req = (user: TypedUser) => createLocalReq({ user }, payload)
