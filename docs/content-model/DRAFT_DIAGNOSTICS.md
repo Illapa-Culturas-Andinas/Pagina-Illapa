@@ -41,6 +41,7 @@ El orden de los arrays y bloques se conserva en el snapshot y determina el orden
 
 El DTO contiene solo identidad y hallazgos:
 
+<!-- contract-example: DraftDiagnostics -->
 ```json
 {
   "siteId": "site-key",
