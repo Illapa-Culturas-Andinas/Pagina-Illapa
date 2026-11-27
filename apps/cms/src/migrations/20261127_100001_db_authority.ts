@@ -190,7 +190,9 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
             OR pol.extra_reviewer_role IS NOT NULL AND NOT illapa_has_site_role(a, res.site_id, pol.extra_reviewer_role::text)) THEN
           RAISE EXCEPTION 'Review authority changed; return and resubmit' USING ERRCODE = '23514';
         END IF;
-        IF pol.independent_publisher AND (NEW.actor_id = rev.author_id OR NEW.actor_id = ANY (approvers)) THEN
+        IF pol.independent_publisher AND (NEW.actor_id = rev.author_id OR NEW.actor_id = ANY (approvers)
+            OR declarative AND EXISTS (SELECT 1 FROM declarative_events WHERE collection = 'declarative-entries'
+              AND document_id::text = NEW.document_id AND actor_id = NEW.actor_id)) THEN
           RAISE EXCEPTION 'Independent publisher required' USING ERRCODE = '23514';
         END IF;
       ELSIF NEW.action = 'withdraw' THEN

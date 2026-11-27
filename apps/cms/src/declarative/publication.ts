@@ -169,6 +169,12 @@ export async function declarativeCommand(incoming: PayloadRequest, input: unknow
         break
       case 'publish': {
         await checkPolicy(req, model, site, String(id), version, 'publish', actor, resource.author_id)
+        // TER-44 independent publisher, with the TER-42 rule that every author of the
+        // record counts: content of an earlier revision can survive into this one.
+        const { rows: [round] } = await db.execute<{ independent: boolean }>(sql`SELECT p.independent_publisher AS independent FROM
+          (SELECT policy_id FROM editorial_events WHERE collection = ${model} AND document_id = ${String(id)} AND version_id = ${version}
+            AND action = 'submit' ORDER BY id DESC LIMIT 1) s JOIN editorial_policies p ON p.id = s.policy_id`)
+        if (round?.independent && (await authorsOf(db, id)).includes(actor)) throw new APIError('Independent publisher required', 403)
         const { rows: [decision] } = await db.execute<{ action: string; actor_id: number }>(sql`SELECT action, actor_id FROM editorial_events
           WHERE collection = ${model} AND document_id = ${String(id)} AND version_id = ${version} ORDER BY id DESC LIMIT 1`)
         if (decision?.action !== 'approve') conflict('Current approval required')
