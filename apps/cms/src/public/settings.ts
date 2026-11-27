@@ -1,10 +1,11 @@
+import { snapshotMedia } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { PublicReadError } from './query'
 import { getPublicProjection, id, record } from './projections'
 import { activeSite, publishedSnapshot } from './evidence'
 import { imageGeneration } from './image-generation'
-import { availableMedia, publicImage } from './media'
+import { publicImage } from './media'
 import { projectRoute } from './v1'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import { isPublicSettingsV1, navigationItems, navigationSubItems } from './catalog-contract'
@@ -74,7 +75,7 @@ export async function projectSettings(ctx: PublicContext, siteId: string, { navi
     return items
   }
   const logoId = id(data.logo)
-  const media = await availableMedia(ctx.db, site, logoId ? [logoId] : [])
+  const media = await snapshotMedia(ctx, site, logoId ? [logoId] : [])
   const logo = logoId && media.get(logoId)?.kind === 'image' ? publicImage({ images: ctx.images, siteId,
     target: { brand: 'logo' }, generation: imageGeneration(siteId, 'brand', version, hash), media, mediaId: logoId }) : null
   const optional = (value: unknown) => value == null ? undefined : value

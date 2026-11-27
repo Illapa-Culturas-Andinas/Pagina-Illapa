@@ -1,10 +1,11 @@
+import { snapshotMedia } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { PublicReadError } from './query'
 import { id, optionalString } from './projections'
 import { activeSite, publishedSnapshot } from './evidence'
 import { imageGeneration } from './image-generation'
-import { availableMedia, publicImage } from './media'
+import { publicImage } from './media'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import { isPublicTermV1, relatedTerms, type TermModel } from './catalog-contract'
 
@@ -40,7 +41,7 @@ export async function projectTerm(ctx: PublicContext, siteId: string, model: Ter
   if (!claim) throw new PublicReadError(404)
   const term = await readClaimedTerm(ctx, site, model, claim)
   const mediaId = id(term.data.image)
-  const media = await availableMedia(ctx.db, site, mediaId ? [mediaId] : [])
+  const media = await snapshotMedia(ctx, site, mediaId ? [mediaId] : [])
   const image = mediaId && media.get(mediaId)?.kind === 'image' ? publicImage({ images: ctx.images, siteId,
     target: { model, term: slug }, generation: imageGeneration(siteId, `${model}:${slug}`, term.version, term.hash), media, mediaId }) : null
 
