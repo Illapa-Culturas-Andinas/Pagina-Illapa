@@ -1,3 +1,4 @@
+import { snapshotVersions, snapshotMedia } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import type { CollectionSlug, Payload } from 'payload'
@@ -6,7 +7,7 @@ import { fingerprint } from '../editorial/workflow'
 import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
 import { imageGeneration } from './image-generation'
-import { availableMedia, publicImage, type MediaRow } from './media'
+import { publicImage, type MediaRow } from './media'
 import { isPublicContentV1, relatedLinks, type PublicContentV1, publicCollections, type PublicCollection, type PublicLink, type RichNode } from './contract'
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
@@ -48,7 +49,8 @@ export function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyM
 
 type RouteRow = { collection: string; document_id: string; pathname: string; version_id: string; content_hash: string }
 
-export async function projectRoute({ payload, req, db, checkBudget, images }: PublicContext, siteId: string, pathname: string, extensions = false) {
+export async function projectRoute(ctx: PublicContext, siteId: string, pathname: string, extensions = false) {
+  const { payload, db, checkBudget, images } = ctx
   await checkBudget()
   const owner = (await db.execute<{ site_id: number; collection: string; document_id: string; version_id: string; content_hash: string }>(sql`
     SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash
@@ -65,14 +67,14 @@ export async function projectRoute({ payload, req, db, checkBudget, images }: Pu
     config?.illapaEditorial?.routable === true ? config.illapaPublicExtension : undefined
   if (!projection && !extension) throw new PublicReadError(404)
   const fields = publicationFields(payload, collection)
-  const versions = await payload.findVersions({ collection, req, overrideAccess: true, where: { id: { equals: owner.version_id }, parent: { equals: owner.document_id } }, limit: 1, depth: 0 })
+  const versions = await snapshotVersions(ctx, collection, [owner.version_id])
   const snapshot = versions.docs[0]?.version
-  if (!snapshot || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
+  if (!snapshot || String(versions.docs[0]?.parent) !== owner.document_id || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
     fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
   const data = snapshot as unknown as Record<string, unknown>
   const sections = (projection ?? extension)?.sections?.(data) ?? []
   const ownerMedia = requiredMedia(data, sections)
-  const media = await availableMedia(db, owner.site_id, ownerMedia.ids)
+  const media = await snapshotMedia(ctx, owner.site_id, ownerMedia.ids)
   if (!hasRequiredMedia(ownerMedia, media)) throw new PublicReadError(404)
   const links = new Map<string, PublicLink>()
   const rows = await db.execute<RouteRow>(sql`
@@ -117,8 +119,7 @@ export async function projectRoute({ payload, req, db, checkBudget, images }: Pu
   const candidates: { collection: PublicCollection; row: RouteRow; title: string; media: MediaRequirement }[] = []
   for (const [collection, targets] of byCollection) {
     const targetFields = publicationFields(payload, collection)
-    const versions = await payload.findVersions({ collection, req, overrideAccess: true,
-      where: { id: { in: targets.map(row => row.version_id) } }, limit: targets.length, pagination: false, depth: 0 })
+    const versions = await snapshotVersions(ctx, collection, targets.map(row => row.version_id))
     const byVersion = new Map(versions.docs.map(version => [String(version.id), version]))
     for (const row of targets) {
       const version = byVersion.get(row.version_id)
@@ -143,7 +144,7 @@ export async function projectRoute({ payload, req, db, checkBudget, images }: Pu
       }
     }
   }
-  const targetMedia = await availableMedia(db, owner.site_id, [...new Set(candidates.flatMap(candidate => candidate.media.ids))])
+  const targetMedia = await snapshotMedia(ctx, owner.site_id, [...new Set(candidates.flatMap(candidate => candidate.media.ids))])
   for (const candidate of candidates) {
     if (hasRequiredMedia(candidate.media, targetMedia)) {
       const { collection, row, title } = candidate
@@ -214,15 +215,14 @@ export async function projectRoute({ payload, req, db, checkBudget, images }: Pu
         WHERE e.site_id=${owner.site_id} AND e.collection=${collection} AND e.document_id=${parent} AND e.pathname=${claim.pathname}
         ORDER BY e.id DESC LIMIT 1`)).rows[0]
       if (!event) throw new PublicReadError(503)
-      const version = await payload.findVersions({ collection, req, overrideAccess: true,
-        where: { id: { equals: event.version_id }, parent: { equals: parent } }, limit: 1, depth: 0 })
+      const version = await snapshotVersions(ctx, collection, [event.version_id])
       const ancestor = version.docs[0]?.version
-      if (!ancestor || fingerprint(ancestor, fields, owner.site_id) !== event.content_hash ||
+      if (!ancestor || String(version.docs[0]?.parent) !== parent || fingerprint(ancestor, fields, owner.site_id) !== event.content_hash ||
         Reflect.get(ancestor, 'pathname') !== claim.pathname || typeof Reflect.get(ancestor, 'title') !== 'string') throw new PublicReadError(503)
       const link: PublicLink = { collection: publicCollection, pathname: claim.pathname, title: Reflect.get(ancestor, 'title') as string }
       const ancestorData = ancestor as unknown as Record<string, unknown>
       const requirement = requiredMedia(ancestorData, projection.sections?.(ancestorData) ?? [])
-      const ancestorMedia = await availableMedia(db, owner.site_id, requirement.ids)
+      const ancestorMedia = await snapshotMedia(ctx, owner.site_id, requirement.ids)
       if (hasRequiredMedia(requirement, ancestorMedia)) {
         if (depth === 0) parentLink = link
         ancestors.unshift(link)

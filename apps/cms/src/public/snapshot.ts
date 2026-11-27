@@ -1,3 +1,4 @@
+import type { ReadCache } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, type Payload, type PayloadRequest } from 'payload'
 import { withinDeadline } from './deadline'
@@ -8,7 +9,8 @@ export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload
    * stalled filesystem call still rolls back and releases the connection. */
   bounded: <T>(work: Promise<T>) => Promise<T>
   /** Set only by the image route: canonical URL to media identity, never exposed. */
-  images?: Map<string, string> }
+  images?: Map<string, string>
+  readCache?: ReadCache }
 export const publicReadBudgetMs = 8000
 
 export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>) {
@@ -39,12 +41,17 @@ async function once<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T
   try {
     const db = payload.db.sessions?.[transactionID]?.db as typeof payload.db.drizzle | undefined
     if (!db) throw new PublicReadError(503)
+    let configuredTimeout: number | undefined
     const checkBudget = async () => {
       const remaining = deadline - Date.now()
       if (remaining <= 0) throw new PublicReadError(503)
       // A canceled statement leaves the transaction available for rollback;
       // transaction_timeout instead kills the pooled client connection.
-      await db.execute(sql`SELECT set_config('statement_timeout', ${String(Math.min(4000, remaining))}, true)`)
+      const timeout = Math.min(4000, remaining)
+      if (timeout !== configuredTimeout) {
+        await db.execute(sql`SELECT set_config('statement_timeout', ${String(timeout)}, true)`)
+        configuredTimeout = timeout
+      }
     }
     await checkBudget()
     const result = await read({ payload, req, db, checkBudget, bounded: work => withinDeadline(work, deadline) })
