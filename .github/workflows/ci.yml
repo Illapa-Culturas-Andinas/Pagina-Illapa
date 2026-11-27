@@ -193,7 +193,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      # TER-34: the CMS runs as illapa_app; migrations run as illapa_owner. CI-only values.
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      READONLY_DATABASE_URL: postgresql://illapa_readonly:readonly_ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       CMS_TEST_REST_URL: http://127.0.0.1:3001
       PUBLIC_READ_SITE_IDS: ter42-a,ter42-b
@@ -207,10 +213,15 @@ jobs:
           node-version: "24.22.1"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @illapa/cms db:preflight
-      - run: pnpm --filter @illapa/cms migrate
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID"             psql -U illapa -d illapa_ter42_test -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
       - run: pnpm --filter @illapa/cms build
-      - name: Declarative REST, Local API, PostgreSQL permissions and races
+      - name: Declarative REST, Local API, PostgreSQL permissions and races (server as illapa_app)
         run: |
           pnpm --filter @illapa/cms start > /tmp/illapa-declarative.log 2>&1 &
           CMS_PID=$!
@@ -219,7 +230,9 @@ jobs:
             if curl -s -o /dev/null http://127.0.0.1:3001/api/sites; then break; fi
             sleep 2
           done
-          NODE_ENV=production pnpm --filter @illapa/cms test:declarative
+          # Fixture tampering (disabling a trigger) needs the owner; the server stays illapa_app.
+          NODE_ENV=production DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms test:declarative
+          NODE_ENV=production CMS_TEST_READONLY_DATABASE_URL="$READONLY_DATABASE_URL" pnpm --filter @illapa/cms test:security
 
   editorial-integration:
     runs-on: ubuntu-24.04
