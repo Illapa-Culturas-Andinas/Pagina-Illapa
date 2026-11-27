@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, openSync, closeSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdirSync, openSync, closeSync, readFileSync, existsSync, writeFileSync, unlinkSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import assert from 'node:assert/strict'
@@ -8,6 +8,7 @@ import net from 'node:net'
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const output = path.resolve('perf/results')
 mkdirSync(output, { recursive: true })
+for (const signal of ['baseline-ready', 'continue-after']) if (existsSync(path.join(output, signal))) unlinkSync(path.join(output, signal))
 const env = { ...process.env, DATABASE_URL: 'postgres://perf:perf_synthetic_only@127.0.0.1:55432/illapa_perf_test',
   PAYLOAD_SECRET: 'synthetic-disposable-performance-secret-only', PUBLIC_READ_SITE_IDS: 'perf-a,perf-b',
   ILLAPA_MEDIA_DIR: path.join(output, 'media'), NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' }
