@@ -4,6 +4,8 @@
 
 TER-9 exige un editor, una revisión independiente del autor y un publicador con permisos vigentes. Algunos equipos requieren dos revisores o una tercera persona para publicar. Proponemos parámetros cerrados sobre esas mismas transiciones. Un motor de expresiones ampliaría la superficie de autorización y dificultaría reproducir una decisión histórica.
 
+**Alcance code-first (propuesta del 27/11/2026, sin aprobar).** Una política solo parametriza quién puede aprobar y publicar mediante las transiciones existentes. No autoriza la exposición pública de campos, DTO ni rutas nuevas, consultas comerciales, indexación o SEO, y no configura plantillas, layout ni presentación, que se desarrollan en código.
+
 Cada nueva fila de Editorial Policies define la versión consecutiva de un sitio y modelo para los envíos futuros. El envío referencia esa fila en el evento inmutable. Una referencia nula aplica TER-9, incluso en expedientes anteriores a la migración. Cada devolución y reenvío inicia una ronda independiente. Los eventos de aprobación parciales conservan la identidad del votante. Publicar comprueba el quórum, las membresías actuales y la separación de personas dentro de la transacción editorial.
 
 La política puede exigir un segundo rol de sitio al revisor y limitar el envío a revisión sin permitir publicación. El rechazo sigue disponible para revisores independientes del autor.
