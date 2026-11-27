@@ -1,12 +1,21 @@
 import { galleryItems, imageVariants, isPublicContentV1, type PublicContentV1 } from './public-content-v1.ts'
 import { isPublicListingV1, isPublicSettingsV1, isPublicTermV1, type PublicListingV1, type PublicSettingsV1, type PublicTermV1 } from './public-catalog-v1.ts'
 import { normalizePublicPathname } from './public-pathname-v1.ts'
+import { isPublicErrorV1, type PublicErrorV1 } from './public-errors-v1.ts'
 import { declarativeRecordsLimit, isDeclarativeRecordId, isDeclarativeType, isPublicRecordsV1, isPublicRecordV1, type PublicRecordsV1, type PublicRecordV1 } from './public-declarative-v1.ts'
 
 export class PublicV1HttpError extends Error {
   readonly status: number
-  readonly body: unknown
-  constructor(status: number, body: unknown) { super(`Public v1 HTTP ${status}`); this.status = status; this.body = body }
+  /** The exact v1 error envelope of this status, or null: images answer with an
+   * empty body, and anything else (a proxy page, another shape) is not exposed. */
+  readonly body: PublicErrorV1 | null
+  readonly code: PublicErrorV1['error']['code'] | null
+  constructor(status: number, body: unknown) {
+    super(`Public v1 HTTP ${status}`)
+    this.status = status
+    this.body = isPublicErrorV1(status, body) ? body : null
+    this.code = this.body?.error.code ?? null
+  }
 }
 export class PublicV1ContractError extends Error {}
 export class PublicV1NetworkError extends Error {

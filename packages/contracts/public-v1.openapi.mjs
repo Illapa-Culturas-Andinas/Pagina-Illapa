@@ -1,13 +1,13 @@
 // Source of truth for the versioned OpenAPI artifact. Run `pnpm openapi:generate`.
-import { galleryItems, relatedLinks, sourceURLPattern } from './public-content-v1.ts'
+import { galleryItems, pageSectionsLimit, relatedLinks, sourceURLPattern } from './public-content-v1.ts'
 import { navigationItems, navigationSubItems, relatedTerms } from './public-catalog-v1.ts'
 import { publicPathnameInputPattern, publicPathnameLength } from './public-pathname-v1.ts'
-import { declarativeFieldKeyPattern, declarativeFieldTypes, declarativeFieldsLimit, declarativeRecordIdPattern, declarativeRecordsLimit, declarativeTypePattern } from './public-declarative-v1.ts'
+import { declarativeDatePattern, declarativeFieldKeyPattern, declarativeFieldsLimit, declarativeIntegerBound, declarativeRecordIdPattern, declarativeRecordsLimit, declarativeTypePattern } from './public-declarative-v1.ts'
+import { publicErrorsV1 } from './public-errors-v1.ts'
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
 const str = { type: 'string' }
 const internalPath = { type: 'string', maxLength: publicPathnameLength, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }
 const httpUrl = { type: 'string', pattern: sourceURLPattern, description: 'Absolute HTTP(S) URL with a host and no credentials.' }
-const int = { type: 'integer' }
 const obj = (properties, required = Object.keys(properties), extra = false) => ({ type: 'object', properties, required, additionalProperties: extra })
 const listing = properties => ({ ...obj(properties), allOf: [{ if: { properties: { truncated: { const: true } }, required: ['truncated'] },
   then: { properties: { page: { const: 100 }, nextPage: { type: 'null' } } } }] })
@@ -27,7 +27,7 @@ const details = {
   destinations: obj({ geographicDescription: str, parent: { oneOf: [link, { type: 'null' }] }, children: arr(link, relatedLinks), childrenTruncated: truncatedChildren }),
   experiences: obj({ activityIdentity: str }),
   articles: obj({ primaryTopic: str, searchIntent: str, authorName: str, editorialKind: choice(['guide', 'pillar', 'cluster', 'comparison']), sources: arr(obj({ label: str, url: httpUrl, consultedAt: str })), reviewedAt: str, contentUpdatedAt: str }, ['primaryTopic', 'searchIntent', 'authorName', 'editorialKind', 'sources']),
-  pages: obj({ pageKind: choice(['home', 'institutional', 'commercial-hub', 'library']), sections: arr({ oneOf: ['Prose', 'Selection', 'GovernedImage', 'Hero', 'Cta', 'Gallery'].map(name => ref(`${name}Section`)) }) }),
+  pages: obj({ pageKind: choice(['home', 'institutional', 'commercial-hub', 'library']), sections: arr({ oneOf: ['Prose', 'Selection', 'GovernedImage', 'Hero', 'Cta', 'Gallery'].map(name => ref(`${name}Section`)) }, pageSectionsLimit) }),
 }
 const common = { schemaVersion, siteId: str, pathname: internalPath, title: str, summary: str, body: rich,
   media: obj({ hero: optionalImage, social: optionalImage, gallery: arr(image, 100) }),
@@ -46,12 +46,12 @@ const responseHeaders = {
   'X-Robots-Tag': { description: 'Always noindex, nofollow', required: true, schema: { const: 'noindex, nofollow' } },
   'X-Content-Type-Options': { description: 'Always nosniff', required: true, schema: { const: 'nosniff' } },
 }
-const imageHeaders = { ...responseHeaders, 'Content-Security-Policy': { description: 'Sandbox', schema: { const: "default-src 'none'; sandbox" } }, 'Content-Type': { description: 'WebP response header, including empty error responses', schema: { const: 'image/webp' } } }
+const imageHeaders = { ...responseHeaders, 'Content-Security-Policy': { description: 'Always sandboxed', required: true, schema: { const: "default-src 'none'; sandbox" } }, 'Content-Type': { description: 'Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.', required: true, schema: { const: 'image/webp' } } }
 const json = name => ({ 'application/json': { schema: ref(name) } })
 const success = name => ({ description: 'Published public projection', headers: responseHeaders, content: json(name) })
-const error = (status, image = false) => ({ description: { 400: 'Invalid request', 404: 'Content unavailable', 503: 'Service unavailable' }[status], headers: image ? imageHeaders : responseHeaders,
+const error = (status, image = false) => ({ description: publicErrorsV1[status].message, headers: image ? imageHeaders : responseHeaders,
   ...(image ? {} : { content: { 'application/json': { schema: ref(`Error${status}`) } } }) })
-const responses = (name, image = false) => ({ '200': image ? { description: 'Approved WebP bytes', headers: { ...imageHeaders, 'Content-Length': { description: 'Byte length', schema: { type: 'string', pattern: '^[0-9]+$' } } }, content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } } } : success(name), '400': error(400, image), '404': error(404, image), '503': error(503, image) })
+const responses = (name, image = false) => ({ '200': image ? { description: 'Approved WebP bytes', headers: { ...imageHeaders, 'Content-Length': { description: 'Byte length, also sent for HEAD', required: true, schema: { type: 'string', pattern: '^[0-9]+$' } } }, content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } } } : success(name), '400': error(400, image), '404': error(404, image), '503': error(503, image) })
 const imageParams = [siteId,
   parameter('pathname', pathname.schema, false, `Route uses only, together with section or slot. ${routeInput}`),
   parameter('section', { type: 'integer', minimum: 0, maximum: 99 }, false, 'Native Page block index'),
@@ -65,16 +65,19 @@ const imageParams = [siteId,
 const imageOp = method => ({ operationId: method === 'get' ? 'getImage' : 'headImage', summary: method === 'get' ? 'Get an approved image' : 'Inspect an approved image', parameters: imageParams, responses: method === 'get' ? responses(null, true) : Object.fromEntries(Object.entries(responses(null, true)).map(([code, value]) => [code, { ...value, content: undefined }])), description: 'Follow the relative URL from a content, settings or term response. Exactly one target is accepted: pathname with section (and item for a gallery block), pathname with slot, brand, or model with term. Only a currently published use is available; error responses have no body.' })
 
 const declarativeType = { type: 'string', maxLength: 48, pattern: declarativeTypePattern }
-const declarativeId = { type: 'string', pattern: declarativeRecordIdPattern, description: 'Opaque record identifier' }
-const fieldOf = (types, value) => ({ if: { properties: { type: { enum: types } }, required: ['type'] }, then: { properties: { value } } })
-const declarativeField = { ...obj({ key: { type: 'string', pattern: declarativeFieldKeyPattern }, label: { type: 'string', minLength: 1, maxLength: 80 },
-  type: choice([...declarativeFieldTypes]), value: { oneOf: [str, int, { type: 'boolean' }] } }),
-  description: 'Plain text label and value: never interpreted as markup.',
-  allOf: [fieldOf(['text', 'textarea', 'select'], str), fieldOf(['date'], { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }), fieldOf(['integer'], int), fieldOf(['boolean'], { type: 'boolean' })] }
+const declarativeId = { type: 'string', pattern: declarativeRecordIdPattern, description: 'Record identifier: a positive 32-bit integer as text. It is the sequential internal key, so it reveals creation order; it is not a secret, a slug or an opaque token. A different public identifier is an open decision (ADR-004).' }
+// One closed object per value type, so generated clients get a discriminated union.
+const fieldOf = (types, value) => obj({ key: { type: 'string', pattern: declarativeFieldKeyPattern }, label: { type: 'string', minLength: 1, maxLength: 80 }, type: choice(types), value })
+const declarativeField = { description: 'Plain text label and value: never interpreted as markup. `type` determines the JSON type of `value`.', oneOf: [
+  fieldOf(['text', 'textarea', 'select'], str),
+  fieldOf(['date'], { type: 'string', format: 'date', pattern: declarativeDatePattern, description: 'Real calendar date YYYY-MM-DD, years 0001 to 9999.' }),
+  fieldOf(['integer'], { type: 'integer', minimum: -declarativeIntegerBound, maximum: declarativeIntegerBound }),
+  fieldOf(['boolean'], { type: 'boolean' }),
+] }
 const recordItem = { id: declarativeId, typeVersion: { type: 'integer', minimum: 1, maximum: 1000 }, fields: arr(ref('DeclarativeField'), declarativeFieldsLimit) }
 
 export const openapi = {
-  openapi: '3.1.0', info: { title: 'Illapa CMS public read API', version: '1.1.0', description: 'Candidate TER-13 contract, not yet accepted by its consumer. Covers the seven implemented public routes; 1.1.0 adds the TER-42 declarative records, additively.' },
+  openapi: '3.1.0', info: { title: 'Illapa CMS public read API', version: '1.1.1', description: 'Candidate TER-13 contract, not yet accepted by its consumer. Covers the seven implemented public routes. 1.1.0 added the TER-42 declarative records, additively. 1.1.1 changes no route, field or server response: it states bounds, headers and route input the server already applied.' },
   servers: [{ url: '/' }], security: [],
   paths: {
     '/public/v1/content': { get: { operationId: 'getContent', summary: 'Read published content', parameters: [siteId, pathname], responses: responses('PublicContentV1') } },
@@ -121,6 +124,6 @@ export const openapi = {
     DeclarativeRecordItem: obj(recordItem),
     PublicRecordsV1: listing({ schemaVersion, siteId: str, type: declarativeType, page: { type: 'integer', minimum: 1, maximum: 100 }, nextPage: { oneOf: [{ type: 'integer', minimum: 2, maximum: 100 }, { type: 'null' }] }, truncated: { type: 'boolean' }, items: arr(ref('DeclarativeRecordItem'), declarativeRecordsLimit) }),
     PublicRecordV1: obj({ schemaVersion, siteId: str, type: declarativeType, ...recordItem }),
-    ...Object.fromEntries([[400, 'INVALID_REQUEST', 'Invalid request'], [404, 'NOT_FOUND', 'Content unavailable'], [503, 'UNAVAILABLE', 'Service unavailable']].map(([status, code, message]) => [`Error${status}`, obj({ error: obj({ code: { const: code }, message: { const: message } }) })])),
+    ...Object.fromEntries(Object.entries(publicErrorsV1).map(([status, { code, message }]) => [`Error${status}`, obj({ error: obj({ code: { const: code }, message: { const: message } }) })])),
   } },
 }
