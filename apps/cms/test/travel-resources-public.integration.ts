@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createLocalReq, getPayload, type CollectionSlug } from 'payload'
 import config from './editorial.config'
+import { ownerFixture } from './owner-fixture'
 import { editorialCommand, fingerprint } from '../src/editorial/workflow'
 import { PublicReadError, readConfiguredPublicContent, readPublicContent } from '../src/public/v1'
 import { down, up } from './travel-resources-route-migration'
@@ -57,10 +58,11 @@ try {
   const tagVersion = (await pool.query("SELECT version_id FROM editorial_resources WHERE collection='tags' AND document_id=$1", [String(tag)])).rows[0].version_id
   await publish('tags', { id: String(tag), version: tagVersion })
 
-  const media = async (site: number, variant: 'original' | 'document') => (await pool.query(`INSERT INTO media
+  // TER-34: reviewed media rows are fabricated as the schema owner (ownerFixture).
+  const media = async (site: number, variant: 'original' | 'document') => Number(await ownerFixture(pool, async client => (await client.query(`INSERT INTO media
     (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
     VALUES ($1,'Fixture','Test','Fixture evidence',$2,'published',$3,$4::jsonb) RETURNING id`,
-  [site, randomUUID(), editor.id, JSON.stringify({ [variant]: 'fixture-private-object' })])).rows[0].id
+  [site, randomUUID(), editor.id, JSON.stringify({ [variant]: 'fixture-private-object' })])).rows[0].id))
   const image = await media(first, 'original')
   await pool.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en','Current image','Current alt')", [image])
   const pdf = await media(first, 'document')
@@ -138,7 +140,7 @@ try {
       error.cause.message === 'Public travel resource route evidence prevents rollback')
   assert.match(await constraint(), /travel-resources/)
 
-  await pool.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)', [image, publisher.id, 'Fixture withdrawal'])
+  await ownerFixture(pool, client => client.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)', [image, publisher.id, 'Fixture withdrawal']))
   await assert.rejects(() => read(), status(404))
   assert.equal((await http()).status, 404)
   console.log('Public travel resources fixture passed REST, Local API and PostgreSQL assertions')
