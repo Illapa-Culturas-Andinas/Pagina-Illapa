@@ -1,6 +1,7 @@
 import { normalizePathname } from '../routing/pathname.ts'
 import { isCatalogModel, isTermSlug, type TermModel } from './catalog-contract.ts'
 import { galleryItems, imageVariants, type ImageVariant } from './contract.ts'
+import { declarativeRecordsLimit, isDeclarativeRecordId, isDeclarativeType } from './declarative-contract.ts'
 
 export class PublicReadError extends Error {
   status: 400 | 404 | 503
@@ -46,6 +47,28 @@ export function parseListingQuery(url: string, allowed: string) {
 
 function pathnameValue(raw: string) {
   try { return normalizePathname(raw) } catch { throw new PublicReadError(400) }
+}
+
+function pageNumber(params: URLSearchParams, key: string, fallback: number, max: number) {
+  const raw = params.get(key)
+  if (raw === null) return fallback
+  if (!/^[1-9]\d*$/.test(raw) || Number(raw) > max) throw new PublicReadError(400)
+  return Number(raw)
+}
+
+/** Published records of one exposed declarative type (TER-42). */
+export function parseRecordsQuery(url: string, allowed: string) {
+  const params = closedParams(url, ['siteId', 'type', 'page', 'limit'])
+  const type = params.get('type')
+  if (!isDeclarativeType(type)) throw new PublicReadError(400)
+  return { siteId: authorizedSite(params, allowed), type, page: pageNumber(params, 'page', 1, 100), limit: pageNumber(params, 'limit', 10, declarativeRecordsLimit) }
+}
+
+export function parseRecordQuery(url: string, allowed: string) {
+  const params = closedParams(url, ['siteId', 'type', 'id'])
+  const type = params.get('type'), id = params.get('id')
+  if (!isDeclarativeType(type) || !isDeclarativeRecordId(id)) throw new PublicReadError(400)
+  return { siteId: authorizedSite(params, allowed), type, id: Number(id) }
 }
 
 export function parseTermQuery(url: string, allowed: string): { siteId: string; model: TermModel; slug: string } {

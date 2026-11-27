@@ -19,6 +19,7 @@ clone_oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHE
 expires_at="$(date -u -d '+1 hour' +%s)"
 pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$clone_oid,\"expiresAt\":$expires_at}';"
 DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms exec payload run test/policy-migration.integration.ts
+DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms exec payload run test/declarative-publication-migration.integration.ts
 DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms test:route-migration
 DATABASE_URL="$base_url/$clone" ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" pnpm --filter @illapa/cms test:taxonomy-migration
 # The clone still has other historical terms. The read-only adoption command
@@ -43,10 +44,13 @@ test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.route_cla
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_definitions') IS NULL")" = t
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_events') IS NULL")" = t
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regprocedure('public.illapa_declarative_actor()') IS NULL")" = t
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_exposures') IS NULL")" = t
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regprocedure('public.illapa_declarative_exposure_insert()') IS NULL")" = t
 DATABASE_URL="$base_url/$clone" pnpm --filter @illapa/cms migrate
 test "$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM route_claims')" = 0
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_definitions') IS NOT NULL")" = t
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_events') IS NOT NULL")" = t
+test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_exposures') IS NOT NULL")" = t
 pg createdb -U illapa illapa_ter10_recovered
 pg pg_restore -U illapa -d illapa_ter10_recovered --exit-on-error --no-owner --no-privileges /tmp/ter10.dump
 test "$(snapshot illapa_ter10_recovered)" = "$before"

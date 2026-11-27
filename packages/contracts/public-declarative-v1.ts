@@ -1,0 +1,66 @@
+/** Public wire contract for declarative records (TER-42). No Payload or server imports.
+ *
+ * A record appears only when its exact revision was approved and published and
+ * the type version of that revision is exposed by a governed decision. Each
+ * field is one attribute explicitly marked public; private attributes and
+ * optional attributes without a value are absent.
+ */
+import { exact } from './public-content-v1.ts'
+
+export const declarativeFieldTypes = ['text', 'textarea', 'integer', 'boolean', 'date', 'select'] as const
+export type DeclarativeFieldType = typeof declarativeFieldTypes[number]
+/** Same expressions as the CMS definition contract. */
+export const declarativeTypePattern = '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'
+export const declarativeFieldKeyPattern = '^[a-z][a-zA-Z0-9]{0,47}$'
+export const declarativeRecordIdPattern = '^[1-9][0-9]{0,9}$'
+export const declarativeRecordsLimit = 25
+export const declarativeFieldsLimit = 30
+
+export const isDeclarativeType = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 48 && new RegExp(declarativeTypePattern).test(value)
+export const isDeclarativeRecordId = (value: unknown): value is string =>
+  typeof value === 'string' && new RegExp(declarativeRecordIdPattern).test(value) && Number(value) <= 2147483647
+
+export type DeclarativeField =
+  | { key: string; label: string; type: 'text' | 'textarea' | 'date' | 'select'; value: string }
+  | { key: string; label: string; type: 'integer'; value: number }
+  | { key: string; label: string; type: 'boolean'; value: boolean }
+export type DeclarativeRecordItem = { id: string; typeVersion: number; fields: DeclarativeField[] }
+export type PublicRecordV1 = { schemaVersion: 1; siteId: string; type: string; id: string; typeVersion: number; fields: DeclarativeField[] }
+export type PublicRecordsV1 = { schemaVersion: 1; siteId: string; type: string; page: number; nextPage: number | null; truncated: boolean; items: DeclarativeRecordItem[] }
+
+const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+function field(value: unknown): value is DeclarativeField {
+  if (!exact(value, ['key', 'label', 'type', 'value']) || typeof value.key !== 'string' || !new RegExp(declarativeFieldKeyPattern).test(value.key) ||
+    typeof value.label !== 'string' || value.label.length < 1 || value.label.length > 80) return false
+  switch (value.type) {
+    case 'integer': return typeof value.value === 'number' && Number.isSafeInteger(value.value)
+    case 'boolean': return typeof value.value === 'boolean'
+    case 'date': return typeof value.value === 'string' && date.test(value.value)
+    case 'text': case 'textarea': case 'select': return typeof value.value === 'string'
+    default: return false
+  }
+}
+
+function item(value: unknown, required: readonly string[] = ['id', 'typeVersion', 'fields']): value is Record<string, unknown> & DeclarativeRecordItem {
+  if (!exact(value, required) || !isDeclarativeRecordId(value.id) || typeof value.typeVersion !== 'number' ||
+    !Number.isInteger(value.typeVersion) || value.typeVersion < 1 || value.typeVersion > 1000 ||
+    !Array.isArray(value.fields) || value.fields.length > declarativeFieldsLimit || !value.fields.every(field)) return false
+  const keys = value.fields.map(entry => entry.key)
+  return new Set(keys).size === keys.length
+}
+
+export const isPublicRecordV1 = (value: unknown): value is PublicRecordV1 =>
+  item(value, ['schemaVersion', 'siteId', 'type', 'id', 'typeVersion', 'fields']) && value.schemaVersion === 1 &&
+  typeof value.siteId === 'string' && isDeclarativeType(value.type)
+
+export function isPublicRecordsV1(value: unknown): value is PublicRecordsV1 {
+  if (!exact(value, ['schemaVersion', 'siteId', 'type', 'page', 'nextPage', 'truncated', 'items']) || value.schemaVersion !== 1 ||
+    typeof value.siteId !== 'string' || !isDeclarativeType(value.type) ||
+    typeof value.page !== 'number' || !Number.isSafeInteger(value.page) || value.page < 1 || value.page > 100 ||
+    typeof value.truncated !== 'boolean' || (value.truncated && (value.page !== 100 || value.nextPage !== null)) ||
+    (value.nextPage !== null && (value.nextPage !== value.page + 1 || value.nextPage > 100)) ||
+    !Array.isArray(value.items) || value.items.length > declarativeRecordsLimit) return false
+  const ids = value.items.map(entry => (entry as { id?: unknown }).id)
+  return value.items.every(entry => item(entry)) && new Set(ids).size === ids.length
+}
