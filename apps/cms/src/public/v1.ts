@@ -77,17 +77,28 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const media = await snapshotMedia(ctx, owner.site_id, ownerMedia.ids)
   if (!hasRequiredMedia(ownerMedia, media)) throw new PublicReadError(404)
   const links = new Map<string, PublicLink>()
+  // Claims this route names, plus every claim whose pathname is a prefix of it
+  // (root and self included). route_claims_pathname_check admits neither LIKE
+  // wildcards nor non-ASCII, so `pathname LIKE c.pathname || '%'` equals
+  // `c.pathname IN (prefixes)`. Both branches use indexes; the per-claim
+  // event and revision lookups then run only for those candidates.
+  const prefixes = [...new Set(Array.from({ length: Math.min(pathname.length, 240) }, (_, at) => pathname.slice(0, at + 1))
+    .filter(prefix => /^[\x21-\x7e]+$/.test(prefix)))]
   const rows = await db.execute<RouteRow>(sql`
     SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash
-    FROM route_claims c JOIN sites s ON s.id=c.site_id
+    FROM (SELECT site_id,collection,document_id,pathname FROM route_claims
+        WHERE site_id=${owner.site_id} AND state='published' AND pathname IN (${sql.join(prefixes.map(prefix => sql`${prefix}`), sql`,`)})
+      UNION
+      SELECT c.site_id,c.collection,c.document_id,c.pathname FROM content_links l
+        JOIN route_claims c ON c.collection=l.target_collection AND c.document_id=l.target_id
+        WHERE c.site_id=${owner.site_id} AND c.state='published'
+        AND l.collection=${owner.collection} AND l.document_id=${owner.document_id} AND l.slot='published') c
+    JOIN sites s ON s.id=c.site_id
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
       AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
     JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
       AND r.version_id=e.version_id AND r.site_id=c.site_id
-    WHERE c.site_id=${owner.site_id} AND s.status='active' AND c.state='published'
-    AND (EXISTS (SELECT 1 FROM content_links l WHERE l.collection=${owner.collection} AND l.document_id=${owner.document_id}
-      AND l.slot='published' AND l.target_collection=c.collection AND l.target_id=c.document_id)
-      OR c.pathname='/' OR c.pathname=${pathname} OR ${pathname} LIKE c.pathname || '%')
+    WHERE s.status='active'
     LIMIT 201`)
   if (rows.rows.length > 200) throw new PublicReadError(503)
   // Descendants have their own bound so a large hub stays readable.
