@@ -12,14 +12,15 @@ export type DeclarativeFieldType = typeof declarativeFieldTypes[number]
 /** Same expressions as the CMS definition contract. */
 export const declarativeTypePattern = '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'
 export const declarativeFieldKeyPattern = '^[a-z][a-zA-Z0-9]{0,47}$'
-export const declarativeRecordIdPattern = '^[1-9][0-9]{0,9}$'
+/** Positive 32-bit integers: 1 to 2147483647. */
+export const declarativeRecordIdPattern = '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
 export const declarativeRecordsLimit = 25
 export const declarativeFieldsLimit = 30
 
 export const isDeclarativeType = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 48 && new RegExp(declarativeTypePattern).test(value)
 export const isDeclarativeRecordId = (value: unknown): value is string =>
-  typeof value === 'string' && new RegExp(declarativeRecordIdPattern).test(value) && Number(value) <= 2147483647
+  typeof value === 'string' && new RegExp(declarativeRecordIdPattern).test(value)
 
 export type DeclarativeField =
   | { key: string; label: string; type: 'text' | 'textarea' | 'date' | 'select'; value: string }
@@ -61,6 +62,6 @@ export function isPublicRecordsV1(value: unknown): value is PublicRecordsV1 {
     typeof value.truncated !== 'boolean' || (value.truncated && (value.page !== 100 || value.nextPage !== null)) ||
     (value.nextPage !== null && (value.nextPage !== value.page + 1 || value.nextPage > 100)) ||
     !Array.isArray(value.items) || value.items.length > declarativeRecordsLimit) return false
-  const ids = value.items.map(entry => (entry as { id?: unknown }).id)
-  return value.items.every(entry => item(entry)) && new Set(ids).size === ids.length
+  if (!value.items.every(entry => item(entry))) return false
+  return new Set(value.items.map(entry => (entry as DeclarativeRecordItem).id)).size === value.items.length
 }
