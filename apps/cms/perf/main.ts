@@ -20,7 +20,7 @@ const pool = payload.db.pool
 const identity = (await pool.query("SELECT datname name, oid::integer, shobj_description(oid,'pg_database') marker FROM pg_database WHERE datname=current_database()")).rows[0]
 assertPerfIdentity(identity)
 const count = Number(process.env.PERF_PER_MODEL || 110)
-assert.ok(Number.isSafeInteger(count) && count >= (process.env.PERF_FAULT_ONLY === '1' ? 1 : 101) && count <= 2500, 'PERF_PER_MODEL must be 101..2500 (or 1..2500 for isolated fault check)')
+assert.ok(Number.isSafeInteger(count) && count >= (process.env.PERF_FAULT_ONLY === '1' || process.env.PERF_SMOKE === '1' ? 1 : 101) && count <= 2500, 'PERF_PER_MODEL must be 101..2500 (or 1..2500 for isolated fault check)')
 const rich = (text: string) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] }] } })
 type Doc = { id: string; version: string }
 const req = (user: TypedUser) => createLocalReq({ user }, payload)
@@ -123,7 +123,7 @@ async function extendFixture() {
     const negative = await call(editor, 'pages', { action: 'create', siteId, content: { ...content, pathname: '/negative/media/', mediaReferences: [{ asset: asset.id, usage: 'gallery' }], sections: [] } }) as Doc
     for (const [user, action] of [[editor, 'submit'], [reviewer, 'approve'], [publisher, 'publish']] as const) await call(user, 'pages', { action, id: negative.id, expectedVersion: negative.version })
     await transitionMedia(await req(publisher), asset.id, asset.revision, 'withdraw', 'Performance negative fixture')
-    const definition = (await pool.query('SELECT id FROM declarative_definitions WHERE site_id=$1 ORDER BY id LIMIT 1', [site])).rows[0].id
+    const definition = (await pool.query('SELECT id FROM declarative_definitions WHERE site_id=$1 ORDER BY id DESC LIMIT 1', [site])).rows[0].id
     const entry = await payload.create({ collection: 'declarative-entries', user: editor, overrideAccess: false, data: { definition, values: { title: 'Withdrawal fixture' } } })
     for (const [user, action] of [[editor, 'submit'], [reviewer, 'approve'], [publisher, 'publish'], [publisher, 'withdraw']] as const) await declarativeCommand(await req(user), { action, id: entry.id, expectedRevision: entry.revision })
     await writeFile(`perf/results/${siteId}-withdrawn.json`, JSON.stringify({ id: entry.id }))
@@ -171,8 +171,10 @@ async function benchmark() {
     endpoints.push([`${site}/listing/taxonomy`, `/public/v1/listing?${query}&model=categories&limit=10`, 200], [`${site}/settings`, `/public/v1/settings?${query}`, 200])
     const dto = await (await fetch(`${base}/public/v1/content?${query}&pathname=%2Fpages%2F0000%2F`)).json()
     endpoints.push([`${site}/image`, dto.details.sections[0].image.urls.card, 200])
+    if (count >= 101) {
     const window = await (await fetch(`${base}/public/v1/listing?${query}&model=pages&page=100&limit=1`)).json()
     assert.equal(window.truncated, true); assert.equal(window.nextPage, null); assert.equal(window.items.length, 1)
+    }
   }
   const captures = []
   for (const site of ['perf-a', 'perf-b']) {
@@ -210,9 +212,27 @@ async function benchmark() {
   const capturePath = `perf/results/${process.env.PERF_LABEL || 'before'}-responses.json`
   await writeFile(capturePath, JSON.stringify(captures, null, 2))
   if (process.env.PERF_LABEL === 'after') assert.deepEqual(captures, JSON.parse(await readFile('perf/results/before-responses.json', 'utf8')), 'Same-fixture byte differential')
+  if (process.env.PERF_SMOKE === '1') { await faultCheck(); return }
   await pool.query('ANALYZE')
   const explain = await pool.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT c.pathname FROM route_claims c WHERE c.site_id=(SELECT id FROM sites WHERE site_id='perf-a') AND c.collection='pages' AND c.state='published' ORDER BY c.pathname COLLATE "C" LIMIT 50`)
-  await writeFile(`perf/results/${process.env.PERF_LABEL || 'before'}-explain.json`, JSON.stringify(explain.rows, null, 2))
+  const routePlan = await pool.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+    SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c
+    LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
+      AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
+    LEFT JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id AND r.version_id=e.version_id AND r.site_id=c.site_id
+    WHERE c.site_id=(SELECT id FROM sites WHERE site_id='perf-a') AND c.collection='pages'
+    AND c.state='published' AND c.pathname COLLATE "C" > '' COLLATE "C" ORDER BY c.pathname COLLATE "C" LIMIT 50`)
+  const recordsPlan = await pool.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+    WITH publication AS (SELECT DISTINCT ON (e.document_id) e.document_id,e.version_id,e.action FROM editorial_events e
+    JOIN editorial_resources r ON r.collection=e.collection AND r.document_id=e.document_id AND r.site_id=(SELECT id FROM sites WHERE site_id='perf-a')
+    WHERE e.collection='declarative-entries' AND e.action IN ('publish','withdraw','archive') ORDER BY e.document_id,e.id DESC)
+    SELECT en.id,p.version_id,ev.snapshot,rv.content_hash FROM publication p
+    JOIN declarative_entries en ON en.id::text=p.document_id AND en.site_id=(SELECT id FROM sites WHERE site_id='perf-a')
+    JOIN declarative_events ev ON ev.collection='declarative-entries' AND ev.document_id=en.id AND ev.revision::text=p.version_id
+    JOIN declarative_definitions d ON d.id=ev.definition_id AND d.site_id=en.site_id
+    JOIN editorial_revisions rv ON rv.collection='declarative-entries' AND rv.document_id=p.document_id AND rv.version_id=p.version_id
+    WHERE p.action='publish' AND ev.definition_id IN (SELECT id FROM declarative_definitions WHERE site_id=en.site_id AND key='guide') ORDER BY en.id LIMIT 11`)
+  await writeFile(`perf/results/${process.env.PERF_LABEL || 'before'}-explain.json`, JSON.stringify({ window: explain.rows, route: routePlan.rows, records: recordsPlan.rows }, null, 2))
   await pool.query('SELECT pg_stat_statements_reset()')
   const rows = []
   for (const [name, path, expected] of endpoints.filter(([, , expected]) => expected !== 404)) {
@@ -231,6 +251,7 @@ async function benchmark() {
       const percentile = (p: number) => Math.round(times[Math.ceil(times.length * p) - 1] * 100) / 100
       const row = { name, concurrency, requests: results.length, p50: percentile(.5), p95: percentile(.95), p99: percentile(.99), errors: results.filter(r => r.status !== expected).length, unavailable: results.filter(r => r.status === 503).length, activeConnections: (await pool.query("SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND state='active'")).rows[0].n, sqlPerRequest: Math.round((after - before) / results.length * 100) / 100, rps: Math.round(results.length / elapsed * 1000) }
       rows.push(row); console.log(JSON.stringify(row))
+      await writeFile(`perf/results/${process.env.PERF_LABEL || 'before'}-partial.json`, JSON.stringify({ countPerModel: count, rows, complete: false }, null, 2))
     }
   }
   const repeated = await pool.query("SELECT query,calls,total_exec_time,rows,shared_blks_hit,shared_blks_read FROM pg_stat_statements WHERE query NOT ILIKE '%pg_stat%' ORDER BY calls DESC LIMIT 30")
