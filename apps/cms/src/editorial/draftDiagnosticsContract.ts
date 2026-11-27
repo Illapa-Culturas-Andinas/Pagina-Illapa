@@ -1,6 +1,7 @@
 export type EditorialDiagnostic = {
   path: string
-  code: 'invalid-content' | 'link-unavailable' | 'link-unpublished' | 'media-unavailable' | 'media-withdrawn'
+  code: 'invalid-content' | 'link-unavailable' | 'link-unpublished' | 'media-unavailable' | 'media-withdrawn' |
+    'route-invalid' | 'route-conflict' | 'route-change-undocumented'
   severity: 'error'
   message: string
 }
@@ -15,7 +16,8 @@ export type DraftDiagnostics = {
 }
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
-const codes = new Set(['invalid-content', 'link-unavailable', 'link-unpublished', 'media-unavailable', 'media-withdrawn'])
+const codes = new Set(['invalid-content', 'link-unavailable', 'link-unpublished', 'media-unavailable', 'media-withdrawn',
+  'route-invalid', 'route-conflict', 'route-change-undocumented'])
 
 /** Boundary check before presenting a server response in the client. */
 export function isDraftDiagnostics(value: unknown): value is DraftDiagnostics {

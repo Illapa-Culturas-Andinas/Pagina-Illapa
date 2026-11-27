@@ -125,6 +125,15 @@ async function buildDiagnostics(req: PayloadRequest, deadline: number): Promise<
             JOIN media m ON m.id=w.media_id WHERE w.media_id=$1 AND m.site_id=$2 LIMIT 1`, [reference.id, resource.site])
           return result.rows.length > 0
         },
+        route: async pathname => {
+          inTime()
+          const result = await req.payload.db.pool.query<{ taken: boolean | null; published: string | null }>(`SELECT
+            bool_or(pathname=$2 AND NOT (collection='pages' AND document_id=$3)) AS taken,
+            max(pathname) FILTER (WHERE collection='pages' AND document_id=$3 AND state='published') AS published
+            FROM route_claims WHERE site_id=$1
+              AND (pathname=$2 OR (collection='pages' AND document_id=$3 AND state='published'))`, [resource.site, pathname, id])
+          return { taken: result.rows[0]?.taken === true, published: result.rows[0]?.published ?? null }
+        },
       })
     } finally {
       await req.payload.db.rollbackTransaction(activeTransaction)

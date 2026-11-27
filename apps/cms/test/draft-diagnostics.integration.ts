@@ -187,7 +187,13 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
   assert.equal(currentBody.diagnostics[0].path, 'sections.target', 'CTA is diagnosed first after semantic reordering')
   assert.equal(currentBody.diagnostics[1].path, 'sections.items', 'selection follows CTA after semantic reordering')
   assert.match(currentBody.diagnostics[2].path, /^sections\.body\./, 'prose is diagnosed last after semantic reordering')
-  page = reordered
+  const renamed = await call(editor, 'pages', action('edit', reordered, { pathname: '/ter43-draft-diagnostics-renamed/' }))
+  const renamedBody = await (await get(renamed, tokens[0])).json()
+  assert.deepEqual(renamedBody.diagnostics.filter((item: { code: string }) => item.code.startsWith('route-'))
+    .map((item: { code: string }) => item.code), ['route-change-undocumented'], 'a moved published URL needs its decision before publishing')
+  assert.ok(!JSON.stringify(renamedBody).includes('draft-diagnostics-renamed'), 'the unpublished pathname is not echoed')
+  page = await call(editor, 'pages', action('edit', renamed, { pathname: '/ter43-draft-diagnostics/' }))
+  assert.ok((await (await get(page, tokens[0])).json()).diagnostics.every((item: { code: string }) => !item.code.startsWith('route-')))
 
   await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, data: { status: 'archived' } })
   privateHeaders(await get(page, tokens[0]), 403)
