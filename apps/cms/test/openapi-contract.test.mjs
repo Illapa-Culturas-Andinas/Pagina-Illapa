@@ -9,6 +9,8 @@ import { publicFixtures } from './public-fixtures.ts'
 import { isPublicContentV1 } from '../src/public/contract.ts'
 import { isPublicListingV1, isPublicSettingsV1 } from '../src/public/catalog-contract.ts'
 import { parsePublicQuery, parseListingQuery, parseSettingsQuery, parseImageQuery, PublicReadError } from '../src/public/query.ts'
+import { normalizePathname } from '../src/routing/pathname.ts'
+import { normalizePublicPathname } from '../../../packages/contracts/public-pathname-v1.ts'
 
 // The app's TS sources use bundler style extensionless imports. Resolve those for Node tests.
 registerHooks({ resolve(specifier, context, nextResolve) {
@@ -183,4 +185,55 @@ test('image route and spec retain empty errors and no-store headers for GET and 
     assert.equal(response.content, undefined)
     assert.equal(response.headers['Cache-Control'].schema.const, 'private, no-store, max-age=0')
   }
+})
+
+// Deterministic generator: routes assembled from the characters and segments the rules care about.
+function routeSamples(count) {
+  let state = 41
+  const next = bound => (state = (state * 48271) % 2147483647) % bound
+  const pieces = ['/', '/', '/', 'a', 'Z', '0', '_', '-', '.', 'admin', 'api', '_next', 'sitemap', 'robots.txt', ' ', '%2F', '?', '#', String.fromCharCode(92), 'ñ', '\n']
+  return Array.from({ length: count }, () => (next(8) ? '/' : '') + Array.from({ length: next(9) }, () => pieces[next(pieces.length)]).join(''))
+}
+
+test('contract pathname normalizer matches the CMS router and the published input pattern', () => {
+  const server = value => { try { return normalizePathname(value) } catch { return null } }
+  const pattern = new RegExp(openapi.paths['/public/v1/content'].get.parameters.find(p => p.name === 'pathname').schema.pattern, 'u')
+  const samples = ['/', '/tours/fixture/', '/TOURS/Fixture', '/a_b//c--d', '/a/.', '/a/..', '/_a/', '/-a/', '//host/', '', 'tours/', '/admin', '/Sitemap-1.xml/', '/_vercel/x',
+    '/x/admin/', `/${'a'.repeat(238)}/`, `/${'a'.repeat(239)}`, `/${'a'.repeat(240)}`, 7, null, undefined, ...routeSamples(20000)]
+  let accepted = 0
+  for (const sample of samples) {
+    const expected = server(sample)
+    assert.equal(normalizePublicPathname(sample), expected, JSON.stringify(sample))
+    if (expected === null) continue
+    accepted++
+    assert.equal(pattern.test(sample), true, `the schema accepts what the server accepts: ${JSON.stringify(sample)}`)
+    assert.equal(normalizePublicPathname(expected), expected, 'canonical routes are stable')
+  }
+  assert.ok(accepted > 1000, `${accepted} accepted samples`)
+})
+
+test('client sends the canonical route and still binds the response to it', async () => {
+  const content = publicFixtures[0]
+  const seen = []
+  const api = body => new PublicV1Client('https://cms.example', async url => { seen.push(url.searchParams); return Response.json(body) })
+  const params = { siteId: content.siteId, pathname: '/TOURS//Fixture' }
+  assert.equal((await api(content).getContent(params)).pathname, '/tours/fixture/')
+  assert.equal(seen[0].get('pathname'), '/tours/fixture/')
+  assert.equal(params.pathname, '/TOURS//Fixture', 'the caller keeps its own object')
+  assert.equal(parsePublicQuery(`https://cms.example/public/v1/content?${seen[0]}`, content.siteId).pathname, '/tours/fixture/')
+  const underscored = { ...content, pathname: '/tours/inca-trail/' }
+  assert.equal((await api(underscored).getContent({ siteId: content.siteId, pathname: '/tours/inca_trail' })).pathname, '/tours/inca-trail/')
+  // Neither another route nor the non canonical spelling is an acceptable answer.
+  for (const pathname of ['/tours/other/', '/tours/inca_trail/']) {
+    await assert.rejects(api({ ...content, pathname }).getContent({ siteId: content.siteId, pathname: '/tours/inca_trail/' }), PublicV1ContractError)
+  }
+  const empty = { schemaVersion: 1, siteId: content.siteId, model: 'tours', page: 1, nextPage: null, truncated: false, items: [] }
+  await api(empty).getListing({ siteId: content.siteId, model: 'tours', related: '/Destinations/Cusco' })
+  assert.equal(seen.at(-1).get('related'), '/destinations/cusco/')
+  const requests = seen.length
+  for (const pathname of ['/admin/', '/a%20b/', '//host/', '/_private/', '/a?b', undefined]) {
+    await assert.rejects(api(content).getContent({ siteId: content.siteId, pathname }), PublicV1ContractError, String(pathname))
+  }
+  await assert.rejects(api(empty).getListing({ siteId: content.siteId, model: 'tours', related: '/api/' }), PublicV1ContractError)
+  assert.equal(seen.length, requests, 'rejected routes never reach the network')
 })

@@ -31,12 +31,12 @@
             "name": "pathname",
             "in": "query",
             "required": true,
-            "description": "ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.",
+            "description": "ASCII route starting with one /. The server lowercases it, turns _ into -, collapses repeated - and /, and appends the trailing slash; the generated client applies the same rules before sending. Percent encoding, query, fragment, segments starting with ., - or _, reserved first segments (admin, api, _next, _vercel, favicon.ico, robots.txt, sitemap*) and canonical forms longer than 240 characters are rejected. A content response carries the canonical form.",
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 240,
-              "pattern": "^/"
+              "pattern": "^/(?!/)[A-Za-z0-9/_.-]*$"
             }
           }
         ],
@@ -239,9 +239,9 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240,
-              "pattern": "^/"
+              "pattern": "^/(?!/)[A-Za-z0-9/_.-]*$"
             },
-            "description": "Hub filter, content models only: documents that name the published route at this pathname in a relationship field or as parent. An unavailable route matches nothing."
+            "description": "Hub filter, content models only: documents that name the published route at this pathname in a relationship field or as parent. An unavailable route matches nothing. ASCII route starting with one /. The server lowercases it, turns _ into -, collapses repeated - and /, and appends the trailing slash; the generated client applies the same rules before sending. Percent encoding, query, fragment, segments starting with ., - or _, reserved first segments (admin, api, _next, _vercel, favicon.ico, robots.txt, sitemap*) and canonical forms longer than 240 characters are rejected."
           },
           {
             "name": "page",
@@ -752,9 +752,9 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240,
-              "pattern": "^/"
+              "pattern": "^/(?!/)[A-Za-z0-9/_.-]*$"
             },
-            "description": "Route uses only, together with section or slot"
+            "description": "Route uses only, together with section or slot. ASCII route starting with one /. The server lowercases it, turns _ into -, collapses repeated - and /, and appends the trailing slash; the generated client applies the same rules before sending. Percent encoding, query, fragment, segments starting with ., - or _, reserved first segments (admin, api, _next, _vercel, favicon.ico, robots.txt, sitemap*) and canonical forms longer than 240 characters are rejected."
           },
           {
             "name": "section",
@@ -1045,9 +1045,9 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240,
-              "pattern": "^/"
+              "pattern": "^/(?!/)[A-Za-z0-9/_.-]*$"
             },
-            "description": "Route uses only, together with section or slot"
+            "description": "Route uses only, together with section or slot. ASCII route starting with one /. The server lowercases it, turns _ into -, collapses repeated - and /, and appends the trailing slash; the generated client applies the same rules before sending. Percent encoding, query, fragment, segments starting with ., - or _, reserved first segments (admin, api, _next, _vercel, favicon.ico, robots.txt, sitemap*) and canonical forms longer than 240 characters are rejected."
           },
           {
             "name": "section",

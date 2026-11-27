@@ -1,10 +1,11 @@
 // Source of truth for the versioned OpenAPI artifact. Run `pnpm openapi:generate`.
 import { galleryItems, relatedLinks, sourceURLPattern } from './public-content-v1.ts'
 import { navigationItems, navigationSubItems, relatedTerms } from './public-catalog-v1.ts'
+import { publicPathnameInputPattern, publicPathnameLength } from './public-pathname-v1.ts'
 import { declarativeFieldKeyPattern, declarativeFieldTypes, declarativeFieldsLimit, declarativeRecordIdPattern, declarativeRecordsLimit, declarativeTypePattern } from './public-declarative-v1.ts'
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
 const str = { type: 'string' }
-const internalPath = { type: 'string', maxLength: 240, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }
+const internalPath = { type: 'string', maxLength: publicPathnameLength, pattern: '^/(?:[a-z0-9][a-z0-9_.-]*/)*$' }
 const httpUrl = { type: 'string', pattern: sourceURLPattern, description: 'Absolute HTTP(S) URL with a host and no credentials.' }
 const int = { type: 'integer' }
 const obj = (properties, required = Object.keys(properties), extra = false) => ({ type: 'object', properties, required, additionalProperties: extra })
@@ -37,7 +38,8 @@ const common = { schemaVersion, siteId: str, pathname: internalPath, title: str,
   highlights: arr(obj({ target: link, caption: str }, ['target'])),
 }
 const siteId = { name: 'siteId', in: 'query', required: true, schema: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 64 } }
-const pathname = { name: 'pathname', in: 'query', required: true, description: 'ASCII route; server normalizes case, underscores, repeated separators and trailing slash. Reserved segments are rejected.', schema: { type: 'string', minLength: 1, maxLength: 240, pattern: '^/' } }
+const routeInput = `ASCII route starting with one /. The server lowercases it, turns _ into -, collapses repeated - and /, and appends the trailing slash; the generated client applies the same rules before sending. Percent encoding, query, fragment, segments starting with ., - or _, reserved first segments (admin, api, _next, _vercel, favicon.ico, robots.txt, sitemap*) and canonical forms longer than ${publicPathnameLength} characters are rejected.`
+const pathname = { name: 'pathname', in: 'query', required: true, description: `${routeInput} A content response carries the canonical form.`, schema: { type: 'string', minLength: 1, maxLength: publicPathnameLength, pattern: publicPathnameInputPattern } }
 const parameter = (name, schema, required = false, description) => ({ name, in: 'query', required, schema, ...(description ? { description } : {}) })
 const responseHeaders = {
   'Cache-Control': { description: 'Always private, no-store, max-age=0', required: true, schema: { const: 'private, no-store, max-age=0' } },
@@ -51,7 +53,7 @@ const error = (status, image = false) => ({ description: { 400: 'Invalid request
   ...(image ? {} : { content: { 'application/json': { schema: ref(`Error${status}`) } } }) })
 const responses = (name, image = false) => ({ '200': image ? { description: 'Approved WebP bytes', headers: { ...imageHeaders, 'Content-Length': { description: 'Byte length', schema: { type: 'string', pattern: '^[0-9]+$' } } }, content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } } } : success(name), '400': error(400, image), '404': error(404, image), '503': error(503, image) })
 const imageParams = [siteId,
-  parameter('pathname', pathname.schema, false, 'Route uses only, together with section or slot'),
+  parameter('pathname', pathname.schema, false, `Route uses only, together with section or slot. ${routeInput}`),
   parameter('section', { type: 'integer', minimum: 0, maximum: 99 }, false, 'Native Page block index'),
   parameter('slot', choice(['hero', 'social', 'gallery']), false, 'Editorial media of a route'),
   parameter('item', { type: 'integer', minimum: 0, maximum: 99 }, false, `Gallery position: required for slot=gallery, and up to ${galleryItems - 1} inside a gallery block`),
@@ -76,7 +78,7 @@ export const openapi = {
   servers: [{ url: '/' }], security: [],
   paths: {
     '/public/v1/content': { get: { operationId: 'getContent', summary: 'Read published content', parameters: [siteId, pathname], responses: responses('PublicContentV1') } },
-    '/public/v1/listing': { get: { operationId: 'getListing', summary: 'List published content or taxonomy terms', description: 'Content pages count effectively available documents after media withdrawal. Pages are filled up to limit when enough items remain. nextPage is set only when another available item exists inside pages 1–100. On page 100, truncated is true when more available items exist outside that window; false means the real end. Requests beyond the end return an empty items array. Term pages are ordered by slug.', parameters: [siteId, parameter('model', choice([...models, 'categories', 'tags']), true), parameter('category', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('tag', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('related', pathname.schema, false, 'Hub filter, content models only: documents that name the published route at this pathname in a relationship field or as parent. An unavailable route matches nothing.'), parameter('page', { type: 'integer', minimum: 1, maximum: 100, default: 1 }), parameter('limit', { type: 'integer', minimum: 1, maximum: 25, default: 10 })], responses: responses('PublicListingV1') } },
+    '/public/v1/listing': { get: { operationId: 'getListing', summary: 'List published content or taxonomy terms', description: 'Content pages count effectively available documents after media withdrawal. Pages are filled up to limit when enough items remain. nextPage is set only when another available item exists inside pages 1–100. On page 100, truncated is true when more available items exist outside that window; false means the real end. Requests beyond the end return an empty items array. Term pages are ordered by slug.', parameters: [siteId, parameter('model', choice([...models, 'categories', 'tags']), true), parameter('category', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('tag', { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 80 }, false, 'Only content models; forbidden for categories and tags'), parameter('related', pathname.schema, false, `Hub filter, content models only: documents that name the published route at this pathname in a relationship field or as parent. An unavailable route matches nothing. ${routeInput}`), parameter('page', { type: 'integer', minimum: 1, maximum: 100, default: 1 }), parameter('limit', { type: 'integer', minimum: 1, maximum: 25, default: 10 })], responses: responses('PublicListingV1') } },
     '/public/v1/settings': { get: { operationId: 'getSettings', summary: 'Read published site settings', parameters: [siteId], responses: responses('PublicSettingsV1') } },
     '/public/v1/term': { get: { operationId: 'getTerm', summary: 'Read hub data for a published term', description: 'Does not assign the term a public URL or authorize indexing.', parameters: [siteId, parameter('model', choice(['categories', 'tags']), true), parameter('slug', termSlug, true)], responses: responses('PublicTermV1') } },
     '/public/v1/image': { get: imageOp('get'), head: imageOp('head') },
