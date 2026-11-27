@@ -1,11 +1,16 @@
 import { APIError, type Field } from 'payload'
+import { assertHomeRoute, normalizePathname } from '../routing/pathname.ts'
 import { validateContent, type Reference } from './content.ts'
 import type { EditorialDiagnostic } from './draftDiagnosticsContract.ts'
 
 export type DraftDiagnosticResolvers = {
   authorize: (reference: Reference) => Promise<void>
   withdrawn: (reference: Reference) => Promise<boolean>
+  route: (pathname: string) => Promise<RouteState>
 }
+
+/** Same-site route ownership as publication sees it. */
+export type RouteState = { taken: boolean; published: string | null }
 
 const problem = (path: string, code: EditorialDiagnostic['code'], message: string): EditorialDiagnostic => ({
   path: path || 'content', code, severity: 'error', message,
@@ -19,6 +24,28 @@ function invalidContent(error: unknown): EditorialDiagnostic {
   return problem(path, 'invalid-content', message)
 }
 
+const filled = (value: unknown) => typeof value === 'string' && !!value.trim()
+
+/** The route rules submit and publish apply, without reserving or changing any
+ * claim. A missing pathname is already reported by the completeness validator.
+ */
+async function routeDiagnostics(content: Record<string, unknown>, route: DraftDiagnosticResolvers['route']): Promise<EditorialDiagnostic[]> {
+  if (content.pathname == null) return []
+  const found: EditorialDiagnostic[] = []
+  const invalid = (error: unknown) => found.push(problem('pathname', 'route-invalid', (error as Error).message))
+  try { assertHomeRoute('pages', content) } catch (error) { invalid(error) }
+  let pathname: string
+  try { pathname = normalizePathname(content.pathname) } catch (error) { invalid(error); return found }
+  const { taken, published } = await route(pathname)
+  if (taken) found.push(problem('pathname', 'route-conflict', 'La ruta ya pertenece a otro contenido de este sitio.'))
+  const change = content.routeChange as { reason?: unknown; note?: unknown; decision?: unknown } | null | undefined
+  if (published && published !== pathname &&
+    (!filled(change?.reason) || !filled(change?.note) || !['replace', 'redirect-proposal'].includes(String(change?.decision)))) {
+    found.push(problem('routeChange', 'route-change-undocumented', 'Cambiar una URL publicada exige motivo, decisión y nota de impacto revisados.'))
+  }
+  return found
+}
+
 /** Reuses the workflow's draft and publication validators. Only diagnostics are
  * returned: no editor content, rich-text tree, asset URL or renderable block DTO.
  */
@@ -28,6 +55,8 @@ export async function diagnosePageContent(fields: Field[], content: Record<strin
 
   const diagnostics: EditorialDiagnostic[] = []
   try { validateContent(fields, content, true) } catch (error) { diagnostics.push(invalidContent(error)) }
+
+  diagnostics.push(...await routeDiagnostics(content, resolvers.route))
 
   // Sequential checks bound outstanding database work and retain editorial order.
   for (const reference of references) {

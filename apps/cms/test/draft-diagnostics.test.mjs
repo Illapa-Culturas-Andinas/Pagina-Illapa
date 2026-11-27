@@ -21,6 +21,7 @@ function resolvers(calls = []) {
       if (reference.id === '2') throw new APIError(`Publique primero el contenido relacionado: ${reference.collection} #${reference.id}`, 409)
     },
     withdrawn: async reference => reference.id === '2',
+    route: async () => ({ taken: false, published: null }),
   }
 }
 
@@ -76,6 +77,35 @@ test('TER-43 reports malformed blocks, malformed Lexical and incomplete required
   assert.equal(incomplete[0].code, 'invalid-content')
   assert.equal(incomplete[0].path, 'sections.heading')
   assert.match(incomplete[0].message, /obligatorio/)
+})
+
+test('TER-43 reports the route rules publication would reject, without echoing editor content', async () => {
+  // The endpoint passes every configured Pages content field, including the route ones.
+  const named = name => ({ name, type: 'text' })
+  const routable = [...fields, named('pageKind'), named('pathname'),
+    { name: 'routeChange', type: 'group', fields: [named('reason'), named('decision'), named('note')] }]
+  const run = async (content, state = { taken: false, published: null }, asked = []) => (await diagnosePageContent(routable, content, {
+    ...resolvers(), route: async pathname => { asked.push(pathname); return state },
+  })).filter(item => item.code.startsWith('route-'))
+  const asked = []
+  assert.deepEqual(await run({ pageKind: 'institutional', pathname: '/About_Us' }, undefined, asked), [])
+  assert.deepEqual(asked, ['/about-us/'], 'ownership is checked for the canonical path')
+  for (const content of [{ pageKind: 'institutional', pathname: '/' }, { pageKind: 'home', pathname: '/inicio/' },
+    { pageKind: 'institutional', pathname: '/admin/secret-draft' }, { pageKind: 'institutional', pathname: 'https://hostile.example/x' }]) {
+    const found = await run(content)
+    assert.deepEqual(found.map(item => [item.code, item.path]), [['route-invalid', 'pathname']])
+    assert.ok(!JSON.stringify(found).includes('secret-draft') && !JSON.stringify(found).includes('hostile.example'))
+  }
+  assert.deepEqual((await run({ pageKind: 'institutional', pathname: '/taken/' }, { taken: true, published: null }))
+    .map(item => item.code), ['route-conflict'])
+  const moved = { taken: false, published: '/before/' }
+  const change = { reason: 'Reason', note: 'Impact', decision: 'replace' }
+  for (const routeChange of [undefined, null, { ...change, reason: ' ' }, { ...change, note: '' }, { ...change, decision: 'other' }]) {
+    assert.deepEqual((await run({ pageKind: 'institutional', pathname: '/after/', routeChange }, moved))
+      .map(item => item.code), ['route-change-undocumented'])
+  }
+  assert.deepEqual(await run({ pageKind: 'institutional', pathname: '/after/', routeChange: change }, moved), [])
+  assert.deepEqual(await run({ pageKind: 'institutional', pathname: '/before/' }, moved), [])
 })
 
 test('TER-43 client contains no HTML execution sink and validates a metadata-only response boundary', () => {

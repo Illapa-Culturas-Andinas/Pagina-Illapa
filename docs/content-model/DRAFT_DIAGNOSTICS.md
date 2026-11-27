@@ -12,7 +12,7 @@ Next.js (`apps/web`) es responsable de plantillas, composición, CSS y presentac
 4. **Actualizar diagnóstico** repite autenticación, autorización, validación de campos y comprobación de referencias y medios.
 5. La cabecera identifica colección, documento, versión exacta y estado (`draft`, `in-review`, `approved`, `published` o `rejected`). Cada hallazgo muestra ruta de campo, código, severidad y mensaje.
 
-Una respuesta sin hallazgos significa que el contenido supera las validaciones de campos y relaciones comprobadas; no concede aprobación ni garantiza que la transición de publicación esté disponible. El flujo sigue verificando estado editorial, independencia de revisores, políticas, permisos y ciclo de vida del sitio al ejecutar cada acción.
+Una respuesta sin hallazgos significa que el contenido supera las validaciones de campos, relaciones y rutas comprobadas; no concede aprobación ni garantiza que la transición de publicación esté disponible. El flujo sigue verificando estado editorial, independencia de revisores, políticas, permisos y ciclo de vida del sitio al ejecutar cada acción.
 
 ## Validación alineada con publicación
 
@@ -22,7 +22,9 @@ La proyección reutiliza `validateContent` del flujo editorial:
 - después ejecuta la validación completa exigida al enviar, aprobar y publicar;
 - cada referencia se comprueba con `authorizeReferences` en modo de publicación, dentro de una transacción de solo lectura que siempre se revierte.
 
-Así se detectan campos obligatorios o malformados, gramática Lexical no admitida, destinos de otro sitio o inexistentes, destinos aún no publicados y medios ausentes, de otro sitio, de tipo incorrecto, no publicados o retirados. La validación completa informa del primer problema estructural/de completitud que encuentre; las referencias recuperables se diagnostican en su orden editorial. No se duplica otro conjunto de reglas de publicación.
+Así se detectan campos obligatorios o malformados, gramática Lexical no admitida, destinos de otro sitio o inexistentes, destinos aún no publicados y medios ausentes, de otro sitio, de tipo incorrecto, no publicados o retirados. La validación completa informa del primer problema estructural/de completitud que encuentre; las referencias recuperables se diagnostican en su orden editorial. No se duplica otro conjunto de reglas de campos y referencias.
+
+Las reglas de ruta de envío y publicación se comprueban sin reservar ni modificar rutas: portada y ruta `/`, forma canónica y rutas reservadas (las mismas funciones del router), ruta ocupada por otro contenido del sitio (`route-conflict`) y cambio de una URL publicada sin motivo, decisión y nota (`route-change-undocumented`). Los demás fallos de ruta usan `route-invalid`. La consulta de ocupación es orientativa: publicar vuelve a comprobarla bajo bloqueo.
 
 El orden de los arrays y bloques se conserva en el snapshot y determina el orden de las comprobaciones. Los metadatos Lexical heredados, como `format` e `indent`, se validan como datos de texto enriquecido: **no autorizan controles de layout, posicionamiento ni CSS editorial**.
 
