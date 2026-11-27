@@ -11,6 +11,10 @@ import { isPublicListingV1, isPublicSettingsV1 } from '../src/public/catalog-con
 import { parsePublicQuery, parseListingQuery, parseSettingsQuery, parseImageQuery, PublicReadError } from '../src/public/query.ts'
 import { normalizePathname } from '../src/routing/pathname.ts'
 import { normalizePublicPathname } from '../../../packages/contracts/public-pathname-v1.ts'
+import { declarativeFieldsLimit, declarativeIntegerBound, isPublicRecordV1 } from '../../../packages/contracts/public-declarative-v1.ts'
+import { pageSectionsLimit } from '../../../packages/contracts/public-content-v1.ts'
+import { isPublicErrorV1 } from '../../../packages/contracts/public-errors-v1.ts'
+import { limits, parseValues } from '../src/declarative/schema.ts'
 
 // The app's TS sources use bundler style extensionless imports. Resolve those for Node tests.
 registerHooks({ resolve(specifier, context, nextResolve) {
@@ -20,6 +24,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context)
 } })
 const { publicResponse } = await import('../src/public/http.ts')
+const { pageSections } = await import('../src/public/projections.ts')
 const { PublicV1Client, PublicV1HttpError, PublicV1ContractError, PublicV1NetworkError, PublicV1TimeoutError } = await import('../../../packages/contracts/public-v1.client.ts')
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
 const validate = name => ajv.compile({ ...openapi, $ref: `#/components/schemas/${name}` })
@@ -185,6 +190,14 @@ test('image route and spec retain empty errors and no-store headers for GET and 
     assert.equal(response.content, undefined)
     assert.equal(response.headers['Cache-Control'].schema.const, 'private, no-store, max-age=0')
   }
+  for (const method of ['get', 'head']) for (const [status, response] of Object.entries(openapi.paths['/public/v1/image'][method].responses)) {
+    for (const header of ['Content-Security-Policy', 'Content-Type', ...(status === '200' ? ['Content-Length'] : [])]) {
+      assert.equal(response.headers[header].required, true, `${method} ${status} ${header}`)
+    }
+  }
+  assert.match(source, /'Content-Security-Policy': "default-src 'none'; sandbox"/)
+  assert.match(source, /'Content-Type': 'image\/webp'/)
+  assert.match(source, /'Content-Length': String\(bytes\.length\)/)
 })
 
 // Deterministic generator: routes assembled from the characters and segments the rules care about.
@@ -236,4 +249,69 @@ test('client sends the canonical route and still binds the response to it', asyn
   }
   await assert.rejects(api(empty).getListing({ siteId: content.siteId, model: 'tours', related: '/api/' }), PublicV1ContractError)
   assert.equal(seen.length, requests, 'rejected routes never reach the network')
+})
+
+test('declarative values are bounded the same way in the schema, the consumer and the CMS', () => {
+  assert.equal(declarativeIntegerBound, limits.integerBound)
+  assert.equal(declarativeFieldsLimit, limits.attributes)
+  const record = validate('PublicRecordV1')
+  const wire = (type, value) => ({ schemaVersion: 1, siteId: 'ter42-a', type: 'trail', id: '1', typeVersion: 1, fields: [{ key: 'value', label: 'Value', type, value }] })
+  const server = (type, value) => {
+    try { parseValues([{ key: 'value', label: 'Value', type, required: true, maxLength: null, min: null, max: null, options: null, isPublic: true }], { value }); return true }
+    catch { return false }
+  }
+  for (const value of [0, 1, -1, 2147483647, -2147483647, 2147483648, -2147483648, 1.5, Number.MAX_SAFE_INTEGER, '1', true, null]) {
+    const expected = server('integer', value)
+    assert.equal(isPublicRecordV1(wire('integer', value)), expected, `integer ${value}`)
+    assert.equal(record(wire('integer', value)), expected, `integer schema ${value}`)
+  }
+  for (const value of ['2026-02-28', '2024-02-29', '0001-01-01', '9999-12-31', '2026-02-29', '2026-02-30', '2026-13-01', '2026-00-10', '0000-01-01', '2026-1-01', '2026-01-01T00:00:00Z', ' 2026-01-01', '', 20260101]) {
+    const expected = server('date', value)
+    assert.equal(isPublicRecordV1(wire('date', value)), expected, `date ${value}`)
+    // JSON Schema `format` is an annotation here: the pattern checks the shape and year,
+    // the runtime validator also rejects impossible dates.
+    assert.equal(record(wire('date', value)), typeof value === 'string' && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value), `date schema ${value}`)
+  }
+  for (const [type, value, valid] of [['text', 'x', true], ['textarea', 'x\ny', true], ['select', 'a', true], ['boolean', false, true],
+    ['text', 1, false], ['boolean', 'false', false], ['integer', false, false], ['json', 'x', false]]) {
+    assert.equal(record(wire(type, value)), valid, `${type} ${value}`)
+    assert.equal(isPublicRecordV1(wire(type, value)), valid, `${type} ${value}`)
+  }
+  assert.equal(record({ ...wire('text', 'x'), fields: [{ ...wire('text', 'x').fields[0], html: true }] }), false, 'variants stay closed')
+})
+
+test('page sections have the same ceiling in the schema, the consumer and the projection', () => {
+  const page = publicFixtures[4]
+  const sized = length => ({ ...page, details: { ...page.details, sections: Array.from({ length }, () => page.details.sections[0]) } })
+  for (const [length, valid] of [[0, true], [pageSectionsLimit, true], [pageSectionsLimit + 1, false]]) {
+    assert.equal(isPublicContentV1(sized(length)), valid, String(length))
+    assert.equal(content(sized(length)), valid, String(length))
+    const rows = { sections: Array.from({ length }, () => ({ blockType: 'prose' })) }
+    if (valid) assert.equal(pageSections(rows).length, length)
+    else assert.throws(() => pageSections(rows), { status: 503 })
+  }
+  // A selection or gallery may be empty on the wire; consumers must render that.
+  for (const type of ['selection', 'gallery']) {
+    const empty = { ...page, details: { ...page.details, sections: [{ type, heading: 'Empty', items: [] }] } }
+    assert.equal(isPublicContentV1(empty), true, type)
+    assert.equal(content(empty), true, type)
+  }
+})
+
+test('client exposes only the exact error envelope of the response status', async () => {
+  const envelope = status => publicResponse(async () => { throw new PublicReadError(status) }).then(response => response.json())
+  for (const status of [400, 404, 503]) {
+    const body = await envelope(status)
+    assert.equal(isPublicErrorV1(status, body), true)
+    const api = new PublicV1Client('https://cms.example', async () => Response.json(body, { status }))
+    await assert.rejects(api.getSettings({ siteId: 'ter10-en' }), error => error instanceof PublicV1HttpError &&
+      error.status === status && error.code === body.error.code && error.body.error.message === body.error.message)
+  }
+  const notFound = await envelope(404)
+  for (const [status, body] of [[503, notFound], [429, notFound], [404, { ...notFound, stack: 'private' }], [404, { error: { ...notFound.error, detail: 'private' } }],
+    [404, { error: { code: 'NOT_FOUND', message: 'other' } }], [404, 'text'], [404, null], [500, { leaked: true }]]) {
+    const api = new PublicV1Client('https://cms.example', async () => Response.json(body, { status }))
+    await assert.rejects(api.getSettings({ siteId: 'ter10-en' }), error => error instanceof PublicV1HttpError &&
+      error.status === status && error.body === null && error.code === null, JSON.stringify([status, body]))
+  }
 })
