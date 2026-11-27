@@ -92,6 +92,10 @@ objetos, valida el directorio de medios antes de tocar la base, compara el conju
 y sus conteos y publica los medios de una sola vez. El conjunto requiere escritores detenidos:
 `--maintenance-window` es una declaración del operador, no un bloqueo.
 
+El directorio de respaldo y el destino deben ser de uso exclusivo del operador: las rutas se
+verifican y después se abren de nuevo, por lo que otro usuario con escritura podría sustituir
+archivos entre ambos pasos. El ensayo copia la base suministrada a una base propia y no la modifica.
+
 La restauración comprueba:
 
 1. checksum y tamaño del dump y de todos los archivos de medios;
