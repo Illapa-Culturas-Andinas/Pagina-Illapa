@@ -140,7 +140,7 @@ Ejecutar de nuevo `roles.sql` con **solo** la variable del rol a rotar (las dem�
 
 ### Compose local y CI
 
-`infra/local/cms`: el servicio `postgres` crea los roles en el primer arranque (`initdb`), un servicio `migrate` usa `illapa_owner` y el servicio `cms` solo recibe `illapa_app`. Ver su README. En CI, `declarative-integration` provisiona los roles en el contenedor de servicio, migra como propietario, ejecuta el servidor como `illapa_app` y la suite `security.integration.ts` con Local API como `illapa_app`. Los demás jobs aún usan el superusuario de la imagen; su migración es trabajo pendiente.
+`infra/local/cms`: el servicio `postgres` crea los roles en el primer arranque (`initdb`), un servicio `migrate` usa `illapa_owner` y el servicio `cms` solo recibe `illapa_app`. Ver su README. En CI, `declarative-integration` provisiona los roles en el contenedor de servicio, migra como propietario, ejecuta el servidor como `illapa_app` y la suite `security.integration.ts` con Local API como `illapa_app`. Los demás jobs aún usan el superusuario de la imagen; su migración es trabajo pendiente. Las suites que necesitan fabricar estados ya revisados (medios publicados o retirados, una ronda heredada) lo hacen explícitamente como propietario: `test/owner-fixture.ts` desactiva los triggers de autoridad de medios dentro de una transacción, y los ensayos de migración registran el envío antes de la aprobación o revierten antes la migración de autoridad.
 
 ## Último administrador
 
