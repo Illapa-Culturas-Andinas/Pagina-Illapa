@@ -31,7 +31,7 @@ export function load<T>(url: string): Promise<T> {
 /** Responses are tied to the URL that produced them: a late answer for an
  * earlier selection is never shown for the current one.
  */
-export function useResource<T>(url: string | null, attempt = 0) {
+export function useResource<T>(url: string | null, attempt: number | string = 0) {
   const [state, setState] = useState<{ request: string; data?: T; error?: string }>({ request: '' })
   const request = url ? `${attempt} ${url}` : ''
   useEffect(() => {
