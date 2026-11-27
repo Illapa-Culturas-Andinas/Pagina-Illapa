@@ -136,6 +136,11 @@ async function main() {
     if (!stored.has(hash)) throw new Error(`Referenced media missing from backup: ${hash}`)
   }
   if (mediaDestination) await restoreMedia(backup, manifest.media, mediaDestination, mediaExists)
+  // TER-34: --no-privileges drops grants. The restoring role (illapa_owner) reapplies
+  // the role matrix kept in the schema; a no-op for roles that are not provisioned.
+  if (query(`SELECT to_regprocedure('public.illapa_apply_privileges()') IS NOT NULL`) === 't') {
+    query('SELECT public.illapa_apply_privileges()')
+  }
   console.log(`Restore verified: ${restored.length} migrations, ${referenced.length} referenced media hashes`)
 }
 
