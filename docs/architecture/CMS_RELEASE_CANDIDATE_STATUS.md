@@ -1,29 +1,30 @@
 ﻿# CMS Illapa: estado del candidato
 
-Corte: 26/11/2026. Candidatos: [PR #26](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/26) para CMS y [PR #27](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/27) para OpenAPI y cliente, dependiente de #26. Consultar el HEAD y los checks de ambos PR antes de usar esta página como evidencia. Los PR #10–25 están representados en #26 y no se fusionan por separado.
+Corte: 26/11/2026. Candidatos: [PR #26](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/26) para el CMS consolidado y la API de consultas, y [PR #27](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/27), apilado sobre #26, para contrato público, vista previa, políticas editoriales, publicación declarativa y operación. Consulte el HEAD y los checks de ambos antes de usar esta página como evidencia. Ninguno está fusionado a `main`.
+
+**CI remoto:** GitHub Actions dejó de iniciar trabajos por facturación o límite de gasto de la organización durante esta jornada. El último HEAD de #27 verificado por CI es `91f014a`; el de #26 es `5bf8c48`. Los cambios posteriores solo tienen evidencia local en Windows y requieren CI antes de aceptarse.
 
 ## Entregado en los candidatos
 
-| Capacidad | Estado verificable |
-| --- | --- |
-| Aislamiento por sitio, versiones aprobadas, workflow editorial y rutas | Implementado en #26; la proyección pública usa la versión nativa exacta y su huella aprobada. |
-| Medios | Variantes WebP gobernadas, retirada efectiva y PDF privado. La URL pública está ligada a la generación de la versión aprobada. |
-| Listados | Siete modelos y filtros de categorías y etiquetas. Para contenido, la paginación cuenta rutas disponibles, valida versiones y medios en lotes de 50 y proyecta el DTO completo solo para elementos devueltos. |
-| Editor administrativo | Campos y bloques definidos por código, metadatos seguros para el panel, selección de imagen/PDF según el uso y controles accesibles para reordenar. La prueba Playwright del HEAD debe pasar antes de aceptarlo. |
-| Contrato #27 | OpenAPI, validador y cliente generado. El cliente coteja sitio, ruta, modelo y página, limita el plazo conjunto de cabeceras y cuerpo y aborta la descarga al vencerlo. |
-| Docker y recuperación | Compose CMS con PostgreSQL; CI Linux comprueba migraciones, persistencia y recuperación de base y medios. |
+| Tarea | Capacidad | Límite principal |
+| --- | --- | --- |
+| TER-8–11, 37–39 | Sitios, membresías, aprobación de versión exacta, rutas, medios gobernados, taxonomías, extensiones por código | Candidato; sin merge |
+| TER-13 | OpenAPI 3.1, cliente generado, medios por contenido, CTA de Tour, hijos de destino, hubs, datos de términos, bloques `hero`/`cta`/`gallery`, marca por mercado | Sin aceptación de Royer; decisiones D1–D7 del [inventario](../content-model/ROYER_CONTRACT_INVENTORY.md) |
+| TER-32 | Captura de consultas en `apps/api`, deshabilitada por defecto, con outbox | Sin destino de Ventas, consentimiento, retención ni prueba con el formulario de TER-28 |
+| TER-33 | Respaldo, verificación y restauración a destino desechable; comprobación de versión de esquema | Sin staging, TLS, programación, alertas, cifrado, RPO/RTO |
+| TER-36 | Compose local verificado en Docker Desktop Windows sobre `0d0ac5e` | No se ejercitaron alta de administrador, recarga en caliente ni restauración en esa corrida |
+| TER-42 | Tipos y registros declarativos con exposición explícita por campo, flujo editorial, retirada, archivo y lectura pública | Ver decisiones pendientes de [ADR-004](../adr/ADR-004-declarative-content.md); quien tenga escritura SQL puede insertar eventos |
+| TER-43 | Vista previa estructural autenticada por sitio y mejoras de accesibilidad | No reproduce la plantilla Next.js |
+| TER-44 | Políticas versionadas por sitio y modelo, delegación auditada | [ADR-006](../adr/ADR-006-editorial-policies.md) propuesto; sin break-glass; el panel no muestra el quórum |
 
-## Límites y pendientes
+## Pendiente
 
-- TER-13 sigue abierto. #27 propone medios por contenido, CTA de Tour, hijos de destino, hubs por relación, datos de términos, bloques `hero`/`cta`/`gallery` y marca por mercado; Royer no lo ha aceptado y las decisiones D1–D7 del [inventario](../content-model/ROYER_CONTRACT_INVENTORY.md) siguen abiertas.
-- La página pública admite `page` de 1 a 100 y `limit` de 1 a 25. En la página 100, `truncated` distingue el corte de la ventana del final real. El recorrido de rutas disponibles crece con la profundidad de página y los medios retirados. Las mediciones locales están en [PUBLIC_READ_PERFORMANCE.md](../runbooks/PUBLIC_READ_PERFORMANCE.md): listados y ajustes saturan el pool con concurrencia 32. Categorías y etiquetas todavía usan OFFSET y el servicio no limita la tasa.
-- Una versión completa admite como máximo 178 referencias de contenido y 20 ancestros para mantenerse dentro del límite de 200 rutas de la proyección pública. Los borradores pueden estar incompletos; el envío a revisión impone el límite. Se debe comprobar esta regla con PostgreSQL en el HEAD final.
-- La navegación de ajustes proyecta destinos de forma secuencial. La respuesta tiene un plazo de 8 segundos, pero no acota la ocupación de recursos; falta política de caché e invalidación. Todas las respuestas públicas siguen `private, no-store` y `noindex`.
-- Contacto, SEO, idioma, mercado y logotipo salen solo del snapshot publicado, con pruebas PostgreSQL de borrador frente a publicado. Su aceptación funcional sigue pendiente. No se suponen dominios, precios, disponibilidad ni equivalencias de idioma.
-- TER-42 tiene en la rama `agent/illapa-ter42-declarative-publication` tipos y campos desde el panel, flujo editorial con políticas TER-44, exposición gobernada por versión y lectura pública `/public/v1/records` y `/public/v1/record` (contrato 1.1.0); sus decisiones pendientes están en [ADR-004](../adr/ADR-004-declarative-content.md) y su CI debe verificarse en el HEAD integrado. TER-43–44 conservan su propio estado. La extensión por código y los bloques de Pages no satisfacen por sí solos esos criterios. TER-37–41 requieren cierre funcional y revisión independiente.
-- TER-33, TER-34 y TER-36 requieren gates operativos y de QA restantes. Docker Desktop Windows no se pudo ejecutar en este entorno; faltan prueba local Windows, restauración conjunta operativa y decisiones de RPO/RTO, retención, cifrado y staging.
-- `apps/api` conserva su límite de negocio. TER-32 no se implementa como proxy de Payload. `apps/web` es de Royer y no forma parte de estos cambios.
+- Aceptación funcional de Royer y decisiones comerciales, SEO y legales. No se suponen dominios, precios, disponibilidad ni equivalencias de idioma.
+- Rendimiento: las [mediciones locales](../runbooks/PUBLIC_READ_PERFORMANCE.md) muestran 109–119 consultas por listado y 132 por ajustes, con respuestas 503 a concurrencia 32. Son anteriores a los campos añadidos hoy, no cubren la lectura declarativa y el servicio no limita la tasa.
+- TER-34: cubrir por REST y panel las delegaciones de políticas, el delegado sin membresías, el usuario bloqueado en medios y espacio editorial, el administrador sin membresía y el SQL directo sobre medios y membresías. El bloqueo del último administrador no está impedido en la base (anterior a estos candidatos).
+- TER-40 y TER-41: cierre funcional y revisión documental. `CMS_CAPABILITIES_AND_GATES.md` es histórico.
+- `apps/web` es de Royer y no forma parte de estos cambios.
 
 ## Gates de entrega
 
-Cada HEAD final requiere typecheck, lint, build, pruebas unitarias, integración REST y Local API sobre PostgreSQL real, Playwright administrativo, validación OpenAPI, revisión cruzada independiente y CI exacto. El estado de Linear no se cierra sin esos resultados y aceptación funcional. Leonardo y ChatGPT gobiernan el merge final; estos PR permanecen Draft. El harness no debe contaminar el diff del producto.
+Cada HEAD final requiere typecheck, lint, build, pruebas unitarias, integración REST y Local API sobre PostgreSQL real, Playwright, validación OpenAPI, revisión independiente y CI exacto. Linear no se cierra sin esos resultados y aceptación funcional. Leonardo y ChatGPT gobiernan el merge; los PR permanecen Draft.
