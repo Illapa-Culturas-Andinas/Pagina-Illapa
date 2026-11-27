@@ -117,6 +117,18 @@ test('TER-42 public records schema and runtime validator agree and stay closed',
   assert.equal(record({ ...single, definition: 4 }), false)
 })
 
+test('TER-42 malformed listing items and out-of-range ids are rejected without throwing', async () => {
+  const { isPublicRecordsV1, isDeclarativeRecordId, declarativeRecordIdPattern } = await import('../../../packages/contracts/public-declarative-v1.ts')
+  const listing = { schemaVersion: 1, siteId: 'ter42-a', type: 'fixture', page: 1, nextPage: null, truncated: false, items: [] }
+  for (const entry of [null, 1, 'x', [], undefined]) assert.equal(isPublicRecordsV1({ ...listing, items: [entry] }), false)
+  const pattern = new RegExp(declarativeRecordIdPattern, 'u')
+  for (const [id, valid] of [['1', true], ['999999999', true], ['2147483647', true], ['2147483639', true], ['2147483648', false],
+    ['2147483650', false], ['2150000000', false], ['3000000000', false], ['9999999999', false], ['0', false], ['01', false], ['10000000000', false]]) {
+    assert.equal(pattern.test(id), valid, id)
+    assert.equal(isDeclarativeRecordId(id), valid, id)
+  }
+})
+
 test('TER-42 public queries are closed, bounded and allowlisted', () => {
   const url = path => `https://cms.example/public/v1/${path}`
   assert.deepEqual(parseRecordsQuery(url('records?siteId=ter42-b&type=trail'), 'ter42-a, ter42-b'), { siteId: 'ter42-b', type: 'trail', page: 1, limit: 10 })
