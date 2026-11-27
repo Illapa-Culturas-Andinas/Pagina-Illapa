@@ -9,6 +9,8 @@ export type ImageVariant = typeof imageVariants[number]
 export const galleryItems = 24
 /** Direct descendants returned with a hierarchical document. */
 export const relatedLinks = 100
+/** Blocks of one Page. */
+export const pageSectionsLimit = 100
 /** Relative URLs that stay valid only while the approved use remains published. */
 export type PublicImage = { title: string; alt: string; urls: Record<ImageVariant, string> }
 export type PublicSection =
@@ -115,7 +117,7 @@ const detailsSchemas: Record<PublicCollection, (value: unknown) => boolean> = {
     arrayOf(value.sources, row => exact(row, ['label', 'url', 'consultedAt']) && string(row.label) && isPublicSourceURL(row.url) && string(row.consultedAt)) &&
     (value.reviewedAt === undefined || string(value.reviewedAt)) && (value.contentUpdatedAt === undefined || string(value.contentUpdatedAt)),
   pages: value => exact(value, ['pageKind', 'sections']) && oneOf(value.pageKind, ['home', 'institutional', 'commercial-hub', 'library']) &&
-    arrayOf(value.sections, row => object(row) && string(row.type) && Object.hasOwn(blockSchemas, row.type) &&
+    Array.isArray(value.sections) && value.sections.length <= pageSectionsLimit && arrayOf(value.sections, row => object(row) && string(row.type) && Object.hasOwn(blockSchemas, row.type) &&
       blockSchemas[row.type as PageBlockType](row)),
 }
 

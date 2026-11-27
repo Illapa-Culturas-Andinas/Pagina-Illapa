@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import { StructuredEditor } from './StructuredEditor'
-import { PagePreviewPanel } from './PagePreview'
+import { DraftDiagnosticsPanel } from './DraftDiagnostics'
 import { snapshot } from './draftState'
 
 type Data = Record<string, unknown>
@@ -432,14 +432,12 @@ export function EditorialWorkspace() {
     .row-actions,.block-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
     .editorial-workspace :where(a,button,input,select,textarea,[contenteditable=true],[tabindex]):focus-visible{outline:2px solid var(--theme-text);outline-offset:3px}
-    .page-preview{margin:28px 0;padding:18px;border:1px solid var(--theme-elevation-300)}
-    .page-preview__header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.page-preview__header h2{margin-top:0}
-    .page-preview__sizes{display:flex;gap:8px;flex-wrap:wrap}.page-preview__sizes [aria-pressed=true]{background:var(--theme-elevation-150)}
-    .page-preview__canvas{box-sizing:border-box;max-width:100%;margin:16px auto 0;padding:20px;border:1px solid var(--theme-elevation-300);background:var(--theme-elevation-50);overflow-wrap:anywhere}
-    .page-preview__block{margin:16px 0;padding:16px;border-left:3px solid var(--theme-elevation-400);background:var(--theme-elevation-0)}
-    .page-preview__block img{display:block;max-width:100%;height:auto}.page-preview__gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding-left:0;list-style:none}
-    .page-preview__diagnostics{padding:10px 10px 10px 28px;border:1px solid #b54242;color:#b54242}.page-preview__placeholder{padding:16px;border:1px dashed var(--theme-elevation-400)}
-    .page-preview__notice{padding:10px;border:1px solid var(--theme-warning-500)}.page-preview__unavailable{text-decoration:underline dotted}.page-preview__link{text-decoration:underline}.page-preview__cta{display:inline-block;padding:8px 12px;border:1px solid currentColor}
+    .draft-diagnostics{margin:28px 0;padding:18px;border:1px solid var(--theme-elevation-300)}
+    .draft-diagnostics__header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.draft-diagnostics__header h2{margin-top:0}
+    .draft-diagnostics__results{margin-top:16px;overflow-wrap:anywhere}
+    .draft-diagnostics__list{padding:10px 10px 10px 28px;border:1px solid #b54242}.draft-diagnostics__list li{margin:8px 0}
+    .draft-diagnostics__list code{font-family:var(--font-mono,monospace);font-weight:600}
+    .draft-diagnostics__notice{padding:10px;border:1px solid var(--theme-warning-500)}
   `}</style><h1>Espacio editorial</h1><p>Los formularios nativos son de consulta; guarde y revise aquí.</p>
     <label htmlFor="editorial-site">Sitio</label><select id="editorial-site" disabled={busy} value={siteId} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, siteId: value, id: '', page: 1 })) }}><option value="">Seleccione un sitio</option>{workspace.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name} ({site.status})</option>)}</select>
     {!loading && !workspace.sites.length && <p>No tiene membresías editoriales vigentes. Otro administrador debe conceder los roles por sitio.</p>}
@@ -455,7 +453,7 @@ export function EditorialWorkspace() {
       <form onSubmit={event => { event.preventDefault(); void run(id ? 'edit' : 'create') }}>
         <fieldset disabled={!editor || busy || loading}><legend>Contenido de la versión</legend><Fields key={generation} fields={workspace.fields ?? []} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /><button type="submit">Guardar borrador</button></fieldset>
       </form>
-      {collection === 'pages' && resource && <PagePreviewPanel key={`${siteId}:${id}:${resource.version_id}`} siteId={siteId} id={id} version={resource.version_id} editorialState={resource.state} dirty={dirty} />}
+      {collection === 'pages' && resource && <DraftDiagnosticsPanel key={`${siteId}:${id}:${resource.version_id}`} siteId={siteId} id={id} version={resource.version_id} editorialState={resource.state} dirty={dirty} />}
       {dirty && <p role="status">Hay cambios sin guardar. Guarde el borrador para revisar esta versión.</p>}
       {resource && !dirty && !loading && <div aria-label="Acciones editoriales">
         {editor && ['draft', 'rejected'].includes(resource.state) && <button disabled={busy} onClick={() => void run('submit')}>Enviar a revisión</button>}

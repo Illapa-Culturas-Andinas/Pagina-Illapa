@@ -10,7 +10,7 @@ Un publicador del sitio puede retirar una revisión publicada indicando el motiv
 
 ## Entrega privada y publica de imagen
 
-La proyección interna `publishedMediaURLs` con el sitio, el actor y el ID tomado del snapshot aprobado devuelve rutas `/assets` autenticadas. La ruta comprueba de nuevo la sesión, membresía actual, estado publicado, revisión y sitio activo en GET y HEAD. La previsualización del panel requiere rol editorial y permite revisar borradores de un sitio vigente. Esta entrega es privada.
+La proyección interna `publishedMediaURLs` con el sitio, el actor y el ID tomado del snapshot aprobado devuelve rutas `/assets` autenticadas. La ruta comprueba de nuevo la sesión, membresía actual, estado publicado, revisión y sitio activo en GET y HEAD. La previsualización del panel muestra el archivo del medio, no una página; requiere rol editorial y permite revisar borradores de un sitio vigente. Esta entrega es privada.
 
 Para Pages con `governed-image`, el DTO publico entrega URLs relativas `original`, `card` y `hero` de `/public/v1/image`. GET y HEAD vuelven a verificar el uso en la version aprobada de una ruta publicada, sitio activo permitido, licencia y evidencia, revision Media publicada y ausencia de retirada. Las variantes WebP se leen desde almacenamiento privado con verificacion SHA-256. La URL no es una capacidad permanente: despues de una retirada confirmada responde 404. Todas las respuestas usan `no-store` y `noindex`. Royer no debe servir estas URLs mediante una cache del optimizador Next ni CDN sin invalidacion coordinada. No hay entrega publica de PDF.
 
