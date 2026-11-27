@@ -4,6 +4,8 @@
 
 El contrato compartido esta en `packages/contracts/page-blocks-v1.ts`. En el candidato, `apps/cms/src/public/projections.ts` proyecta el snapshot publicado por ruta a `details.sections` y valida el DTO antes de responder. El contrato usa `schemaVersion: 1` en la respuesta completa. El consumidor Next.js aun requiere aceptacion de Royer.
 
+El orden de estos bloques es **semántico y editorial**, no una composición visual. El CMS no ofrece canvas, posiciones, CSS, columnas arbitrarias ni simulación móvil/escritorio; Next.js decide plantillas, componentes y presentación. Los metadatos Lexical heredados (`format`, `indent`) pertenecen al texto enriquecido y tampoco habilitan controles de layout. El [diagnóstico editorial](DRAFT_DIAGNOSTICS.md) valida campos, referencias y medios sin renderizar estos bloques.
+
 | Discriminante | Campos | Interpretación |
 | --- | --- | --- |
 | `prose` | `heading`, `body.root` | Encabezado y árbol Lexical limitado a párrafos, encabezados, citas, listas y contenido inline tipado. Los enlaces internos conservan la referencia al documento. |
