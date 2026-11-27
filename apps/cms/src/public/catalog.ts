@@ -7,7 +7,7 @@ import { getPublicProjection, id, record } from './projections'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import { hasRequiredMedia, projectRoute, publicationFields, requiredMedia } from './v1'
 import { activeSite } from './evidence'
-import { readClaimedTerm, termClaims } from './term'
+import { readClaimedTerm, readClaimedTerms, termClaims } from './term'
 import { visibleRoute } from './settings'
 import { availableWindow } from './window'
 import { isPublicListingV1, type TermModel } from './catalog-contract'
@@ -18,12 +18,7 @@ const routeBatch = 50
 
 async function terms(ctx: PublicContext, site: number, model: TermModel, offset: number, limit: number) {
   const claims = await termClaims(ctx, site, model, sql``, sql`LIMIT ${limit} OFFSET ${offset}`)
-  const items = []
-  for (const claim of claims) {
-    await ctx.checkBudget()
-    items.push(await readClaimedTerm(ctx, site, model, claim))
-  }
-  return items
+  return readClaimedTerms(ctx, site, model, claims)
 }
 
 /** Parent slugs come from published claims only, resolved in one statement. */

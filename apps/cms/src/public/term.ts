@@ -3,7 +3,7 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { PublicReadError } from './query'
 import { id, optionalString } from './projections'
-import { activeSite, publishedSnapshot } from './evidence'
+import { activeSite, publishedSnapshots } from './evidence'
 import { imageGeneration } from './image-generation'
 import { publicImage } from './media'
 import { publicSnapshot, type PublicContext } from './snapshot'
@@ -24,9 +24,19 @@ export async function termClaims(ctx: PublicContext, site: number, model: TermMo
 }
 
 export async function readClaimedTerm(ctx: PublicContext, site: number, model: TermModel, claim: Claim) {
-  const snapshot = await publishedSnapshot(ctx, site, model, claim.document_id)
-  if (claim.slug !== snapshot.data.slug || typeof snapshot.data.title !== 'string') throw new PublicReadError(503)
-  return { ...snapshot, document: claim.document_id, slug: claim.slug, title: snapshot.data.title }
+  return (await readClaimedTerms(ctx, site, model, [claim]))[0]
+}
+
+/** Claims in their given order, with each approved snapshot read and verified
+ * in one batch per page instead of one round trip per term.
+ */
+export async function readClaimedTerms(ctx: PublicContext, site: number, model: TermModel, claims: Claim[]) {
+  const snapshots = await publishedSnapshots(ctx, site, model, claims.map(claim => claim.document_id))
+  return claims.map(claim => {
+    const snapshot = snapshots.get(claim.document_id)!
+    if (claim.slug !== snapshot.data.slug || typeof snapshot.data.title !== 'string') throw new PublicReadError(503)
+    return { ...snapshot, document: claim.document_id, slug: claim.slug, title: snapshot.data.title }
+  })
 }
 
 const claimFor = async (ctx: PublicContext, site: number, model: TermModel, document: string) =>
@@ -64,10 +74,8 @@ export async function projectTerm(ctx: PublicContext, siteId: string, model: Ter
       WHERE l.collection=${model} AND l.document_id=c.document_id AND l.slot='published' AND l.field_path='parent'
       AND l.target_collection=${model} AND l.target_id=${term.document})`, sql`LIMIT ${relatedTerms + 1}`)
     childrenTruncated = linked.length > relatedTerms
-    for (const row of linked.slice(0, relatedTerms)) {
-      const child = await readClaimedTerm(ctx, site, model, row)
+    for (const child of await readClaimedTerms(ctx, site, model, linked.slice(0, relatedTerms)))
       children.push({ slug: child.slug, title: child.title, sortOrder: Number(child.data.sortOrder ?? 0) })
-    }
     children.sort((a, b) => a.sortOrder - b.sortOrder || (a.slug < b.slug ? -1 : 1))
   }
   const description = optionalString(term.data.description)
