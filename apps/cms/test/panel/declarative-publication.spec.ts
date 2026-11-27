@@ -51,6 +51,19 @@ async function leave(page: Page) {
   await page.goto('/admin/collections/declarative-entries').catch(() => undefined)
   await page.context().close()
 }
+// The lock of a previous account may still be held while its unlock request
+// lands. Members without edit rights act from the read-only view; an editor
+// takes the document over. Both are the panel's own lock choices.
+async function record(browser: Browser, actor: Actor, choice: 'View read-only' | 'Take over') {
+  const page = await panel(browser, actor, `/admin/collections/declarative-entries/${entry}`)
+  await expect(page.locator('#declarative-workflow-state')).toBeVisible()
+  const locked = page.locator('#document-locked')
+  if (await locked.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) {
+    await locked.getByRole('button', { name: choice, exact: true }).click()
+    await expect(locked).toBeHidden()
+  }
+  return page
+}
 const publicRecords = async () => api.get(`/public/v1/records?siteId=${siteKey}&type=${key}`)
 
 test.describe.configure({ mode: 'serial', timeout: 300000 })
@@ -156,10 +169,13 @@ test('editor, reviewer and publisher move one exact revision to the public read'
     await expect(page.locator('#declarative-workflow-state')).toHaveText('En revisión · revisión 2')
     await expect(workflow(page).getByRole('status')).toHaveText('Acción registrada: Enviar a revisión.')
     await expect(action(page, 'Publicar')).toHaveCount(0)
-  } finally { await leave(page) }
+    // Close without leaving: the editor keeps the document lock, so the next
+    // accounts must work from the read-only view.
+  } finally { await page.context().close() }
 
-  const review = await panel(browser, reviewer, `/admin/collections/declarative-entries/${entry}`)
+  const review = await record(browser, reviewer, 'View read-only')
   try {
+    await expect(review.locator('#document-locked')).toBeHidden()
     await expect(review.locator('#declarative-workflow-state')).toHaveText('En revisión · revisión 2')
     await expect(action(review, 'Enviar a revisión')).toHaveCount(0)
     await expect(save(review)).toHaveCount(0)
@@ -171,7 +187,7 @@ test('editor, reviewer and publisher move one exact revision to the public read'
   const forged = await api.post('/api/declarative-entries/workflow', { headers: auth(editor), data: { action: 'publish', id: entry, expectedRevision: 2 } })
   expect(forged.status()).toBe(403)
 
-  const publish = await panel(browser, publisher, `/admin/collections/declarative-entries/${entry}`)
+  const publish = await record(browser, publisher, 'View read-only')
   try {
     await action(publish, 'Publicar').click()
     await expect(publish.locator('#declarative-workflow-state')).toHaveText('Publicado · revisión 2')
@@ -191,7 +207,7 @@ test('editor, reviewer and publisher move one exact revision to the public read'
 })
 
 test('the publisher withdraws and archives with an explicit confirmation', async ({ browser }) => {
-  const page = await panel(browser, publisher, `/admin/collections/declarative-entries/${entry}`)
+  const page = await record(browser, publisher, 'View read-only')
   try {
     await action(page, 'Retirar de la lectura pública').click()
     await expect(action(page, 'Confirmar: Retirar de la lectura pública')).toBeVisible()
@@ -207,7 +223,7 @@ test('the publisher withdraws and archives with an explicit confirmation', async
     await expect(page.locator('#declarative-workflow-state')).toHaveText('Archivado · revisión 2')
     await expect(workflow(page)).toContainText('No hay acciones disponibles para su cuenta en este estado.')
   } finally { await leave(page) }
-  const edit = await panel(browser, editor, `/admin/collections/declarative-entries/${entry}`)
+  const edit = await record(browser, editor, 'Take over')
   try {
     await edit.locator('#declarative-value-headline').fill('Después de archivar')
     await save(edit).click()
