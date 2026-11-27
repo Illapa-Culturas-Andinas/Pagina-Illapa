@@ -1,6 +1,6 @@
 'use client'
 
-import { useDocumentInfo, useFormModified } from '@payloadcms/ui'
+import { useDocumentInfo, useFormFields, useFormModified } from '@payloadcms/ui'
 import type { UIFieldClientComponent } from 'payload'
 import React, { useState } from 'react'
 import type { EditorialState, WorkflowAction } from '../../declarative/lifecycle'
@@ -43,7 +43,9 @@ export const EntryWorkflow: UIFieldClientComponent = () => {
   const { id } = useDocumentInfo()
   const modified = useFormModified()
   const [attempt, setAttempt] = useState(0)
-  const resource = useResource<Status>(id ? `/api/declarative-entries/workflow?id=${encodeURIComponent(String(id))}` : null, attempt)
+  // Saving the form advances the revision: read the workflow of the saved one.
+  const saved = useFormFields(([fields]) => String(fields.revision?.initialValue ?? ''))
+  const resource = useResource<Status>(id ? `/api/declarative-entries/workflow?id=${encodeURIComponent(String(id))}` : null, `${attempt}:${saved}`)
   const status = resource.data
   const [error, setError] = useState<string>()
   const [notice, setNotice] = useState<string>()
