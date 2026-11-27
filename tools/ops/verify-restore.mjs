@@ -102,11 +102,12 @@ async function main() {
   if (!Number.isInteger(attestation.expiresAt) || remaining <= 0 || remaining > 86400) {
     throw new Error('Destination disposable attestation is expired or invalid')
   }
-  const objects = query(`SELECT
-    (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname<>'information_schema')
-    + (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typtype='e')
-    + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public')`)
+  const objects = query(`WITH own AS (SELECT oid,nspname FROM pg_namespace
+      WHERE nspname NOT LIKE 'pg\\_%' AND nspname<>'information_schema')
+    SELECT (SELECT count(*) FROM own WHERE nspname<>'public')
+    + (SELECT count(*) FROM pg_class c JOIN own ON own.oid=c.relnamespace)
+    + (SELECT count(*) FROM pg_type t JOIN own ON own.oid=t.typnamespace WHERE t.typtype IN ('e','d','r'))
+    + (SELECT count(*) FROM pg_proc p JOIN own ON own.oid=p.pronamespace)`)
   if (Number(objects) !== 0) throw new Error('Destination is not empty')
 
   const mediaDestination = process.env.ILLAPA_RECOVERED_MEDIA_DIR && path.resolve(process.env.ILLAPA_RECOVERED_MEDIA_DIR)

@@ -26,7 +26,15 @@ const urlFor = database => {
 test('backup, verified restore into an attested empty clone, and fail-closed refusals', async () => {
   const work = await mkdtemp(path.join(tmpdir(), 'illapa-ops-'))
   const clone = 'illapa_disposable_' + randomBytes(16).toString('hex')
+  // Everything runs on a private copy: the supplied database is only read.
+  const scratch = 'illapa_rehearsal_' + randomBytes(16).toString('hex')
+  const admin = source.database
+  const before = sql(admin, 'SELECT count(*) FROM media')
   try {
+    const seed = path.join(work, 'seed.dump')
+    runPg('pg_dump', ['--format=custom', '--dbname', admin, '--file', seed], source)
+    sql(admin, `CREATE DATABASE ${scratch}`)
+    runPg('pg_restore', ['--exit-on-error', '--no-owner', '--no-privileges', '--dbname', scratch, seed], { ...source, database: scratch })
     const media = path.join(work, 'media-source')
     await mkdir(media)
     const blob = Buffer.from('synthetic private blob')
@@ -34,12 +42,12 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     await writeFile(path.join(media, hash), blob)
     await writeFile(path.join(media, hash + '.in-progress'), 'temporary upload')
     // A real referenced row, so restore proves the database/blob relationship.
-    const reference = sql(source.database, `INSERT INTO media (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
+    const reference = sql(scratch, `INSERT INTO media (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
       SELECT s.id,'Rehearsal','Test only','Synthetic','${randomUUID()}','draft',u.id,'${JSON.stringify({ original: hash })}'::jsonb
       FROM sites s CROSS JOIN users u LIMIT 1 RETURNING id`)
     assert.match(reference, /^\d+/, 'the rehearsal needs a database with at least one user and one site, as after the CMS integration suite')
     const backup = path.join(work, 'backup')
-    const env = { ILLAPA_MEDIA_DIR: media }
+    const env = { ILLAPA_MEDIA_DIR: media, DATABASE_URL: urlFor(scratch) }
 
     assert.notEqual(run('backup.mjs', ['--output', backup], env).status, 0, 'a maintenance window is explicit')
     const created = run('backup.mjs', ['--output', backup, '--maintenance-window'], env)
@@ -47,7 +55,7 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     assert.ok(!(created.stdout + created.stderr).includes(source.password || '\u0000'))
     assert.ok(!(await readFile(path.join(backup, 'manifest.json'), 'utf8')).includes('postgresql://'))
     assert.notEqual(run('backup.mjs', ['--output', backup, '--maintenance-window'], env).status, 0, 'never overwrite')
-    assert.equal(run('schema-version.mjs', []).status, 0)
+    assert.equal(run('schema-version.mjs', [], env).status, 0)
     assert.equal(run('verify-restore.mjs', ['--backup', backup, '--verify-only']).status, 0)
 
     const tampered = async change => {
@@ -76,10 +84,10 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     await cp(media, damaged, { recursive: true })
     await writeFile(path.join(damaged, hash), 'damaged before backup')
     assert.match(run('backup.mjs', ['--output', path.join(work, 'damaged-backup'), '--maintenance-window'],
-      { ILLAPA_MEDIA_DIR: damaged }).stderr, /does not match its hash/)
+      { ...env, ILLAPA_MEDIA_DIR: damaged }).stderr, /does not match its hash/)
     await rm(path.join(damaged, hash))
     assert.match(run('backup.mjs', ['--output', path.join(work, 'missing-backup'), '--maintenance-window'],
-      { ILLAPA_MEDIA_DIR: damaged }).stderr, /Referenced media absent/)
+      { ...env, ILLAPA_MEDIA_DIR: damaged }).stderr, /Referenced media absent/)
 
     sql(source.database, `CREATE DATABASE ${clone}`)
     const restore = () => run('verify-restore.mjs', ['--backup', backup, '--confirm-disposable'], {
@@ -88,6 +96,9 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     const oid = sql(clone, 'SELECT oid FROM pg_database WHERE datname=current_database()')
     const expiresAt = Math.floor(Date.now() / 1000) + 3600
     sql(source.database, `COMMENT ON DATABASE ${clone} IS '${JSON.stringify({ purpose: 'illapa-disposable', databaseOid: Number(oid), expiresAt })}'`)
+    sql(clone, 'CREATE SCHEMA leftover; CREATE FUNCTION leftover.noop() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$')
+    assert.match(restore().stderr, /not empty/, 'objects outside public also block a restore')
+    sql(clone, 'DROP SCHEMA leftover CASCADE')
     const restored = restore()
     assert.equal(restored.status, 0, restored.stderr)
     assert.equal((await readdir(path.join(work, 'media-recovered'))).length, 1)
@@ -108,7 +119,9 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     assert.equal(run('schema-version.mjs', [], { DATABASE_URL: urlFor(clone) }).status, 10)
     sql(clone, "INSERT INTO payload_migrations (name,batch) VALUES ('29990101_000000_unknown',9)")
     assert.equal(run('schema-version.mjs', [], { DATABASE_URL: urlFor(clone) }).status, 12)
+    assert.equal(sql(admin, 'SELECT count(*) FROM media'), before, 'the supplied database is unchanged')
   } finally {
+    sql(source.database, `DROP DATABASE IF EXISTS ${scratch} WITH (FORCE)`)
     sql(source.database, `DROP DATABASE IF EXISTS ${clone} WITH (FORCE)`)
     await rm(work, { recursive: true, force: true })
   }

@@ -21,7 +21,7 @@ const record = (value: unknown): value is Record<string, unknown> => !!value && 
 
 /** Bounds distinct lookups and elapsed time for one preview request. */
 export const previewLookups = 400
-function previewBudget(deadline = Date.now() + 10000) {
+function previewBudget(deadline: number) {
   let lookups = 0
   return () => {
     if (++lookups > previewLookups) failure('La página supera el límite de referencias de la vista previa.', 409)
@@ -54,8 +54,9 @@ function query(req: PayloadRequest) {
 
 /** The response is bounded even when one lookup never settles. */
 export async function pagePreview(req: PayloadRequest, deadlineMs = 15000): Promise<Response> {
+  const deadline = Date.now() + deadlineMs
   try {
-    return await withinDeadline(buildPreview(req), Date.now() + deadlineMs)
+    return await withinDeadline(buildPreview(req, deadline), deadline)
   } catch {
     // buildPreview answers every failure itself: only the deadline reaches here.
     return response({ errors: [{ message: 'No se pudo generar la vista previa.' }] }, 503)
@@ -67,9 +68,12 @@ export async function pagePreview(req: PayloadRequest, deadlineMs = 15000): Prom
  * Authority is checked again immediately before answering; a revocation that
  * commits after that check applies to the next request.
  */
-async function buildPreview(req: PayloadRequest): Promise<Response> {
+async function buildPreview(req: PayloadRequest, deadline: number): Promise<Response> {
+  // Work abandoned by the response stops before its next statement.
+  const inTime = () => { if (Date.now() >= deadline) failure('La vista previa superó el tiempo disponible.', 503) }
   try {
     await preauthenticate(req)
+    inTime()
     const actor = requireEditorialIdentity(req)
     const { siteId, id, version } = query(req)
     const authorize = async () => {
@@ -87,12 +91,14 @@ async function buildPreview(req: PayloadRequest): Promise<Response> {
       return resource
     }
     const resource = await authorize()
-    const budget = previewBudget()
+    inTime()
+    const budget = previewBudget(deadline)
     const configured: unknown = req.payload.collections.pages.config.custom?.illapaEditorial?.contentFields
     if (!Array.isArray(configured) || !configured.every(field => typeof field === 'string')) failure('Configuración de preview no disponible.', 503)
     const fields = configured as readonly string[]
     const saved = await req.payload.findVersions({ collection: 'pages', req, overrideAccess: true, depth: 0, limit: 1,
       where: { and: [{ parent: { equals: id } }, { id: { equals: version } }] } })
+    inTime()
     const snapshot = saved.docs[0]?.version
     if (!saved.docs[0] || !record(snapshot) || fingerprint(snapshot, fields, resource.site) !== resource.content_hash) {
       failure('La versión guardada no supera la verificación de integridad.', 409)

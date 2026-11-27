@@ -111,6 +111,21 @@ export async function verifyPagePreview({ payload, rest, tokens, users, admin, s
     const started = Date.now()
     privateHeaders(await pagePreview(owner, 500), 503)
     assert.ok(Date.now() - started < 10000)
+    // A lookup that settles after the response starts nothing else.
+    let release: () => void = () => {}
+    let reads = 0
+    payload.findVersions = new Proxy(findVersions, { async apply(target, thisArg, args) {
+      await new Promise<void>(resolve => { release = resolve })
+      return Reflect.apply(target, thisArg, args)
+    } })
+    const findByID = payload.findByID
+    payload.findByID = new Proxy(findByID, { apply(target, thisArg, args) { reads++; return Reflect.apply(target, thisArg, args) } })
+    try {
+      privateHeaders(await pagePreview(owner, 500), 503)
+      release()
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      assert.equal(reads, 0, 'abandoned preview work must not continue to related documents')
+    } finally { payload.findByID = findByID }
   } finally { payload.findVersions = findVersions }
 
   for (const token of tokens.slice(0, 3)) {
