@@ -32,6 +32,15 @@ Destino de Ventas por sitio, propietario y aceptación de entrega; proveedor/ada
 
 TER-28: contrato y prueba HTTP disponibles, **E2E del formulario real pendiente con Royer**, ya que este checkout no tiene autorización para modificar apps/web. Royer debe probar validación, honeypot accesible, misma clave durante reintentos, 202 pendiente (sin afirmar envío), 409, 429 y 503 con datos sintéticos antes de aceptar la integración. No habilitar captura real hasta resolver gates comerciales y legales.
 
+## Aclaraciones propuestas (27/11/2026, sin aprobar)
+
+No cambian el comportamiento implementado; la captura sigue deshabilitada por defecto.
+
+- **La configuración no acredita aprobación humana.** Un entorno completo con `INQUIRY_CAPTURE_ENABLED=true` y las listas de sitios y orígenes activa la captura; el servicio no comprueba que exista una decisión comercial o legal. Se propone registrar la aprobación fuera del servicio y verificarla antes de entregar esas variables a un entorno que reciba personas reales.
+- **Matriz origen–sitio.** Antes de activar, revisar todas las combinaciones que permiten las dos listas independientes y aceptar cada una, o separar configuraciones. El servicio también admite orígenes `http:`; se propone aprobar solo `https:` fuera de pruebas locales.
+- **`202` significa captura, no entrega.** El reintento idéntico repite el recibo original y no informa del estado del outbox. Ninguna interfaz debe presentar la consulta como enviada a Ventas o recibida por Ventas.
+- El contrato 1.0.1 documenta además el preflight y `Retry-After`. Su patrón de `siteId` es más amplio que el de la lectura pública; unificarlo queda pendiente.
+
 ## Reversibilidad y evidencia
 
 Desactivar captura conserva pendientes. Rollback destructivo solo en `illapa_ter32_test`, con nombre atestiguado y comentario `illapa:ter32:disposable`; nunca en una base real. Restaurar backup validado es la ruta operativa de recuperación real. CI añade job independiente PostgreSQL con HTTP sobre 3202, concurrencia, retry, purga y down/up. Ver runbook para ejecución local y limitaciones.

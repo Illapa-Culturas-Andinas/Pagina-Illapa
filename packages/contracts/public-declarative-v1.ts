@@ -16,11 +16,20 @@ export const declarativeFieldKeyPattern = '^[a-z][a-zA-Z0-9]{0,47}$'
 export const declarativeRecordIdPattern = '^(?:[1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])$'
 export const declarativeRecordsLimit = 25
 export const declarativeFieldsLimit = 30
+/** Integer values stay within plus or minus this bound, as in the CMS definition contract. */
+export const declarativeIntegerBound = 2147483647
+/** Shape of a date value. It must also be a real calendar date, see `isDeclarativeDate`. */
+export const declarativeDatePattern = '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$'
 
 export const isDeclarativeType = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 48 && new RegExp(declarativeTypePattern).test(value)
 export const isDeclarativeRecordId = (value: unknown): value is string =>
   typeof value === 'string' && new RegExp(declarativeRecordIdPattern).test(value)
+export function isDeclarativeDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !new RegExp(declarativeDatePattern).test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
 
 export type DeclarativeField =
   | { key: string; label: string; type: 'text' | 'textarea' | 'date' | 'select'; value: string }
@@ -30,14 +39,13 @@ export type DeclarativeRecordItem = { id: string; typeVersion: number; fields: D
 export type PublicRecordV1 = { schemaVersion: 1; siteId: string; type: string; id: string; typeVersion: number; fields: DeclarativeField[] }
 export type PublicRecordsV1 = { schemaVersion: 1; siteId: string; type: string; page: number; nextPage: number | null; truncated: boolean; items: DeclarativeRecordItem[] }
 
-const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
 function field(value: unknown): value is DeclarativeField {
   if (!exact(value, ['key', 'label', 'type', 'value']) || typeof value.key !== 'string' || !new RegExp(declarativeFieldKeyPattern).test(value.key) ||
     typeof value.label !== 'string' || value.label.length < 1 || value.label.length > 80) return false
   switch (value.type) {
-    case 'integer': return typeof value.value === 'number' && Number.isSafeInteger(value.value)
+    case 'integer': return typeof value.value === 'number' && Number.isInteger(value.value) && Math.abs(value.value) <= declarativeIntegerBound
     case 'boolean': return typeof value.value === 'boolean'
-    case 'date': return typeof value.value === 'string' && date.test(value.value)
+    case 'date': return isDeclarativeDate(value.value)
     case 'text': case 'textarea': case 'select': return typeof value.value === 'string'
     default: return false
   }

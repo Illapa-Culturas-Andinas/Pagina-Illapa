@@ -6,6 +6,10 @@ Estado: propuesto para revisión. Cubre **TER-42** en el candidato: tipos y regi
 
 Las extensiones editoriales existentes se registran en código y exigen una migración por cada cambio de esquema. TER-42 pide definir tipos y campos desde el panel. Permitir que el panel genere tablas, SQL, JavaScript o hooks convertiría una acción de contenido en ejecución de código o en cambios de esquema sin revisión.
 
+## Alcance code-first (propuesta del 27/11/2026, sin aprobar)
+
+Los tipos declarativos definen **solo datos**: el conjunto cerrado de campos, su validación, su exposición y su publicación. No generan rutas, componentes, lógica ni layouts. `apps/web` decide en código las plantillas y la presentación, y puede ignorar cualquier tipo. El orden de los campos es el orden semántico de los datos, no una composición. El panel comprueba el formulario de datos de una versión y no reproduce páginas del sitio. Se propone que un tipo de campo o un dato público nuevo requiera un consumidor real, revisión de código y cambio versionado del contrato.
+
 ## Decisión
 
 Dos colecciones Payload estables, registradas por el servidor, más un libro de auditoría:
@@ -72,11 +76,11 @@ El panel sigue siendo el de Payload: las vistas de lista y documento de las cole
 | --- | --- |
 | Tipo: sitio | Selector con nombre, `siteId` y estado; los sitios archivados no se pueden elegir |
 | Tipo: versión | Se propone la siguiente al elegir sitio o clave. No se recalcula al guardar: un formulario obsoleto recibe 409 y conserva lo escrito hasta que el autor vuelva a consultar |
-| Tipo: campos | Tipos con nombre en español; al cambiar de tipo se vacían las restricciones que dejan de aplicar. Lista de problemas, vista previa deshabilitada y copia explícita de los campos de la última versión |
+| Tipo: campos | Tipos con nombre en español; al cambiar de tipo se vacían las restricciones que dejan de aplicar. Lista de problemas, formulario de datos de comprobación (controles deshabilitados, sin datos; no es una vista de página) y copia explícita de los campos de la última versión |
 | Registro: tipo y versión | `Sitio (siteId) — Nombre · clave · vN`. Uno nuevo solo ofrece últimas versiones de sitios escribibles donde se es `editor`; uno existente, su versión fijada o la última del mismo tipo |
 | Registro: valores | Un control por tipo: línea, área de texto, entero, Sí/No/sin valor, fecha y selección. Un control vacío omite la clave |
 | Listas | Sitio y versión con nombre, indicando si está superada |
-| Tipo: campo «Público» | Casilla por campo, desmarcada por defecto. El asistente y la vista previa indican «público si se expone y publica» o «privado» |
+| Tipo: campo «Público» | Casilla por campo, desmarcada por defecto. El asistente y el formulario de comprobación indican «público si se expone y publica» o «privado» |
 | Registro: flujo editorial | Estado y revisión, lectura pública efectiva y su motivo, campos públicos de la versión, roles propios, historial y solo los botones que el servidor considera disponibles. Retirar y archivar piden confirmación. Con cambios sin guardar los botones se desactivan: el flujo actúa sobre la revisión guardada. Tras guardar o actuar se vuelve a consultar |
 | Exposición: versión | Selector `Sitio — Nombre · clave · vN · públicos: …` (o «sin campos públicos»); motivo obligatorio; sitio y actor los asigna el servidor |
 
@@ -118,7 +122,7 @@ Reglas del formulario:
 
 ## Lectura pública
 
-`GET /public/v1/records?siteId&type&page&limit` y `GET /public/v1/record?siteId&type&id`: contrato 1.1.0, aditivo, en `packages/contracts/public-declarative-v1.ts`, con OpenAPI 3.1, validador de ejecución y cliente generado. Comparten la base TER-13: `PUBLIC_READ_SITE_IDS`, sitio `active`, consulta cerrada, instantánea `repeatable read` con presupuesto de 8 s (`public/snapshot.ts`), `Cache-Control: private, no-store, max-age=0`, `X-Robots-Tag: noindex, nofollow` y los mismos sobres de error. Un tipo desconocido, privado o retirado da el mismo 404. Cada elemento es `{ id, typeVersion, fields: [{ key, label, type, value }] }`, solo con campos públicos que tienen valor, en el orden de la versión. Etiquetas y valores son texto plano: el consumidor no debe interpretarlos como marcado. El listado ordena por id y sigue la ventana de páginas 1–100 del listado TER-13. `apps/web` no cambia: adoptar estos endpoints es decisión del consumidor.
+`GET /public/v1/records?siteId&type&page&limit` y `GET /public/v1/record?siteId&type&id`: añadida en el contrato 1.1.0 (aditiva; versión vigente 1.1.1), en `packages/contracts/public-declarative-v1.ts`, con OpenAPI 3.1, validador de ejecución y cliente generado. Comparten la base TER-13: `PUBLIC_READ_SITE_IDS`, sitio `active`, consulta cerrada, instantánea `repeatable read` con presupuesto de 8 s (`public/snapshot.ts`), `Cache-Control: private, no-store, max-age=0`, `X-Robots-Tag: noindex, nofollow` y los mismos sobres de error. Un tipo desconocido, privado o retirado da el mismo 404. Cada elemento es `{ id, typeVersion, fields: [{ key, label, type, value }] }`, solo con campos públicos que tienen valor, en el orden de la versión. Etiquetas y valores son texto plano: el consumidor no debe interpretarlos como marcado. El listado ordena por id y sigue la ventana de páginas 1–100 del listado TER-13. `apps/web` no cambia: adoptar estos endpoints es decisión del consumidor.
 
 ## Tipos de campo adicionales
 
@@ -141,7 +145,7 @@ No se añade ninguno. Ningún criterio de aceptación lo exige y cada tipo ampl�
 4. Identificador público estable (slug u opaco) en lugar del id interno.
 5. Políticas por tipo declarativo en lugar de por modelo `declarative-entries` y sitio.
 6. Tipos de campo adicionales (ver arriba) y localización.
-7. Adopción del contrato 1.1.0 por `apps/web`, indexación y rutas públicas (no autorizadas aquí).
+7. Adopción del contrato v1 (1.1.x) por `apps/web`, indexación y rutas públicas (no autorizadas aquí).
 8. Integración del flujo declarativo en el Espacio editorial.
 
 ## Verificación
