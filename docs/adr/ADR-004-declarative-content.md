@@ -133,6 +133,16 @@ No se añade ninguno. Ningún criterio de aceptación lo exige y cada tipo ampl�
 - **Alcance de la base de datos.** PostgreSQL no valida `values` contra el tipo ni las transiciones del flujo (como en TER-9, `editorial_events` no tiene trigger de autoridad). El propietario de la base puede desactivar triggers; la huella detecta alteraciones de las copias publicadas, pero no las impide. `payload.db.*` omite los controles de lectura.
 - **Operación.** La auditoría se consulta por SQL y en el historial del registro; no registra intentos rechazados. Sin cuotas ni límites de frecuencia. El guard global serializa todas las escrituras.
 
+## Propuesta de cambio · TER-34 (propuesta, sin aprobar)
+
+Contexto: la auditoría del 26/11 observó que `editorial_events` no tenía control de autoridad en la base y que la lectura pública confía en el último evento `publish` y su huella, mientras la aplicación se conectaba como propietaria. Propuesta implementada en `20261127_100001_db_authority` y [roles PostgreSQL](../security/DATABASE_ROLES.md):
+
+- La aplicación usa `illapa_app` (sin DDL, sin propiedad, sin `TRUNCATE`; `declarative_events` solo lo escribe el trigger `SECURITY DEFINER`); migraciones y restauraciones, `illapa_owner`.
+- `editorial_events` vuelve a derivar el estado de la revisión desde eventos anteriores y exige rol vigente, ciclo del sitio, separación (ningún autor del registro revisa), voto único, quórum y opciones de la política fijada en el envío, publicación vigente para `withdraw` y registro no archivado. `editorial_revisions` exige la instantánea del trigger del mismo actor; `editorial_resources`, una revisión registrada del mismo sitio.
+- Sustituye la frase de *Límites conocidos* «PostgreSQL no valida … las transiciones del flujo»: ahora las valida contra los datos de gobierno; sigue sin validar `values` contra el tipo (lo hace la aplicación y cada lectura). El propietario y el superusuario siguen fuera de la frontera; quien robe `illapa_app` aún puede suplantar a miembros reales con los roles.
+
+Decisiones humanas: aceptar esta frontera; decidir si se añade atestación HMAC de eventos verificada por la lectura pública.
+
 ## Pendiente de decisión humana
 
 1. Aceptar la regla de cuatro ojos para exponer (impide exponer con un único administrador sin delegado).

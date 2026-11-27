@@ -76,7 +76,7 @@ Además se bloquea el recurso con `FOR UPDATE` y se exige `expectedVersion`. Dos
 
 El adaptador 3.93.0 expone la conexión Drizzle transaccional en `db.sessions[transactionID].db`; el pequeño puente tipado de `authority.ts` usa esa conexión. Toda operación Payload relacionada recibe el mismo `req`. No se reutilizan transacciones del llamador ni claims de autoridad antiguos. Revisar esta integración y repetir las pruebas antes de actualizar Payload.
 
-Las escrituras nativas de las colecciones compuestas requieren una capacidad privada por identidad de `req` en un WeakSet, habilitada únicamente mientras el servicio ejecuta su escritura. No se transmite por JSON, headers o `req.context`. Las operaciones internas que consultan versiones usan `overrideAccess: true` después de autorizar; las escrituras utilizan `overrideAccess: false`. Ningún endpoint acepta una opción para activar esa capacidad. El acceso SQL directo, las credenciales de propietario de la base y el código servidor desplegado pertenecen al límite de confianza del operador.
+Las escrituras nativas de las colecciones compuestas requieren una capacidad privada por identidad de `req` en un WeakSet, habilitada únicamente mientras el servicio ejecuta su escritura. No se transmite por JSON, headers o `req.context`. Las operaciones internas que consultan versiones usan `overrideAccess: true` después de autorizar; las escrituras utilizan `overrideAccess: false`. Ningún endpoint acepta una opción para activar esa capacidad. Las credenciales de propietario y superusuario de la base y el código servidor desplegado quedan fuera de la frontera de confianza. Desde TER-34 (propuesto) la aplicación usa un rol runtime sin DDL y la base vuelve a comprobar cada evento editorial, revisión y transición de medios; quien robe esa credencial aún puede suplantar a miembros reales con los roles necesarios. Ver [roles PostgreSQL y frontera de confianza](DATABASE_ROLES.md).
 
 No existe ruta GraphQL en el CMS ni tareas/jobs editoriales configurados. Una integración futura debe pasar por el mismo servicio, no crear otra vía de escritura privilegiada.
 
@@ -122,7 +122,7 @@ Riesgos que requieren revisión:
 
 1. El bloqueo global compartido privilegia seguridad y claridad sobre concurrencia entre sitios; medir contención antes de incorporar cargas comerciales. Cualquier partición futura debe mantener el orden con revocaciones de Users.
 2. El puente de transacciones utiliza una estructura del adaptador fijado; no actualizar dependencias sin repetir integración. Versiones y eventos crecen sin poda: falta una política de retención que preserve evidencia referenciada.
-3. No se certifican colecciones comerciales, contenido localizado/compuesto, medios gobernados, publicación pública, interfaz editorial ni operación de producción. Tampoco se protege contra un propietario de PostgreSQL que desactive triggers deliberadamente.
+3. No se certifican colecciones comerciales, contenido localizado/compuesto, medios gobernados, publicación pública, interfaz editorial ni operación de producción. Tampoco se protege contra un propietario o superusuario de PostgreSQL que desactive triggers deliberadamente; desde TER-34 la aplicación no usa esas credenciales ([roles](DATABASE_ROLES.md)).
 
 No se realizó merge ni despliegue. No hay herramienta Linear conectada en esta sesión: el ticket no se modificó. Estado recomendado cuando el HEAD final esté verde: **In Review**, nunca Done antes de aprobación y merge.
 
