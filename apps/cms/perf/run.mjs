@@ -51,7 +51,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 500))
   }
   assert.ok(ready, 'production server failed readiness')
-  command(tool, [...prefix, 'exec', 'payload', 'run', 'perf/main.ts'], 'benchmark', { PERF_PHASE: process.env.PERF_FAULT_ONLY === '1' ? 'fault' : 'bench' })
+  command(tool, [...prefix, 'exec', 'payload', 'run', process.env.PERF_QUERY_ONLY === '1' ? 'test/perf-query-budget.integration.ts' : 'perf/main.ts'], 'benchmark', { PERF_PHASE: process.env.PERF_FAULT_ONLY === '1' ? 'fault' : 'bench' })
   if (process.env.PERF_COMPARE === '1') {
     writeFileSync(path.join(output, 'baseline-ready'), 'baseline saved; waiting for continue-after')
     while (!existsSync(path.join(output, 'continue-after'))) await new Promise(resolve => setTimeout(resolve, 1000))
@@ -68,7 +68,7 @@ try {
     command(tool, [...prefix, 'exec', 'payload', 'run', 'perf/main.ts'], 'after-benchmark', { PERF_PHASE: 'bench', PERF_LABEL: 'after' })
   }
   command('docker', ['logs', 'illapa-perf-pg'], 'postgres')
-  assert.match(readFileSync(path.join(output, 'postgres.log'), 'utf8'), /canceling statement due to statement timeout/, 'PostgreSQL must confirm statement cancellation')
+  if (process.env.PERF_QUERY_ONLY !== '1') assert.match(readFileSync(path.join(output, 'postgres.log'), 'utf8'), /canceling statement due to statement timeout/, 'PostgreSQL must confirm statement cancellation')
 } finally {
   if (owned) {
     const fd = openSync(path.join(output, 'postgres.log'), 'w')
