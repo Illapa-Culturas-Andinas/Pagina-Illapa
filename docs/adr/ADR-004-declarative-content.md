@@ -72,11 +72,11 @@ El panel sigue siendo el de Payload: las vistas de lista y documento de las cole
 | --- | --- |
 | Tipo: sitio | Selector con nombre, `siteId` y estado; los sitios archivados no se pueden elegir |
 | Tipo: versión | Se propone la siguiente al elegir sitio o clave. No se recalcula al guardar: un formulario obsoleto recibe 409 y conserva lo escrito hasta que el autor vuelva a consultar |
-| Tipo: campos | Tipos con nombre en español; al cambiar de tipo se vacían las restricciones que dejan de aplicar. Lista de problemas, vista previa deshabilitada y copia explícita de los campos de la última versión |
+| Tipo: campos | Tipos con nombre en español; al cambiar de tipo se vacían las restricciones que dejan de aplicar. Lista de problemas, formulario de datos de comprobación (controles deshabilitados, sin datos; no es una vista de página) y copia explícita de los campos de la última versión |
 | Registro: tipo y versión | `Sitio (siteId) — Nombre · clave · vN`. Uno nuevo solo ofrece últimas versiones de sitios escribibles donde se es `editor`; uno existente, su versión fijada o la última del mismo tipo |
 | Registro: valores | Un control por tipo: línea, área de texto, entero, Sí/No/sin valor, fecha y selección. Un control vacío omite la clave |
 | Listas | Sitio y versión con nombre, indicando si está superada |
-| Tipo: campo «Público» | Casilla por campo, desmarcada por defecto. El asistente y la vista previa indican «público si se expone y publica» o «privado» |
+| Tipo: campo «Público» | Casilla por campo, desmarcada por defecto. El asistente y el formulario de comprobación indican «público si se expone y publica» o «privado» |
 | Registro: flujo editorial | Estado y revisión, lectura pública efectiva y su motivo, campos públicos de la versión, roles propios, historial y solo los botones que el servidor considera disponibles. Retirar y archivar piden confirmación. Con cambios sin guardar los botones se desactivan: el flujo actúa sobre la revisión guardada. Tras guardar o actuar se vuelve a consultar |
 | Exposición: versión | Selector `Sitio — Nombre · clave · vN · públicos: …` (o «sin campos públicos»); motivo obligatorio; sitio y actor los asigna el servidor |
 

@@ -8,8 +8,9 @@ import { useLatestDefinition } from './DefinitionFields'
 import { ValueInput } from './ValueInput'
 import './declarative.css'
 
-/** Browser-side checks, the form a version will produce, and a starting point
- * from the latest version. It never saves; saving stays with the panel.
+/** Browser-side checks of the data form a version defines, and a starting point
+ * from the latest version. It shows empty data controls, not a page of the site.
+ * It never saves; saving stays with the panel.
  */
 export function DefinitionAssistant() {
   const [fields] = useAllFormFields()
@@ -36,7 +37,7 @@ export function DefinitionAssistant() {
   }
 
   return <section className="declarative" aria-labelledby="declarative-assistant-heading">
-    <h3 id="declarative-assistant-heading">{creating ? 'Comprobación y vista previa' : 'Vista previa del formulario'}</h3>
+    <h3 id="declarative-assistant-heading">{creating ? 'Comprobación de campos y formulario de datos' : 'Comprobación del formulario de datos'}</h3>
     {latest && <div className="declarative__notice">
       <button type="button" disabled={processing || !source} onClick={copy}>
         {rows ? `Reemplazar campos con los de v${latest.version}` : `Copiar campos de v${latest.version}`}
@@ -55,6 +56,6 @@ export function DefinitionAssistant() {
         <ValueInput attribute={attribute} id={`declarative-preview-${attribute.key}`} value={undefined} disabled onChange={() => {}} />
         <p className="declarative__hint">{describeAttribute(attribute)}</p>
       </div>)}
-    </fieldset> : <p className="declarative__hint">La vista previa aparece cuando todos los campos son válidos.</p>}
+    </fieldset> : <p className="declarative__hint">El formulario de datos aparece cuando todos los campos son válidos.</p>}
   </section>
 }
