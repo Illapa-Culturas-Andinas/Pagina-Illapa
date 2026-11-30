@@ -7,6 +7,8 @@
  *   AUTHORITY_PHASE=down  schema without the authority migration
  *   AUTHORITY_PHASE=up    schema with it: the same writes, attested, and an
  *                         unattested coherent decision is refused.
+ *   AUTHORITY_PHASE=restored  as up, on a clone restored from a backup (TER-33)
+ *                         once the owner reinstalled the attestation key.
  * Synthetic data only; refuses anything but a marked disposable database.
  */
 import assert from 'node:assert/strict'
@@ -18,7 +20,7 @@ import { editorialFields } from '../src/collections/content/fields'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 
 const phase = process.env.AUTHORITY_PHASE
-assert.ok(phase === 'down' || phase === 'up', 'AUTHORITY_PHASE must be down or up')
+assert.ok(phase === 'down' || phase === 'up' || phase === 'restored', 'AUTHORITY_PHASE must be down, up or restored')
 const database = new URL(process.env.DATABASE_URL || '')
 assert.equal(decodeURIComponent(database.username), 'illapa_app', 'runs as the runtime role')
 assert.match(database.pathname, /^\/illapa_disposable_[a-f0-9]{32}$/, 'disposable clone required')
@@ -28,7 +30,7 @@ const stamp = `${phase}${Date.now().toString(36)}`
 const password = 'authority-down-disposable-password'
 try {
   const migrated = (await payload.db.pool.query(`SELECT count(*)::integer AS n FROM payload_migrations WHERE name = '20261127_100001_db_authority'`)).rows[0].n
-  assert.equal(migrated, phase === 'up' ? 1 : 0, `schema is ${phase}`)
+  assert.equal(migrated, phase === 'down' ? 0 : 1, `schema is ${phase}`)
   const [existing] = (await payload.db.pool.query(`SELECT id FROM users WHERE role = 'administrator' ORDER BY id LIMIT 1`)).rows as { id: number }[]
   const seedDoc = existing ? await payload.findByID({ collection: 'users', id: existing.id, overrideAccess: true, depth: 0 })
     : await provisionAdministrator(payload, `authority-seed-${stamp}@example.test`, password)
@@ -65,10 +67,10 @@ try {
   assert.equal(doc.state, 'published')
   const claim = (await payload.db.pool.query(`SELECT state FROM route_claims WHERE site_id = $1 AND pathname = $2`, [site.id, pathname])).rows[0]
   assert.equal(claim?.state, 'published', 'published route claim')
-  if (phase === 'up') {
+  if (phase !== 'down') {
     // Everything written while the schema was down is still there and attestation is enforced again.
     const earlier = (await payload.db.pool.query(`SELECT count(*)::integer AS n FROM route_claims WHERE pathname LIKE '/authority-down%' AND state = 'published'`)).rows[0].n
-    assert.ok(earlier >= 1, 'publications made while down survive the up migration')
+    if (phase === 'up') assert.ok(earlier >= 1, 'publications made while down survive the up migration')
     await assert.rejects(payload.db.pool.query(`INSERT INTO sites (site_id, name, primary_locale, market, status, updated_at, created_at)
       VALUES ($1, 'Forged', 'en', 'global', 'active', now(), now())`, [`forged-${stamp}`]), /Application attestation required/)
   }
