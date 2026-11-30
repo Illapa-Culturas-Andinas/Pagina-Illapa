@@ -50,7 +50,7 @@ export function runPg(program, args, config, options = {}) {
       const adapted = [...args]
       if (fileIndex >= 0) adapted[fileIndex + 1] = containerFile
       adapted.splice(adapted.indexOf('--dbname'), 2)
-      result = spawnSync('docker', ['exec', container, 'pg_dump', '-U', config.user, '-d', config.database, '--format=custom', '--file', containerFile], { env, encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 })
+      result = spawnSync('docker', ['exec', container, 'pg_dump', '-U', config.user, '-d', config.database, ...adapted], { env, encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 })
       if (result.status === 0 && hostFile) {
         const copy = spawnSync('docker', ['cp', `${container}:${containerFile}`, hostFile], { env, encoding: 'utf8' })
         if (copy.status !== 0) throw new Error('docker cp failed while copying pg_dump')
