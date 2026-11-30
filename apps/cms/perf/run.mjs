@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, openSync, closeSync, readFileSync } from 'node:fs'
+import { mkdirSync, openSync, closeSync, readFileSync, existsSync, writeFileSync, unlinkSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import assert from 'node:assert/strict'
@@ -8,6 +8,7 @@ import net from 'node:net'
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const output = path.resolve('perf/results')
 mkdirSync(output, { recursive: true })
+for (const signal of ['baseline-ready', 'continue-after']) if (existsSync(path.join(output, signal))) unlinkSync(path.join(output, signal))
 const env = { ...process.env, DATABASE_URL: 'postgres://perf:perf_synthetic_only@127.0.0.1:55432/illapa_perf_test',
   PAYLOAD_SECRET: 'synthetic-disposable-performance-secret-only', PUBLIC_READ_SITE_IDS: 'perf-a,perf-b',
   ILLAPA_MEDIA_DIR: path.join(output, 'media'), NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' }
@@ -50,9 +51,24 @@ try {
     await new Promise(resolve => setTimeout(resolve, 500))
   }
   assert.ok(ready, 'production server failed readiness')
-  command(tool, [...prefix, 'exec', 'payload', 'run', 'perf/main.ts'], 'benchmark', { PERF_PHASE: process.env.PERF_FAULT_ONLY === '1' ? 'fault' : 'bench' })
+  command(tool, [...prefix, 'exec', 'payload', 'run', process.env.PERF_QUERY_ONLY === '1' ? 'test/perf-query-budget.integration.ts' : 'perf/main.ts'], 'benchmark', { PERF_PHASE: process.env.PERF_FAULT_ONLY === '1' ? 'fault' : 'bench' })
+  if (process.env.PERF_COMPARE === '1') {
+    writeFileSync(path.join(output, 'baseline-ready'), 'baseline saved; waiting for continue-after')
+    while (!existsSync(path.join(output, 'continue-after'))) await new Promise(resolve => setTimeout(resolve, 1000))
+    server.kill()
+    await new Promise(resolve => server.once('exit', resolve))
+    command(tool, [...prefix, 'build'], 'after-build')
+    const fdAfter = openSync(path.join(output, 'after-server.log'), 'w')
+    server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3102'], { env, stdio: ['ignore', fdAfter, fdAfter], windowsHide: true })
+    closeSync(fdAfter)
+    for (let i = 0; i < 120; i++) {
+      try { if ((await fetch('http://127.0.0.1:3102/public/v1/content?siteId=perf-a&pathname=%2Fpages%2F0000%2F')).status === 200) break } catch {}
+      await new Promise(resolve => setTimeout(resolve, 500))
+    }
+    command(tool, [...prefix, 'exec', 'payload', 'run', 'perf/main.ts'], 'after-benchmark', { PERF_PHASE: 'bench', PERF_LABEL: 'after' })
+  }
   command('docker', ['logs', 'illapa-perf-pg'], 'postgres')
-  assert.match(readFileSync(path.join(output, 'postgres.log'), 'utf8'), /canceling statement due to statement timeout/, 'PostgreSQL must confirm statement cancellation')
+  if (process.env.PERF_QUERY_ONLY !== '1') assert.match(readFileSync(path.join(output, 'postgres.log'), 'utf8'), /canceling statement due to statement timeout/, 'PostgreSQL must confirm statement cancellation')
 } finally {
   if (owned) {
     const fd = openSync(path.join(output, 'postgres.log'), 'w')

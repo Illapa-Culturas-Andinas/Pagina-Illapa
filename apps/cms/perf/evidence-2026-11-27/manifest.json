@@ -1,0 +1,21 @@
+{
+  "productBase": "d681e88eee6e32c0249c831d128ffc25e92541ba",
+  "beforeInstrumentation": "a5ba8f6",
+  "optimizedProduct": "169dd2d3c0cd8ea802cf518f486fe5eccccdc9ef",
+  "node": "24.22.1",
+  "postgresMajor": 17,
+  "countPerModelPerSite": 110,
+  "sites": 2,
+  "declarativeEntries": 442,
+  "definitionVersionsPerSite": 2,
+  "requestsPerBatch": 256,
+  "batchesPerPhase": 96,
+  "differentialCaptures": 42,
+  "differential": "status and complete bodies identical, including binary image",
+  "sharedHost": "Another agent compiling/testing; long observer gaps measured; source of host interference not isolated",
+  "beforeFault": "32/32 503; recovery32/32 200; no leaked transaction or lock observed",
+  "afterFault": "32/32 503 max4047.61ms; setup gate FAILED:8 lock waiters observed versus9 expected; recovery not executed in full matrix",
+  "matrixCommandExit": 1,
+  "performanceAcceptance": "NOT_MET: C8 has60 errors on perf-a/listing/last; repeat on idle machine required",
+  "rawResources": "Local ignored perf/results and external _checkpoints/logs-1127-perf/matrix; SHA256 above"
+}
