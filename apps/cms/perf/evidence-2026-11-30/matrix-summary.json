@@ -1,0 +1,5882 @@
+{
+ "caveat": "Latency and throughput of the two phases are NOT comparable: the laptop was on battery when the run ended and the after phase slowed down even on a route that issues no SQL. SQL counts, errors, byte differential and fault results are valid.",
+ "generatedAt": "2026-11-30T21:52:42.425Z",
+ "base": "d681e88eee6e32c0249c831d128ffc25e92541ba",
+ "measuredHead": "154295d61b5a940d16e1b9ab06c70c44460f5979",
+ "productHead": "154295d61b5a940d16e1b9ab06c70c44460f5979",
+ "node": "24.22.1",
+ "postgresMajor": 17,
+ "fixture": {
+  "sites": 2,
+  "contentPerModelPerSite": 110,
+  "publishedRoutesPerSite": 551,
+  "declarativeEntriesPerSite": 221,
+  "definitionVersionsPerSite": 2
+ },
+ "protocol": {
+  "hostLoad": "machine quiet: no other agents or builds from this session",
+  "requestsPerBatch": 256,
+  "concurrency": [
+   1,
+   8,
+   32
+  ],
+  "normalLoad": "C8 closed-loop per endpoint per instance; synthetic fixture; shared host; proposal for human acceptance",
+  "normalErrorsMaximum": 0,
+  "normal503Maximum": 0
+ },
+ "phases": {
+  "before": {
+   "rawSha256": {
+    "report": "fe33c6da5d6eb0418b8fc7c3398d58c74e794ca8a9b0dfb79ef7aca759a34872",
+    "resources": "e2029beff52f587d726f8945df6a1a78bac420489f19b12a89b32b23d4a1de70",
+    "responses": "992855d365a4efa40ac8f4fa01c869fdff1d5b691ffb0ffb3daaca7e42417d0d",
+    "sql": "302cd2fb9805b1d1761f10efc60a5eec5af8cecbac8b3631acfb5e364887eb34",
+    "explain": "cdd78eb54944f83b7ed3fbad6455adce1c47b305d6dbe13094d69a4efb37d8dd"
+   },
+   "complete": true,
+   "rows": [
+    {
+     "name": "perf-a/content/tours",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 36.96,
+     "p95": 56.73,
+     "p99": 63.83,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 25
+    },
+    {
+     "name": "perf-a/content/tours",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 95.02,
+     "p95": 126.86,
+     "p99": 221.76,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 79
+    },
+    {
+     "name": "perf-a/content/tours",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 402.93,
+     "p95": 544.29,
+     "p99": 600.75,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 75
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 30.74,
+     "p95": 50.28,
+     "p99": 58.15,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 31
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 75.01,
+     "p95": 106.01,
+     "p99": 247.58,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 98
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 298,
+     "p95": 440.51,
+     "p99": 502.2,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 95
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 33.32,
+     "p95": 57.21,
+     "p99": 68.81,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 28
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 83.56,
+     "p95": 127.77,
+     "p99": 218.79,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 87
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 335.29,
+     "p95": 425.84,
+     "p99": 515.49,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 90
+    },
+    {
+     "name": "perf-a/content/articles",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 33.99,
+     "p95": 52.31,
+     "p99": 61.24,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 28
+    },
+    {
+     "name": "perf-a/content/articles",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 88.99,
+     "p95": 136.08,
+     "p99": 203.18,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 82
+    },
+    {
+     "name": "perf-a/content/articles",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 384.56,
+     "p95": 497.08,
+     "p99": 617.41,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 79
+    },
+    {
+     "name": "perf-a/content/pages",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 35.59,
+     "p95": 56.98,
+     "p99": 80.17,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 26
+    },
+    {
+     "name": "perf-a/content/pages",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 103.84,
+     "p95": 157.71,
+     "p99": 193.56,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 72
+    },
+    {
+     "name": "perf-a/content/pages",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 452.75,
+     "p95": 578.95,
+     "p99": 621.28,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 68
+    },
+    {
+     "name": "perf-a/listing/first",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 410.13,
+     "p95": 599.87,
+     "p99": 755.37,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 109,
+     "rps": 2
+    },
+    {
+     "name": "perf-a/listing/first",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 993.8,
+     "p95": 1135.59,
+     "p99": 1170.18,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 109,
+     "rps": 8
+    },
+    {
+     "name": "perf-a/listing/first",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3473.16,
+     "p95": 4158.79,
+     "p99": 4229.61,
+     "errors": 40,
+     "unavailable": 40,
+     "activeConnections": 1,
+     "sqlPerRequest": 91.97,
+     "rps": 9
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 393.09,
+     "p95": 588.22,
+     "p99": 640.63,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 114,
+     "rps": 2
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 1102.58,
+     "p95": 1662.5,
+     "p99": 1770.68,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 114,
+     "rps": 7
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3835.88,
+     "p95": 4398.06,
+     "p99": 4710.16,
+     "errors": 71,
+     "unavailable": 71,
+     "activeConnections": 1,
+     "sqlPerRequest": 82.38,
+     "rps": 8
+    },
+    {
+     "name": "perf-a/listing/last",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 410.49,
+     "p95": 580.34,
+     "p99": 682.13,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 119,
+     "rps": 2
+    },
+    {
+     "name": "perf-a/listing/last",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 1167.23,
+     "p95": 1402.31,
+     "p99": 1482.66,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 119,
+     "rps": 7
+    },
+    {
+     "name": "perf-a/listing/last",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3951.34,
+     "p95": 4458.28,
+     "p99": 4604.17,
+     "errors": 57,
+     "unavailable": 57,
+     "activeConnections": 1,
+     "sqlPerRequest": 92.5,
+     "rps": 8
+    },
+    {
+     "name": "perf-a/listing/window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 105.43,
+     "p95": 147.31,
+     "p99": 174.05,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 29,
+     "rps": 9
+    },
+    {
+     "name": "perf-a/listing/window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 426.81,
+     "p95": 531.31,
+     "p99": 543.46,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 29,
+     "rps": 18
+    },
+    {
+     "name": "perf-a/listing/window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1567.7,
+     "p95": 2017.51,
+     "p99": 2158.37,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 29,
+     "rps": 18
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 1.5,
+     "p95": 3.94,
+     "p99": 6.07,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 523
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 9.48,
+     "p95": 20.43,
+     "p99": 26.5,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 689
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 56.74,
+     "p95": 82.55,
+     "p99": 100.3,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 483
+    },
+    {
+     "name": "perf-a/records",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 20.61,
+     "p95": 31.7,
+     "p99": 40.64,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 46
+    },
+    {
+     "name": "perf-a/records",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 37.89,
+     "p95": 49.59,
+     "p99": 124.97,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 193
+    },
+    {
+     "name": "perf-a/records",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 136.69,
+     "p95": 187.44,
+     "p99": 230.98,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 218
+    },
+    {
+     "name": "perf-a/record",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 18.23,
+     "p95": 30.86,
+     "p99": 44.72,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 52
+    },
+    {
+     "name": "perf-a/record",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 38.07,
+     "p95": 59.46,
+     "p99": 83.34,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 195
+    },
+    {
+     "name": "perf-a/record",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 131.9,
+     "p95": 224.18,
+     "p99": 266.57,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 219
+    },
+    {
+     "name": "perf-a/term",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 22.09,
+     "p95": 39.04,
+     "p99": 48.48,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 42
+    },
+    {
+     "name": "perf-a/term",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 42.59,
+     "p95": 64.63,
+     "p99": 115.59,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 169
+    },
+    {
+     "name": "perf-a/term",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 166.11,
+     "p95": 208.74,
+     "p99": 248.78,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 181
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 95.98,
+     "p95": 155.63,
+     "p99": 216.94,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 61,
+     "rps": 10
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 180.52,
+     "p95": 266.07,
+     "p99": 317.91,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 61,
+     "rps": 42
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 695.7,
+     "p95": 786.2,
+     "p99": 855.1,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 61,
+     "rps": 46
+    },
+    {
+     "name": "perf-a/settings",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 356.65,
+     "p95": 476.15,
+     "p99": 522.14,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 138,
+     "rps": 3
+    },
+    {
+     "name": "perf-a/settings",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 774.43,
+     "p95": 925.61,
+     "p99": 1033.66,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 138,
+     "rps": 10
+    },
+    {
+     "name": "perf-a/settings",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3142.66,
+     "p95": 3751.34,
+     "p99": 3950.13,
+     "errors": 1,
+     "unavailable": 1,
+     "activeConnections": 1,
+     "sqlPerRequest": 137.46,
+     "rps": 10
+    },
+    {
+     "name": "perf-a/image",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 47.85,
+     "p95": 76.94,
+     "p99": 101.96,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 19
+    },
+    {
+     "name": "perf-a/image",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 110.35,
+     "p95": 170.9,
+     "p99": 271.77,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 67
+    },
+    {
+     "name": "perf-a/image",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 435.08,
+     "p95": 531.17,
+     "p99": 594.27,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 71
+    },
+    {
+     "name": "perf-b/content/tours",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 34.06,
+     "p95": 53.73,
+     "p99": 65.17,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 28
+    },
+    {
+     "name": "perf-b/content/tours",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 87.47,
+     "p95": 144.89,
+     "p99": 190.57,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 82
+    },
+    {
+     "name": "perf-b/content/tours",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 379.18,
+     "p95": 494.44,
+     "p99": 521.52,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 81
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 32.38,
+     "p95": 58.44,
+     "p99": 80.75,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 28
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 65.74,
+     "p95": 82.71,
+     "p99": 184.35,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 112
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 281.48,
+     "p95": 355.33,
+     "p99": 399.92,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 107
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 32.71,
+     "p95": 51.52,
+     "p99": 79.6,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 28
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 81,
+     "p95": 109.27,
+     "p99": 150.61,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 95
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 299.96,
+     "p95": 409.88,
+     "p99": 496.39,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 100
+    },
+    {
+     "name": "perf-b/content/articles",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 36.97,
+     "p95": 62.17,
+     "p99": 84.69,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 25
+    },
+    {
+     "name": "perf-b/content/articles",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 81.44,
+     "p95": 100.7,
+     "p99": 199.57,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 92
+    },
+    {
+     "name": "perf-b/content/articles",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 336.24,
+     "p95": 464.11,
+     "p99": 509.99,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 91
+    },
+    {
+     "name": "perf-b/content/pages",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 37.81,
+     "p95": 60.36,
+     "p99": 78,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 24
+    },
+    {
+     "name": "perf-b/content/pages",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 93.3,
+     "p95": 160.68,
+     "p99": 206.18,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 79
+    },
+    {
+     "name": "perf-b/content/pages",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 434.15,
+     "p95": 566.38,
+     "p99": 614.55,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 12,
+     "rps": 71
+    },
+    {
+     "name": "perf-b/listing/first",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 370.82,
+     "p95": 507.74,
+     "p99": 600.4,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 109,
+     "rps": 3
+    },
+    {
+     "name": "perf-b/listing/first",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 981.73,
+     "p95": 1142.69,
+     "p99": 1233.37,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 109,
+     "rps": 8
+    },
+    {
+     "name": "perf-b/listing/first",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3365.87,
+     "p95": 4122.99,
+     "p99": 4657.41,
+     "errors": 43,
+     "unavailable": 43,
+     "activeConnections": 1,
+     "sqlPerRequest": 90.69,
+     "rps": 9
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 392.48,
+     "p95": 502.27,
+     "p99": 562.98,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 114,
+     "rps": 2
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 1085.09,
+     "p95": 1255.84,
+     "p99": 1386.79,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 114,
+     "rps": 7
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3780.42,
+     "p95": 4337.08,
+     "p99": 4611.83,
+     "errors": 48,
+     "unavailable": 48,
+     "activeConnections": 1,
+     "sqlPerRequest": 92.63,
+     "rps": 8
+    },
+    {
+     "name": "perf-b/listing/last",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 411.7,
+     "p95": 548.73,
+     "p99": 621.29,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 119,
+     "rps": 2
+    },
+    {
+     "name": "perf-b/listing/last",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 1185.13,
+     "p95": 1495.48,
+     "p99": 1591.86,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 119,
+     "rps": 7
+    },
+    {
+     "name": "perf-b/listing/last",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 4098.27,
+     "p95": 5122.09,
+     "p99": 5328.01,
+     "errors": 81,
+     "unavailable": 81,
+     "activeConnections": 1,
+     "sqlPerRequest": 81.35,
+     "rps": 8
+    },
+    {
+     "name": "perf-b/listing/window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 213.44,
+     "p95": 319.6,
+     "p99": 359.41,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 29,
+     "rps": 4
+    },
+    {
+     "name": "perf-b/listing/window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 688.88,
+     "p95": 897.34,
+     "p99": 963.98,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 29,
+     "rps": 12
+    },
+    {
+     "name": "perf-b/listing/window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 2929.98,
+     "p95": 3632.73,
+     "p99": 3801.79,
+     "errors": 5,
+     "unavailable": 5,
+     "activeConnections": 1,
+     "sqlPerRequest": 28.43,
+     "rps": 11
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 2.69,
+     "p95": 5.54,
+     "p99": 8.61,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 330
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 9.7,
+     "p95": 33.69,
+     "p99": 47.85,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 606
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 41.49,
+     "p95": 108.45,
+     "p99": 118.98,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 547
+    },
+    {
+     "name": "perf-b/records",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 39.48,
+     "p95": 79.34,
+     "p99": 91.5,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 23
+    },
+    {
+     "name": "perf-b/records",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 59.69,
+     "p95": 87.11,
+     "p99": 210.47,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 122
+    },
+    {
+     "name": "perf-b/records",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 207.71,
+     "p95": 315.18,
+     "p99": 385.07,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 143
+    },
+    {
+     "name": "perf-b/record",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 36.64,
+     "p95": 69.16,
+     "p99": 76.82,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 24
+    },
+    {
+     "name": "perf-b/record",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 47.52,
+     "p95": 75.82,
+     "p99": 180.87,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 148
+    },
+    {
+     "name": "perf-b/record",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 199.96,
+     "p95": 286.81,
+     "p99": 308.18,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 10,
+     "rps": 148
+    },
+    {
+     "name": "perf-b/term",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 35.61,
+     "p95": 75.29,
+     "p99": 97.81,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 24
+    },
+    {
+     "name": "perf-b/term",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 71.57,
+     "p95": 135.62,
+     "p99": 176.06,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 95
+    },
+    {
+     "name": "perf-b/term",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 283.2,
+     "p95": 376.19,
+     "p99": 393.53,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 13,
+     "rps": 108
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 225.91,
+     "p95": 405.79,
+     "p99": 461.26,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 61,
+     "rps": 4
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 309.69,
+     "p95": 457.42,
+     "p99": 503.9,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 61,
+     "rps": 24
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1287.71,
+     "p95": 1918.92,
+     "p99": 2103.48,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 61,
+     "rps": 24
+    },
+    {
+     "name": "perf-b/settings",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 731.2,
+     "p95": 1233.39,
+     "p99": 1378.42,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 138,
+     "rps": 1
+    },
+    {
+     "name": "perf-b/settings",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 2964.43,
+     "p95": 3225.95,
+     "p99": 3329.47,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 138,
+     "rps": 3
+    },
+    {
+     "name": "perf-b/settings",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3097.97,
+     "p95": 5042.19,
+     "p99": 5621.01,
+     "errors": 183,
+     "unavailable": 183,
+     "activeConnections": 1,
+     "sqlPerRequest": 39.35,
+     "rps": 9
+    },
+    {
+     "name": "perf-b/image",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 131.98,
+     "p95": 180.58,
+     "p99": 211.23,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 8
+    },
+    {
+     "name": "perf-b/image",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 404.09,
+     "p95": 482.12,
+     "p99": 552.35,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 19
+    },
+    {
+     "name": "perf-b/image",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1787.63,
+     "p95": 2134.6,
+     "p99": 2152.59,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 17
+    }
+   ],
+   "requests": 24576,
+   "errors": 529,
+   "unavailable": 529,
+   "resources": {
+    "samples": 956,
+    "nodeCpuSeconds": 1254.66,
+    "nodeWorkingSetMaxMiB": 350.45,
+    "nodePrivateMaxMiB": 382.14,
+    "postgresCpuMaxPercent": 206.2,
+    "postgresMemoryPeakSample": "150.7MiB / 7.608GiB",
+    "connectionsMax": 13,
+    "activeConnectionsMax": 9,
+    "maxSampleGapSeconds": 7.31
+   },
+   "resourcesByBatch": {
+    "perf-a/content/tours|C1": {
+     "samples": 6,
+     "nodeCpuSeconds": 3.47,
+     "nodeWorkingSetMaxMiB": 263.06,
+     "nodePrivateMaxMiB": 299.93,
+     "postgresCpuMaxPercent": 32.1,
+     "postgresMemoryPeakSample": "97.37MiB / 7.608GiB",
+     "connectionsMax": 4,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.01
+    },
+    "perf-a/content/tours|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.59,
+     "nodeWorkingSetMaxMiB": 273.29,
+     "nodePrivateMaxMiB": 301.4,
+     "postgresCpuMaxPercent": 140.16,
+     "postgresMemoryPeakSample": "128.6MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 2.03
+    },
+    "perf-a/content/tours|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.33,
+     "nodeWorkingSetMaxMiB": 301,
+     "nodePrivateMaxMiB": 327.95,
+     "postgresCpuMaxPercent": 143.34,
+     "postgresMemoryPeakSample": "133.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 1.93
+    },
+    "perf-a/content/destinations|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 1.92,
+     "nodeWorkingSetMaxMiB": 322.01,
+     "nodePrivateMaxMiB": 350.43,
+     "postgresCpuMaxPercent": 34.25,
+     "postgresMemoryPeakSample": "133.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.02
+    },
+    "perf-a/content/destinations|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.73,
+     "nodeWorkingSetMaxMiB": 216.67,
+     "nodePrivateMaxMiB": 226.5,
+     "postgresCpuMaxPercent": 157.92,
+     "postgresMemoryPeakSample": "120.8MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 1.94
+    },
+    "perf-a/content/destinations|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.41,
+     "nodeWorkingSetMaxMiB": 264.99,
+     "nodePrivateMaxMiB": 298.5,
+     "postgresCpuMaxPercent": 162.28,
+     "postgresMemoryPeakSample": "124.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 1.77
+    },
+    "perf-a/content/experiences|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 2.22,
+     "nodeWorkingSetMaxMiB": 284.8,
+     "nodePrivateMaxMiB": 318.75,
+     "postgresCpuMaxPercent": 32.63,
+     "postgresMemoryPeakSample": "124.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 2.01
+    },
+    "perf-a/content/experiences|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.63,
+     "nodeWorkingSetMaxMiB": 300.88,
+     "nodePrivateMaxMiB": 333,
+     "postgresCpuMaxPercent": 143.68,
+     "postgresMemoryPeakSample": "120.4MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 1.94
+    },
+    "perf-a/content/experiences|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.39,
+     "nodeWorkingSetMaxMiB": 323.43,
+     "nodePrivateMaxMiB": 353.51,
+     "postgresCpuMaxPercent": 158.17,
+     "postgresMemoryPeakSample": "124.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 1.94
+    },
+    "perf-a/content/articles|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 2.25,
+     "nodeWorkingSetMaxMiB": 336.13,
+     "nodePrivateMaxMiB": 366.39,
+     "postgresCpuMaxPercent": 37.76,
+     "postgresMemoryPeakSample": "124.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.03
+    },
+    "perf-a/content/articles|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.69,
+     "nodeWorkingSetMaxMiB": 350.45,
+     "nodePrivateMaxMiB": 382.14,
+     "postgresCpuMaxPercent": 148.49,
+     "postgresMemoryPeakSample": "123.1MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 1.91
+    },
+    "perf-a/content/articles|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.95,
+     "nodeWorkingSetMaxMiB": 249.59,
+     "nodePrivateMaxMiB": 290.83,
+     "postgresCpuMaxPercent": 142.86,
+     "postgresMemoryPeakSample": "126.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.06
+    },
+    "perf-a/content/pages|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 2.88,
+     "nodeWorkingSetMaxMiB": 270.42,
+     "nodePrivateMaxMiB": 295.35,
+     "postgresCpuMaxPercent": 32.94,
+     "postgresMemoryPeakSample": "128.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.06
+    },
+    "perf-a/content/pages|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.31,
+     "nodeWorkingSetMaxMiB": 274.41,
+     "nodePrivateMaxMiB": 296.45,
+     "postgresCpuMaxPercent": 123.78,
+     "postgresMemoryPeakSample": "136.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.18
+    },
+    "perf-a/content/pages|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.36,
+     "nodeWorkingSetMaxMiB": 279.73,
+     "nodePrivateMaxMiB": 296.1,
+     "postgresCpuMaxPercent": 128.03,
+     "postgresMemoryPeakSample": "141.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 2.39
+    },
+    "perf-a/listing/first|C1": {
+     "samples": 55,
+     "nodeCpuSeconds": 37.47,
+     "nodeWorkingSetMaxMiB": 283.71,
+     "nodePrivateMaxMiB": 298.53,
+     "postgresCpuMaxPercent": 35.87,
+     "postgresMemoryPeakSample": "141.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.69
+    },
+    "perf-a/listing/first|C8": {
+     "samples": 16,
+     "nodeCpuSeconds": 31.73,
+     "nodeWorkingSetMaxMiB": 285.99,
+     "nodePrivateMaxMiB": 298.2,
+     "postgresCpuMaxPercent": 157.59,
+     "postgresMemoryPeakSample": "133.1MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 6,
+     "maxSampleGapSeconds": 2.02
+    },
+    "perf-a/listing/first|C32": {
+     "samples": 14,
+     "nodeCpuSeconds": 27.91,
+     "nodeWorkingSetMaxMiB": 293.13,
+     "nodePrivateMaxMiB": 305.32,
+     "postgresCpuMaxPercent": 169.17,
+     "postgresMemoryPeakSample": "138.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 2.33
+    },
+    "perf-a/listing/middle|C1": {
+     "samples": 55,
+     "nodeCpuSeconds": 38.39,
+     "nodeWorkingSetMaxMiB": 295.48,
+     "nodePrivateMaxMiB": 308.73,
+     "postgresCpuMaxPercent": 38.58,
+     "postgresMemoryPeakSample": "137.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.2
+    },
+    "perf-a/listing/middle|C8": {
+     "samples": 19,
+     "nodeCpuSeconds": 37.83,
+     "nodeWorkingSetMaxMiB": 299.37,
+     "nodePrivateMaxMiB": 310.77,
+     "postgresCpuMaxPercent": 142.78,
+     "postgresMemoryPeakSample": "136MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.19
+    },
+    "perf-a/listing/middle|C32": {
+     "samples": 15,
+     "nodeCpuSeconds": 29.94,
+     "nodeWorkingSetMaxMiB": 303.76,
+     "nodePrivateMaxMiB": 316.58,
+     "postgresCpuMaxPercent": 151.41,
+     "postgresMemoryPeakSample": "142.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 2.53
+    },
+    "perf-a/listing/last|C1": {
+     "samples": 56,
+     "nodeCpuSeconds": 38.31,
+     "nodeWorkingSetMaxMiB": 304.9,
+     "nodePrivateMaxMiB": 316.68,
+     "postgresCpuMaxPercent": 37.47,
+     "postgresMemoryPeakSample": "139MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.05
+    },
+    "perf-a/listing/last|C8": {
+     "samples": 20,
+     "nodeCpuSeconds": 38.91,
+     "nodeWorkingSetMaxMiB": 305.17,
+     "nodePrivateMaxMiB": 316.77,
+     "postgresCpuMaxPercent": 146.18,
+     "postgresMemoryPeakSample": "135.7MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 2.03
+    },
+    "perf-a/listing/last|C32": {
+     "samples": 16,
+     "nodeCpuSeconds": 31.02,
+     "nodeWorkingSetMaxMiB": 309.52,
+     "nodePrivateMaxMiB": 320.79,
+     "postgresCpuMaxPercent": 154.73,
+     "postgresMemoryPeakSample": "142.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.37
+    },
+    "perf-a/listing/window|C1": {
+     "samples": 15,
+     "nodeCpuSeconds": 13.2,
+     "nodeWorkingSetMaxMiB": 309.88,
+     "nodePrivateMaxMiB": 320.84,
+     "postgresCpuMaxPercent": 31.29,
+     "postgresMemoryPeakSample": "139MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.03
+    },
+    "perf-a/listing/window|C8": {
+     "samples": 8,
+     "nodeCpuSeconds": 13.7,
+     "nodeWorkingSetMaxMiB": 309.07,
+     "nodePrivateMaxMiB": 320.98,
+     "postgresCpuMaxPercent": 97.29,
+     "postgresMemoryPeakSample": "136.8MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.04
+    },
+    "perf-a/listing/window|C32": {
+     "samples": 7,
+     "nodeCpuSeconds": 13.7,
+     "nodeWorkingSetMaxMiB": 308.86,
+     "nodePrivateMaxMiB": 321.3,
+     "postgresCpuMaxPercent": 103.44,
+     "postgresMemoryPeakSample": "142.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 2.12
+    },
+    "perf-a/listing/outside-window|C1": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 307.11,
+     "nodePrivateMaxMiB": 319.31,
+     "postgresCpuMaxPercent": 0.04,
+     "postgresMemoryPeakSample": "138.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/listing/outside-window|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 307.14,
+     "nodePrivateMaxMiB": 319.31,
+     "postgresCpuMaxPercent": 0.03,
+     "postgresMemoryPeakSample": "138.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/listing/outside-window|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 307.14,
+     "nodePrivateMaxMiB": 319.31,
+     "postgresCpuMaxPercent": 0.03,
+     "postgresMemoryPeakSample": "138.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/records|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 0.81,
+     "nodeWorkingSetMaxMiB": 307.19,
+     "nodePrivateMaxMiB": 319.35,
+     "postgresCpuMaxPercent": 37.77,
+     "postgresMemoryPeakSample": "138.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 2.01
+    },
+    "perf-a/records|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 306.17,
+     "nodePrivateMaxMiB": 318.11,
+     "postgresCpuMaxPercent": 73.66,
+     "postgresMemoryPeakSample": "119.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/records|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 306.26,
+     "nodePrivateMaxMiB": 318.14,
+     "postgresCpuMaxPercent": 101.42,
+     "postgresMemoryPeakSample": "122.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/record|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 0.67,
+     "nodeWorkingSetMaxMiB": 305.25,
+     "nodePrivateMaxMiB": 317.55,
+     "postgresCpuMaxPercent": 25.3,
+     "postgresMemoryPeakSample": "122.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 1.84
+    },
+    "perf-a/record|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 305.36,
+     "nodePrivateMaxMiB": 318.54,
+     "postgresCpuMaxPercent": 78.03,
+     "postgresMemoryPeakSample": "122.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/record|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 303.62,
+     "nodePrivateMaxMiB": 315.19,
+     "postgresCpuMaxPercent": 122.36,
+     "postgresMemoryPeakSample": "122.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/term|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 0.91,
+     "nodeWorkingSetMaxMiB": 305.34,
+     "nodePrivateMaxMiB": 317.89,
+     "postgresCpuMaxPercent": 22.1,
+     "postgresMemoryPeakSample": "122.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.05
+    },
+    "perf-a/term|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 305.23,
+     "nodePrivateMaxMiB": 319.13,
+     "postgresCpuMaxPercent": 120.31,
+     "postgresMemoryPeakSample": "121.5MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/term|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 304.33,
+     "nodePrivateMaxMiB": 318.71,
+     "postgresCpuMaxPercent": 116.7,
+     "postgresMemoryPeakSample": "124.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/listing/taxonomy|C1": {
+     "samples": 13,
+     "nodeCpuSeconds": 5.92,
+     "nodeWorkingSetMaxMiB": 307.2,
+     "nodePrivateMaxMiB": 321.63,
+     "postgresCpuMaxPercent": 22.18,
+     "postgresMemoryPeakSample": "124.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.29
+    },
+    "perf-a/listing/taxonomy|C8": {
+     "samples": 3,
+     "nodeCpuSeconds": 3.34,
+     "nodeWorkingSetMaxMiB": 306.53,
+     "nodePrivateMaxMiB": 319.99,
+     "postgresCpuMaxPercent": 123.44,
+     "postgresMemoryPeakSample": "110.7MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.57
+    },
+    "perf-a/listing/taxonomy|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 2.86,
+     "nodeWorkingSetMaxMiB": 305.71,
+     "nodePrivateMaxMiB": 319.32,
+     "postgresCpuMaxPercent": 125.8,
+     "postgresMemoryPeakSample": "113.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 2.8
+    },
+    "perf-a/settings|C1": {
+     "samples": 48,
+     "nodeCpuSeconds": 25.97,
+     "nodeWorkingSetMaxMiB": 309.67,
+     "nodePrivateMaxMiB": 322.31,
+     "postgresCpuMaxPercent": 36.38,
+     "postgresMemoryPeakSample": "118MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.15
+    },
+    "perf-a/settings|C8": {
+     "samples": 13,
+     "nodeCpuSeconds": 23.3,
+     "nodeWorkingSetMaxMiB": 310.44,
+     "nodePrivateMaxMiB": 322.46,
+     "postgresCpuMaxPercent": 169.37,
+     "postgresMemoryPeakSample": "144.4MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.44
+    },
+    "perf-a/settings|C32": {
+     "samples": 12,
+     "nodeCpuSeconds": 24.28,
+     "nodeWorkingSetMaxMiB": 308.98,
+     "nodePrivateMaxMiB": 321.44,
+     "postgresCpuMaxPercent": 176.87,
+     "postgresMemoryPeakSample": "150.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.45
+    },
+    "perf-a/image|C1": {
+     "samples": 7,
+     "nodeCpuSeconds": 3.81,
+     "nodeWorkingSetMaxMiB": 307.81,
+     "nodePrivateMaxMiB": 320.71,
+     "postgresCpuMaxPercent": 39.42,
+     "postgresMemoryPeakSample": "148.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.04
+    },
+    "perf-a/image|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 2.09,
+     "nodeWorkingSetMaxMiB": 308.02,
+     "nodePrivateMaxMiB": 319.89,
+     "postgresCpuMaxPercent": 130.89,
+     "postgresMemoryPeakSample": "137.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 1.93
+    },
+    "perf-a/image|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.64,
+     "nodeWorkingSetMaxMiB": 308.51,
+     "nodePrivateMaxMiB": 320.52,
+     "postgresCpuMaxPercent": 139.96,
+     "postgresMemoryPeakSample": "142.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.1
+    },
+    "perf-b/content/tours|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 2.22,
+     "nodeWorkingSetMaxMiB": 307.81,
+     "nodePrivateMaxMiB": 321.06,
+     "postgresCpuMaxPercent": 33.95,
+     "postgresMemoryPeakSample": "142.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.02
+    },
+    "perf-b/content/tours|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.14,
+     "nodeWorkingSetMaxMiB": 308.79,
+     "nodePrivateMaxMiB": 321.55,
+     "postgresCpuMaxPercent": 147.14,
+     "postgresMemoryPeakSample": "128.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 1.85
+    },
+    "perf-b/content/tours|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.95,
+     "nodeWorkingSetMaxMiB": 309.91,
+     "nodePrivateMaxMiB": 323.49,
+     "postgresCpuMaxPercent": 145.96,
+     "postgresMemoryPeakSample": "133.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 8,
+     "maxSampleGapSeconds": 2
+    },
+    "perf-b/content/destinations|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 1.78,
+     "nodeWorkingSetMaxMiB": 309.93,
+     "nodePrivateMaxMiB": 323.49,
+     "postgresCpuMaxPercent": 34.08,
+     "postgresMemoryPeakSample": "132.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.01
+    },
+    "perf-b/content/destinations|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.06,
+     "nodeWorkingSetMaxMiB": 308.63,
+     "nodePrivateMaxMiB": 321.13,
+     "postgresCpuMaxPercent": 173.22,
+     "postgresMemoryPeakSample": "123.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 1.81
+    },
+    "perf-b/content/destinations|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 308.63,
+     "nodePrivateMaxMiB": 321.92,
+     "postgresCpuMaxPercent": 177.26,
+     "postgresMemoryPeakSample": "127MiB / 7.608GiB",
+     "connectionsMax": 13,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/content/experiences|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 2.39,
+     "nodeWorkingSetMaxMiB": 308.63,
+     "nodePrivateMaxMiB": 321.57,
+     "postgresCpuMaxPercent": 31.44,
+     "postgresMemoryPeakSample": "127.2MiB / 7.608GiB",
+     "connectionsMax": 13,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 1.91
+    },
+    "perf-b/content/experiences|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.28,
+     "nodeWorkingSetMaxMiB": 309.52,
+     "nodePrivateMaxMiB": 321.6,
+     "postgresCpuMaxPercent": 158.89,
+     "postgresMemoryPeakSample": "116.6MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 1.84
+    },
+    "perf-b/content/experiences|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.13,
+     "nodeWorkingSetMaxMiB": 309.02,
+     "nodePrivateMaxMiB": 320.93,
+     "postgresCpuMaxPercent": 170.97,
+     "postgresMemoryPeakSample": "120.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2
+    },
+    "perf-b/content/articles|C1": {
+     "samples": 6,
+     "nodeCpuSeconds": 2.83,
+     "nodeWorkingSetMaxMiB": 309.09,
+     "nodePrivateMaxMiB": 321.02,
+     "postgresCpuMaxPercent": 37.56,
+     "postgresMemoryPeakSample": "119.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.06
+    },
+    "perf-b/content/articles|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.36,
+     "nodeWorkingSetMaxMiB": 307.11,
+     "nodePrivateMaxMiB": 319.09,
+     "postgresCpuMaxPercent": 154.96,
+     "postgresMemoryPeakSample": "118.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 1.91
+    },
+    "perf-b/content/articles|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.25,
+     "nodeWorkingSetMaxMiB": 311.18,
+     "nodePrivateMaxMiB": 323.54,
+     "postgresCpuMaxPercent": 164.96,
+     "postgresMemoryPeakSample": "122.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.02
+    },
+    "perf-b/content/pages|C1": {
+     "samples": 6,
+     "nodeCpuSeconds": 2.77,
+     "nodeWorkingSetMaxMiB": 311.68,
+     "nodePrivateMaxMiB": 323.57,
+     "postgresCpuMaxPercent": 33.54,
+     "postgresMemoryPeakSample": "123.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.1
+    },
+    "perf-b/content/pages|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.98,
+     "nodeWorkingSetMaxMiB": 309.99,
+     "nodePrivateMaxMiB": 322.46,
+     "postgresCpuMaxPercent": 137.2,
+     "postgresMemoryPeakSample": "131.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.2
+    },
+    "perf-b/content/pages|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.98,
+     "nodeWorkingSetMaxMiB": 310.14,
+     "nodePrivateMaxMiB": 322.59,
+     "postgresCpuMaxPercent": 112.76,
+     "postgresMemoryPeakSample": "136.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.36
+    },
+    "perf-b/listing/first|C1": {
+     "samples": 50,
+     "nodeCpuSeconds": 33.22,
+     "nodeWorkingSetMaxMiB": 310.17,
+     "nodePrivateMaxMiB": 322.82,
+     "postgresCpuMaxPercent": 45.1,
+     "postgresMemoryPeakSample": "136.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.52
+    },
+    "perf-b/listing/first|C8": {
+     "samples": 16,
+     "nodeCpuSeconds": 31.28,
+     "nodeWorkingSetMaxMiB": 311.89,
+     "nodePrivateMaxMiB": 324.2,
+     "postgresCpuMaxPercent": 159.49,
+     "postgresMemoryPeakSample": "129.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 8,
+     "maxSampleGapSeconds": 2.02
+    },
+    "perf-b/listing/first|C32": {
+     "samples": 14,
+     "nodeCpuSeconds": 27.14,
+     "nodeWorkingSetMaxMiB": 311.91,
+     "nodePrivateMaxMiB": 324.27,
+     "postgresCpuMaxPercent": 162.96,
+     "postgresMemoryPeakSample": "133.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.53
+    },
+    "perf-b/listing/middle|C1": {
+     "samples": 52,
+     "nodeCpuSeconds": 35.19,
+     "nodeWorkingSetMaxMiB": 311.93,
+     "nodePrivateMaxMiB": 324.18,
+     "postgresCpuMaxPercent": 38.29,
+     "postgresMemoryPeakSample": "131.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.03
+    },
+    "perf-b/listing/middle|C8": {
+     "samples": 18,
+     "nodeCpuSeconds": 35.28,
+     "nodeWorkingSetMaxMiB": 311.79,
+     "nodePrivateMaxMiB": 323.96,
+     "postgresCpuMaxPercent": 147.48,
+     "postgresMemoryPeakSample": "130.7MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 2.02
+    },
+    "perf-b/listing/middle|C32": {
+     "samples": 15,
+     "nodeCpuSeconds": 29.09,
+     "nodeWorkingSetMaxMiB": 312.2,
+     "nodePrivateMaxMiB": 324.66,
+     "postgresCpuMaxPercent": 147.78,
+     "postgresMemoryPeakSample": "134.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.14
+    },
+    "perf-b/listing/last|C1": {
+     "samples": 54,
+     "nodeCpuSeconds": 37.03,
+     "nodeWorkingSetMaxMiB": 312.18,
+     "nodePrivateMaxMiB": 324.74,
+     "postgresCpuMaxPercent": 38.74,
+     "postgresMemoryPeakSample": "133.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.05
+    },
+    "perf-b/listing/last|C8": {
+     "samples": 20,
+     "nodeCpuSeconds": 38.45,
+     "nodeWorkingSetMaxMiB": 311.55,
+     "nodePrivateMaxMiB": 323.41,
+     "postgresCpuMaxPercent": 145.9,
+     "postgresMemoryPeakSample": "130.1MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 2.02
+    },
+    "perf-b/listing/last|C32": {
+     "samples": 15,
+     "nodeCpuSeconds": 32.03,
+     "nodeWorkingSetMaxMiB": 312.19,
+     "nodePrivateMaxMiB": 323.95,
+     "postgresCpuMaxPercent": 156.92,
+     "postgresMemoryPeakSample": "134.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 3.08
+    },
+    "perf-b/listing/window|C1": {
+     "samples": 26,
+     "nodeCpuSeconds": 24.5,
+     "nodeWorkingSetMaxMiB": 312.05,
+     "nodePrivateMaxMiB": 323.75,
+     "postgresCpuMaxPercent": 31.44,
+     "postgresMemoryPeakSample": "132.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.78
+    },
+    "perf-b/listing/window|C8": {
+     "samples": 9,
+     "nodeCpuSeconds": 22.88,
+     "nodeWorkingSetMaxMiB": 312.98,
+     "nodePrivateMaxMiB": 325.02,
+     "postgresCpuMaxPercent": 98.83,
+     "postgresMemoryPeakSample": "130.8MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 7,
+     "maxSampleGapSeconds": 2.87
+    },
+    "perf-b/listing/window|C32": {
+     "samples": 8,
+     "nodeCpuSeconds": 23.3,
+     "nodeWorkingSetMaxMiB": 313.51,
+     "nodePrivateMaxMiB": 325.25,
+     "postgresCpuMaxPercent": 105.45,
+     "postgresMemoryPeakSample": "135.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 3.29
+    },
+    "perf-b/listing/outside-window|C1": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 312.75,
+     "nodePrivateMaxMiB": 325.18,
+     "postgresCpuMaxPercent": 0.43,
+     "postgresMemoryPeakSample": "132.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/listing/outside-window|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 312.76,
+     "nodePrivateMaxMiB": 325.18,
+     "postgresCpuMaxPercent": 0.17,
+     "postgresMemoryPeakSample": "132.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/listing/outside-window|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 308.56,
+     "nodePrivateMaxMiB": 322.45,
+     "postgresCpuMaxPercent": 0.23,
+     "postgresMemoryPeakSample": "132.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/records|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 1.33,
+     "nodeWorkingSetMaxMiB": 309.73,
+     "nodePrivateMaxMiB": 323.26,
+     "postgresCpuMaxPercent": 30.96,
+     "postgresMemoryPeakSample": "132.4MiB / 7.608GiB",
+     "connectionsMax": 4,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.77
+    },
+    "perf-b/records|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 308.37,
+     "nodePrivateMaxMiB": 320.19,
+     "postgresCpuMaxPercent": 183.15,
+     "postgresMemoryPeakSample": "114MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/records|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 311.16,
+     "nodePrivateMaxMiB": 323.17,
+     "postgresCpuMaxPercent": 206.2,
+     "postgresMemoryPeakSample": "117.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/record|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 2.27,
+     "nodeWorkingSetMaxMiB": 309.63,
+     "nodePrivateMaxMiB": 321.55,
+     "postgresCpuMaxPercent": 24.9,
+     "postgresMemoryPeakSample": "117.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 3.07
+    },
+    "perf-b/record|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 309.64,
+     "nodePrivateMaxMiB": 321.55,
+     "postgresCpuMaxPercent": 143.12,
+     "postgresMemoryPeakSample": "109.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/record|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 309.74,
+     "nodePrivateMaxMiB": 321.62,
+     "postgresCpuMaxPercent": 152,
+     "postgresMemoryPeakSample": "113.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/term|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 2.19,
+     "nodeWorkingSetMaxMiB": 309.78,
+     "nodePrivateMaxMiB": 321.62,
+     "postgresCpuMaxPercent": 33.14,
+     "postgresMemoryPeakSample": "113.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 2.75
+    },
+    "perf-b/term|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 308.52,
+     "nodePrivateMaxMiB": 320.17,
+     "postgresCpuMaxPercent": 123.18,
+     "postgresMemoryPeakSample": "107.4MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/term|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 309.8,
+     "nodePrivateMaxMiB": 322.2,
+     "postgresCpuMaxPercent": 121.39,
+     "postgresMemoryPeakSample": "110.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/listing/taxonomy|C1": {
+     "samples": 19,
+     "nodeCpuSeconds": 14.47,
+     "nodeWorkingSetMaxMiB": 312.36,
+     "nodePrivateMaxMiB": 324.29,
+     "postgresCpuMaxPercent": 21.6,
+     "postgresMemoryPeakSample": "110.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.25
+    },
+    "perf-b/listing/taxonomy|C8": {
+     "samples": 3,
+     "nodeCpuSeconds": 5.75,
+     "nodeWorkingSetMaxMiB": 309.95,
+     "nodePrivateMaxMiB": 323.96,
+     "postgresCpuMaxPercent": 108.23,
+     "postgresMemoryPeakSample": "104.3MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.35
+    },
+    "perf-b/listing/taxonomy|C32": {
+     "samples": 3,
+     "nodeCpuSeconds": 6.47,
+     "nodeWorkingSetMaxMiB": 309.91,
+     "nodePrivateMaxMiB": 323.31,
+     "postgresCpuMaxPercent": 115.3,
+     "postgresMemoryPeakSample": "106.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.98
+    },
+    "perf-b/settings|C1": {
+     "samples": 66,
+     "nodeCpuSeconds": 59.14,
+     "nodeWorkingSetMaxMiB": 311.99,
+     "nodePrivateMaxMiB": 325.13,
+     "postgresCpuMaxPercent": 35.15,
+     "postgresMemoryPeakSample": "110.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.8
+    },
+    "perf-b/settings|C8": {
+     "samples": 16,
+     "nodeCpuSeconds": 82.98,
+     "nodeWorkingSetMaxMiB": 310.58,
+     "nodePrivateMaxMiB": 325.22,
+     "postgresCpuMaxPercent": 171.34,
+     "postgresMemoryPeakSample": "138.5MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 9,
+     "maxSampleGapSeconds": 6.62
+    },
+    "perf-b/settings|C32": {
+     "samples": 5,
+     "nodeCpuSeconds": 21.45,
+     "nodeWorkingSetMaxMiB": 306.79,
+     "nodePrivateMaxMiB": 323.29,
+     "postgresCpuMaxPercent": 142.76,
+     "postgresMemoryPeakSample": "143.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 7.31
+    },
+    "perf-b/image|C1": {
+     "samples": 8,
+     "nodeCpuSeconds": 10.23,
+     "nodeWorkingSetMaxMiB": 307.51,
+     "nodePrivateMaxMiB": 324.24,
+     "postgresCpuMaxPercent": 29.17,
+     "postgresMemoryPeakSample": "142.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.18
+    },
+    "perf-b/image|C8": {
+     "samples": 3,
+     "nodeCpuSeconds": 6.67,
+     "nodeWorkingSetMaxMiB": 307.51,
+     "nodePrivateMaxMiB": 324.24,
+     "postgresCpuMaxPercent": 132.73,
+     "postgresMemoryPeakSample": "131.5MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 6.05
+    },
+    "perf-b/image|C32": {
+     "samples": 3,
+     "nodeCpuSeconds": 7.86,
+     "nodeWorkingSetMaxMiB": 307.85,
+     "nodePrivateMaxMiB": 324.24,
+     "postgresCpuMaxPercent": 104.61,
+     "postgresMemoryPeakSample": "137.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 7.1
+    }
+   },
+   "fault": {
+    "capacity": 9,
+    "reserved": 1,
+    "maxLockWaiters": 9,
+    "statuses": {
+     "503": 32
+    },
+    "maxMs": 4160.56,
+    "serverBefore": [
+     {
+      "pid": 136,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "",
+      "backend_s": "2234.8",
+      "state_s": "2234.8"
+     },
+     {
+      "pid": 451,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "201.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 461,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "35.7",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 462,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "35.7",
+      "state_s": "0.3"
+     },
+     {
+      "pid": 463,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "35.7",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 464,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "35.7",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 465,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "35.7",
+      "state_s": "0.3"
+     },
+     {
+      "pid": 466,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "35.7",
+      "state_s": "0.3"
+     },
+     {
+      "pid": 467,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "35.7",
+      "state_s": "0.3"
+     },
+     {
+      "pid": 469,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "19.4",
+      "state_s": "0.0"
+     }
+    ],
+    "serverDuring": [
+     {
+      "pid": 136,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "",
+      "backend_s": "2235.0",
+      "state_s": "2234.9"
+     },
+     {
+      "pid": 451,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "202.1",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 461,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "35.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 462,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "35.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 463,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "35.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 464,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "35.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 465,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "35.8",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 466,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "35.8",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 467,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "35.8",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 469,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "19.6",
+      "state_s": "0.0"
+     }
+    ],
+    "recovery": {
+     "200": 32
+    },
+    "after": [
+     {
+      "state": "idle",
+      "wait_event_type": "Client",
+      "wait_event": "ClientRead",
+      "count": 12,
+      "oldest_transaction_seconds": null
+     }
+    ],
+    "verificationErrors": []
+   },
+   "captures": [
+    {
+     "name": "perf-a/content/tours",
+     "status": 200,
+     "sha256": "bdd59676d0f46cb015b8343aa41df0d30bee4f47393f32a55c0fde8f6768fafa"
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "status": 200,
+     "sha256": "f2d6ca0a998354f20bcc2349b9c1bc1538256af51d811b3c7ff8fbd00c5a518a"
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "status": 200,
+     "sha256": "2ab0a47235f04a442aae2fef2b07b06a4319a643f159b1a2f89f2397a58bb292"
+    },
+    {
+     "name": "perf-a/content/articles",
+     "status": 200,
+     "sha256": "060d62aa1230f06811b4b92229e7aa8036d9a9e49128a38709f359c5d12a8e82"
+    },
+    {
+     "name": "perf-a/content/pages",
+     "status": 200,
+     "sha256": "f8ddf618c748784a973ab17d1bd2da735afdb51946e02833fa7e2bba37f7b145"
+    },
+    {
+     "name": "perf-a/listing/first",
+     "status": 200,
+     "sha256": "2b7c79da1e8f47e91b5f43963d5ef5b106d0cecd48664cb4b5744fa1cfebb023"
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "status": 200,
+     "sha256": "a4f14b16c080ed08f4f6749fc65dcc31822ef73e21de28d0497cebc580dcaf0b"
+    },
+    {
+     "name": "perf-a/listing/last",
+     "status": 200,
+     "sha256": "10746cf8384d61dc4f0a75df0afc4430563e12618a961af3566d6ff2ca06d787"
+    },
+    {
+     "name": "perf-a/listing/window",
+     "status": 200,
+     "sha256": "27099f21176add949c9fa0d7ad5a256968ebf99d9e8c9d486650544ec675fd2f"
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "status": 400,
+     "sha256": "72dae54f1a3614dc484069947945350c39d40235862b6c19f0a0801d2e9a08e0"
+    },
+    {
+     "name": "perf-a/records",
+     "status": 200,
+     "sha256": "ebd6cb31a83a1288b15381660384f24b0cd46af91d62da9d70b3b1399f5b9628"
+    },
+    {
+     "name": "perf-a/record",
+     "status": 200,
+     "sha256": "95870ccb8b34eb27362beaa3dff74135a1e536ca777e021cbf12d1c658f26e45"
+    },
+    {
+     "name": "perf-a/term",
+     "status": 200,
+     "sha256": "2a9d28ba8414e8ad12a63cb99d05f5ce612d78918747121f16a8b6102e9c2fe5"
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "status": 200,
+     "sha256": "48cc40609e27dfa8ab9d12d6550cc5e4dcb5c6528c110031ba5351efebf4ff4e"
+    },
+    {
+     "name": "perf-a/settings",
+     "status": 200,
+     "sha256": "f7f4e58561be63138d63918fd4026e837e8e7f4cfacd4e7d53434e1fadf3ea06"
+    },
+    {
+     "name": "perf-a/image",
+     "status": 200,
+     "sha256": "26cf33d55b958a076d7a558232bd2580f50e628155d14ff354d92a163d091fa8"
+    },
+    {
+     "name": "perf-b/content/tours",
+     "status": 200,
+     "sha256": "d60f81ab2986a718fa8caefd002022ed07cbceb381343b2b1fbe206c4a73579e"
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "status": 200,
+     "sha256": "95b051a16bca37f174a53b8a2e316533978adc5951ff65ffdec0c078b64da4a0"
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "status": 200,
+     "sha256": "a3ce3960050d15c49d772fdb7e189796e839124651fdf3ddb273af1f252955da"
+    },
+    {
+     "name": "perf-b/content/articles",
+     "status": 200,
+     "sha256": "5f786c9f9554ee1c2e92caf494e45c54f1dea66ce6e4d3ff6f04cd4eba64c6a6"
+    },
+    {
+     "name": "perf-b/content/pages",
+     "status": 200,
+     "sha256": "160d2b37cec1b3acc46e7bef7d322ef420822553356d3a3c5f61ed353ba61a87"
+    },
+    {
+     "name": "perf-b/listing/first",
+     "status": 200,
+     "sha256": "4d49f60dd8430c831326c5c6e4efa2e3149387f2cf7987f427ce3898a7130377"
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "status": 200,
+     "sha256": "018e904fd03d581e4f892ab6cdf65c445ea7aa9d941d73e93bd875084e8133f6"
+    },
+    {
+     "name": "perf-b/listing/last",
+     "status": 200,
+     "sha256": "3fdff2de54f91c4a08ed024f820475d011b844bede154cf9a97caa7f31544e67"
+    },
+    {
+     "name": "perf-b/listing/window",
+     "status": 200,
+     "sha256": "306ab646633959a25e561460cfe2ad0e42bd4c69de505dfc995e00326f149363"
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "status": 400,
+     "sha256": "72dae54f1a3614dc484069947945350c39d40235862b6c19f0a0801d2e9a08e0"
+    },
+    {
+     "name": "perf-b/records",
+     "status": 200,
+     "sha256": "597f1986c7516cc77f6fa72f3b2133edfc6a1d146778a6e427074eaa64a03a1a"
+    },
+    {
+     "name": "perf-b/record",
+     "status": 200,
+     "sha256": "6b18bbaeaac14504c767ff93313658b88f6f4c9389b427f3e09936f0268c9b1c"
+    },
+    {
+     "name": "perf-b/term",
+     "status": 200,
+     "sha256": "f1617f5047aa849d08ef2f6bdf1835d18e0ffe3a14ddd689f30cec5f00e6a7d5"
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "status": 200,
+     "sha256": "484cf35d4a649981ae1ee536a1851c98a914deb53263895ac7909dbcc3527b67"
+    },
+    {
+     "name": "perf-b/settings",
+     "status": 200,
+     "sha256": "1ca844fcb3039574e4b9ecec811594e8bdb374f4e895ecfe9c148f0207e00322"
+    },
+    {
+     "name": "perf-b/image",
+     "status": 200,
+     "sha256": "26cf33d55b958a076d7a558232bd2580f50e628155d14ff354d92a163d091fa8"
+    },
+    {
+     "name": "perf-a/draft",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-a/withdrawn-media",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-a/withdrawn",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-a/foreign-record",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/draft",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/withdrawn-media",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/withdrawn",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/foreign-record",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "other-site",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "tampered-evidence",
+     "status": 503,
+     "sha256": "eb701771d67051df0f2ff41dcf8216f511a74cb45545121c4dbe0731121f2178"
+    }
+   ],
+   "sqlTopFromThirtyByTime": [
+    {
+     "query": "SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash FROM route_claims c JOIN sites s ON s.id=c.site_id JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AN",
+     "calls": 67041,
+     "totalMs": 248903.39,
+     "meanMs": 3.71
+    },
+    {
+     "query": "select \"_pages_v\".\"id\", \"_pages_v\".\"parent_id\", \"_pages_v\".\"version_site_id\", \"_pages_v\".\"version_title\", \"_pages_v\".\"version_summary\", \"_pages_v\".\"version_body\", \"_pages_v\".\"version_pathname\", \"_page",
+     "calls": 10159,
+     "totalMs": 37058.71,
+     "meanMs": 3.65
+    },
+    {
+     "query": "select \"_pages_v\".\"id\", \"_pages_v\".\"parent_id\", \"_pages_v\".\"version_site_id\", \"_pages_v\".\"version_title\", \"_pages_v\".\"version_summary\", \"_pages_v\".\"version_body\", \"_pages_v\".\"version_pathname\", \"_page",
+     "calls": 50057,
+     "totalMs": 11956.44,
+     "meanMs": 0.24
+    },
+    {
+     "query": "select \"_pages_v\".\"id\", \"_pages_v\".\"parent_id\", \"_pages_v\".\"version_site_id\", \"_pages_v\".\"version_title\", \"_pages_v\".\"version_summary\", \"_pages_v\".\"version_body\", \"_pages_v\".\"version_pathname\", \"_page",
+     "calls": 50057,
+     "totalMs": 11682.87,
+     "meanMs": 0.23
+    },
+    {
+     "query": "SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection AND document_",
+     "calls": 13092,
+     "totalMs": 9689.85,
+     "meanMs": 0.74
+    },
+    {
+     "query": "select \"_destinations_v\".\"id\", \"_destinations_v\".\"parent_id\", \"_destinations_v\".\"version_site_id\", \"_destinations_v\".\"version_title\", \"_destinations_v\".\"version_summary\", \"_destinations_v\".\"version_bo",
+     "calls": 67041,
+     "totalMs": 9178.45,
+     "meanMs": 0.14
+    },
+    {
+     "query": "SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash FROM sites s JOIN route_claims c ON c.site_id=s.id JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.s",
+     "calls": 67041,
+     "totalMs": 7448.41,
+     "meanMs": 0.11
+    },
+    {
+     "query": "SELECT m.id,m.kind,l.title,l.alt FROM available_media m JOIN sites s ON s.id=m.site_id AND s.status=$3 JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text WHERE m.site",
+     "calls": 144259,
+     "totalMs": 6895.17,
+     "meanMs": 0.05
+    }
+   ]
+  },
+  "after": {
+   "rawSha256": {
+    "report": "b2295882dc7b6eab5497f50e824fb7f799e36f8d794cbef254dd300b63ebe9f3",
+    "resources": "e429b3b6bc2285151c9643b2e1f8db2c534ee868f68a87002e950a37909fc773",
+    "responses": "992855d365a4efa40ac8f4fa01c869fdff1d5b691ffb0ffb3daaca7e42417d0d",
+    "sql": "4c3339f599d5b059f16ee67ebaa6e537483ead294bb85b7ffae7efb5373d846a",
+    "explain": "0cb83492071fe6cff3ed22f122e921130f650fc6fb174b76188ccc21734980ff"
+   },
+   "complete": true,
+   "rows": [
+    {
+     "name": "perf-a/content/tours",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 73.45,
+     "p95": 124.61,
+     "p99": 140.29,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 13
+    },
+    {
+     "name": "perf-a/content/tours",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 273.72,
+     "p95": 352.25,
+     "p99": 535.82,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 28
+    },
+    {
+     "name": "perf-a/content/tours",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1140.33,
+     "p95": 1407.38,
+     "p99": 1459.81,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 27
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 75.85,
+     "p95": 96,
+     "p99": 114.3,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 14
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 197.25,
+     "p95": 249.61,
+     "p99": 317.61,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 39
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 790.71,
+     "p95": 1028.19,
+     "p99": 1130.4,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 38
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 62.23,
+     "p95": 91.94,
+     "p99": 112.32,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 15
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 225.28,
+     "p95": 285.96,
+     "p99": 368.89,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 34
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1037.69,
+     "p95": 1349.12,
+     "p99": 1368.41,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 31
+    },
+    {
+     "name": "perf-a/content/articles",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 67.38,
+     "p95": 103.05,
+     "p99": 122.54,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 14
+    },
+    {
+     "name": "perf-a/content/articles",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 238.78,
+     "p95": 309.66,
+     "p99": 353.54,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 32
+    },
+    {
+     "name": "perf-a/content/articles",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1062.47,
+     "p95": 1318.43,
+     "p99": 1408.86,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 29
+    },
+    {
+     "name": "perf-a/content/pages",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 69.24,
+     "p95": 102.54,
+     "p99": 143.77,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 14
+    },
+    {
+     "name": "perf-a/content/pages",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 312.7,
+     "p95": 358.83,
+     "p99": 384.61,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 26
+    },
+    {
+     "name": "perf-a/content/pages",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1080.91,
+     "p95": 1354.92,
+     "p99": 1431.76,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 28
+    },
+    {
+     "name": "perf-a/listing/first",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 285.84,
+     "p95": 393.27,
+     "p99": 429.82,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 28,
+     "rps": 3
+    },
+    {
+     "name": "perf-a/listing/first",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 916.33,
+     "p95": 1053.67,
+     "p99": 1104.5,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 28,
+     "rps": 9
+    },
+    {
+     "name": "perf-a/listing/first",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3231.96,
+     "p95": 4009.89,
+     "p99": 4139.58,
+     "errors": 28,
+     "unavailable": 28,
+     "activeConnections": 1,
+     "sqlPerRequest": 25.01,
+     "rps": 9
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 249.32,
+     "p95": 437.78,
+     "p99": 489.53,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 30,
+     "rps": 4
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 638.59,
+     "p95": 847.81,
+     "p99": 909.84,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 30,
+     "rps": 12
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 2465.28,
+     "p95": 2992.7,
+     "p99": 3121.14,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 30,
+     "rps": 13
+    },
+    {
+     "name": "perf-a/listing/last",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 222.48,
+     "p95": 319.16,
+     "p99": 387.27,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 32,
+     "rps": 4
+    },
+    {
+     "name": "perf-a/listing/last",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 645.55,
+     "p95": 826.59,
+     "p99": 890.88,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 32,
+     "rps": 12
+    },
+    {
+     "name": "perf-a/listing/last",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 2758.59,
+     "p95": 3183.24,
+     "p99": 3260.26,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 32,
+     "rps": 12
+    },
+    {
+     "name": "perf-a/listing/window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 134.68,
+     "p95": 202.71,
+     "p99": 243.1,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 7
+    },
+    {
+     "name": "perf-a/listing/window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 498.78,
+     "p95": 689.51,
+     "p99": 733.77,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 15
+    },
+    {
+     "name": "perf-a/listing/window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3528.13,
+     "p95": 4549.35,
+     "p99": 4856.31,
+     "errors": 74,
+     "unavailable": 74,
+     "activeConnections": 1,
+     "sqlPerRequest": 10.34,
+     "rps": 8
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 6.83,
+     "p95": 9.45,
+     "p99": 10.8,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 143
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 55.42,
+     "p95": 84.47,
+     "p99": 91.11,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 135
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 192.45,
+     "p95": 225.64,
+     "p99": 377.59,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 159
+    },
+    {
+     "name": "perf-a/records",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 50.74,
+     "p95": 77.4,
+     "p99": 95.11,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 19
+    },
+    {
+     "name": "perf-a/records",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 125.1,
+     "p95": 161.44,
+     "p99": 255.65,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 61
+    },
+    {
+     "name": "perf-a/records",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 497.85,
+     "p95": 678.04,
+     "p99": 757.53,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 61
+    },
+    {
+     "name": "perf-a/record",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 42.01,
+     "p95": 56.84,
+     "p99": 67.86,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 23
+    },
+    {
+     "name": "perf-a/record",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 114.81,
+     "p95": 153.09,
+     "p99": 259.24,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 69
+    },
+    {
+     "name": "perf-a/record",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 436.74,
+     "p95": 537.73,
+     "p99": 652.69,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 69
+    },
+    {
+     "name": "perf-a/term",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 65.88,
+     "p95": 84.1,
+     "p99": 103.87,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 15
+    },
+    {
+     "name": "perf-a/term",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 163.61,
+     "p95": 197.3,
+     "p99": 279.92,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 51
+    },
+    {
+     "name": "perf-a/term",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 591.36,
+     "p95": 696.93,
+     "p99": 810.82,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 54
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 46.16,
+     "p95": 65.29,
+     "p99": 77.82,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 21
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 142.38,
+     "p95": 206.03,
+     "p99": 251.33,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 55
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 555.56,
+     "p95": 704.81,
+     "p99": 891.06,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 56
+    },
+    {
+     "name": "perf-a/settings",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 294.21,
+     "p95": 434.68,
+     "p99": 461.66,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 36,
+     "rps": 3
+    },
+    {
+     "name": "perf-a/settings",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 910.74,
+     "p95": 1027.76,
+     "p99": 1091.04,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 36,
+     "rps": 9
+    },
+    {
+     "name": "perf-a/settings",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3298.03,
+     "p95": 3925.32,
+     "p99": 4142.8,
+     "errors": 20,
+     "unavailable": 20,
+     "activeConnections": 1,
+     "sqlPerRequest": 33.32,
+     "rps": 9
+    },
+    {
+     "name": "perf-a/image",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 83.45,
+     "p95": 133.22,
+     "p99": 153.7,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 12
+    },
+    {
+     "name": "perf-a/image",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 297.52,
+     "p95": 341.69,
+     "p99": 379.37,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 27
+    },
+    {
+     "name": "perf-a/image",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1198.67,
+     "p95": 1454.06,
+     "p99": 1530.92,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 26
+    },
+    {
+     "name": "perf-b/content/tours",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 69.06,
+     "p95": 104.08,
+     "p99": 118.16,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 14
+    },
+    {
+     "name": "perf-b/content/tours",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 250.48,
+     "p95": 295.24,
+     "p99": 333.48,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 32
+    },
+    {
+     "name": "perf-b/content/tours",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 976.03,
+     "p95": 1259.3,
+     "p99": 1282.3,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 31
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 64.34,
+     "p95": 86.19,
+     "p99": 116.9,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 15
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 190.8,
+     "p95": 229.18,
+     "p99": 271.85,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 43
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 663.43,
+     "p95": 834.76,
+     "p99": 865.83,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 46
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 76.85,
+     "p95": 100.18,
+     "p99": 106.36,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 13
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 212.18,
+     "p95": 254.13,
+     "p99": 347.41,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 37
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 946.71,
+     "p95": 1173.6,
+     "p99": 1307.25,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 33
+    },
+    {
+     "name": "perf-b/content/articles",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 65.84,
+     "p95": 100.72,
+     "p99": 109.87,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 15
+    },
+    {
+     "name": "perf-b/content/articles",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 220.84,
+     "p95": 310.88,
+     "p99": 352.73,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 34
+    },
+    {
+     "name": "perf-b/content/articles",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 918.09,
+     "p95": 1119.21,
+     "p99": 1149.98,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 34
+    },
+    {
+     "name": "perf-b/content/pages",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 69.08,
+     "p95": 100.75,
+     "p99": 129.27,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 14
+    },
+    {
+     "name": "perf-b/content/pages",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 263.95,
+     "p95": 319.19,
+     "p99": 364.55,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 30
+    },
+    {
+     "name": "perf-b/content/pages",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1086.64,
+     "p95": 1364.97,
+     "p99": 1376.32,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 8,
+     "rps": 29
+    },
+    {
+     "name": "perf-b/listing/first",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 261.52,
+     "p95": 372.72,
+     "p99": 393.33,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 28,
+     "rps": 4
+    },
+    {
+     "name": "perf-b/listing/first",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 930.25,
+     "p95": 1085.32,
+     "p99": 1213.43,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 28,
+     "rps": 8
+    },
+    {
+     "name": "perf-b/listing/first",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3276.21,
+     "p95": 4119.73,
+     "p99": 4599.76,
+     "errors": 25,
+     "unavailable": 25,
+     "activeConnections": 1,
+     "sqlPerRequest": 25.46,
+     "rps": 9
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 333.38,
+     "p95": 497.05,
+     "p99": 522.32,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 30,
+     "rps": 3
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 1357.57,
+     "p95": 1588.04,
+     "p99": 1681.63,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 30,
+     "rps": 6
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3350.74,
+     "p95": 5256.78,
+     "p99": 5314.63,
+     "errors": 90,
+     "unavailable": 90,
+     "activeConnections": 1,
+     "sqlPerRequest": 21.95,
+     "rps": 8
+    },
+    {
+     "name": "perf-b/listing/last",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 386.51,
+     "p95": 538.82,
+     "p99": 566.05,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 32,
+     "rps": 3
+    },
+    {
+     "name": "perf-b/listing/last",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 1550.55,
+     "p95": 1774.63,
+     "p99": 1857.12,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 32,
+     "rps": 5
+    },
+    {
+     "name": "perf-b/listing/last",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 3729.2,
+     "p95": 5163.55,
+     "p99": 5812.92,
+     "errors": 112,
+     "unavailable": 112,
+     "activeConnections": 1,
+     "sqlPerRequest": 22.7,
+     "rps": 8
+    },
+    {
+     "name": "perf-b/listing/window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 167.2,
+     "p95": 333.76,
+     "p99": 376.27,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 5
+    },
+    {
+     "name": "perf-b/listing/window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 516.84,
+     "p95": 771.13,
+     "p99": 800.84,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 15
+    },
+    {
+     "name": "perf-b/listing/window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 2306.48,
+     "p95": 2941.25,
+     "p99": 3156.55,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 14,
+     "rps": 14
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 2.6,
+     "p95": 7.05,
+     "p99": 9.2,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 296
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 13.12,
+     "p95": 33.61,
+     "p99": 45.86,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 480
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 69.97,
+     "p95": 119.04,
+     "p99": 126.08,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 0,
+     "rps": 407
+    },
+    {
+     "name": "perf-b/records",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 28.16,
+     "p95": 48.2,
+     "p99": 69.12,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 32
+    },
+    {
+     "name": "perf-b/records",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 46.48,
+     "p95": 90.64,
+     "p99": 180.35,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 148
+    },
+    {
+     "name": "perf-b/records",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 210.46,
+     "p95": 293.57,
+     "p99": 321.33,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 143
+    },
+    {
+     "name": "perf-b/record",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 22.98,
+     "p95": 42.13,
+     "p99": 50.2,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 38
+    },
+    {
+     "name": "perf-b/record",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 39.23,
+     "p95": 95.09,
+     "p99": 119.48,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 164
+    },
+    {
+     "name": "perf-b/record",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 169.01,
+     "p95": 284.45,
+     "p99": 339.43,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 171
+    },
+    {
+     "name": "perf-b/term",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 30.8,
+     "p95": 64.14,
+     "p99": 74.58,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 29
+    },
+    {
+     "name": "perf-b/term",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 49.62,
+     "p95": 73.42,
+     "p99": 162.2,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 145
+    },
+    {
+     "name": "perf-b/term",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 250.06,
+     "p95": 343.65,
+     "p99": 438.56,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 121
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 27.62,
+     "p95": 46.18,
+     "p99": 61.43,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 34
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 50.59,
+     "p95": 133.57,
+     "p99": 150.2,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 125
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 217.86,
+     "p95": 405.47,
+     "p99": 456.06,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 7,
+     "rps": 129
+    },
+    {
+     "name": "perf-b/settings",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 212.69,
+     "p95": 338.79,
+     "p99": 383.21,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 36,
+     "rps": 4
+    },
+    {
+     "name": "perf-b/settings",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 365.68,
+     "p95": 604.02,
+     "p99": 697.2,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 36,
+     "rps": 19
+    },
+    {
+     "name": "perf-b/settings",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 1639.15,
+     "p95": 2240.32,
+     "p99": 2313.62,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 36,
+     "rps": 19
+    },
+    {
+     "name": "perf-b/image",
+     "concurrency": 1,
+     "requests": 256,
+     "p50": 49.45,
+     "p95": 87,
+     "p99": 105.1,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 19
+    },
+    {
+     "name": "perf-b/image",
+     "concurrency": 8,
+     "requests": 256,
+     "p50": 131.98,
+     "p95": 202.29,
+     "p99": 230.37,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 56
+    },
+    {
+     "name": "perf-b/image",
+     "concurrency": 32,
+     "requests": 256,
+     "p50": 467.87,
+     "p95": 833.21,
+     "p99": 848.49,
+     "errors": 0,
+     "unavailable": 0,
+     "activeConnections": 1,
+     "sqlPerRequest": 9,
+     "rps": 60
+    }
+   ],
+   "requests": 24576,
+   "errors": 349,
+   "unavailable": 349,
+   "resources": {
+    "samples": 474,
+    "nodeCpuSeconds": 1213.72,
+    "nodeWorkingSetMaxMiB": 501.15,
+    "nodePrivateMaxMiB": 517.11,
+    "postgresCpuMaxPercent": 224.11,
+    "postgresMemoryPeakSample": "151.2MiB / 7.608GiB",
+    "connectionsMax": 12,
+    "activeConnectionsMax": 7,
+    "maxSampleGapSeconds": 13.28
+   },
+   "resourcesByBatch": {
+    "perf-a/content/tours|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 7.2,
+     "nodeWorkingSetMaxMiB": 249.74,
+     "nodePrivateMaxMiB": 286.12,
+     "postgresCpuMaxPercent": 24.09,
+     "postgresMemoryPeakSample": "99.05MiB / 7.608GiB",
+     "connectionsMax": 4,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.89
+    },
+    "perf-a/content/tours|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 3.55,
+     "nodeWorkingSetMaxMiB": 265.17,
+     "nodePrivateMaxMiB": 292.61,
+     "postgresCpuMaxPercent": 127.79,
+     "postgresMemoryPeakSample": "132.7MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.7
+    },
+    "perf-a/content/tours|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 2.88,
+     "nodeWorkingSetMaxMiB": 292.32,
+     "nodePrivateMaxMiB": 317.73,
+     "postgresCpuMaxPercent": 84.36,
+     "postgresMemoryPeakSample": "136.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 5.05
+    },
+    "perf-a/content/destinations|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 5.23,
+     "nodeWorkingSetMaxMiB": 308.47,
+     "nodePrivateMaxMiB": 333.11,
+     "postgresCpuMaxPercent": 26.84,
+     "postgresMemoryPeakSample": "135.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 5.89
+    },
+    "perf-a/content/destinations|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.25,
+     "nodeWorkingSetMaxMiB": 312.97,
+     "nodePrivateMaxMiB": 339.02,
+     "postgresCpuMaxPercent": 119.08,
+     "postgresMemoryPeakSample": "122.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 3.46
+    },
+    "perf-a/content/destinations|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 312.25,
+     "nodePrivateMaxMiB": 337.02,
+     "postgresCpuMaxPercent": 104.84,
+     "postgresMemoryPeakSample": "125.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/content/experiences|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 4.69,
+     "nodeWorkingSetMaxMiB": 313.5,
+     "nodePrivateMaxMiB": 339.04,
+     "postgresCpuMaxPercent": 26.62,
+     "postgresMemoryPeakSample": "126.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.74
+    },
+    "perf-a/content/experiences|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.39,
+     "nodeWorkingSetMaxMiB": 312.54,
+     "nodePrivateMaxMiB": 337.3,
+     "postgresCpuMaxPercent": 83.15,
+     "postgresMemoryPeakSample": "123.1MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.41
+    },
+    "perf-a/content/experiences|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.81,
+     "nodeWorkingSetMaxMiB": 314.79,
+     "nodePrivateMaxMiB": 340.88,
+     "postgresCpuMaxPercent": 85.33,
+     "postgresMemoryPeakSample": "127.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.52
+    },
+    "perf-a/content/articles|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 5.19,
+     "nodeWorkingSetMaxMiB": 325.32,
+     "nodePrivateMaxMiB": 350.96,
+     "postgresCpuMaxPercent": 27.55,
+     "postgresMemoryPeakSample": "128.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.49
+    },
+    "perf-a/content/articles|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.47,
+     "nodeWorkingSetMaxMiB": 334.75,
+     "nodePrivateMaxMiB": 359.87,
+     "postgresCpuMaxPercent": 91.28,
+     "postgresMemoryPeakSample": "124.8MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.41
+    },
+    "perf-a/content/articles|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.13,
+     "nodeWorkingSetMaxMiB": 349.83,
+     "nodePrivateMaxMiB": 376.09,
+     "postgresCpuMaxPercent": 89.21,
+     "postgresMemoryPeakSample": "128.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 3.97
+    },
+    "perf-a/content/pages|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 6.83,
+     "nodeWorkingSetMaxMiB": 247.74,
+     "nodePrivateMaxMiB": 258.67,
+     "postgresCpuMaxPercent": 26.03,
+     "postgresMemoryPeakSample": "130.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.69
+    },
+    "perf-a/content/pages|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 3.11,
+     "nodeWorkingSetMaxMiB": 264.04,
+     "nodePrivateMaxMiB": 280.52,
+     "postgresCpuMaxPercent": 91.25,
+     "postgresMemoryPeakSample": "135.3MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5
+    },
+    "perf-a/content/pages|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 2.39,
+     "nodeWorkingSetMaxMiB": 287.52,
+     "nodePrivateMaxMiB": 303.07,
+     "postgresCpuMaxPercent": 79.81,
+     "postgresMemoryPeakSample": "140.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.78
+    },
+    "perf-a/listing/first|C1": {
+     "samples": 16,
+     "nodeCpuSeconds": 25.77,
+     "nodeWorkingSetMaxMiB": 371.57,
+     "nodePrivateMaxMiB": 388.29,
+     "postgresCpuMaxPercent": 33.65,
+     "postgresMemoryPeakSample": "140.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.87
+    },
+    "perf-a/listing/first|C8": {
+     "samples": 6,
+     "nodeCpuSeconds": 23.56,
+     "nodeWorkingSetMaxMiB": 392.16,
+     "nodePrivateMaxMiB": 405.22,
+     "postgresCpuMaxPercent": 160.98,
+     "postgresMemoryPeakSample": "137.8MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 5.62
+    },
+    "perf-a/listing/first|C32": {
+     "samples": 5,
+     "nodeCpuSeconds": 21.52,
+     "nodeWorkingSetMaxMiB": 464.08,
+     "nodePrivateMaxMiB": 479.16,
+     "postgresCpuMaxPercent": 133.33,
+     "postgresMemoryPeakSample": "141.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 5.94
+    },
+    "perf-a/listing/middle|C1": {
+     "samples": 24,
+     "nodeCpuSeconds": 25.31,
+     "nodeWorkingSetMaxMiB": 468.14,
+     "nodePrivateMaxMiB": 484.91,
+     "postgresCpuMaxPercent": 35.48,
+     "postgresMemoryPeakSample": "139.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.96
+    },
+    "perf-a/listing/middle|C8": {
+     "samples": 7,
+     "nodeCpuSeconds": 18.16,
+     "nodeWorkingSetMaxMiB": 471.46,
+     "nodePrivateMaxMiB": 486.88,
+     "postgresCpuMaxPercent": 129.01,
+     "postgresMemoryPeakSample": "136.6MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 3.32
+    },
+    "perf-a/listing/middle|C32": {
+     "samples": 7,
+     "nodeCpuSeconds": 17.63,
+     "nodeWorkingSetMaxMiB": 475.11,
+     "nodePrivateMaxMiB": 490.66,
+     "postgresCpuMaxPercent": 124.21,
+     "postgresMemoryPeakSample": "141.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 3.4
+    },
+    "perf-a/listing/last|C1": {
+     "samples": 28,
+     "nodeCpuSeconds": 21.63,
+     "nodeWorkingSetMaxMiB": 498.82,
+     "nodePrivateMaxMiB": 514.58,
+     "postgresCpuMaxPercent": 41.3,
+     "postgresMemoryPeakSample": "139.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.45
+    },
+    "perf-a/listing/last|C8": {
+     "samples": 8,
+     "nodeCpuSeconds": 18.77,
+     "nodeWorkingSetMaxMiB": 500.07,
+     "nodePrivateMaxMiB": 516.21,
+     "postgresCpuMaxPercent": 140.33,
+     "postgresMemoryPeakSample": "137.8MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 6,
+     "maxSampleGapSeconds": 2.96
+    },
+    "perf-a/listing/last|C32": {
+     "samples": 8,
+     "nodeCpuSeconds": 19.55,
+     "nodeWorkingSetMaxMiB": 500.46,
+     "nodePrivateMaxMiB": 517.03,
+     "postgresCpuMaxPercent": 131.26,
+     "postgresMemoryPeakSample": "142.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 6,
+     "maxSampleGapSeconds": 3.23
+    },
+    "perf-a/listing/window|C1": {
+     "samples": 17,
+     "nodeCpuSeconds": 15.58,
+     "nodeWorkingSetMaxMiB": 501.15,
+     "nodePrivateMaxMiB": 517.11,
+     "postgresCpuMaxPercent": 36.72,
+     "postgresMemoryPeakSample": "139.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.45
+    },
+    "perf-a/listing/window|C8": {
+     "samples": 7,
+     "nodeCpuSeconds": 14.77,
+     "nodeWorkingSetMaxMiB": 500.05,
+     "nodePrivateMaxMiB": 516.5,
+     "postgresCpuMaxPercent": 86.88,
+     "postgresMemoryPeakSample": "136.6MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.81
+    },
+    "perf-a/listing/window|C32": {
+     "samples": 6,
+     "nodeCpuSeconds": 25.67,
+     "nodeWorkingSetMaxMiB": 499.83,
+     "nodePrivateMaxMiB": 515.63,
+     "postgresCpuMaxPercent": 54.86,
+     "postgresMemoryPeakSample": "141.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 6.67
+    },
+    "perf-a/listing/outside-window|C1": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 497.77,
+     "nodePrivateMaxMiB": 514.55,
+     "postgresCpuMaxPercent": 0.07,
+     "postgresMemoryPeakSample": "139.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/listing/outside-window|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 498.66,
+     "nodePrivateMaxMiB": 515.04,
+     "postgresCpuMaxPercent": 0.08,
+     "postgresMemoryPeakSample": "139MiB / 7.608GiB",
+     "connectionsMax": 3,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/listing/outside-window|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 498.73,
+     "nodePrivateMaxMiB": 515.04,
+     "postgresCpuMaxPercent": 0.16,
+     "postgresMemoryPeakSample": "92.9MiB / 7.608GiB",
+     "connectionsMax": 3,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/records|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 2.05,
+     "nodeWorkingSetMaxMiB": 498.93,
+     "nodePrivateMaxMiB": 515.08,
+     "postgresCpuMaxPercent": 33.12,
+     "postgresMemoryPeakSample": "96.14MiB / 7.608GiB",
+     "connectionsMax": 4,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.92
+    },
+    "perf-a/records|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 499.02,
+     "nodePrivateMaxMiB": 515.39,
+     "postgresCpuMaxPercent": 188.94,
+     "postgresMemoryPeakSample": "118.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/records|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 498,
+     "nodePrivateMaxMiB": 514.25,
+     "postgresCpuMaxPercent": 202.42,
+     "postgresMemoryPeakSample": "121.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/record|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 1.88,
+     "nodeWorkingSetMaxMiB": 498.11,
+     "nodePrivateMaxMiB": 514.52,
+     "postgresCpuMaxPercent": 27.32,
+     "postgresMemoryPeakSample": "122.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 5.15
+    },
+    "perf-a/record|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 498.17,
+     "nodePrivateMaxMiB": 514.52,
+     "postgresCpuMaxPercent": 143.93,
+     "postgresMemoryPeakSample": "117.3MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/record|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 498.18,
+     "nodePrivateMaxMiB": 514.53,
+     "postgresCpuMaxPercent": 145.69,
+     "postgresMemoryPeakSample": "120.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/term|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 2.89,
+     "nodeWorkingSetMaxMiB": 498.21,
+     "nodePrivateMaxMiB": 514.53,
+     "postgresCpuMaxPercent": 21.92,
+     "postgresMemoryPeakSample": "120.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 6.46
+    },
+    "perf-a/term|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 498.1,
+     "nodePrivateMaxMiB": 514.49,
+     "postgresCpuMaxPercent": 98.26,
+     "postgresMemoryPeakSample": "114.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/term|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 498.35,
+     "nodePrivateMaxMiB": 515.02,
+     "postgresCpuMaxPercent": 98.18,
+     "postgresMemoryPeakSample": "116.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/listing/taxonomy|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 2.84,
+     "nodeWorkingSetMaxMiB": 244.26,
+     "nodePrivateMaxMiB": 256.07,
+     "postgresCpuMaxPercent": 16.71,
+     "postgresMemoryPeakSample": "116.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.7
+    },
+    "perf-a/listing/taxonomy|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 246.3,
+     "nodePrivateMaxMiB": 255.8,
+     "postgresCpuMaxPercent": 56.41,
+     "postgresMemoryPeakSample": "111.5MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/listing/taxonomy|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 246.64,
+     "nodePrivateMaxMiB": 257.16,
+     "postgresCpuMaxPercent": 61.97,
+     "postgresMemoryPeakSample": "114.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-a/settings|C1": {
+     "samples": 18,
+     "nodeCpuSeconds": 24.25,
+     "nodeWorkingSetMaxMiB": 270.71,
+     "nodePrivateMaxMiB": 301.32,
+     "postgresCpuMaxPercent": 40.49,
+     "postgresMemoryPeakSample": "118.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.36
+    },
+    "perf-a/settings|C8": {
+     "samples": 5,
+     "nodeCpuSeconds": 23.97,
+     "nodeWorkingSetMaxMiB": 284.39,
+     "nodePrivateMaxMiB": 308.38,
+     "postgresCpuMaxPercent": 156.35,
+     "postgresMemoryPeakSample": "145.5MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 6.47
+    },
+    "perf-a/settings|C32": {
+     "samples": 5,
+     "nodeCpuSeconds": 21.58,
+     "nodeWorkingSetMaxMiB": 286.78,
+     "nodePrivateMaxMiB": 306.61,
+     "postgresCpuMaxPercent": 185.56,
+     "postgresMemoryPeakSample": "151.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 6.64
+    },
+    "perf-a/image|C1": {
+     "samples": 5,
+     "nodeCpuSeconds": 8.23,
+     "nodeWorkingSetMaxMiB": 289.53,
+     "nodePrivateMaxMiB": 309.45,
+     "postgresCpuMaxPercent": 26.71,
+     "postgresMemoryPeakSample": "148.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 5.31
+    },
+    "perf-a/image|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 3.66,
+     "nodeWorkingSetMaxMiB": 286.37,
+     "nodePrivateMaxMiB": 305.77,
+     "postgresCpuMaxPercent": 106.63,
+     "postgresMemoryPeakSample": "135.8MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.32
+    },
+    "perf-a/image|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 3.19,
+     "nodeWorkingSetMaxMiB": 288.9,
+     "nodePrivateMaxMiB": 307.34,
+     "postgresCpuMaxPercent": 97.51,
+     "postgresMemoryPeakSample": "143.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.68
+    },
+    "perf-b/content/tours|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 5.73,
+     "nodeWorkingSetMaxMiB": 289.02,
+     "nodePrivateMaxMiB": 307.45,
+     "postgresCpuMaxPercent": 25.46,
+     "postgresMemoryPeakSample": "141.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.34
+    },
+    "perf-b/content/tours|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.88,
+     "nodeWorkingSetMaxMiB": 287.09,
+     "nodePrivateMaxMiB": 305.65,
+     "postgresCpuMaxPercent": 88.28,
+     "postgresMemoryPeakSample": "129.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 3.78
+    },
+    "perf-b/content/tours|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.73,
+     "nodeWorkingSetMaxMiB": 288.38,
+     "nodePrivateMaxMiB": 307.42,
+     "postgresCpuMaxPercent": 85.88,
+     "postgresMemoryPeakSample": "134.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 3.85
+    },
+    "perf-b/content/destinations|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 3.67,
+     "nodeWorkingSetMaxMiB": 288.41,
+     "nodePrivateMaxMiB": 307.39,
+     "postgresCpuMaxPercent": 30.26,
+     "postgresMemoryPeakSample": "133.2MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.66
+    },
+    "perf-b/content/destinations|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 290.77,
+     "nodePrivateMaxMiB": 309.44,
+     "postgresCpuMaxPercent": 111.95,
+     "postgresMemoryPeakSample": "121.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/content/destinations|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 287.9,
+     "nodePrivateMaxMiB": 307.15,
+     "postgresCpuMaxPercent": 118.75,
+     "postgresMemoryPeakSample": "126MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/content/experiences|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 5.97,
+     "nodeWorkingSetMaxMiB": 288.83,
+     "nodePrivateMaxMiB": 307.57,
+     "postgresCpuMaxPercent": 26.04,
+     "postgresMemoryPeakSample": "126.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 6.27
+    },
+    "perf-b/content/experiences|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.66,
+     "nodeWorkingSetMaxMiB": 286.45,
+     "nodePrivateMaxMiB": 304.86,
+     "postgresCpuMaxPercent": 104.29,
+     "postgresMemoryPeakSample": "123MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 3.62
+    },
+    "perf-b/content/experiences|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.5,
+     "nodeWorkingSetMaxMiB": 289.46,
+     "nodePrivateMaxMiB": 308.32,
+     "postgresCpuMaxPercent": 92.17,
+     "postgresMemoryPeakSample": "126.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.01
+    },
+    "perf-b/content/articles|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 4.58,
+     "nodeWorkingSetMaxMiB": 287.88,
+     "nodePrivateMaxMiB": 308.08,
+     "postgresCpuMaxPercent": 40.29,
+     "postgresMemoryPeakSample": "126.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.64
+    },
+    "perf-b/content/articles|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.77,
+     "nodeWorkingSetMaxMiB": 289.55,
+     "nodePrivateMaxMiB": 308.37,
+     "postgresCpuMaxPercent": 97.96,
+     "postgresMemoryPeakSample": "124.2MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 6,
+     "maxSampleGapSeconds": 3.88
+    },
+    "perf-b/content/articles|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.63,
+     "nodeWorkingSetMaxMiB": 290.9,
+     "nodePrivateMaxMiB": 309.71,
+     "postgresCpuMaxPercent": 88.3,
+     "postgresMemoryPeakSample": "128.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 3.99
+    },
+    "perf-b/content/pages|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 5.78,
+     "nodeWorkingSetMaxMiB": 290.93,
+     "nodePrivateMaxMiB": 309.72,
+     "postgresCpuMaxPercent": 25.91,
+     "postgresMemoryPeakSample": "129.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 4.99
+    },
+    "perf-b/content/pages|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 2.31,
+     "nodeWorkingSetMaxMiB": 288.49,
+     "nodePrivateMaxMiB": 307.2,
+     "postgresCpuMaxPercent": 93.06,
+     "postgresMemoryPeakSample": "138.1MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 4.48
+    },
+    "perf-b/content/pages|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 2.2,
+     "nodeWorkingSetMaxMiB": 290.91,
+     "nodePrivateMaxMiB": 308.75,
+     "postgresCpuMaxPercent": 83.91,
+     "postgresMemoryPeakSample": "143.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 7,
+     "maxSampleGapSeconds": 4.69
+    },
+    "perf-b/listing/first|C1": {
+     "samples": 16,
+     "nodeCpuSeconds": 26.52,
+     "nodeWorkingSetMaxMiB": 297.84,
+     "nodePrivateMaxMiB": 309.92,
+     "postgresCpuMaxPercent": 36.53,
+     "postgresMemoryPeakSample": "143.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.3
+    },
+    "perf-b/listing/first|C8": {
+     "samples": 6,
+     "nodeCpuSeconds": 27.48,
+     "nodeWorkingSetMaxMiB": 302.37,
+     "nodePrivateMaxMiB": 313.85,
+     "postgresCpuMaxPercent": 134.11,
+     "postgresMemoryPeakSample": "137.5MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 5.75
+    },
+    "perf-b/listing/first|C32": {
+     "samples": 5,
+     "nodeCpuSeconds": 24.53,
+     "nodeWorkingSetMaxMiB": 304.75,
+     "nodePrivateMaxMiB": 315.62,
+     "postgresCpuMaxPercent": 134.13,
+     "postgresMemoryPeakSample": "143.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 6.18
+    },
+    "perf-b/listing/middle|C1": {
+     "samples": 21,
+     "nodeCpuSeconds": 40.75,
+     "nodeWorkingSetMaxMiB": 304.54,
+     "nodePrivateMaxMiB": 315.69,
+     "postgresCpuMaxPercent": 33.88,
+     "postgresMemoryPeakSample": "140.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.8
+    },
+    "perf-b/listing/middle|C8": {
+     "samples": 9,
+     "nodeCpuSeconds": 44.77,
+     "nodeWorkingSetMaxMiB": 304.27,
+     "nodePrivateMaxMiB": 315.65,
+     "postgresCpuMaxPercent": 124.45,
+     "postgresMemoryPeakSample": "137.7MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 5.61
+    },
+    "perf-b/listing/middle|C32": {
+     "samples": 6,
+     "nodeCpuSeconds": 28.14,
+     "nodeWorkingSetMaxMiB": 306.24,
+     "nodePrivateMaxMiB": 317.71,
+     "postgresCpuMaxPercent": 114.16,
+     "postgresMemoryPeakSample": "142.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 5.56
+    },
+    "perf-b/listing/last|C1": {
+     "samples": 24,
+     "nodeCpuSeconds": 46.77,
+     "nodeWorkingSetMaxMiB": 307.76,
+     "nodePrivateMaxMiB": 318.78,
+     "postgresCpuMaxPercent": 35.14,
+     "postgresMemoryPeakSample": "139.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.2
+    },
+    "perf-b/listing/last|C8": {
+     "samples": 10,
+     "nodeCpuSeconds": 52.05,
+     "nodeWorkingSetMaxMiB": 307.5,
+     "nodePrivateMaxMiB": 318.69,
+     "postgresCpuMaxPercent": 117.52,
+     "postgresMemoryPeakSample": "139.1MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 5,
+     "maxSampleGapSeconds": 5.26
+    },
+    "perf-b/listing/last|C32": {
+     "samples": 6,
+     "nodeCpuSeconds": 28.48,
+     "nodeWorkingSetMaxMiB": 307.55,
+     "nodePrivateMaxMiB": 318.66,
+     "postgresCpuMaxPercent": 134.58,
+     "postgresMemoryPeakSample": "142.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 6.28
+    },
+    "perf-b/listing/window|C1": {
+     "samples": 16,
+     "nodeCpuSeconds": 26.72,
+     "nodeWorkingSetMaxMiB": 307.14,
+     "nodePrivateMaxMiB": 318.55,
+     "postgresCpuMaxPercent": 29.08,
+     "postgresMemoryPeakSample": "140MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 5.49
+    },
+    "perf-b/listing/window|C8": {
+     "samples": 7,
+     "nodeCpuSeconds": 18.34,
+     "nodeWorkingSetMaxMiB": 306.3,
+     "nodePrivateMaxMiB": 317.7,
+     "postgresCpuMaxPercent": 83.74,
+     "postgresMemoryPeakSample": "138.5MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.78
+    },
+    "perf-b/listing/window|C32": {
+     "samples": 7,
+     "nodeCpuSeconds": 20.11,
+     "nodeWorkingSetMaxMiB": 315.99,
+     "nodePrivateMaxMiB": 327.27,
+     "postgresCpuMaxPercent": 83.14,
+     "postgresMemoryPeakSample": "142.8MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 3,
+     "maxSampleGapSeconds": 3.36
+    },
+    "perf-b/listing/outside-window|C1": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 310.62,
+     "nodePrivateMaxMiB": 321.66,
+     "postgresCpuMaxPercent": 0.34,
+     "postgresMemoryPeakSample": "140MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/listing/outside-window|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 310.62,
+     "nodePrivateMaxMiB": 321.66,
+     "postgresCpuMaxPercent": 0.05,
+     "postgresMemoryPeakSample": "139.6MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/listing/outside-window|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 310.73,
+     "nodePrivateMaxMiB": 321.8,
+     "postgresCpuMaxPercent": 0.23,
+     "postgresMemoryPeakSample": "139.6MiB / 7.608GiB",
+     "connectionsMax": 8,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/records|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 1.63,
+     "nodeWorkingSetMaxMiB": 312.59,
+     "nodePrivateMaxMiB": 323.93,
+     "postgresCpuMaxPercent": 34.3,
+     "postgresMemoryPeakSample": "98.54MiB / 7.608GiB",
+     "connectionsMax": 4,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 2.48
+    },
+    "perf-b/records|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 312.68,
+     "nodePrivateMaxMiB": 324.3,
+     "postgresCpuMaxPercent": 224.11,
+     "postgresMemoryPeakSample": "121.3MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/records|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 312.9,
+     "nodePrivateMaxMiB": 324.52,
+     "postgresCpuMaxPercent": 218.23,
+     "postgresMemoryPeakSample": "124.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/record|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 1.02,
+     "nodeWorkingSetMaxMiB": 312.9,
+     "nodePrivateMaxMiB": 324.52,
+     "postgresCpuMaxPercent": 26.83,
+     "postgresMemoryPeakSample": "124.3MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": 2.41
+    },
+    "perf-b/record|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 311.43,
+     "nodePrivateMaxMiB": 325.78,
+     "postgresCpuMaxPercent": 149.7,
+     "postgresMemoryPeakSample": "121.4MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/record|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 312.92,
+     "nodePrivateMaxMiB": 327.1,
+     "postgresCpuMaxPercent": 179.18,
+     "postgresMemoryPeakSample": "124.5MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/term|C1": {
+     "samples": 4,
+     "nodeCpuSeconds": 1.78,
+     "nodeWorkingSetMaxMiB": 315.87,
+     "nodePrivateMaxMiB": 327.75,
+     "postgresCpuMaxPercent": 22.77,
+     "postgresMemoryPeakSample": "124.9MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.81
+    },
+    "perf-b/term|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 315.5,
+     "nodePrivateMaxMiB": 326.74,
+     "postgresCpuMaxPercent": 126.83,
+     "postgresMemoryPeakSample": "113.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/term|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 311.68,
+     "nodePrivateMaxMiB": 323.78,
+     "postgresCpuMaxPercent": 133.27,
+     "postgresMemoryPeakSample": "117.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/listing/taxonomy|C1": {
+     "samples": 3,
+     "nodeCpuSeconds": 1.28,
+     "nodeWorkingSetMaxMiB": 313.83,
+     "nodePrivateMaxMiB": 326.36,
+     "postgresCpuMaxPercent": 20.2,
+     "postgresMemoryPeakSample": "117MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.74
+    },
+    "perf-b/listing/taxonomy|C8": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 315.89,
+     "nodePrivateMaxMiB": 327.27,
+     "postgresCpuMaxPercent": 81.19,
+     "postgresMemoryPeakSample": "114.1MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/listing/taxonomy|C32": {
+     "samples": 1,
+     "nodeCpuSeconds": 0,
+     "nodeWorkingSetMaxMiB": 315.89,
+     "nodePrivateMaxMiB": 327.27,
+     "postgresCpuMaxPercent": 90.89,
+     "postgresMemoryPeakSample": "116.1MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 1,
+     "maxSampleGapSeconds": null
+    },
+    "perf-b/settings|C1": {
+     "samples": 20,
+     "nodeCpuSeconds": 14.56,
+     "nodeWorkingSetMaxMiB": 316.09,
+     "nodePrivateMaxMiB": 327.32,
+     "postgresCpuMaxPercent": 38.76,
+     "postgresMemoryPeakSample": "121MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 3.6
+    },
+    "perf-b/settings|C8": {
+     "samples": 4,
+     "nodeCpuSeconds": 9.75,
+     "nodeWorkingSetMaxMiB": 314.8,
+     "nodePrivateMaxMiB": 326.41,
+     "postgresCpuMaxPercent": 200.53,
+     "postgresMemoryPeakSample": "142.9MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 4,
+     "maxSampleGapSeconds": 3.65
+    },
+    "perf-b/settings|C32": {
+     "samples": 4,
+     "nodeCpuSeconds": 10,
+     "nodeWorkingSetMaxMiB": 314.6,
+     "nodePrivateMaxMiB": 326.43,
+     "postgresCpuMaxPercent": 182.76,
+     "postgresMemoryPeakSample": "149.7MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 6,
+     "maxSampleGapSeconds": 3.98
+    },
+    "perf-b/image|C1": {
+     "samples": 6,
+     "nodeCpuSeconds": 4.11,
+     "nodeWorkingSetMaxMiB": 314.55,
+     "nodePrivateMaxMiB": 326.44,
+     "postgresCpuMaxPercent": 35.57,
+     "postgresMemoryPeakSample": "149.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.94
+    },
+    "perf-b/image|C8": {
+     "samples": 2,
+     "nodeCpuSeconds": 1.09,
+     "nodeWorkingSetMaxMiB": 313.7,
+     "nodePrivateMaxMiB": 325.44,
+     "postgresCpuMaxPercent": 114.39,
+     "postgresMemoryPeakSample": "138.3MiB / 7.608GiB",
+     "connectionsMax": 11,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.47
+    },
+    "perf-b/image|C32": {
+     "samples": 2,
+     "nodeCpuSeconds": 0.69,
+     "nodeWorkingSetMaxMiB": 314.15,
+     "nodePrivateMaxMiB": 325.45,
+     "postgresCpuMaxPercent": 102.49,
+     "postgresMemoryPeakSample": "143.4MiB / 7.608GiB",
+     "connectionsMax": 12,
+     "activeConnectionsMax": 2,
+     "maxSampleGapSeconds": 2.65
+    }
+   },
+   "fault": {
+    "capacity": 9,
+    "reserved": 1,
+    "maxLockWaiters": 9,
+    "statuses": {
+     "503": 32
+    },
+    "maxMs": 4099.24,
+    "serverBefore": [
+     {
+      "pid": 474,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "",
+      "backend_s": "1958.5",
+      "state_s": "1958.5"
+     },
+     {
+      "pid": 787,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "57.2",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 795,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "12.9",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 796,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "12.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 797,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "12.9",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 798,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "12.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 799,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "12.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 800,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "12.9",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 801,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "12.9",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 803,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "commit",
+      "backend_s": "6.7",
+      "state_s": "0.1"
+     }
+    ],
+    "serverDuring": [
+     {
+      "pid": 474,
+      "state": "idle",
+      "wait_event_type": "Client",
+      "last_query": "",
+      "backend_s": "1958.7",
+      "state_s": "1958.6"
+     },
+     {
+      "pid": 787,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "57.3",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 795,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "13.0",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 796,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "13.0",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 797,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "13.0",
+      "state_s": "0.0"
+     },
+     {
+      "pid": 798,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "13.0",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 799,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "13.0",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 800,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "13.0",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 801,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "13.0",
+      "state_s": "0.1"
+     },
+     {
+      "pid": 803,
+      "state": "active",
+      "wait_event_type": "Lock",
+      "last_query": " SELECT s.id AS site_id, c.collection, c.document_id, e.vers",
+      "backend_s": "6.8",
+      "state_s": "0.1"
+     }
+    ],
+    "recovery": {
+     "200": 32
+    },
+    "after": [
+     {
+      "state": "idle",
+      "wait_event_type": "Client",
+      "wait_event": "ClientRead",
+      "count": 12,
+      "oldest_transaction_seconds": null
+     }
+    ],
+    "verificationErrors": []
+   },
+   "captures": [
+    {
+     "name": "perf-a/content/tours",
+     "status": 200,
+     "sha256": "bdd59676d0f46cb015b8343aa41df0d30bee4f47393f32a55c0fde8f6768fafa"
+    },
+    {
+     "name": "perf-a/content/destinations",
+     "status": 200,
+     "sha256": "f2d6ca0a998354f20bcc2349b9c1bc1538256af51d811b3c7ff8fbd00c5a518a"
+    },
+    {
+     "name": "perf-a/content/experiences",
+     "status": 200,
+     "sha256": "2ab0a47235f04a442aae2fef2b07b06a4319a643f159b1a2f89f2397a58bb292"
+    },
+    {
+     "name": "perf-a/content/articles",
+     "status": 200,
+     "sha256": "060d62aa1230f06811b4b92229e7aa8036d9a9e49128a38709f359c5d12a8e82"
+    },
+    {
+     "name": "perf-a/content/pages",
+     "status": 200,
+     "sha256": "f8ddf618c748784a973ab17d1bd2da735afdb51946e02833fa7e2bba37f7b145"
+    },
+    {
+     "name": "perf-a/listing/first",
+     "status": 200,
+     "sha256": "2b7c79da1e8f47e91b5f43963d5ef5b106d0cecd48664cb4b5744fa1cfebb023"
+    },
+    {
+     "name": "perf-a/listing/middle",
+     "status": 200,
+     "sha256": "a4f14b16c080ed08f4f6749fc65dcc31822ef73e21de28d0497cebc580dcaf0b"
+    },
+    {
+     "name": "perf-a/listing/last",
+     "status": 200,
+     "sha256": "10746cf8384d61dc4f0a75df0afc4430563e12618a961af3566d6ff2ca06d787"
+    },
+    {
+     "name": "perf-a/listing/window",
+     "status": 200,
+     "sha256": "27099f21176add949c9fa0d7ad5a256968ebf99d9e8c9d486650544ec675fd2f"
+    },
+    {
+     "name": "perf-a/listing/outside-window",
+     "status": 400,
+     "sha256": "72dae54f1a3614dc484069947945350c39d40235862b6c19f0a0801d2e9a08e0"
+    },
+    {
+     "name": "perf-a/records",
+     "status": 200,
+     "sha256": "ebd6cb31a83a1288b15381660384f24b0cd46af91d62da9d70b3b1399f5b9628"
+    },
+    {
+     "name": "perf-a/record",
+     "status": 200,
+     "sha256": "95870ccb8b34eb27362beaa3dff74135a1e536ca777e021cbf12d1c658f26e45"
+    },
+    {
+     "name": "perf-a/term",
+     "status": 200,
+     "sha256": "2a9d28ba8414e8ad12a63cb99d05f5ce612d78918747121f16a8b6102e9c2fe5"
+    },
+    {
+     "name": "perf-a/listing/taxonomy",
+     "status": 200,
+     "sha256": "48cc40609e27dfa8ab9d12d6550cc5e4dcb5c6528c110031ba5351efebf4ff4e"
+    },
+    {
+     "name": "perf-a/settings",
+     "status": 200,
+     "sha256": "f7f4e58561be63138d63918fd4026e837e8e7f4cfacd4e7d53434e1fadf3ea06"
+    },
+    {
+     "name": "perf-a/image",
+     "status": 200,
+     "sha256": "26cf33d55b958a076d7a558232bd2580f50e628155d14ff354d92a163d091fa8"
+    },
+    {
+     "name": "perf-b/content/tours",
+     "status": 200,
+     "sha256": "d60f81ab2986a718fa8caefd002022ed07cbceb381343b2b1fbe206c4a73579e"
+    },
+    {
+     "name": "perf-b/content/destinations",
+     "status": 200,
+     "sha256": "95b051a16bca37f174a53b8a2e316533978adc5951ff65ffdec0c078b64da4a0"
+    },
+    {
+     "name": "perf-b/content/experiences",
+     "status": 200,
+     "sha256": "a3ce3960050d15c49d772fdb7e189796e839124651fdf3ddb273af1f252955da"
+    },
+    {
+     "name": "perf-b/content/articles",
+     "status": 200,
+     "sha256": "5f786c9f9554ee1c2e92caf494e45c54f1dea66ce6e4d3ff6f04cd4eba64c6a6"
+    },
+    {
+     "name": "perf-b/content/pages",
+     "status": 200,
+     "sha256": "160d2b37cec1b3acc46e7bef7d322ef420822553356d3a3c5f61ed353ba61a87"
+    },
+    {
+     "name": "perf-b/listing/first",
+     "status": 200,
+     "sha256": "4d49f60dd8430c831326c5c6e4efa2e3149387f2cf7987f427ce3898a7130377"
+    },
+    {
+     "name": "perf-b/listing/middle",
+     "status": 200,
+     "sha256": "018e904fd03d581e4f892ab6cdf65c445ea7aa9d941d73e93bd875084e8133f6"
+    },
+    {
+     "name": "perf-b/listing/last",
+     "status": 200,
+     "sha256": "3fdff2de54f91c4a08ed024f820475d011b844bede154cf9a97caa7f31544e67"
+    },
+    {
+     "name": "perf-b/listing/window",
+     "status": 200,
+     "sha256": "306ab646633959a25e561460cfe2ad0e42bd4c69de505dfc995e00326f149363"
+    },
+    {
+     "name": "perf-b/listing/outside-window",
+     "status": 400,
+     "sha256": "72dae54f1a3614dc484069947945350c39d40235862b6c19f0a0801d2e9a08e0"
+    },
+    {
+     "name": "perf-b/records",
+     "status": 200,
+     "sha256": "597f1986c7516cc77f6fa72f3b2133edfc6a1d146778a6e427074eaa64a03a1a"
+    },
+    {
+     "name": "perf-b/record",
+     "status": 200,
+     "sha256": "6b18bbaeaac14504c767ff93313658b88f6f4c9389b427f3e09936f0268c9b1c"
+    },
+    {
+     "name": "perf-b/term",
+     "status": 200,
+     "sha256": "f1617f5047aa849d08ef2f6bdf1835d18e0ffe3a14ddd689f30cec5f00e6a7d5"
+    },
+    {
+     "name": "perf-b/listing/taxonomy",
+     "status": 200,
+     "sha256": "484cf35d4a649981ae1ee536a1851c98a914deb53263895ac7909dbcc3527b67"
+    },
+    {
+     "name": "perf-b/settings",
+     "status": 200,
+     "sha256": "1ca844fcb3039574e4b9ecec811594e8bdb374f4e895ecfe9c148f0207e00322"
+    },
+    {
+     "name": "perf-b/image",
+     "status": 200,
+     "sha256": "26cf33d55b958a076d7a558232bd2580f50e628155d14ff354d92a163d091fa8"
+    },
+    {
+     "name": "perf-a/draft",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-a/withdrawn-media",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-a/withdrawn",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-a/foreign-record",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/draft",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/withdrawn-media",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/withdrawn",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "perf-b/foreign-record",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "other-site",
+     "status": 404,
+     "sha256": "925a1ff1047e6f260b17557461a7cc5130908c102cb3032f1bbc8f4144a2b4c1"
+    },
+    {
+     "name": "tampered-evidence",
+     "status": 503,
+     "sha256": "eb701771d67051df0f2ff41dcf8216f511a74cb45545121c4dbe0731121f2178"
+    }
+   ],
+   "sqlTopFromThirtyByTime": [
+    {
+     "query": "select \"_pages_v\".\"id\", \"_pages_v\".\"parent_id\", \"_pages_v\".\"version_site_id\", \"_pages_v\".\"version_title\", \"_pages_v\".\"version_summary\", \"_pages_v\".\"version_body\", \"_pages_v\".\"version_pathname\", \"_page",
+     "calls": 10161,
+     "totalMs": 79032.94,
+     "meanMs": 7.78
+    },
+    {
+     "query": "SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash FROM (SELECT site_id,collection,document_id,pathname FROM route_claims WHERE site_id=$1 AND state=$17 AND pathname IN ($2,$3,$4",
+     "calls": 55740,
+     "totalMs": 26571.24,
+     "meanMs": 0.48
+    },
+    {
+     "query": "SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection AND document_",
+     "calls": 13051,
+     "totalMs": 17987.09,
+     "meanMs": 1.38
+    },
+    {
+     "query": "WITH publication AS ( SELECT DISTINCT ON (e.document_id) e.document_id, e.version_id, e.action FROM editorial_events e JOIN editorial_resources r ON r.collection = e.collection AND r.document_id = e.d",
+     "calls": 1538,
+     "totalMs": 14679.5,
+     "meanMs": 9.54
+    },
+    {
+     "query": "SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash FROM sites s JOIN route_claims c ON c.site_id=s.id JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.s",
+     "calls": 69462,
+     "totalMs": 13966.07,
+     "meanMs": 0.2
+    },
+    {
+     "query": "select \"_pages_v\".\"id\", \"_pages_v\".\"parent_id\", \"_pages_v\".\"version_site_id\", \"_pages_v\".\"version_title\", \"_pages_v\".\"version_summary\", \"_pages_v\".\"version_body\", \"_pages_v\".\"version_pathname\", \"_page",
+     "calls": 2890,
+     "totalMs": 4902.29,
+     "meanMs": 1.7
+    },
+    {
+     "query": "WITH publication AS ( SELECT DISTINCT ON (e.document_id) e.document_id, e.version_id, e.action FROM editorial_events e JOIN editorial_resources r ON r.collection = e.collection AND r.document_id = e.d",
+     "calls": 1538,
+     "totalMs": 4660.16,
+     "meanMs": 3.03
+    },
+    {
+     "query": "select \"_destinations_v\".\"id\", \"_destinations_v\".\"parent_id\", \"_destinations_v\".\"version_site_id\", \"_destinations_v\".\"version_title\", \"_destinations_v\".\"version_summary\", \"_destinations_v\".\"version_bo",
+     "calls": 15051,
+     "totalMs": 4180.58,
+     "meanMs": 0.28
+    }
+   ]
+  }
+ },
+ "differentialIdentical": true,
+ "acceptance": [
+  {
+   "name": "perf-a/content/tours",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-a/content/destinations",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/content/experiences",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/content/articles",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-a/content/pages",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-a/listing/first",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/listing/middle",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/listing/last",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/listing/window",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/listing/outside-window",
+   "budgets": {
+    "sql": 0,
+    "p95": 100,
+    "p99": 200
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/records",
+   "budgets": {
+    "sql": 9,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/record",
+   "budgets": {
+    "sql": 9,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/term",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/listing/taxonomy",
+   "budgets": {
+    "sql": 12,
+    "p95": 500,
+    "p99": 800
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-a/settings",
+   "budgets": {
+    "sql": 45,
+    "p95": 1000,
+    "p99": 1500
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-a/image",
+   "budgets": {
+    "sql": 11,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-b/content/tours",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/content/destinations",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/content/experiences",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/content/articles",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-b/content/pages",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-b/listing/first",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/listing/middle",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-b/listing/last",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": false
+  },
+  {
+   "name": "perf-b/listing/window",
+   "budgets": {
+    "sql": 40,
+    "p95": 1500,
+    "p99": 2000
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/listing/outside-window",
+   "budgets": {
+    "sql": 0,
+    "p95": 100,
+    "p99": 200
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/records",
+   "budgets": {
+    "sql": 9,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/record",
+   "budgets": {
+    "sql": 9,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/term",
+   "budgets": {
+    "sql": 10,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/listing/taxonomy",
+   "budgets": {
+    "sql": 12,
+    "p95": 500,
+    "p99": 800
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/settings",
+   "budgets": {
+    "sql": 45,
+    "p95": 1000,
+    "p99": 1500
+   },
+   "passed": true
+  },
+  {
+   "name": "perf-b/image",
+   "budgets": {
+    "sql": 11,
+    "p95": 300,
+    "p99": 500
+   },
+   "passed": true
+  }
+ ],
+ "performanceAccepted": false
+}

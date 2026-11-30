@@ -24,7 +24,7 @@ pnpm --filter @illapa/cms db:preflight
 pnpm --filter @illapa/cms migrate
 ```
 
-Las pruebas de integración requieren bases desechables vacías y servidor REST real. `test:integration` conserva TER-8; `test:editorial` usa su config y base fixture TER-9. `test:content` requiere la base `illapa_ter10_test` y un directorio privado vac?o y exclusivo, con el mismo `ILLAPA_MEDIA_DIR` en el servidor y la suite; después, `test:panel` recorre el panel en Chromium (`pnpm --filter @illapa/cms exec playwright install chromium`). CI ejecuta las tres integraciones y conserva capturas del panel durante siete días. No ejecute estas suites sobre datos reales.
+Las pruebas de integración requieren bases desechables vacías y servidor REST real. `test:integration` conserva TER-8; `test:editorial` usa su config y base fixture TER-9. `test:content` requiere la base `illapa_ter10_test` y un directorio privado vacío y exclusivo, con el mismo `ILLAPA_MEDIA_DIR` en el servidor y la suite; después, `test:panel` recorre el panel en Chromium (`pnpm --filter @illapa/cms exec playwright install chromium`). CI ejecuta las tres integraciones y conserva capturas del panel durante siete días. No ejecute estas suites sobre datos reales.
 
 ## Administración de cuentas y permisos por sitio
 
