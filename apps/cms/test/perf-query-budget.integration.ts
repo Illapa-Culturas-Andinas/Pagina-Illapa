@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict'
 import { getPayload } from 'payload'
 import config from '../src/payload.config'
+import { snapshotVersions } from '../src/public/read-cache'
+import { publicSnapshot, type PublicContext } from '../src/public/snapshot'
 import { assertPerfURL, assertPerfIdentity } from '../perf/guard.mjs'
 
 assertPerfURL(process.env.DATABASE_URL || '')
@@ -11,6 +13,27 @@ const payload = await getPayload({ config })
 const pool = payload.db.pool
 try {
   assertPerfIdentity((await pool.query("SELECT datname name,oid::integer,shobj_description(oid,'pg_database') marker FROM pg_database WHERE datname=current_database()")).rows[0])
+  // A serialization conflict retries the whole read: new transaction, new context
+  // and no rows carried over from the abandoned attempt. Other errors do not retry.
+  const conflict = () => Object.assign(new Error('serialization'), { cause: { code: '40001' } })
+  const attempts: { ctx: PublicContext; cached: boolean }[] = []
+  assert.equal(await publicSnapshot(payload, async ctx => {
+    attempts.push({ ctx, cached: ctx.readCache !== undefined })
+    await snapshotVersions(ctx, 'pages', ['1'])
+    assert.equal(ctx.readCache!.versions.size, 1)
+    if (attempts.length === 1) throw conflict()
+    return 'retried'
+  }), 'retried')
+  assert.deepEqual(attempts.map(attempt => attempt.cached), [false, false], 'no cache across attempts')
+  assert.notEqual(attempts[0].ctx, attempts[1].ctx)
+  assert.notEqual(attempts[0].ctx.db, attempts[1].ctx.db, 'the retry reads in a new transaction')
+  let tries = 0
+  await assert.rejects(publicSnapshot(payload, async () => { tries++; throw conflict() }), /serialization/)
+  assert.equal(tries, 3, 'bounded retries')
+  tries = 0
+  await assert.rejects(publicSnapshot(payload, async () => { tries++; throw new Error('other failure') }), /other failure/)
+  assert.equal(tries, 1)
+  console.log(JSON.stringify({ retry: 'serialization conflicts retry with a fresh snapshot' }))
   const calls = async () => Number((await pool.query("SELECT coalesce(sum(calls),0)::float8 n FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND query NOT ILIKE '%pg_stat%' ")).rows[0].n)
   const entry = (await pool.query("SELECT en.id FROM declarative_entries en JOIN sites s ON s.id=en.site_id WHERE s.site_id='perf-a' ORDER BY en.id LIMIT 1")).rows[0].id
   // Pages listed in claim order: the last page walks every 50-row availability
