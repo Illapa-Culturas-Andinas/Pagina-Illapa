@@ -143,7 +143,7 @@ async function extendFixture() {
   }
 }
 async function benchmark() {
-  if (process.env.PERF_LABEL !== 'after') await extendFixture()
+  if (process.env.PERF_LABEL !== 'after' && process.env.PERF_FIXTURE_EXTENDED !== '1') await extendFixture()
   const execute = promisify(execFile)
   const resourceSamples: unknown[] = []
   const resources = async (batch?: { name: string; concurrency: number }) => {
@@ -212,6 +212,7 @@ async function benchmark() {
   const capturePath = `perf/results/${process.env.PERF_LABEL || 'before'}-responses.json`
   await writeFile(capturePath, JSON.stringify(captures, null, 2))
   if (process.env.PERF_LABEL === 'after') assert.deepEqual(captures, JSON.parse(await readFile('perf/results/before-responses.json', 'utf8')), 'Same-fixture byte differential')
+  if (process.env.PERF_CAPTURE_ONLY === '1') return // differential only, no matrix
   if (process.env.PERF_SMOKE === '1') { await faultCheck(); return }
   await pool.query('ANALYZE')
   const explain = await pool.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT c.pathname FROM route_claims c WHERE c.site_id=(SELECT id FROM sites WHERE site_id='perf-a') AND c.collection='pages' AND c.state='published' ORDER BY c.pathname COLLATE "C" LIMIT 50`)
@@ -267,13 +268,23 @@ async function faultCheck(rows: unknown[] = [], output = 'perf/results/fault.jso
   const reserved = pool.totalCount - pool.idleCount
   const capacity = pool.options.max - reserved
   assert.ok(capacity > 0)
-  const activity = async () => (await pool.query("SELECT state,wait_event_type,wait_event,count(*)::int FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() GROUP BY state,wait_event_type,wait_event")).rows
+  const activity = async () => (await pool.query("SELECT state,wait_event_type,wait_event,count(*)::int,max(extract(epoch FROM (clock_timestamp()-xact_start))) AS oldest_transaction_seconds FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() GROUP BY state,wait_event_type,wait_event")).rows
+  // Per-backend view of connections that do not belong to this observer's pool
+  // (pg exposes each client's backend pid): identifies the CMS server's
+  // reserved client, blocked readers, and any idle checked-out client.
+  const observerPids = () => ((pool as unknown as { _clients: { processID?: number }[] })._clients ?? []).flatMap(client => client.processID ? [client.processID] : [])
+  const serverBackends = async () => (await pool.query(`SELECT pid,state,wait_event_type,left(regexp_replace(query,'[[:space:]]+',' ','g'),60) AS last_query,
+    round(extract(epoch FROM clock_timestamp()-backend_start)::numeric,1) AS backend_s,round(extract(epoch FROM clock_timestamp()-state_change)::numeric,1) AS state_s
+    FROM pg_stat_activity WHERE datname=current_database() AND backend_type='client backend' AND NOT (pid = ANY($1::int[])) ORDER BY pid`, [observerPids()])).rows
   const baseline = await activity()
+  const serverBefore = await serverBackends()
   await writeFile(output, JSON.stringify({ node: process.version, countPerModel: count, sites: 2, rows, baseline, fault: 'not completed' }, null, 2))
   // A held table lock blocks activeSite's first SQL. 32 reads exceed the
   // production pool's usable capacity; no application settings are changed.
   const locker = await pool.connect()
   let fault
+  const verificationErrors: string[] = []
+  const verify = (condition: boolean, message: string) => { if (!condition) verificationErrors.push(message) }
   try {
     await locker.query('BEGIN'); await locker.query('LOCK TABLE sites IN ACCESS EXCLUSIVE MODE')
     const pending = Promise.all(Array.from({ length: 32 }, () => request('/public/v1/content?siteId=perf-a&pathname=%2Fpages%2F0000%2F')))
@@ -284,20 +295,22 @@ async function faultCheck(rows: unknown[] = [], output = 'perf/results/fault.jso
       if (samples.at(-1)!.filter(r => r.wait_event_type === 'Lock').reduce((sum, r) => sum + r.count, 0) >= capacity) break
       await new Promise(resolve => setTimeout(resolve, 50))
     } while (Date.now() < deadline)
+    const serverDuring = await serverBackends()
     const results = await pending
-    fault = { capacity, reserved, during: samples, results }
+    fault = { capacity, reserved, during: samples, serverBefore, serverDuring, results }
     await writeFile(output, JSON.stringify({ node: process.version, countPerModel: count, sites: 2, rows, baseline, fault }, null, 2))
-    assert.ok(samples.some(sample => sample.filter(r => r.wait_event_type === 'Lock').reduce((sum, r) => sum + r.count, 0) >= capacity), 'Pool must be occupied by blocked requests')
-    assert.ok(results.every(r => r.status === 503), 'All blocked and queued reads must fail closed')
-    assert.ok(results.every(r => r.ms < 10000), 'Read budget plus scheduling allowance')
+    verify(samples.some(sample => sample.filter(r => r.wait_event_type === 'Lock').reduce((sum, r) => sum + r.count, 0) >= capacity), 'Pool must be occupied by blocked requests')
+    verify(results.every(r => r.status === 503), 'All blocked and queued reads must fail closed')
+    verify(results.every(r => r.ms < 10000), 'Read budget plus scheduling allowance')
   } finally { await locker.query('ROLLBACK'); locker.release() }
   const recovery = await Promise.all(Array.from({ length: 32 }, () => request('/public/v1/content?siteId=perf-a&pathname=%2Fpages%2F0000%2F')))
-  assert.ok(recovery.every(r => r.status === 200), 'Pool recovers')
+  verify(recovery.every(r => r.status === 200), 'Pool recovers')
   const after = await activity()
-  assert.ok(!after.some(r => r.state === 'idle in transaction' || r.wait_event_type === 'Lock'), 'No leaked transaction or lock')
+  verify(!after.some(r => r.state === 'idle in transaction' || r.wait_event_type === 'Lock'), 'No leaked transaction or lock')
   const connections = (states: typeof baseline) => states.reduce((sum, r) => sum + r.count, 0)
-  assert.ok(connections(after) <= connections(baseline) + 1, 'Only observer locker may add one idle connection')
-  await writeFile(output, JSON.stringify({ node: process.version, countPerModel: count, sites: 2, rows, baseline, fault, recovery, after }, null, 2))
+  verify(connections(after) <= connections(baseline) + 1, 'Only observer locker may add one idle connection')
+  await writeFile(output, JSON.stringify({ node: process.version, countPerModel: count, sites: 2, rows, baseline, fault, recovery, after, verificationErrors }, null, 2))
+  assert.equal(verificationErrors.length, 0, verificationErrors.join('; '))
 }
-try { if (process.env.PERF_PHASE === 'seed') await seed(); else if (process.env.PERF_PHASE === 'fault') await faultCheck(); else if (process.env.PERF_PHASE === 'bench') await benchmark(); else throw new Error('PERF_PHASE must be seed, bench or fault') }
+try { if (process.env.PERF_PHASE === 'seed') await seed(); else if (process.env.PERF_PHASE === 'extend') await extendFixture(); else if (process.env.PERF_PHASE === 'fault') await faultCheck(); else if (process.env.PERF_PHASE === 'bench') await benchmark(); else throw new Error('PERF_PHASE must be seed, extend, bench or fault') }
 finally { await payload.destroy() }
