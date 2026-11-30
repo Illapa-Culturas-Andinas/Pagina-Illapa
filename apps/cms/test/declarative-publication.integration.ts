@@ -255,7 +255,7 @@ try {
   await tamper(`UPDATE declarative_events SET snapshot = snapshot || '{"title": 7}' WHERE collection='declarative-entries' AND document_id=$1 AND revision=2`, 'type violation')
   for (const statement of [`UPDATE declarative_events SET snapshot='{}' WHERE document_id=${e1.id}`, `UPDATE editorial_revisions SET content_hash=repeat('0',64) WHERE document_id='${e1.id}'`,
     `DELETE FROM editorial_events WHERE document_id='${e1.id}'`, `UPDATE declarative_exposures SET decision='disable'`, `DELETE FROM declarative_exposures`, `TRUNCATE declarative_exposures CASCADE`]) {
-    await sqlRejects(raw(undefined, statement), /immutable/, statement)
+    await sqlRejects(raw(undefined, statement), /immutable|42501/, statement) // runtime: privilege; owner: trigger
   }
 
   // ---------- Exposure lifecycle, delegation and versions ----------
