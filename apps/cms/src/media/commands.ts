@@ -3,6 +3,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type PayloadRequest } from 'payload'
 import { lockAuthority, preauthenticate, requireRole } from '../editorial/authority'
 import { maxBytes, persistVariants, validatedVariants, variantManifest } from './storage'
+import { attest } from '../operations/attestation'
 
 async function withAuthority<T>(incoming: PayloadRequest, run: (req: PayloadRequest, db: Awaited<ReturnType<typeof lockAuthority>>) => Promise<T>) {
   await preauthenticate(incoming)
@@ -90,8 +91,10 @@ export async function uploadMedia(incoming: PayloadRequest, form: FormData) {
     for (const item of translations) await db.execute(sql`INSERT INTO media_locales (_parent_id,_locale,title,alt)
       VALUES (${id},${item.locale}::_locales,${item.title},${item.alt})`)
     if (parentId) {
-      await db.execute(sql`INSERT INTO media_events (media_id,revision,action,actor_id)
-        VALUES (${parentId},${previousRevision},'supersede',${actor}),(${id},${revision},'correct',${actor})`)
+      await attest(db, 'media_events', { media_id: parentId, revision: previousRevision, action: 'supersede', actor_id: actor, site_id: site.id })
+      await db.execute(sql`INSERT INTO media_events (media_id,revision,action,actor_id) VALUES (${parentId},${previousRevision},'supersede',${actor})`)
+      await attest(db, 'media_events', { media_id: id, revision, action: 'correct', actor_id: actor, site_id: site.id })
+      await db.execute(sql`INSERT INTO media_events (media_id,revision,action,actor_id) VALUES (${id},${revision},'correct',${actor})`)
     }
     try { if (variants) await persistVariants(variants, manifest) } catch {
       req.payload.logger.error({ event: 'media_store_failed' }, 'Private media storage unavailable')
@@ -120,9 +123,11 @@ export async function transitionMedia(incoming: PayloadRequest, id: number, revi
     if (action === 'withdraw') {
       const explanation = field(reason, 'Motivo de retirada requerido')
       if (media.state !== before || media.revision !== revision) throw new APIError('Revisión publicada requerida', 409)
+      await attest(db, 'media_withdrawals', { media_id: id, actor_id: actor, reason: explanation, site_id: media.site_id })
       const entry = await db.execute(sql`INSERT INTO media_withdrawals (media_id,actor_id,reason)
         VALUES (${id},${actor},${explanation}) ON CONFLICT DO NOTHING RETURNING media_id`)
       if (!entry.rows.length) throw new APIError('Revisión ya retirada', 409)
+      await attest(db, 'media_events', { media_id: id, revision, action: 'withdraw', actor_id: actor, site_id: media.site_id })
       await db.execute(sql`INSERT INTO media_events (media_id,revision,action,actor_id)
         VALUES (${id},${revision},'withdraw',${actor})`)
       return { id, revision, state: after }
@@ -136,6 +141,7 @@ export async function transitionMedia(incoming: PayloadRequest, id: number, revi
       if (!grants.rows.length) throw new APIError('Revisión sin autoridad vigente', 409)
     }
     await db.execute(sql`UPDATE media SET state=${after}, reviewer_id=${action === 'approve' ? actor : media.reviewer_id}, updated_at=now() WHERE id=${id}`)
+    await attest(db, 'media_events', { media_id: id, revision, action, actor_id: actor, site_id: media.site_id })
     await db.execute(sql`INSERT INTO media_events (media_id,revision,action,actor_id) VALUES (${id},${revision},${action},${actor})`)
     return { id, revision, state: after }
   })

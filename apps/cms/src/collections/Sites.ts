@@ -1,6 +1,20 @@
-import type { CollectionConfig } from 'payload'
+import { sql } from '@payloadcms/db-postgres'
+import type { CollectionConfig, PayloadRequest } from 'payload'
 
 import { isAdministrator } from '../access/administrator.ts'
+import { transactionDB } from '../editorial/authority.ts'
+import { attest } from '../operations/attestation.ts'
+
+/** TER-34: activating a site exposes what is already published on it and
+ * reverses an archival, so the database requires an application attestation
+ * naming the site key and the acting administrator (none for trusted server
+ * provisioning without a user). See illapa_attestation_guard. */
+async function attestActivation(req: PayloadRequest, siteKey: unknown) {
+  const db = await transactionDB(req)
+  const actor = req.user?.collection === 'users' ? Number(req.user.id) : null
+  await db.execute(sql`SELECT set_config('illapa.actor', ${actor === null ? '' : String(actor)}, true)`)
+  await attest(db, 'sites', { site_key: typeof siteKey === 'string' ? siteKey : null, actor_id: actor })
+}
 
 const siteIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
@@ -15,9 +29,13 @@ export const Sites: CollectionConfig = {
     delete: isAdministrator,
   },
   hooks: {
-    beforeChange: [({ data, operation, originalDoc }) => {
+    beforeChange: [async ({ data, operation, originalDoc, req }) => {
       if (operation === 'update' && data.siteId !== undefined && data.siteId !== originalDoc?.siteId) {
         throw new Error('siteId is immutable')
+      }
+      const status = data.status ?? (operation === 'create' ? 'draft' : originalDoc?.status)
+      if (status === 'active' && (operation === 'create' || originalDoc?.status !== 'active')) {
+        await attestActivation(req, operation === 'create' ? data.siteId : originalDoc?.siteId)
       }
       if (data.domains) {
         for (const domain of data.domains as Array<{ verificationStatus?: string }>) {
