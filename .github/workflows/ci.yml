@@ -211,7 +211,7 @@ jobs:
       ILLAPA_ATTESTATION_KEY_ID: ci-1
       ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
       CMS_TEST_REST_URL: http://127.0.0.1:3001
-      PUBLIC_READ_SITE_IDS: ter42-a,ter42-b,usec-public
+      PUBLIC_READ_SITE_IDS: ter42-a,ter42-b
       ILLAPA_MEDIA_DIR: /tmp/illapa-security-media-fixture
     steps:
       - uses: actions/checkout@v4

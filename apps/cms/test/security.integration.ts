@@ -334,10 +334,11 @@ try {
   await rejects(membership(admin.id, admin.id), /Self membership/, 'self grant')
   await rejects(one(`UPDATE site_memberships SET role = 'publisher' WHERE user_id = ${editor.id}`), REFUSED, 'edit a grant')
 
-  // ---------- 4. Last active administrator ----------
+  // ---------- 4. Last recoverable administrator ----------
+  // Every other recoverable administrator, including one inside a lockout window.
   const admins = (await rows<{ id: number }>(`SELECT id FROM users WHERE role = 'administrator' AND id NOT IN ($1, $2)
-    AND (lock_until IS NULL OR lock_until <= now())`, [admin.id, admin2.id])).map(row => row.id)
-  // Leave exactly admin and admin2 active, inside rolled-back transactions.
+    AND (lock_until IS NULL OR lock_until <= now() + interval '15 minutes')`, [admin.id, admin2.id])).map(row => row.id)
+  // Leave exactly admin and admin2 recoverable, inside rolled-back transactions.
   const onlyTwo = async (client: PoolClient) => { if (admins.length) await client.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = ANY($1)`, [admins]) }
   for (const [label, statement] of [
     ['demote', `UPDATE users SET role = 'member' WHERE id = ${admin.id}`],
@@ -536,10 +537,14 @@ try {
   } finally { await pool.query('UPDATE users SET lock_until = NULL WHERE id = $1', [publisher.id]) }
 
   // ---------- 8. Public routes, relations, sites and order (P1-2, P1-4) ----------
-  const publicKey = 'usec-public'
-  let [publicSite] = await rows<{ id: number }>('SELECT id FROM sites WHERE site_id = $1', [publicKey])
-  if (!publicSite) publicSite = { id: await site(publicKey) }
+  // A site in the job's PUBLIC_READ_SITE_IDS; reused when the declarative suite created it.
+  const publicKey = 'ter42-a'
+  let [publicSite] = await rows<{ id: number; status: string }>('SELECT id, status::text AS status FROM sites WHERE site_id = $1', [publicKey])
+  if (!publicSite) publicSite = { id: await site(publicKey), status: 'active' }
   const p = publicSite.id
+  // The legitimate activation path: an administrator through the CMS (attested).
+  if (publicSite.status !== 'active') await payload.update({ collection: 'sites', id: p, user: admin.user, overrideAccess: false, data: { status: 'active' } })
+  assert.equal((await rows<{ status: string }>('SELECT status::text AS status FROM sites WHERE id = $1', [p]))[0].status, 'active')
   for (const [whom, role] of [[editor, 'editor'], [reviewer2, 'reviewer'], [publisher, 'publisher']] as const) await grant(whom, p, role)
   const rich = (text: string) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1,
     direction: null, format: '', indent: 0, children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] }] } })
@@ -570,7 +575,9 @@ try {
   await rejects(one(`INSERT INTO route_claims (site_id, pathname, collection, document_id, state) VALUES (${p}, '/usec-${stamp}-forged/', 'destinations', '${draft.id}', 'published')`), UNATTESTED_ROUTE, 'insert a published claim')
   await rejects(one(routeInsert), UNATTESTED, 'unattested route event')
   // Even an attested route event needs the attested editorial publication of that revision.
-  await rejects(attempt(async client => { await sign(client, 'route_events', routeRow); await client.query(routeInsert) }), /42501|attested editorial publication/, 'route event without its publication')
+  // (Checked at commit: SET CONSTRAINTS ALL IMMEDIATE runs it inside the rolled-back attempt.)
+  await rejects(attempt(async client => { await sign(client, 'route_events', routeRow); await client.query(routeInsert); await client.query('SET CONSTRAINTS ALL IMMEDIATE') }),
+    /42501|attested editorial publication/, 'route event without its publication')
   await rejects(attempt(async client => {
     for (const [action, actor] of [['submit', editor.id], ['approve', reviewer2.id], ['publish', publisher.id]] as const) {
       await client.query(`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action) VALUES ('destinations', '${draft.id}', '${draft.version}', ${actor}, '${action}')`)
@@ -580,8 +587,9 @@ try {
   await rejects(one(`DELETE FROM route_claims WHERE site_id = ${p} AND pathname = '${livePath}'`), UNATTESTED_ROUTE, 'remove a published claim')
   await rejects(one(`UPDATE route_claims SET pathname = '${draftPath}x' WHERE site_id = ${p} AND pathname = '${livePath}'`), UNATTESTED_ROUTE, 'move a published claim')
   await rejects(one(`UPDATE route_claims SET document_id = '${draft.id}' WHERE site_id = ${p} AND pathname = '${livePath}'`), UNATTESTED_ROUTE, 'swap the document of a published claim')
-  await rejects(one(`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
-    VALUES ('destinations', '${live.id}', 'published', 'destinations', '${draft.id}', 'destinations')`), /42501|attested publication/, 'forge a published relation')
+  await rejects(attempt(async client => { await client.query(`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
+    VALUES ('destinations', '${live.id}', 'published', 'destinations', '${draft.id}', 'destinations')`); await client.query('SET CONSTRAINTS ALL IMMEDIATE') }),
+  /42501|attested publication/, 'forge a published relation')
   await rejects(one(`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
     VALUES ('destinations', '${draft.id}', '999999', ${editor.id}, ${p}, repeat('b', 64))`), UNATTESTED, 'unattested revision evidence')
   assert.equal((await content(draftPath)).status, 404, 'the draft is not served')
@@ -629,7 +637,7 @@ try {
     await rejects(reader.query(`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action) VALUES ('x', '1', '1', 1, 'create')`), /25006|read-only|42501|permission/i, 'read role cannot append')
   } finally { await reader.end() }
 
-  console.log('U-SEC: runtime role, ledger, media, memberships, last administrator, REST/Local API negatives and TER-44 rounds passed')
+  console.log('U-SEC: runtime role, attestation (forged, foreign, replayed, re-targeted), ledger, media, memberships, last recoverable administrator, REST/Local API negatives, TER-44 rounds, public routes and withdrawal order passed')
 } finally {
   await payload.destroy()
 }

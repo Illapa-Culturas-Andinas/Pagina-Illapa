@@ -51,9 +51,10 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     DECLARE window_end timestamptz := CURRENT_TIMESTAMP + interval '15 minutes'; recoverable boolean; stays boolean;
     BEGIN
       recoverable := OLD.role = 'administrator' AND (OLD.lock_until IS NULL OR OLD.lock_until <= window_end);
-      stays := TG_OP = 'UPDATE' AND NEW.role = 'administrator' AND (NEW.lock_until IS NULL
-        OR NEW.lock_until <= CURRENT_TIMESTAMP OR NEW.lock_until <= OLD.lock_until
-        OR (OLD.lock_until IS NULL OR OLD.lock_until <= CURRENT_TIMESTAMP) AND NEW.lock_until <= window_end);
+      -- COALESCE: a NULL comparison must never read as "stays recoverable".
+      stays := COALESCE(TG_OP = 'UPDATE' AND NEW.role = 'administrator' AND (NEW.lock_until IS NULL
+        OR NEW.lock_until <= CURRENT_TIMESTAMP OR NEW.lock_until <= COALESCE(OLD.lock_until, '-infinity')
+        OR (OLD.lock_until IS NULL OR OLD.lock_until <= CURRENT_TIMESTAMP) AND NEW.lock_until <= window_end), false);
       IF recoverable AND NOT stays AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'administrator' AND id <> OLD.id
           AND (lock_until IS NULL OR lock_until <= window_end)) THEN
         RAISE EXCEPTION 'The last administrator cannot be revoked' USING ERRCODE = '23514';
@@ -502,7 +503,10 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
         END IF;
         -- Activation exposes everything already published on the site, and
         -- reverses an archival: it is a decision. Other site edits are not.
-        IF NEW.status::text <> 'active' OR TG_OP = 'UPDATE' AND OLD.status::text = 'active' THEN RETURN NEW; END IF;
+        -- Payload writes updates as INSERT ... ON CONFLICT (id) DO UPDATE: the
+        -- insert attempt of an existing row is decided by its UPDATE trigger.
+        IF NEW.status::text <> 'active' OR TG_OP = 'UPDATE' AND OLD.status::text = 'active'
+            OR TG_OP = 'INSERT' AND EXISTS (SELECT 1 FROM sites WHERE id = NEW.id) THEN RETURN NEW; END IF;
         fields := ARRAY[NEW.site_id::text, NULLIF(current_setting('illapa.actor', true), '')];
         IF fields[2] IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users WHERE id::text = fields[2] AND role = 'administrator'
             AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)) THEN

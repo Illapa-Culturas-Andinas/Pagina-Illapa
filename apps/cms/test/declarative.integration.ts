@@ -321,7 +321,8 @@ try {
     `UPDATE declarative_events SET actor_id=0`, `DELETE FROM declarative_events`, `DELETE FROM declarative_entries`,
     `TRUNCATE declarative_events`, `TRUNCATE declarative_entries CASCADE`, `TRUNCATE declarative_definitions CASCADE`,
     `TRUNCATE declarative_definitions_attributes`,
-  ]) await sqlRejects(raw(adminID, statement), /Editorial evidence is immutable/, statement)
+  // Under the runtime role (TER-34) the privilege matrix refuses first; as owner the trigger does.
+  ]) await sqlRejects(raw(adminID, statement), /Editorial evidence is immutable|42501|permission denied/, statement)
   await sqlRejects(raw(undefined, insertEntry(foreignType.id, b.id)), actorError, 'entry without actor')
   await sqlRejects(raw(adminID, insertEntry(foreignType.id, b.id)), /Current site editor required/, 'admin is not editor')
   await sqlRejects(raw(editorID, insertEntry(foreignType.id, b.id)), /Current site editor required/, 'cross site actor')
@@ -336,8 +337,8 @@ try {
   await sqlRejects(raw(adminID, `DELETE FROM sites WHERE id=${unused.id}`), /23503|foreign key/i, 'site with declarative data is retained')
   await sqlRejects(payload.db.create({ collection: entries, data: { site: a.id, definition: v2.id, revision: 1, values: {} } }), actorError, 'adapter create')
   await sqlRejects(payload.db.updateOne({ collection: entries, id: first.id, data: { revision: 7, values: {} } }), actorError, 'adapter update')
-  await sqlRejects(payload.db.updateOne({ collection: definitions, id: v1.id, data: { label: 'adapter' } }), /immutable|23514/, 'adapter definition update')
-  await sqlRejects(payload.db.deleteOne({ collection: entries, where: { id: { equals: first.id } } }), /immutable|23514/, 'adapter delete')
+  await sqlRejects(payload.db.updateOne({ collection: definitions, id: v1.id, data: { label: 'adapter' } }), /immutable|23514|42501/, 'adapter definition update')
+  await sqlRejects(payload.db.deleteOne({ collection: entries, where: { id: { equals: first.id } } }), /immutable|23514|42501/, 'adapter delete')
   // The attested setting is transaction local and cannot leak to a pooled connection.
   const req = await createLocalReq({}, payload)
   assert.equal(req.transactionID, undefined)
