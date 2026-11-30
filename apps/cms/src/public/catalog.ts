@@ -1,3 +1,4 @@
+import { snapshotVersions, snapshotMedia } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { fingerprint } from '../editorial/workflow'
@@ -5,9 +6,8 @@ import { PublicReadError, type parseListingQuery } from './query'
 import { getPublicProjection, id, record } from './projections'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import { hasRequiredMedia, projectRoute, publicationFields, requiredMedia } from './v1'
-import { availableMedia } from './media'
 import { activeSite } from './evidence'
-import { readClaimedTerm, termClaims } from './term'
+import { readClaimedTerm, readClaimedTerms, termClaims } from './term'
 import { visibleRoute } from './settings'
 import { availableWindow } from './window'
 import { isPublicListingV1, type TermModel } from './catalog-contract'
@@ -18,12 +18,7 @@ const routeBatch = 50
 
 async function terms(ctx: PublicContext, site: number, model: TermModel, offset: number, limit: number) {
   const claims = await termClaims(ctx, site, model, sql``, sql`LIMIT ${limit} OFFSET ${offset}`)
-  const items = []
-  for (const claim of claims) {
-    await ctx.checkBudget()
-    items.push(await readClaimedTerm(ctx, site, model, claim))
-  }
-  return items
+  return readClaimedTerms(ctx, site, model, claims)
 }
 
 /** Parent slugs come from published claims only, resolved in one statement. */
@@ -43,8 +38,7 @@ async function availableRoutes(ctx: PublicContext, site: number, model: ContentM
   if (!rows.length) return new Set<string>()
   await ctx.checkBudget()
   if (rows.some(row => !row.version_id || !row.content_hash)) throw new PublicReadError(503)
-  const versions = await ctx.payload.findVersions({ collection: model, req: ctx.req, overrideAccess: true,
-    where: { id: { in: rows.map(row => row.version_id!) } }, limit: rows.length, pagination: false, depth: 0 })
+  const versions = await snapshotVersions(ctx, model, rows.map(row => row.version_id!))
   const byVersion = new Map(versions.docs.map(version => [String(version.id), version]))
   const fields = publicationFields(ctx.payload, model)
   const projection = getPublicProjection(model)
@@ -57,7 +51,7 @@ async function availableRoutes(ctx: PublicContext, site: number, model: ContentM
     const media = requiredMedia(snapshot, projection.sections?.(snapshot) ?? [])
     return { pathname: row.pathname, media }
   })
-  const media = await availableMedia(ctx.db, site, [...new Set(candidates.flatMap(candidate => candidate.media.ids))])
+  const media = await snapshotMedia(ctx, site, [...new Set(candidates.flatMap(candidate => candidate.media.ids))])
   return new Set(candidates.filter(candidate => hasRequiredMedia(candidate.media, media)).map(candidate => candidate.pathname))
 }
 
