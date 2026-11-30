@@ -137,6 +137,17 @@ No se añade ninguno. Ningún criterio de aceptación lo exige y cada tipo ampl�
 - **Alcance de la base de datos.** PostgreSQL no valida `values` contra el tipo ni las transiciones del flujo (como en TER-9, `editorial_events` no tiene trigger de autoridad). El propietario de la base puede desactivar triggers; la huella detecta alteraciones de las copias publicadas, pero no las impide. `payload.db.*` omite los controles de lectura.
 - **Operación.** La auditoría se consulta por SQL y en el historial del registro; no registra intentos rechazados. Sin cuotas ni límites de frecuencia. El guard global serializa todas las escrituras.
 
+## Propuesta de cambio · TER-34 (propuesta, sin aprobar)
+
+Contexto: la auditoría del 26/11 observó que `editorial_events` no tenía control de autoridad en la base y que la lectura pública confía en el último evento `publish` y su huella, mientras la aplicación se conectaba como propietaria. Propuesta implementada en `20261127_100001_db_authority` y [roles PostgreSQL](../security/DATABASE_ROLES.md):
+
+- La aplicación usa `illapa_app` (sin DDL, sin propiedad, sin `TRUNCATE`; `declarative_events` solo lo escribe el trigger `SECURITY DEFINER`); migraciones y restauraciones, `illapa_owner`.
+- `editorial_events` vuelve a derivar el estado de la revisión desde eventos anteriores y exige rol vigente, ciclo del sitio, separación (ningún autor del registro revisa), voto único, quórum y opciones de la política fijada en el envío, publicación vigente para `withdraw` y registro no archivado. `editorial_revisions` exige la instantánea del trigger del mismo actor; `editorial_resources`, una revisión registrada del mismo sitio.
+- Sustituye la frase de *Límites conocidos* «PostgreSQL no valida … las transiciones del flujo»: ahora las valida contra los datos de gobierno; sigue sin validar `values` contra el tipo (lo hace la aplicación y cada lectura).
+- Ronda 2: cada evento editorial, revisión y decisión de exposición lleva una atestación HMAC del proceso del CMS (`ILLAPA_ATTESTATION_KEY`, ligada a la fila, a la generación de la base y a la transacción) que la base verifica al escribir; la lectura pública no cambia porque solo puede leer decisiones atestadas. El orden de eventos y exposiciones lo asigna la base. Quien robe solo `illapa_app` ya no puede fabricar una publicación suplantando a miembros reales; sí puede tomar sus identidades (tabla `users`) y actuar a través del CMS. El propietario, el superusuario y quien controle el proceso del CMS siguen fuera de la frontera.
+
+Decisiones humanas: aceptar esta frontera y la custodia y rotación de la clave de atestación; decidir si se atestan también las escrituras de identidad.
+
 ## Pendiente de decisión humana
 
 1. Aceptar la regla de cuatro ojos para exponer (impide exponer con un único administrador sin delegado).

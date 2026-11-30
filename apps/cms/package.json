@@ -15,6 +15,7 @@
     "test:editorial": "payload run test/editorial.integration.ts",
     "test:content": "payload run test/content.integration.ts",
     "test:declarative": "payload run test/declarative.integration.ts && payload run test/declarative-publication.integration.ts",
+    "test:security": "payload run test/security.integration.ts",
     "test:route-migration": "payload run test/route-migration.integration.ts",
     "test:taxonomy-migration": "payload run test/taxonomy-migration.integration.ts",
     "taxonomy:adoption:preflight": "payload run scripts/taxonomy-adoption-preflight.ts",
@@ -23,7 +24,8 @@
     "generate:importmap": "payload generate:importmap",
     "migrate": "payload migrate",
     "admin:provision": "payload run scripts/provision-admin.ts",
-    "db:preflight": "payload run scripts/db-preflight.ts"
+    "db:preflight": "payload run scripts/db-preflight.ts",
+    "attestation:key": "payload run scripts/attestation-key.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.93.0",

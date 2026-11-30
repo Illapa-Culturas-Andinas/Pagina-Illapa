@@ -58,10 +58,15 @@ try {
     [version, editor.id, id])
   await assert.rejects(() => call(reviewer, 'approve', id, version), /slug normalizado/)
   await pool.query("UPDATE editorial_resources SET state='approved' WHERE collection='categories' AND document_id=$1", [id])
+  // The ledger trigger re-derives state from events: record the legacy submission
+  // (with the policy current for the site) before its approval.
+  await pool.query(`INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action,policy_id) VALUES('categories',$1,$2,$3,'submit',
+    (SELECT p.id FROM editorial_policies p JOIN sites s ON s.site_id=p.site_key WHERE s.id=$4 AND p.model::text='categories' ORDER BY p.revision DESC LIMIT 1))`,
+  [id, version, editor.id, native.version_site_id])
   await pool.query("INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action) VALUES('categories',$1,$2,$3,'approve')",
     [id, version, reviewer.id])
   await assert.rejects(() => call(publisher, 'publish', id, version), /slug normalizado/)
-  assert.equal((await pool.query("SELECT action FROM editorial_events WHERE collection='categories' AND document_id=$1 AND version_id=$2", [id, version])).rowCount, 1)
+  assert.deepEqual((await pool.query("SELECT action FROM editorial_events WHERE collection='categories' AND document_id=$1 AND version_id=$2 ORDER BY id", [id, version])).rows.map(row => row.action), ['submit', 'approve'])
   assert.equal((await pool.query("SELECT slug FROM taxonomy_slug_claims WHERE collection='categories' AND document_id=$1", [id])).rowCount, 0)
   assert.equal((await pool.query('SELECT slug FROM categories WHERE id=$1', [id])).rows[0].slug, null)
 
