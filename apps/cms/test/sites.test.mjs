@@ -48,10 +48,11 @@ test('site identifier, international market and hostname validation', () => {
   for (const value of ['https://example.com', 'Example.com', 'example.com/path', 'localhost']) assert.notEqual(hostname.validate(value), true)
 })
 
-test('site ID is immutable and domains remain pending', () => {
+test('site ID is immutable and domains remain pending', async () => {
+  // Async since TER-34: activation is attested inside the same hook.
   const change = Sites.hooks.beforeChange[0]
-  assert.throws(() => change({ operation: 'update', originalDoc: { siteId: 'site-a' }, data: { siteId: 'site-b' } }), /immutable/)
-  assert.throws(() => change({ operation: 'create', data: { domains: [{ verificationStatus: 'verified' }] } }), /not available/)
+  await assert.rejects(async () => change({ operation: 'update', originalDoc: { siteId: 'site-a' }, data: { siteId: 'site-b' } }), /immutable/)
+  await assert.rejects(async () => change({ operation: 'create', data: { domains: [{ verificationStatus: 'verified' }] } }), /not available/)
 })
 
 test('Media requires membership and rejects native mutations for every role', async () => {
