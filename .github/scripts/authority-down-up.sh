@@ -36,4 +36,17 @@ DATABASE_URL="$owner" cms migrate
 DATABASE_URL="$owner" cms attestation:key
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT')")" = f
 AUTHORITY_PHASE=up DATABASE_URL="$app" NODE_ENV=production cms exec payload run test/authority-down.integration.ts
-echo 'TER-34: authority migration down/up with the runtime role passed'
+# Rotation through the real CLI: the retired id must end up retired, and only it.
+retired() { q "SELECT retired_at IS NOT NULL FROM illapa_vault.attestation_keys WHERE key_id = '$1'"; }
+ILLAPA_ATTESTATION_KEY_ID=rotated-out ILLAPA_ATTESTATION_KEY="$(openssl rand -hex 32)" DATABASE_URL="$owner" cms attestation:key
+test "$(retired rotated-out)" = f
+ILLAPA_ATTESTATION_RETIRE_KEY_ID=rotated-out DATABASE_URL="$owner" cms attestation:key
+test "$(retired rotated-out)" = t
+if ILLAPA_ATTESTATION_RETIRE_KEY_ID=rotated-out DATABASE_URL="$owner" cms attestation:key; then
+  echo 'Retiring an inactive key must fail'; exit 1
+fi
+if ILLAPA_ATTESTATION_RETIRE_KEY_ID="$ILLAPA_ATTESTATION_KEY_ID" DATABASE_URL="$owner" cms attestation:key; then
+  echo 'The signing key must not be retired'; exit 1
+fi
+test "$(retired "$ILLAPA_ATTESTATION_KEY_ID")" = f
+echo 'TER-34: authority migration down/up with the runtime role and key retirement passed'

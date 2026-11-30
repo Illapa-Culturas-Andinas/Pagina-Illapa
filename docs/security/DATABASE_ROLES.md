@@ -80,6 +80,8 @@ Qué lee además la proyección pública y por qué no necesita firma:
 
 Sin ocultar el límite:
 
+> **Hallazgo P1 abierto.** La revisión independiente de la segunda ronda (sobre `f76a6e8`) reprodujo la vía 1 completa con solo `illapa_app`: creó cuentas y membresías por SQL, inició sesión, publicó a través del CMS y leyó el contenido de forma anónima. La califica como incumplimiento del requisito «la cuenta runtime no puede fabricar publicaciones», no como límite aceptable. No está corregido ni aceptado: requiere una decisión humana y una unidad nueva (atestar o separar con otra credencial las escrituras de identidad, recuperación, sesiones y membresías, con una prueba de esa cadena).
+
 1. **Tomar identidades.** `users` es escribible: puede cambiar el hash y la sal de la contraseña de una persona real (Payload usa PBKDF2 sin secreto de servidor), crear cuentas o promoverlas a administrador, poner un token de restablecimiento y conceder membresías nombrando a un administrador real. Después puede iniciar sesión **a través del CMS** y decidir con esas cuentas por el flujo autorizado; las decisiones quedarán atestadas por el CMS y atribuidas a esas cuentas. Hacen falta tantas cuentas como roles exija la política (editor, revisores, publicador). No es fabricación por SQL, pero es la vía residual más importante: la mitigación es proteger la credencial, alertar sobre cambios de credenciales y roles, y, como decisión pendiente, atestar también las escrituras de identidad o separar la autenticación en otra credencial.
 2. **Escribir borradores** en tablas nativas y en `declarative_entries` (suplantando a un editor). No pueden avanzar en el flujo sin decisiones atestadas, pero un revisor desatento podría aprobarlos si se presentan como trabajo legítimo.
 3. **Leer todos los datos** (correos, hashes, sesiones, borradores, datos privados de registros).
@@ -138,7 +140,7 @@ Todas fijan `search_path = pg_catalog, public, pg_temp` y tienen `EXECUTE` revoc
 | `db:preflight`, `migrate:status`, `taxonomy:adoption:preflight` | Cualquiera de los dos (solo leen) |
 | `admin:provision` | `illapa_app` (inserta en `users`) |
 | `scripts/reconcile-media.ts` | `illapa_app` |
-| `attestation:key` (instalar, `--retire <id>`) | `illapa_owner` |
+| `attestation:key` (instalar; retirar con `ILLAPA_ATTESTATION_RETIRE_KEY_ID`) | `illapa_owner` |
 | `generate:types`, `generate:importmap`, `build` | Sin conexión de escritura |
 
 Ningún comando de la aplicación en ejecución emite DDL (`push: false`; no hay `prodMigrations`).
@@ -174,7 +176,7 @@ Una migración que cree tablas debe terminar con `SELECT illapa_apply_privileges
 
 Contraseñas: ejecutar de nuevo `roles.sql` con **solo** la variable del rol a rotar (las demás sin definir no cambian). Actualizar el secreto del entorno correspondiente y reiniciar el proceso. Las conexiones abiertas siguen autenticadas hasta cerrarse: reiniciar el CMS (o `pg_terminate_backend` de las sesiones de ese rol). La rotación sin corte requeriría dos roles de login por función (pendiente).
 
-Clave de atestación (sin corte): 1) instalar un id nuevo con su clave (`attestation:key` como propietario; la anterior sigue activa); 2) desplegar el CMS con el par nuevo y esperar a que no quede ninguna instancia con el anterior; 3) `attestation:key --retire <id anterior>`. Un id queda ligado a su secreto: reutilizarlo con otro secreto falla. Ante sospecha de compromiso, retirar el id inmediatamente (las escrituras de instancias con esa clave fallarán hasta el despliegue). La provisión envía la clave como parámetro: no habilitar `log_statement=all` ni registros de parámetros durante la operación.
+Clave de atestación (sin corte): 1) instalar un id nuevo con su clave (`attestation:key` como propietario; la anterior sigue activa); 2) desplegar el CMS con el par nuevo y esperar a que no quede ninguna instancia con el anterior; 3) `ILLAPA_ATTESTATION_RETIRE_KEY_ID=<id anterior> pnpm --filter @illapa/cms attestation:key` como propietario (`payload run` descarta los argumentos: no existe `--retire`) y comprobar que el mensaje dice `retired` para ese id. Un id queda ligado a su secreto: reutilizarlo con otro secreto falla. Ante sospecha de compromiso, retirar el id inmediatamente (las escrituras de instancias con esa clave fallarán hasta el despliegue). La provisión envía la clave como parámetro: no habilitar `log_statement=all` ni registros de parámetros durante la operación.
 
 ### Respaldo y restauración
 
