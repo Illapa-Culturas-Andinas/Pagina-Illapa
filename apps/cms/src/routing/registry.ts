@@ -39,4 +39,8 @@ export async function publishRoute(req: PayloadRequest, site: number, collection
     actor_id: actor, reviewer_id: reviewer, reason: change?.reason ?? null, decision: change?.decision ?? null, note: change?.note ?? null })
   await db.execute(sql`INSERT INTO route_events (site_id, collection, document_id, version_id, old_pathname, pathname, actor_id, reviewer_id, reason, decision, note)
     VALUES (${site}, ${collection}, ${id}, ${version}, ${old}, ${path}, ${actor}, ${reviewer}, ${change?.reason ?? null}, ${change?.decision ?? null}, ${change?.note ?? null})`)
+  // No rows match once the database has derived the claim. They only apply to a
+  // schema reverted below 20261127_100001 (disposable migrate:down), which keeps it operational.
+  await db.execute(sql`UPDATE route_claims SET state = 'previous' WHERE site_id = ${site} AND collection = ${collection} AND document_id = ${id} AND state = 'published' AND pathname <> ${path}`)
+  await db.execute(sql`UPDATE route_claims SET state = 'published' WHERE site_id = ${site} AND pathname = ${path} AND collection = ${collection} AND document_id = ${id} AND state <> 'published'`)
 }

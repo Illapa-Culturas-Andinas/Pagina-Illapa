@@ -69,8 +69,8 @@ try {
     // Everything written while the schema was down is still there and attestation is enforced again.
     const earlier = (await payload.db.pool.query(`SELECT count(*)::integer AS n FROM route_claims WHERE pathname LIKE '/authority-down%' AND state = 'published'`)).rows[0].n
     assert.ok(earlier >= 1, 'publications made while down survive the up migration')
-    await assert.rejects(payload.db.pool.query(`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action)
-      VALUES ('destinations', $1, $2, $3, 'edit')`, [doc.id, doc.version, editor.id]), /attestation|23514/)
+    await assert.rejects(payload.db.pool.query(`INSERT INTO sites (site_id, name, primary_locale, market, status, updated_at, created_at)
+      VALUES ($1, 'Forged', 'en', 'global', 'active', now(), now())`, [`forged-${stamp}`]), /Application attestation required/)
   }
   console.log(`TER-34 authority ${phase}: memberships, declarative workflow and routed publication as illapa_app passed`)
 } finally {
