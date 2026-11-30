@@ -169,3 +169,213 @@ Este modo conserva migraciones, actores, medios, taxonomias y build de produccio
 La conexion adicional corresponde al cliente locker del observador ya devuelto a su pool, distinto del servidor. No hubo crecimiento acumulativo observado ni transacciones retenidas. El guard, el presupuesto y los timeouts no se desactivaron. La matriz original no se repitio tras corregir el harness; no se afirma exit 0 para aquella ejecucion completa. Dos intentos previos del harness fallaron por exigir diez bloqueos; sus fallos no se presentan como errores de producto.
 
 Verificada limpieza: sin contenedor illapa-perf-pg y sin listener en 3102. El resultado no cubre fallos sostenidos ni prueba por separado el agotamiento del presupuesto total de 8000 ms mediante multiples sentencias inferiores a 4000 ms; si se necesita esa propiedad, requiere otro escenario de fallo.
+
+## TER-34: protocolo ampliado (27-11-2026)
+
+La base de producto de este ensayo es `d681e88eee6e32c0249c831d128ffc25e92541ba`.
+Los commits de instrumentaci?n anteriores a la optimizaci?n no cambian lectores p?blicos.
+El fixture ampliado conserva 110 documentos por modelo y sitio, a?ade 220 registros
+por sitio repartidos entre dos versiones expuestas del tipo `guide` (440 registros),
+publicados por actores separados mediante el workflow real. A?ade los seis bloques
+sem?nticos de Pages, CTA de Tours, logo y submen?. Incluye un borrador, una p?gina
+con medio retirado y un registro retirado por sitio.
+
+El baseline se mide ANTES de modificar los lectores; el arn?s mantiene la misma base,
+IDs, versiones, eventos y medios al reconstruir el servidor con el c?digo optimizado.
+Las capturas comparan estado y cuerpo HTTP completo en base64, sin normalizar JSON ni
+eliminar campos. Cubren contenido de los cinco modelos, listados, settings, t?rmino,
+registro, registros e imagen; adem?s borrador, retirada, medio retirado, registro de
+otro sitio, sitio no permitido y evidencia manipulada (503). La manipulaci?n de huella
+usa exclusivamente la base desechable atestiguada; una transacci?n desactiva y repone
+los triggers para cambiar el dato de ensayo y `finally` restaura la huella original.
+No se debilitan los triggers de producto.
+
+`before/after-explain.json` contiene planes JSON con ANALYZE y BUFFERS de la ventana,
+la consulta de candidatos con eventos/revisiones y la publicaci?n declarativa.
+`before/after-sql.json` guarda las treinta sentencias normalizadas m?s repetidas,
+con llamadas, tiempo SQL y bloques. Se resetean las estad?sticas tras preparar las
+capturas y antes de la matriz. SQL/solicitud sigue siendo una media por lote,
+incluyendo transacciones y configuraci?n de timeout, excluyendo el observador
+por `pg_stat`. Referencias: documentaci?n oficial PostgreSQL 17 de
+[pg_stat_statements](https://www.postgresql.org/docs/17/pgstatstatements.html) y
+[EXPLAIN](https://www.postgresql.org/docs/17/using-explain.html).
+
+`before/after-resources.json` muestrea mientras se ejecutan solicitudes: CPU acumulada,
+working set y memoria privada del PID Node que escucha 3102; CPU y memoria del contenedor
+mediante `docker stats`; conexiones por estado/espera mediante `pg_stat_activity`.
+El muestreo usa procesos observadores y tiene coste propio, id?ntico en ambas fases;
+no es un perfilador continuo ni garantiza capturar todos los picos. CPU de Node se
+expresa en segundos acumulados; su diferencia dividida por el intervalo da utilizaci?n
+de un n?cleo. Las conexiones activas medidas DESPU?S del lote suelen ser solo el
+observador; utilizar las muestras durante carga para evaluar ocupaci?n.
+`*-partial.json` conserva cada lote completado si una fase falla.
+
+Se ejecuta en una m?quina compartida: hay otro agente compilando/probando. Los tiempos
+son evidencia local provisional y el coordinador debe repetir la matriz final con la
+m?quina libre. Con n=256 por caso/concurrencia, p99 cae aproximadamente en las tres
+muestras mayores: permite detectar regresiones grandes pero no acredita una cola
+estable ni un SLA. No se ha ampliado pool, timeout, memoria ni infraestructura.
+
+Para repetir la matriz del c?digo actual con Docker activo:
+
+```powershell
+$env:PATH = 'C:\Users\User\.local\illapa-toolchain\node-v24.22.1-win-x64;' + $env:PATH
+Remove-Item Env:PERF_COMPARE,Env:PERF_SMOKE,Env:PERF_QUERY_ONLY -ErrorAction SilentlyContinue
+$env:PERF_PER_MODEL = '110'
+$env:PERF_REQUESTS = '256'
+$env:PERF_LABEL = 'current'
+pnpm.cmd --filter @illapa/cms perf:public
+```
+
+Para comparar dos revisiones sobre el MISMO fixture, iniciar desde el commit de
+instrumentaci?n sin optimizaci?n con `PERF_COMPARE=1` y sin `PERF_LABEL`. Tras aparecer
+`perf/results/baseline-ready`, aplicar el cambio de lectores en ese checkout y crear
+`perf/results/continue-after`. El arn?s detiene el servidor anterior, reconstruye,
+arranca el nuevo, exige igualdad binaria de capturas y repite la matriz/fallo/recuperaci?n.
+No resiembra datos ni reutiliza cach?s entre servidores. Al iniciar elimina ?nicamente
+sus dos archivos de se?al antiguos, y al finalizar elimina su contenedor.
+
+La regresi?n de consultas no usa l?mites de tiempo ni percentiles:
+
+```powershell
+Remove-Item Env:PERF_COMPARE,Env:PERF_SMOKE,Env:PERF_LABEL -ErrorAction SilentlyContinue
+$env:PERF_QUERY_ONLY = '1'
+$env:PERF_PER_MODEL = '11'
+# Sin PERF_COMPARE ni PERF_SMOKE; no ejecutar junto con otra instancia del arn?s.
+pnpm.cmd --filter @illapa/cms perf:public
+```
+
+Este modo ejecuta `test/perf-query-budget.integration.ts` contra HTTP real y
+pg_stat_statements, despu?s del calentamiento, con diez elementos devueltos por listado.
+Los m?ximos son espec?ficos del fixture y los endpoints ensayados: no limitan de forma
+universal jerarqu?as, relaciones o versiones arbitrarias. Se puede ejecutar localmente
+o en CI con Docker, sin servicios externos.
+
+
+### Cambio y l?mites de la optimizaci?n
+
+`public/read-cache.ts` comparte IO de versiones nativas y medios, incluidos misses,
+solo en el `PublicContext` de UN intento MVCC. Cada reintento y cada solicitud crean
+otro contexto. Las claves incluyen colecci?n/versi?n para versiones y sitio/id para
+medios. Cada mapa retiene como m?ximo 512 entradas; una lectura mayor devuelve todas
+sus filas y solo limita lo retenido. No guarda DTO, aprobaciones derivadas ni respuestas.
+Cada consumidor conserva la comprobaci?n de padre, sitio, ruta, huella y medio efectivo.
+Las versiones le?das en lote por `availableRoutes` alimentan las proyecciones siguientes;
+se evitan los COUNT innecesarios de `findVersions` con `pagination:false`.
+
+`checkBudget` sigue comprobando el reloj en cada llamada. Solo evita ejecutar otra
+sentencia `set_config` si el valor es id?ntico al ya configurado en esa transacci?n.
+Cuando quedan menos de 4000 ms, vuelve a reducir el timeout seg?n el presupuesto.
+No cambia ni el timeout SQL de 4000 ms, ni el presupuesto p?blico de 8000 ms, ni el
+pool m?ximo de diez (nueve clientes utilizables con la reserva del adaptador).
+
+No se reduce el lote de cincuenta candidatos ni se sustituye `projectRoute` por una
+proyecci?n parcial: ambas modificaciones podr?an cambiar las respuestas cuando la
+evidencia o una relaci?n es inconsistente. El N+1 de consultas a versiones/medios
+repetidos disminuye; permanecen las consultas de propietario y relaciones por ruta.
+Una futura agrupaci?n de estas ?ltimas requiere otro diferencial completo.
+
+No se a?ade ?ndice: EXPLAIN del fixture da 0,114 ms para la ventana, 0,694 ms para
+candidatos con evidencia y 3,24 ms para la consulta declarativa ensayada. El plan de
+rutas usa `route_one_published_owner` y `route_events_owner`; el coste de recorridos y
+ordenaci?n a este volumen no justifica otra migraci?n. Esto no demuestra suficiencia
+para cat?logos de millones de filas ni para historiales mucho mayores.
+
+La regresi?n de memoizaci?n tambi?n puede ejecutarse sin un servidor ni datos reales:
+
+```powershell
+pnpm.cmd --filter @illapa/cms exec payload run test/perf-cache.integration.ts
+```
+
+Utiliza dobles del adaptador para verificar reutilizaci?n, misses, separaci?n por
+colecci?n/sitio/solicitud y resultados de 600 entradas sin truncamiento al expulsar.
+El presupuesto SQL real lo prueba por separado el modo `PERF_QUERY_ONLY` descrito arriba.
+
+
+### Resultados TER-34 ejecutados y gates pendientes
+
+96 lotes por fase, 24 576 solicitudes por fase, n=256 por caso/concurrencia. Baseline: 1003 errores, todos 503. Despu?s: 318 errores (317 respuestas 503 y un fallo de transporte). Las 42 capturas de estado y cuerpo completo son id?nticas. **La aceptaci?n de rendimiento NO se cumple en esta ejecuci?n compartida**: la ?ltima p?gina del primer sitio tuvo 60 errores a concurrencia 8 y 256 a concurrencia 32; la ventana siguiente tuvo dos errores a concurrencia 1. No se reemplazaron esas muestras.
+
+Datos completos para ambos sitios y todas las concurrencias: [antes](../../apps/cms/perf/evidence-2026-11-27/before-report.json), [despu?s](../../apps/cms/perf/evidence-2026-11-27/after-report.json), [manifiesto](../../apps/cms/perf/evidence-2026-11-27/manifest.json), [recursos por lote](../../apps/cms/perf/evidence-2026-11-27/resources-summary.json). SQL normalizado, EXPLAIN y capturas est?n junto a esos JSON.
+
+Tabla del primer sitio: todos los casos a C8, m?s C1/C32 de listados y settings. Cada celda es antes ? despu?s; SQL es media por intento, req/s est? redondeado.
+
+| Caso | C | SQL | p50 ms | p95 ms | p99 ms | req/s | Errores | 503 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| content/tours | 8 | 12 ? 8 | 152.56 ? 106.21 | 183.52 ? 139.55 | 220.59 ? 181.99 | 51 ? 74 | 0 ? 0 | 0 ? 0 |
+| content/destinations | 8 | 13 ? 8 | 117.58 ? 76.31 | 138.14 ? 98.48 | 149.2 ? 139.81 | 68 ? 101 | 0 ? 0 | 0 ? 0 |
+| content/experiences | 8 | 12 ? 8 | 87.88 ? 79.41 | 166.86 ? 102.88 | 207.9 ? 118.06 | 76 ? 99 | 0 ? 0 | 0 ? 0 |
+| content/articles | 8 | 12 ? 8 | 100.55 ? 68.47 | 123.42 ? 87.73 | 189.61 ? 133.65 | 77 ? 113 | 0 ? 0 | 0 ? 0 |
+| content/pages | 8 | 12 ? 8 | 150.79 ? 94.24 | 178.75 ? 130.58 | 191.63 ? 137.07 | 53 ? 82 | 0 ? 0 | 0 ? 0 |
+| listing/first | 1 | 109 ? 28 | 508.03 ? 136.88 | 856.7 ? 189.37 | 2054.17 ? 206.71 | 2 ? 7 | 0 ? 0 | 0 ? 0 |
+| listing/first | 8 | 109 ? 28 | 2006 ? 371.62 | 2487.94 ? 462.42 | 2573.34 ? 507.43 | 4 ? 21 | 0 ? 0 | 0 ? 0 |
+| listing/first | 32 | 53.65 ? 28 | 3096.41 ? 1510.97 | 5249.43 ? 1837.83 | 5377.78 ? 1979.93 | 8 ? 20 | 130 ? 0 | 130 ? 0 |
+| listing/middle | 1 | 112.09 ? 30 | 573.27 ? 138.74 | 919.05 ? 206.15 | 8072.59 ? 229.99 | 1 ? 7 | 7 ? 0 | 7 ? 0 |
+| listing/middle | 8 | 114 ? 30 | 1844.98 ? 623.78 | 2443.63 ? 1057.57 | 2836.74 ? 1101.77 | 4 ? 11 | 0 ? 0 | 0 ? 0 |
+| listing/middle | 32 | 60.12 ? 30 | 3132.52 ? 2811.66 | 4987.46 ? 3493.15 | 5233.47 ? 3632.18 | 8 ? 11 | 121 ? 0 | 121 ? 0 |
+| listing/last | 1 | 119 ? 32 | 561.32 ? 263.37 | 763.71 ? 483.53 | 855.34 ? 766.34 | 2 ? 3 | 0 ? 0 | 0 ? 0 |
+| listing/last | 8 | 119 ? 26.96 | 2522.87 ? 1027.8 | 4191.63 ? 9891.4 | 5547.62 ? 12013.25 | 3 ? 3 | 0 ? 60 | 0 ? 60 |
+| listing/last | 32 | 1.97 ? 1.59 | 8519.67 ? 8912.02 | 15346.38 ? 15350.36 | 18923.74 ? 16163.91 | 3 ? 3 | 256 ? 256 | 256 ? 255 |
+| listing/window | 1 | 29 ? 14.77 | 214.28 ? 2928.09 | 4706.53 ? 6375.88 | 5758.5 ? 7908.07 | 1 ? 0 | 0 ? 2 | 0 ? 2 |
+| listing/window | 8 | 29 ? 14 | 699.29 ? 395.03 | 960.64 ? 742.73 | 1104.33 ? 830.05 | 11 ? 18 | 0 ? 0 | 0 ? 0 |
+| listing/window | 32 | 27.64 ? 14 | 3033.73 ? 2262.79 | 3912.76 ? 2864.17 | 4128.79 ? 2871.61 | 10 ? 15 | 12 ? 0 | 12 ? 0 |
+| listing/outside-window | 1 | 0 ? 0 | 2.92 ? 2.42 | 4.59 ? 3.61 | 5.8 ? 3.86 | 321 ? 394 | 0 ? 0 | 0 ? 0 |
+| listing/outside-window | 8 | 0 ? 0 | 26.37 ? 9.12 | 37.94 ? 25.8 | 48.86 ? 37.77 | 289 ? 614 | 0 ? 0 | 0 ? 0 |
+| listing/outside-window | 32 | 0 ? 0 | 105.33 ? 39.04 | 125.05 ? 53.96 | 126.83 ? 58.55 | 287 ? 736 | 0 ? 0 | 0 ? 0 |
+| records | 8 | 10 ? 7 | 86.79 ? 30.79 | 129.7 ? 42.91 | 179.72 ? 114.06 | 89 ? 234 | 0 ? 0 | 0 ? 0 |
+| record | 8 | 10 ? 7 | 47.25 ? 32.78 | 68.78 ? 49.03 | 142.22 ? 81.73 | 157 ? 226 | 0 ? 0 | 0 ? 0 |
+| term | 8 | 13 ? 10 | 92.82 ? 40.07 | 130.52 ? 55.43 | 156.01 ? 108.69 | 83 ? 184 | 0 ? 0 | 0 ? 0 |
+| listing/taxonomy | 1 | 61 ? 38 | 195.91 ? 63.06 | 261.75 ? 99.9 | 284.11 ? 112.03 | 5 ? 15 | 0 ? 0 | 0 ? 0 |
+| listing/taxonomy | 8 | 61 ? 38 | 286.09 ? 137.42 | 387.7 ? 254.93 | 446.09 ? 268.83 | 27 ? 51 | 0 ? 0 | 0 ? 0 |
+| listing/taxonomy | 32 | 61 ? 38 | 1183.34 ? 640.78 | 1552.38 ? 842.91 | 1642.87 ? 870.12 | 26 ? 46 | 0 ? 0 | 0 ? 0 |
+| settings | 1 | 138 ? 51 | 600.62 ? 236.03 | 784.24 ? 567.92 | 903.74 ? 1290.03 | 2 ? 4 | 0 ? 0 | 0 ? 0 |
+| settings | 8 | 138 ? 51 | 1140.61 ? 657.24 | 1409.74 ? 1691.03 | 1465.15 ? 2664.56 | 7 ? 10 | 0 ? 0 | 0 ? 0 |
+| settings | 32 | 103.5 ? 51 | 3912.29 ? 2170.39 | 4472.71 ? 2483.05 | 4514.82 ? 2593.92 | 8 ? 14 | 64 ? 0 | 64 ? 0 |
+| image | 8 | 14 ? 9 | 173.17 ? 98.29 | 217.39 ? 162.38 | 229.9 ? 174.8 | 45 ? 74 | 0 ? 0 | 0 ? 0 |
+
+Los lotes exitosos C1 muestran SQL 109?28 (primera), 114?30 (intermedia), 119?32 (?ltima), 138?51 (settings), 61?38 (taxonom?as), 13?10 (t?rmino), 10?7 (registro), 12?8 (Tours) y 14?9 (imagen). El descenso SQL bajo fallos no representa eficiencia.
+
+El observador registr? un hueco de 72 s durante la ?ltima p?gina fallida. El log registra timeouts de adquisici?n del pool; las muestras muestran conexiones esperando al cliente dentro de transacciones. Una consulta posterior a pg_stat_activity mostr? una consulta de versiones de unos 110 ms, sin bloqueos persistentes. No se ha aislado la causa del hueco: no se atribuye exclusivamente a otro proceso ni exclusivamente al lector.
+
+La prueba de bloqueo del baseline pas?: 32 respuestas 503 y recuperaci?n 32/32 200, sin fuga observable. El cierre despu?s **fall?**: las 32 lecturas bloquearon/fallaron con 503 en ?4048 ms, pero solo se muestrearon ocho esperas frente a nueve esperadas; la aserci?n interrumpi? la recuperaci?n. El JSON conserva este resultado incompleto y el comando global termin? exit1. El arn?s ahora conserva la recuperaci?n aunque falle un gate previo, y sigue devolviendo exit1 si falla cualquiera: no rebaja la aserci?n. La repetici?n aislada se informa separadamente; nunca sustituye el resultado de volumen.
+
+### Presupuestos propuestos para aceptaci?n humana
+
+**Propuesta, no SLA aprobado ni gate satisfecho.** Carga normal: hasta ocho solicitudes simult?neas por instancia, cada endpoint por separado en circuito cerrado, fixture de 110 documentos/modelo/sitio y listados de diez elementos. Medir n?256 y repetir con m?quina libre antes de aceptar. No hay distribuci?n comercial real disponible. Cero errores y cero 503 por saturaci?n evitable a esa carga.
+
+| Familia | SQL m?ximo/solicitud en fixture | p95 propuesto C8 | p99 propuesto C8 |
+| --- | ---: | ---: | ---: |
+| Content | 16 | 300 ms | 500 ms |
+| Listing Pages, hasta ?ltima p?gina | 45 | 1500 ms | 2000 ms |
+| Listing taxonom?as | 50 | 500 ms | 800 ms |
+| Settings | 65 | 1000 ms | 1500 ms |
+| Term, records y record | 14 | 300 ms | 500 ms |
+| Image/card | 16 | 300 ms | 500 ms |
+
+Los m?ximos SQL dejan margen sobre los recuentos observados sin permitir la amplificaci?n original de listados/settings/taxonom?as. Los l?mites de latencia mantienen margen respecto a timeout SQL y presupuesto p?blico, pero la corrida compartida incumple varios; requieren validaci?n humana con carga representativa. Jerarqu?as, galer?as y relaciones m?s amplias deben tener su propio fixture y presupuesto.
+
+Bajo sobrecarga no se promete capacidad a C32: la ?ltima p?gina del primer sitio fall? completamente. Como dise?o futuro puede evaluarse admisi?n por instancia con concurrencia y cola acotadas antes del pool, y respuesta 429/Retry-After cuando se exceda el l?mite. Requiere pruebas de justicia por sitio, recuperaci?n y carga; aqu? no se implementa infraestructura ni se aumentan pool, timeouts o RAM.
+
+
+Recursos observados en la matriz (muestras, no m?ximos absolutos garantizados):
+
+| M?trica | Antes | Despu?s |
+| --- | ---: | ---: |
+| Muestras | 1018 | 470 |
+| CPU Node acumulada durante fase | 1513,03 s | 821,16 s |
+| Working set Node m?ximo | 391,62 MiB | 511,12 MiB |
+| Memoria privada Node m?xima | 405,47 MiB | 526,48 MiB |
+| CPU PostgreSQL m?xima muestreada | 227,21 % | 264,90 % |
+| Memoria PostgreSQL m?xima muestreada | 146,10 MiB | 145,10 MiB |
+| Conexiones totales m?ximas, incluidos observadores | 12 | 12 |
+| Conexiones SQL activas m?ximas, incluido observador | 9 | 9 |
+
+La CPU de Docker puede superar 100 % al usar varios n?cleos. Los picos entre fases no
+son directamente equiparables estad?sticamente: difieren duraci?n y n?mero de muestras,
+y hubo pausas largas. La retenci?n limitada por solicitud puede aumentar el working set;
+no se cambi? ninguna asignaci?n de RAM. Ver los grupos por endpoint/concurrencia en el JSON.
+
+### Estado del relevo del 30-11-2026
+
+La matriz anterior y evidence-2026-11-27 corresponden a 169dd2d, no a 49eeeb0. Se conservan como evidencia historica de fallos. El relevo verifico el fixture persistido (551 rutas y 221 entradas por sitio), renovo su marcador desechable OID y repitio la equivalencia SQL: 1102 rutas y 309692 pares, identicos. La prueba de presupuesto ahora mide una ultima pagina no vacia: 32 SQL; primera 28, contenido 8, taxonomias 7, settings 36, term 9, declarativos 7. Lint, typecheck, perf tsc, build y unit 95/95 pasaron. Matriz actual pendiente; no implica aceptacion.
+
