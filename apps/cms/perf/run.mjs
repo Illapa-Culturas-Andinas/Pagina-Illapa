@@ -11,7 +11,9 @@ mkdirSync(output, { recursive: true })
 for (const signal of ['baseline-ready', 'continue-after']) if (existsSync(path.join(output, signal))) unlinkSync(path.join(output, signal))
 const env = { ...process.env, DATABASE_URL: 'postgres://perf:perf_synthetic_only@127.0.0.1:55432/illapa_perf_test',
   PAYLOAD_SECRET: 'synthetic-disposable-performance-secret-only', PUBLIC_READ_SITE_IDS: 'perf-a,perf-b',
-  ILLAPA_MEDIA_DIR: path.join(output, 'media'), NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' }
+  ILLAPA_MEDIA_DIR: path.join(output, 'media'), NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production',
+  // Synthetic, disposable database only: the seed publishes through the attested workflow.
+  ILLAPA_ATTESTATION_KEY_ID: 'perf-1', ILLAPA_ATTESTATION_KEY: 'ab'.repeat(32) }
 // No caller-provided URL, port, container or media directory is accepted.
 function command(bin, args, name, extra = {}) {
   const fd = openSync(path.join(output, `${name}.log`), 'w')
@@ -39,6 +41,7 @@ try {
   }
   command('docker', ['exec', 'illapa-perf-pg', 'psql', '-U', 'perf', '-d', 'illapa_perf_test', '-v', 'ON_ERROR_STOP=1', '-c', `CREATE EXTENSION pg_stat_statements; DO $$ BEGIN EXECUTE format('COMMENT ON DATABASE illapa_perf_test IS %L', json_build_object('purpose','illapa-disposable','databaseOid',(SELECT oid::integer FROM pg_database WHERE datname=current_database()),'expiresAt',extract(epoch from now())::bigint+21600)::text); END $$;`], 'marker')
   command(tool, [...prefix, 'exec', 'payload', 'migrate'], 'migrate')
+  command(tool, [...prefix, 'exec', 'payload', 'run', 'scripts/attestation-key.ts'], 'attestation-key')
   command(tool, [...prefix, 'exec', 'payload', 'run', 'perf/main.ts'], 'seed', { PERF_PHASE: 'seed' })
   command(tool, [...prefix, 'build'], 'build')
   const fd = openSync(path.join(output, 'server.log'), 'w')

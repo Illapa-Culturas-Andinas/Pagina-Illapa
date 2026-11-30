@@ -371,6 +371,35 @@ jobs:
           done
           NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/travel-resources-public.integration.ts
 
+  public-read-budget:
+    # TER-34: deterministic SQL budgets and snapshot behaviour. Latency is not gated
+    # here. The harness creates and removes its own disposable PostgreSQL container.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Request-scoped snapshot cache
+        run: pnpm --filter @illapa/cms exec payload run test/perf-cache.integration.ts
+      - name: Public read query budgets over HTTP and PostgreSQL
+        env:
+          PERF_QUERY_ONLY: "1"
+          PERF_PER_MODEL: "11"
+        run: pnpm --filter @illapa/cms perf:public
+      - name: Query budget log
+        if: always()
+        run: cat apps/cms/perf/results/benchmark.log || true
+
   inquiry-integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
