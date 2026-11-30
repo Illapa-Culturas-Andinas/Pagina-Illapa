@@ -40,6 +40,12 @@ AUTHORITY_PHASE=up DATABASE_URL="$app" NODE_ENV=production cms exec payload run 
 retired() { q "SELECT retired_at IS NOT NULL FROM illapa_vault.attestation_keys WHERE key_id = '$1'"; }
 ILLAPA_ATTESTATION_KEY_ID=rotated-out ILLAPA_ATTESTATION_KEY="$(openssl rand -hex 32)" DATABASE_URL="$owner" cms attestation:key
 test "$(retired rotated-out)" = f
+# Without the signing pair the command cannot know what it must protect.
+if (unset ILLAPA_ATTESTATION_KEY_ID ILLAPA_ATTESTATION_KEY
+    ILLAPA_ATTESTATION_RETIRE_KEY_ID=rotated-out DATABASE_URL="$owner" cms attestation:key); then
+  echo 'Retiring without the current signing pair must fail'; exit 1
+fi
+test "$(retired rotated-out)" = f
 ILLAPA_ATTESTATION_RETIRE_KEY_ID=rotated-out DATABASE_URL="$owner" cms attestation:key
 test "$(retired rotated-out)" = t
 if ILLAPA_ATTESTATION_RETIRE_KEY_ID=rotated-out DATABASE_URL="$owner" cms attestation:key; then
