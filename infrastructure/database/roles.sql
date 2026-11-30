@@ -49,14 +49,15 @@ ALTER ROLE illapa_app LOGIN PASSWORD :'app_password';
 ALTER ROLE illapa_readonly LOGIN PASSWORD :'readonly_password';
 \endif
 
--- The database and every object of the public schema belong to illapa_owner.
--- Sequences owned by a column follow their table; array/row types follow theirs.
+-- The database and every object of the public and illapa_vault schemas belong to
+-- illapa_owner. Sequences owned by a column follow their table; array/row types
+-- follow theirs. illapa_vault holds the application attestation key (TER-34).
 SELECT format('ALTER DATABASE %I OWNER TO illapa_owner', current_database())
   WHERE (SELECT datdba FROM pg_database WHERE datname = current_database()) <> 'illapa_owner'::regrole \gexec
-SELECT format('ALTER %s public.%I OWNER TO illapa_owner',
-    CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, c.relname)
+SELECT format('ALTER %s %I.%I OWNER TO illapa_owner',
+    CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, n.nspname, c.relname)
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S') AND c.relowner <> 'illapa_owner'::regrole
+  WHERE n.nspname IN ('public', 'illapa_vault') AND c.relkind IN ('r', 'p', 'v', 'm', 'S') AND c.relowner <> 'illapa_owner'::regrole
     AND NOT (c.relkind = 'S' AND EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass
       AND d.objid = c.oid AND d.deptype IN ('a', 'i')))
   ORDER BY c.relkind DESC, c.relname \gexec
@@ -68,6 +69,8 @@ SELECT format('ALTER ROUTINE %s OWNER TO illapa_owner', p.oid::regprocedure)
   WHERE n.nspname = 'public' AND p.proowner <> 'illapa_owner'::regrole \gexec
 SELECT 'ALTER SCHEMA public OWNER TO illapa_owner'
   WHERE (SELECT nspowner FROM pg_namespace WHERE nspname = 'public') NOT IN ('illapa_owner'::regrole, 'pg_database_owner'::regrole) \gexec
+SELECT 'ALTER SCHEMA illapa_vault OWNER TO illapa_owner'
+  WHERE (SELECT nspowner FROM pg_namespace WHERE nspname = 'illapa_vault') <> 'illapa_owner'::regrole \gexec
 
 -- The matrix itself lives in the schema (migration 20261127_100001_db_authority)
 -- so that migrations and restores apply exactly the same grants.
@@ -78,4 +81,6 @@ SELECT public.illapa_apply_privileges();
 \else
 \echo 'Schema not migrated yet: run the migrations as illapa_owner; they apply the role matrix.'
 \endif
+-- The application attestation key is installed separately, after the migrations
+-- and after every restore, by the schema owner: pnpm --filter @illapa/cms attestation:key.
 RESET ROLE;

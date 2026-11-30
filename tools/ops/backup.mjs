@@ -54,7 +54,9 @@ async function main() {
   await mkdir(temp, { mode: 0o700 })
   const dump = path.join(temp, 'postgres.dump')
   try {
-    runPg('pg_dump', ['--format=custom', '--dbname', config.database, '--file', dump], config)
+    // TER-34: the attestation key never travels in a backup. A restore recreates
+    // an empty vault; the owner installs the key again (DATABASE_ROLES.md).
+    runPg('pg_dump', ['--format=custom', '--exclude-schema=illapa_vault', '--dbname', config.database, '--file', dump], config)
     await chmod(dump, 0o600)
     // These describe the database during the declared maintenance window. They are
     // read after the dump, so a writer that is still running makes restore fail.

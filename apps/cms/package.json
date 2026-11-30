@@ -24,7 +24,8 @@
     "generate:importmap": "payload generate:importmap",
     "migrate": "payload migrate",
     "admin:provision": "payload run scripts/provision-admin.ts",
-    "db:preflight": "payload run scripts/db-preflight.ts"
+    "db:preflight": "payload run scripts/db-preflight.ts",
+    "attestation:key": "payload run scripts/attestation-key.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.93.0",

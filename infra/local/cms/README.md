@@ -13,7 +13,8 @@ Copy-Item infra/local/cms/example.env infra/local/cms/.env
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 function New-Hex([int]$size) { $bytes = New-Object byte[] $size; $rng.GetBytes($bytes); ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant() }
 @("POSTGRES_PASSWORD=$(New-Hex 24)", "PAYLOAD_SECRET=$(New-Hex 48)",
-  "ILLAPA_DB_OWNER_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_APP_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_READONLY_PASSWORD=$(New-Hex 24)") |
+  "ILLAPA_DB_OWNER_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_APP_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_READONLY_PASSWORD=$(New-Hex 24)",
+  "ILLAPA_ATTESTATION_KEY_ID=local-$(New-Hex 4)", "ILLAPA_ATTESTATION_KEY=$(New-Hex 32)") |
   Set-Content infra/local/cms/.env -Encoding ascii
 $rng.Dispose()
 
@@ -21,7 +22,8 @@ $compose = @("--env-file", "infra/local/cms/.env", "-f", "infra/local/cms/compos
 docker compose @compose config --quiet
 docker compose @compose build cms
 docker compose @compose up -d postgres
-# Schema owner (illapa_owner) runs preflight and migrations; the cms service only has illapa_app.
+# Schema owner (illapa_owner) runs preflight, migrations and installs the attestation
+# key; the cms service only has illapa_app.
 docker compose @compose --profile ops run --rm migrate pnpm --filter @illapa/cms db:preflight
 docker compose @compose --profile ops run --rm migrate
 docker compose @compose up -d cms
@@ -63,6 +65,8 @@ docker compose @compose up -d cms
 ```
 
 Rotation: change one `ILLAPA_DB_*_PASSWORD`, recreate `postgres` so it receives it, run the same `roles.sql` command and recreate `cms` (or `migrate`). Changing `.env` alone never changes a password stored in the volume.
+
+**Application attestation (TER-34).** The CMS signs every editorial, media, route and exposure decision with `ILLAPA_ATTESTATION_KEY`; PostgreSQL verifies it with the copy the `migrate` service installs (`attestation:key`) and refuses decisions written with the runtime credential alone. Without the key the CMS answers 503 to those commands. Rotation: set a new `ILLAPA_ATTESTATION_KEY_ID` and `ILLAPA_ATTESTATION_KEY`, run `migrate` (installs it), recreate `cms`, then retire the old id: `docker compose @compose --profile ops run --rm migrate pnpm --filter @illapa/cms attestation:key --retire <old id>`. After restoring a backup into the volume, run `migrate` again: backups never contain the key.
 
 ## Daily workflow
 
