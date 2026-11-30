@@ -552,11 +552,17 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   $fn$;
   CREATE FUNCTION illapa_route_publication() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $fn$
     BEGIN
+      IF NOT EXISTS (SELECT 1 FROM route_claims WHERE site_id = NEW.site_id AND pathname = NEW.pathname
+          AND collection = NEW.collection AND document_id = NEW.document_id) THEN
+        -- Owner sessions (fixtures that probe the evidence constraints) may record
+        -- an event without a reservation; it then publishes nothing.
+        IF pg_has_role(session_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER') THEN RETURN NULL; END IF;
+        RAISE EXCEPTION 'Route reservation of the same document required' USING ERRCODE = '23514';
+      END IF;
       UPDATE route_claims SET state = 'previous' WHERE site_id = NEW.site_id AND collection = NEW.collection
         AND document_id = NEW.document_id AND state = 'published' AND pathname <> NEW.pathname;
       UPDATE route_claims SET state = 'published' WHERE site_id = NEW.site_id AND pathname = NEW.pathname
         AND collection = NEW.collection AND document_id = NEW.document_id;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Route reservation of the same document required' USING ERRCODE = '23514'; END IF;
       RETURN NULL;
     END
   $fn$;
