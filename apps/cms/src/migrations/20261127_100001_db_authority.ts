@@ -7,11 +7,21 @@
  * current member with the right role on the right site, follow the state machine,
  * respect author/reviewer separation and the TER-44 policy fixed at submission.
  * Together with the role separation (`illapa_apply_privileges`, provisioning in
- * infrastructure/database/roles.sql) a stolen runtime credential can no longer
- * fabricate a publication out of nothing or disable these checks; it can still
- * impersonate real members who hold the required roles (see
- * docs/security/DATABASE_ROLES.md). Owner and superuser remain outside the
- * trust boundary.
+ * infrastructure/database/roles.sql) a stolen runtime credential cannot disable
+ * these checks.
+ *
+ * Coherent rows are not enough: whoever holds the runtime credential could name
+ * real members. Every decision that makes something public, or that a later
+ * publication relies on, therefore carries an application attestation: an
+ * HMAC-SHA256, made by the CMS process with ILLAPA_ATTESTATION_KEY, over an
+ * unambiguous encoding of the row (actor, site, document, revision, action,
+ * policy...), the database instance and the current transaction. A trigger
+ * verifies it with the copy of the key held in `illapa_vault`, which only the
+ * schema owner can read and backups exclude. Each attestation is single use
+ * (`illapa_attestations`). Public route claims and their publication order are
+ * derived inside the database from those attested decisions. Sessions of the
+ * schema owner (migrations, restores, fixtures) are outside the trust boundary
+ * and are not asked for attestations. See docs/security/DATABASE_ROLES.md.
  *
  * Additive: existing rows are not re-validated; only new writes are checked.
  */
@@ -32,17 +42,20 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
       AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP))
   $fn$;
 
-  -- Last active administrator: no deletion, demotion or lock beyond the
-  -- authentication lockout window (Payload lockTime is 10 minutes; see Users.ts).
+  -- Last recoverable administrator: an administrator whose lock, if any, ends
+  -- within the authentication lockout window (Payload lockTime is 10 minutes; see
+  -- Users.ts), including one that is locked right now. The last one cannot be
+  -- deleted, demoted, or locked beyond that window; an existing lock can be kept
+  -- or shortened but never extended. The lockout itself still applies to it.
   CREATE OR REPLACE FUNCTION illapa_protect_authority() RETURNS trigger LANGUAGE plpgsql AS $fn$
-    DECLARE was_active boolean; stays_active boolean;
+    DECLARE window_end timestamptz := CURRENT_TIMESTAMP + interval '15 minutes'; recoverable boolean; stays boolean;
     BEGIN
-      was_active := OLD.role = 'administrator' AND (OLD.lock_until IS NULL OR OLD.lock_until <= CURRENT_TIMESTAMP);
-      stays_active := TG_OP = 'UPDATE' AND NEW.role = 'administrator'
-        AND (NEW.lock_until IS NULL OR NEW.lock_until <= CURRENT_TIMESTAMP
-          OR NEW.lock_until <= CURRENT_TIMESTAMP + interval '15 minutes');
-      IF was_active AND NOT stays_active AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'administrator' AND id <> OLD.id
-          AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)) THEN
+      recoverable := OLD.role = 'administrator' AND (OLD.lock_until IS NULL OR OLD.lock_until <= window_end);
+      stays := TG_OP = 'UPDATE' AND NEW.role = 'administrator' AND (NEW.lock_until IS NULL
+        OR NEW.lock_until <= CURRENT_TIMESTAMP OR NEW.lock_until <= OLD.lock_until
+        OR (OLD.lock_until IS NULL OR OLD.lock_until <= CURRENT_TIMESTAMP) AND NEW.lock_until <= window_end);
+      IF recoverable AND NOT stays AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'administrator' AND id <> OLD.id
+          AND (lock_until IS NULL OR lock_until <= window_end)) THEN
         RAISE EXCEPTION 'The last administrator cannot be revoked' USING ERRCODE = '23514';
       END IF;
       IF OLD.role = 'administrator' AND (TG_OP = 'DELETE' OR NEW.role <> 'administrator') THEN
@@ -312,11 +325,293 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   CREATE TRIGGER retained_membership_events BEFORE TRUNCATE ON membership_events FOR EACH STATEMENT EXECUTE FUNCTION illapa_immutable_evidence();
   CREATE TRIGGER retained_route_events BEFORE TRUNCATE ON route_events FOR EACH STATEMENT EXECUTE FUNCTION illapa_immutable_evidence();
 
+  -- ---------------------------------------------------------------------------
+  -- Order of decisions. Readers take the latest decision by id, so the database
+  -- assigns it after the statement acquired the authority guard: concurrent
+  -- writers commit in id order and a writer cannot choose its place. Runtime
+  -- sessions always get the next value; the schema owner (restores) may keep one.
+  CREATE FUNCTION illapa_event_order() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $fn$
+    BEGIN
+      IF NEW.id IS NULL OR NOT pg_has_role(session_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER') THEN
+        NEW.id := nextval(pg_get_serial_sequence(format('%I.%I', TG_TABLE_SCHEMA, TG_TABLE_NAME), 'id'));
+      END IF;
+      RETURN NEW;
+    END
+  $fn$;
+  ALTER TABLE editorial_events ALTER COLUMN id DROP DEFAULT;
+  ALTER TABLE route_events ALTER COLUMN id DROP DEFAULT;
+  ALTER TABLE media_events ALTER COLUMN id DROP DEFAULT;
+  ALTER TABLE declarative_exposures ALTER COLUMN id DROP DEFAULT;
+  CREATE TRIGGER illapa_route_events_lock BEFORE INSERT ON route_events FOR EACH STATEMENT EXECUTE FUNCTION illapa_serialize_authority();
+  CREATE TRIGGER illapa_media_withdrawals_lock BEFORE INSERT ON media_withdrawals FOR EACH STATEMENT EXECUTE FUNCTION illapa_serialize_authority();
+  CREATE TRIGGER illapa_event_order BEFORE INSERT ON editorial_events FOR EACH ROW EXECUTE FUNCTION illapa_event_order();
+  CREATE TRIGGER illapa_event_order BEFORE INSERT ON route_events FOR EACH ROW EXECUTE FUNCTION illapa_event_order();
+  CREATE TRIGGER illapa_event_order BEFORE INSERT ON media_events FOR EACH ROW EXECUTE FUNCTION illapa_event_order();
+  CREATE TRIGGER illapa_event_order BEFORE INSERT ON declarative_exposures FOR EACH ROW EXECUTE FUNCTION illapa_event_order();
+
+  -- ---------------------------------------------------------------------------
+  -- Application attestation. The key lives in illapa_vault, a schema only its
+  -- owner can use, excluded from backups (tools/ops/backup.mjs). The instance
+  -- nonce is regenerated whenever the vault is recreated (fresh install, restore
+  -- from a backup, migrate:down/up), so an attestation made for one database
+  -- generation is useless in another even when transaction ids repeat.
+  CREATE FUNCTION illapa_ensure_vault() RETURNS void LANGUAGE plpgsql AS $fn$
+    BEGIN
+      CREATE SCHEMA IF NOT EXISTS illapa_vault;
+      REVOKE ALL ON SCHEMA illapa_vault FROM PUBLIC;
+      CREATE TABLE IF NOT EXISTS illapa_vault.attestation_keys (
+        key_id text PRIMARY KEY CHECK (key_id ~ '^[A-Za-z0-9_-]{1,32}$'),
+        secret bytea NOT NULL CHECK (octet_length(secret) BETWEEN 32 AND 64),
+        created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        retired_at timestamptz);
+      CREATE TABLE IF NOT EXISTS illapa_vault.instance (
+        singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+        nonce text NOT NULL DEFAULT gen_random_uuid()::text);
+      INSERT INTO illapa_vault.instance DEFAULT VALUES ON CONFLICT DO NOTHING;
+      REVOKE ALL ON ALL TABLES IN SCHEMA illapa_vault FROM PUBLIC;
+    END
+  $fn$;
+  SELECT illapa_ensure_vault();
+
+  -- Owner-only provisioning (scripts/attestation-key.ts, runbook). A key id is
+  -- bound to one secret; rotation installs a new id and retires the old one.
+  CREATE FUNCTION illapa_install_attestation_key(p_key_id text, p_secret_hex text) RETURNS void LANGUAGE plpgsql AS $fn$
+    BEGIN
+      PERFORM illapa_ensure_vault();
+      IF p_key_id IS NULL OR p_key_id !~ '^[A-Za-z0-9_-]{1,32}$' OR p_secret_hex IS NULL OR p_secret_hex !~ '^([0-9a-fA-F]{2}){32,64}$' THEN
+        RAISE EXCEPTION 'Attestation key id or secret malformed' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO illapa_vault.attestation_keys AS k (key_id, secret) VALUES (p_key_id, decode(p_secret_hex, 'hex'))
+        ON CONFLICT (key_id) DO UPDATE SET retired_at = NULL WHERE k.secret = EXCLUDED.secret;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Attestation key id already bound to another secret' USING ERRCODE = '23505'; END IF;
+    END
+  $fn$;
+  CREATE FUNCTION illapa_retire_attestation_key(p_key_id text) RETURNS void LANGUAGE plpgsql AS $fn$
+    BEGIN
+      UPDATE illapa_vault.attestation_keys SET retired_at = clock_timestamp() WHERE key_id = p_key_id AND retired_at IS NULL;
+      IF NOT FOUND THEN RAISE EXCEPTION 'No active attestation key with that id' USING ERRCODE = '22023'; END IF;
+    END
+  $fn$;
+
+  -- HMAC-SHA256 (RFC 2104) on PostgreSQL 17 core sha256(); no extension needed.
+  CREATE FUNCTION illapa_hmac_sha256(p_key bytea, p_message bytea) RETURNS bytea LANGUAGE plpgsql IMMUTABLE STRICT AS $fn$
+    DECLARE k bytea := CASE WHEN octet_length(p_key) > 64 THEN sha256(p_key) ELSE p_key END; inner_pad bytea; outer_pad bytea;
+    BEGIN
+      k := k || decode(repeat('00', 64 - octet_length(k)), 'hex');
+      inner_pad := k; outer_pad := k;
+      FOR i IN 0..63 LOOP
+        inner_pad := set_byte(inner_pad, i, get_byte(k, i) # 54);
+        outer_pad := set_byte(outer_pad, i, get_byte(k, i) # 92);
+      END LOOP;
+      RETURN sha256(outer_pad || sha256(inner_pad || p_message));
+    END
+  $fn$;
+
+  -- Comparison time does not depend on where the digests differ.
+  CREATE FUNCTION illapa_digest_equal(a bytea, b bytea) RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $fn$
+    DECLARE difference integer := 0;
+    BEGIN
+      IF a IS NULL OR b IS NULL OR octet_length(a) <> octet_length(b) THEN RETURN false; END IF;
+      FOR i IN 0..octet_length(a) - 1 LOOP difference := difference | (get_byte(a, i) # get_byte(b, i)); END LOOP;
+      RETURN difference = 0;
+    END
+  $fn$;
+
+  -- Unambiguous encoding, mirrored by src/operations/attestation.ts: a version
+  -- tag, the item count, then per item 0x00 (NULL) or 0x01 + 4-byte big-endian
+  -- UTF-8 length + bytes. Items: kind (table), instance nonce, transaction, fields.
+  CREATE FUNCTION illapa_attestation_message(p_kind text, p_instance text, p_tx xid8, p_fields text[]) RETURNS bytea LANGUAGE plpgsql IMMUTABLE AS $fn$
+    DECLARE message bytea := convert_to('illapa-attestation/v1', 'UTF8') || int4send(cardinality(p_fields) + 3); item text; encoded bytea;
+    BEGIN
+      FOREACH item IN ARRAY ARRAY[p_kind, p_instance, p_tx::text] || p_fields LOOP
+        IF item IS NULL THEN
+          message := message || decode('00', 'hex');
+        ELSE
+          encoded := convert_to(item, 'UTF8');
+          message := message || decode('01', 'hex') || int4send(octet_length(encoded)) || encoded;
+        END IF;
+      END LOOP;
+      RETURN message;
+    END
+  $fn$;
+
+  -- What the application signs for: this database generation and transaction.
+  CREATE FUNCTION illapa_attestation_context(OUT instance text, OUT tx text) LANGUAGE plpgsql SECURITY DEFINER AS $fn$
+    BEGIN
+      SELECT nonce INTO instance FROM illapa_vault.instance;
+      tx := pg_current_xact_id()::text;
+    END
+  $fn$;
+
+  -- Every verified attestation, once. The digest makes reuse in the same
+  -- transaction fail; the instance and transaction make reuse elsewhere fail.
+  CREATE TABLE illapa_attestations (
+    id bigserial PRIMARY KEY, instance text NOT NULL, tx xid8 NOT NULL, kind text NOT NULL, fields text[] NOT NULL,
+    key_id text NOT NULL, digest bytea NOT NULL UNIQUE, attested_at timestamptz NOT NULL DEFAULT clock_timestamp());
+  CREATE INDEX illapa_attestations_tx_idx ON illapa_attestations (tx);
+  CREATE TRIGGER immutable_attestations BEFORE UPDATE OR DELETE ON illapa_attestations FOR EACH ROW EXECUTE FUNCTION illapa_immutable_evidence();
+  CREATE TRIGGER retained_attestations BEFORE TRUNCATE ON illapa_attestations FOR EACH STATEMENT EXECUTE FUNCTION illapa_immutable_evidence();
+
+  CREATE FUNCTION illapa_verify_attestation(p_kind text, p_fields text[]) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $fn$
+    DECLARE presented text := current_setting('illapa.attestation', true); v_key text; v_secret bytea; v_instance text;
+      v_tx xid8 := pg_current_xact_id(); message bytea;
+    BEGIN
+      IF presented IS NULL OR presented !~ '^[A-Za-z0-9_-]{1,32}:[0-9a-f]{64}$' THEN
+        RAISE EXCEPTION 'Application attestation required' USING ERRCODE = '42501';
+      END IF;
+      v_key := split_part(presented, ':', 1);
+      SELECT k.secret, i.nonce INTO v_secret, v_instance FROM illapa_vault.attestation_keys k CROSS JOIN illapa_vault.instance i
+        WHERE k.key_id = v_key AND k.retired_at IS NULL;
+      message := illapa_attestation_message(p_kind, v_instance, v_tx, p_fields);
+      IF v_secret IS NULL OR NOT illapa_digest_equal(illapa_hmac_sha256(v_secret, message), decode(split_part(presented, ':', 2), 'hex')) THEN
+        RAISE EXCEPTION 'Application attestation required' USING ERRCODE = '42501';
+      END IF;
+      INSERT INTO illapa_attestations (instance, tx, kind, fields, key_id, digest)
+        VALUES (v_instance, v_tx, p_kind, p_fields, v_key, sha256(message)) ON CONFLICT (digest) DO NOTHING;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Application attestation already used' USING ERRCODE = '42501'; END IF;
+    END
+  $fn$;
+
+  -- Fields per decision; src/operations/attestation.ts signs the same list.
+  -- Named to run after the authority triggers so incoherent rows report the
+  -- precise rule and the attestation covers the final row.
+  CREATE FUNCTION illapa_attestation_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $fn$
+    DECLARE fields text[]; v_site integer;
+    BEGIN
+      IF pg_has_role(session_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER') THEN RETURN NEW; END IF;
+      IF TG_TABLE_NAME = 'editorial_events' THEN
+        SELECT site_id INTO v_site FROM editorial_resources WHERE collection = NEW.collection AND document_id = NEW.document_id;
+        fields := ARRAY[NEW.collection, NEW.document_id, NEW.version_id, NEW.actor_id::text, NEW.action::text, NEW.policy_id::text,
+          NEW.previous_slug::text, NEW.next_slug::text, v_site::text];
+      ELSIF TG_TABLE_NAME = 'editorial_revisions' THEN
+        fields := ARRAY[NEW.collection, NEW.document_id, NEW.version_id, NEW.author_id::text, NEW.site_id::text, NEW.content_hash];
+      ELSIF TG_TABLE_NAME = 'route_events' THEN
+        fields := ARRAY[NEW.site_id::text, NEW.collection, NEW.document_id, NEW.version_id, NEW.old_pathname, NEW.pathname,
+          NEW.actor_id::text, NEW.reviewer_id::text, NEW.reason, NEW.decision, NEW.note];
+      ELSIF TG_TABLE_NAME = 'media_events' THEN
+        SELECT site_id INTO v_site FROM media WHERE id = NEW.media_id;
+        fields := ARRAY[NEW.media_id::text, NEW.revision::text, NEW.action::text, NEW.actor_id::text, v_site::text];
+      ELSIF TG_TABLE_NAME = 'media_withdrawals' THEN
+        SELECT site_id INTO v_site FROM media WHERE id = NEW.media_id;
+        fields := ARRAY[NEW.media_id::text, NEW.actor_id::text, NEW.reason, v_site::text];
+      ELSIF TG_TABLE_NAME = 'declarative_exposures' THEN
+        fields := ARRAY[NEW.definition_id::text, NEW.site_id::text, NEW.actor_id::text, NEW.decision::text, NEW.reason::text];
+      ELSIF TG_TABLE_NAME = 'sites' THEN
+        IF TG_OP = 'UPDATE' AND NEW.site_id IS DISTINCT FROM OLD.site_id THEN
+          RAISE EXCEPTION 'siteId is immutable' USING ERRCODE = '23514';
+        END IF;
+        -- Activation exposes everything already published on the site, and
+        -- reverses an archival: it is a decision. Other site edits are not.
+        IF NEW.status::text <> 'active' OR TG_OP = 'UPDATE' AND OLD.status::text = 'active' THEN RETURN NEW; END IF;
+        fields := ARRAY[NEW.site_id::text, NULLIF(current_setting('illapa.actor', true), '')];
+        IF fields[2] IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users WHERE id::text = fields[2] AND role = 'administrator'
+            AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)) THEN
+          RAISE EXCEPTION 'Current administrator required' USING ERRCODE = '23514';
+        END IF;
+      ELSE
+        RAISE EXCEPTION 'No attestation contract for %', TG_TABLE_NAME USING ERRCODE = '42501';
+      END IF;
+      PERFORM illapa_verify_attestation(TG_TABLE_NAME, fields);
+      RETURN NEW;
+    END
+  $fn$;
+  CREATE TRIGGER zz_illapa_attestation BEFORE INSERT ON editorial_events FOR EACH ROW EXECUTE FUNCTION illapa_attestation_guard();
+  CREATE TRIGGER zz_illapa_attestation BEFORE INSERT ON editorial_revisions FOR EACH ROW EXECUTE FUNCTION illapa_attestation_guard();
+  CREATE TRIGGER zz_illapa_attestation BEFORE INSERT ON route_events FOR EACH ROW EXECUTE FUNCTION illapa_attestation_guard();
+  CREATE TRIGGER zz_illapa_attestation BEFORE INSERT ON media_events FOR EACH ROW EXECUTE FUNCTION illapa_attestation_guard();
+  CREATE TRIGGER zz_illapa_attestation BEFORE INSERT ON media_withdrawals FOR EACH ROW EXECUTE FUNCTION illapa_attestation_guard();
+  CREATE TRIGGER zz_illapa_attestation BEFORE INSERT ON declarative_exposures FOR EACH ROW EXECUTE FUNCTION illapa_attestation_guard();
+  CREATE TRIGGER zz_illapa_attestation BEFORE INSERT OR UPDATE ON sites FOR EACH ROW EXECUTE FUNCTION illapa_attestation_guard();
+
+  -- An attested publication of this document (and revision/site, when given) in
+  -- the current transaction of this database generation.
+  CREATE FUNCTION illapa_attested_publication(p_collection text, p_document text, p_version text, p_site text) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER AS $fn$
+    SELECT EXISTS (SELECT 1 FROM illapa_attestations a WHERE a.tx = pg_current_xact_id()
+      AND a.instance = (SELECT nonce FROM illapa_vault.instance) AND a.kind = 'editorial_events'
+      AND a.fields[1] = p_collection AND a.fields[2] = p_document AND a.fields[5] = 'publish'
+      AND (p_version IS NULL OR a.fields[3] = p_version) AND (p_site IS NULL OR a.fields[9] = p_site))
+  $fn$;
+
+  -- Public routes. A route event is the attested publication of one revision at
+  -- one pathname and must travel with the attested editorial publication of the
+  -- same site, document and revision (checked at commit). The published claim
+  -- the public reads is derived from it here, never written by the runtime role.
+  CREATE FUNCTION illapa_route_event_decision() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $fn$
+    BEGIN
+      IF NOT pg_has_role(session_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
+          AND NOT illapa_attested_publication(NEW.collection, NEW.document_id, NEW.version_id, NEW.site_id::text) THEN
+        RAISE EXCEPTION 'Route publication requires the attested editorial publication' USING ERRCODE = '42501';
+      END IF;
+      RETURN NULL;
+    END
+  $fn$;
+  CREATE FUNCTION illapa_route_publication() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $fn$
+    BEGIN
+      UPDATE route_claims SET state = 'previous' WHERE site_id = NEW.site_id AND collection = NEW.collection
+        AND document_id = NEW.document_id AND state = 'published' AND pathname <> NEW.pathname;
+      UPDATE route_claims SET state = 'published' WHERE site_id = NEW.site_id AND pathname = NEW.pathname
+        AND collection = NEW.collection AND document_id = NEW.document_id;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Route reservation of the same document required' USING ERRCODE = '23514'; END IF;
+      RETURN NULL;
+    END
+  $fn$;
+  -- Invoker rights on purpose: current_user is the owner only inside the
+  -- derivation above (or in an owner session).
+  CREATE FUNCTION illapa_route_claim_guard() RETURNS trigger LANGUAGE plpgsql AS $fn$
+    BEGIN
+      IF pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER') THEN
+        IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+        RETURN NEW;
+      END IF;
+      IF TG_OP = 'INSERT' AND NEW.state = 'published' OR TG_OP = 'DELETE' AND OLD.state = 'published'
+          OR TG_OP = 'UPDATE' AND (OLD.state = 'published' OR NEW.state = 'published') AND NEW IS DISTINCT FROM OLD THEN
+        RAISE EXCEPTION 'Published routes change only through an attested publication' USING ERRCODE = '42501';
+      END IF;
+      IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+      RETURN NEW;
+    END
+  $fn$;
+  CREATE CONSTRAINT TRIGGER illapa_route_event_decision AFTER INSERT ON route_events DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION illapa_route_event_decision();
+  CREATE TRIGGER illapa_route_publication AFTER INSERT ON route_events FOR EACH ROW EXECUTE FUNCTION illapa_route_publication();
+  CREATE TRIGGER illapa_route_claim_guard BEFORE INSERT OR UPDATE OR DELETE ON route_claims FOR EACH ROW EXECUTE FUNCTION illapa_route_claim_guard();
+
+  -- Published relations (related links, catalogue filters) change only in the
+  -- transaction that publishes their source document.
+  CREATE FUNCTION illapa_published_link_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $fn$
+    BEGIN
+      IF pg_has_role(session_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER') THEN RETURN NULL; END IF;
+      IF TG_OP <> 'INSERT' AND OLD.slot = 'published' AND NOT illapa_attested_publication(OLD.collection, OLD.document_id, NULL, NULL)
+          OR TG_OP <> 'DELETE' AND NEW.slot = 'published' AND NOT illapa_attested_publication(NEW.collection, NEW.document_id, NULL, NULL) THEN
+        RAISE EXCEPTION 'Published relations change only with the attested publication' USING ERRCODE = '42501';
+      END IF;
+      RETURN NULL;
+    END
+  $fn$;
+  CREATE CONSTRAINT TRIGGER illapa_published_link_guard AFTER INSERT OR UPDATE OR DELETE ON content_links DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION illapa_published_link_guard();
+
+  -- Public media text: translations belong to the reviewed draft, never added later.
+  CREATE FUNCTION illapa_media_locale_authority() RETURNS trigger LANGUAGE plpgsql AS $fn$
+    BEGIN
+      IF NOT pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
+          AND NOT EXISTS (SELECT 1 FROM media WHERE id = NEW._parent_id AND state = 'draft') THEN
+        RAISE EXCEPTION 'Media text is recorded with its draft' USING ERRCODE = '23514';
+      END IF;
+      RETURN NEW;
+    END
+  $fn$;
+  CREATE TRIGGER illapa_media_locale_authority BEFORE INSERT ON media_locales FOR EACH ROW EXECUTE FUNCTION illapa_media_locale_authority();
+
   -- Role matrix. Idempotent; a no-op for roles that are not provisioned. Run by the
   -- schema owner after every migration that adds tables, and after a restore.
   CREATE FUNCTION illapa_apply_privileges() RETURNS void LANGUAGE plpgsql AS $fn$
-    DECLARE f regprocedure;
+    DECLARE f regprocedure; s text;
     BEGIN
+      -- A restore from a backup has no vault: recreate it empty (a new instance
+      -- nonce, no key). Writes stay refused until the key is installed again.
+      PERFORM illapa_ensure_vault();
       EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       -- Pin name resolution of every Illapa function: no pg_temp shadowing of tables.
@@ -352,11 +647,15 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
       -- The serialization row: only its counter.
       REVOKE INSERT, UPDATE, DELETE ON illapa_authority_guard FROM illapa_app;
       GRANT UPDATE (revision) ON illapa_authority_guard TO illapa_app;
-      -- Schema history belongs to the migrator.
-      REVOKE INSERT, UPDATE, DELETE ON payload_migrations FROM illapa_app;
-      -- Helpers called from invoker-rights triggers.
+      -- Schema history belongs to the migrator; attestations to their verifier.
+      REVOKE INSERT, UPDATE, DELETE ON payload_migrations, illapa_attestations FROM illapa_app;
+      -- Order keys of decisions are assigned by the database (illapa_event_order).
+      FOREACH s IN ARRAY ARRAY['editorial_events', 'route_events', 'media_events', 'declarative_exposures', 'illapa_attestations'] LOOP
+        EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM illapa_app', pg_get_serial_sequence(s, 'id'));
+      END LOOP;
+      -- Helpers called from invoker-rights triggers, and the attestation context.
       GRANT EXECUTE ON FUNCTION illapa_declarative_actor(), illapa_has_site_role(integer, integer, text),
-        illapa_media_state_action(text) TO illapa_app;
+        illapa_media_state_action(text), illapa_attestation_context() TO illapa_app;
     END
   $fn$;
   SELECT illapa_apply_privileges();
@@ -366,6 +665,35 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await assertDisposableDown(db)
   await db.execute(sql`
+  DROP TRIGGER zz_illapa_attestation ON editorial_events;
+  DROP TRIGGER zz_illapa_attestation ON editorial_revisions;
+  DROP TRIGGER zz_illapa_attestation ON route_events;
+  DROP TRIGGER zz_illapa_attestation ON media_events;
+  DROP TRIGGER zz_illapa_attestation ON media_withdrawals;
+  DROP TRIGGER zz_illapa_attestation ON declarative_exposures;
+  DROP TRIGGER zz_illapa_attestation ON sites;
+  DROP TRIGGER illapa_route_event_decision ON route_events;
+  DROP TRIGGER illapa_route_publication ON route_events;
+  DROP TRIGGER illapa_route_claim_guard ON route_claims;
+  DROP TRIGGER illapa_published_link_guard ON content_links;
+  DROP TRIGGER illapa_media_locale_authority ON media_locales;
+  DROP TRIGGER illapa_route_events_lock ON route_events;
+  DROP TRIGGER illapa_media_withdrawals_lock ON media_withdrawals;
+  DROP TRIGGER illapa_event_order ON editorial_events;
+  DROP TRIGGER illapa_event_order ON route_events;
+  DROP TRIGGER illapa_event_order ON media_events;
+  DROP TRIGGER illapa_event_order ON declarative_exposures;
+  ALTER TABLE editorial_events ALTER COLUMN id SET DEFAULT nextval('editorial_events_id_seq'::regclass);
+  ALTER TABLE route_events ALTER COLUMN id SET DEFAULT nextval('route_events_id_seq'::regclass);
+  ALTER TABLE media_events ALTER COLUMN id SET DEFAULT nextval('media_events_id_seq'::regclass);
+  ALTER TABLE declarative_exposures ALTER COLUMN id SET DEFAULT nextval('declarative_exposures_id_seq'::regclass);
+  DROP FUNCTION illapa_attestation_guard(), illapa_verify_attestation(text, text[]), illapa_attestation_context(),
+    illapa_attestation_message(text, text, xid8, text[]), illapa_digest_equal(bytea, bytea), illapa_hmac_sha256(bytea, bytea),
+    illapa_attested_publication(text, text, text, text), illapa_route_event_decision(), illapa_route_publication(),
+    illapa_route_claim_guard(), illapa_published_link_guard(), illapa_media_locale_authority(), illapa_event_order(),
+    illapa_install_attestation_key(text, text), illapa_retire_attestation_key(text), illapa_ensure_vault();
+  DROP TABLE illapa_attestations;
+  DROP SCHEMA IF EXISTS illapa_vault CASCADE;
   DROP TRIGGER illapa_editorial_events_lock ON editorial_events;
   DROP TRIGGER illapa_editorial_event_authority ON editorial_events;
   DROP TRIGGER retained_editorial_events ON editorial_events;
@@ -417,5 +745,18 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
   ALTER FUNCTION illapa_declarative_entry_audit() SECURITY INVOKER;
   ALTER FUNCTION illapa_declarative_definition_seal() SECURITY INVOKER;
   ALTER FUNCTION illapa_membership_audit() SECURITY INVOKER;
+  -- Privileges return to the earlier contract together with the functions: the
+  -- audit triggers above run as the caller again and need the caller's grants,
+  -- and earlier functions are executable by default. Without this the runtime
+  -- role could no longer grant memberships or write declarative records.
+  GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO PUBLIC;
+  DO $grants$
+  BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'illapa_app') THEN
+      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO illapa_app;
+      GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO illapa_app;
+    END IF;
+  END
+  $grants$;
   `)
 }
