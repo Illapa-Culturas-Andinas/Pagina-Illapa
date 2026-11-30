@@ -5,13 +5,21 @@
  * running as illapa_app. Proves, against real PostgreSQL:
  *   1. the runtime role cannot run DDL, disable defences, assume other roles or
  *      rewrite/delete audit evidence;
- *   2. it cannot fabricate a publication (TER-9/10 ledger, declarative, media)
- *      from inconsistent rows, and what remains possible: impersonating real
- *      members who hold the roles (documented in docs/security/DATABASE_ROLES.md);
- *   3. the last active administrator survives demotion, deletion, locking and races;
+ *   2. it cannot fabricate a publication (TER-9/10 ledger, declarative, media,
+ *      routes, relations, site activation): incoherent rows are refused by the
+ *      authority triggers and coherent rows naming real members are refused
+ *      without the application attestation (ILLAPA_ATTESTATION_KEY), including a
+ *      replayed or re-targeted legitimate attestation; with the key (the CMS
+ *      process, outside the boundary) the authority rules still apply;
+ *   3. the last recoverable administrator survives demotion, deletion, locking,
+ *      extension of a current lock and races;
  *   4. REST and Local API negatives: site isolation, revocation, blocked accounts,
  *      separation of duties, administrators without membership, policy delegations;
- *   5. TER-44 policy rounds across a policy version change.
+ *   5. TER-44 policy rounds across a policy version change;
+ *   6. a valid draft revision is never served publicly however the rows are
+ *      written (route claims, route events, relations, revisions, native
+ *      versions, site activation), decisions are ordered by the database and a
+ *      confirmed withdrawal prevails.
  * Every user, site and record is synthetic. Never run against real data.
  */
 import assert from 'node:assert/strict'
@@ -20,6 +28,7 @@ import sharp from 'sharp'
 import config from '../src/payload.config'
 import { declarativeCommand } from '../src/declarative/publication'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
+import { attestationKey, attestationValue, type AttestationKey, type AttestationKind, type AttestedRow } from '../src/operations/attestation'
 
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'REST integration is mandatory; start the built CMS (runtime role) and set CMS_TEST_REST_URL')
@@ -60,7 +69,7 @@ const DENIED = /42501|permission denied|must be owner|must be superuser|not allo
 const REFUSED = /23514/
 
 /** Runs statements on one runtime connection inside a transaction that is always rolled back. */
-async function attempt(statements: (client: PoolClient) => Promise<unknown>, keep = false) {
+async function attempt<T>(statements: (client: PoolClient) => Promise<T>, keep = false): Promise<T> {
   const client = await connect()
   try {
     await client.query('BEGIN')
@@ -76,6 +85,21 @@ async function invisible(collection: 'declarative-entries' | 'media', user: Type
   catch (error) { assert.match(chain(error), /Forbidden|not allowed/, label) }
 }
 const rows = async <T extends object>(text: string, params: unknown[] = []) => (await pool.query(text, params)).rows as T[]
+// The suite plays the CMS process for its Local API calls, so it holds the key.
+// The "attacker" below is every raw SQL statement that does not call sign().
+const key = attestationKey()
+assert.ok(key, 'ILLAPA_ATTESTATION_KEY_ID and ILLAPA_ATTESTATION_KEY are required (the same pair installed with attestation:key)')
+const UNATTESTED = /42501.*attestation|attestation.*42501|Application attestation/
+const UNATTESTED_ROUTE = /42501|attested publication/
+/** What only the CMS process can do: attest the next decision row of this transaction. */
+async function sign<K extends AttestationKind>(client: PoolClient, kind: K, row: AttestedRow<K>, signer: AttestationKey = key!) {
+  const { rows: [context] } = await client.query('SELECT instance, tx FROM illapa_attestation_context()')
+  const value = attestationValue(signer, kind, context.instance, context.tx, row)
+  await client.query(`SELECT set_config('illapa.attestation', $1, true)`, [value])
+  return value
+}
+const presented = (client: PoolClient, value: string) => client.query(`SELECT set_config('illapa.attestation', $1, true)`, [value])
+const publicGet = (path: string) => fetch(`${rest}/public/v1/${path}`)
 
 try {
   // ---------- 0. Identity of the connection ----------
@@ -165,13 +189,20 @@ try {
   const target = await entry(editor, typeA, 'Real draft')
   const event = (action: string, actor: number, id = target.id, version = '1', policy: number | null = null) =>
     `INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, policy_id) VALUES ('declarative-entries', '${id}', '${version}', ${actor}, '${action}', ${policy})`
+  const eventRow = (action: string, actor: number, id = target.id, version = '1', policy: number | null = null) => ({ collection: 'declarative-entries',
+    document_id: String(id), version_id: version, actor_id: actor, action, policy_id: policy, previous_slug: null, next_slug: null, site_id: a })
+  /** The same insert, attested as the CMS would: the authority rules must still refuse what they refuse. */
+  const signedEvent = async (client: PoolClient, action: string, actor: number, id = target.id, version = '1', policy: number | null = null) => {
+    await sign(client, 'editorial_events', eventRow(action, actor, id, version, policy))
+    return client.query(event(action, actor, id, version, policy) + ' RETURNING id')
+  }
   await rejects(one(event('publish', publisher.id)), REFUSED, 'publish an unreviewed draft')
   await rejects(one(event('publish', outsider.id)), REFUSED, 'publish as non-member')
   await rejects(one(event('publish', admin.id)), REFUSED, 'publish as administrator without membership')
   await rejects(one(event('approve', reviewer.id)), REFUSED, 'approve without submission')
-  await rejects(attempt(async client => { await client.query(event('submit', editor.id)); await client.query(event('approve', editor.id)) }), REFUSED, 'self approval')
-  await rejects(attempt(async client => { await client.query(event('submit', editor.id)); await client.query(event('approve', both.id)); await client.query(event('approve', both.id)) }), REFUSED, 'double vote')
-  await rejects(attempt(async client => { await client.query(event('submit', editor.id)); await client.query(event('approve', reviewer.id)); await client.query(event('publish', reviewer.id)) }), REFUSED, 'reviewer publishes')
+  await rejects(attempt(async client => { await signedEvent(client, 'submit', editor.id); await signedEvent(client, 'approve', editor.id) }), REFUSED, 'self approval')
+  await rejects(attempt(async client => { await signedEvent(client, 'submit', editor.id); await signedEvent(client, 'approve', both.id); await signedEvent(client, 'approve', both.id) }), REFUSED, 'double vote')
+  await rejects(attempt(async client => { await signedEvent(client, 'submit', editor.id); await signedEvent(client, 'approve', reviewer.id); await signedEvent(client, 'publish', reviewer.id) }), REFUSED, 'reviewer publishes')
   await rejects(one(event('withdraw', publisher.id)), REFUSED, 'withdraw what was never published')
   await rejects(one(event('submit', editorB.id)), REFUSED, 'editor of another site')
   await rejects(one(event('create', editor.id, target.id, '1')), REFUSED, 'second creation record')
@@ -189,17 +220,59 @@ try {
     data: { siteKey: keyA, model: 'declarative-entries', revision: 1, reviewers: 2 } as never })
   await rejects(one(event('submit', editor.id)), REFUSED, 'submission without the current policy')
   await rejects(attempt(async client => {
-    await client.query(event('submit', editor.id, target.id, '1', policy.id as number)); await client.query(event('approve', reviewer.id))
-    await client.query(event('publish', publisher.id))
+    await signedEvent(client, 'submit', editor.id, target.id, '1', policy.id as number); await signedEvent(client, 'approve', reviewer.id)
+    await signedEvent(client, 'publish', publisher.id)
   }), REFUSED, 'publication below the policy quorum')
-  // Residual risk, asserted so that it stays documented: with the runtime credential,
-  // a coherent chain naming real members who hold the roles is accepted.
-  await attempt(async client => {
-    await client.query(event('submit', editor.id, target.id, '1', policy.id as number))
-    await client.query(event('approve', reviewer.id)); await client.query(event('approve', reviewer2.id))
+  // P1-1: with only the runtime credential, a coherent chain naming real members
+  // who hold every role is refused at its first step for lack of attestation.
+  const steps = [['submit', editor.id, policy.id as number], ['approve', reviewer.id, null], ['approve', reviewer2.id, null], ['publish', publisher.id, null]] as const
+  await rejects(attempt(async client => { for (const [action, actor, chosen] of steps) await client.query(event(action, actor, target.id, '1', chosen)) }), UNATTESTED, 'coherent chain without attestation')
+  // After attested predecessors, the unattested publication itself is refused.
+  await rejects(attempt(async client => {
+    for (const [action, actor, chosen] of steps.slice(0, 3)) await signedEvent(client, action, actor, target.id, '1', chosen)
     await client.query(event('publish', publisher.id))
+  }), UNATTESTED, 'unattested publication after a coherent review')
+  // Forged, foreign-key, re-targeted and replayed attestations.
+  const submitRow = () => eventRow('submit', editor.id, target.id, '1', policy.id as number)
+  const submit = event('submit', editor.id, target.id, '1', policy.id as number)
+  await rejects(attempt(async client => { await presented(client, `${key!.id}:${'ab'.repeat(32)}`); await client.query(submit) }), UNATTESTED, 'forged MAC')
+  await rejects(attempt(async client => { await sign(client, 'editorial_events', submitRow(), { id: key!.id, secret: Buffer.alloc(32, 7) }); await client.query(submit) }), UNATTESTED, 'MAC under another key')
+  await rejects(attempt(async client => { await sign(client, 'editorial_events', submitRow(), { id: 'usec-unknown', secret: key!.secret }); await client.query(submit) }), UNATTESTED, 'unknown key id')
+  await rejects(attempt(async client => { await sign(client, 'editorial_events', { ...submitRow(), actor_id: both.id }); await client.query(submit) }), UNATTESTED, 'attestation re-targeted to another actor')
+  await rejects(attempt(async client => { await sign(client, 'editorial_events', { ...submitRow(), site_id: b }); await client.query(submit) }), UNATTESTED, 'attestation for another site')
+  await rejects(attempt(async client => {
+    await sign(client, 'editorial_revisions', { collection: 'declarative-entries', document_id: String(target.id), version_id: '1', author_id: editor.id, site_id: a, content_hash: 'a'.repeat(64) })
+    await client.query(submit)
+  }), UNATTESTED, 'attestation of another kind')
+  // A legitimate attestation captured from one transaction is useless in the next one.
+  const captured = await attempt(async client => { const value = await sign(client, 'editorial_events', submitRow()); await client.query(submit); return value })
+  await rejects(attempt(async client => { await presented(client, captured); await client.query(submit) }), UNATTESTED, 'replayed attestation')
+  // ... and used once inside its own transaction.
+  await rejects(attempt(async client => {
+    await sign(client, 'editorial_events', submitRow()); await client.query(submit)
+    await client.query(`SELECT illapa_attestation_context()`)
+    await client.query(`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action) VALUES ('declarative-entries', '${target.id}', '1', ${editor.id}, 'return')`)
+  }), UNATTESTED, 'one attestation, two decisions')
+  // P1-4: the database assigns the order key; a supplied id is ignored.
+  const [{ top }] = await rows<{ top: string }>(`SELECT COALESCE(max(id), 0)::text AS top FROM editorial_events`)
+  const ordered = await attempt(async client => {
+    await sign(client, 'editorial_events', submitRow())
+    return (await client.query(`INSERT INTO editorial_events (id, collection, document_id, version_id, actor_id, action, policy_id)
+      VALUES (1, 'declarative-entries', '${target.id}', '1', ${editor.id}, 'submit', ${policy.id}) RETURNING id::text AS id`)).rows[0].id as string
   })
-  assert.equal((await rows(`SELECT 1 FROM editorial_events WHERE collection = 'declarative-entries' AND document_id = $1 AND action = 'publish'`, [String(target.id)])).length, 0, 'rolled back')
+  assert.ok(BigInt(ordered) > BigInt(top), 'a writer cannot choose its place in the ledger')
+  for (const sequence of ['editorial_events_id_seq', 'route_events_id_seq', 'media_events_id_seq', 'declarative_exposures_id_seq']) {
+    await rejects(one(`SELECT setval('${sequence}', 1)`), DENIED, `reset ${sequence}`)
+    await rejects(one(`SELECT nextval('${sequence}')`), DENIED, `consume ${sequence}`)
+  }
+  // The key and the verifier are out of reach of the runtime role.
+  await rejects(one('SELECT secret FROM illapa_vault.attestation_keys'), DENIED, 'read the key')
+  await rejects(one(`SELECT illapa_install_attestation_key('usec', repeat('ab', 32))`), DENIED, 'install a key')
+  await rejects(one(`SELECT illapa_verify_attestation('editorial_events', ARRAY['x'])`), DENIED, 'call the verifier')
+  await rejects(one(`INSERT INTO illapa_attestations (instance, tx, kind, fields, key_id, digest) VALUES ('x', pg_current_xact_id(), 'editorial_events', '{}', 'x', 'x')`), DENIED, 'forge an attestation record')
+  // Documented boundary: with the key (the CMS process) the coherent chain passes; rolled back.
+  await attempt(async client => { for (const [action, actor, chosen] of steps) await signedEvent(client, action, actor, target.id, '1', chosen) })
+  assert.equal((await rows(`SELECT 1 FROM editorial_events WHERE collection = 'declarative-entries' AND document_id = $1 AND action IN ('submit', 'publish')`, [String(target.id)])).length, 0, 'rolled back')
 
   // Media: no publication without an independent reviewer and the publisher's event.
   const media = (state = 'draft', author = editor.id) => `INSERT INTO media (site_id, rights_holder, license, rights_evidence, revision, state, author_id, manifest)
@@ -209,21 +282,47 @@ try {
   await rejects(attempt(async client => { const { rows: [m] } = await client.query(media()); await client.query(`UPDATE media SET state = 'published' WHERE id = ${m.id}`) }), REFUSED, 'skip media review')
   await rejects(attempt(async client => { const { rows: [m] } = await client.query(media()); await client.query(`UPDATE media SET state = 'in-review' WHERE id = ${m.id}`)
     await client.query('SET CONSTRAINTS ALL IMMEDIATE') }), REFUSED, 'transition without its event (deferred)')
+  const mediaEvent = async (client: PoolClient, m: { id: number; revision: string }, action: string, actor: number, signed = true) => {
+    if (signed) await sign(client, 'media_events', { media_id: m.id, revision: m.revision, action, actor_id: actor, site_id: a })
+    await client.query(`INSERT INTO media_events (media_id, revision, action, actor_id) VALUES (${m.id}, '${m.revision}', '${action}', ${actor})`)
+  }
   await rejects(attempt(async client => {
     const { rows: [m] } = await client.query(media())
     await client.query(`UPDATE media SET state = 'in-review' WHERE id = ${m.id}`)
-    await client.query(`INSERT INTO media_events (media_id, revision, action, actor_id) VALUES (${m.id}, '${m.revision}', 'submit', ${editor.id})`)
+    await mediaEvent(client, m, 'submit', editor.id)
     await client.query(`UPDATE media SET state = 'approved', reviewer_id = ${editor.id} WHERE id = ${m.id}`)
   }), REFUSED, 'media self review')
   await rejects(attempt(async client => {
     const { rows: [m] } = await client.query(media())
     await client.query(`UPDATE media SET state = 'in-review' WHERE id = ${m.id}`)
-    await client.query(`INSERT INTO media_events (media_id, revision, action, actor_id) VALUES (${m.id}, '${m.revision}', 'submit', ${editor.id})`)
+    await mediaEvent(client, m, 'submit', editor.id)
     await client.query(`UPDATE media SET state = 'approved', reviewer_id = ${reviewer.id} WHERE id = ${m.id}`)
-    await client.query(`INSERT INTO media_events (media_id, revision, action, actor_id) VALUES (${m.id}, '${m.revision}', 'approve', ${reviewer.id})`)
+    await mediaEvent(client, m, 'approve', reviewer.id)
     await client.query(`UPDATE media SET state = 'published' WHERE id = ${m.id}`)
-    await client.query(`INSERT INTO media_events (media_id, revision, action, actor_id) VALUES (${m.id}, '${m.revision}', 'publish', ${outsider.id})`)
+    await mediaEvent(client, m, 'publish', outsider.id, false)
   }), REFUSED, 'media published by non-publisher')
+  // P1-1 for media: real members, coherent transitions, no attestation.
+  await rejects(attempt(async client => {
+    const { rows: [m] } = await client.query(media())
+    await client.query(`UPDATE media SET state = 'in-review' WHERE id = ${m.id}`)
+    await mediaEvent(client, m, 'submit', editor.id, false)
+  }), UNATTESTED, 'unattested media submission')
+  await rejects(attempt(async client => {
+    const { rows: [m] } = await client.query(media())
+    await client.query(`UPDATE media SET state = 'in-review' WHERE id = ${m.id}`)
+    await mediaEvent(client, m, 'submit', editor.id)
+    await client.query(`UPDATE media SET state = 'approved', reviewer_id = ${reviewer.id} WHERE id = ${m.id}`)
+    await mediaEvent(client, m, 'approve', reviewer.id)
+    await client.query(`UPDATE media SET state = 'published' WHERE id = ${m.id}`)
+    await mediaEvent(client, m, 'publish', publisher.id, false)
+  }), UNATTESTED, 'unattested media publication')
+  await rejects(attempt(async client => {
+    const { rows: [m] } = await client.query(media())
+    await client.query(`INSERT INTO media_locales (_parent_id, _locale, title, alt) VALUES (${m.id}, 'en', 't', 'a')`)
+    await client.query(`UPDATE media SET state = 'in-review' WHERE id = ${m.id}`)
+    await mediaEvent(client, m, 'submit', editor.id)
+    await client.query(`INSERT INTO media_locales (_parent_id, _locale, title, alt) VALUES (${m.id}, 'es', 'late', 'late')`)
+  }), REFUSED, 'media text added after its draft')
 
   // Memberships: an attested current administrator other than the grantee is required.
   const membership = (actor: number | null, user: number) => attempt(async client => {
@@ -258,6 +357,20 @@ try {
     await client.query(`UPDATE users SET role = 'member' WHERE id = ${admin2.id}`)
     await client.query(`UPDATE users SET lock_until = now() + interval '10 minutes', login_attempts = 5 WHERE id = ${admin.id}`)
   })
+  // P1-3: while that lockout runs, the last administrator keeps its protection.
+  const lockedLast = async (client: PoolClient) => {
+    await onlyTwo(client)
+    await client.query(`UPDATE users SET lock_until = now() + interval '5 minutes', login_attempts = 5 WHERE id = ${admin.id}`)
+    await client.query(`UPDATE users SET role = 'member' WHERE id = ${admin2.id}`)
+  }
+  for (const [label, statement] of [
+    ['demote while locked', `UPDATE users SET role = 'member' WHERE id = ${admin.id}`],
+    ['delete while locked', `DELETE FROM users WHERE id = ${admin.id}`],
+    ['extend the current lock', `UPDATE users SET lock_until = now() + interval '14 minutes' WHERE id = ${admin.id}`],
+    ['lock beyond the window', `UPDATE users SET lock_until = now() + interval '1 day' WHERE id = ${admin.id}`],
+  ] as const) await rejects(attempt(async client => { await lockedLast(client); await client.query(statement) }), /last administrator/, `last administrator: ${label}`)
+  await attempt(async client => { await lockedLast(client); await client.query(`UPDATE users SET lock_until = now() + interval '1 minute' WHERE id = ${admin.id}`) })
+  await attempt(async client => { await lockedLast(client); await client.query(`UPDATE users SET lock_until = NULL, login_attempts = 0 WHERE id = ${admin.id}`) })
   // Concurrent cross-demotion on two connections: exactly one commits.
   {
     const first = await connect(), second = await connect()
@@ -285,6 +398,12 @@ try {
       await expectStatus(await http('DELETE', `users/${admin.id}`, admin), [403, 409], 'REST deletion of the last administrator')
       await rejects(payload.delete({ collection: 'users', id: admin.id, user: admin.user, overrideAccess: false }), /last administrator/, 'Local API deletion')
       await rejects(payload.update({ collection: 'users', id: admin.id, user: admin.user, overrideAccess: false, data: { role: 'member' } }), /last administrator/, 'Local API demotion')
+      // Also while it is locked by the authentication lockout.
+      await pool.query(`UPDATE users SET lock_until = now() + interval '5 minutes' WHERE id = $1`, [admin.id])
+      try {
+        await rejects(payload.update({ collection: 'users', id: admin.id, overrideAccess: true, data: { role: 'member' } }), /last administrator/, 'Local API demotion while locked')
+        await rejects(payload.delete({ collection: 'users', id: admin.id, overrideAccess: true }), /last administrator/, 'Local API deletion while locked')
+      } finally { await pool.query('UPDATE users SET lock_until = NULL WHERE id = $1', [admin.id]) }
       assert.equal((await rows<{ role: string }>('SELECT role FROM users WHERE id = $1', [admin.id]))[0].role, 'administrator')
     } finally {
       await pool.query(`UPDATE users SET role = 'administrator' WHERE id = $1`, [admin2.id])
@@ -416,7 +535,91 @@ try {
     await expectStatus(await transition(publisher, 'withdraw'), [401, 403], 'blocked media withdrawal')
   } finally { await pool.query('UPDATE users SET lock_until = NULL WHERE id = $1', [publisher.id]) }
 
-  // ---------- 8. Read-only role ----------
+  // ---------- 8. Public routes, relations, sites and order (P1-2, P1-4) ----------
+  const publicKey = 'usec-public'
+  let [publicSite] = await rows<{ id: number }>('SELECT id FROM sites WHERE site_id = $1', [publicKey])
+  if (!publicSite) publicSite = { id: await site(publicKey) }
+  const p = publicSite.id
+  for (const [whom, role] of [[editor, 'editor'], [reviewer2, 'reviewer'], [publisher, 'publisher']] as const) await grant(whom, p, role)
+  const rich = (text: string) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1,
+    direction: null, format: '', indent: 0, children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] }] } })
+  const destination = (pathname: string) => ({ title: 'Security fixture ' + pathname, summary: 'Synthetic, not an offer', body: rich('Synthetic fixture'),
+    pathname, seo: { title: 'Security fixture', description: 'Synthetic security fixture', indexIntent: 'noindex' }, geographicDescription: 'Synthetic' })
+  type Doc = { id: string; version: string; state: string }
+  const command = async (whom: Actor, body: object) => expectStatus(await http('POST', 'destinations/editorial', whom, body), 200, 'editorial command') as Promise<Doc>
+  const move = (whom: Actor, action: string, doc: Doc) => command(whom, { action, id: doc.id, expectedVersion: doc.version })
+  const livePath = `/usec-${stamp}-live/`, draftPath = `/usec-${stamp}-draft/`
+  const created = await command(editor, { action: 'create', siteId: publicKey, content: destination(livePath) })
+  await move(editor, 'submit', created); await move(reviewer2, 'approve', created)
+  const live = await move(publisher, 'publish', created)
+  const content = (pathname: string) => publicGet(`content?siteId=${publicKey}&pathname=${encodeURIComponent(pathname)}`)
+  const listing = async () => {
+    const response = await publicGet(`listing?siteId=${publicKey}&model=destinations&limit=25`)
+    assert.equal(response.status, 200, 'public listing')
+    return JSON.stringify(await response.json())
+  }
+  assert.equal((await content(livePath)).status, 200, 'the attested publication is public')
+  assert.ok((await listing()).includes(livePath), 'and listed')
+  // A valid revision that is still a draft, with its reserved route.
+  const draft = await command(editor, { action: 'create', siteId: publicKey, content: destination(draftPath) })
+  const draftRevision = { collection: 'destinations', document_id: draft.id, version_id: draft.version }
+  const routeRow = { site_id: p, ...draftRevision, old_pathname: null, pathname: draftPath, actor_id: publisher.id, reviewer_id: reviewer2.id, reason: null, decision: null, note: null }
+  const routeInsert = `INSERT INTO route_events (site_id, collection, document_id, version_id, pathname, actor_id, reviewer_id)
+    VALUES (${p}, 'destinations', '${draft.id}', '${draft.version}', '${draftPath}', ${publisher.id}, ${reviewer2.id})`
+  await rejects(one(`UPDATE route_claims SET state = 'published' WHERE site_id = ${p} AND pathname = '${draftPath}'`), UNATTESTED_ROUTE, 'publish a reserved claim')
+  await rejects(one(`INSERT INTO route_claims (site_id, pathname, collection, document_id, state) VALUES (${p}, '/usec-${stamp}-forged/', 'destinations', '${draft.id}', 'published')`), UNATTESTED_ROUTE, 'insert a published claim')
+  await rejects(one(routeInsert), UNATTESTED, 'unattested route event')
+  // Even an attested route event needs the attested editorial publication of that revision.
+  await rejects(attempt(async client => { await sign(client, 'route_events', routeRow); await client.query(routeInsert) }), /42501|attested editorial publication/, 'route event without its publication')
+  await rejects(attempt(async client => {
+    for (const [action, actor] of [['submit', editor.id], ['approve', reviewer2.id], ['publish', publisher.id]] as const) {
+      await client.query(`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action) VALUES ('destinations', '${draft.id}', '${draft.version}', ${actor}, '${action}')`)
+    }
+  }), UNATTESTED, 'unattested review chain of the draft')
+  // Published claims, relations and native snapshots of the live page.
+  await rejects(one(`DELETE FROM route_claims WHERE site_id = ${p} AND pathname = '${livePath}'`), UNATTESTED_ROUTE, 'remove a published claim')
+  await rejects(one(`UPDATE route_claims SET pathname = '${draftPath}x' WHERE site_id = ${p} AND pathname = '${livePath}'`), UNATTESTED_ROUTE, 'move a published claim')
+  await rejects(one(`UPDATE route_claims SET document_id = '${draft.id}' WHERE site_id = ${p} AND pathname = '${livePath}'`), UNATTESTED_ROUTE, 'swap the document of a published claim')
+  await rejects(one(`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
+    VALUES ('destinations', '${live.id}', 'published', 'destinations', '${draft.id}', 'destinations')`), /42501|attested publication/, 'forge a published relation')
+  await rejects(one(`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
+    VALUES ('destinations', '${draft.id}', '999999', ${editor.id}, ${p}, repeat('b', 64))`), UNATTESTED, 'unattested revision evidence')
+  assert.equal((await content(draftPath)).status, 404, 'the draft is not served')
+  assert.ok(!(await listing()).includes(draftPath), 'nor listed')
+  assert.equal((await content(livePath)).status, 200, 'the live page is intact')
+  // Native versions are writable but fingerprinted: a changed snapshot fails closed.
+  await pool.query(`UPDATE _destinations_v SET version_title = 'Tampered' WHERE id = $1`, [Number(live.version)])
+  try { assert.equal((await content(livePath)).status, 503, 'tampered native version fails closed') }
+  finally { await pool.query(`UPDATE _destinations_v SET version_title = $2 WHERE id = $1`, [Number(live.version), 'Security fixture ' + livePath]) }
+  assert.equal((await content(livePath)).status, 200, 'restored')
+  // Sites: activation is a decision; the public key is immutable.
+  await rejects(attempt(async client => {
+    await client.query(`UPDATE sites SET status = 'archived' WHERE id = ${p}`)
+    await client.query(`UPDATE sites SET status = 'active' WHERE id = ${p}`)
+  }), UNATTESTED, 'reverse an archival by SQL')
+  await one(`UPDATE sites SET name = name || ' ', status = 'active' WHERE id = ${b}`) // an active site's other fields stay editable
+  await rejects(one(`UPDATE sites SET site_id = '${keyB}x' WHERE id = ${b}`), /immutable/, 'rename the public site key')
+  await rejects(one(`INSERT INTO sites (site_id, name, primary_locale, market, status, updated_at, created_at) VALUES ('usec-forged-${stamp}', 'x', 'en', 'global', 'active', now(), now())`), UNATTESTED, 'create an active site by SQL')
+  // P1-4: a confirmed withdrawal prevails over any later SQL write.
+  const recordType = (await expectStatus(await http('POST', 'declarative-definitions', admin, { site: p, key: `usec${stamp}`, version: 1, label: 'Guide',
+    attributes: [{ key: 'title', label: 'Title', type: 'text', required: true, isPublic: true }] }), 201, 'public type')).doc.id as number
+  await expectStatus(await http('POST', 'declarative-exposures', admin2, { definition: recordType, decision: 'enable', reason: 'Security fixture' }), 201, 'expose')
+  const record = await entry(editor, recordType, 'Withdrawn guide')
+  for (const [whom, action] of [[editor, 'submit'], [reviewer2, 'approve'], [publisher, 'publish']] as const) await expectStatus(await step(whom, action, record.id), 200, action)
+  const recordPath = `record?siteId=${publicKey}&type=usec${stamp}&id=${record.id}`
+  assert.equal((await publicGet(recordPath)).status, 200, 'published record')
+  await expectStatus(await step(publisher, 'withdraw', record.id), 200, 'withdraw')
+  assert.equal((await publicGet(recordPath)).status, 404, 'withdrawn record')
+  const [withdrawal] = await rows<{ id: string; version_id: string }>(`SELECT id::text AS id, version_id FROM editorial_events
+    WHERE collection = 'declarative-entries' AND document_id = $1 ORDER BY id DESC LIMIT 1`, [String(record.id)])
+  const republish = (id: string) => `INSERT INTO editorial_events (id, collection, document_id, version_id, actor_id, action)
+    VALUES (${id}, 'declarative-entries', '${record.id}', '${withdrawal.version_id}', ${publisher.id}, 'publish')`
+  await rejects(one(republish(String(BigInt(withdrawal.id) - 1n))), /42501|23514/, 'republish ordered before the withdrawal')
+  await rejects(one(`INSERT INTO declarative_exposures (id, definition_id, site_id, actor_id, decision, reason, updated_at, created_at)
+    VALUES (1, ${recordType}, ${p}, ${admin2.id}, 'enable', 'reorder', now(), now())`), /42501|23514/, 'exposure decision ordered by its writer')
+  assert.equal((await publicGet(recordPath)).status, 404, 'the confirmed withdrawal prevails')
+
+  // ---------- 9. Read-only role ----------
   const { pg } = payload.db as unknown as { pg: { Pool: new (options: { connectionString: string; max: number }) => Pool } }
   const reader = new pg.Pool({ connectionString: readonlyURL, max: 1 })
   try {
