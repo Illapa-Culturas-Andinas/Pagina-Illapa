@@ -1,5 +1,7 @@
 # Rendimiento de lectura pública v1
 
+> Resultados vigentes: [candidato integrado, 30-11-2026](#resultados-sobre-el-candidato-integrado-30-11-2026). Las secciones fechadas anteriores son historial.
+
 ## Alcance y reproducción
 
 Harness local, sin servicios pagados, para la base candidata `8e2d137c0ad7251e60cd8450ba0380705cc82a15`. Node 24.22.1, pnpm 11.28.11, Payload 3.93.0, Next.js 16.3.3 y PostgreSQL 17 en Docker Desktop. Las cifras locales no son un SLA ni predicen capacidad de producción.
@@ -170,212 +172,132 @@ La conexion adicional corresponde al cliente locker del observador ya devuelto a
 
 Verificada limpieza: sin contenedor illapa-perf-pg y sin listener en 3102. El resultado no cubre fallos sostenidos ni prueba por separado el agotamiento del presupuesto total de 8000 ms mediante multiples sentencias inferiores a 4000 ms; si se necesita esa propiedad, requiere otro escenario de fallo.
 
-## TER-34: protocolo ampliado (27-11-2026)
+## TER-34: protocolo ampliado
 
-La base de producto de este ensayo es `d681e88eee6e32c0249c831d128ffc25e92541ba`.
-Los commits de instrumentaci?n anteriores a la optimizaci?n no cambian lectores p?blicos.
-El fixture ampliado conserva 110 documentos por modelo y sitio, a?ade 220 registros
-por sitio repartidos entre dos versiones expuestas del tipo `guide` (440 registros),
-publicados por actores separados mediante el workflow real. A?ade los seis bloques
-sem?nticos de Pages, CTA de Tours, logo y submen?. Incluye un borrador, una p?gina
-con medio retirado y un registro retirado por sitio.
+Base de producto de la comparación: `d681e88eee6e32c0249c831d128ffc25e92541ba`. «Antes» es `apps/cms/src/public` de esa base compilado sobre el resto del candidato; «después», el candidato. Ambos usan la misma base desechable, los mismos identificadores, versiones, eventos y medios.
 
-El baseline se mide ANTES de modificar los lectores; el arn?s mantiene la misma base,
-IDs, versiones, eventos y medios al reconstruir el servidor con el c?digo optimizado.
-Las capturas comparan estado y cuerpo HTTP completo en base64, sin normalizar JSON ni
-eliminar campos. Cubren contenido de los cinco modelos, listados, settings, t?rmino,
-registro, registros e imagen; adem?s borrador, retirada, medio retirado, registro de
-otro sitio, sitio no permitido y evidencia manipulada (503). La manipulaci?n de huella
-usa exclusivamente la base desechable atestiguada; una transacci?n desactiva y repone
-los triggers para cambiar el dato de ensayo y `finally` restaura la huella original.
-No se debilitan los triggers de producto.
+El fixture conserva 110 documentos por modelo y sitio y añade 220 registros declarativos por sitio en dos versiones expuestas del tipo `guide`, los seis bloques semánticos de Pages, CTA de Tours, logo y submenú, además de un borrador, una página con medio retirado y un registro retirado por sitio. Las 42 capturas comparan estado y cuerpo HTTP completos, incluidos esos negativos, otro sitio y evidencia manipulada (503; la manipulación usa solo la base desechable atestiguada y restaura la huella).
 
-`before/after-explain.json` contiene planes JSON con ANALYZE y BUFFERS de la ventana,
-la consulta de candidatos con eventos/revisiones y la publicaci?n declarativa.
-`before/after-sql.json` guarda las treinta sentencias normalizadas m?s repetidas,
-con llamadas, tiempo SQL y bloques. Se resetean las estad?sticas tras preparar las
-capturas y antes de la matriz. SQL/solicitud sigue siendo una media por lote,
-incluyendo transacciones y configuraci?n de timeout, excluyendo el observador
-por `pg_stat`. Referencias: documentaci?n oficial PostgreSQL 17 de
-[pg_stat_statements](https://www.postgresql.org/docs/17/pgstatstatements.html) y
-[EXPLAIN](https://www.postgresql.org/docs/17/using-explain.html).
+La regresión determinista no mide tiempo y se ejecuta en CI (`public-read-budget`):
 
-`before/after-resources.json` muestrea mientras se ejecutan solicitudes: CPU acumulada,
-working set y memoria privada del PID Node que escucha 3102; CPU y memoria del contenedor
-mediante `docker stats`; conexiones por estado/espera mediante `pg_stat_activity`.
-El muestreo usa procesos observadores y tiene coste propio, id?ntico en ambas fases;
-no es un perfilador continuo ni garantiza capturar todos los picos. CPU de Node se
-expresa en segundos acumulados; su diferencia dividida por el intervalo da utilizaci?n
-de un n?cleo. Las conexiones activas medidas DESPU?S del lote suelen ser solo el
-observador; utilizar las muestras durante carga para evaluar ocupaci?n.
-`*-partial.json` conserva cada lote completado si una fase falla.
-
-Se ejecuta en una m?quina compartida: hay otro agente compilando/probando. Los tiempos
-son evidencia local provisional y el coordinador debe repetir la matriz final con la
-m?quina libre. Con n=256 por caso/concurrencia, p99 cae aproximadamente en las tres
-muestras mayores: permite detectar regresiones grandes pero no acredita una cola
-estable ni un SLA. No se ha ampliado pool, timeout, memoria ni infraestructura.
-
-Para repetir la matriz del c?digo actual con Docker activo:
-
-```powershell
-$env:PATH = 'C:\Users\User\.local\illapa-toolchain\node-v24.22.1-win-x64;' + $env:PATH
-Remove-Item Env:PERF_COMPARE,Env:PERF_SMOKE,Env:PERF_QUERY_ONLY -ErrorAction SilentlyContinue
-$env:PERF_PER_MODEL = '110'
-$env:PERF_REQUESTS = '256'
-$env:PERF_LABEL = 'current'
-pnpm.cmd --filter @illapa/cms perf:public
+```sh
+pnpm --filter @illapa/cms exec payload run test/perf-cache.integration.ts
+PERF_QUERY_ONLY=1 PERF_PER_MODEL=11 pnpm --filter @illapa/cms perf:public
 ```
 
-Para comparar dos revisiones sobre el MISMO fixture, iniciar desde el commit de
-instrumentaci?n sin optimizaci?n con `PERF_COMPARE=1` y sin `PERF_LABEL`. Tras aparecer
-`perf/results/baseline-ready`, aplicar el cambio de lectores en ese checkout y crear
-`perf/results/continue-after`. El arn?s detiene el servidor anterior, reconstruye,
-arranca el nuevo, exige igualdad binaria de capturas y repite la matriz/fallo/recuperaci?n.
-No resiembra datos ni reutiliza cach?s entre servidores. Al iniciar elimina ?nicamente
-sus dos archivos de se?al antiguos, y al finalizar elimina su contenedor.
+Comprueba máximos de SQL por ruta sobre el fixture, que la última página medida no esté vacía y que un conflicto de serialización reintente la lectura con transacción y caché nuevas, como máximo tres veces. `test/perf-related-equivalence.integration.ts` (equivalencia de la consulta de relacionados) requiere el fixture completo y no se ejecuta en CI.
 
-La regresi?n de consultas no usa l?mites de tiempo ni percentiles:
+### Cambios de lectura
 
-```powershell
-Remove-Item Env:PERF_COMPARE,Env:PERF_SMOKE,Env:PERF_LABEL -ErrorAction SilentlyContinue
-$env:PERF_QUERY_ONLY = '1'
-$env:PERF_PER_MODEL = '11'
-# Sin PERF_COMPARE ni PERF_SMOKE; no ejecutar junto con otra instancia del arn?s.
-pnpm.cmd --filter @illapa/cms perf:public
-```
+Memoización de versiones y medios limitada a una instantánea (se descarta en cada intento), lecturas por lote de versiones, términos y navegación, y la consulta de enlaces relacionados reescrita con prefijos y `UNION` (era la mayor parte del tiempo SQL medido). No cambian el pool (10, 9 utilizables), el timeout SQL (4000 ms), el presupuesto público (8000 ms), las verificaciones de huella, aprobación y retirada ni el contrato. No hay caché entre solicitudes ni índices nuevos.
 
-Este modo ejecuta `test/perf-query-budget.integration.ts` contra HTTP real y
-pg_stat_statements, despu?s del calentamiento, con diez elementos devueltos por listado.
-Los m?ximos son espec?ficos del fixture y los endpoints ensayados: no limitan de forma
-universal jerarqu?as, relaciones o versiones arbitrarias. Se puede ejecutar localmente
-o en CI con Docker, sin servicios externos.
+## Resultados sobre el candidato integrado (30-11-2026)
 
+HEAD medido: `154295d61b5a940d16e1b9ab06c70c44460f5979`. Los commits posteriores no cambian `apps/cms/src/public`. Windows, i5-1335U (12 procesadores lógicos), Docker Desktop, PostgreSQL 17, cliente y servidor en la misma máquina. No es un SLA ni predice producción.
 
-### Cambio y l?mites de la optimizaci?n
+### Comparación alternada: evidencia de latencia
 
-`public/read-cache.ts` comparte IO de versiones nativas y medios, incluidos misses,
-solo en el `PublicContext` de UN intento MVCC. Cada reintento y cada solicitud crean
-otro contexto. Las claves incluyen colecci?n/versi?n para versiones y sitio/id para
-medios. Cada mapa retiene como m?ximo 512 entradas; una lectura mayor devuelve todas
-sus filas y solo limita lo retenido. No guarda DTO, aprobaciones derivadas ni respuestas.
-Cada consumidor conserva la comprobaci?n de padre, sitio, ruta, huella y medio efectivo.
-Las versiones le?das en lote por `availableRoutes` alimentan las proyecciones siguientes;
-se evitan los COUNT innecesarios de `findVersions` con `pagination:false`.
+Dos servidores a la vez sobre la misma base, orden antes–después–después–antes, 128 solicitudes por tramo (256 por variante y concurrencia), 12 rutas del sitio `perf-a`, con el equipo conectado a la corriente. Cuerpos idénticos entre variantes en todas las rutas. De 9216 solicitudes por variante: antes 52 respuestas 503, después 0. Cada celda es antes → después. [Datos](../../apps/cms/perf/evidence-2026-11-30/ab-alternating.json).
 
-`checkBudget` sigue comprobando el reloj en cada llamada. Solo evita ejecutar otra
-sentencia `set_config` si el valor es id?ntico al ya configurado en esa transacci?n.
-Cuando quedan menos de 4000 ms, vuelve a reducir el timeout seg?n el presupuesto.
-No cambia ni el timeout SQL de 4000 ms, ni el presupuesto p?blico de 8000 ms, ni el
-pool m?ximo de diez (nueve clientes utilizables con la reserva del adaptador).
+| Ruta (`perf-a`) | C | p50 ms | p95 ms | p99 ms | req/s | 503 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| outside-window | 1 | 2.03 → 2.1 | 4.42 → 4.89 | 6.3 → 7.5 | 429.4 → 406.8 | 0 → 0 |
+| outside-window | 8 | 11.12 → 10.64 | 19.84 → 20.24 | 28.35 → 24.34 | 629.7 → 653.3 | 0 → 0 |
+| outside-window | 32 | 42.65 → 42.77 | 69.73 → 62.75 | 74.45 → 71.57 | 606.4 → 665.2 | 0 → 0 |
+| content/tours | 1 | 32.42 → 21.96 | 49.52 → 36.7 | 69.17 → 43.01 | 28.6 → 42.4 | 0 → 0 |
+| content/tours | 8 | 88.4 → 61.96 | 113.6 → 82.27 | 256.38 → 157.23 | 83.7 → 119.4 | 0 → 0 |
+| content/tours | 32 | 347.4 → 257.79 | 451.91 → 335.25 | 481.02 → 399.16 | 84.3 → 113.8 | 0 → 0 |
+| content/pages | 1 | 33.32 → 25.32 | 49.62 → 43.31 | 71.74 → 52.26 | 28.3 → 35.6 | 0 → 0 |
+| content/pages | 8 | 97.11 → 71.8 | 181.58 → 95.67 | 248.33 → 138.7 | 74.6 → 106.1 | 0 → 0 |
+| content/pages | 32 | 366.7 → 304.95 | 471.42 → 385.05 | 486.78 → 405.32 | 80.6 → 97.7 | 0 → 0 |
+| records | 1 | 16.71 → 14.25 | 20.94 → 18.08 | 34.77 → 27.78 | 57.3 → 67.3 | 0 → 0 |
+| records | 8 | 44.22 → 34.69 | 108.01 → 68.55 | 120.53 → 95.04 | 160.9 → 206 | 0 → 0 |
+| records | 32 | 156.78 → 119.79 | 207.93 → 180.06 | 252.9 → 220.77 | 191.1 → 244.4 | 0 → 0 |
+| record | 1 | 14.61 → 12.48 | 21.94 → 19.19 | 29.99 → 24.36 | 64 → 74.4 | 0 → 0 |
+| record | 8 | 39.46 → 33.91 | 59.31 → 51.13 | 110.11 → 129.28 | 185.8 → 211.9 | 0 → 0 |
+| record | 32 | 141.79 → 145.82 | 175.55 → 206.01 | 202.01 → 260.98 | 210.8 → 203.9 | 0 → 0 |
+| term | 1 | 17.52 → 14.24 | 39.66 → 22.89 | 47.1 → 29.8 | 49.3 → 64.4 | 0 → 0 |
+| term | 8 | 47.92 → 40.9 | 91.21 → 73.7 | 112.15 → 124.33 | 155.6 → 176.6 | 0 → 0 |
+| term | 32 | 203.56 → 202.24 | 262.6 → 282.61 | 301.96 → 295.26 | 146.4 → 149 | 0 → 0 |
+| image | 1 | 36.56 → 23.96 | 57.81 → 38.11 | 75.74 → 52.25 | 25.3 → 39.1 | 0 → 0 |
+| image | 8 | 99.08 → 77.4 | 153.55 → 103.59 | 182.8 → 151.06 | 75.4 → 96.9 | 0 → 0 |
+| image | 32 | 415.46 → 277.24 | 492.78 → 354.78 | 569.61 → 437.13 | 75.4 → 108.1 | 0 → 0 |
+| listing/taxonomy | 1 | 70.71 → 12.29 | 112.66 → 17.04 | 140.86 → 26.12 | 13.1 → 77.5 | 0 → 0 |
+| listing/taxonomy | 8 | 181.6 → 40.68 | 234.47 → 70.41 | 252.81 → 128.81 | 42.3 → 175.2 | 0 → 0 |
+| listing/taxonomy | 32 | 595.66 → 156.29 | 786.05 → 223.27 | 868.2 → 256.66 | 48.9 → 189.8 | 0 → 0 |
+| listing/window | 1 | 92.59 → 68.78 | 125.7 → 92.68 | 145.2 → 103.9 | 10.3 → 13.9 | 0 → 0 |
+| listing/window | 8 | 376.6 → 327.33 | 490.22 → 389.09 | 540.1 → 403.69 | 20.6 → 24.1 | 0 → 0 |
+| listing/window | 32 | 1369.08 → 1159.2 | 1767.73 → 1578.8 | 1888.8 → 1649.79 | 20.6 → 24.7 | 0 → 0 |
+| listing/first | 1 | 315.6 → 76.78 | 397.29 → 104.68 | 475.82 → 140.36 | 3.1 → 12.2 | 0 → 0 |
+| listing/first | 8 | 861.53 → 257.1 | 936.12 → 322.56 | 993.37 → 339.12 | 9.2 → 30.6 | 0 → 0 |
+| listing/first | 32 | 3151.12 → 864.39 | 3953.91 → 1136.34 | 4050.08 → 1221.05 | 9.4 → 32.4 | 14 → 0 |
+| listing/last | 1 | 347.73 → 103.06 | 484.76 → 131.51 | 553.1 → 184.64 | 2.7 → 9.3 | 0 → 0 |
+| listing/last | 8 | 1026.01 → 395.4 | 1162 → 429.85 | 1191.65 → 459.79 | 7.7 → 20.3 | 0 → 0 |
+| listing/last | 32 | 3430.12 → 1370.47 | 3993.39 → 1834.57 | 4135.44 → 1863.14 | 9 → 20.7 | 38 → 0 |
+| settings | 1 | 292.69 → 92.13 | 383.86 → 143.12 | 472.07 → 178.69 | 3.3 → 10 | 0 → 0 |
+| settings | 8 | 687.42 → 239.71 | 794.56 → 331.9 | 810.4 → 361.33 | 11.4 → 32.2 | 0 → 0 |
+| settings | 32 | 2607.56 → 824.7 | 3364.36 → 1043.04 | 3483.4 → 1060.5 | 11.3 → 35.6 | 0 → 0 |
 
-No se reduce el lote de cincuenta candidatos ni se sustituye `projectRoute` por una
-proyecci?n parcial: ambas modificaciones podr?an cambiar las respuestas cuando la
-evidencia o una relaci?n es inconsistente. El N+1 de consultas a versiones/medios
-repetidos disminuye; permanecen las consultas de propietario y relaciones por ruta.
-Una futura agrupaci?n de estas ?ltimas requiere otro diferencial completo.
+No cubre `perf-b`, el contenido de destinos, experiencias y artículos ni la página intermedia del listado. La ventana de página 100 y `record`/`term` a C32 mejoran poco o nada.
 
-No se a?ade ?ndice: EXPLAIN del fixture da 0,114 ms para la ventana, 0,694 ms para
-candidatos con evidencia y 3,24 ms para la consulta declarativa ensayada. El plan de
-rutas usa `route_one_published_owner` y `route_events_owner`; el coste de recorridos y
-ordenaci?n a este volumen no justifica otra migraci?n. Esto no demuestra suficiencia
-para cat?logos de millones de filas ni para historiales mucho mayores.
+### Matriz completa: SQL, errores, degradación y recursos
 
-La regresi?n de memoizaci?n tambi?n puede ejecutarse sin un servidor ni datos reales:
+24576 solicitudes por fase, dos sitios, C1/C8/C32, n=256. **Sus latencias y su throughput no son comparables entre fases:** al terminar el equipo funcionaba con batería y la fase «después» fue mucho más lenta incluso en la ruta rechazada sin SQL (p50 C1 de 1,5 a 6,8 ms en `perf-a`). [Resumen](../../apps/cms/perf/evidence-2026-11-30/matrix-summary.json).
 
-```powershell
-pnpm.cmd --filter @illapa/cms exec payload run test/perf-cache.integration.ts
-```
-
-Utiliza dobles del adaptador para verificar reutilizaci?n, misses, separaci?n por
-colecci?n/sitio/solicitud y resultados de 600 entradas sin truncamiento al expulsar.
-El presupuesto SQL real lo prueba por separado el modo `PERF_QUERY_ONLY` descrito arriba.
-
-
-### Resultados TER-34 ejecutados y gates pendientes
-
-96 lotes por fase, 24 576 solicitudes por fase, n=256 por caso/concurrencia. Baseline: 1003 errores, todos 503. Despu?s: 318 errores (317 respuestas 503 y un fallo de transporte). Las 42 capturas de estado y cuerpo completo son id?nticas. **La aceptaci?n de rendimiento NO se cumple en esta ejecuci?n compartida**: la ?ltima p?gina del primer sitio tuvo 60 errores a concurrencia 8 y 256 a concurrencia 32; la ventana siguiente tuvo dos errores a concurrencia 1. No se reemplazaron esas muestras.
-
-Datos completos para ambos sitios y todas las concurrencias: [antes](../../apps/cms/perf/evidence-2026-11-27/before-report.json), [despu?s](../../apps/cms/perf/evidence-2026-11-27/after-report.json), [manifiesto](../../apps/cms/perf/evidence-2026-11-27/manifest.json), [recursos por lote](../../apps/cms/perf/evidence-2026-11-27/resources-summary.json). SQL normalizado, EXPLAIN y capturas est?n junto a esos JSON.
-
-Tabla del primer sitio: todos los casos a C8, m?s C1/C32 de listados y settings. Cada celda es antes ? despu?s; SQL es media por intento, req/s est? redondeado.
-
-| Caso | C | SQL | p50 ms | p95 ms | p99 ms | req/s | Errores | 503 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| content/tours | 8 | 12 ? 8 | 152.56 ? 106.21 | 183.52 ? 139.55 | 220.59 ? 181.99 | 51 ? 74 | 0 ? 0 | 0 ? 0 |
-| content/destinations | 8 | 13 ? 8 | 117.58 ? 76.31 | 138.14 ? 98.48 | 149.2 ? 139.81 | 68 ? 101 | 0 ? 0 | 0 ? 0 |
-| content/experiences | 8 | 12 ? 8 | 87.88 ? 79.41 | 166.86 ? 102.88 | 207.9 ? 118.06 | 76 ? 99 | 0 ? 0 | 0 ? 0 |
-| content/articles | 8 | 12 ? 8 | 100.55 ? 68.47 | 123.42 ? 87.73 | 189.61 ? 133.65 | 77 ? 113 | 0 ? 0 | 0 ? 0 |
-| content/pages | 8 | 12 ? 8 | 150.79 ? 94.24 | 178.75 ? 130.58 | 191.63 ? 137.07 | 53 ? 82 | 0 ? 0 | 0 ? 0 |
-| listing/first | 1 | 109 ? 28 | 508.03 ? 136.88 | 856.7 ? 189.37 | 2054.17 ? 206.71 | 2 ? 7 | 0 ? 0 | 0 ? 0 |
-| listing/first | 8 | 109 ? 28 | 2006 ? 371.62 | 2487.94 ? 462.42 | 2573.34 ? 507.43 | 4 ? 21 | 0 ? 0 | 0 ? 0 |
-| listing/first | 32 | 53.65 ? 28 | 3096.41 ? 1510.97 | 5249.43 ? 1837.83 | 5377.78 ? 1979.93 | 8 ? 20 | 130 ? 0 | 130 ? 0 |
-| listing/middle | 1 | 112.09 ? 30 | 573.27 ? 138.74 | 919.05 ? 206.15 | 8072.59 ? 229.99 | 1 ? 7 | 7 ? 0 | 7 ? 0 |
-| listing/middle | 8 | 114 ? 30 | 1844.98 ? 623.78 | 2443.63 ? 1057.57 | 2836.74 ? 1101.77 | 4 ? 11 | 0 ? 0 | 0 ? 0 |
-| listing/middle | 32 | 60.12 ? 30 | 3132.52 ? 2811.66 | 4987.46 ? 3493.15 | 5233.47 ? 3632.18 | 8 ? 11 | 121 ? 0 | 121 ? 0 |
-| listing/last | 1 | 119 ? 32 | 561.32 ? 263.37 | 763.71 ? 483.53 | 855.34 ? 766.34 | 2 ? 3 | 0 ? 0 | 0 ? 0 |
-| listing/last | 8 | 119 ? 26.96 | 2522.87 ? 1027.8 | 4191.63 ? 9891.4 | 5547.62 ? 12013.25 | 3 ? 3 | 0 ? 60 | 0 ? 60 |
-| listing/last | 32 | 1.97 ? 1.59 | 8519.67 ? 8912.02 | 15346.38 ? 15350.36 | 18923.74 ? 16163.91 | 3 ? 3 | 256 ? 256 | 256 ? 255 |
-| listing/window | 1 | 29 ? 14.77 | 214.28 ? 2928.09 | 4706.53 ? 6375.88 | 5758.5 ? 7908.07 | 1 ? 0 | 0 ? 2 | 0 ? 2 |
-| listing/window | 8 | 29 ? 14 | 699.29 ? 395.03 | 960.64 ? 742.73 | 1104.33 ? 830.05 | 11 ? 18 | 0 ? 0 | 0 ? 0 |
-| listing/window | 32 | 27.64 ? 14 | 3033.73 ? 2262.79 | 3912.76 ? 2864.17 | 4128.79 ? 2871.61 | 10 ? 15 | 12 ? 0 | 12 ? 0 |
-| listing/outside-window | 1 | 0 ? 0 | 2.92 ? 2.42 | 4.59 ? 3.61 | 5.8 ? 3.86 | 321 ? 394 | 0 ? 0 | 0 ? 0 |
-| listing/outside-window | 8 | 0 ? 0 | 26.37 ? 9.12 | 37.94 ? 25.8 | 48.86 ? 37.77 | 289 ? 614 | 0 ? 0 | 0 ? 0 |
-| listing/outside-window | 32 | 0 ? 0 | 105.33 ? 39.04 | 125.05 ? 53.96 | 126.83 ? 58.55 | 287 ? 736 | 0 ? 0 | 0 ? 0 |
-| records | 8 | 10 ? 7 | 86.79 ? 30.79 | 129.7 ? 42.91 | 179.72 ? 114.06 | 89 ? 234 | 0 ? 0 | 0 ? 0 |
-| record | 8 | 10 ? 7 | 47.25 ? 32.78 | 68.78 ? 49.03 | 142.22 ? 81.73 | 157 ? 226 | 0 ? 0 | 0 ? 0 |
-| term | 8 | 13 ? 10 | 92.82 ? 40.07 | 130.52 ? 55.43 | 156.01 ? 108.69 | 83 ? 184 | 0 ? 0 | 0 ? 0 |
-| listing/taxonomy | 1 | 61 ? 38 | 195.91 ? 63.06 | 261.75 ? 99.9 | 284.11 ? 112.03 | 5 ? 15 | 0 ? 0 | 0 ? 0 |
-| listing/taxonomy | 8 | 61 ? 38 | 286.09 ? 137.42 | 387.7 ? 254.93 | 446.09 ? 268.83 | 27 ? 51 | 0 ? 0 | 0 ? 0 |
-| listing/taxonomy | 32 | 61 ? 38 | 1183.34 ? 640.78 | 1552.38 ? 842.91 | 1642.87 ? 870.12 | 26 ? 46 | 0 ? 0 | 0 ? 0 |
-| settings | 1 | 138 ? 51 | 600.62 ? 236.03 | 784.24 ? 567.92 | 903.74 ? 1290.03 | 2 ? 4 | 0 ? 0 | 0 ? 0 |
-| settings | 8 | 138 ? 51 | 1140.61 ? 657.24 | 1409.74 ? 1691.03 | 1465.15 ? 2664.56 | 7 ? 10 | 0 ? 0 | 0 ? 0 |
-| settings | 32 | 103.5 ? 51 | 3912.29 ? 2170.39 | 4472.71 ? 2483.05 | 4514.82 ? 2593.92 | 8 ? 14 | 64 ? 0 | 64 ? 0 |
-| image | 8 | 14 ? 9 | 173.17 ? 98.29 | 217.39 ? 162.38 | 229.9 ? 174.8 | 45 ? 74 | 0 ? 0 | 0 ? 0 |
-
-Los lotes exitosos C1 muestran SQL 109?28 (primera), 114?30 (intermedia), 119?32 (?ltima), 138?51 (settings), 61?38 (taxonom?as), 13?10 (t?rmino), 10?7 (registro), 12?8 (Tours) y 14?9 (imagen). El descenso SQL bajo fallos no representa eficiencia.
-
-El observador registr? un hueco de 72 s durante la ?ltima p?gina fallida. El log registra timeouts de adquisici?n del pool; las muestras muestran conexiones esperando al cliente dentro de transacciones. Una consulta posterior a pg_stat_activity mostr? una consulta de versiones de unos 110 ms, sin bloqueos persistentes. No se ha aislado la causa del hueco: no se atribuye exclusivamente a otro proceso ni exclusivamente al lector.
-
-La prueba de bloqueo del baseline pas?: 32 respuestas 503 y recuperaci?n 32/32 200, sin fuga observable. El cierre despu?s **fall?**: las 32 lecturas bloquearon/fallaron con 503 en ?4048 ms, pero solo se muestrearon ocho esperas frente a nueve esperadas; la aserci?n interrumpi? la recuperaci?n. El JSON conserva este resultado incompleto y el comando global termin? exit1. El arn?s ahora conserva la recuperaci?n aunque falle un gate previo, y sigue devolviendo exit1 si falla cualquiera: no rebaja la aserci?n. La repetici?n aislada se informa separadamente; nunca sustituye el resultado de volumen.
-
-### Presupuestos propuestos para aceptaci?n humana
-
-**Propuesta, no SLA aprobado ni gate satisfecho.** Carga normal: hasta ocho solicitudes simult?neas por instancia, cada endpoint por separado en circuito cerrado, fixture de 110 documentos/modelo/sitio y listados de diez elementos. Medir n?256 y repetir con m?quina libre antes de aceptar. No hay distribuci?n comercial real disponible. Cero errores y cero 503 por saturaci?n evitable a esa carga.
-
-| Familia | SQL m?ximo/solicitud en fixture | p95 propuesto C8 | p99 propuesto C8 |
-| --- | ---: | ---: | ---: |
-| Content | 16 | 300 ms | 500 ms |
-| Listing Pages, hasta ?ltima p?gina | 45 | 1500 ms | 2000 ms |
-| Listing taxonom?as | 50 | 500 ms | 800 ms |
-| Settings | 65 | 1000 ms | 1500 ms |
-| Term, records y record | 14 | 300 ms | 500 ms |
-| Image/card | 16 | 300 ms | 500 ms |
-
-Los m?ximos SQL dejan margen sobre los recuentos observados sin permitir la amplificaci?n original de listados/settings/taxonom?as. Los l?mites de latencia mantienen margen respecto a timeout SQL y presupuesto p?blico, pero la corrida compartida incumple varios; requieren validaci?n humana con carga representativa. Jerarqu?as, galer?as y relaciones m?s amplias deben tener su propio fixture y presupuesto.
-
-Bajo sobrecarga no se promete capacidad a C32: la ?ltima p?gina del primer sitio fall? completamente. Como dise?o futuro puede evaluarse admisi?n por instancia con concurrencia y cola acotadas antes del pool, y respuesta 429/Retry-After cuando se exceda el l?mite. Requiere pruebas de justicia por sitio, recuperaci?n y carga; aqu? no se implementa infraestructura ni se aumentan pool, timeouts o RAM.
-
-
-Recursos observados en la matriz (muestras, no m?ximos absolutos garantizados):
-
-| M?trica | Antes | Despu?s |
+| Ruta | SQL antes | SQL después |
 | --- | ---: | ---: |
-| Muestras | 1018 | 470 |
-| CPU Node acumulada durante fase | 1513,03 s | 821,16 s |
-| Working set Node m?ximo | 391,62 MiB | 511,12 MiB |
-| Memoria privada Node m?xima | 405,47 MiB | 526,48 MiB |
-| CPU PostgreSQL m?xima muestreada | 227,21 % | 264,90 % |
-| Memoria PostgreSQL m?xima muestreada | 146,10 MiB | 145,10 MiB |
-| Conexiones totales m?ximas, incluidos observadores | 12 | 12 |
-| Conexiones SQL activas m?ximas, incluido observador | 9 | 9 |
+| content/tours | 12 | 8 |
+| content/destinations | 13 | 8 |
+| content/experiences | 12 | 8 |
+| content/articles | 12 | 8 |
+| content/pages | 12 | 8 |
+| listing/first | 109 | 28 |
+| listing/middle | 114 | 30 |
+| listing/last | 119 | 32 |
+| listing/window | 29 | 14 |
+| listing/outside-window | 0 | 0 |
+| records | 10 | 7 |
+| record | 10 | 7 |
+| term | 13 | 9 |
+| listing/taxonomy | 61 | 7 |
+| settings | 138 | 36 |
+| image | 14 | 9 |
 
-La CPU de Docker puede superar 100 % al usar varios n?cleos. Los picos entre fases no
-son directamente equiparables estad?sticamente: difieren duraci?n y n?mero de muestras,
-y hubo pausas largas. La retenci?n limitada por solicitud puede aumentar el working set;
-no se cambi? ninguna asignaci?n de RAM. Ver los grupos por endpoint/concurrencia en el JSON.
+- Errores en C1 y C8: ninguno en las dos fases.
+- Errores en C32, todos 503: antes 529; después 349 (perf-a/listing/first C32: 28; perf-a/listing/window C32: 74; perf-a/settings C32: 20; perf-b/listing/first C32: 25; perf-b/listing/middle C32: 90; perf-b/listing/last C32: 112).
+- Diferencial: 42/42 capturas idénticas.
+- Bloqueo de `sites` con 32 lecturas, en ambas fases: 9 esperas de 9 utilizables, 32/32 respuestas 503 en menos de 4161 ms, recuperación 32/32 200, sin transacciones ni bloqueos persistentes.
 
-### Estado del relevo del 30-11-2026
+| Recurso (máximo muestreado) | Antes | Después |
+| --- | ---: | ---: |
+| CPU acumulada de Node (s) | 1254.66 | 1213.72 |
+| Working set de Node (MiB) | 350.45 | 501.15 |
+| Memoria privada de Node (MiB) | 382.14 | 517.11 |
+| CPU de PostgreSQL (%) | 206.2 | 224.11 |
+| Memoria de PostgreSQL | 150.7MiB / 7.608GiB | 151.2MiB / 7.608GiB |
+| Conexiones, con observadores | 13 | 12 |
 
-La matriz anterior y evidence-2026-11-27 corresponden a 169dd2d, no a 49eeeb0. Se conservan como evidencia historica de fallos. El relevo verifico el fixture persistido (551 rutas y 221 entradas por sitio), renovo su marcador desechable OID y repitio la equivalencia SQL: 1102 rutas y 309692 pares, identicos. La prueba de presupuesto ahora mide una ultima pagina no vacia: 32 SQL; primera 28, contenido 8, taxonomias 7, settings 36, term 9, declarativos 7. Lint, typecheck, perf tsc, build y unit 95/95 pasaron. Matriz actual pendiente; no implica aceptacion.
+El pico de memoria de Node es mayor en la fase «después». No se ha aislado la causa; vigilarlo en una prueba de duración. La CPU de Docker puede superar el 100 % al usar varios núcleos.
 
+### Presupuestos propuestos para aceptación humana
+
+**Propuesta, no SLA aprobado.** Carga normal: hasta 8 solicitudes simultáneas por instancia y ruta en circuito cerrado, fixture de 110 documentos por modelo y sitio, listados de 10 elementos. Cero errores a esa carga. Los máximos de SQL son los que ya exige la prueba determinista sobre su fixture.
+
+| Familia | SQL máximo | p95 C8 | p99 C8 |
+| --- | ---: | ---: | ---: |
+| Content | 10 | 300 ms | 500 ms |
+| Listing Pages (primera página; la última suma 3 por lote anterior de 50) | 34 | 1500 ms | 2000 ms |
+| Listing de taxonomías | 12 | 500 ms | 800 ms |
+| Settings | 45 | 1000 ms | 1500 ms |
+| Term | 10 | 300 ms | 500 ms |
+| Records y record | 9 | 300 ms | 500 ms |
+| Image/card (sin prueba determinista) | 11 | 300 ms | 500 ms |
+
+Cumplimiento: en la comparación alternada las 12 rutas medidas cumplen latencia y cero errores a C8. En la matriz completa, con el equipo en batería, 9 de 32 casos superan p95 o p99 a C8 (sin errores). **El presupuesto no se da por satisfecho:** repetir en hardware estable equivalente al destino antes de aceptarlo.
+
+Sobrecarga: a C32 no se promete capacidad. La matriz completa aún produce 503 en listados y ajustes. Como diseño futuro: admisión por instancia con concurrencia y cola acotadas antes del pool y respuesta 429 con `Retry-After`; requiere pruebas de equidad por sitio y recuperación. No se implementa infraestructura ni límite de tasa, ni se amplían pool, timeouts o RAM.
+
+### Historial conservado
+
+- 27-11, `169dd2d` (solo memoización), máquina compartida: 1003 errores antes y 318 después, 503 a C8 en la última página y gate de bloqueo fallido (8 esperas de 9). [Evidencia](../../apps/cms/perf/evidence-2026-11-27/manifest.json). La causa de aquella medición de 8 esperas no se demostró; en el código instalado de Drizzle 0.45.2 `BEGIN` se ejecuta fuera del `try` que libera la conexión, riesgo que queda abierto aunque el gate pasó en las dos fases del 30-11.
+- 30-11, primer intento: inválido porque el equipo entró en suspensión durante la fase «antes»; no se usa como evidencia.
