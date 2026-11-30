@@ -32,6 +32,9 @@ jobs:
         run: |
           echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > infra/local/cms/.env
           echo "PAYLOAD_SECRET=$(openssl rand -hex 48)" >> infra/local/cms/.env
+          for role in OWNER APP READONLY; do echo "ILLAPA_DB_${role}_PASSWORD=$(openssl rand -hex 24)" >> infra/local/cms/.env; done
+          echo "ILLAPA_ATTESTATION_KEY_ID=ci-$(openssl rand -hex 4)" >> infra/local/cms/.env
+          echo "ILLAPA_ATTESTATION_KEY=$(openssl rand -hex 32)" >> infra/local/cms/.env
       - name: Validate Compose and build CMS
         run: |
           docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml config --quiet
@@ -40,8 +43,9 @@ jobs:
         run: |
           docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d postgres
           set -o pipefail
-          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml run --rm cms pnpm --filter @illapa/cms db:preflight 2>&1 | tee /tmp/cms-preflight.log
-          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml run --rm cms pnpm --filter @illapa/cms migrate 2>&1 | tee /tmp/cms-migrate.log
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml --profile ops run --rm migrate pnpm --filter @illapa/cms db:preflight 2>&1 | tee /tmp/cms-preflight.log
+          # TER-34: migrations and the attestation key as illapa_owner; the cms service only has illapa_app.
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml --profile ops run --rm migrate 2>&1 | tee /tmp/cms-migrate.log
           if grep -q 'ERR_PNPM_UNEXPECTED_STORE' /tmp/cms-preflight.log /tmp/cms-migrate.log; then
             echo 'ERROR: pnpm store location mismatched between build and runtime'; exit 1
           fi

@@ -33,6 +33,11 @@ async function expectStatus(response: Response, status: number | number[], label
   return text ? JSON.parse(text) : undefined
 }
 const query = async <T extends object>(text: string, params: unknown[] = []) => (await payload.db.pool.query(text, params)).rows as T[]
+// TER-34: the suite runs as the runtime role like the server. Fixture tampering
+// (disabling an immutability trigger) is a schema-owner operation on its own pool.
+const ownerURL = process.env.CMS_TEST_OWNER_DATABASE_URL
+const { pg } = payload.db as unknown as { pg: { Pool: new (options: { connectionString: string; max: number }) => typeof payload.db.pool } }
+const owner = ownerURL ? new pg.Pool({ connectionString: ownerURL, max: 1 }) : payload.db.pool
 async function raw(actor: number | undefined, ...statements: string[]) {
   const client = await payload.db.pool.connect()
   try {
@@ -235,14 +240,14 @@ try {
   assert.deepEqual((await publicJSON(records, 200)).body.items, [expected])
   // Every public read re-verifies the fingerprint of the published snapshot.
   const tamper = async (statement: string, label: string) => {
-    await payload.db.pool.query('ALTER TABLE declarative_events DISABLE TRIGGER immutable_declarative_events')
+    await owner.query('ALTER TABLE declarative_events DISABLE TRIGGER immutable_declarative_events')
     try {
-      await payload.db.pool.query(statement, [e1.id])
+      await owner.query(statement, [e1.id])
       await publicJSON(records, 503)
       await publicJSON(`record?siteId=ter42-b&type=${key}&id=${e1.id}`, 503)
     } finally {
-      await payload.db.pool.query(`UPDATE declarative_events SET snapshot = $2 WHERE collection='declarative-entries' AND document_id=$1 AND revision=2`, [e1.id, JSON.stringify({ ...values, days: 6 })])
-      await payload.db.pool.query('ALTER TABLE declarative_events ENABLE TRIGGER immutable_declarative_events')
+      await owner.query(`UPDATE declarative_events SET snapshot = $2 WHERE collection='declarative-entries' AND document_id=$1 AND revision=2`, [e1.id, JSON.stringify({ ...values, days: 6 })])
+      await owner.query('ALTER TABLE declarative_events ENABLE TRIGGER immutable_declarative_events')
     }
     assert.deepEqual((await publicJSON(records, 200)).body.items, [expected], label)
   }
@@ -250,7 +255,7 @@ try {
   await tamper(`UPDATE declarative_events SET snapshot = snapshot || '{"title": 7}' WHERE collection='declarative-entries' AND document_id=$1 AND revision=2`, 'type violation')
   for (const statement of [`UPDATE declarative_events SET snapshot='{}' WHERE document_id=${e1.id}`, `UPDATE editorial_revisions SET content_hash=repeat('0',64) WHERE document_id='${e1.id}'`,
     `DELETE FROM editorial_events WHERE document_id='${e1.id}'`, `UPDATE declarative_exposures SET decision='disable'`, `DELETE FROM declarative_exposures`, `TRUNCATE declarative_exposures CASCADE`]) {
-    await sqlRejects(raw(undefined, statement), /immutable/, statement)
+    await sqlRejects(raw(undefined, statement), /immutable|42501/, statement) // runtime: privilege; owner: trigger
   }
 
   // ---------- Exposure lifecycle, delegation and versions ----------
@@ -373,5 +378,6 @@ try {
   assert.deepEqual(await schemaFingerprint(), baseline, 'publication and exposure are data only: no DDL at runtime')
   console.log('TER-42: declarative workflow, governed exposure, lifecycle and public read checks passed')
 } finally {
+  if (owner !== payload.db.pool) await owner.end()
   await payload.destroy()
 }

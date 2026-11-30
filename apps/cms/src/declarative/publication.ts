@@ -16,6 +16,7 @@ import { assertSameOrigin } from '../editorial/workspace'
 import { declarativeFingerprint } from './evidence'
 import { availableActions, canStart, declarativeModel, isWorkflowAction, transitionRole, type EditorialState, type WorkflowAction } from './lifecycle'
 import { DeclarativeError, parseAttributes, parseValues, type Attribute } from './schema'
+import { attest } from '../operations/attestation'
 
 type DB = Awaited<ReturnType<typeof transactionDB>>
 type Resource = { version_id: string; author_id: number; state: EditorialState }
@@ -59,13 +60,17 @@ export const recordRevision: CollectionAfterChangeHook = async ({ doc, operation
   if (!entry || !revision || !event) throw new APIError('Declarative revision evidence missing', 500)
   const hash = declarativeFingerprint({ site: event.site_id, entry, revision, definition: event.definition_id, values: event.snapshot })
   const id = String(entry), version = String(revision)
+  await attest(db, 'editorial_revisions', { collection: model, document_id: id, version_id: version, author_id: event.actor_id, site_id: event.site_id, content_hash: hash })
   await db.execute(sql`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
     VALUES (${model}, ${id}, ${version}, ${event.actor_id}, ${event.site_id}, ${hash})`)
   await db.execute(sql`INSERT INTO editorial_resources (collection, document_id, site_id, version_id, author_id, state)
     VALUES (${model}, ${id}, ${event.site_id}, ${version}, ${event.actor_id}, 'draft')
     ON CONFLICT (collection, document_id) DO UPDATE SET version_id = EXCLUDED.version_id, author_id = EXCLUDED.author_id, state = 'draft'`)
+  const action = operation === 'create' ? 'create' : 'edit'
+  await attest(db, 'editorial_events', { collection: model, document_id: id, version_id: version, actor_id: event.actor_id, action,
+    policy_id: null, previous_slug: null, next_slug: null, site_id: event.site_id })
   await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action)
-    VALUES (${model}, ${id}, ${version}, ${event.actor_id}, ${operation === 'create' ? 'create' : 'edit'})`)
+    VALUES (${model}, ${id}, ${version}, ${event.actor_id}, ${action})`)
   return doc
 }
 
@@ -169,6 +174,12 @@ export async function declarativeCommand(incoming: PayloadRequest, input: unknow
         break
       case 'publish': {
         await checkPolicy(req, model, site, String(id), version, 'publish', actor, resource.author_id)
+        // TER-44 independent publisher, with the TER-42 rule that every author of the
+        // record counts: content of an earlier revision can survive into this one.
+        const { rows: [round] } = await db.execute<{ independent: boolean }>(sql`SELECT p.independent_publisher AS independent FROM
+          (SELECT policy_id FROM editorial_events WHERE collection = ${model} AND document_id = ${String(id)} AND version_id = ${version}
+            AND action = 'submit' ORDER BY id DESC LIMIT 1) s JOIN editorial_policies p ON p.id = s.policy_id`)
+        if (round?.independent && (await authorsOf(db, id)).includes(actor)) throw new APIError('Independent publisher required', 403)
         const { rows: [decision] } = await db.execute<{ action: string; actor_id: number }>(sql`SELECT action, actor_id FROM editorial_events
           WHERE collection = ${model} AND document_id = ${String(id)} AND version_id = ${version} ORDER BY id DESC LIMIT 1`)
         if (decision?.action !== 'approve') conflict('Current approval required')
@@ -190,6 +201,8 @@ export async function declarativeCommand(incoming: PayloadRequest, input: unknow
     if (next !== resource.state) {
       await db.execute(sql`UPDATE editorial_resources SET state = ${next} WHERE collection = ${model} AND document_id = ${String(id)}`)
     }
+    await attest(db, 'editorial_events', { collection: model, document_id: String(id), version_id: eventVersion, actor_id: actor, action,
+      policy_id: policy, previous_slug: null, next_slug: null, site_id: site })
     await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, policy_id)
       VALUES (${model}, ${String(id)}, ${eventVersion}, ${actor}, ${action}, ${policy})`)
     await payload.db.commitTransaction(transactionID)

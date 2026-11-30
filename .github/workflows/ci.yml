@@ -34,6 +34,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_cms
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
       NEXT_PUBLIC_SITE_READY: "false"
       HOST: 127.0.0.1
       PORT: "3002"
@@ -131,6 +134,9 @@ jobs:
       ILLAPA_MEDIA_DIR: /tmp/illapa-ter11-content-fixture
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
       CMS_TEST_REST_URL: http://127.0.0.1:3001
       PUBLIC_READ_SITE_IDS: ter10-en,ter10-other
     steps:
@@ -193,10 +199,20 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      # TER-34: the CMS runs as illapa_app; migrations run as illapa_owner. CI-only values.
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      READONLY_DATABASE_URL: postgresql://illapa_readonly:readonly_ci_only_not_a_real_secret@localhost:5432/illapa_ter42_test
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
       CMS_TEST_REST_URL: http://127.0.0.1:3001
       PUBLIC_READ_SITE_IDS: ter42-a,ter42-b
+      ILLAPA_MEDIA_DIR: /tmp/illapa-security-media-fixture
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -207,10 +223,17 @@ jobs:
           node-version: "24.22.1"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @illapa/cms db:preflight
-      - run: pnpm --filter @illapa/cms migrate
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID"             psql -U illapa -d illapa_ter42_test -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
+      - name: Install the application attestation key (schema owner)
+        run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
       - run: pnpm --filter @illapa/cms build
-      - name: Declarative REST, Local API, PostgreSQL permissions and races
+      - name: Declarative REST, Local API, PostgreSQL permissions and races (server and suites as illapa_app)
         run: |
           pnpm --filter @illapa/cms start > /tmp/illapa-declarative.log 2>&1 &
           CMS_PID=$!
@@ -219,7 +242,15 @@ jobs:
             if curl -s -o /dev/null http://127.0.0.1:3001/api/sites; then break; fi
             sleep 2
           done
-          NODE_ENV=production pnpm --filter @illapa/cms test:declarative
+          # Suites run as illapa_app like the server; only fixture tampering (disabling a
+          # trigger) uses the owner, on its own connection (CMS_TEST_OWNER_DATABASE_URL).
+          NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms test:declarative
+          NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" CMS_TEST_READONLY_DATABASE_URL="$READONLY_DATABASE_URL" pnpm --filter @illapa/cms test:security
+      - name: Authority migration down/up keeps the runtime role operational (disposable clone)
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+          CI: "true"
+        run: bash .github/scripts/authority-down-up.sh
 
   editorial-integration:
     runs-on: ubuntu-24.04
@@ -241,6 +272,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
       PUBLIC_READ_SITE_IDS: illapa-en
     steps:
       - uses: actions/checkout@v4
@@ -298,6 +332,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

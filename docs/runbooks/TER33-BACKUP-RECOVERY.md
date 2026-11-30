@@ -20,6 +20,10 @@ Los CLIs son JavaScript sin dependencias nuevas:
 Los secretos se toman de variables de entorno. No pasan como argumentos de línea de
 comandos ni se escriben en el manifiesto.
 
+## Roles (TER-34)
+
+Con la separación de roles, `backup.mjs` usa `DATABASE_URL` de `illapa_readonly` (solo lectura) y `verify-restore.mjs` usa `DESTINATION_DATABASE_URL` de `illapa_owner`. La restauración se hace con `--no-owner --no-privileges` y, al final, `verify-restore.mjs` ejecuta `illapa_apply_privileges()` si existe, de modo que `illapa_app` e `illapa_readonly` recuperan exactamente la matriz del esquema. Una restauración en un clúster nuevo requiere crear antes los roles con `infrastructure/database/roles.sql`. Ver [roles PostgreSQL](../security/DATABASE_ROLES.md). El respaldo excluye el esquema `illapa_vault` (clave de atestación, TER-34): tras restaurar, `illapa_apply_privileges()` recrea un vault vacío con un nonce de instancia nuevo y el propietario debe reinstalar la clave (`DATABASE_URL=<illapa_owner> pnpm --filter @illapa/cms attestation:key`); hasta entonces la base rechaza las decisiones del CMS (cierre).
+
 ## Manifest y fallos
 
 `backup.mjs --output <directorio> --maintenance-window` crea un directorio nuevo,

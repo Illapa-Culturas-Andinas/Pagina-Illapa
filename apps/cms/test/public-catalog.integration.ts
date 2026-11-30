@@ -6,6 +6,7 @@ import { createLocalReq, getPayload, type CollectionSlug } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import config from './editorial.config'
 import { editorialCommand } from '../src/editorial/workflow'
+import { ownerFixture } from './owner-fixture'
 import { GET as listing } from '../src/app/public/v1/listing/route'
 import { GET as settings } from '../src/app/public/v1/settings/route'
 import { publicSnapshot, publicReadBudgetMs } from '../src/public/snapshot'
@@ -40,10 +41,11 @@ try {
     return call('editor', collection, { action: 'edit', id: row.id, expectedVersion: row.version, content })
   }
   const category = await current('categories')
-  const { rows: [asset] } = await payload.db.pool.query(`INSERT INTO media
+  // TER-34: reviewed media rows are fabricated as the schema owner (ownerFixture).
+  const { rows: [asset] } = await ownerFixture(payload.db.pool, client => client.query(`INSERT INTO media
     (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
     SELECT $1,'Fixture','Test','Test evidence',$2,'published',id,'{"original":"private-fixture-key"}'::jsonb
-    FROM users WHERE email='combined-editor@example.test' RETURNING id,author_id`, [site, randomUUID()])
+    FROM users WHERE email='combined-editor@example.test' RETURNING id,author_id`, [site, randomUUID()]))
   await payload.db.pool.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en','Fixture','Fixture')", [asset.id])
   const page = await draft('pages', { categories: [Number(category.id)],
     sections: [{ blockType: 'governed-image', heading: 'Fixture', image: asset.id }] })
@@ -104,7 +106,7 @@ try {
     assert.equal((await get(listing, '&model=pages')).status, 503)
     assert.equal((await get(settings, '')).status, 503)
   } finally { await setNativeTitle('Published page') }
-  await payload.db.pool.query("INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,'Fixture')", [asset.id, asset.author_id])
+  await ownerFixture(payload.db.pool, client => client.query("INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,'Fixture')", [asset.id, asset.author_id]))
   const afterWithdrawal = await (await get(listing, '&model=pages&limit=1')).json()
   assert.equal(validateListing(afterWithdrawal), true, ajv.errorsText(validateListing.errors))
   assert.deepEqual(afterWithdrawal.items, [{ pathname: '/zz-following/', title: 'Following page', summary: 'Development fixture' }])

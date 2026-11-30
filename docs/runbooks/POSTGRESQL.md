@@ -4,6 +4,10 @@ TER-9 añade la migración `20261118_150915_ter9_memberships`: concesiones por s
 
 TER-8 está integrado en `main` con verificaciones de integración en CI; las operaciones de producción todavía requieren revisión y aprobación propias. Mantener PostgreSQL 17, Node 24.22.1, pnpm 11.28.11 y el lockfile. Usar credenciales operativas restringidas; el rol que aplica DDL no debe exponerse al frontend.
 
+## Roles separados (TER-34, propuesto)
+
+Desde `20261127_100001_db_authority` el CMS se ejecuta como `illapa_app` (DML sin DDL ni propiedad), las migraciones y restauraciones como `illapa_owner` y los respaldos como `illapa_readonly`. Provisión, actualización de una base existente, rotación, restauración y reversión: [roles PostgreSQL y frontera de confianza](../security/DATABASE_ROLES.md). En los pasos de este runbook, `pnpm --filter @illapa/cms migrate` y cualquier `migrate:*` usan la URL de `illapa_owner`; `pg_dump` puede usar `illapa_readonly`; la restauración se hace como `illapa_owner` y termina con `infrastructure/database/roles.sql` (o `SELECT illapa_apply_privileges()` como propietario) para recuperar los privilegios que `--no-privileges` omite. El `down` de la migración de autoridad retira las defensas, el vault y la atestación, devuelve los privilegios anteriores al rol runtime y solo se permite en una base desechable atestiguada, como los demás. Tras `migrate` y tras cualquier restauración, el propietario instala la clave de atestación de la aplicación (`pnpm --filter @illapa/cms attestation:key`): los respaldos no la contienen.
+
 ## Preflight de lectura
 
 1. Confirmar host, puerto y nombre de DATABASE_URL sin imprimir contraseñas. Detener escritores durante el respaldo/corte. Inventariar la versión PostgreSQL, tamaño, extensiones, tablas, enum, índices y migraciones aplicadas. Conservar también archivos de Media, configuración y secretos de cifrado por canal seguro.

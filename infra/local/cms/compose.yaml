@@ -8,9 +8,14 @@ services:
       POSTGRES_USER: illapa
       POSTGRES_DB: illapa_cms
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/local/cms/.env}
+      # TER-34: read by roles.sql (\getenv) on the first initialisation only.
+      ILLAPA_DB_OWNER_PASSWORD: ${ILLAPA_DB_OWNER_PASSWORD:?Set ILLAPA_DB_OWNER_PASSWORD}
+      ILLAPA_DB_APP_PASSWORD: ${ILLAPA_DB_APP_PASSWORD:?Set ILLAPA_DB_APP_PASSWORD}
+      ILLAPA_DB_READONLY_PASSWORD: ${ILLAPA_DB_READONLY_PASSWORD:?Set ILLAPA_DB_READONLY_PASSWORD}
     # Do not publish PostgreSQL to the host or network.
     volumes:
       - cms_pgdata:/var/lib/postgresql/data
+      - ../../../infrastructure/database/roles.sql:/docker-entrypoint-initdb.d/10-illapa-roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U illapa -d illapa_cms"]
       interval: 5s
@@ -30,8 +35,12 @@ services:
       NODE_ENV: development
       NEXT_TELEMETRY_DISABLED: "1"
       HOSTNAME: 0.0.0.0
-      DATABASE_URL: postgresql://illapa:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/illapa_cms
+      # Runtime role only: no DDL, no ownership (docs/security/DATABASE_ROLES.md).
+      DATABASE_URL: postgresql://illapa_app:${ILLAPA_DB_APP_PASSWORD:?Set ILLAPA_DB_APP_PASSWORD}@postgres:5432/illapa_cms
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Set PAYLOAD_SECRET}
+      # TER-34 application attestation; the migrate service installs the same pair.
+      ILLAPA_ATTESTATION_KEY_ID: ${ILLAPA_ATTESTATION_KEY_ID:?Set ILLAPA_ATTESTATION_KEY_ID}
+      ILLAPA_ATTESTATION_KEY: ${ILLAPA_ATTESTATION_KEY:?Set ILLAPA_ATTESTATION_KEY}
       CMS_API_DOCS_ENABLED: ${CMS_API_DOCS_ENABLED:-false}
       CMS_API_DOCS_BASIC_USER: ${CMS_API_DOCS_BASIC_USER:-}
       CMS_API_DOCS_BASIC_PASSWORD: ${CMS_API_DOCS_BASIC_PASSWORD:-}
@@ -54,6 +63,18 @@ services:
       timeout: 5s
       retries: 15
     networks: [backend]
+
+  # One-off schema owner commands: docker compose --profile ops run --rm migrate
+  # (migrations, then the attestation key; idempotent, also after a restore).
+  migrate:
+    extends: { service: cms }
+    profiles: [ops]
+    restart: "no"
+    ports: !reset []
+    healthcheck: { disable: true }
+    environment:
+      DATABASE_URL: postgresql://illapa_owner:${ILLAPA_DB_OWNER_PASSWORD:?Set ILLAPA_DB_OWNER_PASSWORD}@postgres:5432/illapa_cms
+    command: ["sh", "-c", "pnpm --filter @illapa/cms migrate && pnpm --filter @illapa/cms attestation:key"]
 
 volumes:
   cms_pgdata:

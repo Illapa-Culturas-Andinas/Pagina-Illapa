@@ -8,6 +8,7 @@ import { publishRoute, reserveRoute } from '../routing/registry'
 import { isTaxonomy } from '../collections/content/fields'
 import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug, taxonomyMetadata } from './taxonomy'
 import { selectedPolicy, checkPolicy } from './policy'
+import { attest } from '../operations/attestation'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -158,6 +159,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       const savedRefs = validateContent(schema, saved, false)
       await authorizeReferences(req, savedRefs, site, slug, id, publishedOnly)
       const hash = fingerprint(versions.docs[0].version, fields, site, taxonomy)
+      await attest(db, 'editorial_revisions', { collection: slug, document_id: id, version_id: version, author_id: actor, site_id: site, content_hash: hash })
       await db.execute(sql`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
         VALUES (${slug}, ${id}, ${version}, ${actor}, ${site}, ${hash})`)
       await db.execute(sql`INSERT INTO editorial_resources (collection, document_id, site_id, version_id, author_id, state)
@@ -236,6 +238,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       }
       await db.execute(sql`UPDATE editorial_resources SET state = ${next} WHERE collection = ${slug} AND document_id = ${id}`)
     }
+    await attest(db, 'editorial_events', { collection: slug, document_id: id, version_id: version, actor_id: actor, action: String(action),
+      policy_id: submittedPolicy, previous_slug: slugChange?.from ?? null, next_slug: slugChange?.to ?? null, site_id: site })
     await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, previous_slug, next_slug, policy_id)
       VALUES (${slug}, ${id}, ${version}, ${actor}, ${String(action)}, ${slugChange?.from ?? null}, ${slugChange?.to ?? null}, ${submittedPolicy})`)
     await payload.db.commitTransaction(transactionID)

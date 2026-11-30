@@ -42,9 +42,21 @@ test('backup, verified restore into an attested empty clone, and fail-closed ref
     await writeFile(path.join(media, hash), blob)
     await writeFile(path.join(media, hash + '.in-progress'), 'temporary upload')
     // A real referenced row, so restore proves the database/blob relationship.
+    // TER-34: media drafts need a current site editor, granted by an attested administrator.
+    const grant = sql(scratch, `BEGIN;
+      SELECT set_config('illapa.actor', (SELECT id::text FROM users WHERE role='administrator'
+        AND (lock_until IS NULL OR lock_until<=now()) ORDER BY id LIMIT 1), true);
+      INSERT INTO site_memberships (user_id,site_id,role,updated_at,created_at)
+        SELECT u.id,s.id,'editor',now(),now() FROM users u CROSS JOIN sites s
+        WHERE u.id::text <> current_setting('illapa.actor') AND (u.lock_until IS NULL OR u.lock_until<=now())
+          AND NOT EXISTS (SELECT 1 FROM site_memberships m WHERE m.user_id=u.id AND m.site_id=s.id AND m.role='editor')
+        ORDER BY u.id,s.id LIMIT 1;
+      COMMIT;`)
+    assert.ok(grant !== undefined)
     const reference = sql(scratch, `INSERT INTO media (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
-      SELECT s.id,'Rehearsal','Test only','Synthetic','${randomUUID()}','draft',u.id,'${JSON.stringify({ original: hash })}'::jsonb
-      FROM sites s CROSS JOIN users u LIMIT 1 RETURNING id`)
+      SELECT m.site_id,'Rehearsal','Test only','Synthetic','${randomUUID()}','draft',m.user_id,'${JSON.stringify({ original: hash })}'::jsonb
+      FROM site_memberships m JOIN users u ON u.id=m.user_id WHERE m.role='editor'
+        AND (u.lock_until IS NULL OR u.lock_until<=now()) ORDER BY m.id LIMIT 1 RETURNING id`)
     assert.match(reference, /^\d+/, 'the rehearsal needs a database with at least one user and one site, as after the CMS integration suite')
     const backup = path.join(work, 'backup')
     const env = { ILLAPA_MEDIA_DIR: media, DATABASE_URL: urlFor(scratch) }

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { APIError, createLocalReq, getPayload, type CollectionSlug, type TypedUser } from 'payload'
 import config from './editorial.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
+import { ownerFixture } from './owner-fixture'
 import { editorialCommand } from '../src/editorial/workflow'
 import type { Site } from '../src/payload-types'
 
@@ -335,12 +336,12 @@ try {
   await denied(await http(`travel-resources/${lifecycleDoc.id}`, 'GET'))
   // Disposable SQL media fixtures exercise the real PostgreSQL relationship and
   // effective withdrawal view without writing binaries or touching production.
+  // TER-34: reviewed media rows are fabricated as the schema owner (ownerFixture).
   const fixtureMedia = async (siteId: number, kind: 'image' | 'document', state: 'draft' | 'published' | 'returned') => {
-    const result = await payload.db.pool.query<{ id: number }>(`INSERT INTO media
+    const id = Number(await ownerFixture(payload.db.pool, async client => (await client.query(`INSERT INTO media
       (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
       VALUES ($1,'Fixture','Test only','Generated fixture',$2,$3,$4,$5::jsonb) RETURNING id`,
-      [siteId, randomUUID(), state, editor.id, JSON.stringify(kind === 'image' ? { original: 'fixture' } : { document: 'fixture' })])
-    const id = result.rows[0].id
+    [siteId, randomUUID(), state, editor.id, JSON.stringify(kind === 'image' ? { original: 'fixture' } : { document: 'fixture' })])).rows[0].id))
     await payload.db.pool.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en',$2,'Fixture alt')",
       [id, state === 'published' && kind === 'image' ? 'Workspace image' : `Fixture ${state} ${kind} ${id}`])
     return id
@@ -359,11 +360,11 @@ try {
   let mediaDoc = await local(editor, mediaCreate(pendingImage))
   await assert.rejects(() => local(editor, command('submit', mediaDoc)), 'pending media cannot enter review')
   await denied(await http('travel-resources/editorial', 'POST', tokens[0], command('submit', mediaDoc)))
-  await payload.db.pool.query("UPDATE media SET state='published' WHERE id=$1", [pendingImage])
+  await ownerFixture(payload.db.pool, client => client.query("UPDATE media SET state='published' WHERE id=$1", [pendingImage]))
   await remote(tokens[0], command('submit', mediaDoc))
   await local(reviewer2, command('approve', mediaDoc))
-  await payload.db.pool.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)',
-    [pendingImage, publisher.id, 'Fixture rights withdrawn after approval'])
+  await ownerFixture(payload.db.pool, client => client.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)',
+    [pendingImage, publisher.id, 'Fixture rights withdrawn after approval']))
   await assert.rejects(() => local(publisher, command('publish', mediaDoc)), 'withdrawn media must invalidate approval')
   await denied(await http('travel-resources/editorial', 'POST', tokens[2], command('publish', mediaDoc)))
   const currentImage = await fixtureMedia(lifecycleSite.id, 'image', 'published')

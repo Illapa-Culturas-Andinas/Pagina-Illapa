@@ -11,22 +11,21 @@ Copy-Item infra/local/cms/example.env infra/local/cms/.env
 # Generate random printable hex credentials without showing them in shell history.
 # Compatible with Windows PowerShell 5.1 and PowerShell 7.
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$pgBytes = New-Object byte[] 24
-$payloadBytes = New-Object byte[] 48
-$rng.GetBytes($pgBytes)
-$rng.GetBytes($payloadBytes)
-$pg = ([BitConverter]::ToString($pgBytes)).Replace('-', '').ToLowerInvariant()
-$payload = ([BitConverter]::ToString($payloadBytes)).Replace('-', '').ToLowerInvariant()
+function New-Hex([int]$size) { $bytes = New-Object byte[] $size; $rng.GetBytes($bytes); ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant() }
+@("POSTGRES_PASSWORD=$(New-Hex 24)", "PAYLOAD_SECRET=$(New-Hex 48)",
+  "ILLAPA_DB_OWNER_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_APP_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_READONLY_PASSWORD=$(New-Hex 24)",
+  "ILLAPA_ATTESTATION_KEY_ID=local-$(New-Hex 4)", "ILLAPA_ATTESTATION_KEY=$(New-Hex 32)") |
+  Set-Content infra/local/cms/.env -Encoding ascii
 $rng.Dispose()
-@("POSTGRES_PASSWORD=$pg", "PAYLOAD_SECRET=$payload") | Set-Content infra/local/cms/.env -Encoding ascii
-Remove-Variable pg,payload,pgBytes,payloadBytes
 
 $compose = @("--env-file", "infra/local/cms/.env", "-f", "infra/local/cms/compose.yaml")
 docker compose @compose config --quiet
 docker compose @compose build cms
 docker compose @compose up -d postgres
-docker compose @compose run --rm cms pnpm --filter @illapa/cms db:preflight
-docker compose @compose run --rm cms pnpm --filter @illapa/cms migrate
+# Schema owner (illapa_owner) runs preflight, migrations and installs the attestation
+# key; the cms service only has illapa_app.
+docker compose @compose --profile ops run --rm migrate pnpm --filter @illapa/cms db:preflight
+docker compose @compose --profile ops run --rm migrate
 docker compose @compose up -d cms
 docker compose @compose ps
 ```
@@ -50,6 +49,24 @@ try {
 ```
 
 Never paste the password into a tracked file or command-line argument. The CLI will reject an existing Users table according to TER-8. Protect local admin sessions and keep Docker bound to `127.0.0.1`.
+
+### PostgreSQL roles (TER-34)
+
+The first start of an empty `cms_pgdata` volume runs `infrastructure/database/roles.sql`: `illapa_owner` owns the schema and runs migrations (`migrate` service, profile `ops`), `illapa_app` is the only credential of the `cms` service (no DDL, no trigger bypass) and `illapa_readonly` serves backups. `POSTGRES_PASSWORD` remains the container superuser, used only for administration. See [database roles](../../../docs/security/DATABASE_ROLES.md).
+
+**Existing volume created before TER-34** (initdb scripts do not run again): stop `cms`, take a backup, add the three `ILLAPA_DB_*_PASSWORD` values to `.env`, then:
+
+```powershell
+docker compose @compose stop cms
+docker compose @compose up -d --force-recreate postgres
+Get-Content infrastructure/database/roles.sql -Raw | docker compose @compose exec -T postgres sh -c 'psql -U illapa -d illapa_cms -v ON_ERROR_STOP=1 -f -'
+docker compose @compose --profile ops run --rm migrate
+docker compose @compose up -d cms
+```
+
+Rotation: change one `ILLAPA_DB_*_PASSWORD`, recreate `postgres` so it receives it, run the same `roles.sql` command and recreate `cms` (or `migrate`). Changing `.env` alone never changes a password stored in the volume.
+
+**Application attestation (TER-34).** The CMS signs every editorial, media, route and exposure decision with `ILLAPA_ATTESTATION_KEY`; PostgreSQL verifies it with the copy the `migrate` service installs (`attestation:key`) and refuses decisions written with the runtime credential alone. Without the key the CMS answers 503 to those commands. Rotation: set a new `ILLAPA_ATTESTATION_KEY_ID` and `ILLAPA_ATTESTATION_KEY`, run `migrate` (installs it), recreate `cms`, then retire the old id: `docker compose @compose --profile ops run --rm migrate pnpm --filter @illapa/cms attestation:key --retire <old id>`. After restoring a backup into the volume, run `migrate` again: backups never contain the key.
 
 ## Daily workflow
 
