@@ -1,16 +1,23 @@
 import Link from 'next/link'
+import type { HomeLanguage } from '../../adapters/public-home'
 import { localePaths, translations, type Locale } from '../../i18n'
+import { defaultSiteByLocale } from '../../sites/registry'
 
-/** Temporary legacy paths. Verified market-domain links come in a later PR. */
-export function MarketNavigation({ locale }: { locale: Locale }) {
+export function MarketNavigation({ locale, languages }: { locale: Locale; languages: HomeLanguage[] }) {
   const copy = translations[locale]
+  const labels = { en: copy.navigation.english, es: copy.navigation.spanish, pt: copy.navigation.portuguese }
+  const links = languages.filter(language =>
+    language.path === localePaths[language.locale] && language.siteId === defaultSiteByLocale[language.locale])
   return (
     <header>
       <nav aria-label="Languages">
         <strong>{copy.brand}</strong>
-        <Link href={localePaths.en} aria-current={locale === 'en' ? 'page' : undefined} lang="en">{copy.navigation.english}</Link>
-        <Link href={localePaths.es} aria-current={locale === 'es' ? 'page' : undefined} lang="es">{copy.navigation.spanish}</Link>
-        <Link href={localePaths.pt} aria-current={locale === 'pt' ? 'page' : undefined} lang="pt">{copy.navigation.portuguese}</Link>
+        {links.map(language => (
+          <Link key={language.siteId} href={language.path} lang={language.locale}
+            aria-current={language.locale === locale ? 'page' : undefined}>
+            {labels[language.locale]}
+          </Link>
+        ))}
       </nav>
     </header>
   )
