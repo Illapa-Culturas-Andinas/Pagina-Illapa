@@ -3,7 +3,7 @@ import type { HomeVariant } from '../../sites/types'
 type Props = {
   title: string
   description: string
-  notice: string
+  notice?: string
   variant: HomeVariant
 }
 
@@ -16,7 +16,7 @@ export function HomeTemplate({ title, description, notice, variant }: Props) {
     <main className={className}>
       <h1>{title}</h1>
       <p>{description}</p>
-      <p className="notice" role="status">{notice}</p>
+      {notice && <p className="notice" role="status">{notice}</p>}
     </main>
   )
 }

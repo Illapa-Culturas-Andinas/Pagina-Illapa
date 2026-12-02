@@ -281,4 +281,64 @@ try {
   const sandbox = await payload.create({ collection: 'sites', user: admin, overrideAccess: false, data: { siteId: 'ter10-sandbox', name: 'Editorial sandbox', primaryLocale: 'en', market: 'global', status: 'active' } })
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: sandbox.id, role: 'editor' } })
   console.log('TER-10 workspace: authenticated editor/reviewer/publisher admin route, site-filtered fields/data, route conflict feedback, revocation passed')
+
+  const markets = [
+    { siteId: 'illapa-en', locale: 'en', path: '/' },
+    { siteId: 'illapa-es', locale: 'es', path: '/es/' },
+    { siteId: 'illapa-pt', locale: 'pt', path: '/pt/' },
+  ] as const
+  const publicURL = '/api/public/home'
+  const publicResponse = async (siteId: string, pathname = '/') => {
+    const response = await http(publicURL + '?' + new URLSearchParams({ siteId, pathname }))
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  for (const query of ['', '?siteId=illapa-en', '?siteId=INVALID&pathname=/', '?siteId=illapa-en&pathname=/a/../b',
+    '?siteId=illapa-en&siteId=illapa-es&pathname=/']) {
+    assert.equal((await http(publicURL + query)).status, 400)
+  }
+  assert.deepEqual(await publicResponse('ter10-en'), { site: null, home: null, languages: [] })
+
+  const publicContents = markets.map(({ locale }) => ({
+    title: `Public home ${locale}`, summary: `Public summary ${locale}`,
+    seo: { title: `Public SEO title ${locale}`, description: `Public SEO description ${locale}` },
+  }))
+  for (const [index, { siteId, locale }] of markets.entries()) {
+    const site = await payload.create({ collection: 'sites', user: admin, overrideAccess: false,
+      data: { siteId, name: siteId, primaryLocale: locale, market: 'global', status: 'active',
+        domains: [{ hostname: `${siteId}.example.test`, verificationStatus: 'pending' }] } })
+    for (const [position, role] of (['editor', 'reviewer', 'publisher'] as const).entries()) {
+      await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+        data: { user: users[position].id, site: site.id, role } })
+    }
+    const content = publicContents[index]
+    const draft = await call(editor, 'pages', { action: 'create', siteId, content: fixture('pages', '/', {
+      ...content, seo: { ...content.seo, indexIntent: 'index' },
+    }) })
+    assert.deepEqual(await publicResponse(siteId), {
+      site: { siteId, locale }, home: null, languages: markets.slice(0, index),
+    })
+    await publish('pages', draft)
+    await call(editor, 'pages', action('edit', draft, { title: 'Unpublished title sentinel' }))
+    assert.deepEqual(await publicResponse(siteId), {
+      site: { siteId, locale }, home: content, languages: markets.slice(0, index + 1),
+    })
+    assert.equal((await http(`/api/pages/${draft.id}?draft=true`)).status, 403)
+    if (locale === 'pt') {
+      await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, data: { status: 'archived' } })
+      assert.deepEqual(await publicResponse(siteId), { site: null, home: null, languages: markets.slice(0, index) })
+      assert.deepEqual((await publicResponse('illapa-en')).languages, markets.slice(0, index))
+      await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, data: { status: 'active' } })
+    }
+  }
+  for (const [index, { siteId, locale }] of markets.entries()) {
+    assert.deepEqual(await publicResponse(siteId), { site: { siteId, locale }, home: publicContents[index], languages: markets })
+  }
+  assert.deepEqual(await publicResponse('does-not-exist'), { site: null, home: null, languages: markets })
+  assert.deepEqual(await publicResponse('illapa-en', '/guides/'), { site: { siteId: 'illapa-en', locale: 'en' }, home: null, languages: markets })
+  for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+    const response: Response = await fetch(rest + publicURL + '?siteId=illapa-en&pathname=/', { method })
+    assert.equal(response.ok, false, method)
+  }
+  console.log('TER-13 public home: anonymous DTO, market isolation, published snapshots, language availability and read-only endpoint passed')
 } finally { await payload.destroy() }
