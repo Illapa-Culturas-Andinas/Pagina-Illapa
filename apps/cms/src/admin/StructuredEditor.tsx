@@ -32,7 +32,6 @@ export function StructuredEditor({ id, title, value, update, choices, readOnly }
       onError: error => { throw error },
     }}>
       <EditorControls id={id} value={value} choices={choices} readOnly={readOnly} />
-      <RichTextPlugin contentEditable={<ContentEditable id={id} aria-labelledby={id + '-label'} className="editor-body" />} ErrorBoundary={LexicalErrorBoundary} />
       <HistoryPlugin /><ListPlugin />
       <OnChangePlugin ignoreSelectionChange onChange={state => update(state.toJSON())} />
     </LexicalComposer>
@@ -79,6 +78,9 @@ function EditorControls({ id, value, choices, readOnly }: { id: string; value: u
       {button('Lista sin orden', () => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined))}
       {button('Negrita', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold'))}{button('Énfasis', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic'))}
       {button('Deshacer', () => editor.dispatchCommand(UNDO_COMMAND, undefined))}{button('Rehacer', () => editor.dispatchCommand(REDO_COMMAND, undefined))}
+    </div>
+    <RichTextPlugin contentEditable={<ContentEditable id={id} aria-labelledby={id + '-label'} className="editor-body" />} ErrorBoundary={LexicalErrorBoundary} />
+    <div className="editor-link-controls" role="group" aria-label={'Enlaces de ' + id}>
       <label htmlFor={id + '-link'}>Destino del enlace interno<select id={id + '-link'} disabled={readOnly} value={target} onChange={event => setTarget(event.target.value)}>
         <option value="">Seleccionar contenido del sitio</option>{Object.entries(choices ?? {}).flatMap(([type, docs]) => docs.map(doc => <option key={`${type}:${doc.id}`} value={`${type}:${doc.id}`}>{type}: {doc.title}</option>))}
       </select></label>

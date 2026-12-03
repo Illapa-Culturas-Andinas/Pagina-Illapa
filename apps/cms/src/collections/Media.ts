@@ -5,6 +5,7 @@ import { isAdministrator } from '../access/administrator.ts'
 // Public read access requires a reviewed media publication policy.
 export const Media: CollectionConfig = {
   slug: 'media',
+  labels: { singular: 'Archivo multimedia', plural: 'Archivos multimedia' },
   access: {
     read: isAdministrator,
     create: isAdministrator,

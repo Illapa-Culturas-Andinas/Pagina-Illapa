@@ -62,6 +62,7 @@ export function EditorialWorkspace() {
   const { siteId, collection, id, page } = selected
   const [content, setContent] = useState<Data>({}), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false)
   const [pathCheck, setPathCheck] = useState(''), [choiceQuery, setChoiceQuery] = useState('')
+  const [section, setSection] = useState<'content' | 'seo' | 'publication'>('content')
   const [saved, setSaved] = useState(snapshot({})), [loadedKey, setLoadedKey] = useState('')
   const [generation, setGeneration] = useState(0)
   const [pending, setPending] = useState<null | (() => void)>(null)
@@ -171,46 +172,93 @@ export function EditorialWorkspace() {
     catch (error) { if (token === sequence.current) setError((error as Error).message) }
     finally { operation.current = false; setBusy(false) }
   }
-  return <main className="editorial-workspace"><style>{`
-    .editorial-workspace{max-width:1000px;margin:32px auto;padding:24px}
-    .editorial-workspace label{display:block;margin:14px 0}
-    .editorial-workspace input,.editorial-workspace textarea,.editorial-workspace select{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid var(--theme-elevation-300);background:var(--theme-input-bg);color:var(--theme-text)}
-    .editorial-workspace fieldset{margin:18px 0;padding:18px;border:1px solid var(--theme-elevation-300)}
-    .editorial-workspace button{padding:10px 16px;margin:5px;border:1px solid var(--theme-elevation-400);cursor:pointer}
-    .editorial-workspace [role=alert]{padding:16px;border:2px solid #b54242}
-    .editor-body{min-height:160px;border:1px solid var(--theme-elevation-300);padding:16px}.editor-bold{font-weight:bold}.editor-italic{font-style:italic}.editor-link{color:var(--theme-success-600);text-decoration:underline}.editorial-workspace dialog{max-width:600px;background:var(--theme-elevation-0);color:var(--theme-text)}
-    .editorial-workspace button:disabled{opacity:.5;cursor:default}
-  `}</style><h1>Espacio editorial</h1><p>Una pieza, una ruta canónica por sitio. Los formularios nativos son de consulta; guarde y revise aquí.</p>
-    <label htmlFor="editorial-site">Sitio</label><select id="editorial-site" disabled={busy} value={siteId} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, siteId: value, id: '', page: 1 })) }}><option value="">Seleccione un sitio</option>{workspace.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name} ({site.status})</option>)}</select>
-    {!loading && !workspace.sites.length && <p>No tiene membresías editoriales vigentes. Otro administrador debe conceder los roles por sitio.</p>}
-    {loading && <p role="status">Cargando la versión del servidor…</p>}
-    {siteId && <><p>Roles: {site?.roles.join(', ')}</p><label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{['pages', 'tours', 'destinations', 'experiences', 'articles'].map(type => <option key={type} value={type}>{label(type)}</option>)}</select>
-      <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
-      {(workspace.totalPages ?? 1) > 1 && <div><button disabled={page <= 1 || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page - 1 }))}>Documentos anteriores</button><span>Página {page} de {workspace.totalPages}</span><button disabled={page >= (workspace.totalPages ?? 1) || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page + 1 }))}>Más documentos</button></div>}
-      <label htmlFor="editorial-choices">Buscar relaciones por título</label><input id="editorial-choices" value={choiceQuery} onChange={event => setChoiceQuery(event.target.value)} /><button type="button" onClick={() => void searchChoices()}>Buscar contenidos relacionados</button>
-      <p>Estado: {resource?.state ?? 'nuevo'} · Versión: {resource?.version_id ?? 'sin guardar'}</p>
-      <p>Ruta publicada: <strong>{resource?.published_pathname ?? 'ninguna'}</strong></p>
-      <p role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p>
-      <p>Guardar un borrador conserva la versión publicada. Las relaciones usan IDs y mantienen sus enlaces al cambiar una ruta.</p>
-      <form onSubmit={event => { event.preventDefault(); void run(id ? 'edit' : 'create') }}>
-        <fieldset disabled={!editor || busy || loading}><legend>Contenido de la versión</legend><Fields key={generation} fields={workspace.fields ?? []} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /><button type="submit">Guardar borrador</button></fieldset>
-      </form>
-      {dirty && <p role="status">Hay cambios sin guardar. Guarde el borrador para revisar esta versión.</p>}
-      {resource && !dirty && !loading && <div aria-label="Acciones editoriales">
-        {editor && ['draft', 'rejected'].includes(resource.state) && <button disabled={busy} onClick={() => void run('submit')}>Enviar a revisión</button>}
-        {editor && ['in-review', 'approved', 'rejected'].includes(resource.state) && <button disabled={busy} onClick={() => void run('return')}>Devolver a borrador</button>}
-        {site?.status !== 'archived' && site?.roles.includes('reviewer') && resource.state === 'in-review' && <><button disabled={busy} onClick={() => void run('approve')}>Aprobar versión</button><button disabled={busy} onClick={() => void run('reject')}>Rechazar versión</button></>}
-        {site?.roles.includes('publisher') && site.status === 'active' && resource.state === 'approved' && <button disabled={busy} onClick={() => void run('publish')}>Publicar versión aprobada</button>}
-      </div>}
-      <button disabled={busy} onClick={() => protect(() => void reload())}>Recargar versión guardada</button>
-      <details><summary>Enlaces potencialmente afectados ({workspace.inbound?.length ?? 0})</summary><ul>{workspace.inbound?.map((link, at) => <li key={at}>{String(link.collection)} #{String(link.document_id)} · {String(link.slot)} · {String(link.field_path)}</li>)}</ul></details>
-      <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
-    </>}{error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+  const allFields = workspace.fields ?? []
+  const isRelation = (field: Field) => field.type === 'relationship' || ['contextualLinks', 'highlights', 'mediaReferences'].includes(field.name)
+  const mainFields = allFields.filter(field => field.name !== 'seo' && field.name !== 'routeChange' && !isRelation(field))
+  const seoFields = ['seo', 'routeChange'].flatMap(name => allFields.filter(field => field.name === name))
+  const relationFields = allFields.filter(isRelation)
+  const stateLabels: Record<string, string> = { draft: 'Borrador', 'in-review': 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', published: 'Publicado' }
+  const siteStates: Record<string, string> = { draft: 'borrador', active: 'activo', archived: 'archivado' }
+  const roleLabels: Record<string, string> = { editor: 'Editor', reviewer: 'Revisor', publisher: 'Publicador' }
+  const stateLabel = resource ? stateLabels[resource.state] ?? resource.state : 'Nuevo'
+
+  return <main className="editorial-workspace">
+    <header className="editorial-header">
+      <div><p className="editorial-eyebrow">CONTENIDO / GESTIÓN EDITORIAL</p><h1>Espacio editorial</h1><p>Una pieza, una ruta canónica por sitio.</p></div>
+      <div className="editorial-header-actions">
+        {siteId && <button type="button" className="editorial-button" disabled={busy} onClick={() => protect(() => void reload())}>Recargar versión guardada</button>}
+        {siteId && <button type="submit" form="editorial-form" className="editorial-button editorial-button--primary" disabled={!editor || busy || loading}>Guardar borrador</button>}
+      </div>
+    </header>
+    <div className="editorial-status" aria-label="Estado del documento">
+      <span className="status-pill"><i /> Estado: {stateLabel}</span>
+      <span className="status-pill">Versión: {resource?.version_id ?? 'sin guardar'}</span>
+      <span className="status-pill">Ruta publicada: {resource?.published_pathname ?? 'ninguna'}</span>
+      {dirty && <span className="status-pill status-pill--dirty">Cambios sin guardar</span>}
+    </div>
+    {error && <p className="editorial-message editorial-message--error" role="alert">{error}</p>}
+    {notice && <p className="editorial-message" role="status">{notice}</p>}
+    {loading && <p className="editorial-muted" role="status">Cargando la versión del servidor…</p>}
+    <nav className="editorial-tabs" aria-label="Secciones editoriales">
+      {([['content', 'Contenido'], ['seo', 'SEO y relaciones'], ['publication', 'Publicación']] as const).map(([value, name]) =>
+        <button key={value} type="button" aria-pressed={section === value} disabled={!siteId} onClick={() => setSection(value)}>{name}</button>)}
+    </nav>
+    <div className="editorial-layout">
+      <div className="editorial-main">
+        {!siteId ? <section className="editorial-card editorial-welcome"><span className="editorial-welcome-icon">✦</span><h2>Todo comienza con un sitio</h2><p>Seleccione un sitio para crear, revisar o publicar contenido.</p></section> : <>
+          <form id="editorial-form" onSubmit={event => { event.preventDefault(); void run(id ? 'edit' : 'create') }}>
+              <section className="editorial-card" hidden={section !== 'content'}><h2>Contenido de la versión</h2><p className="editorial-card-description">Escriba y organice la información principal de esta pieza.</p>
+                <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`content-${generation}`} fields={mainFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /></fieldset>
+                <p className="editorial-hint" role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p>
+              </section>
+              <div hidden={section !== 'seo'}>
+                <section className="editorial-card"><h2>SEO y ruta</h2><p className="editorial-card-description">Defina cómo se describe y encuentra este contenido.</p>
+                  <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`seo-${generation}`} fields={seoFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /></fieldset>
+                </section>
+                <section className="editorial-card"><h2>Relaciones</h2><p className="editorial-card-description">Vincule contenido existente de este mismo sitio.</p>
+                  <label htmlFor="editorial-choices">Buscar relaciones por título</label><input id="editorial-choices" value={choiceQuery} onChange={event => setChoiceQuery(event.target.value)} />
+                  <button type="button" className="editorial-button" onClick={() => void searchChoices()}>Buscar contenidos relacionados</button>
+                  <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`relations-${generation}`} fields={relationFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /></fieldset>
+                </section>
+              </div>
+          </form>
+          <section className="editorial-card editorial-publication" hidden={section !== 'publication'}>
+            <p className="editorial-eyebrow">FLUJO EDITORIAL</p><h2>Revisión y publicación</h2>
+            <p className="editorial-card-description">Cada versión debe ser revisada por una persona distinta de su autor antes de publicarse.</p>
+            <div className="publication-state"><span className="publication-state__dot" /><div><strong>{stateLabel}</strong><p>Versión {resource?.version_id ?? 'sin guardar'} · {resource?.published_pathname ? `Ruta publicada: ${resource.published_pathname}` : 'Aún no hay una ruta publicada'}</p></div></div>
+            {dirty && <p className="editorial-hint">Guarde los cambios para realizar una acción editorial.</p>}
+            {!resource && <p className="editorial-hint">Guarde el borrador para iniciar el flujo de revisión.</p>}
+            {resource && !dirty && !loading && <div className="editorial-actions" aria-label="Acciones editoriales">
+              {editor && ['draft', 'rejected'].includes(resource.state) && <button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('submit')}>Enviar a revisión</button>}
+              {editor && ['in-review', 'approved', 'rejected'].includes(resource.state) && <button className="editorial-button" disabled={busy} onClick={() => void run('return')}>Devolver a borrador</button>}
+              {site?.status !== 'archived' && site?.roles.includes('reviewer') && resource.state === 'in-review' && <><button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('approve')}>Aprobar versión</button><button className="editorial-button" disabled={busy} onClick={() => void run('reject')}>Rechazar versión</button></>}
+              {site?.roles.includes('publisher') && site.status === 'active' && resource.state === 'approved' && <button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('publish')}>Publicar versión aprobada</button>}
+            </div>}
+          </section>
+        </>}
+      </div>
+      <aside className="editorial-aside">
+        <section className="editorial-card editorial-document"><h2>Documento</h2>
+          <label htmlFor="editorial-site">Sitio</label><select id="editorial-site" disabled={busy} value={siteId} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, siteId: value, id: '', page: 1 })) }}><option value="">Seleccione un sitio</option>{workspace.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name} ({siteStates[site.status] ?? site.status})</option>)}</select>
+          {!loading && !workspace.sites.length && <p className="editorial-hint">No tiene membresías editoriales vigentes. Otro administrador debe conceder los roles por sitio.</p>}
+          {siteId && <>
+            <label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{['pages', 'tours', 'destinations', 'experiences', 'articles'].map(type => <option key={type} value={type}>{label(type)}</option>)}</select>
+            <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
+            {(workspace.totalPages ?? 1) > 1 && <div className="editorial-pagination"><button type="button" disabled={page <= 1 || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page - 1 }))}>Anterior</button><span>Página {page}</span><button type="button" disabled={page >= (workspace.totalPages ?? 1) || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page + 1 }))}>Siguiente</button></div>}
+            <dl className="document-meta"><div><dt>Estado</dt><dd>{stateLabel}</dd></div><div><dt>Versión</dt><dd>{resource?.version_id ?? 'Sin guardar'}</dd></div><div><dt>Ruta publicada</dt><dd>{resource?.published_pathname ?? 'Ninguna'}</dd></div><div><dt>Roles</dt><dd>{site?.roles.map(role => roleLabels[role] ?? role).join(', ')}</dd></div></dl>
+          </>}
+        </section>
+        {siteId && <div className="editorial-card editorial-activity">
+          <details><summary>Enlaces potencialmente afectados <span>{workspace.inbound?.length ?? 0}</span></summary><ul>{workspace.inbound?.map((link, at) => <li key={at}>{String(link.collection)} #{String(link.document_id)} · {String(link.slot)} · {String(link.field_path)}</li>)}</ul></details>
+          <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
+        </div>}
+      </aside>
+    </div>
     <dialog ref={dialog} aria-labelledby="unsaved-title" onCancel={event => { event.preventDefault(); setPending(null) }}>
       <h2 id="unsaved-title">Cambios sin guardar</h2><p>Puede guardar el borrador, continuar editando o descartar estos cambios.</p>
-      <button type="button" disabled={busy} onClick={() => setPending(null)}>Continuar editando</button>
-      <button type="button" disabled={busy || !editor || loading} onClick={async () => { const next = pending; if (await run(id ? 'edit' : 'create')) { setPending(null); next?.() } }}>Guardar y continuar</button>
-      <button type="button" disabled={busy} onClick={() => { const next = pending; setPending(null); next?.() }}>Descartar y continuar</button>
+      <div className="editorial-dialog-actions"><button type="button" className="editorial-button" disabled={busy} onClick={() => setPending(null)}>Continuar editando</button>
+      <button type="button" className="editorial-button editorial-button--primary" disabled={busy || !editor || loading} onClick={async () => { const next = pending; if (await run(id ? 'edit' : 'create')) { setPending(null); next?.() } }}>Guardar y continuar</button>
+      <button type="button" className="editorial-button" disabled={busy} onClick={() => { const next = pending; setPending(null); next?.() }}>Descartar y continuar</button></div>
     </dialog>
   </main>
 }

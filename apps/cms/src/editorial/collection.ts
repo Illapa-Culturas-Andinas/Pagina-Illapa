@@ -14,6 +14,13 @@ export const readSite: Access = async ({ req }) => {
  * version contract. Compound values are included in the native version digest.
  */
 export function editorialCollection(slug: string, fields: Field[]): CollectionConfig {
+  const labels: Record<string, { singular: string; plural: string }> = {
+    tours: { singular: 'Tour', plural: 'Tours' },
+    destinations: { singular: 'Destino', plural: 'Destinos' },
+    experiences: { singular: 'Experiencia', plural: 'Experiencias' },
+    articles: { singular: 'Artículo', plural: 'Artículos' },
+    pages: { singular: 'Página', plural: 'Páginas' },
+  }
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
     if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
@@ -29,6 +36,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
   })
   return {
     slug,
+    labels: labels[slug],
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {

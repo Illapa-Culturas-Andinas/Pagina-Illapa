@@ -15,6 +15,7 @@ async function authorize(req: PayloadRequest, target: unknown) {
 
 export const SiteMemberships: CollectionConfig = {
   slug: 'site-memberships',
+  labels: { singular: 'Membresía del sitio', plural: 'Membresías de sitios' },
   access: { read: isAdministrator, create: isAdministrator, update: () => false, delete: isAdministrator },
   // Immutable grants: revoke and create a new grant instead of changing scope/role.
   hooks: {
