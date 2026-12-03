@@ -696,13 +696,14 @@ try {
     title: `Public home ${locale}`, summary: `Public summary ${locale}`,
     seo: { title: `Public SEO title ${locale}`, description: `Public SEO description ${locale}` },
   }))
+  const homeGrants: (string | number)[] = []
   for (const [index, { siteId, locale }] of markets.entries()) {
     const site = await payload.create({ collection: 'sites', user: admin, overrideAccess: false,
       data: { siteId, name: siteId, primaryLocale: locale, market: 'global', status: 'active',
         domains: [{ hostname: `${siteId}.example.test`, verificationStatus: 'pending' }] } })
     for (const [position, role] of (['editor', 'reviewer', 'publisher'] as const).entries()) {
-      await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
-        data: { user: users[position].id, site: site.id, role } })
+      homeGrants.push((await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+        data: { user: users[position].id, site: site.id, role } })).id)
     }
     const content = publicContents[index]
     const draft = await call(editor, 'pages', { action: 'create', siteId, content: fixture('pages', '/', {
@@ -733,5 +734,7 @@ try {
     const response: Response = await fetch(rest + homeURL('illapa-en'), { method })
     assert.equal(response.ok, false, method)
   }
+  // The fixtures must not leak into later suites: the test actors stop seeing the market sites.
+  for (const id of homeGrants) await payload.delete({ collection: 'site-memberships', id, user: admin, overrideAccess: false })
   console.log('TER-13 market homes: anonymous v1 read, market isolation, published snapshots and read-only endpoint passed')
 } finally { await payload.destroy() }
