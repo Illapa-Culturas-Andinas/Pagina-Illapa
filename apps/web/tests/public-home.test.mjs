@@ -76,7 +76,7 @@ test('another market that fails only drops its language', async (t) => {
   assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: home('illapa-en'), languages: markets.slice(0, 2) })
 })
 
-test('HTTP, network and invalid contract failures of the current market use a safe fallback', async (t) => {
+test('HTTP, network and invalid contract failures of the current market keep the other languages', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {})
   const wrong = [
     () => new Response('private-body-sentinel', { status: 503 }),
@@ -88,11 +88,17 @@ test('HTTP, network and invalid contract failures of the current market use a sa
     () => { throw new Error('private-network-sentinel') },
   ]
   for (const failure of wrong) {
-    t.mock.method(globalThis, 'fetch', async url => siteOf(url) === 'illapa-en' ? failure() : notFound())
-    assert.deepEqual(await fetchPublicHome(site, '/', registry), fallback)
+    t.mock.method(globalThis, 'fetch', async url => siteOf(url) === 'illapa-en' ? failure() : Response.json(content(siteOf(url))))
+    assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: null, languages: markets.slice(1) })
   }
   assert.deepEqual(warn.mock.calls.map(call => call.arguments),
     wrong.map(() => ['[public home] CMS response unavailable for', 'illapa-en']))
+})
+
+test('an outage of every market returns the safe fallback', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('CMS stopped') })
+  assert.deepEqual(await fetchPublicHome(site, '/', registry), fallback)
 })
 
 test('an invalid CMS origin or an unknown market never reaches the network', async (t) => {
