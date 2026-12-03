@@ -1,7 +1,78 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
-import { contentFields, contentTypes } from '../collections/content/fields'
-import { preauthenticate, requireEditorialIdentity } from './authority'
-import { normalizePathname } from '../routing/pathname'
+import { isTaxonomy } from '../collections/content/fields.ts'
+import { preauthenticate, requireEditorialIdentity } from './authority.ts'
+import { normalizePathname } from '../routing/pathname.ts'
+
+export type MediaKind = 'image' | 'document'
+
+export type ClientBlock = {
+  slug: string
+  label: string
+  description?: string
+  fields: ClientField[]
+}
+
+export type ClientField = {
+  name?: string
+  type: string
+  required: boolean
+  label?: string
+  description?: string
+  fields?: ClientField[]
+  blocks?: ClientBlock[]
+  defaultValue?: boolean
+  step?: 1 | 'any'
+  min?: number
+  max?: number
+  options?: (string | { label: string; value: string })[]
+  relationTo?: string | string[]
+  hasMany?: boolean
+  mediaKind?: MediaKind
+  approvedMedia?: boolean
+  mediaUsageField?: 'usage'
+}
+
+export type MediaChoice = {
+  id: number
+  title: string
+  label: string
+  description?: string
+  kind: MediaKind
+  state: string
+}
+
+/** Accept only plain non-empty strings so functions or custom components never cross JSON. */
+function safeText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed ? trimmed : undefined
+}
+
+function safeSelectOptions(options: readonly (string | { label: unknown; value: string })[]) {
+  return options.map(option => {
+    if (typeof option === 'string') return option
+    return { label: safeText(option.label) ?? option.value, value: option.value }
+  })
+}
+
+export function serializeMediaChoice(row: {
+  id: number
+  title: string
+  alt?: string | null
+  kind: MediaKind
+  state: string
+}): MediaChoice {
+  const title = safeText(row.title) ?? `#${row.id}`
+  const description = safeText(row.alt)
+  return {
+    id: row.id,
+    title,
+    label: title,
+    ...(description ? { description } : {}),
+    kind: row.kind,
+    state: row.state,
+  }
+}
 
 export function assertSameOrigin(req: PayloadRequest) {
   const origin = req.headers.get('origin')
@@ -15,35 +86,106 @@ export function assertSameOrigin(req: PayloadRequest) {
   }
 }
 
-function clientField(field: Field): object {
-  return { ...('name' in field ? { name: field.name } : {}), type: field.type,
-    required: 'required' in field && field.required,
+export function clientField(field: Field): ClientField {
+  const label = 'label' in field ? safeText(field.label) : undefined
+  const description = 'admin' in field && field.admin && 'description' in field.admin ? safeText(field.admin.description) : undefined
+  const mediaKind = field.type === 'relationship' && field.relationTo === 'media' &&
+    (field.custom?.illapaMediaKind === 'image' || field.custom?.illapaMediaKind === 'document')
+    ? field.custom.illapaMediaKind
+    : undefined
+  return {
+    ...('name' in field ? { name: field.name } : {}),
+    type: field.type,
+    required: 'required' in field && Boolean(field.required),
+    ...(label ? { label } : {}),
+    ...(description ? { description } : {}),
     ...('fields' in field ? { fields: field.fields.map(clientField) } : {}),
-    ...(field.type === 'blocks' ? { blocks: field.blocks.map(block => ({ slug: block.slug, fields: block.fields.map(clientField) })) } : {}),
-    ...(field.type === 'select' ? { options: field.options } : {}),
-    ...(field.type === 'relationship' ? { relationTo: field.relationTo, hasMany: field.hasMany } : {}),
+    ...(field.type === 'array' && field.custom?.illapaMediaUsageField === 'usage' ? { mediaUsageField: 'usage' as const } : {}),
+    ...(field.type === 'blocks' ? {
+      blocks: field.blocks.map(block => {
+        const blockDescription = safeText(
+          (block.admin && 'description' in block.admin ? block.admin.description : undefined)
+          ?? (block.admin?.custom && 'description' in block.admin.custom ? block.admin.custom.description : undefined)
+          ?? (block.custom && 'description' in block.custom ? block.custom.description : undefined),
+        )
+        return {
+          slug: block.slug,
+          label: safeText(block.labels?.singular) ?? block.slug,
+          ...(blockDescription ? { description: blockDescription } : {}),
+          fields: block.fields.map(clientField),
+        }
+      }),
+    } : {}),
+    ...(field.type === 'checkbox' && typeof field.defaultValue === 'boolean' ? { defaultValue: field.defaultValue } : {}),
+    ...(field.type === 'number' ? { step: field.custom?.illapaDecimal === true ? 'any' as const : 1 as const, min: field.min, max: field.max } : {}),
+    ...(field.type === 'select' ? { options: safeSelectOptions(field.options) } : {}),
+    ...(field.type === 'relationship' ? {
+      relationTo: field.relationTo,
+      hasMany: field.hasMany,
+      ...(mediaKind ? { mediaKind } : {}),
+      ...(field.relationTo === 'media' && field.custom?.illapaApprovedMedia === true ? { approvedMedia: true } : {}),
+    } : {}),
   }
+}
+
+async function mediaChoices(req: PayloadRequest, site: number, query: string, taxonomy: boolean): Promise<MediaChoice[]> {
+  const media = await req.payload.db.pool.query<{
+    id: number
+    title: string
+    alt: string | null
+    kind: MediaKind
+    state: string
+  }>(`SELECT m.id,l.title,l.alt,m.kind,m.state FROM available_media m JOIN sites s ON s.id=m.site_id
+    JOIN media_locales l ON l._parent_id=m.id AND l._locale::text=s.primary_locale::text
+    WHERE m.site_id=$1 AND s.status<>'archived' AND m.state IN ('draft','in-review','approved','published')
+      AND (NOT $3 OR (m.kind='image' AND m.state IN ('approved','published')))
+      AND l.title ILIKE $2 ORDER BY l.title,m.id LIMIT 100`, [site, '%' + query + '%', taxonomy])
+  return media.rows.map(serializeMediaChoice)
+}
+
+type Model = { slug: CollectionSlug; label: string; fields: Field[]; searchable: boolean }
+
+/** Only collections registered by trusted server configuration enter the workspace. */
+function workspaceModels(req: PayloadRequest): Model[] {
+  return Object.values(req.payload.collections).flatMap(({ config }) => {
+    const policy = config.custom?.illapaEditorial
+    if (!policy || policy.workspace?.enabled !== true || !Array.isArray(policy.contentFields)) return []
+    const fields = config.fields.filter((field): field is Field => 'name' in field && policy.contentFields.includes(field.name))
+    return [{ slug: config.slug as CollectionSlug, label: policy.workspace.label, fields,
+      searchable: fields.some(field => 'name' in field && field.name === 'title') }]
+  })
 }
 
 export async function workspace(req: PayloadRequest) {
   await preauthenticate(req)
   const user = requireEditorialIdentity(req)
   const params = new URL(req.url || '', 'http://localhost').searchParams
-  const grants = await req.payload.db.pool.query(`SELECT s.id, s.site_id, s.name, s.status, array_agg(m.role::text) AS roles
+  const grants = await req.payload.db.pool.query(`SELECT s.id, s.site_id, s.name, s.status, s.primary_locale, array_agg(m.role::text) AS roles
     FROM site_memberships m JOIN sites s ON s.id=m.site_id JOIN users u ON u.id=m.user_id
     WHERE m.user_id=$1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)
     GROUP BY s.id ORDER BY s.site_id`, [user])
   const sites = grants.rows
+  const models = workspaceModels(req)
+  const catalog = models.map(({ slug, label }) => ({ slug, label }))
   const site = sites.find(row => row.site_id === params.get('siteId'))
   if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
-  if (!site) return Response.json({ sites })
+  if (!site) return Response.json({ sites, models: catalog })
+  if (params.get('mode') === 'withdrawals') {
+    const audit = await req.payload.db.pool.query(`SELECT w.media_id,w.reason,w.actor_id,w.occurred_at
+      FROM media_withdrawals w JOIN media m ON m.id=w.media_id
+      WHERE m.site_id=$1 ORDER BY w.occurred_at DESC LIMIT 1000`, [site.id])
+    return Response.json({ withdrawals: audit.rows })
+  }
+  const settings = params.get('collection') === 'site-settings'
+  const taxonomy = isTaxonomy(params.get('collection') ?? '')
   if (params.get('mode') === 'choices') {
     const query = (params.get('q') ?? '').slice(0, 100)
-    const choices: Record<string, unknown> = {}
-    for (const type of contentTypes) {
-      const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
-        where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }] }, limit: 100, sort: 'title' })
-      choices[type] = result.docs.map(doc => ({ id: doc.id, title: doc.title }))
+    const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, query, taxonomy) }
+    for (const model of models.filter(model => model.searchable)) {
+      const type = model.slug
+      const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
+        where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }, ...(settings ? [{ _status: { equals: 'published' } }] : [])] }, limit: 100, sort: 'title' })
+      choices[type] = result.docs.map(doc => ({ id: doc.id, title: Reflect.get(doc, 'title') }))
     }
     return Response.json({ choices })
   }
@@ -54,9 +196,11 @@ export async function workspace(req: PayloadRequest) {
     return Response.json({ pathname, owner: claim.rows[0] ?? null })
   }
   const collection = params.get('collection') ?? 'pages'
-  if (!(contentTypes as readonly string[]).includes(collection)) throw new APIError('Colección no permitida', 400)
+  const model = models.find(model => model.slug === collection)
+  if (!model) throw new APIError('Editorial collection unavailable', 400)
   const documents = await req.payload.find({ collection: collection as CollectionSlug, req, overrideAccess: false, depth: 0, draft: true,
-    where: { site: { equals: site.id } }, limit: 100, page: Math.max(1, Math.min(100000, Number(params.get('page')) || 1)), sort: '-updatedAt' })
+    where: { site: { equals: site.id } }, limit: 100, page: Math.max(1, Math.min(100000, Number(params.get('page')) || 1)),
+    sort: taxonomy ? ['sortOrder', 'title', 'id'] : '-updatedAt' })
   // A selected document can move off this page after another author's update.
   // Resolve it explicitly with ordinary access, never replace it with an empty form.
   const selectedId = params.get('id')
@@ -69,19 +213,20 @@ export async function workspace(req: PayloadRequest) {
   const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname FROM editorial_resources r
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id))])
-  const choices: Record<string, unknown> = {}
-  for (const type of contentTypes) {
-    const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: true,
-      where: { site: { equals: site.id } }, limit: 100, sort: 'title' })
-    choices[type] = result.docs.map(doc => ({ id: doc.id, title: doc.title }))
+  const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, '', taxonomy) }
+  for (const model of models.filter(model => model.searchable)) {
+    const type = model.slug
+    const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
+      where: { site: { equals: site.id }, ...(settings ? { _status: { equals: 'published' } } : {}) }, limit: 100, sort: 'title' })
+    choices[type] = result.docs.map(doc => ({ id: doc.id, title: Reflect.get(doc, 'title') }))
   }
   const id = params.get('id')
-  const history = id ? await req.payload.db.pool.query(`SELECT e.action, e.actor_id, e.version_id, e.occurred_at FROM editorial_events e
+  const history = id ? await req.payload.db.pool.query(`SELECT e.policy_id, p.revision::integer AS policy_revision, p.reviewers::integer AS required_reviewers, p.independent_publisher, p.extra_reviewer_role, p.review_only, e.action, e.actor_id, e.version_id, e.occurred_at, e.previous_slug, e.next_slug FROM editorial_events e LEFT JOIN editorial_policies p ON p.id=e.policy_id
     JOIN editorial_resources r ON r.collection=e.collection AND r.document_id=e.document_id
     WHERE r.site_id=$1 AND e.collection=$2 AND e.document_id=$3 ORDER BY e.id DESC LIMIT 100`, [site.id, collection, id]) : { rows: [] }
   const routes = id ? await req.payload.db.pool.query('SELECT * FROM route_events WHERE site_id=$1 AND collection=$2 AND document_id=$3 ORDER BY id DESC LIMIT 100', [site.id, collection, id]) : { rows: [] }
   const inbound = id ? await req.payload.db.pool.query(`SELECT l.* FROM content_links l JOIN editorial_resources r ON r.collection=l.collection AND r.document_id=l.document_id
     WHERE r.site_id=$1 AND l.target_collection=$2 AND l.target_id=$3`, [site.id, collection, id]) : { rows: [] }
-  return Response.json({ sites, documents: documents.docs, totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
-    fields: contentFields(collection as typeof contentTypes[number]).map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows })
+  return Response.json({ sites, models: catalog, documents: documents.docs, totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
+    fields: model.fields.map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows })
 }

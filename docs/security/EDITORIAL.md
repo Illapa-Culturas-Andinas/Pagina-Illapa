@@ -76,7 +76,7 @@ Además se bloquea el recurso con `FOR UPDATE` y se exige `expectedVersion`. Dos
 
 El adaptador 3.93.0 expone la conexión Drizzle transaccional en `db.sessions[transactionID].db`; el pequeño puente tipado de `authority.ts` usa esa conexión. Toda operación Payload relacionada recibe el mismo `req`. No se reutilizan transacciones del llamador ni claims de autoridad antiguos. Revisar esta integración y repetir las pruebas antes de actualizar Payload.
 
-Las escrituras nativas de las colecciones compuestas requieren una capacidad privada por identidad de `req` en un WeakSet, habilitada únicamente mientras el servicio ejecuta su escritura. No se transmite por JSON, headers o `req.context`. Las operaciones internas que consultan versiones usan `overrideAccess: true` después de autorizar; las escrituras utilizan `overrideAccess: false`. Ningún endpoint acepta una opción para activar esa capacidad. El acceso SQL directo, las credenciales de propietario de la base y el código servidor desplegado pertenecen al límite de confianza del operador.
+Las escrituras nativas de las colecciones compuestas requieren una capacidad privada por identidad de `req` en un WeakSet, habilitada únicamente mientras el servicio ejecuta su escritura. No se transmite por JSON, headers o `req.context`. Las operaciones internas que consultan versiones usan `overrideAccess: true` después de autorizar; las escrituras utilizan `overrideAccess: false`. Ningún endpoint acepta una opción para activar esa capacidad. Las credenciales de propietario y superusuario de la base y el código servidor desplegado quedan fuera de la frontera de confianza. Desde TER-34 (propuesto) la aplicación usa un rol runtime sin DDL y la base vuelve a comprobar cada evento editorial, revisión y transición de medios; quien robe esa credencial aún puede suplantar a miembros reales con los roles necesarios. Ver [roles PostgreSQL y frontera de confianza](DATABASE_ROLES.md).
 
 No existe ruta GraphQL en el CMS ni tareas/jobs editoriales configurados. Una integración futura debe pasar por el mismo servicio, no crear otra vía de escritura privilegiada.
 
@@ -96,9 +96,9 @@ Ejemplos del cuerpo de los comandos:
 
 `edit` añade `content` al segundo formato. La respuesta es `{ id, version, state }`. Conservar la versión devuelta para las siguientes acciones. Para Local API, crear un `PayloadRequest` autenticado con `createLocalReq` y llamar a `editorialCommand(req, slug, fields, input)`: slug y fields proceden de configuración servidor, nunca de parámetros HTTP. No usar `payload.update` como atajo ni añadir endpoints que acepten un usuario arbitrario.
 
-TER-10 implementa cinco modelos, validación de referencias, registro SQL de rutas y el espacio editorial `/admin/editorial`. El panel permite miembros con concesiones vigentes; las APIs administrativas conservan su autorización propia. Media binaria por sitio sigue en TER-11. TER-13 definirá los contratos de lectura pública y deberá resolver qué snapshot aprobado/publicado exponer. Actualmente incluso el contenido publicado requiere membresía: no hay acceso público implícito.
+TER-10 implementa cinco modelos, validación de referencias, registro SQL de rutas y el espacio editorial `/admin/editorial`. El panel permite miembros con concesiones vigentes; las APIs administrativas conservan su autorización propia. TER-11 gobierna la carga, la revisión y la entrega privada de archivos por sitio. Consulte el [contrato de medios y recuperación](../content-model/MEDIA.md). TER-13 definirá los contratos de lectura pública y deberá resolver qué snapshot aprobado/publicado exponer. Actualmente incluso el contenido publicado requiere membresía: no hay acceso público implícito.
 
-La colección `editorial-fixture` vive exclusivamente en `test/editorial.config.ts`. Producción no importa ese archivo. Su configuración y esquema exigen la base `illapa_editorial_test`; CI selecciona explícitamente esa configuración en un checkout desechable para construir el servidor REST. La configuración y las migraciones de producción no registran la colección fixture.
+La colección `travel-resources` vive exclusivamente en `test/editorial.config.ts`. Producción no importa ese archivo. Su configuración y esquema exigen la base `illapa_editorial_test`; CI selecciona explícitamente esa configuración en un checkout desechable para construir el servidor REST. La configuración y las migraciones de producción no registran la colección fixture.
 
 ## Operación, migraciones y recuperación
 
@@ -122,7 +122,7 @@ Riesgos que requieren revisión:
 
 1. El bloqueo global compartido privilegia seguridad y claridad sobre concurrencia entre sitios; medir contención antes de incorporar cargas comerciales. Cualquier partición futura debe mantener el orden con revocaciones de Users.
 2. El puente de transacciones utiliza una estructura del adaptador fijado; no actualizar dependencias sin repetir integración. Versiones y eventos crecen sin poda: falta una política de retención que preserve evidencia referenciada.
-3. No se certifican colecciones comerciales, contenido localizado/compuesto, medios gobernados, publicación pública, interfaz editorial ni operación de producción. Tampoco se protege contra un propietario de PostgreSQL que desactive triggers deliberadamente.
+3. No se certifican colecciones comerciales, contenido localizado/compuesto, medios gobernados, publicación pública, interfaz editorial ni operación de producción. Tampoco se protege contra un propietario o superusuario de PostgreSQL que desactive triggers deliberadamente; desde TER-34 la aplicación no usa esas credenciales ([roles](DATABASE_ROLES.md)).
 
 No se realizó merge ni despliegue. No hay herramienta Linear conectada en esta sesión: el ticket no se modificó. Estado recomendado cuando el HEAD final esté verde: **In Review**, nunca Done antes de aprobación y merge.
 
@@ -131,3 +131,21 @@ No se realizó merge ni despliegue. No hay herramienta Linear conectada en esta 
 `src/editorial/lexical.ts` acepta una gramática cerrada y el LinkNode interno v3 de Payload. Sus referencias primitivas se autorizan por sitio bajo el mismo guard TER-9 y se revalidan al publicar. No se aceptan HTML, CSS, URLs inline externas ni documentos poblados. La huella incluye encabezados, orden, formatos y destino de cada enlace. Las pruebas manipulan una referencia directamente en JSONB después de aprobar y comprueban el rechazo; también revocan al revisor y rechazan la publicación.
 
 El adaptador del panel no agrega privilegios ni habilita escrituras nativas. Conservar el borrador ante errores y navegación no constituye autosave ni almacenamiento persistente. La decisión de descartar usa un diálogo modal y el navegador controla el aviso de salida. Un POST reconocido con GET fallido conserva identidad y versión para reintentar un edit; una respuesta POST perdida sigue siendo un caso de resultado incierto, sin promesa de idempotencia.
+
+## Medios retirados y cargas
+
+El publicador del sitio registra el motivo de retirada en `media_withdrawals` y un evento `withdraw` en `media_events`. La clave única identifica el medio inmutable y su UUID. El bloqueo de autoridad serializa publicación, retirada y asociación de revisiones. La consulta que autoriza cada descarga establece el orden frente a la retirada. Conserve el historial de licencias y actores para auditoría.
+
+Cada editor dispone de 20 intentos de decodificación por minuto en total. El límite acota la transformación de imágenes de hasta 32 megapíxeles y 12 MiB por archivo. Se comprueba de nuevo su autoridad dentro de la transacción antes de escribir archivos. La reconciliación usa el mismo bloqueo y un margen de 24 horas para recuperar escrituras parciales. Los PDF permanecen privados y requieren revisión adicional antes de cualquier entrega anónima.
+
+## TER-44 · Gobierno del flujo
+
+En **Policy Delegations**, el administrador global introduce el identificador estable del sitio, selecciona otro usuario y guarda `grant` o `revoke`. El delegado puede entrar al panel para gestionar políticas de ese sitio. Su acceso a borradores y sus acciones editoriales siguen dependiendo de las membresías. La auditoría conserva una referencia al usuario delegado incluso después de revocar. Esa referencia impide borrar físicamente su cuenta. La revocación y el bloqueo de la cuenta siguen disponibles.
+
+En **Editorial Policies**, cree una fila con el mismo Site ID, el modelo y la siguiente versión consecutiva desde 1. Por ejemplo, artículos puede exigir dos revisores, mientras páginas exige uno y activa *Require publisher distinct from author and reviewers*. Se admiten de uno a ocho revisores distintos con membresía de revisor del sitio. Si se indica un rol adicional, cada aprobador debe conservar ambos roles hasta publicar. La opción de solo revisión bloquea la publicación de esa ronda. Un voto parcial deja el documento en revisión. Para sustituir una política, cree otra versión. El envío inicial fija la versión, y volver a enviar después de una devolución selecciona la vigente. Si otro administrador guarda antes la misma versión, recargue el listado antes de reintentar.
+
+El historial del endpoint privado del workspace devuelve `policy_id`, `policy_revision`, `required_reviewers`, `independent_publisher`, `extra_reviewer_role` y `review_only` en el evento de envío. Una referencia nula representa el flujo TER-9. La presentación del quórum en EditorialWorkspace queda pendiente. Véase [ADR-006](../adr/ADR-006-editorial-policies.md).
+
+## TER-42 · Registros declarativos en el flujo editorial
+
+Los registros declarativos usan las mismas tablas de estado, revisiones y eventos, la misma separación de funciones y las políticas TER-44 (modelo `declarative-entries`), mediante `POST /api/declarative-entries/workflow`. La revisión es la copia inmutable de `declarative_events` con su huella. Diferencias: ningún autor de alguna revisión del registro puede revisarlo; existen `withdraw` y `archive`, reservadas a `publisher`. La lectura pública exige además una decisión de exposición gobernada, de cuatro ojos, sobre la versión exacta del tipo. El administrador global no gana roles de sitio ni salta la aprobación. Detalle, límites y decisiones pendientes en [ADR-004](../adr/ADR-004-declarative-content.md).

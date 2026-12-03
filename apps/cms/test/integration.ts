@@ -84,6 +84,14 @@ try {
   assert.equal((await request('sites/' + createdId, 'PATCH', adminToken, { name: 'Updated' })).status, 200)
   assert.ok((await request('sites/' + createdId, 'PATCH', adminToken, { siteId: 'changed' })).status >= 400)
   assert.equal((await request('sites/' + createdId, 'DELETE', adminToken)).status, 200)
+  // A site with grants cannot be deleted: only PostgreSQL refuses it (the FK sets
+  // the grant's site to NULL and the membership audit trigger rejects that change).
+  // This is the deterministic database rejection whose redaction is checked below;
+  // the last administrator is now refused earlier by the application (409).
+  const granted = await payload.create({ collection: 'site-memberships', user: adminUser, overrideAccess: false, data: { user: member.id, site: site.id, role: 'editor' } })
+  assert.ok((await request('sites/' + site.id, 'DELETE', adminToken)).status >= 400)
+  assert.equal((await payload.findByID({ collection: 'site-memberships', id: granted.id, depth: 0 })).site, site.id)
+  await payload.delete({ collection: 'site-memberships', id: granted.id, user: adminUser, overrideAccess: false })
   const secondResponse = await request('users', 'POST', adminToken, { email: 'second-admin@example.test', password, role: 'administrator' })
   assert.equal(secondResponse.status, 201)
   const second = ((await secondResponse.json()) as { doc: { id: number; email: string; role: 'administrator' } }).doc

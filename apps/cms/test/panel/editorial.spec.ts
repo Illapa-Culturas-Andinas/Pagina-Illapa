@@ -238,12 +238,17 @@ test('structured article authored with Lexical controls survives reopen, edit, i
     await body.press('End'); await body.press('Enter'); await body.press('Enter')
     await tools.getByRole('button', { name: 'Párrafo', exact: true }).click(); await editor.keyboard.type('A quotation'); await tools.getByRole('button', { name: 'Cita', exact: true }).click()
     await newParagraph(); await editor.keyboard.type('Bold and italic')
-    await body.press('Home'); await body.press('Shift+End'); await tools.getByRole('button', { name: 'Negrita', exact: true }).click(); await tools.getByRole('button', { name: 'Énfasis', exact: true }).click()
+    await body.press('Home'); await body.press('Shift+End')
+    await expect(tools.getByRole('button', { name: 'Negrita', exact: true })).toHaveAttribute('aria-pressed', 'false')
+    await tools.getByRole('button', { name: 'Negrita', exact: true }).click(); await tools.getByRole('button', { name: 'Énfasis', exact: true }).click()
+    await expect(tools.getByRole('button', { name: 'Negrita', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(tools.getByRole('button', { name: 'Énfasis', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await newParagraph(); await editor.keyboard.type('Editable paragraph')
     await newParagraph(); await editor.keyboard.type('Internal link')
     await body.press('Home'); await body.press('Shift+End')
     await editor.locator('[id="body-link"]').selectOption({ label: 'pages: Salkantay commercial hub fixture' })
     await tools.getByRole('button', { name: 'Aplicar enlace', exact: true }).click()
-    await newParagraph(); await editor.keyboard.type('Editable paragraph')
+    await expect(body.locator('a')).toHaveText('Internal link')
     await expect(body.locator('h2')).toHaveText('Heading two'); await expect(body.locator('h3')).toHaveText('Heading three')
     await expect(body.locator('ol li')).toContainText('Ordered item'); await expect(body.locator('ul li')).toContainText('Bullet item')
     await expect(body.locator('blockquote')).toContainText('A quotation'); await expect(body.locator('a')).toHaveText('Internal link')
@@ -336,7 +341,19 @@ test('required selection stays a draft until completed, independently reviewed a
     await expect(editor.locator('[id="sections.0.heading"]')).toHaveValue('Required items')
     await openDocument(reviewer, 'pages', title)
     await expect(reviewer.getByRole('button', { name: 'Aprobar versión', exact: true })).toHaveCount(0)
-    await editor.locator('[id="sections.0.items"]').selectOption({ label: 'Tours: Development fixture tours' })
+    const sections = editor.getByRole('group', { name: 'Bloques aprobados', exact: true })
+    await expect(sections.getByRole('button', { name: /^Añadir / })).toHaveCount(6)
+    const items = editor.locator('[id="sections.0.items"]')
+    await expect(items.getByRole('option', { name: /Other site private home/ })).toHaveCount(0)
+    await items.selectOption({ label: 'Tours: Development fixture tours' })
+    await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
+    await editor.locator('[id="sections.1.heading"]').fill('Introduction')
+    await editor.locator('[id="sections.1.body"]').fill('Approved prose fixture')
+    await sections.getByRole('button', { name: 'Subir 2 Texto', exact: true }).click()
+    await expect(editor.locator('[id="sections.0.body"]')).toHaveText('Approved prose fixture')
+    await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
+    await sections.getByRole('button', { name: 'Quitar 3 Texto', exact: true }).click()
+    await expect(editor.locator('[id="sections.2.heading"]')).toHaveCount(0)
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
     await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
     const snapshot = await (await editor.request.get(`/api/pages/${saved.id}?draft=true&depth=0`)).json()
@@ -344,8 +361,134 @@ test('required selection stays a draft until completed, independently reviewed a
     await expect(editor.getByText(/Operación completada: in-review/)).toBeVisible()
     await reviewAndPublish(reviewer, publisher, 'pages', title)
     const published = await (await publisher.request.get(`/api/pages/${saved.id}?draft=false&depth=0`)).json()
+    expect(published.sections.map((row: { blockType: string }) => row.blockType)).toEqual(['prose', 'selection'])
     expect(published.sections).toEqual(snapshot.sections)
     await publisher.screenshot({ path: testInfo.outputPath('required-selection-published.png'), fullPage: true })
     await testInfo.attach('Approved required selection', { body: JSON.stringify(published.sections), contentType: 'application/json' })
+  } finally { await Promise.allSettled(contexts.map(context => context.close())) }
+})
+
+test('editor saves a private category with a parent from the selected site', async ({ page }) => {
+  await login(page, 'editor')
+  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('categories')
+  const parent = page.locator('[id="parent"]')
+  await expect(parent).toBeVisible()
+  await expect(page.locator('[id="pathname"]')).toHaveCount(0)
+  await expect(parent.getByRole('option', { name: /Foreign private term/ })).toHaveCount(0)
+  await parent.selectOption({ label: 'Categorías: Root' })
+  const title = 'Categoría de prueba ' + Date.now()
+  await page.locator('[id="title"]').fill(title)
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
+  await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
+  await expect(page.locator('[id="title"]')).toHaveValue(title)
+  await expect(parent.locator('option:checked')).toHaveText('Categorías: Root')
+  await expect(page.locator('[id="indexIntent"]')).toHaveValue('noindex')
+  const before = await page.getByText(/Estado: draft.*Versión:/).textContent()
+  await page.getByLabel('Orden editorial').fill('17')
+  await page.getByLabel('Slug', { exact: true }).fill('TÉRMINO de panel ' + Date.now())
+  await page.getByRole('button', { name: 'Guardar borrador' }).click()
+  await expect(page.getByText(/Estado: draft.*Versión:/)).not.toHaveText(before ?? '')
+  await expect(page.getByLabel('Orden editorial')).toHaveValue('17')
+  await expect(page.getByLabel('Slug', { exact: true })).toHaveValue(/^termino-de-panel-\d+$/)
+  await page.getByRole('button', { name: 'Enviar a revisión' }).click()
+  await expect(page.getByText(/Operación completada: in-review/)).toBeVisible()
+})
+
+test('workspace enforces image vs PDF selection, exposes safe labels, and supports accessible up/down reordering', async ({ browser }) => {
+  const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()])
+  const [editor, reviewer, publisher] = await Promise.all(contexts.map(context => context.newPage()))
+  const suffix = Date.now().toString(36)
+  const pdfTitle = 'Guía PDF panel ' + suffix
+  const pageTitle = 'Media y orden panel ' + suffix
+  try {
+    // Prepare a disposable PDF in the site media panel so both Image and PDF exist for this site.
+    const mediaPrep = await browser.newPage()
+    try {
+      await mediaPrep.goto('/admin/login')
+      await mediaPrep.locator('input[name="email"]').fill('ter10-editor@example.test')
+      await mediaPrep.locator('input[name="password"]').fill('ter10-disposable-editorial-password')
+      await mediaPrep.getByRole('button', { name: 'Login', exact: true }).click()
+      await mediaPrep.waitForURL('**/admin')
+      await mediaPrep.goto('/admin/medios')
+      await mediaPrep.getByRole('combobox', { name: 'Sitio', exact: true }).selectOption('ter10-en')
+      await mediaPrep.getByLabel('Título en el idioma del sitio').fill(pdfTitle)
+      await mediaPrep.getByLabel('Texto alternativo o descripción').fill('Documento PDF de prueba')
+      await mediaPrep.getByLabel('Titular de derechos').fill('Equipo de prueba')
+      await mediaPrep.getByLabel('Licencia', { exact: true }).fill('Solo pruebas')
+      await mediaPrep.getByLabel('Evidencia del permiso').fill('PDF sintético para pruebas de workspace')
+      const source = await browser.newPage()
+      const pdf = await source.pdf()
+      await source.close()
+      await mediaPrep.locator('input[type=file]').setInputFiles({ name: 'workspace-guide.pdf', mimeType: 'application/pdf', buffer: pdf })
+      await mediaPrep.getByRole('button', { name: 'Crear borrador' }).click()
+      await expect(mediaPrep.getByRole('main').getByRole('status')).toContainText('draft')
+    } finally { await mediaPrep.close() }
+
+    await login(editor, 'editor'); await login(reviewer, 'reviewer'); await login(publisher, 'publisher')
+
+    // Safe field label from server schema applies on site-settings without falling back to generic "Título".
+    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('site-settings')
+    await expect(editor.getByLabel('Nombre de marca *')).toBeVisible()
+
+    // Taxonomy image field only offers approved/published images, never PDFs.
+    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('categories')
+    await expect(editor.locator('[id="image"] option').filter({ hasText: pdfTitle })).toHaveCount(0)
+
+    // Pages: governed-image excludes PDFs, mediaReferences filters Image vs PDF by usage, and up/down controls reorder accessibly.
+    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('pages')
+    for (const [field, value] of Object.entries({
+      title: pageTitle,
+      summary: 'Development fixture for media kind and reorder controls',
+      body: 'Workspace verification content',
+      pathname: `/panel-media-reorder-${suffix}/`,
+      'seo.title': pageTitle,
+      'seo.description': 'Development fixture only',
+    })) await editor.locator(`[id="${field}"]`).fill(value)
+    await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
+    await editor.locator('[id="pageKind"]').selectOption('library')
+
+    const sections = editor.getByRole('group', { name: 'Bloques aprobados', exact: true })
+    await sections.getByRole('button', { name: 'Añadir Imagen gobernada', exact: true }).click()
+    await editor.locator('[id="sections.0.heading"]').fill('Imagen gobernada')
+    await expect(editor.locator('[id="sections.0.image"] option').filter({ hasText: pdfTitle })).toHaveCount(0)
+    const imageOption = await editor.locator('[id="sections.0.image"] option').filter({ hasText: 'Imagen' }).first().getAttribute('value')
+    expect(imageOption).toBeTruthy()
+    await editor.locator('[id="sections.0.image"]').selectOption(imageOption!)
+
+    // Single block has both Subir 1 and Bajar 1 disabled.
+    await expect(sections.getByRole('button', { name: 'Subir 1 Imagen gobernada', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true })).toBeDisabled()
+
+    await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
+    await editor.locator('[id="sections.1.heading"]').fill('Bloque texto')
+    await editor.locator('[id="sections.1.body"]').fill('Contenido movido arriba')
+
+    // Move row 1 down with Bajar 1 and verify order & focus management.
+    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true })).toBeEnabled()
+    await sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true }).click()
+    await expect(editor.locator('[id="sections.0.body"]')).toHaveText('Contenido movido arriba')
+    await expect(editor.locator('[id="sections.1.heading"]')).toHaveValue('Imagen gobernada')
+    await expect(sections.getByRole('button', { name: 'Bajar 2 Imagen gobernada', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Subir 2 Imagen gobernada', exact: true })).toBeFocused()
+
+    // mediaReferences filters by usage: gallery -> image only; document -> PDF only.
+    const mediaRefs = editor.getByRole('group', { name: /Referencias de medios/ })
+    await mediaRefs.getByRole('button', { name: /Añadir Referencias de medios/ }).click()
+    await editor.locator('[id="mediaReferences.0.usage"]').selectOption('gallery')
+    await expect(editor.locator('[id="mediaReferences.0.asset"] option').filter({ hasText: pdfTitle })).toHaveCount(0)
+    await editor.locator('[id="mediaReferences.0.usage"]').selectOption('document')
+    const pdfOption = await editor.locator('[id="mediaReferences.0.asset"] option').filter({ hasText: pdfTitle }).first().getAttribute('value')
+    expect(pdfOption).toBeTruthy()
+    await expect(editor.locator('[id="mediaReferences.0.asset"] option').filter({ hasText: '[Imagen' })).toHaveCount(0)
+    await editor.locator('[id="mediaReferences.0.asset"]').selectOption(pdfOption!)
+
+    await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+    await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
+
+    // Reviewer sees read-only disabled reorder controls.
+    await openDocument(reviewer, 'pages', pageTitle)
+    await expect(reviewer.getByRole('group', { name: 'Bloques aprobados', exact: true }).getByRole('button', { name: 'Subir 2 Imagen gobernada', exact: true })).toBeDisabled()
+    await expect(publisher.locator('body')).toBeVisible()
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
 })

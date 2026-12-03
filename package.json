@@ -14,6 +14,13 @@
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "openapi:generate": "node packages/contracts/generate-public-v1.mjs",
+    "openapi:check": "node --experimental-strip-types --test apps/cms/test/openapi-contract.test.mjs",
+    "openapi:validate": "redocly lint packages/contracts/public-v1.openapi.json"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.64.1",
+    "ajv": "8.20.0"
   }
 }
