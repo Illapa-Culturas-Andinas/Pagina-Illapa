@@ -79,14 +79,15 @@ export async function fetchPublicHome(
   }
   const reads = origin === undefined || index < 0 ? [] : await Promise.all(markets.map(market => readHome(origin, market.id)))
   const current = reads[index]
-  if (current === undefined || current.status === 'failed') {
+  if (current === undefined) {
     console.warn('[public home] CMS response unavailable for', site.id)
     return fallback
   }
-  // Another market that cannot be read only disappears from the language list.
+  // Another market that cannot be read, or the current one failing, only removes its own language.
   const languages = markets.flatMap((market, position) => reads[position].status === 'published'
     ? [{ siteId: market.id, locale: market.locale, path: market.legacyPrefix }] : [])
+  if (current.status === 'failed') console.warn('[public home] CMS response unavailable for', site.id)
   const home = pathname === '/' && current.status === 'published' ? current.home : null
-  if (home === null) console.warn('[public home] No published home for', site.id)
+  if (home === null && current.status !== 'failed') console.warn('[public home] No published home for', site.id)
   return { home, languages }
 }
