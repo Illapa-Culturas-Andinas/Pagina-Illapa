@@ -233,7 +233,7 @@ jobs:
       - name: Install the application attestation key (schema owner)
         run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
       - run: pnpm --filter @illapa/cms build
-      - name: Declarative REST, Local API, PostgreSQL permissions and races (server and suites as illapa_app)
+      - name: Declarative REST, Local API, PostgreSQL permissions, identity chain and races (server and suites as illapa_app)
         run: |
           pnpm --filter @illapa/cms start > /tmp/illapa-declarative.log 2>&1 &
           CMS_PID=$!
@@ -246,7 +246,7 @@ jobs:
           # trigger) uses the owner, on its own connection (CMS_TEST_OWNER_DATABASE_URL).
           NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms test:declarative
           NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" CMS_TEST_READONLY_DATABASE_URL="$READONLY_DATABASE_URL" pnpm --filter @illapa/cms test:security
-      - name: Authority migration down/up keeps the runtime role operational (disposable clone)
+      - name: Identity and authority migrations down/up keep the runtime role operational (disposable clone)
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
           CI: "true"

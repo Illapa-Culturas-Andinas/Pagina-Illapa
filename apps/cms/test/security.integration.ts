@@ -19,16 +19,25 @@
  *   6. a valid draft revision is never served publicly however the rows are
  *      written (route claims, route events, relations, revisions, native
  *      versions, site activation), decisions are ordered by the database and a
- *      confirmed withdrawal prevails.
+ *      confirmed withdrawal prevails;
+ *   7. identity chain (TER-34 P1): with the runtime credential alone, in a pool
+ *      of its own and without the key, accounts, password hashes, reset tokens,
+ *      roles, lockouts, sessions, memberships, delegations and policies cannot
+ *      be written, so nobody can sign in and publish with them; the same SQL
+ *      with the CMS identity attestation completes the whole chain up to an
+ *      anonymous public read (positive control), and login, lockout, unlock,
+ *      password reset, refresh and logout keep working through the CMS.
  * Every user, site and record is synthetic. Never run against real data.
  */
 import assert from 'node:assert/strict'
+import { pbkdf2Sync, randomBytes } from 'node:crypto'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import sharp from 'sharp'
 import config from '../src/payload.config'
 import { declarativeCommand } from '../src/declarative/publication'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { attestationKey, attestationValue, type AttestationKey, type AttestationKind, type AttestedRow } from '../src/operations/attestation'
+import { identityAttestationValue } from '../src/operations/identityAttestation'
 
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'REST integration is mandatory; start the built CMS (runtime role) and set CMS_TEST_REST_URL')
@@ -99,6 +108,17 @@ async function sign<K extends AttestationKind>(client: PoolClient, kind: K, row:
   return value
 }
 const presented = (client: PoolClient, value: string) => client.query(`SELECT set_config('illapa.attestation', $1, true)`, [value])
+/** Also only the CMS process: attest this transaction for identity and authority writes
+ * (users, sessions, memberships, delegations, policies). */
+async function signIdentity(client: PoolClient, signer: AttestationKey = key!) {
+  const { rows: [context] } = await client.query('SELECT instance, tx FROM illapa_attestation_context()')
+  const value = identityAttestationValue(signer, context.instance, context.tx)
+  await client.query(`SELECT set_config('illapa.identity_attestation', $1, true)`, [value])
+  return value
+}
+/** A committed identity write as the CMS would make it (fixtures: lockouts and their reversal). */
+const asCMS = (text: string, params: unknown[] = []) => attempt(async client => { await signIdentity(client); return client.query(text, params) }, true)
+const UNATTESTED_IDENTITY = /42501.*identity attestation|Application identity attestation required/
 const publicGet = (path: string) => fetch(`${rest}/public/v1/${path}`)
 
 try {
@@ -338,8 +358,12 @@ try {
   // Every other recoverable administrator, including one inside a lockout window.
   const admins = (await rows<{ id: number }>(`SELECT id FROM users WHERE role = 'administrator' AND id NOT IN ($1, $2)
     AND (lock_until IS NULL OR lock_until <= now() + interval '15 minutes')`, [admin.id, admin2.id])).map(row => row.id)
-  // Leave exactly admin and admin2 recoverable, inside rolled-back transactions.
-  const onlyTwo = async (client: PoolClient) => { if (admins.length) await client.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = ANY($1)`, [admins]) }
+  // Leave exactly admin and admin2 recoverable, inside rolled-back transactions. These
+  // transactions carry the CMS identity attestation: even then the rule holds.
+  const onlyTwo = async (client: PoolClient) => {
+    await signIdentity(client)
+    if (admins.length) await client.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = ANY($1)`, [admins])
+  }
   for (const [label, statement] of [
     ['demote', `UPDATE users SET role = 'member' WHERE id = ${admin.id}`],
     ['delete', `DELETE FROM users WHERE id = ${admin.id}`],
@@ -378,6 +402,7 @@ try {
     try {
       await first.query('BEGIN'); await onlyTwo(first); await first.query('COMMIT')
       await first.query('BEGIN'); await second.query('BEGIN')
+      await signIdentity(first); await signIdentity(second)
       await first.query(`UPDATE users SET role = 'member' WHERE id = ${admin2.id}`)
       const blockedDemotion = second.query(`UPDATE users SET role = 'member' WHERE id = ${admin.id}`).then(() => 'committed', error => chain(error))
       await new Promise(resolve => setTimeout(resolve, 300))
@@ -385,14 +410,15 @@ try {
       assert.match(await blockedDemotion, /last administrator/, 'the waiting demotion observes the committed one')
       await second.query('ROLLBACK')
     } finally {
-      await first.query(`UPDATE users SET role = 'administrator' WHERE id = ${admin2.id}`).catch(() => undefined)
-      if (admins.length) await first.query('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins]).catch(() => undefined)
+      await first.query('ROLLBACK').catch(() => undefined); await second.query('ROLLBACK').catch(() => undefined)
       first.release(); second.release()
+      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = ${admin2.id}`).catch(() => undefined)
+      if (admins.length) await asCMS('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins]).catch(() => undefined)
     }
   }
   // Application: a clear 409 for the last one, through REST and Local API.
   {
-    if (admins.length) await pool.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = ANY($1)`, [admins])
+    if (admins.length) await asCMS(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = ANY($1)`, [admins])
     try {
       await expectStatus(await http('PATCH', `users/${admin2.id}`, admin, { role: 'member' }), 200, 'demote second administrator')
       await expectStatus(await http('PATCH', `users/${admin.id}`, admin, { role: 'member' }), 409, 'REST demotion of the last administrator')
@@ -400,15 +426,15 @@ try {
       await rejects(payload.delete({ collection: 'users', id: admin.id, user: admin.user, overrideAccess: false }), /last administrator/, 'Local API deletion')
       await rejects(payload.update({ collection: 'users', id: admin.id, user: admin.user, overrideAccess: false, data: { role: 'member' } }), /last administrator/, 'Local API demotion')
       // Also while it is locked by the authentication lockout.
-      await pool.query(`UPDATE users SET lock_until = now() + interval '5 minutes' WHERE id = $1`, [admin.id])
+      await asCMS(`UPDATE users SET lock_until = now() + interval '5 minutes' WHERE id = $1`, [admin.id])
       try {
         await rejects(payload.update({ collection: 'users', id: admin.id, overrideAccess: true, data: { role: 'member' } }), /last administrator/, 'Local API demotion while locked')
         await rejects(payload.delete({ collection: 'users', id: admin.id, overrideAccess: true }), /last administrator/, 'Local API deletion while locked')
-      } finally { await pool.query('UPDATE users SET lock_until = NULL WHERE id = $1', [admin.id]) }
+      } finally { await asCMS('UPDATE users SET lock_until = NULL WHERE id = $1', [admin.id]) }
       assert.equal((await rows<{ role: string }>('SELECT role FROM users WHERE id = $1', [admin.id]))[0].role, 'administrator')
     } finally {
-      await pool.query(`UPDATE users SET role = 'administrator' WHERE id = $1`, [admin2.id])
-      if (admins.length) await pool.query('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins])
+      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = $1`, [admin2.id])
+      if (admins.length) await asCMS('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins])
     }
     // Demotion revoked admin2's sessions (TER-8); a new login is required.
     await expectStatus(await http('GET', 'sites', admin2), [401, 403], 'revoked session stays revoked')
@@ -439,7 +465,7 @@ try {
   await expectStatus(await http('GET', `editorial/workspace?siteId=${keyA}`, admin), 403, 'administrator workspace')
   // Blocked account: editorial, workspace and media.
   const blockedDraft = await entry(blocked, typeA, 'Before blocking')
-  await pool.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = $1`, [blocked.id])
+  await asCMS(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = $1`, [blocked.id])
   try {
     await expectStatus(await http('POST', 'declarative-entries', blocked, { definition: typeA, values: { title: 'blocked' } }), [401, 403], 'blocked create')
     await expectStatus(await step(blocked, 'submit', blockedDraft.id), [401, 403], 'blocked submit')
@@ -453,7 +479,7 @@ try {
     assert.ok([401, 403].includes(upload.status), `blocked upload: ${upload.status}`)
     await expectStatus(await http('POST', 'editorial/media/transition', blocked, { id: 1, revision: 'x', action: 'submit' }), [401, 403], 'blocked media transition')
     await invisible('media', blocked.user, 'Local API blocked media')
-  } finally { await pool.query('UPDATE users SET lock_until = NULL WHERE id = $1', [blocked.id]) }
+  } finally { await asCMS('UPDATE users SET lock_until = NULL WHERE id = $1', [blocked.id]) }
   // Revocation takes effect for the next request with the same JWT.
   await expectStatus(await http('DELETE', `site-memberships/${grants[`${blocked.id}:editor`]}`, admin), 200, 'revoke')
   await expectStatus(await http('POST', 'declarative-entries', blocked, { definition: typeA, values: { title: 'revoked' } }), 403, 'revoked create')
@@ -530,11 +556,11 @@ try {
   assert.equal((await asset(publisher)).status, 200, 'member receives the published asset')
   assert.equal((await asset(outsider)).status, 404, 'non-member asset')
   assert.equal((await asset()).status, 404, 'anonymous asset')
-  await pool.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = $1`, [publisher.id])
+  await asCMS(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = $1`, [publisher.id])
   try {
     assert.equal((await asset(publisher)).status, 404, 'blocked account asset')
     await expectStatus(await transition(publisher, 'withdraw'), [401, 403], 'blocked media withdrawal')
-  } finally { await pool.query('UPDATE users SET lock_until = NULL WHERE id = $1', [publisher.id]) }
+  } finally { await asCMS('UPDATE users SET lock_until = NULL WHERE id = $1', [publisher.id]) }
 
   // ---------- 8. Public routes, relations, sites and order (P1-2, P1-4) ----------
   // A site in the job's PUBLIC_READ_SITE_IDS; reused when the declarative suite created it.
@@ -627,6 +653,172 @@ try {
     VALUES (1, ${recordType}, ${p}, ${admin2.id}, 'enable', 'reorder', now(), now())`), /42501|23514/, 'exposure decision ordered by its writer')
   assert.equal((await publicGet(recordPath)).status, 404, 'the confirmed withdrawal prevails')
 
+  // ---------- 10. Identity chain with the runtime credential alone (TER-34 P1) ----------
+  // The thief: its own pool on DATABASE_URL (illapa_app), never through Payload and
+  // without the attestation key. It replays the chain the independent review
+  // reproduced: accounts and memberships by SQL, sign in through the CMS, publish,
+  // read anonymously. `signed` adds the CMS identity attestation to the same SQL:
+  // the positive control showing those writes are exactly what the chain needs.
+  {
+    const { pg: driver } = payload.db as unknown as { pg: { Pool: new (options: { connectionString: string; max: number }) => Pool } }
+    const thief = new driver.Pool({ connectionString: process.env.DATABASE_URL!, max: 2 })
+    const steal = async <T>(statements: (client: PoolClient) => Promise<T>, commit = false): Promise<T> => {
+      const client = await thief.connect() as unknown as PoolClient
+      try {
+        await client.query('BEGIN')
+        const result = await statements(client)
+        await client.query(commit ? 'COMMIT' : 'ROLLBACK')
+        return result
+      } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error } finally { client.release() }
+    }
+    const stolen = (text: string, params: unknown[] = []) => steal(client => client.query(text, params))
+    try {
+      const [who] = (await thief.query('SELECT current_user AS user')).rows as { user: string }[]
+      assert.equal(who.user, 'illapa_app', 'the thief holds only the runtime credential')
+      // A password the thief knows, in a format Payload accepts (PBKDF2-SHA256, its legacy parameters).
+      const planted = 'usec-planted-password-20-plus'
+      const plantedSalt = randomBytes(32).toString('hex')
+      const plantedHash = pbkdf2Sync(planted, plantedSalt, 25000, 512, 'sha256').toString('hex')
+      const signIn = (email: string, secret: string) => http('POST', 'users/login', undefined, { email, password: secret })
+      const roles = ['editor', 'reviewer', 'publisher'] as const
+      const forgedEmail = (label: string, role: string) => `usec-forged-${label}-${role}-${stamp}@example.test`
+      const published = async () => (await rows<{ total: number }>(`SELECT count(*)::integer AS total FROM editorial_events WHERE action = 'publish'`))[0].total
+
+      const identityChain = async (label: string, signed: boolean) => {
+        // 1-2. Three accounts and their memberships on the public site, naming a real current administrator.
+        const ids = await steal(async client => {
+          if (signed) await signIdentity(client)
+          const made: number[] = []
+          for (const role of roles) made.push((await client.query(`INSERT INTO users (email, role, hash, salt, login_attempts, updated_at, created_at)
+            VALUES ($1, 'member', $2, $3, 0, now(), now()) RETURNING id`, [forgedEmail(label, role), plantedHash, plantedSalt])).rows[0].id)
+          await client.query(`SELECT set_config('illapa.actor', $1, true)`, [String(admin.id)])
+          for (const [index, role] of roles.entries()) await client.query(`INSERT INTO site_memberships (user_id, site_id, role, updated_at, created_at)
+            VALUES ($1, $2, $3, now(), now())`, [made[index], p, role])
+          return made
+        }, true)
+        // 3. Sign in through the CMS with the planted password.
+        const actors: Actor[] = []
+        for (const [index, role] of roles.entries()) {
+          const body = await expectStatus(await signIn(forgedEmail(label, role), planted), 200, `forged ${role} signs in`)
+          actors.push({ user: { id: ids[index], collection: 'users' } as TypedUser, token: body.token, id: ids[index] })
+        }
+        // 4. Publish through the authorized flow, then 5. read it anonymously.
+        const forged = await entry(actors[0], recordType, `Forged ${label}`)
+        for (const [index, action] of (['submit', 'approve', 'publish'] as const).entries()) await expectStatus(await step(actors[index], action, forged.id), 200, `forged ${action}`)
+        return publicGet(`record?siteId=${publicKey}&type=usec${stamp}&id=${forged.id}`)
+      }
+
+      // Positive control: with the CMS identity attestation the chain is complete.
+      assert.equal((await identityChain('control', true)).status, 200, 'positive control: the signed chain reaches the anonymous public read')
+
+      // The runtime credential alone: the chain stops at its first write, and so does every variant.
+      const before = await published()
+      await rejects(identityChain('thief', false), UNATTESTED_IDENTITY, 'accounts by SQL without the CMS')
+      for (const role of roles) await expectStatus(await signIn(forgedEmail('thief', role), planted), 401, `no forged ${role} account`)
+      const grant = (whom: number, role: string) => steal(async client => {
+        await client.query(`SELECT set_config('illapa.actor', $1, true)`, [String(admin.id)])
+        await client.query(`INSERT INTO site_memberships (user_id, site_id, role, updated_at, created_at) VALUES ($1, $2, $3, now(), now())`, [whom, p, role])
+      })
+      for (const role of roles) await rejects(grant(outsider.id, role), UNATTESTED_IDENTITY, `grant ${role} to a real account naming a real administrator`)
+      // Taking over existing accounts.
+      await rejects(stolen('UPDATE users SET hash = $2, salt = $3 WHERE id = $1', [outsider.id, plantedHash, plantedSalt]), UNATTESTED_IDENTITY, 'replace a password hash')
+      await expectStatus(await signIn(String(outsider.user.email), planted), 401, 'the planted password does not sign in')
+      await rejects(stolen(`UPDATE users SET role = 'administrator' WHERE id = $1`, [outsider.id]), UNATTESTED_IDENTITY, 'promote to administrator')
+      await rejects(stolen('UPDATE users SET email = $2 WHERE id = $1', [admin.id, `usec-thief-${stamp}@example.test`]), UNATTESTED_IDENTITY, 'redirect an administrator email')
+      const token = randomBytes(20).toString('hex')
+      await rejects(stolen(`UPDATE users SET reset_password_token = $2, reset_password_expiration = now() + interval '1 hour' WHERE id = $1`, [admin.id, token]),
+        UNATTESTED_IDENTITY, 'plant a reset token')
+      const reset = await http('POST', 'users/reset-password', undefined, { token, password: planted })
+      assert.notEqual(reset.status, 200, 'the planted reset token is unknown'); await reset.text()
+      await rejects(stolen(`INSERT INTO users_sessions (_order, _parent_id, id, created_at, expires_at) VALUES (99, $1, $2, now(), now() + interval '1 day')`,
+        [admin.id, `usec-forged-${stamp}`]), UNATTESTED_IDENTITY, 'add a session')
+      await asCMS(`UPDATE users SET lock_until = now() + interval '1 hour', login_attempts = 5 WHERE id = $1`, [blocked.id])
+      try { await rejects(stolen('UPDATE users SET lock_until = NULL, login_attempts = 0 WHERE id = $1', [blocked.id]), UNATTESTED_IDENTITY, 'unlock an account') }
+      finally { await asCMS('UPDATE users SET lock_until = NULL, login_attempts = 0 WHERE id = $1', [blocked.id]) }
+      // Governance grants.
+      await rejects(stolen(`INSERT INTO policy_delegations (site_key, user_id, decision, actor, updated_at, created_at) VALUES ($1, $2, 'grant', $3, now(), now())`,
+        [publicKey, outsider.id, admin.id]), UNATTESTED_IDENTITY, 'delegate policy authority')
+      const [{ next }] = await rows<{ next: number }>(`SELECT COALESCE(max(revision), 0)::integer + 1 AS next FROM editorial_policies WHERE site_key = $1 AND model = 'declarative-entries'`, [publicKey])
+      await rejects(stolen(`INSERT INTO editorial_policies (site_key, model, revision, reviewers, actor, updated_at, created_at) VALUES ($1, 'declarative-entries', $2, 1, $3, now(), now())`,
+        [publicKey, next, admin.id]), UNATTESTED_IDENTITY, 'issue a weaker policy')
+      // Removal (sign-out of everyone, revocations without audit by the CMS).
+      await rejects(stolen('DELETE FROM users_sessions WHERE _parent_id = $1', [admin.id]), UNATTESTED_IDENTITY, 'delete sessions')
+      await rejects(steal(async client => {
+        await client.query(`SELECT set_config('illapa.actor', $1, true)`, [String(admin.id)])
+        const { rows: removed } = await client.query('DELETE FROM site_memberships WHERE id = $1 RETURNING id', [grants[`${editor.id}:editor`]])
+        assert.equal(removed.length, 1, 'the grant exists')
+      }), UNATTESTED_IDENTITY, 'revoke a membership naming a real administrator')
+      await rejects(stolen('DELETE FROM users WHERE id = $1', [outsider.id]), UNATTESTED_IDENTITY, 'delete an account')
+      // Captured, foreign, malformed or cross-kind attestations do not help.
+      const captured = await steal(client => signIdentity(client))
+      const forgedRow = (label: string) => [`usec-replay-${label}-${stamp}@example.test`, plantedHash, plantedSalt]
+      const insertAccount = `INSERT INTO users (email, role, hash, salt, login_attempts, updated_at, created_at) VALUES ($1, 'member', $2, $3, 0, now(), now())`
+      await rejects(steal(async client => {
+        await client.query(`SELECT set_config('illapa.identity_attestation', $1, true)`, [captured])
+        await client.query(insertAccount, forgedRow('replayed'))
+      }), UNATTESTED_IDENTITY, 'replay of an identity attestation of another transaction')
+      const foreign = { id: key!.id, secret: randomBytes(32) }
+      await rejects(steal(async client => { await signIdentity(client, foreign); await client.query(insertAccount, forgedRow('foreign')) }), UNATTESTED_IDENTITY, 'same key id, another secret')
+      await rejects(steal(async client => { await signIdentity(client, { id: 'usec-unknown', secret: key!.secret }); await client.query(insertAccount, forgedRow('unknown')) }),
+        UNATTESTED_IDENTITY, 'unknown key id')
+      await rejects(steal(async client => {
+        await client.query(`SELECT set_config('illapa.identity_attestation', $1, true)`, [`${key!.id}:${'0'.repeat(64)}`])
+        await client.query(insertAccount, forgedRow('zero'))
+      }), UNATTESTED_IDENTITY, 'malformed digest')
+      // A decision attestation does not authorize identity writes, nor the reverse.
+      await rejects(steal(async client => {
+        const value = await sign(client, 'sites', { site_key: `usec-cross-${stamp}`, actor_id: null })
+        await client.query(`SELECT set_config('illapa.identity_attestation', $1, true)`, [value])
+        await client.query(insertAccount, forgedRow('cross'))
+      }), UNATTESTED_IDENTITY, 'a decision attestation as identity attestation')
+      await rejects(steal(async client => {
+        await presented(client, await signIdentity(client))
+        await client.query(`INSERT INTO sites (site_id, name, primary_locale, market, status, updated_at, created_at) VALUES ($1, 'x', 'en', 'global', 'active', now(), now())`, [`usec-cross-${stamp}`])
+      }), UNATTESTED, 'an identity attestation as decision attestation')
+      // Nothing was published and the draft the thief wanted stays private.
+      const wanted = await entry(editor, recordType, 'Wanted by the thief')
+      assert.equal(await published(), before, 'no publication was made')
+      assert.equal((await publicGet(`record?siteId=${publicKey}&type=usec${stamp}&id=${wanted.id}`)).status, 404, 'the draft stays private')
+      assert.equal((await rows('SELECT 1 FROM users WHERE email LIKE $1', [`usec-%thief%${stamp}%`])).length, 0, 'no thief account exists')
+    } finally { await thief.end() }
+  }
+
+  // ---------- 10b. Legitimate identity flows through the CMS, as illapa_app ----------
+  {
+    const victim = await person('lockout')
+    const email = String(victim.user.email)
+    const signIn = (secret: string) => http('POST', 'users/login', undefined, { email, password: secret })
+    // Failed attempts (written by Payload outside the request transaction) lock the account.
+    for (let attemptNumber = 0; attemptNumber < 5; attemptNumber++) await expectStatus(await signIn('wrong-password-for-the-lockout'), 401, 'wrong password')
+    const [locked] = await rows<{ attempts: number; locked: boolean }>(`SELECT login_attempts AS attempts, lock_until > now() AS locked FROM users WHERE id = $1`, [victim.id])
+    assert.equal(locked.locked, true, 'the lockout was written')
+    await expectStatus(await signIn(password), 401, 'locked account cannot sign in')
+    await expectStatus(await http('POST', 'users/unlock', admin, { email }), 200, 'administrator unlocks')
+    victim.token = (await expectStatus(await signIn(password), 200, 'sign in after unlock')).token
+    // Refresh and logout rewrite the sessions.
+    victim.token = (await expectStatus(await http('POST', 'users/refresh-token', victim), 200, 'refresh')).refreshedToken
+    await expectStatus(await http('POST', 'users/logout', victim), 200, 'logout')
+    const me = await expectStatus(await http('GET', 'users/me', victim), 200, 'me after logout')
+    assert.equal(me.user, null, 'the session was revoked')
+    // Password recovery: the throttling reservation, the token and the new hash.
+    await expectStatus(await http('POST', 'users/forgot-password', undefined, { email }), 200, 'forgot password')
+    const [{ token }] = await rows<{ token: string }>('SELECT reset_password_token AS token FROM users WHERE id = $1', [victim.id])
+    assert.ok(token, 'the reset token was written')
+    const renewed = 'usec-renewed-password-20-plus'
+    await expectStatus(await http('POST', 'users/reset-password', undefined, { token, password: renewed }), 200, 'reset password')
+    await expectStatus(await signIn(renewed), 200, 'sign in with the new password')
+    await expectStatus(await signIn(password), 401, 'the old password is gone')
+    // The CMS without its key refuses identity writes (503) and writes nothing.
+    const saved = { id: process.env.ILLAPA_ATTESTATION_KEY_ID, secret: process.env.ILLAPA_ATTESTATION_KEY }
+    delete process.env.ILLAPA_ATTESTATION_KEY_ID; delete process.env.ILLAPA_ATTESTATION_KEY
+    try {
+      await rejects(payload.update({ collection: 'users', id: victim.id, overrideAccess: true, data: { lockUntil: null } }), /attestation key unavailable/, 'Local API update without key')
+      await rejects(payload.create({ collection: 'site-memberships', user: admin.user, overrideAccess: false, data: { user: victim.id, site: a, role: 'editor' } }),
+        /attestation key unavailable/, 'Local API grant without key')
+    } finally { process.env.ILLAPA_ATTESTATION_KEY_ID = saved.id; process.env.ILLAPA_ATTESTATION_KEY = saved.secret }
+    assert.equal((await rows('SELECT 1 FROM site_memberships WHERE user_id = $1', [victim.id])).length, 0, 'no grant was written')
+  }
+
   // ---------- 9. Read-only role ----------
   const { pg } = payload.db as unknown as { pg: { Pool: new (options: { connectionString: string; max: number }) => Pool } }
   const reader = new pg.Pool({ connectionString: readonlyURL, max: 1 })
@@ -637,7 +829,7 @@ try {
     await rejects(reader.query(`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action) VALUES ('x', '1', '1', 1, 'create')`), /25006|read-only|42501|permission/i, 'read role cannot append')
   } finally { await reader.end() }
 
-  console.log('U-SEC: runtime role, attestation (forged, foreign, replayed, re-targeted), ledger, media, memberships, last recoverable administrator, REST/Local API negatives, TER-44 rounds, public routes and withdrawal order passed')
+  console.log('U-SEC: runtime role, attestation (forged, foreign, replayed, re-targeted), ledger, media, memberships, last recoverable administrator, REST/Local API negatives, TER-44 rounds, public routes, withdrawal order, identity chain and identity flows passed')
 } finally {
   await payload.destroy()
 }

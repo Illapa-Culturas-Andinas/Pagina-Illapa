@@ -14,6 +14,7 @@ import config from '../src/payload.config'
 import { declarativeFingerprint } from '../src/declarative/evidence'
 import { down, up } from '../src/migrations/20261126_233411_ter42_declarative_publication'
 import * as authority from '../src/migrations/20261127_100001_db_authority'
+import * as identity from '../src/migrations/20261202_120000_identity_attestation'
 
 const payload = await getPayload({ config })
 try {
@@ -27,7 +28,9 @@ try {
     const records = Number((await db.execute<{ total: number }>(sql`SELECT count(*)::integer AS total FROM declarative_entries`)).rows[0].total)
     assert.ok(records > 0, 'populated clone with declarative records required')
 
-    // Later migrations first: the ledger authority triggers would refuse this down's deletions.
+    // Later migrations first: the ledger authority triggers would refuse this down's deletions,
+    // and the identity guard (TER-34) calls functions of the authority migration.
+    await identity.down({ db, req, payload })
     await authority.down({ db, req, payload })
     await down({ db, req, payload }) // Includes the OID-bound disposable guard.
     const scalar = async (query: ReturnType<typeof sql>) => Object.values((await db.execute<Record<string, unknown>>(query)).rows[0])[0]
@@ -63,6 +66,7 @@ try {
       assert.equal(row.content_hash, declarativeFingerprint({ site: row.site_id, entry: row.id, revision: row.revision, definition: row.definition_id, values: row.snapshot }))
     }
     await authority.up({ db, req, payload })
+    await identity.up({ db, req, payload })
     throw rollback
   }), error => error === rollback)
   console.log('TER-42 publication migration: disposable down/up rehearsal passed')
