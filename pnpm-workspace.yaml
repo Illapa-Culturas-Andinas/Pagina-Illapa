@@ -7,6 +7,7 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+  "@scarf/scarf": false
 
 engineStrict: true
 autoInstallPeers: true

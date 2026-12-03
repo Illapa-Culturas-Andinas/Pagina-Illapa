@@ -48,17 +48,17 @@ test('site identifier, international market and hostname validation', () => {
   for (const value of ['https://example.com', 'Example.com', 'example.com/path', 'localhost']) assert.notEqual(hostname.validate(value), true)
 })
 
-test('site ID is immutable and domains remain pending', () => {
+test('site ID is immutable and domains remain pending', async () => {
+  // Async since TER-34: activation is attested inside the same hook.
   const change = Sites.hooks.beforeChange[0]
-  assert.throws(() => change({ operation: 'update', originalDoc: { siteId: 'site-a' }, data: { siteId: 'site-b' } }), /immutable/)
-  assert.throws(() => change({ operation: 'create', data: { domains: [{ verificationStatus: 'verified' }] } }), /not available/)
+  await assert.rejects(async () => change({ operation: 'update', originalDoc: { siteId: 'site-a' }, data: { siteId: 'site-b' } }), /immutable/)
+  await assert.rejects(async () => change({ operation: 'create', data: { domains: [{ verificationStatus: 'verified' }] } }), /not available/)
 })
 
-test('Media remains administrator-only until TER-11 provides site authorization', async () => {
-  for (const operation of ['read', 'create', 'update', 'delete']) {
-    assert.equal(await Media.access[operation]({ req: req(null) }), false)
-    assert.equal(await Media.access[operation]({ req: req(member) }), false)
-    assert.equal(await Media.access[operation]({ req: req(admin) }), true)
-    assert.equal(await Media.access[operation]({ req: req(admin, member) }), false)
+test('Media requires membership and rejects native mutations for every role', async () => {
+  assert.equal(await Media.access.read({ req: req(null) }), false)
+  for (const operation of ['create','update','delete']) for (const user of [null, member, admin]) {
+    assert.equal(await Media.access[operation]({ req: req(user) }), false)
+    assert.throws(() => Media.hooks.beforeOperation[0]({ operation, args: { overrideAccess: true } }))
   }
 })

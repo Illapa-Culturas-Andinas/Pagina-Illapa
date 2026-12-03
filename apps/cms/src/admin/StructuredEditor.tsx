@@ -42,9 +42,17 @@ export function StructuredEditor({ id, title, value, update, choices, readOnly }
 function EditorControls({ id, value, choices, readOnly }: { id: string; value: unknown; choices: Choices; readOnly: boolean }) {
   const [editor] = useLexicalComposerContext()
   const [target, setTarget] = useState(''), [message, setMessage] = useState('')
+  const [formats, setFormats] = useState({ bold: false, italic: false })
   const selection = useRef<RangeSelection | null>(null)
   useEffect(() => editor.registerUpdateListener(({ editorState }) => {
-    editorState.read(() => { const next = $getSelection(); if ($isRangeSelection(next)) selection.current = next.clone() })
+    editorState.read(() => {
+      const next = $getSelection()
+      if ($isRangeSelection(next)) {
+        selection.current = next.clone()
+        const active = { bold: next.hasFormat('bold'), italic: next.hasFormat('italic') }
+        setFormats(previous => previous.bold === active.bold && previous.italic === active.italic ? previous : active)
+      }
+    })
   }), [editor])
   useEffect(() => { editor.setEditable(!readOnly) }, [editor, readOnly])
   useEffect(() => {
@@ -71,16 +79,16 @@ function EditorControls({ id, value, choices, readOnly }: { id: string; value: u
     const next = $createLinkNode({ fields: { linkType: 'internal', newTab: false, doc: { relationTo, value: Number(value) } } })
     nodes[0].insertBefore(next); nodes.forEach(node => next.append(node)); setMessage('Enlace interno por identidad añadido.')
   })
-  const button = (text: string, action: () => void) => <button type="button" disabled={readOnly} onMouseDown={event => event.preventDefault()} onClick={action}>{text}</button>
+  const button = (text: string, action: () => void, pressed?: boolean) => <button type="button" disabled={readOnly} aria-pressed={pressed} onMouseDown={event => event.preventDefault()} onClick={action}>{text}</button>
   return <>
     <div role="group" aria-label={'Formato de ' + id}>
       {button('Párrafo', () => block('p'))}{button('H2', () => block('h2'))}{button('H3', () => block('h3'))}
       {button('Cita', () => block('quote'))}{button('Lista ordenada', () => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined))}
       {button('Lista sin orden', () => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined))}
-      {button('Negrita', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold'))}{button('Énfasis', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic'))}
+      {button('Negrita', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold'), formats.bold)}{button('Énfasis', () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic'), formats.italic)}
       {button('Deshacer', () => editor.dispatchCommand(UNDO_COMMAND, undefined))}{button('Rehacer', () => editor.dispatchCommand(REDO_COMMAND, undefined))}
       <label htmlFor={id + '-link'}>Destino del enlace interno<select id={id + '-link'} disabled={readOnly} value={target} onChange={event => setTarget(event.target.value)}>
-        <option value="">Seleccionar contenido del sitio</option>{Object.entries(choices ?? {}).flatMap(([type, docs]) => docs.map(doc => <option key={`${type}:${doc.id}`} value={`${type}:${doc.id}`}>{type}: {doc.title}</option>))}
+        <option value="">Seleccionar contenido del sitio</option>{Object.entries(choices ?? {}).filter(([type]) => type !== 'categories' && type !== 'tags' && type !== 'media').flatMap(([type, docs]) => docs.map(doc => <option key={`${type}:${doc.id}`} value={`${type}:${doc.id}`}>{type}: {doc.title}</option>))}
       </select></label>
       {button('Aplicar enlace', () => link())}{button('Quitar enlace', () => link(true))}
     </div><p role="status">{message}</p>

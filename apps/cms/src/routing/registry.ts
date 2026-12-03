@@ -2,6 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError, type PayloadRequest } from 'payload'
 import { transactionDB } from '../editorial/authority'
 import { normalizePathname } from './pathname'
+import { attest } from '../operations/attestation'
 
 /** Derived ownership index, never a second editable pathname. All calls run
  * under the TER-9 authority guard and the caller's PostgreSQL transaction.
@@ -32,8 +33,14 @@ export async function publishRoute(req: PayloadRequest, site: number, collection
     throw new APIError('Cambiar una URL publicada exige motivo, decisión y nota de impacto revisados.', 409)
   }
   await reserveRoute(req, site, collection, id, path)
-  if (old !== path) await db.execute(sql`UPDATE route_claims SET state = 'previous' WHERE site_id = ${site} AND collection = ${collection} AND document_id = ${id} AND state = 'published'`)
-  await db.execute(sql`UPDATE route_claims SET state = 'published' WHERE site_id = ${site} AND pathname = ${path} AND collection = ${collection} AND document_id = ${id}`)
+  // The attested route event is the decision; the database derives the published
+  // claim from it (illapa_route_publication) and retires the previous one.
+  await attest(db, 'route_events', { site_id: site, collection, document_id: id, version_id: version, old_pathname: old, pathname: path,
+    actor_id: actor, reviewer_id: reviewer, reason: change?.reason ?? null, decision: change?.decision ?? null, note: change?.note ?? null })
   await db.execute(sql`INSERT INTO route_events (site_id, collection, document_id, version_id, old_pathname, pathname, actor_id, reviewer_id, reason, decision, note)
     VALUES (${site}, ${collection}, ${id}, ${version}, ${old}, ${path}, ${actor}, ${reviewer}, ${change?.reason ?? null}, ${change?.decision ?? null}, ${change?.note ?? null})`)
+  // No rows match once the database has derived the claim. They only apply to a
+  // schema reverted below 20261127_100001 (disposable migrate:down), which keeps it operational.
+  await db.execute(sql`UPDATE route_claims SET state = 'previous' WHERE site_id = ${site} AND collection = ${collection} AND document_id = ${id} AND state = 'published' AND pathname <> ${path}`)
+  await db.execute(sql`UPDATE route_claims SET state = 'published' WHERE site_id = ${site} AND pathname = ${path} AND collection = ${collection} AND document_id = ${id} AND state <> 'published'`)
 }

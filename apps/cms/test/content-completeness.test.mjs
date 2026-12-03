@@ -53,3 +53,13 @@ test('valid multiple relations retain typed primitive identities and order', () 
     { collection: 'tours', id: '2', path: 'sections.items' },
   ])
 })
+
+test('complete content stays within the public relation projection budget', () => {
+  const fields = [relationship, { ...relationship, name: 'moreItems' }]
+  const refs = Array.from({ length: 179 }, (_, index) => ({ relationTo: 'pages', value: index + 1 }))
+  const within = { items: refs.slice(0, 100), moreItems: refs.slice(100, 178) }
+  assert.equal(validateContent(fields, within, true).length, 178)
+  const beyond = { ...within, moreItems: refs.slice(100) }
+  assert.equal(validateContent(fields, beyond, false).length, 179)
+  assert.throws(() => validateContent(fields, beyond, true), /máximo 178/)
+})
