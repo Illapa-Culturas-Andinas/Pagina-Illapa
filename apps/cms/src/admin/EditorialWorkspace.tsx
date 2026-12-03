@@ -3,49 +3,287 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import { StructuredEditor } from './StructuredEditor'
+import { DraftDiagnosticsPanel } from './DraftDiagnostics'
 import { snapshot } from './draftState'
 
 type Data = Record<string, unknown>
-type Field = { name: string; type: string; required?: boolean; fields?: Field[]; blocks?: { slug: string; fields: Field[] }[]; options?: (string | { label: string; value: string })[]; relationTo?: string | string[]; hasMany?: boolean }
+type MediaKind = 'image' | 'document'
+type Choice = { id: number; title: string; label?: string; description?: string; kind?: MediaKind; state?: string }
+type BlockMeta = { slug: string; label: string; description?: string; fields: Field[] }
+type Field = {
+  name: string
+  type: string
+  label?: string
+  description?: string
+  defaultValue?: boolean
+  step?: 1 | 'any'
+  min?: number
+  max?: number
+  required?: boolean
+  fields?: Field[]
+  blocks?: BlockMeta[]
+  options?: (string | { label: string; value: string })[]
+  relationTo?: string | string[]
+  hasMany?: boolean
+  mediaKind?: MediaKind
+  approvedMedia?: boolean
+  mediaUsageField?: 'usage'
+}
 type Site = { site_id: string; name: string; roles: string[]; status: string }
 type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string }
 type Selection = { siteId: string; collection: string; id: string; page: number }
 const key = (value: Selection) => [value.siteId, value.collection, value.id, value.page].join('|')
 const query = (value: Selection) => new URLSearchParams({ ...(value.siteId ? { siteId: value.siteId, collection: value.collection } : {}), page: String(value.page), ...(value.id ? { id: value.id } : {}) })
 
-type Workspace = { sites: Site[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, { id: number; title: string }[]>; history?: Data[]; routes?: Data[]; inbound?: Data[] }
-const labels: Record<string, string> = { title: 'Título', summary: 'Resumen', body: 'Contenido', pathname: 'Ruta propuesta', routeChange: 'Cambio de URL publicada', reason: 'Motivo', decision: 'Decisión', note: 'Impacto y plan de enlaces', seo: 'SEO', description: 'Descripción', indexIntent: 'Intención de indexación', reviewAt: 'Próxima revisión', productIdentity: 'Identidad de producto', durationDays: 'Duración (días)', itinerary: 'Itinerario', stage: 'Etapa', inclusions: 'Inclusiones', exclusions: 'Exclusiones', difficulty: 'Dificultad', faq: 'Preguntas frecuentes', question: 'Pregunta', answer: 'Respuesta', parent: 'Destino padre', geographicDescription: 'Información geográfica', activityIdentity: 'Identidad de actividad', tours: 'Tours', destinations: 'Destinos', experiences: 'Experiencias', articles: 'Artículos', pages: 'Páginas', contextualLinks: 'Enlaces contextuales', target: 'Contenido relacionado', highlights: 'Destacados (orden editorial)', caption: 'Leyenda', primaryTopic: 'Tema principal', searchIntent: 'Intención de búsqueda', authorName: 'Autor', editorialKind: 'Tipo editorial', sources: 'Fuentes', pageKind: 'Tipo de página', sections: 'Bloques aprobados', items: 'Selección de contenido', heading: 'Encabezado', mediaReferences: 'Referencias de medios (TER-11)', assetReference: 'Referencia de activo', rightsEvidence: 'Evidencia de autorización', alt: 'Texto alternativo', usage: 'Uso', commercialReference: 'Referencia comercial', verificationEvidence: 'Evidencia verificada', label: 'Etiqueta', market: 'Mercado' }
+type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[] }
+const labels: Record<string, string> = { slug: 'Slug', sortOrder: 'Orden editorial', image: 'Imagen', media: 'Medios', category: 'Categoría', tag: 'Etiqueta', item: 'Elemento', 'site-settings': 'Ajustes del sitio', tagline: 'Lema', contactName: 'Nombre de contacto', contactEmail: 'Correo de contacto', contactPhone: 'Teléfono de contacto', mainNavigation: 'Navegación principal', footerNavigation: 'Navegación del pie', seoTitle: 'Título SEO', seoDescription: 'Descripción SEO', title: 'Título', summary: 'Resumen', body: 'Contenido', pathname: 'Ruta propuesta', routeChange: 'Cambio de URL publicada', reason: 'Motivo', decision: 'Decisión', note: 'Impacto y plan de enlaces', seo: 'SEO', description: 'Descripción', indexIntent: 'Intención de indexación', reviewAt: 'Próxima revisión', productIdentity: 'Identidad de producto', durationDays: 'Duración (días)', itinerary: 'Itinerario', stage: 'Etapa', inclusions: 'Inclusiones', exclusions: 'Exclusiones', difficulty: 'Dificultad', faq: 'Preguntas frecuentes', question: 'Pregunta', answer: 'Respuesta', parent: 'Término superior', categories: 'Categorías', tags: 'Etiquetas', geographicDescription: 'Información geográfica', activityIdentity: 'Identidad de actividad', tours: 'Tours', destinations: 'Destinos', experiences: 'Experiencias', articles: 'Artículos', pages: 'Páginas', contextualLinks: 'Enlaces contextuales', target: 'Contenido relacionado', highlights: 'Destacados (orden editorial)', caption: 'Leyenda', primaryTopic: 'Tema principal', searchIntent: 'Intención de búsqueda', authorName: 'Autor', editorialKind: 'Tipo editorial', sources: 'Fuentes', pageKind: 'Tipo de página', sections: 'Bloques aprobados', items: 'Selección de contenido', heading: 'Encabezado', mediaReferences: 'Referencias de medios (TER-11)', assetReference: 'Referencia de activo', rightsEvidence: 'Evidencia de autorización', alt: 'Texto alternativo', usage: 'Uso', commercialReference: 'Referencia comercial', verificationEvidence: 'Evidencia verificada', label: 'Etiqueta', market: 'Mercado' }
 const label = (key: string) => labels[key] ?? key
 Object.assign(labels, { openGraphTitle: 'Título social (Open Graph)', openGraphDescription: 'Descripción social', consultedAt: 'Fecha de consulta', reviewedAt: 'Fecha de revisión', contentUpdatedAt: 'Fecha de actualización', cta: 'Llamada a la acción', url: 'URL de la fuente' })
-const optionLabels: Record<string, string> = { index: 'Indexar (intención editorial)', noindex: 'No indexar', replace: 'Sustituir URL', 'redirect-proposal': 'Proponer redirección (sin activarla)', home: 'Portada', institutional: 'Institucional', 'commercial-hub': 'Hub comercial', library: 'Biblioteca', guide: 'Guía', pillar: 'Pilar', cluster: 'Artículo de cluster', comparison: 'Comparativa', easy: 'Fácil', moderate: 'Moderada', challenging: 'Exigente', expert: 'Experto', gallery: 'Galería', social: 'Imagen social', prose: 'Texto', selection: 'Selección editorial' }
-function Fields({ fields, data, update, choices, readOnly, prefix = '' }: { fields: Field[]; data: Data; update: (data: Data) => void; choices: Workspace['choices']; readOnly: boolean; prefix?: string }) {
+Object.assign(labels, { asset: 'Medio gobernado' })
+const optionLabels: Record<string, string> = { index: 'Indexar (intención editorial)', noindex: 'No indexar', unspecified: 'Sin especificar', replace: 'Sustituir URL', 'redirect-proposal': 'Proponer redirección (sin activarla)', home: 'Portada', institutional: 'Institucional', 'commercial-hub': 'Hub comercial', library: 'Biblioteca', guide: 'Guía', pillar: 'Pilar', cluster: 'Artículo de cluster', comparison: 'Comparativa', easy: 'Fácil', moderate: 'Moderada', challenging: 'Exigente', expert: 'Experto', gallery: 'Galería (imagen)', social: 'Imagen social', prose: 'Texto', selection: 'Selección editorial' }
+Object.assign(optionLabels, { document: 'Documento privado (PDF)' })
+
+const mediaKindLabel = (kind?: string) => kind === 'document' ? 'PDF (documento)' : kind === 'image' ? 'Imagen' : 'Medio'
+const mediaKindShort = (kind?: string) => kind === 'document' ? 'PDF' : kind === 'image' ? 'Imagen' : ''
+const mediaStateLabel = (state?: string) => ({ draft: 'borrador', 'in-review': 'en revisión', approved: 'aprobado', published: 'publicado' }[state ?? ''] ?? state ?? '')
+const mediaUsageKind = (usage: unknown): MediaKind | undefined => usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' || usage === 'hero' ? 'image' : undefined
+const fieldLabel = (field: Field, collection: string) => field.name === 'parent' && collection === 'destinations'
+  ? 'Destino padre'
+  : field.name === 'title' && collection === 'site-settings'
+    ? field.label ?? label(field.name)
+    : labels[field.name] ?? field.label ?? field.name
+const fieldTitle = (field: Field, collection: string) => fieldLabel(field, collection) + (field.required ? ' *' : '')
+const describedIds = (...ids: (string | undefined)[]) => { const list = ids.filter(Boolean); return list.length ? list.join(' ') : undefined }
+
+function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, readOnly, collection }: {
+  id: string; title: string; baseLabel: string; field: Field; rows: Data[]; setRows: (next: Data[]) => void; choices: Workspace['choices']; readOnly: boolean; collection: string
+}) {
+  // Bump version only on row reorder/removal so nested Lexical editors re-initialize cleanly without losing focus while typing.
+  const [version, setVersion] = useState(0)
+  const [announcement, setAnnouncement] = useState('')
+  const pendingFocus = useRef<{ index: number; control: 'up' | 'down' | 'remove' | 'add' | 'row' } | null>(null)
+  const controlRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
+  const rowRefs = useRef<Map<number, HTMLFieldSetElement>>(new Map())
+  const addRef = useRef<HTMLButtonElement | null>(null)
+  const setControlRef = (index: number, control: 'up' | 'down' | 'remove') => (node: HTMLButtonElement | null) => {
+    const refKey = `${index}:${control}`
+    if (node) controlRefs.current.set(refKey, node)
+    else controlRefs.current.delete(refKey)
+  }
+
+  useEffect(() => {
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = null
+    if (target.control === 'add') {
+      if (addRef.current && !addRef.current.disabled) addRef.current.focus()
+      return
+    }
+    if (target.control === 'row') {
+      rowRefs.current.get(target.index)?.focus()
+      return
+    }
+    const candidates: ('up' | 'down' | 'remove')[] = target.control === 'up'
+      ? ['up', 'down', 'remove']
+      : target.control === 'down'
+        ? ['down', 'up', 'remove']
+        : ['remove', 'up', 'down']
+    for (const control of candidates) {
+      const button = controlRefs.current.get(`${target.index}:${control}`)
+      if (button && !button.disabled) { button.focus(); break }
+    }
+  }, [version, rows.length])
+
+  const rowLabel = (row: Data, index: number) => {
+    const blockMeta = field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType) : undefined
+    return blockMeta ? `${index + 1} ${blockMeta.label}` : `${index + 1} · ${baseLabel}`
+  }
+
+  const moveRow = (index: number, direction: -1 | 1) => {
+    if (readOnly) return
+    const target = index + direction
+    if (target < 0 || target >= rows.length) return
+    const next = [...rows]
+    ;[next[index], next[target]] = [next[target], next[index]]
+    pendingFocus.current = { index: target, control: direction === -1 ? 'up' : 'down' }
+    setVersion(previous => previous + 1)
+    setAnnouncement(`${rowLabel(rows[index], index)} movido a la posición ${target + 1} de ${rows.length}.`)
+    setRows(next)
+  }
+
+  const removeRow = (index: number) => {
+    if (readOnly) return
+    const next = rows.filter((_, at) => at !== index)
+    pendingFocus.current = next.length > 0 ? { index: Math.min(index, next.length - 1), control: 'remove' } : { index: 0, control: 'add' }
+    setVersion(previous => previous + 1)
+    setAnnouncement(`${rowLabel(rows[index], index)} quitado. Quedan ${next.length}.`)
+    setRows(next)
+  }
+
+  const addRow = (initial: Data, addedLabel: string) => {
+    if (readOnly) return
+    const next = [...rows, initial]
+    pendingFocus.current = { index: next.length - 1, control: 'row' }
+    setAnnouncement(`${addedLabel} añadido en la posición ${next.length}.`)
+    setRows(next)
+  }
+
+  const descId = field.description ? `${id}-description` : undefined
+  return <fieldset aria-describedby={descId}><legend>{title}</legend>
+    {field.description && <p id={descId} className="field-description">{field.description}</p>}
+    {rows.map((row, index) => {
+      const blockMeta = field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType) : undefined
+      const rowHeading = rowLabel(row, index)
+      const legendId = `${id}.${index}.legend`
+      const blockDescId = blockMeta?.description ? `${id}.${index}.description` : undefined
+      const rowMediaKind = field.type === 'array' && field.mediaUsageField === 'usage' ? mediaUsageKind(row.usage) : undefined
+      return <fieldset key={`${version}-${index}`} tabIndex={-1} ref={node => {
+        if (node) rowRefs.current.set(index, node)
+        else rowRefs.current.delete(index)
+      }} aria-describedby={blockDescId}>
+        <legend id={legendId}>{rowHeading}</legend>
+        {blockMeta?.description && <p id={blockDescId} className="field-description">{blockMeta.description}</p>}
+        <Fields fields={field.type === 'blocks' ? blockMeta?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} collection={collection} prefix={`${id}.${index}.`} mediaKindHint={rowMediaKind} update={next => setRows(rows.map((current, at) => at === index ? next : current))} />
+        <div className="row-actions" role="group" aria-label={`Controles de orden y eliminación para ${rowHeading}`}>
+          <button ref={setControlRef(index, 'up')} type="button" disabled={readOnly || index === 0} aria-label={`Subir ${rowHeading}`} aria-describedby={legendId} onClick={() => moveRow(index, -1)}>Subir {index + 1}</button>
+          <button ref={setControlRef(index, 'down')} type="button" disabled={readOnly || index === rows.length - 1} aria-label={`Bajar ${rowHeading}`} aria-describedby={legendId} onClick={() => moveRow(index, 1)}>Bajar {index + 1}</button>
+          <button ref={setControlRef(index, 'remove')} type="button" disabled={readOnly} aria-label={`Quitar ${rowHeading}`} aria-describedby={legendId} onClick={() => removeRow(index)}>Quitar {index + 1}</button>
+        </div>
+      </fieldset>
+    })}
+    {field.type === 'blocks' ? <>
+      <div className="block-actions">{field.blocks?.map((block, at) => <button key={block.slug} ref={at === 0 ? addRef : undefined} type="button" disabled={readOnly} aria-describedby={block.description ? `${id}.block-${block.slug}-desc` : undefined} onClick={() => addRow({ blockType: block.slug }, block.label)}>Añadir {block.label}</button>)}</div>
+      {field.blocks?.some(block => block.description) && <div className="block-descriptions">{field.blocks.filter(block => block.description).map(block => <p key={block.slug} id={`${id}.block-${block.slug}-desc`} className="field-description">{block.label}: {block.description}</p>)}</div>}
+    </> : <button ref={addRef} type="button" disabled={readOnly} onClick={() => addRow({}, baseLabel)}>Añadir {baseLabel}</button>}
+    <p className="sr-only" aria-live="polite">{announcement}</p>
+  </fieldset>
+}
+
+function Fields({ fields, data, update, choices, readOnly, collection, prefix = '', mediaKindHint }: {
+  fields: Field[]; data: Data; update: (data: Data) => void; choices: Workspace['choices']; readOnly: boolean; collection: string; prefix?: string; mediaKindHint?: MediaKind
+}) {
   return <>{fields.map(field => {
     const value = data[field.name], id = prefix + field.name
-    const set = (value: unknown) => update({ ...data, [field.name]: value })
-    const title = label(field.name) + (field.required ? ' *' : '')
-    if (field.type === 'group') return <fieldset key={id}><legend>{title}</legend><Fields fields={field.fields ?? []} data={(value as Data) ?? {}} update={set} choices={choices} readOnly={readOnly} prefix={id + '.'} /></fieldset>
+    const set = (nextValue: unknown) => update({ ...data, [field.name]: nextValue })
+    const baseLabel = fieldLabel(field, collection)
+    const title = fieldTitle(field, collection)
+    const descId = field.description ? `${id}-description` : undefined
+    if (field.type === 'group') {
+      return <fieldset key={id} aria-describedby={descId}><legend>{title}</legend>
+        {field.description && <p id={descId} className="field-description">{field.description}</p>}
+        <Fields fields={field.fields ?? []} data={(value as Data) ?? {}} update={set} choices={choices} readOnly={readOnly} collection={collection} prefix={id + '.'} />
+      </fieldset>
+    }
     if (field.type === 'array' || field.type === 'blocks') {
       const rows = Array.isArray(value) ? value as Data[] : []
-      return <fieldset key={id}><legend>{title}</legend>{rows.map((row, index) => <fieldset key={index}><legend>{index + 1}</legend>
-        <Fields fields={field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType)?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} prefix={`${id}.${index}.`} update={next => set(rows.map((current, at) => at === index ? next : current))} />
-        <button type="button" onClick={() => set(rows.filter((_, at) => at !== index))}>Quitar {index + 1}</button>
-        {index > 0 && <button type="button" onClick={() => { const next = [...rows]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; set(next) }}>Subir {index + 1}</button>}
-      </fieldset>)}{field.type === 'blocks' ? field.blocks?.map(block => <button key={block.slug} type="button" onClick={() => set([...rows, { blockType: block.slug }])}>Añadir {optionLabels[block.slug] ?? block.slug}</button>) : <button type="button" onClick={() => set([...rows, {}])}>Añadir {label(field.name)}</button>}</fieldset>
+      return <RepeatableField key={id} id={id} title={title} baseLabel={baseLabel} field={field} rows={rows} setRows={set} choices={choices} readOnly={readOnly} collection={collection} />
     }
     if (field.type === 'relationship') {
       const types = typeof field.relationTo === 'string' ? [field.relationTo] : field.relationTo ?? []
       const poly = Array.isArray(field.relationTo)
+      const isMediaField = types.includes('media')
+      const requiredMediaKind = isMediaField ? (field.mediaKind ?? mediaKindHint) : undefined
+      const requireApprovedMedia = isMediaField && field.approvedMedia === true
       const encode = (item: unknown) => poly && item && typeof item === 'object' ? `${(item as Data).relationTo}:${(item as Data).value}` : `${types[0]}:${item}`
-      const decode = (key: string) => { const [relationTo, id] = key.split(':'); return poly ? { relationTo, value: Number(id) } : Number(id) }
+      const decode = (rawKey: string) => { const [relationTo, docId] = rawKey.split(':'); return poly ? { relationTo, value: Number(docId) } : Number(docId) }
       const selected = field.hasMany ? (Array.isArray(value) ? value.map(encode) : []) : value ? encode(value) : ''
-      return <label key={id} htmlFor={id}>{title}<select id={id} multiple={field.hasMany} value={selected} onChange={event => set(field.hasMany ? Array.from(event.target.selectedOptions).map(option => decode(option.value)) : event.target.value ? decode(event.target.value) : null)}>
-        {!field.hasMany && <option value="">Sin selección</option>}{types.flatMap(type => (choices?.[type] ?? []).map(doc => <option key={`${type}:${doc.id}`} value={`${type}:${doc.id}`}>{label(type)}: {doc.title || '#' + doc.id}</option>))}
-      </select></label>
+      const available = types.flatMap(type => (choices?.[type] ?? []).flatMap(doc => {
+        if (type === 'media') {
+          if (requiredMediaKind && doc.kind && doc.kind !== requiredMediaKind) return []
+          if (requireApprovedMedia && doc.state && !['approved', 'published'].includes(doc.state)) return []
+          const tags = [mediaKindShort(doc.kind), mediaStateLabel(doc.state)].filter(Boolean).join(' · ')
+          const display = doc.label || doc.title || '#' + doc.id
+          return [{ key: `${type}:${doc.id}`, text: `${label(type)}: ${display}${tags ? ` [${tags}]` : ''}` }]
+        }
+        return [{ key: `${type}:${doc.id}`, text: `${label(type)}: ${doc.label || doc.title || '#' + doc.id}` }]
+      }))
+      const incompatibleWarnings: string[] = []
+      const selectedMediaDocs: Choice[] = []
+      // Preserve selections outside the current title-search page or incompatible with a changed usage/type constraint.
+      for (const selectedKey of Array.isArray(selected) ? selected : selected ? [selected] : []) {
+        const [type, docId] = selectedKey.split(':')
+        const match = choices?.[type]?.find(doc => String(doc.id) === docId)
+        if (type === 'media' && match) selectedMediaDocs.push(match)
+        if (!available.some(option => option.key === selectedKey)) {
+          if (type === 'media' && match) {
+            if (requiredMediaKind && match.kind && match.kind !== requiredMediaKind) {
+              incompatibleWarnings.push(`El medio "${match.label || match.title}" es de tipo ${mediaKindLabel(match.kind)}; este campo requiere ${mediaKindLabel(requiredMediaKind)}.`)
+            } else if (requireApprovedMedia && match.state && !['approved', 'published'].includes(match.state)) {
+              incompatibleWarnings.push(`El medio "${match.label || match.title}" está ${mediaStateLabel(match.state)}; requiere estado aprobado o publicado.`)
+            }
+            const tags = [mediaKindShort(match.kind), mediaStateLabel(match.state), 'Incompatible'].filter(Boolean).join(' · ')
+            available.push({ key: selectedKey, text: `${label(type)}: ${match.label || match.title || '#' + docId} [${tags}]` })
+          } else {
+            available.push({ key: selectedKey, text: label(type) + ': #' + docId })
+          }
+        }
+      }
+      const mediaMetaId = isMediaField ? `${id}-media-meta` : undefined
+      const warningId = incompatibleWarnings.length ? `${id}-media-warning` : undefined
+      return <div key={id} className="editorial-field">
+        <label htmlFor={id}>{title}</label>
+        <select id={id} multiple={field.hasMany} value={selected} aria-describedby={describedIds(descId, mediaMetaId, warningId)} onChange={event => set(field.hasMany ? Array.from(event.target.selectedOptions).map(option => decode(option.value)) : event.target.value ? decode(event.target.value) : null)}>
+          {!field.hasMany && <option value="">Sin selección</option>}{available.map(option => <option key={option.key} value={option.key}>{option.text}</option>)}
+        </select>
+        {field.description && <p id={descId} className="field-description">{field.description}</p>}
+        {isMediaField && <p id={mediaMetaId} className="field-hint">
+          {requiredMediaKind ? `Tipo admitido: ${mediaKindLabel(requiredMediaKind)}.` : 'Tipo admitido: Imagen o PDF según el uso.'}
+          {requireApprovedMedia ? ' Solo medios aprobados o publicados.' : ''}
+          {selectedMediaDocs.map(doc => ` Seleccionado: ${doc.label || doc.title} (${mediaKindLabel(doc.kind)}${doc.state ? `, ${mediaStateLabel(doc.state)}` : ''}${doc.description ? ` — ${doc.description}` : ''}).`).join('')}
+          {available.length === 0 ? ` No hay medios disponibles${requiredMediaKind ? ` de tipo ${mediaKindLabel(requiredMediaKind)}` : ''}.` : ''}
+        </p>}
+        {incompatibleWarnings.length > 0 && <p id={warningId} className="field-warning">{incompatibleWarnings.join(' ')}</p>}
+      </div>
     }
-    if (field.type === 'select') return <label key={id} htmlFor={id}>{title}<select id={id} value={String(value ?? '')} onChange={event => set(event.target.value || null)}><option value="">Seleccionar</option>{field.options?.map(option => { const key = typeof option === 'string' ? option : option.value; return <option key={key} value={key}>{typeof option === 'string' ? optionLabels[option] ?? option : option.label}</option> })}</select></label>
-    if (field.type === 'richText') return <StructuredEditor key={id} id={id} title={title} value={value} update={set} choices={choices} readOnly={readOnly} />
-    if (field.type === 'textarea') return <label key={id} htmlFor={id}>{title}<textarea id={id} rows={5} value={String(value ?? '')} onChange={event => set(event.target.value)} /></label>
-    return <label key={id} htmlFor={id}>{title}<input id={id} type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} value={field.type === 'date' ? String(value ?? '').slice(0, 10) : String(value ?? '')} onChange={event => set(field.type === 'number' ? event.target.value === '' ? null : Number(event.target.value) : event.target.value || null)} /></label>
+    if (field.type === 'checkbox') {
+      return <div key={id} className="editorial-field">
+        <label htmlFor={id}><input id={id} type="checkbox" aria-describedby={descId} checked={value === undefined ? field.defaultValue === true : value === true} onChange={event => set(event.target.checked)} />{title}</label>
+        {field.description && <p id={descId} className="field-description">{field.description}</p>}
+      </div>
+    }
+    if (field.type === 'number') {
+      return <div key={id} className="editorial-field">
+        <label htmlFor={id}>{title}</label>
+        <input id={id} type="number" step={field.step} min={field.min} max={field.max} aria-describedby={descId} value={typeof value === 'number' ? value : ''} onChange={event => set(event.target.value === '' ? null : event.target.valueAsNumber)} />
+        {field.description && <p id={descId} className="field-description">{field.description}</p>}
+      </div>
+    }
+    if (field.type === 'select') {
+      const selectedAsset = field.name === 'usage' && data.asset !== undefined && data.asset !== null
+        ? choices?.media?.find(doc => String(doc.id) === String(data.asset))
+        : undefined
+      const usageHint = selectedAsset?.kind && !value
+        ? `El medio seleccionado es ${mediaKindLabel(selectedAsset.kind)}; seleccione ${selectedAsset.kind === 'document' ? 'Documento privado (PDF)' : 'Galería o Imagen social'}.`
+        : ''
+      const usageHintId = usageHint ? `${id}-usage-hint` : undefined
+      return <div key={id} className="editorial-field">
+        <label htmlFor={id}>{title}</label>
+        <select id={id} value={String(value ?? '')} aria-describedby={describedIds(descId, usageHintId)} onChange={event => set(event.target.value || null)}>
+          <option value="">Seleccionar</option>
+          {field.options?.map(option => { const optKey = typeof option === 'string' ? option : option.value; return <option key={optKey} value={optKey}>{typeof option === 'string' ? optionLabels[option] ?? option : option.label}</option> })}
+        </select>
+        {field.description && <p id={descId} className="field-description">{field.description}</p>}
+        {usageHint && <p id={usageHintId} className="field-hint">{usageHint}</p>}
+      </div>
+    }
+    if (field.type === 'richText') {
+      return <div key={id} className="editorial-field">
+        <StructuredEditor id={id} title={title} value={value} update={set} choices={choices} readOnly={readOnly} />
+        {field.description && <p id={descId} className="field-description">{field.description}</p>}
+      </div>
+    }
+    if (field.type === 'textarea') {
+      return <div key={id} className="editorial-field">
+        <label htmlFor={id}>{title}</label>
+        <textarea id={id} rows={5} aria-describedby={descId} value={String(value ?? '')} onChange={event => set(event.target.value)} />
+        {field.description && <p id={descId} className="field-description">{field.description}</p>}
+      </div>
+    }
+    return <div key={id} className="editorial-field">
+      <label htmlFor={id}>{title}</label>
+      <input id={id} type={field.type === 'date' ? 'date' : 'text'} aria-describedby={descId} value={field.type === 'date' ? String(value ?? '').slice(0, 10) : String(value ?? '')} onChange={event => set(event.target.value || null)} />
+      {field.description && <p id={descId} className="field-description">{field.description}</p>}
+    </div>
   })}</>
 }
 
@@ -82,7 +320,14 @@ export function EditorialWorkspace() {
     local.current = data; baseline.current = snapshot(data)
     setWorkspace(next); setContent(data); setSaved(snapshot(data)); setLoadedKey(key(value)); setGeneration(previous => previous + 1)
   }, [])
-  const navigate = (next: Selection) => { sequence.current++; choiceSequence.current++; selectionRef.current = next; acknowledged.current = null; setSelected(next); setNotice(''); setPathCheck('') }
+  const navigate = (next: Selection) => {
+    if (next.siteId !== selectionRef.current.siteId) {
+      setWorkspace(previous => ({ sites: previous.sites, models: previous.models }))
+      local.current = {}; baseline.current = snapshot({})
+      setContent({}); setSaved(snapshot({})); setChoiceQuery('')
+    }
+    sequence.current++; choiceSequence.current++; selectionRef.current = next; acknowledged.current = null; setSelected(next); setNotice(''); setPathCheck('')
+  }
   const protect = (action: () => void) => {
     if (operation.current) return
     if (snapshot(local.current) !== baseline.current) setPending(() => action)
@@ -156,7 +401,7 @@ export function EditorialWorkspace() {
   const searchChoices = async () => {
     const token = ++choiceSequence.current, context = sequence.current
     try {
-      const result = await request('/api/editorial/workspace?' + new URLSearchParams({ siteId, mode: 'choices', q: choiceQuery }))
+      const result = await request('/api/editorial/workspace?' + new URLSearchParams({ siteId, collection, mode: 'choices', q: choiceQuery }))
       if (token !== choiceSequence.current || context !== sequence.current) return
       setWorkspace(previous => ({ ...previous, choices: Object.fromEntries(Object.entries(result.choices as NonNullable<Workspace['choices']>).map(([type, docs]) => [type,
         [...new Map([...(previous.choices?.[type] ?? []), ...docs].map(doc => [doc.id, doc])).values()]])) }))
@@ -193,7 +438,7 @@ export function EditorialWorkspace() {
     <div className="editorial-status" aria-label="Estado del documento">
       <span className="status-pill"><i /> Estado: {stateLabel}</span>
       <span className="status-pill">Versión: {resource?.version_id ?? 'sin guardar'}</span>
-      <span className="status-pill">Ruta publicada: {resource?.published_pathname ?? 'ninguna'}</span>
+      {allFields.some(field => field.name === 'pathname') && <span className="status-pill">Ruta publicada: {resource?.published_pathname ?? 'ninguna'}</span>}
       {dirty && <span className="status-pill status-pill--dirty">Cambios sin guardar</span>}
     </div>
     {error && <p className="editorial-message editorial-message--error" role="alert">{error}</p>}
@@ -208,20 +453,21 @@ export function EditorialWorkspace() {
         {!siteId ? <section className="editorial-card editorial-welcome"><span className="editorial-welcome-icon">✦</span><h2>Todo comienza con un sitio</h2><p>Seleccione un sitio para crear, revisar o publicar contenido.</p></section> : <>
           <form id="editorial-form" onSubmit={event => { event.preventDefault(); void run(id ? 'edit' : 'create') }}>
               <section className="editorial-card" hidden={section !== 'content'}><h2>Contenido de la versión</h2><p className="editorial-card-description">Escriba y organice la información principal de esta pieza.</p>
-                <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`content-${generation}`} fields={mainFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /></fieldset>
-                <p className="editorial-hint" role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p>
+                <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`content-${generation}`} fields={mainFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>
+                {allFields.some(field => field.name === 'pathname') && <p className="editorial-hint" role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p>}
               </section>
               <div hidden={section !== 'seo'}>
                 <section className="editorial-card"><h2>SEO y ruta</h2><p className="editorial-card-description">Defina cómo se describe y encuentra este contenido.</p>
-                  <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`seo-${generation}`} fields={seoFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /></fieldset>
+                  <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`seo-${generation}`} fields={seoFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>
                 </section>
                 <section className="editorial-card"><h2>Relaciones</h2><p className="editorial-card-description">Vincule contenido existente de este mismo sitio.</p>
                   <label htmlFor="editorial-choices">Buscar relaciones por título</label><input id="editorial-choices" value={choiceQuery} onChange={event => setChoiceQuery(event.target.value)} />
                   <button type="button" className="editorial-button" onClick={() => void searchChoices()}>Buscar contenidos relacionados</button>
-                  <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`relations-${generation}`} fields={relationFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} /></fieldset>
+                  <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`relations-${generation}`} fields={relationFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>
                 </section>
               </div>
           </form>
+          {collection === 'pages' && resource && <div hidden={section !== 'content'}><DraftDiagnosticsPanel key={`${siteId}:${id}:${resource.version_id}`} siteId={siteId} id={id} version={resource.version_id} editorialState={resource.state} dirty={dirty} /></div>}
           <section className="editorial-card editorial-publication" hidden={section !== 'publication'}>
             <p className="editorial-eyebrow">FLUJO EDITORIAL</p><h2>Revisión y publicación</h2>
             <p className="editorial-card-description">Cada versión debe ser revisada por una persona distinta de su autor antes de publicarse.</p>
@@ -242,7 +488,7 @@ export function EditorialWorkspace() {
           <label htmlFor="editorial-site">Sitio</label><select id="editorial-site" disabled={busy} value={siteId} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, siteId: value, id: '', page: 1 })) }}><option value="">Seleccione un sitio</option>{workspace.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name} ({siteStates[site.status] ?? site.status})</option>)}</select>
           {!loading && !workspace.sites.length && <p className="editorial-hint">No tiene membresías editoriales vigentes. Otro administrador debe conceder los roles por sitio.</p>}
           {siteId && <>
-            <label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{['pages', 'tours', 'destinations', 'experiences', 'articles'].map(type => <option key={type} value={type}>{label(type)}</option>)}</select>
+            <label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{workspace.models?.map(model => <option key={model.slug} value={model.slug}>{model.label}</option>)}</select>
             <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
             {(workspace.totalPages ?? 1) > 1 && <div className="editorial-pagination"><button type="button" disabled={page <= 1 || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page - 1 }))}>Anterior</button><span>Página {page}</span><button type="button" disabled={page >= (workspace.totalPages ?? 1) || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page + 1 }))}>Siguiente</button></div>}
             <dl className="document-meta"><div><dt>Estado</dt><dd>{stateLabel}</dd></div><div><dt>Versión</dt><dd>{resource?.version_id ?? 'Sin guardar'}</dd></div><div><dt>Ruta publicada</dt><dd>{resource?.published_pathname ?? 'Ninguna'}</dd></div><div><dt>Roles</dt><dd>{site?.roles.map(role => roleLabels[role] ?? role).join(', ')}</dd></div></dl>
@@ -250,7 +496,7 @@ export function EditorialWorkspace() {
         </section>
         {siteId && <div className="editorial-card editorial-activity">
           <details><summary>Enlaces potencialmente afectados <span>{workspace.inbound?.length ?? 0}</span></summary><ul>{workspace.inbound?.map((link, at) => <li key={at}>{String(link.collection)} #{String(link.document_id)} · {String(link.slot)} · {String(link.field_path)}</li>)}</ul></details>
-          <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
+          <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}{event.next_slug ? ` · Slug: ${event.previous_slug ?? '—'} → ${event.next_slug}` : ''}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
         </div>}
       </aside>
     </div>

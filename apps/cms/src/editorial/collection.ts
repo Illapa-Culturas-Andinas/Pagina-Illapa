@@ -13,17 +13,25 @@ export const readSite: Access = async ({ req }) => {
 /** Closed persisted field contract, recursively checked; locales need a separate
  * version contract. Compound values are included in the native version digest.
  */
-export function editorialCollection(slug: string, fields: Field[]): CollectionConfig {
-  const labels: Record<string, { singular: string; plural: string }> = {
-    tours: { singular: 'Tour', plural: 'Tours' },
-    destinations: { singular: 'Destino', plural: 'Destinos' },
-    experiences: { singular: 'Experiencia', plural: 'Experiencias' },
-    articles: { singular: 'Artículo', plural: 'Artículos' },
-    pages: { singular: 'Página', plural: 'Páginas' },
-  }
+export type EditorialExtension = {
+  /** Server-owned workspace registration; extensions are discoverable by default. */
+  workspace?: { label: string; enabled?: boolean }
+  publishedReferencesOnly?: boolean
+  /** Permit draft references, but require published targets at publication. */
+  publishedReferencesOnPublish?: boolean
+  uniqueSite?: boolean
+  slug: string
+  /** Scalar numbers are integers unless the server sets custom.illapaDecimal to true. */
+  fields: Field[]
+  /** Route ownership is opt-in and requires an approved route migration. */
+  routable?: boolean
+}
+
+export function editorialCollection({ slug, fields, workspace = { label: slug }, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
+  const labels: Record<string, { singular: string; plural: string }> = { tours: { singular: 'Tour', plural: 'Tours' }, destinations: { singular: 'Destino', plural: 'Destinos' }, experiences: { singular: 'Experiencia', plural: 'Experiencias' }, articles: { singular: 'Artículo', plural: 'Artículos' }, pages: { singular: 'Página', plural: 'Páginas' } }
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
-    if (!['text', 'textarea', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
+    if (!['text', 'textarea', 'checkbox', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
     if ('fields' in field) field.fields.forEach(check)
     if (field.type === 'blocks') field.blocks.forEach(block => block.fields.forEach(check))
   }
@@ -37,6 +45,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
   return {
     slug,
     labels: labels[slug],
+    custom: { illapaEditorial: { routable, publishedReferencesOnly, publishedReferencesOnPublish, contentFields: Object.freeze(contentFields), workspace: { label: workspace.label, enabled: workspace.enabled !== false } } },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
@@ -58,7 +67,7 @@ export function editorialCollection(slug: string, fields: Field[]): CollectionCo
       return Response.json(await editorialCommand(req, slug, contentFields, input))
     } }],
     fields: [
-      { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true },
+      { name: 'site', type: 'relationship', relationTo: 'sites', required: true, index: true, unique: uniqueSite },
       ...fields,
     ],
   }

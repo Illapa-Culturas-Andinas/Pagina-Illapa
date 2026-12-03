@@ -8,7 +8,7 @@
 - `src/i18n`: mensajes de UI, no contenido editorial.
 - `src/adapters`: cliente del contrato público de Payload.
 
-Las portadas `/`, `/es/` y `/pt/` muestran el contenido y SEO publicados en Payload para cada mercado. `robots.ts` y la metadata de portada mantienen el bloqueo de indexación. Configura `CMS_BASE_URL` con la URL del CMS en `.env.local` de esta aplicación. El contenido se revalida cada 60 segundos. Cuando falta la portada o falla la consulta, se muestra la vista técnica.
+Las portadas `/`, `/es/` y `/pt/` muestran el contenido y SEO publicados en Payload para cada mercado. `robots.ts` y la metadata de portada mantienen el bloqueo de indexación. Configura `CMS_BASE_URL` con la URL del CMS en `.env.local` de esta aplicación. Cada portada se lee con `GET /public/v1/content?siteId=…&pathname=%2F` (contrato versionado del CMS) y el CMS debe listar `illapa-en`, `illapa-es` e `illapa-pt` en `PUBLIC_READ_SITE_IDS`. El contenido se revalida cada 60 segundos. Cuando falta la portada o falla la consulta, se muestra la vista técnica.
 
 Las pruebas de integración del CMS (`pnpm --filter @illapa/cms test:content`) publican portadas de prueba para los tres mercados en una base desechable. Con el CMS y la web en ejecución, comprueba sus vistas con `WEB_TEST_URL=http://localhost:3000 pnpm --filter @illapa/web test:integration`. Con el CMS detenido y vencida la caché, ejecuta el mismo comando con `WEB_TEST_EXPECT_PREVIEW=true`.
 

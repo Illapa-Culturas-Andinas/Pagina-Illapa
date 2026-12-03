@@ -6,14 +6,20 @@ import { buildConfig, type Config } from 'payload'
 import { es } from 'payload/i18n/es'
 import sharp from 'sharp'
 import { Media } from './collections/Media'
+import { settingsFields } from './collections/SiteSettings'
 import { Sites } from './collections/Sites'
 import { Users } from './collections/Users'
+import { EditorialPolicies, PolicyDelegations } from './collections/EditorialPolicies'
 import { SiteMemberships } from './collections/SiteMemberships'
 import { safeLoggerOptions } from './logging/safeLogger'
 import { editorialCollection } from './editorial/collection'
-import { contentFields, contentTypes } from './collections/content/fields'
+import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
-import { publicHome } from './public/home'
+import { draftDiagnostics } from './editorial/draftDiagnostics'
+import { mediaEndpoints } from './media/endpoints'
+import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
+import { DeclarativeExposures } from './declarative/exposure'
+import { attestIdentityWrites } from './operations/identityAttestation'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -27,14 +33,15 @@ export function createCMSConfig(): Config { return {
     importMap: { baseDir: dirname },
     components: {
       afterNavLinks: ['/admin/EditorialLink#EditorialLink'],
-      views: { editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
+      views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
     },
   },
-  collections: [Users, Media, Sites, SiteMemberships, ...contentTypes.map(type => editorialCollection(type, contentFields(type)))],
-  endpoints: [
-    { path: '/editorial/workspace', method: 'get', handler: workspace },
-    { path: '/public/home', method: 'get', handler: publicHome },
-  ],
+  collections: [Users, Media, Sites, SiteMemberships, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
+    ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true, workspace: { label: type } })),
+    editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
+    DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures],
+  endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
+    { path: '/editorial/draft-diagnostics', method: 'get', handler: req => draftDiagnostics(req) }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },
@@ -46,12 +53,14 @@ export function createCMSConfig(): Config { return {
   },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
-  db: postgresAdapter({
+  // TER-34: identity and authority writes carry the application attestation.
+  db: attestIdentityWrites(postgresAdapter({
     push: false,
     pool: {
       connectionString: process.env.DATABASE_URL || '',
+      connectionTimeoutMillis: 3000,
     },
-  }),
+  })),
   sharp,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
