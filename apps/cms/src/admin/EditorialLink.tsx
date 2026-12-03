@@ -1,2 +1,9 @@
+'use client'
+
 import Link from 'next/link'
-export function EditorialLink() { return <Link className="nav__link" href="/admin/editorial">Espacio editorial</Link> }
+import { usePathname } from 'next/navigation'
+
+export function EditorialLink() {
+  const pathname = usePathname()
+  return <Link className="nav__link" href="/admin/editorial" aria-current={pathname === '/admin/editorial' ? 'page' : undefined}>Espacio editorial</Link>
+}

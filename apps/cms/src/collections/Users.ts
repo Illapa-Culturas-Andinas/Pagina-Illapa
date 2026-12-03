@@ -7,6 +7,7 @@ const administratorOrSelf: Access = async ({ req }) => await isAdministrator({ r
 
 export const Users: CollectionConfig = {
   slug: 'users',
+  labels: { singular: 'Usuario', plural: 'Usuarios' },
   auth: { useSessions: true },
   admin: { useAsTitle: 'email' },
   access: {
@@ -32,7 +33,7 @@ export const Users: CollectionConfig = {
     }],
   },
   fields: [
-    { name: 'role', type: 'select', required: true, defaultValue: 'member', options: ['member', 'administrator'],
+    { name: 'role', label: 'Rol', type: 'select', required: true, defaultValue: 'member', options: [{ label: 'Miembro', value: 'member' }, { label: 'Administrador', value: 'administrator' }],
       access: { create: isAdministrator, update: isAdministrator },
     },
   ],

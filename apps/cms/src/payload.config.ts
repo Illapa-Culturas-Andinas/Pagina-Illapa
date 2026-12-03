@@ -3,6 +3,7 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildConfig, type Config } from 'payload'
+import { es } from 'payload/i18n/es'
 import sharp from 'sharp'
 import { Media } from './collections/Media'
 import { Sites } from './collections/Sites'
@@ -18,9 +19,11 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export function createCMSConfig(): Config { return {
   debug: false,
+  i18n: { fallbackLanguage: 'es', supportedLanguages: { es } },
   logger: { options: safeLoggerOptions },
   admin: {
     user: Users.slug,
+    theme: 'dark',
     importMap: { baseDir: dirname },
     components: {
       afterNavLinks: ['/admin/EditorialLink#EditorialLink'],
