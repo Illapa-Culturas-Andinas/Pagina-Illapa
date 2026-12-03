@@ -18,6 +18,7 @@ import { draftDiagnostics } from './editorial/draftDiagnostics'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
 import { DeclarativeExposures } from './declarative/exposure'
+import { attestIdentityWrites } from './operations/identityAttestation'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -49,13 +50,14 @@ export function createCMSConfig(): Config { return {
   },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
-  db: postgresAdapter({
+  // TER-34: identity and authority writes carry the application attestation.
+  db: attestIdentityWrites(postgresAdapter({
     push: false,
     pool: {
       connectionString: process.env.DATABASE_URL || '',
       connectionTimeoutMillis: 3000,
     },
-  }),
+  })),
   sharp,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
