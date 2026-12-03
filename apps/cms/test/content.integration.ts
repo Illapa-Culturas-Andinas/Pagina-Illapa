@@ -672,4 +672,66 @@ try {
   await verifyPublicContract({ payload, base: rest, token: tokens[0], actors: { editor, reviewer, publisher },
     create: (type, content) => call(editor, type, { action: 'create', siteId: 'ter10-en', content }), publish })
   await verifyPolicies(payload, rest, tokens[0], admin, editor, reviewer, publisher, sandbox.id)
+
+  // TER-13 market homes. The web consumes the governed /public/v1/content read at each market root.
+  const markets = [
+    { siteId: 'illapa-en', locale: 'en' },
+    { siteId: 'illapa-es', locale: 'es' },
+    { siteId: 'illapa-pt', locale: 'pt' },
+  ] as const
+  const homeURL = (siteId: string, pathname = '/') => '/public/v1/content?' + new URLSearchParams({ siteId, pathname })
+  const publicHome = async (siteId: string) => {
+    const response = await http(homeURL(siteId))
+    if (response.status === 404) return null
+    assert.equal(response.status, 200)
+    return response.json() as Promise<{ collection: string; siteId: string; pathname: string; title: string; summary: string
+      seo: { title: string; description: string }; details: { pageKind: string } }>
+  }
+  for (const query of ['', '?siteId=illapa-en', '?siteId=INVALID&pathname=/', '?siteId=illapa-en&pathname=/a/../b',
+    '?siteId=illapa-en&siteId=illapa-es&pathname=/']) {
+    assert.equal((await http('/public/v1/content' + query)).status, 400, query)
+  }
+
+  const publicContents = markets.map(({ locale }) => ({
+    title: `Public home ${locale}`, summary: `Public summary ${locale}`,
+    seo: { title: `Public SEO title ${locale}`, description: `Public SEO description ${locale}` },
+  }))
+  for (const [index, { siteId, locale }] of markets.entries()) {
+    const site = await payload.create({ collection: 'sites', user: admin, overrideAccess: false,
+      data: { siteId, name: siteId, primaryLocale: locale, market: 'global', status: 'active',
+        domains: [{ hostname: `${siteId}.example.test`, verificationStatus: 'pending' }] } })
+    for (const [position, role] of (['editor', 'reviewer', 'publisher'] as const).entries()) {
+      await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+        data: { user: users[position].id, site: site.id, role } })
+    }
+    const content = publicContents[index]
+    const draft = await call(editor, 'pages', { action: 'create', siteId, content: fixture('pages', '/', {
+      ...content, seo: { ...content.seo, indexIntent: 'index' },
+    }) })
+    assert.equal(await publicHome(siteId), null, 'a draft is never public')
+    await publish('pages', draft)
+    await call(editor, 'pages', action('edit', draft, { title: 'Unpublished title sentinel' }))
+    const published = await publicHome(siteId)
+    assert.ok(published, siteId)
+    assert.deepEqual(
+      { collection: published.collection, siteId: published.siteId, pathname: published.pathname, pageKind: published.details.pageKind,
+        title: published.title, summary: published.summary, seo: { title: published.seo.title, description: published.seo.description } },
+      { collection: 'pages', siteId, pathname: '/', pageKind: 'home', ...content },
+      'the public read exposes only the published snapshot')
+    assert.equal((await http(`/api/pages/${draft.id}?draft=true`)).status, 403)
+    if (locale === 'pt') {
+      await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, data: { status: 'archived' } })
+      assert.equal(await publicHome(siteId), null, 'an archived site is not public')
+      assert.ok(await publicHome('illapa-en'), 'archiving one market does not affect another')
+      await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, data: { status: 'active' } })
+    }
+  }
+  for (const { siteId } of markets) assert.equal((await publicHome(siteId))?.siteId, siteId)
+  assert.equal(await publicHome('does-not-exist'), null)
+  assert.equal((await http(homeURL('illapa-en', '/guides/'))).status, 404)
+  for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+    const response: Response = await fetch(rest + homeURL('illapa-en'), { method })
+    assert.equal(response.ok, false, method)
+  }
+  console.log('TER-13 market homes: anonymous v1 read, market isolation, published snapshots and read-only endpoint passed')
 } finally { await payload.destroy() }
