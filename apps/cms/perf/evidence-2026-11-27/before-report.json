@@ -1,0 +1,1635 @@
+{
+  "node": "v24.22.1",
+  "countPerModel": 110,
+  "sites": 2,
+  "rows": [
+    {
+      "name": "perf-a/content/tours",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 58.62,
+      "p95": 71.4,
+      "p99": 77.56,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 17
+    },
+    {
+      "name": "perf-a/content/tours",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 152.56,
+      "p95": 183.52,
+      "p99": 220.59,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 51
+    },
+    {
+      "name": "perf-a/content/tours",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 602.43,
+      "p95": 855.75,
+      "p99": 912.55,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 50
+    },
+    {
+      "name": "perf-a/content/destinations",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 57.85,
+      "p95": 74.44,
+      "p99": 91.06,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 17
+    },
+    {
+      "name": "perf-a/content/destinations",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 117.58,
+      "p95": 138.14,
+      "p99": 149.2,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 68
+    },
+    {
+      "name": "perf-a/content/destinations",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 505.64,
+      "p95": 605.4,
+      "p99": 631.83,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 62
+    },
+    {
+      "name": "perf-a/content/experiences",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 57.58,
+      "p95": 78.4,
+      "p99": 100.29,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 17
+    },
+    {
+      "name": "perf-a/content/experiences",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 87.88,
+      "p95": 166.86,
+      "p99": 207.9,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 76
+    },
+    {
+      "name": "perf-a/content/experiences",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 497.88,
+      "p95": 635.94,
+      "p99": 674.95,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 63
+    },
+    {
+      "name": "perf-a/content/articles",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 55.72,
+      "p95": 77.77,
+      "p99": 92.17,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 18
+    },
+    {
+      "name": "perf-a/content/articles",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 100.55,
+      "p95": 123.42,
+      "p99": 189.61,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 77
+    },
+    {
+      "name": "perf-a/content/articles",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 394.87,
+      "p95": 736.19,
+      "p99": 762.15,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 70
+    },
+    {
+      "name": "perf-a/content/pages",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 51.13,
+      "p95": 77.31,
+      "p99": 87.75,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 19
+    },
+    {
+      "name": "perf-a/content/pages",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 150.79,
+      "p95": 178.75,
+      "p99": 191.63,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 53
+    },
+    {
+      "name": "perf-a/content/pages",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 806.03,
+      "p95": 1205.75,
+      "p99": 1248.26,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 41
+    },
+    {
+      "name": "perf-a/listing/first",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 508.03,
+      "p95": 856.7,
+      "p99": 2054.17,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 109,
+      "rps": 2
+    },
+    {
+      "name": "perf-a/listing/first",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 2006,
+      "p95": 2487.94,
+      "p99": 2573.34,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 109,
+      "rps": 4
+    },
+    {
+      "name": "perf-a/listing/first",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3096.41,
+      "p95": 5249.43,
+      "p99": 5377.78,
+      "errors": 130,
+      "unavailable": 130,
+      "activeConnections": 1,
+      "sqlPerRequest": 53.65,
+      "rps": 8
+    },
+    {
+      "name": "perf-a/listing/middle",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 573.27,
+      "p95": 919.05,
+      "p99": 8072.59,
+      "errors": 7,
+      "unavailable": 7,
+      "activeConnections": 1,
+      "sqlPerRequest": 112.09,
+      "rps": 1
+    },
+    {
+      "name": "perf-a/listing/middle",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 1844.98,
+      "p95": 2443.63,
+      "p99": 2836.74,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 114,
+      "rps": 4
+    },
+    {
+      "name": "perf-a/listing/middle",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3132.52,
+      "p95": 4987.46,
+      "p99": 5233.47,
+      "errors": 121,
+      "unavailable": 121,
+      "activeConnections": 1,
+      "sqlPerRequest": 60.12,
+      "rps": 8
+    },
+    {
+      "name": "perf-a/listing/last",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 561.32,
+      "p95": 763.71,
+      "p99": 855.34,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 119,
+      "rps": 2
+    },
+    {
+      "name": "perf-a/listing/last",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 2522.87,
+      "p95": 4191.63,
+      "p99": 5547.62,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 119,
+      "rps": 3
+    },
+    {
+      "name": "perf-a/listing/last",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 8519.67,
+      "p95": 15346.38,
+      "p99": 18923.74,
+      "errors": 256,
+      "unavailable": 256,
+      "activeConnections": 1,
+      "sqlPerRequest": 1.97,
+      "rps": 3
+    },
+    {
+      "name": "perf-a/listing/window",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 214.28,
+      "p95": 4706.53,
+      "p99": 5758.5,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 29,
+      "rps": 1
+    },
+    {
+      "name": "perf-a/listing/window",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 699.29,
+      "p95": 960.64,
+      "p99": 1104.33,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 29,
+      "rps": 11
+    },
+    {
+      "name": "perf-a/listing/window",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3033.73,
+      "p95": 3912.76,
+      "p99": 4128.79,
+      "errors": 12,
+      "unavailable": 12,
+      "activeConnections": 1,
+      "sqlPerRequest": 27.64,
+      "rps": 10
+    },
+    {
+      "name": "perf-a/listing/outside-window",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 2.92,
+      "p95": 4.59,
+      "p99": 5.8,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 0,
+      "rps": 321
+    },
+    {
+      "name": "perf-a/listing/outside-window",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 26.37,
+      "p95": 37.94,
+      "p99": 48.86,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 0,
+      "rps": 289
+    },
+    {
+      "name": "perf-a/listing/outside-window",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 105.33,
+      "p95": 125.05,
+      "p99": 126.83,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 0,
+      "rps": 287
+    },
+    {
+      "name": "perf-a/records",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 33.39,
+      "p95": 46.63,
+      "p99": 51.02,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 31
+    },
+    {
+      "name": "perf-a/records",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 86.79,
+      "p95": 129.7,
+      "p99": 179.72,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 89
+    },
+    {
+      "name": "perf-a/records",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 180.69,
+      "p95": 294.18,
+      "p99": 347.82,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 158
+    },
+    {
+      "name": "perf-a/record",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 31,
+      "p95": 53.7,
+      "p99": 64.57,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 30
+    },
+    {
+      "name": "perf-a/record",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 47.25,
+      "p95": 68.78,
+      "p99": 142.22,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 157
+    },
+    {
+      "name": "perf-a/record",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 169.18,
+      "p95": 215.32,
+      "p99": 258.89,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 178
+    },
+    {
+      "name": "perf-a/term",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 41.61,
+      "p95": 54.62,
+      "p99": 60.04,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 25
+    },
+    {
+      "name": "perf-a/term",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 92.82,
+      "p95": 130.52,
+      "p99": 156.01,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 83
+    },
+    {
+      "name": "perf-a/term",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 380.36,
+      "p95": 453.09,
+      "p99": 490.28,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 81
+    },
+    {
+      "name": "perf-a/listing/taxonomy",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 195.91,
+      "p95": 261.75,
+      "p99": 284.11,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 61,
+      "rps": 5
+    },
+    {
+      "name": "perf-a/listing/taxonomy",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 286.09,
+      "p95": 387.7,
+      "p99": 446.09,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 61,
+      "rps": 27
+    },
+    {
+      "name": "perf-a/listing/taxonomy",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 1183.34,
+      "p95": 1552.38,
+      "p99": 1642.87,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 61,
+      "rps": 26
+    },
+    {
+      "name": "perf-a/settings",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 600.62,
+      "p95": 784.24,
+      "p99": 903.74,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 138,
+      "rps": 2
+    },
+    {
+      "name": "perf-a/settings",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 1140.61,
+      "p95": 1409.74,
+      "p99": 1465.15,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 138,
+      "rps": 7
+    },
+    {
+      "name": "perf-a/settings",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3912.29,
+      "p95": 4472.71,
+      "p99": 4514.82,
+      "errors": 64,
+      "unavailable": 64,
+      "activeConnections": 1,
+      "sqlPerRequest": 103.5,
+      "rps": 8
+    },
+    {
+      "name": "perf-a/image",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 65.91,
+      "p95": 102.15,
+      "p99": 197.68,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 14,
+      "rps": 14
+    },
+    {
+      "name": "perf-a/image",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 173.17,
+      "p95": 217.39,
+      "p99": 229.9,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 14,
+      "rps": 45
+    },
+    {
+      "name": "perf-a/image",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 728.92,
+      "p95": 869.99,
+      "p99": 913.68,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 14,
+      "rps": 45
+    },
+    {
+      "name": "perf-b/content/tours",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 62.63,
+      "p95": 95.16,
+      "p99": 157.93,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 15
+    },
+    {
+      "name": "perf-b/content/tours",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 169.9,
+      "p95": 201.73,
+      "p99": 216.4,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 47
+    },
+    {
+      "name": "perf-b/content/tours",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 594.51,
+      "p95": 2250.57,
+      "p99": 2661.05,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 34
+    },
+    {
+      "name": "perf-b/content/destinations",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 55.36,
+      "p95": 64.72,
+      "p99": 71.33,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 18
+    },
+    {
+      "name": "perf-b/content/destinations",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 98.08,
+      "p95": 123.23,
+      "p99": 153.83,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 79
+    },
+    {
+      "name": "perf-b/content/destinations",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 546.53,
+      "p95": 877.05,
+      "p99": 931.04,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 53
+    },
+    {
+      "name": "perf-b/content/experiences",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 35.9,
+      "p95": 60.66,
+      "p99": 64.67,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 25
+    },
+    {
+      "name": "perf-b/content/experiences",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 93.21,
+      "p95": 109.63,
+      "p99": 137.12,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 84
+    },
+    {
+      "name": "perf-b/content/experiences",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 320.75,
+      "p95": 399.68,
+      "p99": 429.52,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 97
+    },
+    {
+      "name": "perf-b/content/articles",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 40.23,
+      "p95": 63.91,
+      "p99": 67.18,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 23
+    },
+    {
+      "name": "perf-b/content/articles",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 92.61,
+      "p95": 122.07,
+      "p99": 152.88,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 85
+    },
+    {
+      "name": "perf-b/content/articles",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 331.01,
+      "p95": 681.29,
+      "p99": 754.44,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 78
+    },
+    {
+      "name": "perf-b/content/pages",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 47.01,
+      "p95": 66.36,
+      "p99": 79.15,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 21
+    },
+    {
+      "name": "perf-b/content/pages",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 101.65,
+      "p95": 160.67,
+      "p99": 206.58,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 72
+    },
+    {
+      "name": "perf-b/content/pages",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 620.75,
+      "p95": 780.68,
+      "p99": 824.16,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 12,
+      "rps": 51
+    },
+    {
+      "name": "perf-b/listing/first",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 543.41,
+      "p95": 765.39,
+      "p99": 955.91,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 109,
+      "rps": 2
+    },
+    {
+      "name": "perf-b/listing/first",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 1512.14,
+      "p95": 1986.48,
+      "p99": 2121.37,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 109,
+      "rps": 5
+    },
+    {
+      "name": "perf-b/listing/first",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3066.07,
+      "p95": 5094.75,
+      "p99": 6946.71,
+      "errors": 121,
+      "unavailable": 121,
+      "activeConnections": 1,
+      "sqlPerRequest": 57.48,
+      "rps": 8
+    },
+    {
+      "name": "perf-b/listing/middle",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 580.76,
+      "p95": 892.28,
+      "p99": 1777.38,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 114,
+      "rps": 2
+    },
+    {
+      "name": "perf-b/listing/middle",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 1718.02,
+      "p95": 2250.2,
+      "p99": 2369.59,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 114,
+      "rps": 5
+    },
+    {
+      "name": "perf-b/listing/middle",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3056.44,
+      "p95": 5687.96,
+      "p99": 5848.45,
+      "errors": 121,
+      "unavailable": 121,
+      "activeConnections": 1,
+      "sqlPerRequest": 60.12,
+      "rps": 8
+    },
+    {
+      "name": "perf-b/listing/last",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 544.87,
+      "p95": 957.16,
+      "p99": 1107.77,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 119,
+      "rps": 2
+    },
+    {
+      "name": "perf-b/listing/last",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 1818.27,
+      "p95": 2267.55,
+      "p99": 2388.85,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 119,
+      "rps": 4
+    },
+    {
+      "name": "perf-b/listing/last",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3157.99,
+      "p95": 5322.46,
+      "p99": 5536.77,
+      "errors": 111,
+      "unavailable": 111,
+      "activeConnections": 1,
+      "sqlPerRequest": 67.4,
+      "rps": 8
+    },
+    {
+      "name": "perf-b/listing/window",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 151.28,
+      "p95": 195.15,
+      "p99": 213.55,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 29,
+      "rps": 6
+    },
+    {
+      "name": "perf-b/listing/window",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 572.79,
+      "p95": 651.2,
+      "p99": 714.21,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 29,
+      "rps": 14
+    },
+    {
+      "name": "perf-b/listing/window",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 2601.58,
+      "p95": 3247.98,
+      "p99": 3304.01,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 29,
+      "rps": 12
+    },
+    {
+      "name": "perf-b/listing/outside-window",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 2.22,
+      "p95": 3.84,
+      "p99": 4.72,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 0,
+      "rps": 414
+    },
+    {
+      "name": "perf-b/listing/outside-window",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 9.02,
+      "p95": 17.43,
+      "p99": 21.62,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 0,
+      "rps": 742
+    },
+    {
+      "name": "perf-b/listing/outside-window",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 45.33,
+      "p95": 67.12,
+      "p99": 70.99,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 0,
+      "rps": 646
+    },
+    {
+      "name": "perf-b/records",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 34.62,
+      "p95": 43.17,
+      "p99": 49.57,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 29
+    },
+    {
+      "name": "perf-b/records",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 52.72,
+      "p95": 66.21,
+      "p99": 90.52,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 148
+    },
+    {
+      "name": "perf-b/records",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 203.06,
+      "p95": 248.33,
+      "p99": 259.77,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 149
+    },
+    {
+      "name": "perf-b/record",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 24.98,
+      "p95": 34.74,
+      "p99": 38.14,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 40
+    },
+    {
+      "name": "perf-b/record",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 41.95,
+      "p95": 52.2,
+      "p99": 56.89,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 185
+    },
+    {
+      "name": "perf-b/record",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 175.79,
+      "p95": 209.38,
+      "p99": 217.04,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 10,
+      "rps": 180
+    },
+    {
+      "name": "perf-b/term",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 37.61,
+      "p95": 47.37,
+      "p99": 58.97,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 28
+    },
+    {
+      "name": "perf-b/term",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 45.94,
+      "p95": 75.76,
+      "p99": 142.02,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 156
+    },
+    {
+      "name": "perf-b/term",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 273.95,
+      "p95": 433.19,
+      "p99": 470.21,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 13,
+      "rps": 108
+    },
+    {
+      "name": "perf-b/listing/taxonomy",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 168.57,
+      "p95": 442.05,
+      "p99": 940.83,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 61,
+      "rps": 5
+    },
+    {
+      "name": "perf-b/listing/taxonomy",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 258.7,
+      "p95": 309.67,
+      "p99": 319.65,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 61,
+      "rps": 30
+    },
+    {
+      "name": "perf-b/listing/taxonomy",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 927.57,
+      "p95": 1367.49,
+      "p99": 1436.59,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 61,
+      "rps": 32
+    },
+    {
+      "name": "perf-b/settings",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 477.35,
+      "p95": 681.88,
+      "p99": 791.25,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 138,
+      "rps": 2
+    },
+    {
+      "name": "perf-b/settings",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 1223.92,
+      "p95": 1778.74,
+      "p99": 1845.14,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 138,
+      "rps": 6
+    },
+    {
+      "name": "perf-b/settings",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 3478.89,
+      "p95": 4569.18,
+      "p99": 4821.74,
+      "errors": 60,
+      "unavailable": 60,
+      "activeConnections": 1,
+      "sqlPerRequest": 105.66,
+      "rps": 9
+    },
+    {
+      "name": "perf-b/image",
+      "concurrency": 1,
+      "requests": 256,
+      "p50": 50.25,
+      "p95": 95.42,
+      "p99": 135.61,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 14,
+      "rps": 17
+    },
+    {
+      "name": "perf-b/image",
+      "concurrency": 8,
+      "requests": 256,
+      "p50": 294.51,
+      "p95": 466.62,
+      "p99": 561.96,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 14,
+      "rps": 29
+    },
+    {
+      "name": "perf-b/image",
+      "concurrency": 32,
+      "requests": 256,
+      "p50": 841.31,
+      "p95": 1151.38,
+      "p99": 1175.91,
+      "errors": 0,
+      "unavailable": 0,
+      "activeConnections": 1,
+      "sqlPerRequest": 14,
+      "rps": 39
+    }
+  ],
+  "baseline": [
+    {
+      "state": "idle",
+      "wait_event_type": "Client",
+      "wait_event": "ClientRead",
+      "count": 11
+    }
+  ],
+  "fault": {
+    "capacity": 9,
+    "reserved": 1,
+    "during": [
+      [
+        {
+          "state": "idle",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 2
+        },
+        {
+          "state": "idle in transaction",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 10
+        }
+      ],
+      [
+        {
+          "state": "active",
+          "wait_event_type": "Lock",
+          "wait_event": "relation",
+          "count": 9
+        },
+        {
+          "state": "idle",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 2
+        },
+        {
+          "state": "idle in transaction",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 1
+        }
+      ]
+    ],
+    "results": [
+      {
+        "ms": 4032.833499999717,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4033.287400000263,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4034.2609000001103,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4033.132900000084,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4032.958499999717,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4033.3382000001147,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4033.2643999997526,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4033.7297999998555,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4034.0493999999017,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3026.7042999998666,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3027.2953999997117,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3028.2398000000976,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3028.9765999997035,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3030.556899999734,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3031.995099999942,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3032.3558000000194,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3032.9240000001155,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3033.1685999999754,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3033.846900000237,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3034.0491999997757,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3034.754200000316,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3035.0478000002913,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3036.063200000208,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3036.6488000000827,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3036.843900000211,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3037.407199999783,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3037.600300000049,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3038.1803000001237,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3038.370399999898,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3038.973500000313,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3039.522899999749,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3039.779600000009,
+        "status": 503,
+        "bytes": 64
+      }
+    ]
+  },
+  "recovery": [
+    {
+      "ms": 108.02549999998882,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 111.30290000000969,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 108.59159999992698,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 110.33760000020266,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 109.86430000001565,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 110.662400000263,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 109.25649999966845,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 112.1125000002794,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 107.07649999996647,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 193.9429999999702,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 191.4489999995567,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 190.19510000012815,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 189.19199999980628,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 193.14119999995455,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 195.06480000028387,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 194.19040000019595,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 191.7204999998212,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 192.42059999983758,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 274.1304999999702,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 274.75350000010803,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 273.55680000036955,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 271.8629999998957,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 275.5850999997929,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 275.07859999965876,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 276.0252999998629,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 276.530700000003,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 275.6991999996826,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 327.11610000021756,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 333.0116999996826,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 330.0114000001922,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 328.78320000041276,
+      "status": 200,
+      "bytes": 4629
+    },
+    {
+      "ms": 334.16800000006333,
+      "status": 200,
+      "bytes": 4629
+    }
+  ],
+  "after": [
+    {
+      "state": "idle",
+      "wait_event_type": "Client",
+      "wait_event": "ClientRead",
+      "count": 12
+    }
+  ]
+}

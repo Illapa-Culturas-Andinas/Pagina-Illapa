@@ -21,7 +21,19 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { SiteCell as SiteCell_c53ecfd687387ded5f906d0f78cbde61 } from '../../../admin/declarative/Cells'
+import { DefinitionSiteField as DefinitionSiteField_b4d850fb0bb518095d4c36e31c15a6af } from '../../../admin/declarative/DefinitionFields'
+import { DefinitionVersionField as DefinitionVersionField_b4d850fb0bb518095d4c36e31c15a6af } from '../../../admin/declarative/DefinitionFields'
+import { AttributeTypeField as AttributeTypeField_b4d850fb0bb518095d4c36e31c15a6af } from '../../../admin/declarative/DefinitionFields'
+import { DefinitionAssistant as DefinitionAssistant_9dfea4c776c8a3f4b7c76ac2066c34d2 } from '../../../admin/declarative/DefinitionAssistant'
+import { EntrySiteField as EntrySiteField_055c6b32bae0d0eff1556a40b6120511 } from '../../../admin/declarative/EntryFields'
+import { DefinitionCell as DefinitionCell_c53ecfd687387ded5f906d0f78cbde61 } from '../../../admin/declarative/Cells'
+import { EntryDefinitionField as EntryDefinitionField_055c6b32bae0d0eff1556a40b6120511 } from '../../../admin/declarative/EntryFields'
+import { EntryValuesField as EntryValuesField_64f56b5a3459b41f8293ae096f996444 } from '../../../admin/declarative/EntryValuesField'
+import { EntryWorkflow as EntryWorkflow_9dafff36ca20ea08291a9656538399e5 } from '../../../admin/declarative/EntryWorkflow'
+import { ExposureDefinitionField as ExposureDefinitionField_a8847ed7e95aec80efb4bce838b69bb8 } from '../../../admin/declarative/ExposureFields'
 import { EditorialLink as EditorialLink_87a2c609db648781b455cc08143b6561 } from '../../../admin/EditorialLink'
+import { MediaView as MediaView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { EditorialView as EditorialView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -50,7 +62,19 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/admin/declarative/Cells#SiteCell": SiteCell_c53ecfd687387ded5f906d0f78cbde61,
+  "/admin/declarative/DefinitionFields#DefinitionSiteField": DefinitionSiteField_b4d850fb0bb518095d4c36e31c15a6af,
+  "/admin/declarative/DefinitionFields#DefinitionVersionField": DefinitionVersionField_b4d850fb0bb518095d4c36e31c15a6af,
+  "/admin/declarative/DefinitionFields#AttributeTypeField": AttributeTypeField_b4d850fb0bb518095d4c36e31c15a6af,
+  "/admin/declarative/DefinitionAssistant#DefinitionAssistant": DefinitionAssistant_9dfea4c776c8a3f4b7c76ac2066c34d2,
+  "/admin/declarative/EntryFields#EntrySiteField": EntrySiteField_055c6b32bae0d0eff1556a40b6120511,
+  "/admin/declarative/Cells#DefinitionCell": DefinitionCell_c53ecfd687387ded5f906d0f78cbde61,
+  "/admin/declarative/EntryFields#EntryDefinitionField": EntryDefinitionField_055c6b32bae0d0eff1556a40b6120511,
+  "/admin/declarative/EntryValuesField#EntryValuesField": EntryValuesField_64f56b5a3459b41f8293ae096f996444,
+  "/admin/declarative/EntryWorkflow#EntryWorkflow": EntryWorkflow_9dafff36ca20ea08291a9656538399e5,
+  "/admin/declarative/ExposureFields#ExposureDefinitionField": ExposureDefinitionField_a8847ed7e95aec80efb4bce838b69bb8,
   "/admin/EditorialLink#EditorialLink": EditorialLink_87a2c609db648781b455cc08143b6561,
+  "/admin/EditorialView#MediaView": MediaView_8479265ddf735811df773cc71b5f9877,
   "/admin/EditorialView#EditorialView": EditorialView_8479265ddf735811df773cc71b5f9877,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

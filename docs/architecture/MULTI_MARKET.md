@@ -29,13 +29,13 @@ Cada release mantiene su versión, pruebas y rollback. El contenido compartido d
 
 ## Estado real
 Las rutas actuales `/`, `/es/` y `/pt/` siguen disponibles en un solo proceso local, con `robots.txt` bloqueando indexación.
-Solo existe la plantilla Home funcional; las demás plantillas están reservadas. No hay todavía multi-frontend desplegado. Payload registra Sites, membresías y cinco modelos editoriales con aislamiento por sitio, aprobación exacta y rutas privadas TER-10. El contrato público TER-13 y su consumo frontend siguen pendientes.
+Solo existe la plantilla Home funcional; las demas siguen reservadas. No hay multi-frontend desplegado. Sites, membresias y cinco modelos editoriales estan en `main`. La lectura publica por ruta TER-13 esta solo en el candidato; la aceptacion y el consumo de Royer siguen pendientes.
 
 ## Orden de trabajo
 1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
-2. Sites ya está implementado como identidad administrativa; implementar ahora contenido y revisión editorial asociados a `siteId` (TER-9 y TER-10).
-3. Exponer contratos de contenido publicado y validado.
+2. Revisar e integrar el candidato con TER-11 y los endpoints TER-13 de contenido, listados y ajustes; validar los DTO con Royer antes del consumo real por Next.js.
+3. Consumir los contratos de contenido publicado y validado en el adaptador frontend cuando Royer los acepte.
 4. Implementar despliegues reales por sitio y aislamiento por host.
 5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cualquier lanzamiento. No hay cambio de DNS aprobado.
 
-El futuro modelo editorial deberá admitir destinos, subdestinos, categorías, páginas pilar, hubs y clústeres temáticos con enlaces internos. Su esquema corresponde a TER-10.
+El modelo editorial integrado (TER-10) contiene Destinations jerárquicos, Experiences, Tours, Articles y Pages (incluidos hubs/pilares), relaciones e índices de rutas internas. El candidato agrega `categories` y `tags` como taxonomías editoriales independientes, con slug y lectura de términos publicados; no reemplazan Destinations, Experiences ni los hubs comerciales de Pages. La arquitectura SEO/comercial y dominios definitivos dependen de TER-16/Marketing. Ver [capacidades y gates](./CMS_CAPABILITIES_AND_GATES.md).

@@ -4,13 +4,13 @@ import { cache } from 'react'
 import { fetchPublicHome } from '../../adapters/public-home'
 import { MarketNavigation } from '../../components/navigation/market-navigation'
 import { translations, type Locale } from '../../i18n'
-import { getMarketSite } from '../../sites/registry'
+import { getMarketSite, sitesById } from '../../sites/registry'
 import { HomeTemplate } from '../../templates/home/home-template'
 
 // The CMS stores the home at each site's own root.
 const getHome = cache(async (locale: Locale) => {
   await connection()
-  return fetchPublicHome(getMarketSite(locale), '/')
+  return fetchPublicHome(getMarketSite(locale), '/', Object.values(sitesById))
 })
 
 export async function generateHomeMetadata(locale: Locale, fallbackTitle: string): Promise<Metadata> {

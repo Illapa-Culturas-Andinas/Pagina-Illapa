@@ -1,0 +1,386 @@
+{
+  "node": "v24.22.1",
+  "countPerModel": 1,
+  "sites": 2,
+  "rows": [],
+  "baseline": [
+    {
+      "state": "idle",
+      "wait_event_type": "Client",
+      "wait_event": "ClientRead",
+      "count": 11
+    }
+  ],
+  "fault": {
+    "capacity": 9,
+    "reserved": 1,
+    "during": [
+      [
+        {
+          "state": "idle",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 3
+        },
+        {
+          "state": "idle in transaction",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 9
+        }
+      ],
+      [
+        {
+          "state": "active",
+          "wait_event_type": "Lock",
+          "wait_event": "relation",
+          "count": 9
+        },
+        {
+          "state": "idle",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 2
+        },
+        {
+          "state": "idle in transaction",
+          "wait_event_type": "Client",
+          "wait_event": "ClientRead",
+          "count": 1
+        }
+      ]
+    ],
+    "results": [
+      {
+        "ms": 4097.7417,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4101.742500000001,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4099.4756,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4097.7827,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4095.1129,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4106.4978,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4104.4517000000005,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4101.062,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 4102.5044,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3049.2261000000008,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3050.9434999999994,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3051.7515000000003,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3052.3877,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3053.0141999999996,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3053.6261000000004,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3053.992399999999,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3054.6773999999987,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3055.1106999999993,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3056.0336000000007,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3056.8854,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3057.7794000000004,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3058.4098999999997,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3059.2625,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3059.6751999999997,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3060.7128000000002,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3061.7118,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3063.326399999999,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3064.5642,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3065.9958000000006,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3067.3385,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3068.6218,
+        "status": 503,
+        "bytes": 64
+      },
+      {
+        "ms": 3069.6757,
+        "status": 503,
+        "bytes": 64
+      }
+    ]
+  },
+  "recovery": [
+    {
+      "ms": 291.97060000000056,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 289.8876,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 293.6211999999996,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 295.01940000000104,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 296.7858000000015,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 285.0037000000011,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 297.48109999999906,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 290.04159999999865,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 285.0596000000005,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 522.0257000000001,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 536.4603000000006,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 523.7038000000011,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 528.4835000000003,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 540.4494000000013,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 530.6136999999999,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 533.2357000000011,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 525.4146000000001,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 537.4038999999993,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 767.4680000000008,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 765.6472999999987,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 758.1453999999994,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 753.4027999999998,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 754.1077999999998,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 755.0138000000006,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 763.1212999999989,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 761.1075000000001,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 759.1301000000003,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 849.3083999999999,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 847.0594000000001,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 852.3768,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 851.324700000001,
+      "status": 200,
+      "bytes": 2690
+    },
+    {
+      "ms": 850.1189999999988,
+      "status": 200,
+      "bytes": 2690
+    }
+  ],
+  "after": [
+    {
+      "state": "idle",
+      "wait_event_type": "Client",
+      "wait_event": "ClientRead",
+      "count": 12
+    }
+  ]
+}
