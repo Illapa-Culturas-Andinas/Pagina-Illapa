@@ -36,7 +36,8 @@ try {
   command('docker', ['run', '-d', '--name', 'illapa-perf-pg', '-p', '127.0.0.1:55432:5432', '-e', 'POSTGRES_USER=perf', '-e', 'POSTGRES_PASSWORD=perf_synthetic_only', '-e', 'POSTGRES_DB=illapa_perf_test', 'postgres:17', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=all'], 'docker')
   owned = true
   for (let i = 0; i < 60; i++) {
-    if (spawnSync('docker', ['exec', 'illapa-perf-pg', 'pg_isready', '-U', 'perf', '-d', 'illapa_perf_test'], { stdio: 'ignore' }).status === 0) break
+    // The image's init server listens only on the Unix socket and then restarts; TCP readiness means the final server.
+    if (spawnSync('docker', ['exec', 'illapa-perf-pg', 'pg_isready', '-h', '127.0.0.1', '-U', 'perf', '-d', 'illapa_perf_test'], { stdio: 'ignore' }).status === 0) break
     await new Promise(resolve => setTimeout(resolve, 500))
   }
   command('docker', ['exec', 'illapa-perf-pg', 'psql', '-U', 'perf', '-d', 'illapa_perf_test', '-v', 'ON_ERROR_STOP=1', '-c', `CREATE EXTENSION pg_stat_statements; DO $$ BEGIN EXECUTE format('COMMENT ON DATABASE illapa_perf_test IS %L', json_build_object('purpose','illapa-disposable','databaseOid',(SELECT oid::integer FROM pg_database WHERE datname=current_database()),'expiresAt',extract(epoch from now())::bigint+21600)::text); END $$;`], 'marker')
