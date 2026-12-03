@@ -138,7 +138,7 @@ jobs:
       ILLAPA_ATTESTATION_KEY_ID: ci-1
       ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
       CMS_TEST_REST_URL: http://127.0.0.1:3001
-      PUBLIC_READ_SITE_IDS: ter10-en,ter10-other
+      PUBLIC_READ_SITE_IDS: ter10-en,ter10-other,illapa-en,illapa-es,illapa-pt
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
