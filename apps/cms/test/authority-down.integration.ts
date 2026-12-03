@@ -1,12 +1,12 @@
 /** TER-34 · The runtime role keeps working across migrate:down/up of
- * 20261127_100001_db_authority (P2-1). Driven by .github/scripts/authority-down-up.sh
+ * 20261202_120000_identity_attestation and 20261127_100001_db_authority (P2-1). Driven by .github/scripts/authority-down-up.sh
  * on a disposable clone; this file only performs legitimate writes as illapa_app
  * through the Local API: administrators, sites, memberships (whose audit trigger
  * runs as the caller once the migration is reverted), declarative definitions,
  * exposures, records and their workflow, and a routed TER-10 publication.
  *   AUTHORITY_PHASE=down  schema without the authority migration
- *   AUTHORITY_PHASE=up    schema with it: the same writes, attested, and an
- *                         unattested coherent decision is refused.
+ *   AUTHORITY_PHASE=up    schema with both: the same writes, attested, and an
+ *                         unattested coherent decision or account is refused.
  *   AUTHORITY_PHASE=restored  as up, on a clone restored from a backup (TER-33)
  *                         once the owner reinstalled the attestation key.
  * Synthetic data only; refuses anything but a marked disposable database.
@@ -29,8 +29,9 @@ const payload = await getPayload({ config })
 const stamp = `${phase}${Date.now().toString(36)}`
 const password = 'authority-down-disposable-password'
 try {
-  const migrated = (await payload.db.pool.query(`SELECT count(*)::integer AS n FROM payload_migrations WHERE name = '20261127_100001_db_authority'`)).rows[0].n
-  assert.equal(migrated, phase === 'down' ? 0 : 1, `schema is ${phase}`)
+  const migrated = (await payload.db.pool.query(`SELECT count(*)::integer AS n FROM payload_migrations
+    WHERE name IN ('20261127_100001_db_authority', '20261202_120000_identity_attestation')`)).rows[0].n
+  assert.equal(migrated, phase === 'down' ? 0 : 2, `schema is ${phase}`)
   const [existing] = (await payload.db.pool.query(`SELECT id FROM users WHERE role = 'administrator' ORDER BY id LIMIT 1`)).rows as { id: number }[]
   const seedDoc = existing ? await payload.findByID({ collection: 'users', id: existing.id, overrideAccess: true, depth: 0 })
     : await provisionAdministrator(payload, `authority-seed-${stamp}@example.test`, password)
@@ -73,6 +74,8 @@ try {
     if (phase === 'up') assert.ok(earlier >= 1, 'publications made while down survive the up migration')
     await assert.rejects(payload.db.pool.query(`INSERT INTO sites (site_id, name, primary_locale, market, status, updated_at, created_at)
       VALUES ($1, 'Forged', 'en', 'global', 'active', now(), now())`, [`forged-${stamp}`]), /Application attestation required/)
+    await assert.rejects(payload.db.pool.query(`INSERT INTO users (email, role, hash, salt, login_attempts, updated_at, created_at)
+      VALUES ($1, 'administrator', 'x', 'x', 0, now(), now())`, [`forged-${stamp}@example.test`]), /Application identity attestation required/)
   }
   console.log(`TER-34 authority ${phase}: memberships, declarative workflow and routed publication as illapa_app passed`)
 } finally {

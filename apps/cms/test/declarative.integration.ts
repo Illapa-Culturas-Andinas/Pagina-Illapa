@@ -347,10 +347,10 @@ try {
   assert.deepEqual(await ledger(), solid, 'every rejected statement rolled back')
 
   // ---------- Live authority and site lifecycle ----------
-  await payload.db.pool.query(`UPDATE users SET lock_until = CURRENT_TIMESTAMP + interval '1 hour' WHERE id=$1`, [editorID])
+  await payload.db.updateOne({ collection: 'users', id: editorID, data: { lockUntil: new Date(Date.now() + 3_600_000).toISOString() } }) // attested like Payload's lockout (TER-34)
   await expectStatus(await patch(editor, { revision: 6, values: next }), [401, 403], 'locked editor write')
   await expectStatus(await http('GET', entries, editor), [401, 403], 'locked editor read')
-  await payload.db.pool.query('UPDATE users SET lock_until = NULL WHERE id=$1', [editorID])
+  await payload.db.updateOne({ collection: 'users', id: editorID, data: { lockUntil: null } })
   await payload.update({ collection: 'sites', id: a.id, user: admin.user, overrideAccess: false, data: { status: 'archived' } })
   await expectStatus(await patch(editor, { revision: 6, definition: v2.id, values: { title: 'Frozen', guided: true } }), 409, 'archived update')
   await expectStatus(await http('POST', entries, editor, { definition: v2.id, values: { title: 'Frozen', guided: true } }), 409, 'archived create')

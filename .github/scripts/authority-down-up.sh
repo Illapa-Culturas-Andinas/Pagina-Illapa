@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# TER-34 (P2-1): migrate:down of 20261127_100001_db_authority must revert its
-# functions and privileges together and leave the runtime role operational; up
-# must restore enforcement on the same data. Runs only on a new disposable clone
-# inside the ephemeral CI PostgreSQL service, with CI-only role passwords.
+# TER-34 (P2-1): migrate:down of 20261202_120000_identity_attestation and then of
+# 20261127_100001_db_authority must revert their functions and privileges together
+# and leave the runtime role operational; up must restore enforcement on the same
+# data. Runs only on a new disposable clone inside the ephemeral CI PostgreSQL
+# service, with CI-only role passwords.
 set -euo pipefail
 : "${POSTGRES_SERVICE_ID:?CI postgres service container required}"
 : "${ILLAPA_DB_OWNER_PASSWORD:?}" "${ILLAPA_DB_APP_PASSWORD:?}" "${ILLAPA_DB_READONLY_PASSWORD:?}"
@@ -22,11 +23,18 @@ q() { pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -Atc "$1"; }
 
 DATABASE_URL="$owner" cms migrate
 DATABASE_URL="$owner" cms attestation:key
-# Payload reverts a whole batch; isolate the authority migration in its own batch.
+# Payload reverts a whole batch; isolate each migration in its own batch: the
+# identity guard (it calls functions of the authority migration) goes down first.
 q "UPDATE payload_migrations SET batch = batch + 1 WHERE name = '20261127_100001_db_authority'"
+q "UPDATE payload_migrations SET batch = batch + 2 WHERE name = '20261202_120000_identity_attestation'"
 oid="$(q 'SELECT oid FROM pg_database WHERE datname = current_database()')"
 q "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$oid,\"expiresAt\":$(date -u -d '+1 hour' +%s)}'"
-ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" DATABASE_URL="$owner" cms exec payload migrate:down
+down() { ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" DATABASE_URL="$owner" cms exec payload migrate:down; }
+down
+test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '20261202_120000_identity_attestation'")" = 0
+test "$(q "SELECT to_regprocedure('public.illapa_identity_guard()') IS NULL AND to_regprocedure('public.illapa_apply_privileges()') IS NOT NULL")" = t
+test "$(q "SELECT count(*) FROM pg_trigger WHERE tgname = 'zz_illapa_identity_attestation'")" = 0
+down
 test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '20261127_100001_db_authority'")" = 0
 test "$(q "SELECT to_regprocedure('public.illapa_apply_privileges()') IS NULL AND to_regnamespace('illapa_vault') IS NULL")" = t
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT') AND has_sequence_privilege('illapa_app', 'editorial_events_id_seq', 'USAGE')")" = t
