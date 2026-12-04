@@ -67,7 +67,23 @@ test('route impact reports duplicate targets and collisions with routes kept by 
     { pathname: '/destinos/cusco-sur/lago/', pageIds: ['a', 'b'], reason: 'duplicate-target' },
     { pathname: '/destinos/cusco-sur/mercado/', pageIds: ['c'], reason: 'reserved' },
   ])
-  // A target freed by a page that moves in the same plan is not a conflict.
-  const swap = routeImpact([pages[0]], merged, new Map([['/destinos/cusco-sur/lago/', 'a']]))
-  assert.deepEqual(swap.conflicts, [])
+  // A route the page itself already holds is not a conflict.
+  assert.deepEqual(routeImpact([pages[0]], merged, new Map([['/destinos/cusco-sur/lago/', 'a']])).conflicts, [])
+})
+
+test('swapping routes between two pages is a conflict: outgoing routes stay reserved as history', () => {
+  const swapTree = tree([['x', 'x'], ['y', 'y']])
+  const pages = [
+    { id: 'p1', profile: 'generic', slug: 'tour', primaryCategory: 'x', publishedPathname: '/x/tour/' },
+    { id: 'p2', profile: 'generic', slug: 'tour', primaryCategory: 'y', publishedPathname: '/y/tour/' },
+  ]
+  const swapped = tree([['x', 'y'], ['y', 'x']])
+  const reserved = new Map([['/x/tour/', 'p1'], ['/y/tour/', 'p2']])
+  const report = routeImpact(pages, swapped, reserved)
+  assert.equal(report.changes.length, 2)
+  assert.deepEqual(report.conflicts, [
+    { pathname: '/x/tour/', pageIds: ['p2'], reason: 'reserved' },
+    { pathname: '/y/tour/', pageIds: ['p1'], reason: 'reserved' },
+  ])
+  assert.deepEqual(routeImpact(pages, swapTree, reserved), { changes: [], conflicts: [] })
 })
