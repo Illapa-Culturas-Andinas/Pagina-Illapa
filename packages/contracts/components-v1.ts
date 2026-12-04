@@ -78,8 +78,9 @@ function parseHttps(value: unknown): URL {
   let url: URL
   try { url = new URL(value) } catch { throw new ComponentPolicyError('url-invalid', 'Introduzca una dirección web válida.') }
   if (url.protocol !== 'https:') throw new ComponentPolicyError('url-protocol', 'Solo se admiten direcciones seguras https://.')
+  // A fully qualified trailing dot (localhost.) names the same host; reject it outright.
   const host = url.hostname.toLowerCase()
-  if (url.username || url.password || url.port || host.startsWith('[') || ipv4.test(host) || !host.includes('.') || internalHost.test(host)) {
+  if (url.username || url.password || url.port || host.endsWith('.') || host.startsWith('[') || ipv4.test(host) || !host.includes('.') || internalHost.test(host)) {
     throw new ComponentPolicyError('url-host', 'La dirección no puede apuntar a equipos internos, IP, puertos ni credenciales.')
   }
   return url

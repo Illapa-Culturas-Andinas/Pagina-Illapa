@@ -31,7 +31,8 @@ test('video URLs resolve to provider and id only', () => {
 test('external URLs cannot target internal networks, IPs, ports or credentials', () => {
   for (const url of ['https://localhost/a.jpg', 'https://127.0.0.1/a.jpg', 'https://169.254.169.254/latest', 'https://[::1]/a',
     'https://intranet/a', 'https://db.internal/a', 'https://user:pw@cdn.example.com/a', 'https://cdn.example.com:8443/a',
-    'http://cdn.example.com/a', 'javascript:alert(1)', 'file:///etc/passwd']) {
+    'http://cdn.example.com/a', 'javascript:alert(1)', 'file:///etc/passwd', 'https://localhost./a', 'https://db.internal./a',
+    'https://127.1/a', 'https://2130706433/a', 'https://0x7f.0.0.1/a', 'https://cdn.example.com./a']) {
     assert.throws(() => validateExternalLink(url), url)
     assert.throws(() => validateExternalImage(url, ['cdn.example.com']), url)
   }
