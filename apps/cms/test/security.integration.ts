@@ -502,7 +502,7 @@ try {
   await expectStatus(await http('PATCH', `policy-delegations/${granted.id}`, admin, { decision: 'revoke' }), [403, 405], 'delegation update')
   await expectStatus(await http('DELETE', `policy-delegations/${granted.id}`, admin), [403, 405], 'delegation delete')
   await assert.rejects(payload.create({ collection: 'policy-delegations', user: delegate.user, overrideAccess: false, data: { siteKey: keyA, user: outsider.id, decision: 'grant' } as never }),
-    // The delegate is a member: collection access (isAdministrator) denies before any hook runs.
+    // The delegate is a member: collection access (isAdministrator) denies before beforeChange runs.
     (error: unknown) => { assert.ok(isForbidden(error), `Local API delegation by delegate: expected Forbidden (403), got ${chain(error)}`); return true })
   // The delegate governs policies of that site only, and reads no drafts.
   const policyBody = (siteKey: string, revision: number, reviewers = 1) => ({ siteKey, model: 'declarative-entries', revision, reviewers })
