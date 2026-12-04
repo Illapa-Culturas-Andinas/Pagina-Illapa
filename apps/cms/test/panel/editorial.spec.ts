@@ -7,6 +7,18 @@ async function section(page: Page, name: 'Contenido' | 'SEO y relaciones' | 'Pub
 async function fieldSection(page: Page, field: string) {
   await section(page, field.startsWith('seo.') || field.startsWith('routeChange.') || ['tours', 'destinations', 'experiences', 'articles', 'pages', 'editorial-choices'].includes(field) ? 'SEO y relaciones' : 'Contenido')
 }
+/** Transitions live in the Publicación section, hidden (display:none) while another section is
+ * open, and its actions block only renders for a saved, clean, loaded version. An absence check
+ * must open the section, wait for that block and the expected state, or it passes vacuously. */
+async function expectNoPublicationAction(page: Page, name: string, state: string) {
+  await section(page, 'Publicación')
+  const publication = page.locator('.editorial-workspace .editorial-publication')
+  await expect(publication).toBeVisible()
+  await expect(publication.locator('.publication-state strong')).toHaveText(state)
+  await expect(publication.locator('[aria-label="Acciones editoriales"]')).toBeAttached()
+  await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  await section(page, 'Contenido')
+}
 async function editorialAction(page: Page, name: string) {
   await section(page, 'Publicación')
   await page.getByRole('button', { name, exact: true }).click()
@@ -76,7 +88,7 @@ test('editor, independent reviewer and publisher create, relate and move a custo
     await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
     await editorialAction(editor, 'Enviar a revisión')
     await expect(editor.getByText(/Operación completada: in-review/)).toBeVisible()
-    await expect(editor.getByRole('button', { name: 'Aprobar versión', exact: true })).toHaveCount(0)
+    await expectNoPublicationAction(editor, 'Aprobar versión', 'En revisión')
     await reviewAndPublish(reviewer, publisher, 'pages', title)
     await publisher.screenshot({ path: testInfo.outputPath('published-panel.png'), fullPage: true })
     await testInfo.attach('Published editorial panel', { path: testInfo.outputPath('published-panel.png'), contentType: 'image/png' })
@@ -109,6 +121,9 @@ test('editor, independent reviewer and publisher create, relate and move a custo
     await editor.getByLabel('Documento', { exact: true }).selectOption('')
     await editor.locator('[id="pathname"]').fill('/api/unsafe/')
     await expect(editor.getByRole('status').filter({ hasText: 'reservada' })).toBeVisible()
+    // Exactly the editor's grants plus the empty choice (as before the redesign).
+    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option')).toHaveCount(3)
+    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option[value="ter10-sandbox"]')).toHaveCount(1)
     await expect(editor.getByLabel('Sitio', { exact: true }).locator('option[value="ter10-en"]')).toHaveCount(1)
     await expect(editor.getByLabel('Sitio', { exact: true }).locator('option[value="ter10-other"]')).toHaveCount(0)
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
@@ -370,7 +385,7 @@ test('required selection stays a draft until completed, independently reviewed a
     await expect(editor.locator('.editorial-workspace').getByRole('alert')).toContainText('sections.items es obligatorio')
     await expect(editor.locator('[id="sections.0.heading"]')).toHaveValue('Required items')
     await openDocument(reviewer, 'pages', title)
-    await expect(reviewer.getByRole('button', { name: 'Aprobar versión', exact: true })).toHaveCount(0)
+    await expectNoPublicationAction(reviewer, 'Aprobar versión', 'Borrador')
     const sections = editor.getByRole('group', { name: 'Bloques aprobados', exact: true })
     await expect(sections.getByRole('button', { name: /^Añadir / })).toHaveCount(6)
     const items = editor.locator('[id="sections.0.items"]')
@@ -416,11 +431,14 @@ test('editor saves a private category with a parent from the selected site', asy
   await expect(page.locator('[id="title"]')).toHaveValue(title)
   await expect(parent.locator('option:checked')).toHaveText('Categorías: Root')
   await expect(page.locator('[id="indexIntent"]')).toHaveValue('noindex')
+  const state = page.locator('.status-pill').filter({ hasText: 'Estado:' })
+  await expect(state).toHaveText(/Estado: Borrador/)
   const before = await page.locator('.status-pill').filter({ hasText: 'Versión:' }).textContent()
   await page.getByLabel('Orden editorial').fill('17')
   await page.getByLabel('Slug', { exact: true }).fill('TÉRMINO de panel ' + Date.now())
   await page.getByRole('button', { name: 'Guardar borrador' }).click()
   await expect(page.locator('.status-pill').filter({ hasText: 'Versión:' })).not.toHaveText(before ?? '')
+  await expect(state).toHaveText(/Estado: Borrador/)
   await expect(page.getByLabel('Orden editorial')).toHaveValue('17')
   await expect(page.getByLabel('Slug', { exact: true })).toHaveValue(/^termino-de-panel-\d+$/)
   await editorialAction(page, 'Enviar a revisión')

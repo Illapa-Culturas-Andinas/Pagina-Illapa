@@ -66,12 +66,16 @@ async function expectStatus(response: Response, status: number | number[], label
   assert.ok([status].flat().includes(response.status), `${label}: expected ${status}, got ${response.status} ${text.slice(0, 300)}`)
   return text ? JSON.parse(text) : undefined
 }
+type ErrorLink = { name?: string; status?: number; message?: string; code?: string; cause?: unknown }
+/** Error chain text. `name` and HTTP `status` are stable; Payload's own messages follow the admin language. */
 function chain(error: unknown) {
   const seen: string[] = []
-  let current = error as { message?: string; code?: string; cause?: unknown } | undefined
-  while (current) { seen.push(`${current.code ?? ''} ${current.message ?? ''}`); current = current.cause as typeof current }
+  let current = error as ErrorLink | undefined
+  while (current) { seen.push(`${current.name ?? ''} ${current.status ?? ''} ${current.code ?? ''} ${current.message ?? ''}`); current = current.cause as typeof current }
   return seen.join(' | ')
 }
+/** Payload's access denial (class Forbidden: name 'Forbidden', status 403), independent of the i18n language. */
+const isForbidden = (error: unknown) => (error as ErrorLink | undefined)?.name === 'Forbidden' && (error as ErrorLink).status === 403
 const rejects = (promise: Promise<unknown>, pattern: RegExp, label: string) =>
   assert.rejects(promise, (error: unknown) => { assert.match(chain(error), pattern, label); return true })
 const DENIED = /42501|permission denied|must be owner|must be superuser|not allowed|permission/i
@@ -90,8 +94,10 @@ async function attempt<T>(statements: (client: PoolClient) => Promise<T>, keep =
 const one = (text: string, params: unknown[] = []) => attempt(client => client.query(text, params))
 /** Local API read with overrideAccess:false: denial is either Forbidden or an empty result. */
 async function invisible(collection: 'declarative-entries' | 'media', user: TypedUser, label: string) {
-  try { assert.equal((await payload.find({ collection, user, overrideAccess: false })).totalDocs, 0, label) }
-  catch (error) { assert.match(chain(error), /Forbidden|not allowed/, label) }
+  let totalDocs: number
+  try { totalDocs = (await payload.find({ collection, user, overrideAccess: false })).totalDocs }
+  catch (error) { assert.ok(isForbidden(error), `${label}: expected Forbidden (403), got ${chain(error)}`); return }
+  assert.equal(totalDocs, 0, label)
 }
 const rows = async <T extends object>(text: string, params: unknown[] = []) => (await pool.query(text, params)).rows as T[]
 // The suite plays the CMS process for its Local API calls, so it holds the key.
@@ -495,7 +501,9 @@ try {
   assert.equal(granted.actor, admin.id)
   await expectStatus(await http('PATCH', `policy-delegations/${granted.id}`, admin, { decision: 'revoke' }), [403, 405], 'delegation update')
   await expectStatus(await http('DELETE', `policy-delegations/${granted.id}`, admin), [403, 405], 'delegation delete')
-  await rejects(payload.create({ collection: 'policy-delegations', user: delegate.user, overrideAccess: false, data: { siteKey: keyA, user: outsider.id, decision: 'grant' } as never }), /Forbidden|not allowed|403|Independent/i, 'Local API delegation by delegate')
+  await assert.rejects(payload.create({ collection: 'policy-delegations', user: delegate.user, overrideAccess: false, data: { siteKey: keyA, user: outsider.id, decision: 'grant' } as never }),
+    // The delegate is a member: collection access (isAdministrator) denies before any hook runs.
+    (error: unknown) => { assert.ok(isForbidden(error), `Local API delegation by delegate: expected Forbidden (403), got ${chain(error)}`); return true })
   // The delegate governs policies of that site only, and reads no drafts.
   const policyBody = (siteKey: string, revision: number, reviewers = 1) => ({ siteKey, model: 'declarative-entries', revision, reviewers })
   await expectStatus(await http('POST', 'editorial-policies', delegate, policyBody(keyB, 1)), 403, 'delegate on another site')
