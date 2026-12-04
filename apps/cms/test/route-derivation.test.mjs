@@ -47,6 +47,27 @@ test('route impact lists only published pages whose canonical route would change
   ]
   const renamed = new Map(es)
   renamed.set('cusco', { id: 'cusco', slug: 'cuzco', parent: 'dest' })
-  assert.deepEqual(routeImpact(pages, renamed), [{ pageId: '1', from: '/destinos/cusco/machu-picchu/', to: '/destinos/cuzco/machu-picchu/' }])
-  assert.deepEqual(routeImpact(pages, es), [])
+  assert.deepEqual(routeImpact(pages, renamed), { changes: [{ pageId: '1', from: '/destinos/cusco/machu-picchu/', to: '/destinos/cuzco/machu-picchu/' }], conflicts: [] })
+  assert.deepEqual(routeImpact(pages, es), { changes: [], conflicts: [] })
+})
+
+test('route impact reports duplicate targets and collisions with routes kept by others', () => {
+  const pages = [
+    { id: 'a', profile: 'generic', slug: 'lago', primaryCategory: 'cusco', publishedPathname: '/destinos/cusco/lago/' },
+    { id: 'b', profile: 'generic', slug: 'lago', primaryCategory: 'puno', publishedPathname: '/destinos/puno/lago/' },
+    { id: 'c', profile: 'generic', slug: 'mercado', primaryCategory: 'cusco', publishedPathname: '/destinos/cusco/mercado/' },
+  ]
+  // Moving Puno under Cusco's segment makes a and b collide; c lands on a route an unrelated page keeps.
+  const merged = new Map(es)
+  merged.set('puno', { id: 'puno', slug: 'cusco-sur', parent: 'dest' })
+  merged.set('cusco', { id: 'cusco', slug: 'cusco-sur', parent: 'dest' })
+  const reserved = new Map([['/destinos/cusco-sur/mercado/', 'other-page'], ['/destinos/cusco/lago/', 'a']])
+  const report = routeImpact(pages, merged, reserved)
+  assert.deepEqual(report.conflicts, [
+    { pathname: '/destinos/cusco-sur/lago/', pageIds: ['a', 'b'], reason: 'duplicate-target' },
+    { pathname: '/destinos/cusco-sur/mercado/', pageIds: ['c'], reason: 'reserved' },
+  ])
+  // A target freed by a page that moves in the same plan is not a conflict.
+  const swap = routeImpact([pages[0]], merged, new Map([['/destinos/cusco-sur/lago/', 'a']]))
+  assert.deepEqual(swap.conflicts, [])
 })

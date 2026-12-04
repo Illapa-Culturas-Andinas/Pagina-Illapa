@@ -42,10 +42,13 @@ Ocultar una colección de la navegación no se considera control de seguridad: l
 
 Se distinguen explícitamente `siteId` (identidad estable), `market`, `primaryLocale` (idioma del contenido del sitio) y `adminLocale` (idioma de la interfaz, fijo en español).
 
-- Un componente de cabecera (`admin.components.actions`, junto al perfil) lista **solo** los sitios con membresía vigente (todos los activos y en borrador para administradores globales).
+- Un componente de cabecera (`admin.components.actions`, junto al perfil) lista **solo** los sitios no archivados con membresía vigente. La gestión global de sitios (rol `administrator`) y la selección editorial son permisos distintos: un administrador sin membresía gestiona sitios y membresías desde Configuración, pero no tiene sitios seleccionables ni acceso editorial hasta que se le concede una membresía.
+- Seleccionar un sitio (`POST`) exige cabecera `Origin` presente y del mismo host (incluido el puerto); `http` solo se admite en hosts de bucle local. Sin un origen público configurado, el servidor no puede conocer el esquema de la conexión del navegador detrás de un proxy; el `Origin` lo fija el navegador y no es falsificable por scripts de otras páginas, por lo que `Secure` se fija cuando ese origen es `https`. Cuando exista la variable de origen público del despliegue (TER-29), la comparación pasará a ser contra ese valor completo.
+- Una cookie que designa un sitio archivado produce un alcance vacío, igual que una que designa un sitio sin membresía.
 - El cambio se solicita a `POST /api/editorial/active-site`, que valida sesión, mismo origen, membresía y estado del sitio, y responde con una cookie `illapa-active-site` (`HttpOnly`, `SameSite=Strict`, `Secure` fuera de local, valor = `siteId`).
 - La cookie **solo estrecha** el alcance: `readSite` pasa a devolver `membresías ∩ {sitio activo}`. Una cookie manipulada hacia un sitio sin membresía produce un conjunto vacío, nunca más acceso. El comando editorial vuelve a comprobar la membresía en la transacción (comportamiento actual).
 - Las creaciones toman el sitio activo como `siteId` por defecto; el servidor rechaza cualquier `siteId` fuera de las membresías.
+- El espacio editorial deriva su sitio del sitio activo del servidor y deja de mantener una selección propia. Antes de guardar o recargar compara ambos: si otra pestaña cambió el sitio activo, conserva el borrador local y pide confirmación, en lugar de guardar en un sitio y recargar desde otro. Hasta que exista el selector visual, ningún componente del panel emite la cookie, por lo que la discrepancia no puede producirse.
 - Al cambiar de sitio, el editor con cambios sin guardar muestra una confirmación (guardar / descartar / cancelar) antes de recargar el contexto.
 - El selector actualiza también el locale de Payload a `primaryLocale` para que los textos localizados de medios se muestren en el idioma del sitio. La localización de Payload se mantiene porque `media.title`/`media.alt` son localizados y las tablas `_v` contienen `published_locale`; retirarla exigiría una migración sin beneficio funcional.
 
@@ -106,10 +109,11 @@ Se reutilizan `normalizePathname` (rutas reservadas, longitud ≤ 240), `route_c
 
 **Cambios con impacto.** Modificar `slug` o `parent` de una categoría con descendientes publicados no se aplica implícitamente. El flujo es:
 
-1. `GET /api/categories/:id/route-impact` devuelve la lista exacta de rutas publicadas afectadas (anterior → nueva) y colisiones.
-2. La publicación de la categoría queda bloqueada (409) mientras existan descendientes publicados no incluidos en un **plan de reubicación** aprobado.
-3. El plan (motivo, decisión `replace` o `redirect-proposal`, nota) se aprueba por un revisor distinto del autor (reglas TER-9/ADR-006) y se aplica en una única transacción que registra un `route_event` por página con su versión aprobada vigente.
-4. Las rutas antiguas quedan en el historial; las redirecciones solo se proponen.
+1. `GET /api/categories/:id/route-impact` devuelve la lista exacta de rutas publicadas afectadas (anterior → nueva) y las colisiones: destinos duplicados dentro del plan y destinos ya reservados por propietarios que no se mueven (`routeImpact` en `routing/derive.ts`).
+2. La publicación de la categoría queda bloqueada (409) mientras existan colisiones o descendientes publicados no incluidos en un **plan de reubicación** aprobado.
+3. El plan **no reutiliza** la versión aprobada vigente de cada página: esa versión contiene la ruta anterior, y el trigger de publicación exige una publicación editorial atestada del mismo sitio, documento y versión (`20261127_100001_db_authority.ts`), mientras la lectura pública rechaza un snapshot cuya ruta difiere de la reserva (`public/v1.ts`). En su lugar, el plan genera para cada página afectada una **nueva revisión** cuyo único cambio es la ruta derivada y el `routeChange` (motivo, decisión `replace` o `redirect-proposal`, nota), junto con la nueva revisión de la categoría.
+4. El conjunto se somete a revisión como una unidad; un revisor distinto del autor (reglas TER-9/ADR-006) lo aprueba, y la publicación recorre el comando editorial existente para cada revisión dentro de una única transacción. Cada página obtiene su evento de publicación atestado y su `route_event`. Si cualquier paso falla, la transacción se revierte completa y las rutas originales siguen publicadas.
+5. Las rutas antiguas quedan en el historial; las redirecciones solo se proponen.
 
 ### 2.6 Catálogo global de componentes
 
@@ -160,7 +164,7 @@ Transición incremental; cada paso es una migración revisable con `down` probad
 |---|---|---|
 | M1 | Esquema aditivo: campos nuevos de `pages`/`categories`, tablas de bloques del catálogo, tabla `legacy_content_map (legacy_collection, legacy_id, page_id, migrated_at)` | Sí (`down`) |
 | M2 | Copia de `tours`/`destinations`/`experiences`/`articles` a `pages` con su perfil; conversión de `destinations.parent` en categorías bajo «Destinos»; informe de reconciliación (recuentos, huellas, rutas, medios, referencias) | Sí: las tablas origen no se modifican |
-| M3 | Reasignación de `route_claims` a las páginas migradas con `route_event` de motivo `model-migration`; las versiones aprobadas originales permanecen intactas | Con plan de reversión probado |
+| M3 | Publicación de las páginas migradas **mediante el flujo editorial**, nunca reescribiendo `route_claims` directamente: cada página migrada recibe una revisión cuyo snapshot contiene su ruta derivada, aprobada por un revisor independiente y publicada con evidencia atestada y `route_event` de motivo `model-migration`. La ruta queda liberada por la retirada atestada del documento de origen en la misma transacción. Las versiones aprobadas originales permanecen intactas | Con plan de reversión probado |
 | M4 | Colecciones antiguas en solo lectura y fuera de la administración; v1 sigue leyendo de ellas | Sí |
 | M5 | Retirada de v1 y eliminación de tablas antiguas | **Requiere aprobación específica posterior** |
 

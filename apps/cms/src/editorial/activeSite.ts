@@ -1,6 +1,5 @@
 import { APIError, type PayloadRequest } from 'payload'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
-import { assertSameOrigin } from './workspace.ts'
 
 /** ADR-007 §2.2: administrative site context. The cookie is a preference that
  * can only narrow what memberships already allow; it never grants access.
@@ -43,17 +42,32 @@ export async function accessibleSites(req: PayloadRequest): Promise<AccessibleSi
 }
 
 /** Membership scope narrowed by the request's active site. A preference naming a
- * site outside the memberships yields an empty scope, never a wider one. */
-export function narrowToActiveSite(memberSiteIds: readonly number[], active: { id: number } | null | undefined, preferenceSet: boolean): number[] {
+ * site outside the memberships, or one no longer selectable (archived), yields an
+ * empty scope, never a wider one. */
+export function narrowToActiveSite(memberSiteIds: readonly number[], active: { id: number; status?: string } | null | undefined, preferenceSet: boolean): number[] {
   if (!preferenceSet) return [...memberSiteIds]
-  if (!active) return []
+  if (!active || active.status === 'archived') return []
   return memberSiteIds.filter(id => id === active.id)
 }
 
-/** Secure is explicit configuration: forwarded headers are not trusted to infer TLS. */
-export function activeSiteCookieHeader(siteKey: string, secure = process.env.ILLAPA_SECURE_COOKIES === 'true') {
+export function activeSiteCookieHeader(siteKey: string, secure: boolean) {
   if (!isSiteKey(siteKey)) throw new APIError('Sitio no válido', 400)
   return `${activeSiteCookie}=${siteKey}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${60 * 60 * 24 * 30}${secure ? '; Secure' : ''}`
+}
+
+const loopback = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** Browser-only state change: Origin is mandatory and must name this host. Plain
+ * http is accepted only on loopback development hosts. Returns whether the
+ * browser origin is https, which decides the Secure attribute (the browser's own
+ * Origin cannot be forged by page script, unlike forwarded headers). */
+export function requireBrowserOrigin(origin: string | null, host: string | null): { secure: boolean } {
+  let parsed: URL
+  try { parsed = new URL(origin ?? '') } catch { throw new APIError('Origen no permitido', 403) }
+  if (!host || parsed.host !== host || parsed.origin !== origin) throw new APIError('Origen no permitido', 403)
+  if (parsed.protocol === 'https:') return { secure: true }
+  if (parsed.protocol === 'http:' && loopback.has(parsed.hostname)) return { secure: false }
+  throw new APIError('Origen no permitido', 403)
 }
 
 /** GET: selectable sites and the effective active site. */
@@ -68,7 +82,7 @@ export async function getActiveSite(req: PayloadRequest) {
 /** POST { siteId }: select a site the identity can access. */
 export async function setActiveSite(req: PayloadRequest) {
   await preauthenticate(req)
-  assertSameOrigin(req)
+  const { secure } = requireBrowserOrigin(req.headers.get('origin'), req.headers.get('host'))
   const body: unknown = await req.json?.().catch(() => null)
   const siteId = body && typeof body === 'object' ? Reflect.get(body, 'siteId') : undefined
   if (!body || typeof body !== 'object' || Object.keys(body).some(key => key !== 'siteId') || !isSiteKey(siteId)) {
@@ -76,5 +90,5 @@ export async function setActiveSite(req: PayloadRequest) {
   }
   const site = (await accessibleSites(req)).find(candidate => candidate.siteId === siteId)
   if (!site) throw new APIError('No tiene acceso a ese sitio.', 403)
-  return Response.json({ active: site.siteId, site }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': activeSiteCookieHeader(site.siteId) } })
+  return Response.json({ active: site.siteId, site }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': activeSiteCookieHeader(site.siteId, secure) } })
 }
