@@ -1,0 +1,125 @@
+/** ADR-007 §2.6–2.7: global editorial component catalog, shared by every site.
+ * Pure contract: no Payload, server or network imports. Each site owns its own
+ * instances inside its pages; the catalog only defines shape, limits and versions.
+ */
+
+export const componentTypes = ['heading', 'rich-text', 'faq', 'image', 'video', 'gallery', 'list', 'links',
+  'itinerary', 'table', 'cta', 'related-content', 'hero'] as const
+export type ComponentType = typeof componentTypes[number]
+
+/** Current schema version per component. Bumping one requires accepting older
+ * instances (see `acceptsVersion`) or an explicit, tested transformation. */
+export const componentSchemaVersions = {
+  heading: 1, 'rich-text': 1, faq: 1, image: 1, video: 1, gallery: 1, list: 1, links: 1,
+  itinerary: 1, table: 1, cta: 1, 'related-content': 1, hero: 1,
+} as const satisfies Record<ComponentType, number>
+
+export const componentLimits = {
+  sectionsPerPage: 80, faqItems: 30, galleryItems: 24, listItems: 50, links: 30, itineraryStages: 60,
+  tableColumns: 8, tableRows: 60, tableCellLength: 500, relatedItems: 12, shortText: 200, longText: 4000,
+} as const
+
+/** Spanish admin labels (adminLocale is fixed to Spanish, independent of the site). */
+export const componentLabels: Record<ComponentType, string> = {
+  heading: 'Encabezado', 'rich-text': 'Texto enriquecido', faq: 'Preguntas frecuentes', image: 'Imagen', video: 'Vídeo',
+  gallery: 'Galería', list: 'Lista', links: 'Enlaces', itinerary: 'Itinerario', table: 'Tabla', cta: 'Llamada a la acción',
+  'related-content': 'Contenido relacionado', hero: 'Portada',
+}
+
+export type PageReferenceV2 = { page: number }
+export type GovernedImageV2 = { source: 'media'; media: number; alt: string }
+export type ExternalImageV2 = { source: 'external'; url: string; alt: string; license: string; credit: string }
+export type ImageV2 = GovernedImageV2 | ExternalImageV2
+export type VideoProvider = 'youtube' | 'vimeo'
+
+type Versioned<T extends ComponentType, Body> = { type: T; schemaVersion: number; id: string } & Body
+
+/** Public DTO, discriminated by `type`. Rich text keeps the published Lexical tree. */
+export type ComponentV2 =
+  | Versioned<'heading', { level: 2 | 3 | 4 | 5 | 6; text: string }>
+  | Versioned<'rich-text', { body: unknown }>
+  | Versioned<'faq', { items: { question: string; answer: string }[] }>
+  | Versioned<'image', { image: ImageV2; caption?: string }>
+  | Versioned<'video', { provider: VideoProvider; videoId: string; title: string }>
+  | Versioned<'gallery', { items: { image: ImageV2; caption?: string }[] }>
+  | Versioned<'list', { style: 'bullet' | 'number'; items: string[] }>
+  | Versioned<'links', { items: ({ kind: 'internal'; label: string } & PageReferenceV2 | { kind: 'external'; label: string; url: string })[] }>
+  | Versioned<'itinerary', { stages: { day: number; title: string; description: string }[] }>
+  | Versioned<'table', { caption: string; columns: string[]; rows: string[][] }>
+  | Versioned<'cta', { heading: string; text?: string; label: string; target: PageReferenceV2 }>
+  | Versioned<'related-content', { heading: string; items: PageReferenceV2[] }>
+  | Versioned<'hero', { heading: string; text?: string; image: ImageV2 }>
+
+/** Profiles that admit each component; absent means every profile. */
+export const restrictedComponents: Partial<Record<ComponentType, readonly string[]>> = {
+  hero: ['home', 'category-landing'],
+  itinerary: ['tour', 'experience', 'generic'],
+}
+
+export function acceptsVersion(type: ComponentType, version: unknown): boolean {
+  return Number.isInteger(version) && (version as number) >= 1 && (version as number) <= componentSchemaVersions[type]
+}
+
+export class ComponentPolicyError extends Error {
+  readonly code: 'url-invalid' | 'url-protocol' | 'url-host' | 'url-not-allowed' | 'video-provider' | 'video-id'
+  constructor(code: ComponentPolicyError['code'], message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+const ipv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/
+const internalHost = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|localdomain)$/
+
+function parseHttps(value: unknown): URL {
+  if (typeof value !== 'string' || value.length > 2000 || /[\x00-\x20\x7f]/.test(value)) {
+    throw new ComponentPolicyError('url-invalid', 'Introduzca una dirección web válida, sin espacios.')
+  }
+  let url: URL
+  try { url = new URL(value) } catch { throw new ComponentPolicyError('url-invalid', 'Introduzca una dirección web válida.') }
+  if (url.protocol !== 'https:') throw new ComponentPolicyError('url-protocol', 'Solo se admiten direcciones seguras https://.')
+  const host = url.hostname.toLowerCase()
+  if (url.username || url.password || url.port || host.startsWith('[') || ipv4.test(host) || !host.includes('.') || internalHost.test(host)) {
+    throw new ComponentPolicyError('url-host', 'La dirección no puede apuntar a equipos internos, IP, puertos ni credenciales.')
+  }
+  return url
+}
+
+/** External links: https to a public host name. The CMS never fetches it. */
+export function validateExternalLink(value: unknown): string {
+  return parseHttps(value).toString()
+}
+
+/** External images: https and a host in the site's explicit allowlist. Never fetched by the CMS. */
+export function validateExternalImage(value: unknown, allowedHosts: readonly string[]): string {
+  const url = parseHttps(value)
+  const host = url.hostname.toLowerCase()
+  if (!allowedHosts.some(allowed => host === allowed.toLowerCase())) {
+    throw new ComponentPolicyError('url-not-allowed', 'Este sitio no admite imágenes de ese dominio. Solicite su inclusión en Configuración › Medios externos.')
+  }
+  return url.toString()
+}
+
+const youtubeId = /^[A-Za-z0-9_-]{11}$/
+const vimeoId = /^\d{6,12}$/
+
+/** Stores only { provider, videoId }; editors never supply HTML or iframes. */
+export function parseVideoUrl(value: unknown): { provider: VideoProvider; videoId: string } {
+  const url = parseHttps(value)
+  const host = url.hostname.toLowerCase().replace(/^(www|m)\./, '')
+  const parts = url.pathname.split('/').filter(Boolean)
+  let candidate: string | null | undefined
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    candidate = parts[0] === 'watch' ? url.searchParams.get('v') : ['embed', 'shorts', 'live'].includes(parts[0] ?? '') ? parts[1] : null
+    if (candidate && youtubeId.test(candidate)) return { provider: 'youtube', videoId: candidate }
+  } else if (host === 'youtu.be') {
+    candidate = parts[0]
+    if (candidate && youtubeId.test(candidate)) return { provider: 'youtube', videoId: candidate }
+  } else if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    candidate = parts[0] === 'video' ? parts[1] : parts[0]
+    if (candidate && vimeoId.test(candidate)) return { provider: 'vimeo', videoId: candidate }
+  } else {
+    throw new ComponentPolicyError('video-provider', 'Solo se admiten vídeos de YouTube o Vimeo.')
+  }
+  throw new ComponentPolicyError('video-id', 'No se reconoce el identificador del vídeo en la dirección indicada.')
+}

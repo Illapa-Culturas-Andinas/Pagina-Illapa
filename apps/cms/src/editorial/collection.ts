@@ -2,12 +2,19 @@ import { APIError, type Access, type CollectionConfig, type Field } from 'payloa
 import { editorialCommand, isEditorialWrite } from './workflow'
 import { requireEditorialIdentity } from './authority'
 import { assertSameOrigin } from './workspace'
+import { activeSiteKey, narrowToActiveSite } from './activeSite'
 
+/** Membership scope, narrowed to the administrative active site when the
+ * request carries one (ADR-007 §2.2). The preference can never widen access. */
 export const readSite: Access = async ({ req }) => {
   if (!req.user || req.user.collection !== 'users') return false
-  const result = await req.payload.db.pool.query<{ site_id: number }>(`SELECT m.site_id FROM site_memberships m
-    JOIN users u ON u.id = m.user_id WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`, [req.user.id])
-  return { site: { in: result.rows.map(row => row.site_id) } }
+  const preference = activeSiteKey(req.headers?.get('cookie'))
+  const result = await req.payload.db.pool.query<{ site_id: number; site_key: string }>(`SELECT m.site_id, s.site_id AS site_key FROM site_memberships m
+    JOIN users u ON u.id = m.user_id JOIN sites s ON s.id = m.site_id
+    WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`, [req.user.id])
+  const active = result.rows.find(row => row.site_key === preference)
+  const scope = narrowToActiveSite(result.rows.map(row => row.site_id), active ? { id: active.site_id } : null, preference !== null)
+  return { site: { in: scope } }
 }
 
 /** Closed persisted field contract, recursively checked; locales need a separate
