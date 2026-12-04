@@ -89,9 +89,12 @@ export type RouteImpactReport = { changes: RouteImpact[]; conflicts: RouteConfli
 const byFrom = (a: RouteImpact, b: RouteImpact) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0
 
 /** Published pages whose canonical route changes if the category map changes,
- * and every target that collides with another target or with a route already
- * reserved in the site (by pages that keep their route, categories or history
- * owners). Used for the explicit impact review; it never applies the change.
+ * and every target that collides with another target or with any route the
+ * registry holds for a different owner. `reserved` must include reserved,
+ * published and previous (historical) claims: the registry keeps an outgoing
+ * route as `previous` under its owner, so even an owner that moves away in the
+ * same plan still blocks it (swaps need an explicit attested transfer, ADR-007).
+ * Used for the explicit impact review; it never applies the change.
  */
 export function routeImpact(
   pages: readonly (PageRouteInput & { id: string; publishedPathname: string | null })[],
@@ -104,15 +107,13 @@ export function routeImpact(
     const to = pagePathname(page, proposed)
     if (to !== page.publishedPathname) changes.push({ pageId: page.id, from: page.publishedPathname, to })
   }
-  const moving = new Set(changes.map(change => change.pageId))
   const targets = new Map<string, string[]>()
   for (const change of changes) targets.set(change.to, [...targets.get(change.to) ?? [], change.pageId])
   const conflicts: RouteConflict[] = []
   for (const [pathname, pageIds] of targets) {
     if (pageIds.length > 1) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'duplicate-target' })
-    // A reservation held by an owner that is itself moving away is freed by the same plan.
     const owner = reserved.get(pathname)
-    if (owner !== undefined && !moving.has(owner) && !pageIds.includes(owner)) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'reserved' })
+    if (owner !== undefined && !pageIds.includes(owner)) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'reserved' })
   }
   return { changes: changes.sort(byFrom), conflicts: conflicts.sort((a, b) => a.pathname < b.pathname ? -1 : 1) }
 }
