@@ -26,6 +26,12 @@ test('video URLs resolve to provider and id only', () => {
   assert.throws(() => parseVideoUrl('http://youtube.com/watch?v=dQw4w9WgXcQ'), err => err.code === 'url-protocol')
   assert.throws(() => parseVideoUrl('https://youtube.com/watch?v=<script>'), err => err.code === 'video-id')
   assert.throws(() => parseVideoUrl('<iframe src="https://youtube.com/embed/x">'), err => err.code === 'url-invalid')
+  // Ambiguous shapes are rejected instead of silently picking one identifier.
+  for (const ambiguous of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&v=aaaaaaaaaaa', 'https://youtu.be/dQw4w9WgXcQ/extra',
+    'https://www.youtube.com/embed/dQw4w9WgXcQ/extra', 'https://vimeo.com/76979871/other', 'https://player.vimeo.com/video/76979871/x',
+    'https://www.youtube.com/watch/extra?v=dQw4w9WgXcQ']) {
+    assert.throws(() => parseVideoUrl(ambiguous), err => err.code === 'video-id', ambiguous)
+  }
 })
 
 test('external URLs cannot target internal networks, IPs, ports or credentials', () => {

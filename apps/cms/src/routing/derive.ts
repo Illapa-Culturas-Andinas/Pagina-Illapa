@@ -83,19 +83,36 @@ export function pagePathname(page: PageRouteInput, categories: ReadonlyMap<strin
 }
 
 export type RouteImpact = { pageId: string; from: string; to: string }
+export type RouteConflict = { pathname: string; pageIds: string[]; reason: 'duplicate-target' | 'reserved' }
+export type RouteImpactReport = { changes: RouteImpact[]; conflicts: RouteConflict[] }
 
-/** Published pages whose canonical route changes if the category map changes.
- * Used for the explicit impact review; it never applies the change itself.
+const byFrom = (a: RouteImpact, b: RouteImpact) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0
+
+/** Published pages whose canonical route changes if the category map changes,
+ * and every target that collides with another target or with a route already
+ * reserved in the site (by pages that keep their route, categories or history
+ * owners). Used for the explicit impact review; it never applies the change.
  */
 export function routeImpact(
   pages: readonly (PageRouteInput & { id: string; publishedPathname: string | null })[],
   proposed: ReadonlyMap<string, CategoryNode>,
-): RouteImpact[] {
-  const impact: RouteImpact[] = []
+  reserved: ReadonlyMap<string, string> = new Map(),
+): RouteImpactReport {
+  const changes: RouteImpact[] = []
   for (const page of pages) {
     if (!page.publishedPathname) continue
     const to = pagePathname(page, proposed)
-    if (to !== page.publishedPathname) impact.push({ pageId: page.id, from: page.publishedPathname, to })
+    if (to !== page.publishedPathname) changes.push({ pageId: page.id, from: page.publishedPathname, to })
   }
-  return impact.sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0)
+  const moving = new Set(changes.map(change => change.pageId))
+  const targets = new Map<string, string[]>()
+  for (const change of changes) targets.set(change.to, [...targets.get(change.to) ?? [], change.pageId])
+  const conflicts: RouteConflict[] = []
+  for (const [pathname, pageIds] of targets) {
+    if (pageIds.length > 1) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'duplicate-target' })
+    // A reservation held by an owner that is itself moving away is freed by the same plan.
+    const owner = reserved.get(pathname)
+    if (owner !== undefined && !moving.has(owner) && !pageIds.includes(owner)) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'reserved' })
+  }
+  return { changes: changes.sort(byFrom), conflicts: conflicts.sort((a, b) => a.pathname < b.pathname ? -1 : 1) }
 }

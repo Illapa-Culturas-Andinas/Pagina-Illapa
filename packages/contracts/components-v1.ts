@@ -108,19 +108,25 @@ const vimeoId = /^\d{6,12}$/
 export function parseVideoUrl(value: unknown): { provider: VideoProvider; videoId: string } {
   const url = parseHttps(value)
   const host = url.hostname.toLowerCase().replace(/^(www|m)\./, '')
+  // Each admitted shape must match exactly: no extra segments and a single `v`,
+  // so the stored id is the one the editor's URL unambiguously names.
   const parts = url.pathname.split('/').filter(Boolean)
-  let candidate: string | null | undefined
+  const only = (expected: number, id: string | null | undefined, pattern: RegExp) => parts.length === expected && id && pattern.test(id) ? id : null
+  let id: string | null = null
+  let provider: VideoProvider
   if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
-    candidate = parts[0] === 'watch' ? url.searchParams.get('v') : ['embed', 'shorts', 'live'].includes(parts[0] ?? '') ? parts[1] : null
-    if (candidate && youtubeId.test(candidate)) return { provider: 'youtube', videoId: candidate }
+    provider = 'youtube'
+    if (parts[0] === 'watch') id = url.searchParams.getAll('v').length === 1 ? only(1, url.searchParams.get('v'), youtubeId) : null
+    else if (['embed', 'shorts', 'live'].includes(parts[0] ?? '')) id = only(2, parts[1], youtubeId)
   } else if (host === 'youtu.be') {
-    candidate = parts[0]
-    if (candidate && youtubeId.test(candidate)) return { provider: 'youtube', videoId: candidate }
+    provider = 'youtube'
+    id = only(1, parts[0], youtubeId)
   } else if (host === 'vimeo.com' || host === 'player.vimeo.com') {
-    candidate = parts[0] === 'video' ? parts[1] : parts[0]
-    if (candidate && vimeoId.test(candidate)) return { provider: 'vimeo', videoId: candidate }
+    provider = 'vimeo'
+    id = parts[0] === 'video' ? only(2, parts[1], vimeoId) : only(1, parts[0], vimeoId)
   } else {
     throw new ComponentPolicyError('video-provider', 'Solo se admiten vídeos de YouTube o Vimeo.')
   }
+  if (id) return { provider, videoId: id }
   throw new ComponentPolicyError('video-id', 'No se reconoce el identificador del vídeo en la dirección indicada.')
 }

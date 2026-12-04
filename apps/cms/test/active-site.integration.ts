@@ -10,7 +10,9 @@ assert.equal(new URL(process.env.DATABASE_URL || '').pathname, '/illapa_editoria
 const payload = await getPayload({ config })
 const password = 'disposable-active-site-test-password'
 try {
-  const admin = { ...await provisionAdministrator(payload, 'active-site-admin@example.test', password), collection: 'users' as const }
+  // CI runs this after combined.integration.ts on the same fixture DB: reuse its administrator.
+  const existingAdmin = (await payload.find({ collection: 'users', where: { role: { equals: 'administrator' } }, limit: 1, overrideAccess: true, depth: 0 })).docs[0]
+  const admin = { ...(existingAdmin ?? await provisionAdministrator(payload, 'active-site-admin@example.test', password)), collection: 'users' as const }
   const makeUser = async (name: string) => ({ ...await payload.create({ collection: 'users', user: admin, overrideAccess: false, data: { email: `active-site-${name}@example.test`, password, role: 'member' } }), collection: 'users' as const })
   const editor = await makeUser('editor'); const outsider = await makeUser('outsider')
   const site = async (siteId: string, status: 'active' | 'draft' = 'active') => payload.create({ collection: 'sites', user: admin, overrideAccess: false,
@@ -28,8 +30,8 @@ try {
   const ptCategory = await call(editor, 'categories', { action: 'create', siteId: pt.siteId, content: { title: 'Destinos PT' } })
   await call(outsider, 'categories', { action: 'create', siteId: en.siteId, content: { title: 'Destinations EN' } })
 
-  const reqWith = async (user: typeof editor, cookie?: string, init: { method?: string; body?: unknown; origin?: string } = {}) => {
-    const headers = new Headers({ host: 'cms.test' })
+  const reqWith = async (user: typeof editor, cookie?: string, init: { method?: string; body?: unknown; origin?: string; host?: string } = {}) => {
+    const headers = new Headers({ host: init.host ?? '127.0.0.1:3001' })
     if (cookie !== undefined) headers.set('cookie', cookie)
     if (init.origin) headers.set('origin', init.origin)
     const req = await createLocalReq({ user, req: { headers } as Partial<PayloadRequest> }, payload)
@@ -56,21 +58,35 @@ try {
   const selectable = await (await getActiveSite(await reqWith(editor))).json() as { active: string | null; sites: { siteId: string }[] }
   assert.deepEqual(selectable.sites.map(entry => entry.siteId), ['active-es', 'active-pt'])
   assert.equal(selectable.active, null)
-  const selected = await setActiveSite(await reqWith(editor, undefined, { body: { siteId: 'active-pt' }, origin: 'http://cms.test' }))
+  const local = 'http://127.0.0.1:3001'
+  const selected = await setActiveSite(await reqWith(editor, undefined, { body: { siteId: 'active-pt' }, origin: local }))
   assert.equal(selected.status, 200)
-  assert.match(selected.headers.get('set-cookie') ?? '', /^illapa-active-site=active-pt; Path=\/; HttpOnly; SameSite=Strict/)
-  const rejected = async (body: unknown, user = editor, origin = 'http://cms.test') => {
-    await assert.rejects(async () => setActiveSite(await reqWith(user, undefined, { body, origin })), (error: unknown) => error instanceof APIError && [400, 403].includes(error.status))
+  assert.equal(selected.headers.get('cache-control'), 'no-store')
+  assert.equal(selected.headers.get('set-cookie'), 'illapa-active-site=active-pt; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000')
+  const secureSelection = await setActiveSite(await reqWith(editor, undefined, { body: { siteId: 'active-pt' }, origin: 'https://cms.example.org', host: 'cms.example.org' }))
+  assert.match(secureSelection.headers.get('set-cookie') ?? '', /; Secure$/)
+  // `null` means "no Origin header" (undefined would fall back to the default).
+  const rejected = async (body: unknown, user = editor, origin: string | null = local, host?: string) => {
+    await assert.rejects(async () => setActiveSite(await reqWith(user, undefined, { body, origin: origin ?? undefined, host })), (error: unknown) => error instanceof APIError && [400, 403].includes(error.status))
   }
   await rejected({ siteId: 'active-en' })
   await rejected({ siteId: 'missing-site' })
   await rejected({ siteId: 'active-es', extra: true })
   await rejected({ siteId: 'ACTIVE-ES' })
-  await rejected({ siteId: 'active-es' }, editor, 'https://attacker.test')
   await rejected({ siteId: 'active-es' }, outsider)
-  // Archived sites leave the selector even with a membership.
+  // Origin is mandatory, must name this host, and plain http is loopback-only.
+  await rejected({ siteId: 'active-es' }, editor, null)
+  await rejected({ siteId: 'active-es' }, editor, 'null')
+  await rejected({ siteId: 'active-es' }, editor, 'https://attacker.test')
+  await rejected({ siteId: 'active-es' }, editor, 'http://127.0.0.1:4000')
+  await rejected({ siteId: 'active-es' }, editor, 'http://cms.example.org', 'cms.example.org')
+  // Archived sites leave the selector, and a cookie issued before archival stops scoping reads to them.
   await payload.update({ collection: 'sites', id: pt.id, user: admin, overrideAccess: false, data: { status: 'archived' } })
   await rejected({ siteId: 'active-pt' })
+  assert.deepEqual(await titles(editor, `${activeSiteCookie}=active-pt`), [])
+  assert.equal(await byId(ptCategory.id, `${activeSiteCookie}=active-pt`), null)
+  const afterArchive = await (await getActiveSite(await reqWith(editor, `${activeSiteCookie}=active-pt`))).json() as { active: string | null }
+  assert.equal(afterArchive.active, null)
   console.log('ADR-007: active site narrows Local API scope, rejects forged/foreign/archived selections and never widens access')
 } finally {
   await payload.destroy()
