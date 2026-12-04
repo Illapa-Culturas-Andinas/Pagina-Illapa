@@ -348,6 +348,8 @@ jobs:
       - run: pnpm --filter @illapa/cms migrate
       - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
       - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/combined.integration.ts
+      - name: Active administrative site narrows scope (ADR-007)
+        run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/active-site.integration.ts
       - name: Public catalogue listing and settings from approved snapshots
         run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/public-catalog.integration.ts
       - name: Public travel resource fixture over REST, Local API and PostgreSQL

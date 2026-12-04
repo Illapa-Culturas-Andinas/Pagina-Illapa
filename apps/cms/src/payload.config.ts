@@ -16,6 +16,7 @@ import { editorialCollection } from './editorial/collection'
 import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
 import { draftDiagnostics } from './editorial/draftDiagnostics'
+import { getActiveSite, setActiveSite } from './editorial/activeSite'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
 import { DeclarativeExposures } from './declarative/exposure'
@@ -41,7 +42,9 @@ export function createCMSConfig(): Config { return {
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
     DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures],
   endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
-    { path: '/editorial/draft-diagnostics', method: 'get', handler: req => draftDiagnostics(req) }],
+    { path: '/editorial/draft-diagnostics', method: 'get', handler: req => draftDiagnostics(req) },
+    { path: '/editorial/active-site', method: 'get', handler: getActiveSite },
+    { path: '/editorial/active-site', method: 'post', handler: setActiveSite }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },
