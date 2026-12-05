@@ -67,7 +67,7 @@ test('registered fixture completes a governed editorial journey in the workspace
     await editor.getByRole('button', { name: /Texto/ }).click()
     await editor.locator('[id="sections.0.heading"]').fill('Practical information')
     await editor.locator('[id="sections.0.body"]').fill('Governed fixture prose')
-    await editor.getByRole('button', { name: 'Añadir Imagen gobernada', exact: true }).click()
+    await editor.getByRole('button', { name: 'Añadir Imagen', exact: true }).click()
     await editor.locator('[id="sections.1.heading"]').fill('Governed image')
     await choose(editor, 'sections.1.image', 'Workspace image')
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
