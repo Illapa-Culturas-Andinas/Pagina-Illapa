@@ -1,4 +1,5 @@
 import { test, expect, type Browser } from '@playwright/test'
+import { selectSite } from './editorial-context'
 
 async function mediaPanel(browser: Browser, role: string) {
   const page = await browser.newPage()
@@ -7,6 +8,7 @@ async function mediaPanel(browser: Browser, role: string) {
   await page.locator('input[name="password"]').fill('ter10-disposable-editorial-password')
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click()
   await page.waitForURL('**/admin')
+  await selectSite(page, 'ter10-en')
   await page.goto('/admin/medios')
   await page.getByRole('combobox', {name:'Sitio',exact:true}).selectOption('ter10-en')
   return page

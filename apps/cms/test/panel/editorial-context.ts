@@ -14,7 +14,8 @@ export const moduleTitle: Record<string, string> = { paginas: 'Páginas', catego
 /** Selects the active site with the visible header selector. */
 export async function selectSite(page: Page, siteId: string) {
   const selector = page.getByTestId('site-selector')
-  await expect(selector).toBeVisible()
+  await expect(selector).toBeEnabled()
+  await expect(selector).not.toHaveValue('')
   if (await selector.inputValue() === siteId) return
   await Promise.all([page.waitForEvent('load'), selector.selectOption(siteId)])
   await expect(page.getByTestId('site-selector')).toHaveValue(siteId)
@@ -26,12 +27,17 @@ export async function openModule(page: Page, collection: string) {
   await page.goto(`/admin/editorial?modulo=${target}`)
   await expect(page.getByRole('heading', { level: 1, name: moduleTitle[target], exact: true })).toBeVisible()
   const type = page.locator('#editorial-type')
-  if (await type.count()) await type.selectOption(collection)
+  if (!['pages', 'site-settings'].includes(collection)) {
+    await expect(type).toBeVisible()
+    await expect(type.locator('option[value="' + collection + '"]')).toHaveCount(1)
+    await type.selectOption(collection)
+    await expect(type).toHaveValue(collection)
+  }
 }
 
 /** Active site + module in one step, as the specs previously did with the in-page site select. */
 export async function openEditorial(page: Page, siteId: string, collection = 'pages') {
-  await page.goto('/admin')
+  if (new URL(page.url()).pathname !== '/admin') await page.goto('/admin')
   await selectSite(page, siteId)
   await openModule(page, collection)
 }

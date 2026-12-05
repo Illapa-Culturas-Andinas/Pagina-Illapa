@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openEditorial } from './editorial-context'
 
 async function login(page: Page, role = 'editor') {
   await page.goto('/admin/login')
@@ -6,18 +7,10 @@ async function login(page: Page, role = 'editor') {
   await page.locator('input[name="password"]').fill('ter10-disposable-editorial-password')
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
-  const openMenu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
-  if (await openMenu.isVisible()) await openMenu.click()
-  await page.getByRole('link', { name: 'Espacio editorial' }).click()
-  await expect(page.getByRole('heading', { name: 'Espacio editorial', exact: true })).toBeVisible()
-  const closeMenu = page.getByRole('button', { name: 'Cerrar Menú', exact: true })
-  if (await closeMenu.isVisible()) await closeMenu.click()
-  await page.getByLabel('Sitio', { exact: true }).selectOption('ter10-en')
-  await expect(page.locator('[id="pathname"]')).toBeVisible()
+  await openEditorial(page, 'ter10-en')
 }
 
 async function openDocument(page: Page, title: string) {
-  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('pages')
   await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
   await page.getByLabel('Documento', { exact: true }).selectOption({ label: title })
   await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
@@ -65,7 +58,7 @@ test('block creation focus and semantic reordering persist while diagnostics sta
   const suffix = Date.now().toString(36)
   const title = 'TER-43 panel diagnostics ' + suffix
   for (const [field, value] of Object.entries({
-    title, summary: 'Disposable editorial diagnostics', body: 'Editor introduction', pathname: `/ter43-panel-${suffix}/`,
+    title, summary: 'Disposable editorial diagnostics', body: 'Editor introduction', slug: `ter43-panel-${suffix}`,
     'seo.title': title, 'seo.description': 'Development only',
   })) { await page.getByRole('button', { name: field.startsWith('seo.') ? 'SEO y relaciones' : 'Contenido', exact: true }).click(); await page.locator(`[id="${field}"]`).fill(value) }
   await page.locator('[id="seo.indexIntent"]').selectOption('noindex')
@@ -73,13 +66,13 @@ test('block creation focus and semantic reordering persist while diagnostics sta
   await page.locator('[id="pageKind"]').selectOption('library')
   await expect(diagnostics(page)).toHaveCount(0)
 
-  const sections = page.getByRole('group', { name: 'Bloques aprobados', exact: true })
-  await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
-  await expect(sections.getByRole('group', { name: '1 Texto', exact: true })).toBeFocused()
+  const sections = page.getByRole('group', { name: 'Contenido', exact: true })
+  await sections.getByRole('button', { name: 'Añadir Texto con encabezado (v1)', exact: true }).click()
+  await expect(sections.getByRole('group', { name: '1 Texto con encabezado (v1)', exact: true })).toBeFocused()
   await page.locator('[id="sections.0.heading"]').fill('Saved prose <img src=x onerror="window.__ter43=1">')
   await page.locator('[id="sections.0.body"]').fill('Saved structural text <script>window.__ter43=1</script>')
-  await sections.getByRole('button', { name: 'Añadir Selección editorial', exact: true }).click()
-  await expect(sections.getByRole('group', { name: '2 Selección editorial', exact: true })).toBeFocused()
+  await sections.getByRole('button', { name: 'Añadir Contenido relacionado', exact: true }).click()
+  await expect(sections.getByRole('group', { name: '2 Contenido relacionado', exact: true })).toBeFocused()
   await page.locator('[id="sections.1.heading"]').fill('Saved selection')
   await page.locator('[id="sections.1.items"]').selectOption({ label: 'Tours: Development fixture tours' })
 
@@ -98,8 +91,8 @@ test('block creation focus and semantic reordering persist while diagnostics sta
   await page.locator('[id="sections.0.heading"]').fill('Heading saved after reorder')
   await expect(panel).toContainText('Hay cambios sin guardar')
   await expect(panel).not.toContainText('Heading saved after reorder')
-  await sections.getByRole('button', { name: 'Subir 2 Selección editorial', exact: true }).click()
-  await expect(sections.getByRole('button', { name: 'Bajar 1 Selección editorial', exact: true })).toBeFocused()
+  await sections.getByRole('button', { name: 'Subir 2 Contenido relacionado', exact: true }).click()
+  await expect(sections.getByRole('button', { name: 'Bajar 1 Contenido relacionado', exact: true })).toBeFocused()
   await expect(panel).toContainText('No se detectaron problemas')
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(panel.getByTestId('draft-diagnostics-results')).toBeVisible()

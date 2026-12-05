@@ -5,6 +5,7 @@
  * CMS_TEST_ADMIN_PASSWORD. Every site, user and record it creates is synthetic.
  */
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { selectSite } from './editorial-context'
 
 // Every change to a native form makes a server round trip before it settles.
 const expect = baseExpect.configure({ timeout: 20000 })
@@ -59,6 +60,8 @@ async function panel(browser: Browser, actor: Actor, path: string): Promise<Page
   await page.locator('input[name="password"]').fill(actor === admin ? adminPassword : password)
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
+  if (actor === editor || actor === reviewer) await selectSite(page, siteA.siteId)
+  if (actor === foreign) await selectSite(page, siteB.siteId)
   await page.goto(path)
   return page
 }

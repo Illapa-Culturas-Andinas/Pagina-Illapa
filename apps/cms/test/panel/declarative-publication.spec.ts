@@ -5,6 +5,7 @@
  * `ter10-other` is in PUBLIC_READ_SITE_IDS; every user and record is synthetic.
  */
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { selectSite } from './editorial-context'
 
 const expect = baseExpect.configure({ timeout: 20000 })
 const adminEmail = process.env.CMS_TEST_ADMIN_EMAIL ?? 'ter10-admin@example.test'
@@ -39,6 +40,7 @@ async function panel(browser: Browser, actor: Actor, path: string): Promise<Page
   await page.locator('input[name="password"]').fill(actor.secret)
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
+  if (actor !== admin && actor !== governor) await selectSite(page, siteKey)
   await page.goto(path)
   return page
 }
