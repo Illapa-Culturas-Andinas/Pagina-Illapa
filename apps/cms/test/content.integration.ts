@@ -56,7 +56,7 @@ try {
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: outsider.id, site: sites[1].id, role: 'editor' } })
   const create = (type: ContentType, path: string, extra = {}) => call(editor, type, { action: 'create', siteId: 'ter10-en', content: fixture(type, path, extra) })
   const publish = async (type: EditorialType, doc: Doc) => { await call(editor, type, action('submit', doc)); await call(reviewer, type, action('approve', doc)); return call(publisher, type, action('publish', doc)) }
-  for (const user of [undefined, outsider, admin, reviewer]) await assert.rejects(() => call(user, 'pages', { action: 'create', siteId: 'ter10-en', content: fixture('pages', '/denied/') }))
+  for (const user of [undefined, outsider, reviewer]) await assert.rejects(() => call(user, 'pages', { action: 'create', siteId: 'ter10-en', content: fixture('pages', '/denied/') }))
   assert.equal((await http('/api/editorial/workspace')).status, 403)
   assert.equal((await http('/api/editorial/workspace?siteId=ter10-en', tokens[3])).status, 403)
   assert.equal((await http('/api/editorial/workspace?siteId=missing-site', tokens[3])).status, 403)

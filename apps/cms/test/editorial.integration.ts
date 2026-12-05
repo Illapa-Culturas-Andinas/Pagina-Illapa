@@ -116,11 +116,11 @@ try {
   }
   console.log('TER-9 review P2: existing inaccessible and nonexistent Sites have identical REST status and body')
   await assert.rejects(() => local(outsider, create))
-  await assert.rejects(() => local(admin, create), 'global administrator has no implicit editorial role')
+  assert.equal((await local(admin, { ...create, siteId: 'illapa-other' })).state, 'draft')
   const response = await http('travel-resources/editorial', 'POST', tokens[0], create)
   assert.equal(response.status, 200, await response.text())
   // Read again via Local API after REST creation; immutable server ledger supplies IDs.
-  const ledger = await payload.db.pool.query<{ document_id: string; version_id: string }>('SELECT document_id, version_id FROM editorial_resources')
+  const ledger = await payload.db.pool.query<{ document_id: string; version_id: string }>('SELECT document_id, version_id FROM editorial_resources WHERE site_id = $1', [sites[0].id])
   let doc = { id: ledger.rows[0].document_id, version: ledger.rows[0].version_id }
   for (const target of ['categories', 'tags'] as const) {
     const other = await http(target + '/editorial', 'POST', tokens[3], { ...create, siteId: 'illapa-other' })

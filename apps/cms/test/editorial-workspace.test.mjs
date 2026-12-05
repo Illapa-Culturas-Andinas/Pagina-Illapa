@@ -119,7 +119,7 @@ test('serializeMediaChoice exposes safe label, description, kind and state witho
   })
 })
 
-test('workspace endpoint filters and projects safe media metadata while enforcing site membership', async () => {
+test('workspace endpoint filters and projects safe media metadata within the permitted site', async () => {
   const executedQueries = []
   const req = {
     url: 'http://localhost/api/editorial/workspace?siteId=illapa-en&collection=pages',
@@ -153,13 +153,20 @@ test('workspace endpoint filters and projects safe media metadata while enforcin
       },
       find: async () => ({ docs: [], totalDocs: 0, totalPages: 1 }),
       db: {
+        beginTransaction: async () => 'authority',
+        commitTransaction: async () => {},
+        rollbackTransaction: async () => {},
+        sessions: { authority: { db: { execute: async query => {
+          const statement = query.queryChunks.flatMap(chunk => chunk.value ?? []).join('')
+          if (statement.includes('illapa_can_editorial')) return { rows: [{ allowed: true }] }
+          if (statement.includes('illapa_site_capabilities')) return { rows: [{ id: 1, siteId: 'illapa-en', name: 'Illapa EN',
+            status: 'active', primaryLocale: 'en', roles: ['editor'], capabilities: ['pages.read', 'media.read'] }] }
+          return { rows: [] }
+        } } } },
         pool: {
           query: async (sqlText, params) => {
             executedQueries.push({ sql: sqlText, params })
             if (sqlText.includes('FROM users WHERE id = $1')) return { rows: [{ id: 7 }] }
-            if (sqlText.includes('FROM site_memberships m JOIN sites s')) {
-              return { rows: [{ id: 1, site_id: 'illapa-en', name: 'Illapa EN', status: 'active', primary_locale: 'en', roles: ['editor'] }] }
-            }
             if (sqlText.includes('FROM available_media m')) {
               const taxonomyOnly = params[2] === true
               const allRows = [

@@ -12,7 +12,7 @@ async function grant(page: Page, email: string, site: string, role: string) {
   await page.goto('/admin/collections/site-memberships/create')
   await selectField(page, 'user', email)
   await selectField(page, 'site', site)
-  await selectField(page, 'role', role)
+  await selectField(page, 'authorizationRole', role)
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await page.waitForURL(/\/admin\/collections\/site-memberships\/\d+$/)
   return page.url()
@@ -30,9 +30,8 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   const modules = page.getByRole('navigation', { name: 'Módulos principales' })
   await expect(modules.getByRole('link', { name: 'Usuarios', exact: true })).toBeVisible()
   await modules.getByRole('link', { name: 'Configuración', exact: true }).click()
-  const settings = page.getByRole('main')
-  await expect(settings.getByRole('heading', { name: 'Personas y permisos', exact: true })).toBeVisible()
-  await expect(settings.getByRole('link', { name: /^Membresías/ })).toHaveAttribute('href', '/admin/collections/site-memberships')
+  await page.goto('/admin/personas')
+  await expect(page.getByRole('link', { name: 'Membresías de sitios', exact: true })).toHaveAttribute('href', '/admin/collections/site-memberships')
 
   await page.goto('/admin/collections/users/create')
   await page.locator('#field-email').fill(email)
@@ -41,10 +40,10 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await page.waitForURL(/\/admin\/collections\/users\/\d+$/)
 
-  const retainedGrant = await grant(page, email, 'ter10-en', 'editor')
+  const retainedGrant = await grant(page, email, 'ter10-en', 'Editor')
   // Sites uses `name` as its native Payload option title, while the workspace
   // and authorization contract use the stable `siteId`.
-  const revokedGrant = await grant(page, email, 'Editorial sandbox', 'reviewer')
+  const revokedGrant = await grant(page, email, 'Editorial sandbox', 'Revisor')
   expect(retainedGrant).not.toBe(revokedGrant)
   // A member login must use a separate cookie jar, or it replaces the
   // administrator's browser session before the native revocation step.
@@ -62,8 +61,7 @@ test('administrator grants two site roles in native Payload UI and revokes one',
     expect(body.sites.find(site => site.site_id === siteId)?.roles).toContain(role)
   }
 
-  // Immutable grants have no edit action menu. Revoke from the native list's
-  // selection action, which remains available to administrators.
+  // Revoke one membership from the native list.
   const revokedId = revokedGrant.match(/\/(\d+)$/)?.[1]
   expect(revokedId).toBeTruthy()
   await page.goto('/admin/collections/site-memberships')

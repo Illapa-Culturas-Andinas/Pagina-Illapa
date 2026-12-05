@@ -2,16 +2,25 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Sites } from '../src/collections/Sites.ts'
 import { Users } from '../src/collections/Users.ts'
-import { isAdministrator } from '../src/access/administrator.ts'
 import { Media } from '../src/collections/Media.ts'
 
 const admin = { id: 1, collection: 'users', role: 'administrator' }
 const member = { id: 2, collection: 'users', role: 'member' }
-const req = (user, current = user) => ({ user, context: {}, payload: { findByID: async () => current } })
+const req = (user, current = user) => ({
+  user, context: {},
+  payload: {
+    findByID: async () => current,
+    db: {
+      beginTransaction: async () => 'tx',
+      commitTransaction: async () => {},
+      rollbackTransaction: async () => {},
+      sessions: { tx: { db: { execute: async () => ({ rows: current?.role === 'administrator' ? [{ capability: 'sites.manage' }] : [] }) } } },
+    },
+  },
+})
 
-test('Sites uses the shared live administrator policy for every operation', async () => {
+test('Sites resolves live authority on every operation', async () => {
   for (const operation of ['read', 'create', 'update', 'delete']) {
-    assert.equal(Sites.access[operation], isAdministrator)
     assert.equal(await Sites.access[operation]({ req: req(null) }), false)
     assert.equal(await Sites.access[operation]({ req: req(member) }), false)
     assert.equal(await Sites.access[operation]({ req: req(admin) }), true)

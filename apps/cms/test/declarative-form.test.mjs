@@ -84,10 +84,10 @@ test('TER-42 value updates replace or remove only the requested key', () => {
 const catalog = {
   truncated: false,
   sites: [
-    { id: 1, siteId: 'edit', name: 'Editable', status: 'active', roles: ['editor'] },
-    { id: 2, siteId: 'read', name: 'Reviewed', status: 'active', roles: ['reviewer', 'publisher'] },
-    { id: 3, siteId: 'old', name: 'Old', status: 'archived', roles: ['editor'] },
-    { id: 4, siteId: 'draft', name: 'Draft', status: 'draft', roles: ['editor', 'reviewer'] },
+    { id: 1, siteId: 'edit', name: 'Editable', status: 'active', roles: ['editor'], capabilities: ['pages.read', 'pages.create', 'pages.update'] },
+    { id: 2, siteId: 'read', name: 'Reviewed', status: 'active', roles: ['reviewer', 'publisher'], capabilities: ['pages.read', 'pages.approve', 'pages.publish'] },
+    { id: 3, siteId: 'old', name: 'Old', status: 'archived', roles: ['editor'], capabilities: ['pages.read', 'pages.create', 'pages.update'] },
+    { id: 4, siteId: 'draft', name: 'Draft', status: 'draft', roles: ['editor', 'reviewer'], capabilities: ['pages.read', 'pages.create', 'pages.update', 'pages.approve'] },
   ],
   types: [1, 2, 3, 4].map(site => ({ id: site * 10, site, key: 'sample', version: 3, label: 'Sample' })),
 }
