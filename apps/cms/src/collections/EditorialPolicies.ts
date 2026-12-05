@@ -44,7 +44,7 @@ const read: Access = async ({ req }) => {
 }
 
 export const PolicyDelegations: CollectionConfig = {
-  slug: 'policy-delegations', disableDuplicate: true, graphQL: false,
+  slug: 'policy-delegations', labels: { singular: 'Delegación de políticas', plural: 'Delegaciones de políticas' }, disableDuplicate: true, graphQL: false,
   admin: { defaultColumns: ['siteKey', 'user', 'decision', 'actor', 'createdAt'] },
   access: { read: isAdministrator, create: isAdministrator, update: deny, delete: deny },
   hooks: {
@@ -63,7 +63,7 @@ export const PolicyDelegations: CollectionConfig = {
 }
 
 export const EditorialPolicies: CollectionConfig = {
-  slug: 'editorial-policies', disableDuplicate: true, graphQL: false,
+  slug: 'editorial-policies', labels: { singular: 'Política editorial', plural: 'Políticas editoriales' }, disableDuplicate: true, graphQL: false,
   admin: { defaultColumns: ['siteKey', 'model', 'revision', 'reviewers', 'actor'] },
   access: { read, create: async ({ req }) => await isAdministrator({ req }) || (await delegatedSites(req)).length > 0,
     update: deny, delete: deny },

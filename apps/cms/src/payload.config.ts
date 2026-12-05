@@ -16,7 +16,7 @@ import { editorialCollection } from './editorial/collection'
 import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
 import { draftDiagnostics } from './editorial/draftDiagnostics'
-import { getActiveSite, setActiveSite } from './editorial/activeSite'
+import { activeSiteKey, getActiveSite, setActiveSite } from './editorial/activeSite'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
 import { DeclarativeExposures } from './declarative/exposure'
@@ -26,7 +26,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export function createCMSConfig(): Config { return {
   debug: false,
-  i18n: { fallbackLanguage: 'es', supportedLanguages: { es } },
+  i18n: { fallbackLanguage: 'es', supportedLanguages: { es }, translations: { es: { general: { locale: 'Idioma del contenido' } } } },
   logger: { options: safeLoggerOptions },
   admin: {
     user: Users.slug,
@@ -38,7 +38,8 @@ export function createCMSConfig(): Config { return {
       beforeNavLinks: ['/admin/ModuleLinks#ModuleLinks'],
       actions: ['/admin/SiteSelector#SiteSelector'],
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' },
-        configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' } },
+        configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' },
+        dashboard: { Component: '/admin/HomeView#HomeView' } },
     },
   },
   collections: [Users, Media, Sites, SiteMemberships, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
@@ -57,6 +58,15 @@ export function createCMSConfig(): Config { return {
       { code: 'pt', label: 'Português' },
     ],
     defaultLocale: 'en',
+    // ADR-007 §2.2: the content language follows the active site; it is not a
+    // second, independent selector. UI only: access is decided elsewhere.
+    filterAvailableLocales: async ({ locales, req }) => {
+      const key = activeSiteKey(req.headers?.get('cookie'))
+      if (!key || !req.user) return locales
+      const site = await req.payload.db.pool.query<{ primary_locale: string }>('SELECT primary_locale::text FROM sites WHERE site_id = $1', [key])
+      const primary = site.rows[0]?.primary_locale
+      return primary ? locales.filter(locale => locale.code === primary) : locales
+    },
     fallback: false,
   },
   editor: lexicalEditor(),

@@ -1,0 +1,87 @@
+// ADR-007 §2.8: writes public-v2.openapi.json. Limits mirror isPublicPageV2
+// (public-page-v2.ts); parameters, errors and headers mirror v1 (public/query.ts, public/http.ts).
+import { writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const route = { type: 'string', maxLength: 240, pattern: '^/(.*/)?$', description: 'Canonical route: starts and ends with /.' }
+const text = maxLength => ({ type: 'string', maxLength })
+const optionalText = text(20000)
+const object = (required, properties, extra = {}) => ({ type: 'object', required, properties, additionalProperties: false, ...extra })
+const array = (items, maxItems, extra = {}) => ({ type: 'array', maxItems, items, ...extra })
+const ref = name => ({ $ref: `#/components/schemas/${name}` })
+const component = (type, required, properties) => object(['type', ...required], { type: { const: type }, ...properties })
+const headers = {
+  'Cache-Control': { required: true, schema: { const: 'private, no-store, max-age=0' } },
+  'X-Robots-Tag': { required: true, schema: { const: 'noindex, nofollow' } },
+  'X-Content-Type-Options': { required: true, schema: { const: 'nosniff' } },
+}
+const error = (code, message) => object(['error'], { error: object(['code', 'message'], { code: { const: code }, message: { const: message } }) })
+const reply = (description, schema) => ({ description, headers, content: { 'application/json': { schema } } })
+
+const components = {
+  Heading: component('heading', ['level', 'text'], { level: { enum: [2, 3, 4, 5, 6] }, text: text(500) }),
+  RichText: component('rich-text', ['body'], { body: ref('RichNode') }),
+  Faq: component('faq', ['items'], { items: array(object(['question', 'answer'], { question: text(500), answer: text(4000) }), 30) }),
+  ImageBlock: component('image', ['image'], { heading: optionalText, image: ref('PublicImage') }),
+  Video: component('video', ['provider', 'videoId', 'title'], { provider: { enum: ['youtube', 'vimeo'] },
+    videoId: { type: 'string', maxLength: 20, pattern: '^[A-Za-z0-9_-]+$' }, title: text(500) }),
+  Gallery: component('gallery', ['items'], { heading: optionalText, items: array(object(['image'], { image: ref('PublicImage'), caption: optionalText }), 24) }),
+  ListBlock: component('list', ['style', 'items'], { style: { enum: ['bullet', 'number'] }, items: array(text(1000), 50) }),
+  Links: component('links', ['items'], { items: array({ oneOf: [
+    object(['kind', 'label', 'target'], { kind: { const: 'internal' }, label: text(500), target: ref('PublicLinkV2') }),
+    object(['kind', 'label', 'url'], { kind: { const: 'external' }, label: text(500), url: { type: 'string', maxLength: 2000, pattern: '^https://' } },
+      { description: 'Public https address validated by shape; the CMS never fetches it.' }),
+  ] }, 30) }),
+  Itinerary: component('itinerary', ['stages'], { stages: array(object(['day', 'title', 'description'], { day: { type: 'integer', minimum: 1 }, title: text(500), description: text(4000) }), 60) }),
+  TableBlock: component('table', ['caption', 'columns', 'rows'], { caption: text(500), columns: array(text(500), 8),
+    rows: array(array(text(500), 8), 60, { description: 'Each row has at most as many cells as there are columns.' }) }),
+  Cta: component('cta', ['heading', 'label', 'target'], { heading: text(500), text: optionalText, label: text(200), target: ref('PublicLinkV2') }),
+  RelatedContent: component('related-content', ['heading', 'items'], { heading: text(500), items: array(ref('PublicLinkV2'), 12) }),
+  Hero: component('hero', ['heading', 'image'], { heading: text(500), text: optionalText, image: ref('PublicImage') }),
+}
+const types = { Heading: 'heading', RichText: 'rich-text', Faq: 'faq', ImageBlock: 'image', Video: 'video', Gallery: 'gallery', ListBlock: 'list',
+  Links: 'links', Itinerary: 'itinerary', TableBlock: 'table', Cta: 'cta', RelatedContent: 'related-content', Hero: 'hero' }
+
+const document = {
+  openapi: '3.1.0',
+  info: { title: 'Illapa CMS public read API v2', version: '2.0.0',
+    description: 'ADR-007 §2.8: additive contract for unified pages. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability.' },
+  servers: [{ url: '/' }],
+  security: [],
+  paths: { '/public/v2/page': { get: {
+    operationId: 'getPageV2', summary: 'Read a published unified page',
+    parameters: [
+      { name: 'siteId', in: 'query', required: true, description: 'Exactly once; must be in the server allowlist (PUBLIC_READ_SITE_IDS).',
+        schema: { type: 'string', maxLength: 64, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$' } },
+      { name: 'pathname', in: 'query', required: true, description: 'Exactly once; same normalization and reserved first segments as v1. No other query parameters.',
+        schema: { type: 'string', minLength: 1, maxLength: 240, pattern: '^/(?!/)[A-Za-z0-9/_.-]*$' } },
+    ],
+    responses: {
+      200: reply('Published unified page, validated by the server with isPublicPageV2', ref('PublicPageV2')),
+      400: reply('Invalid request', ref('Error400')),
+      404: reply('Content unavailable: unknown or disallowed site, absent route, legacy collection or content not publicly available', ref('Error404')),
+      503: reply('Service unavailable: no allowlist configured or stored data failing projection', ref('Error503')),
+    },
+  } } },
+  components: { schemas: {
+    PublicPageV2: object(['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'summary', 'seo', 'breadcrumbs', 'components'], {
+      schemaVersion: { const: 2 }, kind: { const: 'page' }, siteId: text(64), pathname: route, title: text(500), summary: text(4000),
+      seo: object(['title', 'description', 'indexIntent'], { title: text(500), description: text(4000), indexIntent: { enum: ['index', 'noindex'] } }),
+      breadcrumbs: array(ref('PublicLinkV2'), 10),
+      components: array(ref('PublicComponentV2'), 100),
+    }),
+    PublicComponentV2: { oneOf: Object.keys(components).map(ref), discriminator: { propertyName: 'type',
+      mapping: Object.fromEntries(Object.entries(types).map(([name, type]) => [type, `#/components/schemas/${name}`])) } },
+    PublicLinkV2: object(['pathname', 'title'], { pathname: route, title: text(500) }),
+    PublicImage: object(['title', 'alt', 'urls'], { title: optionalText, alt: optionalText,
+      urls: object(['original', 'card', 'hero'], Object.fromEntries(['original', 'card', 'hero'].map(variant => [variant, { type: 'string', maxLength: 2000, pattern: '^/' }]))) }),
+    RichNode: { type: 'object', required: ['type'], description: 'Published Lexical node; depth below 30, at most 1000 children per node.',
+      properties: { type: text(40), children: array(ref('RichNode'), 1000) } },
+    ...components,
+    Error400: error('INVALID_REQUEST', 'Invalid request'),
+    Error404: error('NOT_FOUND', 'Content unavailable'),
+    Error503: error('UNAVAILABLE', 'Service unavailable'),
+  } },
+}
+
+writeFileSync(fileURLToPath(new URL('./public-v2.openapi.json', import.meta.url)), JSON.stringify(document, null, 2) + '\n')

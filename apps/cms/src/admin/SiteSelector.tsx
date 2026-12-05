@@ -59,7 +59,7 @@ export function SiteSelector() {
       {!state.active && <option value="">Seleccione un sitio</option>}
       {state.sites.map(site => <option key={site.siteId} value={site.siteId}>{site.name}</option>)}
     </select>
-    <span id={`${id}-meta`} className="illapa-site-selector__meta">{active ? `${active.siteId} · mercado ${active.market} · contenido en ${languages[active.primaryLocale] ?? active.primaryLocale}` : ''}</span>
+    <span id={`${id}-meta`} className="illapa-site-selector__meta" data-testid="site-selector-meta">{active ? `${active.siteId} · mercado ${active.market} · contenido en ${languages[active.primaryLocale] ?? active.primaryLocale}` : ''}</span>
     {error && <span className="illapa-site-selector__error" role="alert">{error}</span>}
   </div>
 }

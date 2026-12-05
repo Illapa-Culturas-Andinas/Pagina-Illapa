@@ -1,0 +1,893 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Illapa CMS public read API v2",
+    "version": "2.0.0",
+    "description": "ADR-007 §2.8: additive contract for unified pages. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [],
+  "paths": {
+    "/public/v2/page": {
+      "get": {
+        "operationId": "getPageV2",
+        "summary": "Read a published unified page",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "description": "Exactly once; must be in the server allowlist (PUBLIC_READ_SITE_IDS).",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "pathname",
+            "in": "query",
+            "required": true,
+            "description": "Exactly once; same normalization and reserved first segments as v1. No other query parameters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^/(?!/)[A-Za-z0-9/_.-]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published unified page, validated by the server with isPublicPageV2",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPageV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable: unknown or disallowed site, absent route, legacy collection or content not publicly available",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable: no allowlist configured or stored data failing projection",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PublicPageV2": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "kind",
+          "siteId",
+          "pathname",
+          "title",
+          "summary",
+          "seo",
+          "breadcrumbs",
+          "components"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          },
+          "kind": {
+            "const": "page"
+          },
+          "siteId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "pathname": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(.*/)?$",
+            "description": "Canonical route: starts and ends with /."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "seo": {
+            "type": "object",
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "indexIntent": {
+                "enum": [
+                  "index",
+                  "noindex"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/PublicLinkV2"
+            }
+          },
+          "components": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PublicComponentV2"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicComponentV2": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Heading"
+          },
+          {
+            "$ref": "#/components/schemas/RichText"
+          },
+          {
+            "$ref": "#/components/schemas/Faq"
+          },
+          {
+            "$ref": "#/components/schemas/ImageBlock"
+          },
+          {
+            "$ref": "#/components/schemas/Video"
+          },
+          {
+            "$ref": "#/components/schemas/Gallery"
+          },
+          {
+            "$ref": "#/components/schemas/ListBlock"
+          },
+          {
+            "$ref": "#/components/schemas/Links"
+          },
+          {
+            "$ref": "#/components/schemas/Itinerary"
+          },
+          {
+            "$ref": "#/components/schemas/TableBlock"
+          },
+          {
+            "$ref": "#/components/schemas/Cta"
+          },
+          {
+            "$ref": "#/components/schemas/RelatedContent"
+          },
+          {
+            "$ref": "#/components/schemas/Hero"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "heading": "#/components/schemas/Heading",
+            "rich-text": "#/components/schemas/RichText",
+            "faq": "#/components/schemas/Faq",
+            "image": "#/components/schemas/ImageBlock",
+            "video": "#/components/schemas/Video",
+            "gallery": "#/components/schemas/Gallery",
+            "list": "#/components/schemas/ListBlock",
+            "links": "#/components/schemas/Links",
+            "itinerary": "#/components/schemas/Itinerary",
+            "table": "#/components/schemas/TableBlock",
+            "cta": "#/components/schemas/Cta",
+            "related-content": "#/components/schemas/RelatedContent",
+            "hero": "#/components/schemas/Hero"
+          }
+        }
+      },
+      "PublicLinkV2": {
+        "type": "object",
+        "required": [
+          "pathname",
+          "title"
+        ],
+        "properties": {
+          "pathname": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(.*/)?$",
+            "description": "Canonical route: starts and ends with /."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicImage": {
+        "type": "object",
+        "required": [
+          "title",
+          "alt",
+          "urls"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "alt": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "urls": {
+            "type": "object",
+            "required": [
+              "original",
+              "card",
+              "hero"
+            ],
+            "properties": {
+              "original": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^/"
+              },
+              "card": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^/"
+              },
+              "hero": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^/"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "RichNode": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "description": "Published Lexical node; depth below 30, at most 1000 children per node.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "children": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/RichNode"
+            }
+          }
+        }
+      },
+      "Heading": {
+        "type": "object",
+        "required": [
+          "type",
+          "level",
+          "text"
+        ],
+        "properties": {
+          "type": {
+            "const": "heading"
+          },
+          "level": {
+            "enum": [
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "RichText": {
+        "type": "object",
+        "required": [
+          "type",
+          "body"
+        ],
+        "properties": {
+          "type": {
+            "const": "rich-text"
+          },
+          "body": {
+            "$ref": "#/components/schemas/RichNode"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Faq": {
+        "type": "object",
+        "required": [
+          "type",
+          "items"
+        ],
+        "properties": {
+          "type": {
+            "const": "faq"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "answer"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "answer": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImageBlock": {
+        "type": "object",
+        "required": [
+          "type",
+          "image"
+        ],
+        "properties": {
+          "type": {
+            "const": "image"
+          },
+          "heading": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "image": {
+            "$ref": "#/components/schemas/PublicImage"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Video": {
+        "type": "object",
+        "required": [
+          "type",
+          "provider",
+          "videoId",
+          "title"
+        ],
+        "properties": {
+          "type": {
+            "const": "video"
+          },
+          "provider": {
+            "enum": [
+              "youtube",
+              "vimeo"
+            ]
+          },
+          "videoId": {
+            "type": "string",
+            "maxLength": 20,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "Gallery": {
+        "type": "object",
+        "required": [
+          "type",
+          "items"
+        ],
+        "properties": {
+          "type": {
+            "const": "gallery"
+          },
+          "heading": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "type": "object",
+              "required": [
+                "image"
+              ],
+              "properties": {
+                "image": {
+                  "$ref": "#/components/schemas/PublicImage"
+                },
+                "caption": {
+                  "type": "string",
+                  "maxLength": 20000
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListBlock": {
+        "type": "object",
+        "required": [
+          "type",
+          "style",
+          "items"
+        ],
+        "properties": {
+          "type": {
+            "const": "list"
+          },
+          "style": {
+            "enum": [
+              "bullet",
+              "number"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Links": {
+        "type": "object",
+        "required": [
+          "type",
+          "items"
+        ],
+        "properties": {
+          "type": {
+            "const": "links"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "label",
+                    "target"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "internal"
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "target": {
+                      "$ref": "#/components/schemas/PublicLinkV2"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "label",
+                    "url"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "external"
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "url": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "pattern": "^https://"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "Public https address validated by shape; the CMS never fetches it."
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Itinerary": {
+        "type": "object",
+        "required": [
+          "type",
+          "stages"
+        ],
+        "properties": {
+          "type": {
+            "const": "itinerary"
+          },
+          "stages": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "required": [
+                "day",
+                "title",
+                "description"
+              ],
+              "properties": {
+                "day": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TableBlock": {
+        "type": "object",
+        "required": [
+          "type",
+          "caption",
+          "columns",
+          "rows"
+        ],
+        "properties": {
+          "type": {
+            "const": "table"
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "columns": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "description": "Each row has at most as many cells as there are columns."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Cta": {
+        "type": "object",
+        "required": [
+          "type",
+          "heading",
+          "label",
+          "target"
+        ],
+        "properties": {
+          "type": {
+            "const": "cta"
+          },
+          "heading": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "target": {
+            "$ref": "#/components/schemas/PublicLinkV2"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RelatedContent": {
+        "type": "object",
+        "required": [
+          "type",
+          "heading",
+          "items"
+        ],
+        "properties": {
+          "type": {
+            "const": "related-content"
+          },
+          "heading": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/PublicLinkV2"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Hero": {
+        "type": "object",
+        "required": [
+          "type",
+          "heading",
+          "image"
+        ],
+        "properties": {
+          "type": {
+            "const": "hero"
+          },
+          "heading": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "image": {
+            "$ref": "#/components/schemas/PublicImage"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Error400": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "const": "INVALID_REQUEST"
+              },
+              "message": {
+                "const": "Invalid request"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Error404": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "const": "NOT_FOUND"
+              },
+              "message": {
+                "const": "Content unavailable"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Error503": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "const": "UNAVAILABLE"
+              },
+              "message": {
+                "const": "Service unavailable"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

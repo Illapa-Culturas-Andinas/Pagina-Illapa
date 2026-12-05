@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import spec from '../../../packages/contracts/public-v1.openapi.json'
+import specV2 from '../../../packages/contracts/public-v2.openapi.json'
 
 const headers = {
   'Cache-Control': 'private, no-store, max-age=0',
@@ -39,7 +40,7 @@ export function authorizeApiDocs(request: Request): Response | null {
 export function apiDocsPage(request: Request): Response {
   const denied = authorizeApiDocs(request)
   if (denied) return denied
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Illapa public v1 API</title><link rel="stylesheet" href="/api-docs/assets/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="/api-docs/assets/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:'/api-docs/openapi.json',dom_id:'#swagger-ui',deepLinking:false,tryItOutEnabled:false,supportedSubmitMethods:[],displayRequestDuration:true})</script></body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Illapa public API</title><link rel="stylesheet" href="/api-docs/assets/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="/api-docs/assets/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({urls:[{url:'/api-docs/openapi.json',name:'Público v1 (congelado)'},{url:'/api-docs/openapi-v2.json',name:'Público v2 (páginas unificadas)'}],dom_id:'#swagger-ui',deepLinking:false,tryItOutEnabled:false,supportedSubmitMethods:[],displayRequestDuration:true})</script></body></html>`
   return new Response(html, {
     headers: {
       ...headers,
@@ -53,6 +54,13 @@ export function apiDocsSpec(request: Request): Response {
   const denied = authorizeApiDocs(request)
   if (denied) return denied
   return Response.json(spec, { headers })
+}
+
+/** ADR-007 §2.8: the additive v2 contract, served with the same protection as v1. */
+export function apiDocsSpecV2(request: Request): Response {
+  const denied = authorizeApiDocs(request)
+  if (denied) return denied
+  return Response.json(specV2, { headers })
 }
 
 export async function apiDocsAsset(request: Request, asset: string): Promise<Response> {
