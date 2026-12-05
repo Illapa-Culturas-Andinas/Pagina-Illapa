@@ -110,8 +110,11 @@ export function parseVideoUrl(value: unknown): { provider: VideoProvider; videoI
   const host = url.hostname.toLowerCase().replace(/^(www|m)\./, '')
   // Each admitted shape must match exactly: no extra segments and a single `v`,
   // so the stored id is the one the editor's URL unambiguously names.
-  // Canonical path only: one leading slash, single separators, no trailing slash.
-  if (!/^(?:\/[^/]+)+$/.test(url.pathname)) throw new ComponentPolicyError('video-id', 'No se reconoce el identificador del vídeo en la dirección indicada.')
+  // Canonical path only, checked on the text the editor typed (before URL
+  // normalization resolves dot segments, %2e or backslashes): plain segments,
+  // single separators, no trailing slash.
+  const raw = /^https:\/\/[^/?#\\]+(\/[^?#]*)/i.exec(String(value))?.[1] ?? ''
+  if (!/^(?:\/[A-Za-z0-9_-]+)+$/.test(raw) || raw !== url.pathname) throw new ComponentPolicyError('video-id', 'No se reconoce el identificador del vídeo en la dirección indicada.')
   const parts = url.pathname.slice(1).split('/')
   const only = (expected: number, id: string | null | undefined, pattern: RegExp) => parts.length === expected && id && pattern.test(id) ? id : null
   let id: string | null = null

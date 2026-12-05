@@ -1,0 +1,52 @@
+import { APIError } from 'payload'
+import { ComponentPolicyError, componentLimits, parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
+
+/** ADR-007 §2.6–2.7: component rules the generic field walk cannot express.
+ * Runs on every draft save (format of the values present) and, with
+ * `complete`, before submit, approval and publication. The CMS never fetches
+ * an editorial URL; it only checks its shape. */
+
+const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const filled = (value: unknown) => typeof value === 'string' && value.trim() !== ''
+
+function fail(path: string, message: string): never {
+  throw new APIError(`Contenido inválido en ${path}: ${message}`, 400)
+}
+
+function policy(path: string, check: () => unknown) {
+  try { check() } catch (error) {
+    if (error instanceof ComponentPolicyError) fail(path, error.message)
+    throw error
+  }
+}
+
+export function validateComponents(sections: unknown, complete: boolean) {
+  if (sections == null) return
+  if (!Array.isArray(sections)) fail('sections', 'formato no válido')
+  if (sections.length > componentLimits.sectionsPerPage) fail('sections', `admite como máximo ${componentLimits.sectionsPerPage} componentes`)
+  sections.forEach((row, index) => {
+    if (!record(row)) fail(`sections.${index}`, 'formato no válido')
+    const at = `componente ${index + 1}`
+    if (row.blockType === 'video' && filled(row.url)) policy(`${at} (vídeo)`, () => parseVideoUrl(row.url))
+    if (row.blockType === 'links' && Array.isArray(row.items)) row.items.forEach((item, position) => {
+      if (!record(item)) return
+      const where = `${at} (enlace ${position + 1})`
+      if (item.kind === 'external') {
+        if (item.page != null) fail(where, 'un enlace externo no puede apuntar también a una página')
+        if (filled(item.url)) policy(where, () => validateExternalLink(item.url))
+        else if (complete) fail(where, 'indique la dirección https del enlace externo')
+      } else if (item.kind === 'internal') {
+        if (filled(item.url)) fail(where, 'un enlace interno no admite dirección externa; elija una página')
+        if (complete && item.page == null) fail(where, 'elija la página de destino')
+      }
+    })
+    if (row.blockType === 'table' && Array.isArray(row.rows)) {
+      const columns = Array.isArray(row.columns) ? row.columns.length : 0
+      row.rows.forEach((tableRow, position) => {
+        const cells = record(tableRow) && Array.isArray(tableRow.cells) ? tableRow.cells.length : 0
+        if (cells > columns) fail(`${at} (fila ${position + 1})`, `tiene ${cells} celdas y la tabla ${columns} columnas`)
+        if (complete && cells !== columns) fail(`${at} (fila ${position + 1})`, `debe tener exactamente ${columns} celdas, una por columna`)
+      })
+    }
+  })
+}

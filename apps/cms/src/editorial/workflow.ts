@@ -9,6 +9,8 @@ import { isTaxonomy } from '../collections/content/fields'
 import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug, taxonomyMetadata } from './taxonomy'
 import { selectedPolicy, checkPolicy } from './policy'
 import { attest } from '../operations/attestation'
+import { assertCategoryDepth, assertCategoryRoutesStable, assertPageRoute, derivePageRoute, derivesRoute } from './pageRoutes'
+import { validateComponents } from './components'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -141,6 +143,20 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       }
       if (slug === 'tours' && Reflect.get(previous, 'productIdentity') && content.productIdentity !== undefined && content.productIdentity !== Reflect.get(previous, 'productIdentity')) invalid('La identidad del producto es estable; cree otro producto si corresponde')
       const merged = { ...Object.fromEntries(fields.map(key => [key, Reflect.get(previous, key)])), ...content }
+      // ADR-007: unified pages get a server-derived route. Legacy pages without
+      // slug or category keep their reviewed pathname until an editor opts in.
+      if (slug === 'pages') {
+        if (action === 'create' || derivesRoute(merged) || derivesRoute(previous)) {
+          const pathname = await derivePageRoute(db, site, merged, 'draft')
+          content.pathname = merged.pathname = pathname
+          if (merged.slug !== undefined) content.slug = merged.slug
+        }
+        validateComponents(merged.sections, false)
+      }
+      if (slug === 'categories') {
+        await assertCategoryDepth(db, site, merged.parent)
+        if (id) await assertCategoryRoutesStable(db, site, id, { slug: merged.slug, parent: merged.parent })
+      }
       if (routable) { try { assertHomeRoute(slug, merged) } catch (error) { throw new APIError((error as Error).message, 400) } }
       const refs = validateContent(schema, merged, false)
       await authorizeReferences(req, refs, site, slug, id, publishedOnly)
@@ -182,6 +198,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
         const refs = validateContent(schema, content, true)
         await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
+        if (slug === 'pages') await assertPageRoute(db, site, content, 'draft')
         if (routable) {
           await reserveRoute(req, site, slug, id, content.pathname)
           const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
@@ -201,6 +218,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           if (taxonomy) requireSnapshotSlug(content.slug)
           const refs = validateContent(schema, content, true)
           await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
+          if (slug === 'pages') validateComponents(content.sections, true)
         }
         next = action === 'approve' ? await checkPolicy(req, slug, site, id, version, 'approve', actor, resource.author_id) : 'rejected'
       } else if (action === 'return') {
@@ -223,6 +241,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const refs = validateContent(schema, content, true)
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
+        if (slug === 'pages') await assertPageRoute(db, site, content, 'published')
+        if (slug === 'categories') await assertCategoryRoutesStable(db, site, id, { slug: content.slug, parent: content.parent })
         if (taxonomy) {
           await protectTermParent(db, slug, id, content.parent, 'published')
           await claimTermSlug(db, slug, site, id, requireSnapshotSlug(content.slug), true)

@@ -881,11 +881,19 @@ export interface Page {
         id?: string | null;
       }[]
     | null;
-  pageKind: 'home' | 'institutional' | 'commercial-hub' | 'library';
+  pageKind: 'generic' | 'home' | 'institutional' | 'commercial-hub' | 'library';
+  slug?: string | null;
+  primaryCategory?: (number | null) | Category;
   sections?:
     | (
         | {
-            heading: string;
+            level: '2' | '3' | '4' | '5' | '6';
+            text: string;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'heading';
+          }
+        | {
             body: {
               root: {
                 type: string;
@@ -903,35 +911,17 @@ export interface Page {
             };
             id?: string | null;
             blockName?: string | null;
-            blockType: 'prose';
+            blockType: 'rich-text';
           }
         | {
-            heading: string;
-            items: (
-              | {
-                  relationTo: 'tours';
-                  value: number | Tour;
-                }
-              | {
-                  relationTo: 'destinations';
-                  value: number | Destination;
-                }
-              | {
-                  relationTo: 'experiences';
-                  value: number | Experience;
-                }
-              | {
-                  relationTo: 'articles';
-                  value: number | Article;
-                }
-              | {
-                  relationTo: 'pages';
-                  value: number | Page;
-                }
-            )[];
+            items: {
+              question: string;
+              answer: string;
+              id?: string | null;
+            }[];
             id?: string | null;
             blockName?: string | null;
-            blockType: 'selection';
+            blockType: 'faq';
           }
         | {
             heading: string;
@@ -941,12 +931,72 @@ export interface Page {
             blockType: 'governed-image';
           }
         | {
-            heading: string;
-            text?: string | null;
-            image: number | Media;
+            url: string;
+            title: string;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'hero';
+            blockType: 'video';
+          }
+        | {
+            heading: string;
+            items: {
+              image: number | Media;
+              caption?: string | null;
+              id?: string | null;
+            }[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
+          }
+        | {
+            style: 'bullet' | 'number';
+            items: {
+              text: string;
+              id?: string | null;
+            }[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'list';
+          }
+        | {
+            items: {
+              label: string;
+              kind: 'internal' | 'external';
+              page?: (number | null) | Page;
+              url?: string | null;
+              id?: string | null;
+            }[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'links';
+          }
+        | {
+            stages: {
+              day: number;
+              title: string;
+              description: string;
+              id?: string | null;
+            }[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'itinerary';
+          }
+        | {
+            caption: string;
+            columns: {
+              label: string;
+              id?: string | null;
+            }[];
+            rows: {
+              cells: {
+                value?: string | null;
+                id?: string | null;
+              }[];
+              id?: string | null;
+            }[];
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'table';
           }
         | {
             heading: string;
@@ -979,14 +1029,60 @@ export interface Page {
           }
         | {
             heading: string;
-            items: {
-              image: number | Media;
-              caption?: string | null;
-              id?: string | null;
-            }[];
+            items: (
+              | {
+                  relationTo: 'tours';
+                  value: number | Tour;
+                }
+              | {
+                  relationTo: 'destinations';
+                  value: number | Destination;
+                }
+              | {
+                  relationTo: 'experiences';
+                  value: number | Experience;
+                }
+              | {
+                  relationTo: 'articles';
+                  value: number | Article;
+                }
+              | {
+                  relationTo: 'pages';
+                  value: number | Page;
+                }
+            )[];
             id?: string | null;
             blockName?: string | null;
-            blockType: 'gallery';
+            blockType: 'selection';
+          }
+        | {
+            heading: string;
+            text?: string | null;
+            image: number | Media;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            heading: string;
+            body: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'prose';
           }
       )[]
     | null;
@@ -1883,22 +1979,36 @@ export interface PagesSelect<T extends boolean = true> {
         id?: T;
       };
   pageKind?: T;
+  slug?: T;
+  primaryCategory?: T;
   sections?:
     | T
     | {
-        prose?:
+        heading?:
           | T
           | {
-              heading?: T;
+              level?: T;
+              text?: T;
+              id?: T;
+              blockName?: T;
+            };
+        'rich-text'?:
+          | T
+          | {
               body?: T;
               id?: T;
               blockName?: T;
             };
-        selection?:
+        faq?:
           | T
           | {
-              heading?: T;
-              items?: T;
+              items?:
+                | T
+                | {
+                    question?: T;
+                    answer?: T;
+                    id?: T;
+                  };
               id?: T;
               blockName?: T;
             };
@@ -1910,22 +2020,11 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        hero?:
+        video?:
           | T
           | {
-              heading?: T;
-              text?: T;
-              image?: T;
-              id?: T;
-              blockName?: T;
-            };
-        cta?:
-          | T
-          | {
-              heading?: T;
-              text?: T;
-              label?: T;
-              target?: T;
+              url?: T;
+              title?: T;
               id?: T;
               blockName?: T;
             };
@@ -1940,6 +2039,107 @@ export interface PagesSelect<T extends boolean = true> {
                     caption?: T;
                     id?: T;
                   };
+              id?: T;
+              blockName?: T;
+            };
+        list?:
+          | T
+          | {
+              style?: T;
+              items?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        links?:
+          | T
+          | {
+              items?:
+                | T
+                | {
+                    label?: T;
+                    kind?: T;
+                    page?: T;
+                    url?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        itinerary?:
+          | T
+          | {
+              stages?:
+                | T
+                | {
+                    day?: T;
+                    title?: T;
+                    description?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        table?:
+          | T
+          | {
+              caption?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        cta?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              label?: T;
+              target?: T;
+              id?: T;
+              blockName?: T;
+            };
+        selection?:
+          | T
+          | {
+              heading?: T;
+              items?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              image?: T;
+              id?: T;
+              blockName?: T;
+            };
+        prose?:
+          | T
+          | {
+              heading?: T;
+              body?: T;
               id?: T;
               blockName?: T;
             };

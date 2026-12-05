@@ -94,26 +94,30 @@ const byFrom = (a: RouteImpact, b: RouteImpact) => a.from < b.from ? -1 : a.from
  * published and previous (historical) claims: the registry keeps an outgoing
  * route as `previous` under its owner, so even an owner that moves away in the
  * same plan still blocks it (swaps need an explicit attested transfer, ADR-007).
+ * Owners are identified by collection and document (`ownerKey`), never by the
+ * numeric ID alone, so `tours:7` and `pages:7` are different owners. Every
+ * target is checked, including first publications (no published route yet).
  * Used for the explicit impact review; it never applies the change.
  */
+export const ownerKey = (collection: string, documentId: string) => `${collection}:${documentId}`
+
 export function routeImpact(
   pages: readonly (PageRouteInput & { id: string; publishedPathname: string | null })[],
   proposed: ReadonlyMap<string, CategoryNode>,
   reserved: ReadonlyMap<string, string> = new Map(),
 ): RouteImpactReport {
   const changes: RouteImpact[] = []
-  for (const page of pages) {
-    if (!page.publishedPathname) continue
-    const to = pagePathname(page, proposed)
-    if (to !== page.publishedPathname) changes.push({ pageId: page.id, from: page.publishedPathname, to })
-  }
   const targets = new Map<string, string[]>()
-  for (const change of changes) targets.set(change.to, [...targets.get(change.to) ?? [], change.pageId])
+  for (const page of pages) {
+    const to = pagePathname(page, proposed)
+    if (page.publishedPathname && to !== page.publishedPathname) changes.push({ pageId: page.id, from: page.publishedPathname, to })
+    if (!page.publishedPathname || to !== page.publishedPathname) targets.set(to, [...targets.get(to) ?? [], page.id])
+  }
   const conflicts: RouteConflict[] = []
   for (const [pathname, pageIds] of targets) {
     if (pageIds.length > 1) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'duplicate-target' })
     const owner = reserved.get(pathname)
-    if (owner !== undefined && !pageIds.includes(owner)) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'reserved' })
+    if (owner !== undefined && !pageIds.some(page => ownerKey('pages', page) === owner)) conflicts.push({ pathname, pageIds: [...pageIds].sort(), reason: 'reserved' })
   }
   return { changes: changes.sort(byFrom), conflicts: conflicts.sort((a, b) => a.pathname < b.pathname ? -1 : 1) }
 }

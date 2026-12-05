@@ -8,7 +8,7 @@ import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
 import { imageGeneration } from './image-generation'
 import { publicImage, type MediaRow } from './media'
-import { isPublicContentV1, relatedLinks, type PublicContentV1, publicCollections, type PublicCollection, type PublicLink, type RichNode } from './contract'
+import { isPublicContentV1, relatedLinks, type PublicContentV1, publicCollections, type PublicCollection, type PublicImage, type PublicLink, type RichNode } from './contract'
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
 
@@ -49,7 +49,15 @@ export function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyM
 
 type RouteRow = { collection: string; document_id: string; pathname: string; version_id: string; content_hash: string }
 
-export async function projectRoute(ctx: PublicContext, siteId: string, pathname: string, extensions = false) {
+type Sections = ReturnType<NonNullable<PublicExtensionProjection['sections']>>
+/** ADR-007 §2.8: public contract v2 replaces only the projection of unified pages. */
+export type V2Variant = {
+  sections: (data: Record<string, unknown>) => Sections
+  build: (data: Record<string, unknown>, input: { siteId: string; pathname: string; breadcrumbs: { pathname: string; title: string }[]; sections: Sections
+    context: { rich: (value: unknown) => RichNode; resolve: (value: unknown, fallback?: PublicCollection) => PublicLink | null; image: (use: RouteImageUse, mediaId: string | null, alt?: unknown) => PublicImage } }) => unknown
+}
+
+export async function projectRoute(ctx: PublicContext, siteId: string, pathname: string, extensions = false, v2?: V2Variant) {
   const { payload, db, checkBudget, images } = ctx
   await checkBudget()
   const owner = (await db.execute<{ site_id: number; collection: string; document_id: string; version_id: string; content_hash: string }>(sql`
@@ -61,6 +69,8 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
     FOR SHARE OF s, c`)).rows[0]
   const projection = getPublicProjection(owner?.collection)
   if (!owner) throw new PublicReadError(404)
+  // v2 serves unified pages only; legacy collections stay on v1.
+  if (v2 && owner.collection !== 'pages') throw new PublicReadError(404)
   const collection = owner.collection as CollectionSlug
   const config = Object.hasOwn(payload.collections, collection) ? payload.collections[collection].config.custom : undefined
   const extension: PublicExtensionProjection | undefined = extensions && !projection &&
@@ -72,7 +82,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (!snapshot || String(versions.docs[0]?.parent) !== owner.document_id || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
     fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
   const data = snapshot as unknown as Record<string, unknown>
-  const sections = (projection ?? extension)?.sections?.(data) ?? []
+  const sections = v2 ? v2.sections(data) : (projection ?? extension)?.sections?.(data) ?? []
   const ownerMedia = requiredMedia(data, sections)
   const media = await snapshotMedia(ctx, owner.site_id, ownerMedia.ids)
   if (!hasRequiredMedia(ownerMedia, media)) throw new PublicReadError(404)
@@ -146,8 +156,9 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
       const targetProjection = getPublicProjection(collection)!
       try {
         const targetData = targetSnapshot as unknown as Record<string, unknown>
+        const targetSections = v2 && collection === 'pages' ? v2.sections : targetProjection.sections
         candidates.push({ collection, row, title, media: requiredMedia(targetData,
-          targetProjection.sections?.(targetData) ?? []) })
+          targetSections?.(targetData) ?? []) })
       } catch (error) {
         if (!(error instanceof PublicReadError)) throw error
         payload.logger.warn({ msg: 'Published relation media requirements rejected', siteId,
@@ -190,6 +201,14 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const image = (use: RouteImageUse, mediaId: string | null, alt?: unknown) =>
     publicImage({ images, siteId, target: { pathname, ...use }, generation, media, mediaId, alt })
   const children = { links: childRows.flatMap(row => links.get(`${row.collection}:${row.document_id}`) ?? []), truncated: childrenTruncated }
+  if (v2) {
+    const parts = pathname.split('/').filter(Boolean)
+    const breadcrumbs = ['/', ...parts.map((_, at) => '/' + parts.slice(0, at + 1).join('/') + '/')].flatMap(path => {
+      const target = [...links.values()].find(item => item.pathname === path)
+      return target ? [{ pathname: path, title: target.title }] : []
+    })
+    return v2.build(data, { siteId, pathname, breadcrumbs, sections, context: { rich, resolve, image } })
+  }
   if (extension) {
     const result = await extension.project(data, { db, site: owner.site_id, siteId, pathname, rich, resolve, media, sections, parentLink: null, children, image })
     if (!extension.validate(result)) throw new PublicReadError(503)
