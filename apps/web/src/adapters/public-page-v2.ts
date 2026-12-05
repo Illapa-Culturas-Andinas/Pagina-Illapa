@@ -1,14 +1,23 @@
 import {
   isPublicPageV2,
   publicPageV2Path,
+  type PublicComponentInstanceV2,
   type PublicComponentV2,
+  type PublicCompositionV2,
   type PublicImage,
   type PublicLinkV2,
   type PublicPageV2,
   type RichNode,
 } from '../../../../packages/contracts/public-page-v2.ts'
 
-export type { PublicComponentV2, PublicImage, PublicLinkV2, PublicPageV2, RichNode }
+export type { PublicComponentInstanceV2, PublicComponentV2, PublicCompositionV2, PublicImage, PublicLinkV2, PublicPageV2, RichNode }
+
+/** TER-46/47: the CMS already sends components in their effective order (template
+ * slots and local components combined, hidden instances removed). The web never
+ * reorders or filters them; it only needs a stable React key per instance. */
+export function componentKey(component: { instance?: PublicComponentInstanceV2 }, index: number): string {
+  return component.instance ? `${component.instance.origin}:${component.instance.id}:${index}` : `page:${index}`
+}
 
 export type PublicPageV2Read =
   | { status: 'published'; page: PublicPageV2 }

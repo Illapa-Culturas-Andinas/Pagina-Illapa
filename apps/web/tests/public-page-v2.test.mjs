@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
 import {
+  componentKey,
   getCmsOrigin,
   readPublicPageV2,
   resolveCmsAssetUrl,
@@ -180,4 +181,26 @@ test('CMS_BASE_URL with credentials or invalid scheme never reaches fetch', asyn
   for (const ambiguous of ['/\\evil.example/a.png', '/admin/collections/users', '/public/v1/content?siteId=x', '/public/v1/image/../../admin', '/%2F%2Fevil.example/a.png']) {
     assert.equal(resolveCmsAssetUrl(ambiguous, getCmsOrigin()), null, ambiguous)
   }
+})
+
+test('TER-46/47: effective order and composition traceability pass through unchanged', async (t) => {
+  const slotId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
+  const expected = validPage({
+    components: [
+      { type: 'faq', items: [{ question: 'Q?', answer: 'A' }], instance: { id: '9c858901-8a57-4791-81fe-4c455b099bc9', origin: 'template', slotId } },
+      { type: 'list', style: 'bullet', items: ['Local'], instance: { id: 'b1c2d3e4-1111-4222-8333-944445555666', origin: 'local' } },
+    ],
+    composition: { page: { id: '42', version: '317' }, template: { id: '7', version: 3, mode: 'flexible' } },
+  })
+  t.mock.method(globalThis, 'fetch', async () => Response.json(expected))
+  const result = await readPublicPageV2('illapa-es', '/destinos/cusco/')
+  assert.deepEqual(result, { status: 'published', page: expected })
+  assert.deepEqual(result.page.components.map(component => component.type), ['faq', 'list'], 'the CMS order is kept')
+  assert.deepEqual(result.page.components.map(componentKey), ['template:9c858901-8a57-4791-81fe-4c455b099bc9:0', 'local:b1c2d3e4-1111-4222-8333-944445555666:1'])
+  assert.equal(componentKey({}, 0), 'page:0')
+})
+
+test('TER-46/47: malformed composition fails closed', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json(validPage({ components: [{ type: 'list', style: 'bullet', items: ['x'], instance: { id: 'x', origin: 'template' } }] })))
+  assert.deepEqual(await readPublicPageV2('illapa-es', '/destinos/cusco/'), { status: 'failed' })
 })
