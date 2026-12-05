@@ -6,16 +6,18 @@ Base reutilizable para el CMS de Illapa, sobre Payload **3.93.0** y PostgreSQL *
 
 `site-memberships` guarda una concesión por usuario, sitio y rol configurable. `global-grants` concede roles globales, incluidas las capacidades de plantillas. Un usuario puede acumular roles de un sitio. Cada decisión utiliza la autoridad vigente. El administrador global recibe todas las capacidades en los sitios no archivados y en los módulos globales. El idioma del contenido sigue el sitio activo.
 
+Capacidades iniciales de los presets. Sus capacidades se pueden editar desde Usuarios.
+
 | Operación | Editor del sitio | Revisor del sitio | Publicador del sitio | Administrador global |
 | --- | --- | --- | --- | --- |
 | Leer contenido del sitio, incluidos borradores | Sí | Sí | Sí | Sí, en sitios no archivados |
-| Crear/editar borrador | Sí | No | No | Solo con rol editor |
-| Solicitar revisión/devolver a borrador | Sí | No | No | Solo con rol editor |
-| Aprobar/rechazar | No | Sí, si no es autor | No | Solo con rol revisor y separación de autor |
-| Publicar versión aprobada | No | No | Sí | Solo con rol publicador |
+| Crear/editar borrador | Sí | No | No | Sí |
+| Solicitar revisión/devolver a borrador | Sí | No | No | Sí |
+| Aprobar/rechazar | No | Sí, si no es autor | No | Sí, si no es autor |
+| Publicar versión aprobada | No | No | Sí | Sí |
 | Crear/revocar membresías | No | No | No | Sí, de otro usuario |
-| Editar una concesión existente | No | No | No | No: revocar y conceder |
-| Borrar contenido/restaurar versiones directamente | No | No | No | No |
+| Actualizar una membresía existente | No | No | No | Sí, de otra persona |
+| Publicar directamente | No | No | No | Sí, en sitios activos |
 
 Estos permisos también están sujetos al ciclo de vida del sitio descrito abajo; tener una membresía no permite escribir en un sitio archivado ni publicar en un sitio draft.
 
@@ -25,9 +27,9 @@ Una persona con gestión de membresías puede conceder las capacidades que posee
 
 ## Rechazo temprano y errores externos
 
-El endpoint exige una identidad `users` válida antes de leer el cuerpo JSON. El servicio compartido hace la misma comprobación para Local API y consulta el usuario vigente, no bloqueado, mediante una lectura sin transacción. Una solicitud anónima, de otra colección, con usuario inexistente o bloqueado se rechaza antes de `beginTransaction` y antes del guard global. Esto es una barrera inicial, no una decisión de autorización: dentro de la transacción se vuelven a consultar la identidad actual y la membresía después de adquirir el bloqueo. Una revocación concurrente sigue siendo efectiva.
+El endpoint exige una identidad `users` válida antes de leer el cuerpo JSON. El servicio compartido hace la misma comprobación para Local API y consulta el usuario vigente, no bloqueado, mediante una lectura sin transacción. Una solicitud anónima, de otra colección, con usuario inexistente o bloqueado se rechaza antes de `beginTransaction` y antes del guard global. Esto es una barrera inicial, no una decisión de autorización: dentro de la transacción se vuelven a consultar la identidad y la capacidad efectiva después de adquirir el bloqueo. Una revocación concurrente sigue siendo efectiva.
 
-Para un actor sin el rol requerido, crear en un `siteId` inexistente y crear en uno existente sin acceso producen exactamente el mismo **403** y mensaje `Editorial resource unavailable`. La misma regla se aplica al lookup de documentos en comandos editoriales. El endpoint administrativo Sites conserva la política de TER-8 y también se prueba por REST contra IDs existentes/inexistentes con actores no administradores. No se promete igualdad de tiempos; se evita diferenciar existencia mediante código o cuerpo de respuesta. Los errores de ciclo de vida se emiten únicamente después de comprobar la membresía/rol.
+Para un actor sin la capacidad requerida, crear en un `siteId` inexistente y crear en uno existente sin acceso producen exactamente el mismo **403** y mensaje `Editorial resource unavailable`. La misma regla se aplica al lookup de documentos en comandos editoriales. El endpoint administrativo Sites conserva la política de TER-8 y también se prueba por REST contra IDs existentes/inexistentes con actores no administradores. No se promete igualdad de tiempos; se evita diferenciar existencia mediante código o cuerpo de respuesta. Los errores de ciclo de vida se emiten únicamente después de comprobar la membresía/rol.
 
 ## Ciclo de vida del sitio
 
