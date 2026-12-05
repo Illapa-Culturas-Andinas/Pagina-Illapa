@@ -370,6 +370,23 @@ function guards(configured: boolean) {
     END
   $fn$;
 
+  CREATE OR REPLACE FUNCTION illapa_declarative_actor() RETURNS integer LANGUAGE plpgsql ${configured ? sql`SECURITY DEFINER` : sql`SECURITY INVOKER`} AS $fn$
+    DECLARE actor integer := NULLIF(current_setting('illapa.declarative_actor', true), '')::integer;
+    BEGIN
+      IF actor IS NULL OR NOT EXISTS (SELECT 1 FROM users WHERE id = actor
+          AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)) THEN
+        RAISE EXCEPTION 'Current declarative actor required' USING ERRCODE = '23514';
+      END IF;
+      ${configured ? sql`
+      IF NOT pg_has_role(session_user, (SELECT relowner FROM pg_class WHERE oid = 'declarative_entries'::regclass), 'MEMBER')
+          AND illapa_authorization_actor() IS DISTINCT FROM actor THEN
+        RAISE EXCEPTION 'Application actor attestation required' USING ERRCODE = '42501';
+      END IF;
+      ` : sql``}
+      RETURN actor;
+    END
+  $fn$;
+
   CREATE OR REPLACE FUNCTION illapa_declarative_entry_write() RETURNS trigger LANGUAGE plpgsql AS $$
     DECLARE actor integer; target declarative_definitions; previous declarative_definitions;
     BEGIN

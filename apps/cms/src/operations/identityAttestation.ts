@@ -46,15 +46,20 @@ export function identityAttestationValue(key: AttestationKey, instance: string, 
 
 type Executor = { execute: (query: ReturnType<typeof sql>) => Promise<{ rows: unknown[] }> }
 
+export function authorityActorAttestationValue(key: AttestationKey, instance: string, tx: string, actor: number) {
+  const digest = createHmac('sha256', key.secret).update(attestationMessage('authority-actor', instance, tx, [String(actor)])).digest('hex')
+  return key.id + ':' + digest
+}
+
 /** The authorization triggers verify the actor in addition to the CMS identity. */
 export async function attestAuthorityActor(db: Executor, actor: number) {
   const key = attestationKey()
   if (!key) throw new APIError('Application attestation key unavailable', 503)
   const { rows: [context] } = await db.execute(sql`SELECT instance, tx FROM illapa_attestation_context()`) as { rows: { instance: string | null; tx: string }[] }
   if (!context?.instance) throw new APIError('Database attestation context unavailable', 503)
-  const value = createHmac('sha256', key.secret).update(attestationMessage('authority-actor', context.instance, context.tx, [String(actor)])).digest('hex')
+  const value = authorityActorAttestationValue(key, context.instance, context.tx, actor)
   await db.execute(sql`SELECT set_config('illapa.actor', ${String(actor)}, true),
-    set_config('illapa.authority_actor_attestation', ${key.id + ':' + value}, true)`)
+    set_config('illapa.authority_actor_attestation', ${value}, true)`)
 }
 
 // A schema below 20261202_120000 (disposable down/up rehearsal) verifies nothing.

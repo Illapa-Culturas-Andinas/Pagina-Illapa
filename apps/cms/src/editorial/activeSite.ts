@@ -32,11 +32,7 @@ export function activeSiteKey(cookieHeader: string | null | undefined): string |
 
 export type AccessibleSite = { id: number; siteId: string; name: string; status: string; market: string; primaryLocale: string; roles: string[]; capabilities: SiteCapability[] }
 
-const requestSites = new WeakMap<PayloadRequest, Promise<AccessibleSite[]>>()
-
-export async function accessibleSites(req: PayloadRequest, includeArchived = false): Promise<AccessibleSite[]> {
-  if (!req.user || req.user.collection !== 'users') return []
-  const sites = await requestAuthorityRead(req, requestSites, () => readAuthority(req, async (db, user) => {
+const readSites = requestAuthorityRead((req, user) => readAuthority(req, async db => {
     const { rows } = await db.execute<AccessibleSite>(sql`
       SELECT s.id, s.site_id AS "siteId", s.name, s.status::text, s.market, s.primary_locale AS "primaryLocale",
         ARRAY(SELECT COALESCE(r.preset, r.name) FROM site_memberships m JOIN authorization_roles r ON r.id = m.authorization_role_id
@@ -47,7 +43,11 @@ export async function accessibleSites(req: PayloadRequest, includeArchived = fal
       WHERE cardinality(permitted.capabilities) > 0
       ORDER BY s.site_id`)
     return rows
-  }))
+}))
+
+export async function accessibleSites(req: PayloadRequest, includeArchived = false): Promise<AccessibleSite[]> {
+  if (!req.user || req.user.collection !== 'users') return []
+  const sites = await readSites(req)
   return includeArchived ? sites : sites.filter(site => site.status !== 'archived')
 }
 
