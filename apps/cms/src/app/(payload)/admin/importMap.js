@@ -32,9 +32,12 @@ import { EntryDefinitionField as EntryDefinitionField_055c6b32bae0d0eff1556a40b6
 import { EntryValuesField as EntryValuesField_64f56b5a3459b41f8293ae096f996444 } from '../../../admin/declarative/EntryValuesField'
 import { EntryWorkflow as EntryWorkflow_9dafff36ca20ea08291a9656538399e5 } from '../../../admin/declarative/EntryWorkflow'
 import { ExposureDefinitionField as ExposureDefinitionField_a8847ed7e95aec80efb4bce838b69bb8 } from '../../../admin/declarative/ExposureFields'
-import { EditorialLink as EditorialLink_87a2c609db648781b455cc08143b6561 } from '../../../admin/EditorialLink'
+import { IllapaNav as IllapaNav_35b240dedc0867cb4293a3ffe93ea301 } from '../../../admin/IllapaNav'
+import { SiteSelector as SiteSelector_fec34b476e16653bf317402fe65dff64 } from '../../../admin/SiteSelector'
+import { ModuleLinks as ModuleLinks_038fd4774fd45bedd99213775aeb91b4 } from '../../../admin/ModuleLinks'
 import { MediaView as MediaView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { EditorialView as EditorialView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
+import { SettingsView as SettingsView_588ed96c437ee37aa2dba697690970b0 } from '../../../admin/SettingsView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -73,8 +76,11 @@ export const importMap = {
   "/admin/declarative/EntryValuesField#EntryValuesField": EntryValuesField_64f56b5a3459b41f8293ae096f996444,
   "/admin/declarative/EntryWorkflow#EntryWorkflow": EntryWorkflow_9dafff36ca20ea08291a9656538399e5,
   "/admin/declarative/ExposureFields#ExposureDefinitionField": ExposureDefinitionField_a8847ed7e95aec80efb4bce838b69bb8,
-  "/admin/EditorialLink#EditorialLink": EditorialLink_87a2c609db648781b455cc08143b6561,
+  "/admin/IllapaNav#IllapaNav": IllapaNav_35b240dedc0867cb4293a3ffe93ea301,
+  "/admin/SiteSelector#SiteSelector": SiteSelector_fec34b476e16653bf317402fe65dff64,
+  "/admin/ModuleLinks#ModuleLinks": ModuleLinks_038fd4774fd45bedd99213775aeb91b4,
   "/admin/EditorialView#MediaView": MediaView_8479265ddf735811df773cc71b5f9877,
   "/admin/EditorialView#EditorialView": EditorialView_8479265ddf735811df773cc71b5f9877,
+  "/admin/SettingsView#SettingsView": SettingsView_588ed96c437ee37aa2dba697690970b0,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }
