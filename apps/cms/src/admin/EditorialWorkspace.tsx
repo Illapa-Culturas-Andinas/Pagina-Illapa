@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 
 import { StructuredEditor } from './StructuredEditor'
 import { DraftDiagnosticsPanel } from './DraftDiagnostics'
@@ -32,6 +33,16 @@ type Field = {
 type Site = { site_id: string; name: string; roles: string[]; status: string }
 type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string }
 type Selection = { siteId: string; collection: string; id: string; page: number }
+/** ADR-007 §2.1: the editorial modules shown by the navigation. */
+const modules: Record<string, { title: string; eyebrow: string; models: string[] }> = {
+  paginas: { title: 'Páginas', eyebrow: 'CONTENIDO / PÁGINAS', models: ['pages'] },
+  categorias: { title: 'Categorías', eyebrow: 'CONTENIDO / CATEGORÍAS Y ETIQUETAS', models: ['categories', 'tags'] },
+  heredado: { title: 'Contenido heredado', eyebrow: 'CONFIGURACIÓN / CONTENIDO HEREDADO', models: ['tours', 'destinations', 'experiences', 'articles'] },
+  ajustes: { title: 'Ajustes del sitio', eyebrow: 'CONFIGURACIÓN / SITIO ACTIVO', models: ['site-settings'] },
+}
+type ActiveSite = { active: string | null; sites: { siteId: string; name: string }[] }
+/** Cancelable event dispatched by the header site selector before switching. */
+export const siteChangeEvent = 'illapa:before-site-change'
 const key = (value: Selection) => [value.siteId, value.collection, value.id, value.page].join('|')
 const query = (value: Selection) => new URLSearchParams({ ...(value.siteId ? { siteId: value.siteId, collection: value.collection } : {}), page: String(value.page), ...(value.id ? { id: value.id } : {}) })
 
@@ -39,9 +50,10 @@ type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fi
 const labels: Record<string, string> = { slug: 'Slug', sortOrder: 'Orden editorial', image: 'Imagen', media: 'Medios', category: 'Categoría', tag: 'Etiqueta', item: 'Elemento', 'site-settings': 'Ajustes del sitio', tagline: 'Lema', contactName: 'Nombre de contacto', contactEmail: 'Correo de contacto', contactPhone: 'Teléfono de contacto', mainNavigation: 'Navegación principal', footerNavigation: 'Navegación del pie', seoTitle: 'Título SEO', seoDescription: 'Descripción SEO', title: 'Título', summary: 'Resumen', body: 'Contenido', pathname: 'Ruta propuesta', routeChange: 'Cambio de URL publicada', reason: 'Motivo', decision: 'Decisión', note: 'Impacto y plan de enlaces', seo: 'SEO', description: 'Descripción', indexIntent: 'Intención de indexación', reviewAt: 'Próxima revisión', productIdentity: 'Identidad de producto', durationDays: 'Duración (días)', itinerary: 'Itinerario', stage: 'Etapa', inclusions: 'Inclusiones', exclusions: 'Exclusiones', difficulty: 'Dificultad', faq: 'Preguntas frecuentes', question: 'Pregunta', answer: 'Respuesta', parent: 'Término superior', categories: 'Categorías', tags: 'Etiquetas', geographicDescription: 'Información geográfica', activityIdentity: 'Identidad de actividad', tours: 'Tours', destinations: 'Destinos', experiences: 'Experiencias', articles: 'Artículos', pages: 'Páginas', contextualLinks: 'Enlaces contextuales', target: 'Contenido relacionado', highlights: 'Destacados (orden editorial)', caption: 'Leyenda', primaryTopic: 'Tema principal', searchIntent: 'Intención de búsqueda', authorName: 'Autor', editorialKind: 'Tipo editorial', sources: 'Fuentes', pageKind: 'Tipo de página', sections: 'Bloques aprobados', items: 'Selección de contenido', heading: 'Encabezado', mediaReferences: 'Referencias de medios (TER-11)', assetReference: 'Referencia de activo', rightsEvidence: 'Evidencia de autorización', alt: 'Texto alternativo', usage: 'Uso', commercialReference: 'Referencia comercial', verificationEvidence: 'Evidencia verificada', label: 'Etiqueta', market: 'Mercado' }
 const label = (key: string) => labels[key] ?? key
 Object.assign(labels, { openGraphTitle: 'Título social (Open Graph)', openGraphDescription: 'Descripción social', consultedAt: 'Fecha de consulta', reviewedAt: 'Fecha de revisión', contentUpdatedAt: 'Fecha de actualización', cta: 'Llamada a la acción', url: 'URL de la fuente' })
-Object.assign(labels, { asset: 'Medio gobernado' })
+Object.assign(labels, { asset: 'Medio gobernado', primaryCategory: 'Categoría principal', pageKind: 'Perfil de contenido', level: 'Nivel', style: 'Estilo', kind: 'Tipo', page: 'Página', stages: 'Etapas', day: 'Día', columns: 'Columnas', rows: 'Filas', cells: 'Celdas', value: 'Valor' })
 const optionLabels: Record<string, string> = { index: 'Indexar (intención editorial)', noindex: 'No indexar', unspecified: 'Sin especificar', replace: 'Sustituir URL', 'redirect-proposal': 'Proponer redirección (sin activarla)', home: 'Portada', institutional: 'Institucional', 'commercial-hub': 'Hub comercial', library: 'Biblioteca', guide: 'Guía', pillar: 'Pilar', cluster: 'Artículo de cluster', comparison: 'Comparativa', easy: 'Fácil', moderate: 'Moderada', challenging: 'Exigente', expert: 'Experto', gallery: 'Galería (imagen)', social: 'Imagen social', prose: 'Texto', selection: 'Selección editorial' }
 Object.assign(optionLabels, { document: 'Documento privado (PDF)' })
+Object.assign(optionLabels, { generic: 'Página genérica', bullet: 'Viñetas', number: 'Numerada', internal: 'Página de este sitio', external: 'Sitio externo (https)' })
 
 const mediaKindLabel = (kind?: string) => kind === 'document' ? 'PDF (documento)' : kind === 'image' ? 'Imagen' : 'Medio'
 const mediaKindShort = (kind?: string) => kind === 'document' ? 'PDF' : kind === 'image' ? 'Imagen' : ''
@@ -51,7 +63,7 @@ const fieldLabel = (field: Field, collection: string) => field.name === 'parent'
   ? 'Destino padre'
   : field.name === 'title' && collection === 'site-settings'
     ? field.label ?? label(field.name)
-    : labels[field.name] ?? field.label ?? field.name
+    : field.label ?? labels[field.name] ?? field.name
 const fieldTitle = (field: Field, collection: string) => fieldLabel(field, collection) + (field.required ? ' *' : '')
 const describedIds = (...ids: (string | undefined)[]) => { const list = ids.filter(Boolean); return list.length ? list.join(' ') : undefined }
 
@@ -295,8 +307,12 @@ async function request(url: string, body?: unknown, signal?: AbortSignal) {
 }
 
 export function EditorialWorkspace() {
+  const params = useSearchParams()
+  const moduleKey = Object.hasOwn(modules, params.get('modulo') ?? '') ? params.get('modulo')! : 'paginas'
+  const editorialModule = modules[moduleKey]
   const [workspace, setWorkspace] = useState<Workspace>({ sites: [] })
-  const [selected, setSelected] = useState<Selection>({ siteId: '', collection: 'pages', id: '', page: 1 })
+  const [selected, setSelected] = useState<Selection>({ siteId: '', collection: editorialModule.models[0], id: '', page: 1 })
+  const [activeSite, setActiveSite] = useState<ActiveSite | null>(null)
   const { siteId, collection, id, page } = selected
   const [content, setContent] = useState<Data>({}), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false)
   const [pathCheck, setPathCheck] = useState(''), [choiceQuery, setChoiceQuery] = useState('')
@@ -342,6 +358,20 @@ export function EditorialWorkspace() {
     return () => { controller.abort() }
   }, [selected, loadedKey, desiredKey, apply])
   useEffect(() => {
+    const controller = new AbortController()
+    request('/api/editorial/active-site', undefined, controller.signal).then((result: ActiveSite) => {
+      setActiveSite(result)
+      if (result.active && result.active !== selectionRef.current.siteId) navigate({ ...selectionRef.current, siteId: result.active, id: '', page: 1 })
+    }).catch(error => { if (!controller.signal.aborted) setError(error.message) })
+    return () => { controller.abort() }
+  }, [])
+  useEffect(() => {
+    // The header selector asks before switching; an edition in progress blocks it.
+    const guard = (event: Event) => { if (snapshot(local.current) !== baseline.current || operation.current) event.preventDefault() }
+    window.addEventListener(siteChangeEvent, guard)
+    return () => { window.removeEventListener(siteChangeEvent, guard) }
+  }, [])
+  useEffect(() => {
     if (pending) dialog.current?.showModal()
     else dialog.current?.close()
   }, [pending])
@@ -384,6 +414,11 @@ export function EditorialWorkspace() {
     operation.current = true; setBusy(true); setError(''); setNotice('')
     const token = ++sequence.current
     try {
+      const current: ActiveSite = await request('/api/editorial/active-site')
+      if (current.active !== siteId) {
+        const name = current.sites.find(entry => entry.siteId === current.active)?.name ?? 'otro sitio'
+        throw new Error(`El sitio activo cambió a «${name}» en otra pestaña o ventana; no se ha guardado nada en ningún sitio. Vuelva a seleccionar el sitio de este formulario en la cabecera para continuar.`)
+      }
       const ack = acknowledged.current
       const effectiveAction = action === 'create' && ack ? 'edit' : action
       const result = await request(`/api/${collection}/editorial`, { action: effectiveAction, ...(effectiveAction === 'create' ? { siteId, content: local.current } : { id: ack?.selection.id ?? id, expectedVersion: ack?.version ?? resource?.version_id, ...(effectiveAction === 'edit' ? { content: local.current } : {}) }) })
@@ -419,9 +454,13 @@ export function EditorialWorkspace() {
   }
   const allFields = workspace.fields ?? []
   const isRelation = (field: Field) => field.type === 'relationship' || ['contextualLinks', 'highlights', 'mediaReferences'].includes(field.name)
-  const mainFields = allFields.filter(field => field.name !== 'seo' && field.name !== 'routeChange' && !isRelation(field))
+  const derivedRoute = collection === 'pages'
+  const mainFields = allFields.filter(field => field.name !== 'seo' && field.name !== 'routeChange' && !isRelation(field) && !(derivedRoute && field.name === 'pathname'))
+  const moduleModels = (workspace.models ?? []).filter(model => editorialModule.models.includes(model.slug))
+  const siteName = activeSite?.sites.find(entry => entry.siteId === siteId)?.name ?? siteId
   const seoFields = ['seo', 'routeChange'].flatMap(name => allFields.filter(field => field.name === name))
-  const relationFields = allFields.filter(isRelation)
+  const relationFields = allFields.filter(field => isRelation(field) && !(derivedRoute && field.name === 'primaryCategory'))
+  const categoryField = derivedRoute ? allFields.filter(field => field.name === 'primaryCategory') : []
   const stateLabels: Record<string, string> = { draft: 'Borrador', 'in-review': 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', published: 'Publicado' }
   const siteStates: Record<string, string> = { draft: 'borrador', active: 'activo', archived: 'archivado' }
   const roleLabels: Record<string, string> = { editor: 'Editor', reviewer: 'Revisor', publisher: 'Publicador' }
@@ -429,7 +468,7 @@ export function EditorialWorkspace() {
 
   return <main className="editorial-workspace">
     <header className="editorial-header">
-      <div><p className="editorial-eyebrow">CONTENIDO / GESTIÓN EDITORIAL</p><h1>Espacio editorial</h1><p>Una pieza, una ruta canónica por sitio.</p></div>
+      <div><p className="editorial-eyebrow">{editorialModule.eyebrow}</p><h1>{editorialModule.title}</h1><p>{siteId ? `Sitio activo: ${siteName}. ` : ''}Una pieza, una ruta canónica por sitio.</p></div>
       <div className="editorial-header-actions">
         {siteId && <button type="button" className="editorial-button" disabled={busy} onClick={() => protect(() => void reload())}>Recargar versión guardada</button>}
         {siteId && <button type="submit" form="editorial-form" className="editorial-button editorial-button--primary" disabled={!editor || busy || loading}>Guardar borrador</button>}
@@ -450,11 +489,14 @@ export function EditorialWorkspace() {
     </nav>
     <div className="editorial-layout">
       <div className="editorial-main">
-        {!siteId ? <section className="editorial-card editorial-welcome"><span className="editorial-welcome-icon">✦</span><h2>Todo comienza con un sitio</h2><p>Seleccione un sitio para crear, revisar o publicar contenido.</p></section> : <>
+        {!siteId ? <section className="editorial-card editorial-welcome"><span className="editorial-welcome-icon">✦</span><h2>Seleccione el sitio activo</h2><p>Elija en la cabecera, junto a su perfil, el sitio en el que desea crear, revisar o publicar contenido.</p></section> : <>
           <form id="editorial-form" onSubmit={event => { event.preventDefault(); void run(id ? 'edit' : 'create') }}>
               <section className="editorial-card" hidden={section !== 'content'}><h2>Contenido de la versión</h2><p className="editorial-card-description">Escriba y organice la información principal de esta pieza.</p>
                 <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`content-${generation}`} fields={mainFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>
-                {allFields.some(field => field.name === 'pathname') && <p className="editorial-hint" role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p>}
+                {categoryField.length > 0 && <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`category-${generation}`} fields={categoryField} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>}
+                {derivedRoute
+                  ? <p className="editorial-hint" role="status" data-testid="derived-route">Ruta: <strong>{content.pathname ? String(content.pathname) : 'se generará al guardar'}</strong>. Se deriva de la categoría principal y del slug; no se edita manualmente.</p>
+                  : allFields.some(field => field.name === 'pathname') && <p className="editorial-hint" role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p>}
               </section>
               <div hidden={section !== 'seo'}>
                 <section className="editorial-card"><h2>SEO y ruta</h2><p className="editorial-card-description">Defina cómo se describe y encuentra este contenido.</p>
@@ -485,10 +527,10 @@ export function EditorialWorkspace() {
       </div>
       <aside className="editorial-aside">
         <section className="editorial-card editorial-document"><h2>Documento</h2>
-          <label htmlFor="editorial-site">Sitio</label><select id="editorial-site" disabled={busy} value={siteId} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, siteId: value, id: '', page: 1 })) }}><option value="">Seleccione un sitio</option>{workspace.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name} ({siteStates[site.status] ?? site.status})</option>)}</select>
+          <p className="editorial-active-site"><span>Sitio activo</span><strong>{siteId ? `${siteName}${site ? ` (${siteStates[site.status] ?? site.status})` : ''}` : 'Ninguno'}</strong><small>Se cambia desde el selector de la cabecera.</small></p>
           {!loading && !workspace.sites.length && <p className="editorial-hint">No tiene membresías editoriales vigentes. Otro administrador debe conceder los roles por sitio.</p>}
           {siteId && <>
-            <label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{workspace.models?.map(model => <option key={model.slug} value={model.slug}>{model.label}</option>)}</select>
+            {moduleModels.length > 1 && <><label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{moduleModels.map(model => <option key={model.slug} value={model.slug}>{model.label}</option>)}</select></>}
             <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
             {(workspace.totalPages ?? 1) > 1 && <div className="editorial-pagination"><button type="button" disabled={page <= 1 || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page - 1 }))}>Anterior</button><span>Página {page}</span><button type="button" disabled={page >= (workspace.totalPages ?? 1) || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page + 1 }))}>Siguiente</button></div>}
             <dl className="document-meta"><div><dt>Estado</dt><dd>{stateLabel}</dd></div><div><dt>Versión</dt><dd>{resource?.version_id ?? 'Sin guardar'}</dd></div><div><dt>Ruta publicada</dt><dd>{resource?.published_pathname ?? 'Ninguna'}</dd></div><div><dt>Roles</dt><dd>{site?.roles.map(role => roleLabels[role] ?? role).join(', ')}</dd></div></dl>

@@ -16,6 +16,7 @@ import { editorialCollection } from './editorial/collection'
 import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
 import { draftDiagnostics } from './editorial/draftDiagnostics'
+import { getActiveSite, setActiveSite } from './editorial/activeSite'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
 import { DeclarativeExposures } from './declarative/exposure'
@@ -32,8 +33,12 @@ export function createCMSConfig(): Config { return {
     theme: 'dark',
     importMap: { baseDir: dirname },
     components: {
-      afterNavLinks: ['/admin/EditorialLink#EditorialLink'],
-      views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' } },
+      // ADR-007 §2.1–2.2: three primary modules, Configuración and the active site selector.
+      Nav: '/admin/IllapaNav#IllapaNav',
+      beforeNavLinks: ['/admin/ModuleLinks#ModuleLinks'],
+      actions: ['/admin/SiteSelector#SiteSelector'],
+      views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' },
+        configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' } },
     },
   },
   collections: [Users, Media, Sites, SiteMemberships, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
@@ -41,10 +46,10 @@ export function createCMSConfig(): Config { return {
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
     DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures],
   endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
-    { path: '/editorial/draft-diagnostics', method: 'get', handler: req => draftDiagnostics(req) }],
-  // ADR-007 §2.2: /editorial/active-site (getActiveSite/setActiveSite) is registered
-  // together with the header selector and the editorial workspace sync, so no
-  // client can hold a site preference that the workspace does not follow.
+    { path: '/editorial/draft-diagnostics', method: 'get', handler: req => draftDiagnostics(req) },
+    // ADR-007 §2.2: registered together with the header selector and the workspace sync.
+    { path: '/editorial/active-site', method: 'get', handler: getActiveSite },
+    { path: '/editorial/active-site', method: 'post', handler: setActiveSite }],
   localization: {
     locales: [
       { code: 'en', label: 'English' },
