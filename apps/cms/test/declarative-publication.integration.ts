@@ -11,6 +11,7 @@ import config from '../src/payload.config'
 import { declarativeFingerprint } from '../src/declarative/evidence'
 import { declarativeCommand } from '../src/declarative/publication'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
+import { signDeclarativeFixture } from './declarative-actor-fixture'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter42_test') throw new Error('Dedicated disposable TER-42 database required')
 const rest = process.env.CMS_TEST_REST_URL
@@ -42,7 +43,7 @@ async function raw(actor: number | undefined, ...statements: string[]) {
   const client = await payload.db.pool.connect()
   try {
     await client.query('BEGIN')
-    if (actor !== undefined) await client.query(`SELECT set_config('illapa.declarative_actor', $1, true)`, [String(actor)])
+    if (actor !== undefined) await signDeclarativeFixture(client, actor)
     for (const statement of statements) await client.query(statement)
     await client.query('COMMIT')
   } catch (error) { await client.query('ROLLBACK'); throw error } finally { client.release() }
@@ -178,7 +179,7 @@ try {
     expectStatus(await command(who, action, entry, revision), status, `${action} by ${who.user.email}`)
   const foreignEntry = await create(editor, onA.id, { title: 'Other site' })
   for (const action of ['submit', 'approve', 'reject', 'return', 'publish', 'withdraw', 'archive']) {
-    for (const who of [undefined, outsider, author, governor, delegate]) await expectStatus(await command(who, action, e1), 403, `${action} without membership`)
+    for (const who of [undefined, outsider, delegate]) await expectStatus(await command(who, action, e1), 403, `${action} without membership`)
   }
   const unknown = await expectStatus(await command(reviewer2, 'submit', 999999), 403, 'missing record')
   const foreign = await expectStatus(await command(reviewer2, 'submit', foreignEntry), 403, 'record of a site without that role')
@@ -307,7 +308,8 @@ try {
   assert.equal(status.visible, true)
   assert.deepEqual(status.actions, ['withdraw', 'archive'])
   assert.ok(!JSON.stringify(status).includes('Unreviewed draft'), 'status carries no values')
-  for (const who of [undefined, outsider, author, governor]) await expectStatus(await http('GET', `${entries}/workflow?id=${e1.id}`, who), 403, 'status denied')
+  for (const who of [undefined, outsider]) await expectStatus(await http('GET', `${entries}/workflow?id=${e1.id}`, who), 403, 'status denied')
+  for (const who of [author, governor]) await expectStatus(await http('GET', `${entries}/workflow?id=${e1.id}`, who), 200, 'administrator workflow status')
   await step(publisher, 'archive', draft)
   await publicJSON(`record?siteId=ter42-b&type=${key}&id=${e1.id}`, 404)
   await expectStatus(await http('PATCH', `${entries}/${e1.id}`, editor, { revision: draft.revision, values }), 409, 'archived record edit')

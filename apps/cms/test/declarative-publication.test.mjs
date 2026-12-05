@@ -5,7 +5,7 @@ import test from 'node:test'
 import Ajv from 'ajv'
 import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
 import { attributeKeyPattern, definitionKeyPattern, parseAttributes } from '../src/declarative/schema.ts'
-import { allowedFrom, availableActions, canStart, publicFields, transitionRole, workflowActions } from '../src/declarative/lifecycle.ts'
+import { allowedFrom, availableActions, canStart, publicFields, transitionCapability, workflowActions } from '../src/declarative/lifecycle.ts'
 import { declarativeFingerprint } from '../src/declarative/evidence.ts'
 import {
   declarativeFieldKeyPattern, declarativeFieldTypes, declarativeTypePattern, isPublicRecordsV1, isPublicRecordV1,
@@ -50,7 +50,7 @@ test('TER-42 projection returns only public attributes with a value, in definiti
 
 test('TER-42 workflow reuses the TER-9 separation of duties and adds publisher-only retirement', () => {
   assert.deepEqual(workflowActions, ['submit', 'approve', 'reject', 'return', 'publish', 'withdraw', 'archive'])
-  assert.deepEqual(transitionRole, { submit: 'editor', return: 'editor', approve: 'reviewer', reject: 'reviewer', publish: 'publisher', withdraw: 'publisher', archive: 'publisher' })
+  assert.deepEqual(transitionCapability, { submit: 'pages.submit', return: 'pages.update', approve: 'pages.approve', reject: 'pages.review', publish: 'pages.publish', withdraw: 'pages.publish', archive: 'pages.publish' })
   assert.equal(canStart('submit', 'draft'), true)
   assert.equal(canStart('submit', 'rejected'), true)
   for (const state of ['in-review', 'approved', 'published']) assert.equal(canStart('submit', state), false)
@@ -58,13 +58,13 @@ test('TER-42 workflow reuses the TER-9 separation of duties and adds publisher-o
   assert.equal(canStart('publish', 'approved'), true)
   assert.deepEqual(allowedFrom.return, ['in-review', 'approved', 'rejected'])
   const base = { state: 'in-review', archived: false, published: false, authored: false, siteStatus: 'active' }
-  assert.deepEqual(availableActions({ ...base, roles: ['reviewer'] }), ['approve', 'reject'])
-  assert.deepEqual(availableActions({ ...base, roles: ['reviewer', 'editor'], authored: true }), ['return'], 'an author never reviews')
-  assert.deepEqual(availableActions({ ...base, roles: [] }), [], 'global administration grants nothing')
-  assert.deepEqual(availableActions({ ...base, state: 'approved', roles: ['publisher'], siteStatus: 'draft' }), ['archive'], 'draft sites never publish')
-  assert.deepEqual(availableActions({ ...base, state: 'published', roles: ['publisher'], published: true }), ['withdraw', 'archive'])
-  assert.deepEqual(availableActions({ ...base, roles: ['editor', 'reviewer', 'publisher'], archived: true }), [])
-  assert.deepEqual(availableActions({ ...base, roles: ['editor', 'reviewer', 'publisher'], siteStatus: 'archived' }), [])
+  assert.deepEqual(availableActions({ ...base, capabilities: ['pages.approve', 'pages.review'] }), ['approve', 'reject'])
+  assert.deepEqual(availableActions({ ...base, capabilities: ['pages.approve', 'pages.review', 'pages.update'], authored: true }), ['return'], 'an author never reviews')
+  assert.deepEqual(availableActions({ ...base, capabilities: [] }), [], 'an account without capabilities has no actions')
+  assert.deepEqual(availableActions({ ...base, state: 'approved', capabilities: ['pages.publish'], siteStatus: 'draft' }), ['archive'], 'draft sites never publish')
+  assert.deepEqual(availableActions({ ...base, state: 'published', capabilities: ['pages.publish'], published: true }), ['withdraw', 'archive'])
+  assert.deepEqual(availableActions({ ...base, capabilities: ['pages.submit', 'pages.update', 'pages.approve', 'pages.review', 'pages.publish'], archived: true }), [])
+  assert.deepEqual(availableActions({ ...base, capabilities: ['pages.submit', 'pages.update', 'pages.approve', 'pages.review', 'pages.publish'], siteStatus: 'archived' }), [])
 })
 
 test('TER-42 revision fingerprints are canonical, bound to identity and pinned', () => {

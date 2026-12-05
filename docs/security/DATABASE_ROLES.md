@@ -46,7 +46,13 @@ Antes de insertar cada fila de decisión, el CMS calcula `HMAC-SHA256(ILLAPA_ATT
 | Exposición declarativa `enable`/`disable` | `declarative_exposures` | versión, sitio, actor, decisión, motivo |
 | Activación de un sitio (también revertir un archivado) | `sites` (transición a `active`) | clave pública del sitio, administrador (`illapa.actor`, o ninguno en provisión de servidor) |
 
-### Atestación de identidad (P1 de identidad)
+### TER-45 · Roles y concesiones configurables
+
+El runtime conserva los privilegios de DML que necesitan los formularios de Payload. `illapa_authorization_actor` comprueba una firma que incluye la identidad del actor, el nonce y la transacción. Los triggers de roles y concesiones vuelven a comprobar el permiso de gestión, el ámbito, la titularidad de las capacidades y la independencia del operador. `illapa_app` consulta el catálogo, las capacidades normalizadas y la auditoría con privilegios de lectura. La base actualiza estos registros derivados mediante triggers del propietario.
+
+La matriz de privilegios se reaplica con `roles.sql` durante la instalación o restauración. La publicación añade el modo a la atestación editorial y firma modo y huella en la evidencia de ruta. [ADR-008](../adr/ADR-008-authorization-and-publication.md).
+
+## Atestación de identidad (P1 de identidad)
 
 Cierra la cadena «cuentas y membresías por SQL → inicio de sesión en el CMS → publicación → lectura anónima» que la revisión independiente reprodujo con solo `illapa_app`.
 

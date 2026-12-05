@@ -73,7 +73,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
     body: JSON.stringify({ email: 'ter10-admin@example.test', password }) })
   assert.equal(adminLogin.status, 200)
   const adminToken = (await adminLogin.json()).token as string
-  privateHeaders(await get(page, adminToken), 403)
+  privateHeaders(await get(page, adminToken), 200)
 
   const temporary = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
     data: { user: outsider.id, site: site.id, role: 'editor' } })
