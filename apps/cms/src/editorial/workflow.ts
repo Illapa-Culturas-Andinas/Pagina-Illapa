@@ -76,15 +76,16 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (!site) throw new APIError('Editorial resource unavailable', 403)
     }
     if (!site) throw new APIError('Editorial resource unavailable', 403)
-    // ADR-007 §2.2: a browser request carrying an active site may only operate on
+    const role = action === 'approve' || action === 'reject' ? 'reviewer' : action === 'publish' ? 'publisher' : 'editor'
+    const actor = await requireRole(req, site, role)
+    // ADR-007 §2.2 (after the role check, so inaccessible resources stay a uniform 403):
+    // a browser request carrying an active site may only operate on
     // that site. Server callers without the preference keep membership scope.
     const preference = activeSiteKey(incoming.headers?.get?.('cookie'))
     if (preference) {
       const target = await db.execute<{ site_id: string }>(sql`SELECT site_id FROM sites WHERE id = ${site}`)
       if (target.rows[0]?.site_id !== preference) throw new APIError('El documento pertenece a otro sitio que el sitio activo. Seleccione su sitio en la cabecera.', 409)
     }
-    const role = action === 'approve' || action === 'reject' ? 'reviewer' : action === 'publish' ? 'publisher' : 'editor'
-    const actor = await requireRole(req, site, role)
     // Hold a shared row lock through commit. Concurrent status changes either
     // finish first and are observed here, or wait for this editorial operation.
     const lifecycle = await db.execute<{ status: 'draft' | 'active' | 'archived' }>(sql`SELECT status FROM sites WHERE id = ${site} FOR SHARE`)
@@ -227,10 +228,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const refs = validateContent(schema, content, true)
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
-        if (slug === 'pages') await assertPageRoute(db, site, content, 'published')
+        if (slug === 'pages') {
+          await assertPageRoute(db, site, content, 'published')
+          if (!derivesRoute(content)) await assertNotCategoryPath(db, site, content.pathname, 'published')
+        }
         if (slug === 'categories') {
           await assertCategoryRoutesStable(db, site, id, { slug: content.slug, parent: content.parent })
-          await assertCategoryPathsFree(db, site, id, { slug: content.slug, parent: content.parent })
+          await assertCategoryPathsFree(db, site, id, { slug: content.slug, parent: content.parent }, 'published')
         }
         if (taxonomy) {
           await protectTermParent(db, slug, id, content.parent, 'published')

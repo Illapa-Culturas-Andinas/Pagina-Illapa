@@ -130,6 +130,21 @@ try {
   const fields = payload.collections.pages.config.custom?.illapaEditorial?.contentFields
   const foreign = await createLocalReq({ user: editor, req: { headers: new Headers({ cookie: 'illapa-active-site=unified-pt' }) } as never }, payload)
   assert.equal(await status(editorialCommand(foreign, 'pages', fields, { action: 'create', siteId: es, content: { title: 'Cruzada', slug: 'cruzada' } })), 409)
+  // Publication checks the effective published tree: a parent renamed only in draft
+  // does not hide that the child would take a page's route under the published parent.
+  const rutas = await call(editor, 'categories', { action: 'create', siteId: es, content: { title: 'Rutas', slug: 'rutas' } })
+  await publish('categories', rutas)
+  const holder = await call(editor, 'pages', { action: 'create', siteId: es, content: { title: 'Lima', slug: 'lima', primaryCategory: Number(rutas.id) } })
+  assert.equal((await payload.findByID({ collection: 'pages', id: holder.id, draft: true, overrideAccess: true, depth: 0 })).pathname, '/rutas/lima/')
+  const rutasNow = (await payload.db.pool.query("SELECT version_id FROM editorial_resources WHERE collection='categories' AND document_id=$1", [rutas.id])).rows[0]
+  await call(editor, 'categories', action('edit', { id: rutas.id, version: rutasNow.version_id }, { slug: 'viajes' }))
+  const lima = await call(editor, 'categories', { action: 'create', siteId: es, content: { title: 'Lima', slug: 'lima', parent: Number(rutas.id) } })
+  await call(editor, 'categories', action('submit', lima)); await call(reviewer, 'categories', action('approve', lima))
+  assert.equal(await status(call(publisher, 'categories', action('publish', lima))), 409)
+  // An account without a role on the document's site gets the uniform 403, never the active-site 409.
+  const ptDoc = await call(editor, 'pages', { action: 'create', siteId: 'unified-pt', content: { title: 'Privada', slug: 'privada' } })
+  const esOnly = await createLocalReq({ user: authorReviewer, req: { headers: new Headers({ cookie: 'illapa-active-site=unified-es' }) } as never }, payload)
+  assert.equal(await status(editorialCommand(esOnly, 'pages', fields, action('edit', ptDoc, { title: 'Intrusión' }))), 403)
   // A user without membership cannot write into the site.
   assert.equal(await status(call(outsider, 'pages', { action: 'create', siteId: es, content: { title: 'Intrusa', slug: 'intrusa' } })), 403)
   console.log('ADR-007 slice: categories, derived routes, components, governed publication, v2 read and v1 freeze passed for en/es/pt')
