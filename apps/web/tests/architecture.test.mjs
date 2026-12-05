@@ -39,3 +39,37 @@ test('web source does not import other app source directories', () => {
   }
   scan(file('src'))
 })
+
+test('QA dynamic route is scoped under /qa/[market] with no root catch-all and no dangerouslySetInnerHTML', () => {
+  assert.ok(existsSync(file('src/app/qa/[market]/[[...path]]/page.tsx')))
+
+  const appEntries = readdirSync(file('src/app'), { withFileTypes: true })
+  for (const entry of appEntries) {
+    assert.ok(!entry.name.startsWith('[...'), `unexpected root catch-all: ${entry.name}`)
+    assert.ok(!entry.name.startsWith('[[...'), `unexpected root optional catch-all: ${entry.name}`)
+  }
+
+  for (const marketDir of ['src/app/(english)', 'src/app/es', 'src/app/pt']) {
+    for (const entry of readdirSync(file(marketDir), { withFileTypes: true })) {
+      assert.ok(!entry.name.startsWith('[...') && !entry.name.startsWith('[[...'),
+        `unexpected catch-all under ${marketDir}: ${entry.name}`)
+    }
+  }
+
+  const qaPageRoute = readFileSync(file('src/app/qa/[market]/[[...path]]/page.tsx'), 'utf8')
+  assert.match(qaPageRoute, /ILLAPA_QA_PAGES\s*!==\s*'true'/)
+  assert.match(qaPageRoute, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/)
+
+  function scanNoDangerousHtml(directory) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const fullPath = join(directory, entry.name)
+      if (entry.isDirectory()) scanNoDangerousHtml(fullPath)
+      else if (/\.[cm]?[jt]sx?$/.test(entry.name)) {
+        const content = readFileSync(fullPath, 'utf8')
+        assert.doesNotMatch(content, /dangerouslySetInnerHTML/)
+      }
+    }
+  }
+  scanNoDangerousHtml(file('src/features/qa-page'))
+  scanNoDangerousHtml(file('src/app/qa'))
+})

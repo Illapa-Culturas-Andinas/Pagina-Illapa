@@ -12,6 +12,8 @@ Las portadas `/`, `/es/` y `/pt/` muestran el contenido y SEO publicados en Payl
 
 Las pruebas de integración del CMS (`pnpm --filter @illapa/cms test:content`) publican portadas de prueba para los tres mercados en una base desechable. Con el CMS y la web en ejecución, comprueba sus vistas con `WEB_TEST_URL=http://localhost:3000 pnpm --filter @illapa/web test:integration`. Con el CMS detenido y vencida la caché, ejecuta el mismo comando con `WEB_TEST_EXPECT_PREVIEW=true`.
 
+La ruta de QA controlada (`/qa/<market>/<pathname>/`, p. ej. `/qa/es/destinos/cusco/`) consume `GET /public/v2/page` con `cache: 'no-store'` y validación por contrato (`PublicPageV2`). Permanece deshabilitada por defecto (`404`) salvo que `ILLAPA_QA_PAGES=true`, mantiene `robots: noindex, nofollow` y no reemplaza las plantillas comerciales ni añade un catch-all en la raíz.
+
 Objetivo posterior: desplegar el mismo código de `apps/web` por mercado con releases/rollback independientes; cada sitio consumirá solamente contenido aprobado para su identidad `siteId` desde Payload.
 
 No está implementado aún el aislamiento por dominio ni la publicación de contenidos comerciales.
