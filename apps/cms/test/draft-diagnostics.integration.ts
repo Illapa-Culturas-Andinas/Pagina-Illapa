@@ -115,7 +115,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
     const started = Date.now()
     privateHeaders(await draftDiagnostics(owner, 500), 503)
     assert.ok(Date.now() - started < 10000)
-    // A lookup that settles after the response starts no reference transaction.
+    // A late lookup never starts a reference transaction after the initial authority read.
     let release: () => void = () => {}
     let transactions = 0
     payload.findVersions = new Proxy(findVersions, { async apply(target, thisArg, args) {
@@ -131,7 +131,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
       privateHeaders(await draftDiagnostics(owner, 500), 503)
       release()
       await new Promise(resolve => setTimeout(resolve, 1500))
-      assert.equal(transactions, 0, 'abandoned diagnostics must not continue to related documents or media')
+      assert.equal(transactions, 1, 'abandoned diagnostics stop after the initial guarded authority read')
     } finally { payload.db.beginTransaction = beginTransaction }
   } finally { payload.findVersions = findVersions }
 

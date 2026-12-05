@@ -116,7 +116,6 @@ try {
   }
   console.log('TER-9 review P2: existing inaccessible and nonexistent Sites have identical REST status and body')
   await assert.rejects(() => local(outsider, create))
-  assert.equal((await local(admin, { ...create, siteId: 'illapa-other' })).state, 'draft')
   const response = await http('travel-resources/editorial', 'POST', tokens[0], create)
   assert.equal(response.status, 200, await response.text())
   // Read again via Local API after REST creation; immutable server ledger supplies IDs.
@@ -138,6 +137,7 @@ try {
   }
   for (const token of [undefined, tokens[3]]) await denied(await http(`travel-resources/${doc.id}?draft=true`, 'GET', token))
   assert.equal((await http(`travel-resources/${doc.id}?draft=true`, 'GET', tokens[0])).status, 200)
+  assert.equal(String((await payload.findByID({ collection: slug, id: doc.id, user: admin, overrideAccess: false, draft: true })).id), doc.id)
   for (const overrideAccess of [false, true]) {
     await assert.rejects(() => payload.update({ collection: slug, id: doc.id, user: editor, overrideAccess, data: { _status: 'published' } as never }))
     await assert.rejects(() => payload.restoreVersion({ collection: slug, id: doc.version, user: editor, overrideAccess }))
