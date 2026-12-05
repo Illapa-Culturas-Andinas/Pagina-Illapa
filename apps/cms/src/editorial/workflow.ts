@@ -143,10 +143,11 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       }
       if (slug === 'tours' && Reflect.get(previous, 'productIdentity') && content.productIdentity !== undefined && content.productIdentity !== Reflect.get(previous, 'productIdentity')) invalid('La identidad del producto es estable; cree otro producto si corresponde')
       const merged = { ...Object.fromEntries(fields.map(key => [key, Reflect.get(previous, key)])), ...content }
-      // ADR-007: unified pages get a server-derived route. Legacy pages without
+      // ADR-007: unified pages (slug or primary category, or created without a
+      // typed route) get a server-derived route. Legacy pages without
       // slug or category keep their reviewed pathname until an editor opts in.
       if (slug === 'pages') {
-        if (action === 'create' || derivesRoute(merged) || derivesRoute(previous)) {
+        if (derivesRoute(merged) || derivesRoute(previous) || action === 'create' && (merged.pathname == null || merged.pathname === '')) {
           const pathname = await derivePageRoute(db, site, merged, 'draft')
           content.pathname = merged.pathname = pathname
           if (merged.slug !== undefined) content.slug = merged.slug
