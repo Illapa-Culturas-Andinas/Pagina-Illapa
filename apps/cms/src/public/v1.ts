@@ -153,6 +153,8 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
           collection: row.collection, documentId: row.document_id })
         continue
       }
+      // ADR-007: v1 never links a unified page it cannot serve itself.
+      if (!v2 && collection === 'pages' && Reflect.get(targetSnapshot, 'pageKind') === 'generic') continue
       const targetProjection = getPublicProjection(collection)!
       try {
         const targetData = targetSnapshot as unknown as Record<string, unknown>
@@ -176,6 +178,8 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const resolve = (value: unknown, fallback?: PublicCollection): PublicLink | null => {
     const relation = record(value) && 'relationTo' in value ? value : null
     const collection = relation?.relationTo ?? fallback, target = id(relation?.value ?? value)
+    // v2 serves unified pages only, so it links nothing else (legacy targets become plain text).
+    if (v2 && collection !== 'pages') return null
     return getPublicProjection(collection) && target ? links.get(`${collection}:${target}`) ?? null : null
   }
   const rich = (value: unknown): RichNode => {

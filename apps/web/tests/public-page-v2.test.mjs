@@ -176,4 +176,8 @@ test('CMS_BASE_URL with credentials or invalid scheme never reaches fetch', asyn
     'http://cms.example.test:3001/public/v1/image?id=1&variant=card',
   )
   assert.equal(resolveCmsAssetUrl('//evil.example/a.png', getCmsOrigin()), null)
+  // Only the governed image route on the configured origin; ambiguous forms are discarded.
+  for (const ambiguous of ['/\\evil.example/a.png', '/admin/collections/users', '/public/v1/content?siteId=x', '/public/v1/image/../../admin', '/%2F%2Fevil.example/a.png']) {
+    assert.equal(resolveCmsAssetUrl(ambiguous, getCmsOrigin()), null, ambiguous)
+  }
 })

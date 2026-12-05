@@ -63,7 +63,9 @@ export function createCMSConfig(): Config { return {
     filterAvailableLocales: async ({ locales, req }) => {
       const key = activeSiteKey(req.headers?.get('cookie'))
       if (!key || !req.user) return locales
-      const site = await req.payload.db.pool.query<{ primary_locale: string }>('SELECT primary_locale::text FROM sites WHERE site_id = $1', [key])
+      // Only a site the user holds a live membership on may set the content language.
+      const site = await req.payload.db.pool.query<{ primary_locale: string }>(`SELECT s.primary_locale::text FROM sites s
+        JOIN site_memberships m ON m.site_id = s.id WHERE s.site_id = $1 AND m.user_id = $2 AND s.status <> 'archived' LIMIT 1`, [key, req.user.id])
       const primary = site.rows[0]?.primary_locale
       return primary ? locales.filter(locale => locale.code === primary) : locales
     },

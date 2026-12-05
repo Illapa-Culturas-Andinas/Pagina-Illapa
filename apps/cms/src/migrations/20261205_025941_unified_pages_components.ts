@@ -32,7 +32,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"text" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_rich_text" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -41,7 +41,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"body" jsonb,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_faq_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" varchar NOT NULL,
@@ -49,7 +49,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"question" varchar,
   	"answer" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_faq" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -57,7 +57,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"id" varchar PRIMARY KEY NOT NULL,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_video" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -67,14 +67,14 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"title" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_list_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" varchar NOT NULL,
   	"id" varchar PRIMARY KEY NOT NULL,
   	"text" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_list" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -83,7 +83,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"style" "enum_pages_blocks_list_style" DEFAULT 'bullet',
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_links_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" varchar NOT NULL,
@@ -93,7 +93,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"page_id" integer,
   	"url" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_links" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -101,7 +101,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"id" varchar PRIMARY KEY NOT NULL,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_itinerary_stages" (
   	"_order" integer NOT NULL,
   	"_parent_id" varchar NOT NULL,
@@ -110,7 +110,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"title" varchar,
   	"description" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_itinerary" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -118,27 +118,27 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"id" varchar PRIMARY KEY NOT NULL,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_table_columns" (
   	"_order" integer NOT NULL,
   	"_parent_id" varchar NOT NULL,
   	"id" varchar PRIMARY KEY NOT NULL,
   	"label" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_table_rows_cells" (
   	"_order" integer NOT NULL,
   	"_parent_id" varchar NOT NULL,
   	"id" varchar PRIMARY KEY NOT NULL,
   	"value" varchar
   );
-  
+
   CREATE TABLE "pages_blocks_table_rows" (
   	"_order" integer NOT NULL,
   	"_parent_id" varchar NOT NULL,
   	"id" varchar PRIMARY KEY NOT NULL
   );
-  
+
   CREATE TABLE "pages_blocks_table" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -147,7 +147,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"caption" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_heading" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -158,7 +158,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_rich_text" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -168,7 +168,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_faq_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -177,7 +177,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"answer" varchar,
   	"_uuid" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_faq" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -186,7 +186,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_video" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -197,7 +197,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_list_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -205,7 +205,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"text" varchar,
   	"_uuid" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_list" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -215,7 +215,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_links_items" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -226,7 +226,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"url" varchar,
   	"_uuid" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_links" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -235,7 +235,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_itinerary_stages" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -245,7 +245,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"description" varchar,
   	"_uuid" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_itinerary" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -254,7 +254,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_table_columns" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -262,7 +262,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"label" varchar,
   	"_uuid" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_table_rows_cells" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -270,14 +270,14 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"value" varchar,
   	"_uuid" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_table_rows" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
   	"id" serial PRIMARY KEY NOT NULL,
   	"_uuid" varchar
   );
-  
+
   CREATE TABLE "_pages_v_blocks_table" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -287,7 +287,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_uuid" varchar,
   	"block_name" varchar
   );
-  
+
   ALTER TABLE "pages" ADD COLUMN "slug" varchar;
   ALTER TABLE "pages" ADD COLUMN "primary_category_id" integer;
   ALTER TABLE "_pages_v" ADD COLUMN "version_slug" varchar;
@@ -474,9 +474,9 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "_pages_v_blocks_table_rows" CASCADE;
   DROP TABLE "_pages_v_blocks_table" CASCADE;
   ALTER TABLE "pages" DROP CONSTRAINT "pages_primary_category_id_categories_id_fk";
-  
+
   ALTER TABLE "_pages_v" DROP CONSTRAINT "_pages_v_version_primary_category_id_categories_id_fk";
-  
+
   ALTER TABLE "pages" ALTER COLUMN "page_kind" SET DATA TYPE text;
   DROP TYPE "public"."enum_pages_page_kind";
   CREATE TYPE "public"."enum_pages_page_kind" AS ENUM('home', 'institutional', 'commercial-hub', 'library');

@@ -14,7 +14,7 @@ Referencia del modelo editorial unificado de ADR-007 en su **primera entrega**, 
 | `slug` | Segmento de ruta. El servidor lo normaliza (minúsculas ASCII, números y guiones, ≤ 80); si está vacío, se deriva del título. |
 | `primaryCategory` | Opcional; categoría del mismo sitio que determina la ruta canónica. |
 | `categories`, `tags` | Clasificación secundaria. Nunca generan URL. |
-| `sections` | Componentes del catálogo global (§4); máximo 80. |
+| `sections` | Componentes del catálogo global (§4); máximo 80, y como máximo 100 componentes públicos proyectados (la introducción cuenta uno y cada bloque v1 «Texto con encabezado» cuenta dos). |
 | `pathname` | **Derivado por el servidor** (§2). El formulario de páginas lo muestra solo como lectura. |
 | `seo`, `mediaReferences`, `contextualLinks`, `highlights` | Conservados del modelo anterior. |
 
@@ -47,6 +47,8 @@ Al enviar a revisión y al publicar, el servidor vuelve a derivar la ruta y exig
 | Página con la misma ruta que una categoría | Rechazo 409 en la derivación |
 | Cambiar `slug` o `parent` de una categoría con páginas publicadas dependientes (en ella o en sus subcategorías) | Rechazo 409 al guardar y al publicar la categoría (`assertCategoryRoutesStable`). Ninguna ruta publicada cambia, no se liberan rutas históricas ni se crean redirecciones |
 | Eliminación de categorías | Prohibida en la API; no hay cascadas |
+| Categoría con la ruta de una página | Rechazo 409 al guardar o publicar la categoría si su ruta o la de una subcategoría ya pertenece a una página (reservada, publicada o histórica) |
+| Sitio activo | Si la petición del navegador trae sitio activo, el comando editorial y el espacio editorial rechazan (409) operar sobre otro sitio |
 
 ## 4. Catálogo global de componentes
 

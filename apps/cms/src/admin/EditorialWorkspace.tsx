@@ -459,7 +459,9 @@ export function EditorialWorkspace() {
   const isRelation = (field: Field) => field.type === 'relationship' || ['contextualLinks', 'highlights', 'mediaReferences'].includes(field.name)
   const derivedRoute = collection === 'pages'
   const mainFields = allFields.filter(field => field.name !== 'seo' && field.name !== 'routeChange' && !isRelation(field) && !(derivedRoute && field.name === 'pathname'))
-  const moduleModels = (workspace.models ?? []).filter(model => editorialModule.models.includes(model.slug))
+  // Contenido heredado also holds registered extensions that no other module owns.
+  const owned = Object.entries(modules).filter(([name]) => name !== 'heredado').flatMap(([, entry]) => entry.models)
+  const moduleModels = (workspace.models ?? []).filter(model => moduleKey === 'heredado' ? !owned.includes(model.slug) : editorialModule.models.includes(model.slug))
   const siteName = activeSite?.sites.find(entry => entry.siteId === siteId)?.name ?? siteId
   const seoFields = ['seo', 'routeChange'].flatMap(name => allFields.filter(field => field.name === name))
   const relationFields = allFields.filter(field => isRelation(field) && !(derivedRoute && field.name === 'primaryCategory'))

@@ -37,10 +37,13 @@ export function getCmsOrigin(): string | null {
 
 /** Resolves a CMS-relative asset path against a validated CMS origin without leaking credentials. */
 export function resolveCmsAssetUrl(relativePath: string, origin?: string | null): string | null {
-  if (!relativePath.startsWith('/') || relativePath.startsWith('//')) return null
+  if (!relativePath.startsWith('/') || relativePath.startsWith('//') || relativePath.includes('\\')) return null
   try {
     const base = parseCmsOrigin(origin ?? process.env.CMS_BASE_URL)
-    return new URL(relativePath, base).toString()
+    const resolved = new URL(relativePath, base)
+    // Only the CMS's own governed image route, on the configured origin.
+    if (resolved.origin !== new URL(base).origin || resolved.pathname !== '/public/v1/image') return null
+    return resolved.toString()
   } catch {
     return null
   }

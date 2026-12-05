@@ -115,6 +115,21 @@ try {
   // First delivery: moving a category with published pages is refused.
   const cuscoResource = (await payload.db.pool.query("SELECT version_id FROM editorial_resources WHERE collection='categories' AND document_id=$1", [String(cusco.id)])).rows[0]
   assert.equal(await status(call(editor, 'categories', action('edit', { id: String(cusco.id), version: cuscoResource.version_id }, { slug: 'cuzco' }))), 409)
+  // Self-approval stays forbidden even when the author also holds the reviewer role.
+  const authorReviewer = await makeUser('author-reviewer')
+  for (const role of ['editor', 'reviewer'] as const) await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: authorReviewer.id, site: sites[es].id, role } })
+  const own = await call(authorReviewer, 'pages', { action: 'create', siteId: es, content: { title: 'Propia', summary: 'Resumen', body: rich('Texto'), slug: 'propia', seo: seo('Propia'), pageKind: 'generic' } })
+  await call(authorReviewer, 'pages', action('submit', own))
+  await assert.rejects(() => call(authorReviewer, 'pages', action('approve', own)), (error: unknown) => error instanceof APIError && error.status === 403 && /Author cannot review/.test(error.message))
+  // Reverse collision: a category may not take a route a page already holds.
+  assert.equal(await status(call(editor, 'categories', { action: 'create', siteId: es, content: { title: 'Propia', slug: 'propia' } })), 409)
+  // Projected components are bounded by the public contract (introduction + 2 per legacy prose).
+  const prose = Array.from({ length: 50 }, (_, at) => ({ blockType: 'prose', heading: 'H' + at, body: rich('x') }))
+  assert.equal(await status(call(editor, 'pages', { action: 'create', siteId: es, content: { title: 'Larga', slug: 'larga', sections: prose } })), 400)
+  // A browser request carrying another active site cannot write into this one.
+  const fields = payload.collections.pages.config.custom?.illapaEditorial?.contentFields
+  const foreign = await createLocalReq({ user: editor, req: { headers: new Headers({ cookie: 'illapa-active-site=unified-pt' }) } as never }, payload)
+  assert.equal(await status(editorialCommand(foreign, 'pages', fields, { action: 'create', siteId: es, content: { title: 'Cruzada', slug: 'cruzada' } })), 409)
   // A user without membership cannot write into the site.
   assert.equal(await status(call(outsider, 'pages', { action: 'create', siteId: es, content: { title: 'Intrusa', slug: 'intrusa' } })), 403)
   console.log('ADR-007 slice: categories, derived routes, components, governed publication, v2 read and v1 freeze passed for en/es/pt')

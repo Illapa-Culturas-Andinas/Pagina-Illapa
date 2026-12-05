@@ -2,6 +2,7 @@ import { APIError, type CollectionSlug, type Field, type PayloadRequest } from '
 import { isTaxonomy } from '../collections/content/fields.ts'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
 import { normalizePathname } from '../routing/pathname.ts'
+import { activeSiteKey } from './activeSite.ts'
 
 export type MediaKind = 'image' | 'document'
 
@@ -168,6 +169,9 @@ export async function workspace(req: PayloadRequest) {
   const models = workspaceModels(req)
   const catalog = models.map(({ slug, label }) => ({ slug, label }))
   const site = sites.find(row => row.site_id === params.get('siteId'))
+  // ADR-007 §2.2: with an active site preference, only that site is served.
+  const preference = activeSiteKey(req.headers?.get?.('cookie'))
+  if (site && preference && site.site_id !== preference) throw new APIError('El sitio solicitado no es el sitio activo. Seleccione el sitio en la cabecera.', 409)
   if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
   if (!site) return Response.json({ sites, models: catalog })
   if (params.get('mode') === 'withdrawals') {

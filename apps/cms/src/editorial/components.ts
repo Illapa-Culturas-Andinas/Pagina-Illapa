@@ -1,5 +1,6 @@
 import { APIError } from 'payload'
 import { ComponentPolicyError, componentLimits, parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
+import { publicComponentsLimit } from '../../../../packages/contracts/public-page-v2.ts'
 
 /** ADR-007 §2.6–2.7: component rules the generic field walk cannot express.
  * Runs on every draft save (format of the values present) and, with
@@ -24,6 +25,10 @@ export function validateComponents(sections: unknown, complete: boolean) {
   if (sections == null) return
   if (!Array.isArray(sections)) fail('sections', 'formato no válido')
   if (sections.length > componentLimits.sectionsPerPage) fail('sections', `admite como máximo ${componentLimits.sectionsPerPage} componentes`)
+  // The public v2 contract carries at most publicComponentsLimit components: the
+  // introduction (body) adds one and each legacy 'prose' block projects into two.
+  const projected = 1 + sections.length + sections.filter(row => record(row) && row.blockType === 'prose').length
+  if (projected > publicComponentsLimit) fail('sections', `la página publicaría ${projected} componentes y el contrato público admite ${publicComponentsLimit}. Reduzca componentes o bloques de texto con encabezado (v1).`)
   sections.forEach((row, index) => {
     if (!record(row)) fail(`sections.${index}`, 'formato no válido')
     const at = `componente ${index + 1}`

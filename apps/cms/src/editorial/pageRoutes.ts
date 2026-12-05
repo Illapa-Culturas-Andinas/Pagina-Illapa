@@ -123,3 +123,35 @@ export async function assertPageRoute(db: DB, site: number, content: Record<stri
       : 'La ruta aprobada ya no coincide con las categorías publicadas. Devuelva la página a borrador, guárdela y solicite una nueva revisión.', 409)
   }
 }
+
+/** Rejects a page route equal to a category route of the site (legacy explicit routes included). */
+export async function assertNotCategoryPath(db: DB, site: number, pathname: unknown) {
+  if (typeof pathname !== 'string') return
+  const categories = await categoryMap(db, site, 'draft')
+  for (const node of categories.values()) {
+    let categoryPath: string
+    try { categoryPath = categoryPathname(node.id, categories) } catch { continue }
+    if (categoryPath === pathname) throw new APIError(`La ruta ${pathname} pertenece a una categoría de este sitio. Cambie el slug de la página.`, 409)
+  }
+}
+
+/** The other direction: a category (and every subcategory below it) may not take
+ * a route already claimed by a page in any state (reserved, published, previous).
+ * Runs under the same authority lock as page reservations, so the two
+ * directions cannot race. */
+export async function assertCategoryPathsFree(db: DB, site: number, id: string | null, next: { slug: unknown; parent: unknown }) {
+  if (typeof next.slug !== 'string' || !next.slug) return
+  const categories = await categoryMap(db, site, 'draft')
+  const key = id ?? 'new-category'
+  categories.set(key, { id: key, slug: next.slug, parent: positiveId(next.parent) })
+  const paths = [...categories.values()].flatMap(node => {
+    try {
+      const chain = categoryChain(node.id, categories)
+      return chain.some(entry => entry.id === key) ? [categoryPathname(node.id, categories)] : []
+    } catch { return [] }
+  })
+  if (!paths.length) return
+  const taken = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims
+    WHERE site_id = ${site} AND pathname IN (${sql.join(paths.map(path => sql`${path}`), sql`, `)}) LIMIT 1`)
+  if (taken.rows[0]) throw new APIError(`La ruta ${taken.rows[0].pathname} ya pertenece a una página de este sitio. Elija otro slug para la categoría.`, 409)
+}
