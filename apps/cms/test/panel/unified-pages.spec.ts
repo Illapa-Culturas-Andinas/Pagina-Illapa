@@ -114,7 +114,7 @@ for (const market of markets) {
     await editor.locator('[id="seo.description"]').fill(`Descripción ${market.market}`)
     await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
     await tab(editor, 'Contenido')
-    await expect(editor.getByText('Cambios sin guardar')).toBeVisible()
+    await expect(editor.locator('.status-pill--dirty')).toHaveText('Cambios sin guardar')
     await save(editor)
     const route = `/${market.rootSlug}/${market.childSlug}/${market.slug}/`
     await expect(editor.getByTestId('derived-route')).toContainText(route)
@@ -155,6 +155,7 @@ test('site context isolates lists and cannot be widened by a forged cookie', asy
   const editor = await login(browser, 'editor')
   await selectSite(editor, 'illapa-pt')
   await openModule(editor, 'pages')
+  await expect(editor.locator('#editorial-document option', { hasText: 'Ceviche andino' })).toHaveCount(1)
   const titles = await editor.locator('#editorial-document option').allTextContents()
   expect(titles).toContain('Ceviche andino')
   expect(titles).not.toContain('Machu Picchu')
