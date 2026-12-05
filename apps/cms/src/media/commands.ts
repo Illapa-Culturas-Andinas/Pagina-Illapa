@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type PayloadRequest } from 'payload'
-import { lockAuthority, preauthenticate, requireRole } from '../editorial/authority'
+import { lockAuthority, preauthenticate } from '../editorial/authority'
+import { requireSiteCapability, siteScope, userHasSiteCapability } from '../access/permissions'
 import { maxBytes, persistVariants, validatedVariants, variantManifest } from './storage'
 import { attest } from '../operations/attestation'
 
 async function withAuthority<T>(incoming: PayloadRequest, run: (req: PayloadRequest, db: Awaited<ReturnType<typeof lockAuthority>>) => Promise<T>) {
   await preauthenticate(incoming)
   if (incoming.transactionID) throw new APIError('Media command owns its transaction', 400)
-  const req = await createLocalReq({ user: incoming.user! }, incoming.payload)
+  const req = await createLocalReq({ user: incoming.user!, req: { headers: incoming.headers } }, incoming.payload)
   const tx = await req.payload.db.beginTransaction()
   if (tx == null) throw new APIError('Transaction required', 503)
   req.transactionID = tx
@@ -53,9 +54,7 @@ export async function uploadMedia(incoming: PayloadRequest, form: FormData) {
   if (file instanceof File && file.size > maxBytes) throw new APIError('Archivo demasiado grande', 413)
   // Decode outside the shared authority lock. Permission is rechecked at commit.
   await preauthenticate(incoming)
-  const eligible = await incoming.payload.db.pool.query(`SELECT 1 FROM site_memberships m JOIN sites s ON s.id=m.site_id
-    WHERE s.site_id=$1 AND m.user_id=$2 AND m.role='editor' AND s.status<>'archived'`, [siteId, incoming.user!.id])
-  if (!eligible.rows.length) throw new APIError('Sitio no disponible', 403)
+  if (!(await siteScope(incoming, 'media.manage')).some(site => site.site_id === siteId)) throw new APIError('Sitio no disponible', 403)
   const window = await incoming.payload.db.pool.query(`INSERT INTO media_upload_windows AS w VALUES ($1,now(),1)
     ON CONFLICT (actor_id) DO UPDATE SET
       opened_at=CASE WHEN w.opened_at <= now()-interval '1 minute' THEN now() ELSE w.opened_at END,
@@ -71,7 +70,7 @@ export async function uploadMedia(incoming: PayloadRequest, form: FormData) {
     const site = sites.rows[0]
     if (!site) throw new APIError('Sitio no disponible', 403)
     if (translations.some(item => item.locale === site.primary_locale)) throw new APIError('El idioma principal se registra en los campos obligatorios', 400)
-    const actor = await requireRole(req, site.id, 'editor')
+    const actor = await requireSiteCapability(req, site.id, 'media.manage')
     let parentId: number | null = null
     let manifest = newManifest
     if (previousRevision) {
@@ -106,20 +105,20 @@ export async function uploadMedia(incoming: PayloadRequest, form: FormData) {
 
 export async function transitionMedia(incoming: PayloadRequest, id: number, revision: string, action: string, reason?: unknown) {
   const transitions = {
-    submit: ['draft', 'in-review', 'editor'],
-    return: ['in-review', 'returned', 'reviewer'],
-    approve: ['in-review', 'approved', 'reviewer'],
-    withdraw: ['published', 'withdrawn', 'publisher'],
-    publish: ['approved', 'published', 'publisher'],
+    submit: ['draft', 'in-review', 'media.manage'],
+    return: ['in-review', 'returned', 'media.review'],
+    approve: ['in-review', 'approved', 'media.review'],
+    withdraw: ['published', 'withdrawn', 'media.publish'],
+    publish: ['approved', 'published', 'media.publish'],
   } as const
   if (!Object.hasOwn(transitions, action) || !Number.isSafeInteger(id) || id <= 0 || typeof revision !== 'string') throw new APIError('Comando inválido', 400)
-  const [before, after, role] = transitions[action as keyof typeof transitions]
+  const [before, after, capability] = transitions[action as keyof typeof transitions]
   return withAuthority(incoming, async (req, db) => {
     const { rows } = await db.execute<{ site_id: number; status: string; author_id: number; reviewer_id: number; state: string; revision: string }>(sql`
       SELECT m.*, s.status FROM media m JOIN sites s ON m.site_id=s.id WHERE m.id=${id} FOR UPDATE OF m FOR SHARE OF s`)
     const media = rows[0]
     if (!media) throw new APIError('Medio no disponible', 403)
-    const actor = await requireRole(req, media.site_id, role)
+    const actor = await requireSiteCapability(req, media.site_id, capability)
     if (action === 'withdraw') {
       const explanation = field(reason, 'Motivo de retirada requerido')
       if (media.state !== before || media.revision !== revision) throw new APIError('Revisión publicada requerida', 409)
@@ -133,12 +132,9 @@ export async function transitionMedia(incoming: PayloadRequest, id: number, revi
       return { id, revision, state: after }
     }
     if (media.status === 'archived' || action === 'publish' && media.status !== 'active' || media.state !== before || media.revision !== revision) throw new APIError('Estado o versión no vigente', 409)
-    if (role === 'reviewer' && actor === media.author_id) throw new APIError('El autor no puede revisar', 403)
+    if (capability === 'media.review' && actor === media.author_id) throw new APIError('El autor no puede revisar', 403)
     if (action === 'publish') {
-      const grants = await db.execute(sql`SELECT 1 FROM site_memberships m JOIN users u ON u.id=m.user_id
-        WHERE m.user_id=${media.reviewer_id} AND m.site_id=${media.site_id} AND m.role='reviewer'
-        AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`)
-      if (!grants.rows.length) throw new APIError('Revisión sin autoridad vigente', 409)
+      if (!await userHasSiteCapability(db, media.reviewer_id, media.site_id, 'media.review')) throw new APIError('Revisión sin autoridad vigente', 409)
     }
     await db.execute(sql`UPDATE media SET state=${after}, reviewer_id=${action === 'approve' ? actor : media.reviewer_id}, updated_at=now() WHERE id=${id}`)
     await attest(db, 'media_events', { media_id: id, revision, action, actor_id: actor, site_id: media.site_id })

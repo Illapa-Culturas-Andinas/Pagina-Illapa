@@ -1,7 +1,10 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Access, type CollectionBeforeOperationHook, type PayloadRequest } from 'payload'
-import { isAdministrator } from '../access/administrator'
-import { currentActor, lockAuthority, preauthenticate, requireRole } from '../editorial/authority'
+import { hasGlobalCapability, requireGlobalCapability, requireSiteCapability, siteScope } from '../access/permissions'
+import { attestAuthorityActor } from '../operations/identityAttestation'
+import type { SiteCapability } from '../access/capabilities'
+import { currentActor, lockAuthority, preauthenticate } from '../editorial/authority'
+import { activeSiteKey } from '../editorial/activeSite'
 import { assertSameOrigin } from '../editorial/workspace'
 import { isArchivedEntry } from './publication'
 import { DeclarativeError, limits, onlyKeys, parseAttributes, parseDefinitionKey, parseValues, plainObject, type Attribute } from './schema'
@@ -21,51 +24,44 @@ function identifier(value: unknown, path: string): number {
   return id as number
 }
 
-/** Live memberships, re-read on every call; `role` narrows to one grant. */
-async function memberSites(req: PayloadRequest, role?: 'editor'): Promise<number[]> {
-  if (!req.user || req.user.collection !== 'users') return []
-  const result = await req.payload.db.pool.query<{ site_id: number }>(`SELECT DISTINCT m.site_id FROM site_memberships m
-    JOIN users u ON u.id = m.user_id WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)
-    AND ($2::text IS NULL OR m.role::text = $2)`, [req.user.id, role ?? null])
-  return result.rows.map(row => row.site_id)
+async function memberSites(req: PayloadRequest, capability: SiteCapability = 'pages.read'): Promise<number[]> {
+  return (await siteScope(req, capability, capability === 'pages.read')).map(site => site.id)
 }
 const within = (sites: number[]) => sites.length ? { site: { in: sites } } : false
 
 /** Sites whose policies, and therefore type exposure, this user governs (TER-44). */
 export async function delegatedSites(req: PayloadRequest): Promise<number[]> {
-  if (!req.user || req.user.collection !== 'users') return []
-  const { rows } = await req.payload.db.pool.query<{ id: number }>(`SELECT s.id FROM editorial_policy_managers m
-    JOIN sites s ON s.site_id = m.site_key WHERE m.user_id = $1`, [req.user.id])
-  return rows.map(row => row.id)
+  return (await siteScope(req, 'declarative.exposure', true)).map(site => site.id)
 }
 
 /** Administrators manage the type catalogue; members and policy delegates see
  * their own sites' types (never values). */
-export const readDefinitions: Access = async ({ req }) => await isAdministrator({ req }) ||
+export const readDefinitions: Access = async ({ req }) => await hasGlobalCapability(req, 'declarative.manage') ||
   within([...new Set([...await memberSites(req), ...await delegatedSites(req)])])
 /** Entry values are private to site members. Global administration grants nothing. */
 export const readEntries: Access = async ({ req }) => within(await memberSites(req))
-export const createEntries: Access = async ({ req }) => (await memberSites(req, 'editor')).length > 0
-export const updateEntries: Access = async ({ req }) => within(await memberSites(req, 'editor'))
+export const createEntries: Access = async ({ req }) => (await memberSites(req, 'pages.create')).length > 0
+export const updateEntries: Access = async ({ req }) => within(await memberSites(req, 'pages.update'))
 
 async function openSite(req: PayloadRequest, site: number) {
   const db = await lockAuthority(req)
   // Shared row lock through commit, as in the editorial workflow.
-  const result = await db.execute<{ status: string }>(sql`SELECT status FROM sites WHERE id = ${site} FOR SHARE`)
-  if (!result.rows[0]) throw unavailable()
+  const result = await db.execute<{ status: string; site_id: string }>(sql`SELECT status, site_id FROM sites WHERE id = ${site} FOR SHARE`)
+  const preference = activeSiteKey(req.headers?.get('cookie'))
+  if (!result.rows[0] || preference && result.rows[0].site_id !== preference) throw unavailable()
   if (result.rows[0].status === 'archived') conflict('Site lifecycle does not allow this action')
 }
 
 /** The database triggers re-check this transaction-local actor. */
 async function attest(req: PayloadRequest, actor: number) {
   const db = await lockAuthority(req)
+  await attestAuthorityActor(db, actor)
   await db.execute(sql`SELECT set_config('illapa.declarative_actor', ${String(actor)}, true)`)
 }
 
 async function prepareDefinition(req: PayloadRequest, input: unknown) {
   const db = await lockAuthority(req)
-  const actor = await currentActor(req)
-  if (actor.role !== 'administrator') throw new APIError('Current administrator required', 403)
+  const actor = await requireGlobalCapability(req, 'declarative.manage')
   const raw = plainObject(input, 'data')
   onlyKeys(raw, ['id', 'site', 'key', 'version', 'label', 'attributes', 'createdAt', 'updatedAt'], 'data')
   const site = identifier(raw.site, 'site')
@@ -81,7 +77,7 @@ async function prepareDefinition(req: PayloadRequest, input: unknown) {
   // The author states the version being created: a stale panel form cannot
   // silently supersede a version it never saw.
   if (raw.version !== next) conflict(`Stale or missing version: the next version of this type is ${next}`)
-  await attest(req, actor.id)
+  await attest(req, actor)
   return { site, key, version: next, label, attributes }
 }
 
@@ -102,7 +98,7 @@ async function prepareEntry(req: PayloadRequest, input: unknown, id: unknown) {
       SELECT site_id, definition_id, revision::integer AS revision FROM declarative_entries WHERE id = ${Number(id)} FOR UPDATE`)
     current = found.rows[0]
     if (!current) throw unavailable()
-    await requireRole(req, current.site_id, 'editor')
+    await requireSiteCapability(req, current.site_id, 'pages.update')
     if (await isArchivedEntry(db, Number(id))) conflict('Archived records are frozen')
   }
   const definitionId = current && absent(raw.definition) ? current.definition_id : identifier(raw.definition, 'definition')
@@ -112,7 +108,7 @@ async function prepareEntry(req: PayloadRequest, input: unknown, id: unknown) {
     SELECT site_id, key, version::integer AS version FROM declarative_definitions WHERE id = ${definitionId}`)
   const target = owner.rows[0]
   if (!target || current && target.site_id !== current.site_id) throw unavailable()
-  const actor = await requireRole(req, target.site_id, 'editor')
+  const actor = await requireSiteCapability(req, target.site_id, current ? 'pages.update' : 'pages.create')
   onlyKeys(raw, ['id', 'site', 'definition', 'revision', 'values', 'createdAt', 'updatedAt'], 'data')
   const site = target.site_id
   if (!absent(raw.site) && identifier(raw.site, 'site') !== site) invalid('site: must match the definition')

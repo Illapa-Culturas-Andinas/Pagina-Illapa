@@ -2,18 +2,18 @@ import { APIError, type Access, type CollectionConfig, type Field } from 'payloa
 import { editorialCommand, isEditorialWrite } from './workflow'
 import { requireEditorialIdentity } from './authority'
 import { assertSameOrigin } from './workspace'
-import { activeSiteKey, narrowToActiveSite } from './activeSite'
+import { accessibleSites, activeSiteKey } from './activeSite'
 
 /** Membership scope, narrowed to the administrative active site when the
  * request carries one (ADR-007 §2.2). The preference can never widen access. */
-export const readSite: Access = async ({ req }) => {
+export const readSite = (collection: string): Access => async ({ req }) => {
   if (!req.user || req.user.collection !== 'users') return false
   const preference = activeSiteKey(req.headers?.get('cookie'))
-  const result = await req.payload.db.pool.query<{ site_id: number; site_key: string; status: string }>(`SELECT m.site_id, s.site_id AS site_key, s.status::text AS status FROM site_memberships m
-    JOIN users u ON u.id = m.user_id JOIN sites s ON s.id = m.site_id
-    WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`, [req.user.id])
-  const active = result.rows.find(row => row.site_key === preference)
-  const scope = narrowToActiveSite(result.rows.map(row => row.site_id), active ? { id: active.site_id, status: active.status } : null, preference !== null)
+  const sites = await accessibleSites(req, !preference)
+  const scope = sites.filter(site => (!preference || site.siteId === preference) &&
+    (site.capabilities.includes('pages.read') ||
+      ((collection === 'categories' || collection === 'tags') && site.capabilities.includes('categories.manage')) ||
+      (collection === 'site-settings' && site.capabilities.includes('settings.manage')))).map(site => site.id)
   return { site: { in: scope } }
 }
 
@@ -57,7 +57,7 @@ export function editorialCollection({ slug, fields, workspace = { label: slug },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
-      read: readSite, readVersions: () => false,
+      read: readSite(slug), readVersions: () => false,
       create: ({ req }) => isEditorialWrite(req), update: ({ req }) => isEditorialWrite(req), delete: () => false,
     },
     hooks: {

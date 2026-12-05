@@ -1,8 +1,9 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
 import { isTaxonomy } from '../collections/content/fields.ts'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
+import { requireEditorialCapability } from '../access/permissions.ts'
 import { normalizePathname } from '../routing/pathname.ts'
-import { activeSiteKey } from './activeSite.ts'
+import { accessibleSites, activeSiteKey } from './activeSite.ts'
 
 export type MediaKind = 'image' | 'document'
 
@@ -161,11 +162,7 @@ export async function workspace(req: PayloadRequest) {
   await preauthenticate(req)
   const user = requireEditorialIdentity(req)
   const params = new URL(req.url || '', 'http://localhost').searchParams
-  const grants = await req.payload.db.pool.query(`SELECT s.id, s.site_id, s.name, s.status, s.primary_locale, array_agg(m.role::text) AS roles
-    FROM site_memberships m JOIN sites s ON s.id=m.site_id JOIN users u ON u.id=m.user_id
-    WHERE m.user_id=$1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)
-    GROUP BY s.id ORDER BY s.site_id`, [user])
-  const sites = grants.rows
+  const sites = (await accessibleSites(req, true)).map(site => ({ ...site, site_id: site.siteId, primary_locale: site.primaryLocale }))
   const models = workspaceModels(req)
   const catalog = models.map(({ slug, label }) => ({ slug, label }))
   const site = sites.find(row => row.site_id === params.get('siteId'))
@@ -175,16 +172,19 @@ export async function workspace(req: PayloadRequest) {
   if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
   if (!site) return Response.json({ sites, models: catalog })
   if (params.get('mode') === 'withdrawals') {
+    if (!site.capabilities.includes('media.read')) throw new APIError('Editorial resource unavailable', 403)
     const audit = await req.payload.db.pool.query(`SELECT w.media_id,w.reason,w.actor_id,w.occurred_at
       FROM media_withdrawals w JOIN media m ON m.id=w.media_id
       WHERE m.site_id=$1 ORDER BY w.occurred_at DESC LIMIT 1000`, [site.id])
     return Response.json({ withdrawals: audit.rows })
   }
-  const settings = params.get('collection') === 'site-settings'
+  const collection = params.get('collection') ?? 'pages'
+  await requireEditorialCapability(req, site.id, collection, 'read')
+  const settings = collection === 'site-settings'
   const taxonomy = isTaxonomy(params.get('collection') ?? '')
   if (params.get('mode') === 'choices') {
     const query = (params.get('q') ?? '').slice(0, 100)
-    const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, query, taxonomy) }
+    const choices: Record<string, unknown> = { media: site.capabilities.includes('media.read') ? await mediaChoices(req, site.id, query, taxonomy) : [] }
     for (const model of models.filter(model => model.searchable)) {
       const type = model.slug
       const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
@@ -199,7 +199,6 @@ export async function workspace(req: PayloadRequest) {
     const claim = await req.payload.db.pool.query('SELECT collection, document_id, state FROM route_claims WHERE site_id=$1 AND pathname=$2', [site.id, pathname])
     return Response.json({ pathname, owner: claim.rows[0] ?? null })
   }
-  const collection = params.get('collection') ?? 'pages'
   const model = models.find(model => model.slug === collection)
   if (!model) throw new APIError('Editorial collection unavailable', 400)
   const documents = await req.payload.find({ collection: collection as CollectionSlug, req, overrideAccess: false, depth: 0, draft: true,
@@ -214,10 +213,13 @@ export async function workspace(req: PayloadRequest) {
     if (!selected.docs[0]) throw new APIError('Documento no disponible en este sitio', 404)
     documents.docs.push(selected.docs[0])
   }
-  const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname FROM editorial_resources r
+  const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname,
+      (illapa_is_administrator($4) OR r.collection = 'pages' AND illapa_direct_policy(r.site_id, r.collection,
+        (SELECT v.version_page_kind::text FROM _pages_v v WHERE v.id::text = r.version_id AND v.parent_id::text = r.document_id)) IS NOT NULL) AS direct_allowed
+    FROM editorial_resources r
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
-    WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id))])
-  const choices: Record<string, unknown> = { media: await mediaChoices(req, site.id, '', taxonomy) }
+    WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id)), user])
+  const choices: Record<string, unknown> = { media: site.capabilities.includes('media.read') ? await mediaChoices(req, site.id, '', taxonomy) : [] }
   for (const model of models.filter(model => model.searchable)) {
     const type = model.slug
     const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
@@ -225,7 +227,7 @@ export async function workspace(req: PayloadRequest) {
     choices[type] = result.docs.map(doc => ({ id: doc.id, title: Reflect.get(doc, 'title') }))
   }
   const id = params.get('id')
-  const history = id ? await req.payload.db.pool.query(`SELECT e.policy_id, p.revision::integer AS policy_revision, p.reviewers::integer AS required_reviewers, p.independent_publisher, p.extra_reviewer_role, p.review_only, e.action, e.actor_id, e.version_id, e.occurred_at, e.previous_slug, e.next_slug FROM editorial_events e LEFT JOIN editorial_policies p ON p.id=e.policy_id
+  const history = id ? await req.payload.db.pool.query(`SELECT e.policy_id, p.revision::integer AS policy_revision, p.reviewers::integer AS required_reviewers, p.independent_publisher, p.extra_reviewer_role, p.review_only, e.action, e.publication_mode, e.actor_id, e.version_id, e.occurred_at, e.previous_slug, e.next_slug FROM editorial_events e LEFT JOIN editorial_policies p ON p.id=e.policy_id
     JOIN editorial_resources r ON r.collection=e.collection AND r.document_id=e.document_id
     WHERE r.site_id=$1 AND e.collection=$2 AND e.document_id=$3 ORDER BY e.id DESC LIMIT 100`, [site.id, collection, id]) : { rows: [] }
   const routes = id ? await req.payload.db.pool.query('SELECT * FROM route_events WHERE site_id=$1 AND collection=$2 AND document_id=$3 ORDER BY id DESC LIMIT 100', [site.id, collection, id]) : { rows: [] }

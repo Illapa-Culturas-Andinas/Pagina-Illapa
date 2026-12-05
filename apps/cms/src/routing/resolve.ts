@@ -1,6 +1,7 @@
 import { APIError, createLocalReq, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { currentActor, lockAuthority, transactionDB, requireEditorialIdentity, preauthenticate } from '../editorial/authority'
+import { activeSiteKey } from '../editorial/activeSite'
 import { assertHomeRoute, normalizePathname } from './pathname'
 import type { ContentType } from '../collections/content/fields'
 
@@ -15,6 +16,8 @@ export type PublishedRoute = {
  */
 export async function resolvePublishedRoute(req: PayloadRequest, siteId: string, pathname: string): Promise<PublishedRoute | null> {
   await preauthenticate(req)
+  const preference = activeSiteKey(req.headers?.get('cookie'))
+  if (preference && preference !== siteId) return null
   if (req.transactionID) throw new APIError('Resolver owns its transaction', 400)
   const local = await createLocalReq({ user: req.user ?? undefined }, req.payload)
   const transactionID = await req.payload.db.beginTransaction({ isolationLevel: 'read committed' })
@@ -37,7 +40,7 @@ async function resolveInTransaction(req: PayloadRequest, siteId: string, pathnam
     FROM route_claims c JOIN sites s ON s.id=c.site_id
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection AND document_id=c.document_id ORDER BY id DESC LIMIT 1) e ON true
     WHERE s.site_id=${siteId} AND s.status='active' AND c.pathname=${path} AND c.state='published'
-    AND EXISTS(SELECT 1 FROM site_memberships m JOIN users u ON u.id=m.user_id WHERE m.site_id=s.id AND m.user_id=${actor} AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)) FOR SHARE OF s`)
+    AND illapa_can_editorial(${actor}, s.id, c.collection, 'read') FOR SHARE OF s`)
   const owner = result.rows[0]
   if (!owner) return null
   const doc = await req.payload.findByID({ collection: owner.collection, id: owner.document_id, req, overrideAccess: false, draft: false, depth: 0 })

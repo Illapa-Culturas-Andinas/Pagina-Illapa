@@ -41,12 +41,3 @@ export async function currentActor(req: PayloadRequest) {
   if (!result.rows[0]) throw new APIError('Current authority required', 403)
   return result.rows[0]
 }
-
-export async function requireRole(req: PayloadRequest, site: number, role: string) {
-  const actor = await currentActor(req)
-  const db = await transactionDB(req)
-  const result = await db.execute(sql`SELECT id FROM site_memberships
-    WHERE "user_id" = ${actor.id} AND site_id = ${site} AND role = ${role}`)
-  if (!result.rows.length) throw new APIError('Editorial resource unavailable', 403)
-  return actor.id
-}

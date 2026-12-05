@@ -1,5 +1,8 @@
+import { sql } from '@payloadcms/db-postgres'
 import { APIError, type PayloadRequest } from 'payload'
-import { preauthenticate, requireEditorialIdentity } from './authority.ts'
+import { activeSiteKey } from './activeSite'
+import { preauthenticate } from './authority.ts'
+import { readAuthority } from '../access/permissions'
 import { authorizeReferences, type Reference } from './content.ts'
 import { fingerprint } from './workflow.ts'
 import { withinDeadline } from '../public/deadline.ts'
@@ -72,17 +75,17 @@ async function buildDiagnostics(req: PayloadRequest, deadline: number): Promise<
   try {
     await preauthenticate(req)
     inTime()
-    const actor = requireEditorialIdentity(req)
     const { siteId, id, version } = query(req)
+    const preference = activeSiteKey(req.headers.get('cookie'))
+    if (preference && preference !== siteId) unavailable()
     const authorize = async () => {
-      const authorized = await req.payload.db.pool.query<Resource>(`SELECT s.id AS site,s.site_id AS site_key,s.status,
+      const authorized = await readAuthority(req, (db, actor) => db.execute<Resource>(sql`SELECT s.id AS site,s.site_id AS site_key,s.status,
         r.document_id,r.version_id,r.state,v.content_hash
-        FROM sites s JOIN site_memberships m ON m.site_id=s.id JOIN users u ON u.id=m.user_id
-        JOIN editorial_resources r ON r.site_id=s.id AND r.collection='pages' AND r.document_id=$2
+        FROM sites s
+        JOIN editorial_resources r ON r.site_id=s.id AND r.collection='pages' AND r.document_id=${id}
         JOIN editorial_revisions v ON v.collection=r.collection AND v.document_id=r.document_id
           AND v.version_id=r.version_id AND v.site_id=r.site_id
-        WHERE s.site_id=$1 AND m.user_id=$3 AND m.role IN ('editor','reviewer','publisher')
-          AND (u.lock_until IS NULL OR u.lock_until<=CURRENT_TIMESTAMP) LIMIT 1`, [siteId, id, actor])
+        WHERE s.site_id=${siteId} AND illapa_has_site_capability(${actor}, s.id, 'pages.read') LIMIT 1`))
       const resource = authorized.rows[0]
       if (!resource || resource.status === 'archived') unavailable()
       if (resource.version_id !== version) failure('La versión guardada cambió. Recargue el documento antes de consultar el diagnóstico.', 409)

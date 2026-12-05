@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { StructuredEditor } from './StructuredEditor'
 import { DraftDiagnosticsPanel } from './DraftDiagnostics'
 import { snapshot } from './draftState'
+import { pageCapabilities, type SiteCapability } from '../access/capabilities'
 
 type Data = Record<string, unknown>
 type MediaKind = 'image' | 'document'
@@ -30,8 +31,8 @@ type Field = {
   approvedMedia?: boolean
   mediaUsageField?: 'usage'
 }
-type Site = { site_id: string; name: string; roles: string[]; status: string }
-type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string }
+type Site = { site_id: string; name: string; roles: string[]; capabilities: SiteCapability[]; status: string }
+type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string; direct_allowed?: boolean }
 type Selection = { siteId: string; collection: string; id: string; page: number }
 /** ADR-007 §2.1: the editorial modules shown by the navigation. */
 const modules: Record<string, { title: string; eyebrow: string; models: string[] }> = {
@@ -331,7 +332,11 @@ export function EditorialWorkspace() {
   const desiredKey = key(selected), dirty = snapshot(content) !== saved, loading = loadedKey !== desiredKey
   const resource = workspace.resources?.find(row => row.document_id === id)
   const site = workspace.sites.find(site => site.site_id === siteId)
-  const editor = site?.roles.includes('editor') && site.status !== 'archived'
+  const can = (action: keyof typeof pageCapabilities) => site?.status !== 'archived' &&
+    Boolean(site?.capabilities.includes(pageCapabilities[action]) || action !== 'publish-direct' &&
+      ((collection === 'categories' || collection === 'tags') && site?.capabilities.includes('categories.manage') ||
+        collection === 'site-settings' && site?.capabilities.includes('settings.manage')))
+  const editor = can(id ? 'edit' : 'create')
   const updateContent = (next: Data) => { local.current = next; setContent(next) }
   const apply = useCallback((next: Workspace, value: Selection) => {
     const doc = next.documents?.find(doc => String(doc.id) === value.id)
@@ -517,15 +522,18 @@ export function EditorialWorkspace() {
           {collection === 'pages' && resource && <div hidden={section !== 'content'}><DraftDiagnosticsPanel key={`${siteId}:${id}:${resource.version_id}`} siteId={siteId} id={id} version={resource.version_id} editorialState={resource.state} dirty={dirty} /></div>}
           <section className="editorial-card editorial-publication" hidden={section !== 'publication'}>
             <p className="editorial-eyebrow">FLUJO EDITORIAL</p><h2>Revisión y publicación</h2>
-            <p className="editorial-card-description">Cada versión debe ser revisada por una persona distinta de su autor antes de publicarse.</p>
+            <p className="editorial-card-description">En el flujo supervisado, una persona distinta del autor revisa la versión antes de su publicación.</p>
             <div className="publication-state"><span className="publication-state__dot" /><div><strong>{stateLabel}</strong><p>Versión {resource?.version_id ?? 'sin guardar'} · {resource?.published_pathname ? `Ruta publicada: ${resource.published_pathname}` : 'Aún no hay una ruta publicada'}</p></div></div>
             {dirty && <p className="editorial-hint">Guarde los cambios para realizar una acción editorial.</p>}
             {!resource && <p className="editorial-hint">Guarde el borrador para iniciar el flujo de revisión.</p>}
             {resource && !dirty && !loading && <div className="editorial-actions" aria-label="Acciones editoriales">
-              {editor && ['draft', 'rejected'].includes(resource.state) && <button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('submit')}>Enviar a revisión</button>}
-              {editor && ['in-review', 'approved', 'rejected'].includes(resource.state) && <button className="editorial-button" disabled={busy} onClick={() => void run('return')}>Devolver a borrador</button>}
-              {site?.status !== 'archived' && site?.roles.includes('reviewer') && resource.state === 'in-review' && <><button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('approve')}>Aprobar versión</button><button className="editorial-button" disabled={busy} onClick={() => void run('reject')}>Rechazar versión</button></>}
-              {site?.roles.includes('publisher') && site.status === 'active' && resource.state === 'approved' && <button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('publish')}>Publicar versión aprobada</button>}
+              {can('submit') && ['draft', 'rejected'].includes(resource.state) && <button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('submit')}>Enviar a revisión</button>}
+              {can('return') && ['in-review', 'approved', 'rejected'].includes(resource.state) && <button className="editorial-button" disabled={busy} onClick={() => void run('return')}>Devolver a borrador</button>}
+              {can('approve') && resource.state === 'in-review' && <button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('approve')}>Aprobar versión</button>}
+              {can('reject') && resource.state === 'in-review' && <button className="editorial-button" disabled={busy} onClick={() => void run('reject')}>Rechazar versión</button>}
+              {can('publish') && site?.status === 'active' && resource.state === 'approved' && <button className="editorial-button editorial-button--primary" disabled={busy} onClick={() => void run('publish')}>Publicar versión aprobada</button>}
+              {can('publish-direct') && site?.status === 'active' && resource.direct_allowed && ['draft', 'rejected'].includes(resource.state) &&
+                <button className="editorial-button" disabled={busy} onClick={() => void run('publish-direct')}>Publicar directamente</button>}
             </div>}
           </section>
         </>}
@@ -533,7 +541,7 @@ export function EditorialWorkspace() {
       <aside className="editorial-aside">
         <section className="editorial-card editorial-document"><h2>Documento</h2>
           <p className="editorial-active-site"><span>Sitio activo</span><strong>{siteId ? `${siteName}${site ? ` (${siteStates[site.status] ?? site.status})` : ''}` : 'Ninguno'}</strong><small>Se cambia desde el selector de la cabecera.</small></p>
-          {!loading && !workspace.sites.length && <p className="editorial-hint">No tiene membresías editoriales vigentes. Otro administrador debe conceder los roles por sitio.</p>}
+          {!loading && !workspace.sites.length && <p className="editorial-hint">No tiene permisos editoriales vigentes en ningún sitio.</p>}
           {siteId && <>
             {moduleModels.length > 1 && <><label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{moduleModels.map(model => <option key={model.slug} value={model.slug}>{labels[model.slug] ?? model.label}</option>)}</select></>}
             <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
@@ -543,7 +551,7 @@ export function EditorialWorkspace() {
         </section>
         {siteId && <div className="editorial-card editorial-activity">
           <details><summary>Enlaces potencialmente afectados <span>{workspace.inbound?.length ?? 0}</span></summary><ul>{workspace.inbound?.map((link, at) => <li key={at}>{String(link.collection)} #{String(link.document_id)} · {String(link.slot)} · {String(link.field_path)}</li>)}</ul></details>
-          <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}{event.next_slug ? ` · Slug: ${event.previous_slug ?? '—'} → ${event.next_slug}` : ''}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
+          <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {event.publication_mode === 'direct' ? 'Publicación directa' : event.publication_mode === 'reviewed' ? 'Publicación revisada' : String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}{event.next_slug ? ` · Slug: ${event.previous_slug ?? '—'} → ${event.next_slug}` : ''}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)}{event.content_hash ? ` · SHA-256 ${event.content_hash}` : ''} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
         </div>}
       </aside>
     </div>
