@@ -164,3 +164,7 @@ html[data-theme='dark'] :focus-visible { outline: 2px solid #a19dff; outline-off
 @media (max-width: 640px) { .illapa-settings { padding: 16px; } .illapa-site-selector__meta { display: none; } }
 /* The selector's site details stay available to assistive technology without crowding the header. */
 .illapa-site-selector__meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Keep the active site name readable next to the content language indicator. */
+.illapa-site-selector select { min-width: 13rem; max-width: 18rem; }
+/* Payload fades the end of the header actions; keep the selector clear of that gradient. */
+.illapa-site-selector { margin-right: calc(var(--base) * 1.5); }
