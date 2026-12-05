@@ -57,7 +57,7 @@ jobs:
           pnpm --filter @illapa/cms generate:types
           pnpm --filter @illapa/cms generate:importmap
           pnpm openapi:generate
-          git diff --exit-code -- apps/cms/src/payload-types.ts 'apps/cms/src/app/(payload)/admin/importMap.js' packages/contracts/public-v1.openapi.json packages/contracts/public-v1.client.ts
+          git diff --exit-code -- apps/cms/src/payload-types.ts 'apps/cms/src/app/(payload)/admin/importMap.js' packages/contracts/public-v1.openapi.json packages/contracts/public-v1.client.ts packages/contracts/public-v2.openapi.json
       - name: Validate OpenAPI 3.1 and generated client
         run: |
           pnpm openapi:validate
@@ -372,6 +372,87 @@ jobs:
             sleep 2
           done
           NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/travel-resources-public.integration.ts
+
+  unified-pages-e2e:
+    # ADR-007 vertical slice in a real browser: CMS as illapa_app, public API v2
+    # and the Next.js QA route, for illapa-en, illapa-es and illapa-pt. CI-only values.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_unified_e2e
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_unified_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@localhost:5432/illapa_unified_e2e
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_unified_e2e
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+      PUBLIC_READ_SITE_IDS: illapa-en,illapa-es,illapa-pt
+      ILLAPA_MEDIA_DIR: /tmp/illapa-unified-media
+      ILLAPA_E2E_PASSWORD: ci-only-e2e-password-not-a-secret
+      ILLAPA_E2E_EMAIL_PREFIX: e2e
+      CMS_BASE_URL: http://127.0.0.1:3001
+      CMS_TEST_REST_URL: http://127.0.0.1:3001
+      WEB_QA_URL: http://127.0.0.1:3000
+      ILLAPA_QA_PAGES: "true"
+      NEXT_PUBLIC_SITE_READY: "false"
+      UNIFIED_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+            psql -U illapa -d illapa_unified_e2e -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
+      - name: Seed three market sites and synthetic accounts (as illapa_app)
+        run: pnpm --filter @illapa/cms exec payload run test/unified-e2e-setup.ts
+      - run: pnpm --filter @illapa/cms build
+      - run: pnpm --filter @illapa/web build
+      - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+      - name: Vertical slice end to end (browser, CMS, API v2, Next.js)
+        run: |
+          NODE_ENV=production pnpm --filter @illapa/cms start > /tmp/illapa-unified-cms.log 2>&1 &
+          (cd apps/web && NODE_ENV=production npx next start --hostname 127.0.0.1 --port 3000 > /tmp/illapa-unified-web.log 2>&1 &)
+          trap 'cat /tmp/illapa-unified-cms.log; cat /tmp/illapa-unified-web.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -s -o /dev/null http://127.0.0.1:3001/api/sites && curl -s -o /dev/null http://127.0.0.1:3000/qa/es/; then break; fi
+            sleep 2
+          done
+          pnpm --filter @illapa/cms exec playwright test unified-pages.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unified-pages-e2e-evidence
+          path: |
+            apps/cms/playwright-report
+            apps/cms/test-results
 
   public-read-budget:
     # TER-34: deterministic SQL budgets and snapshot behaviour. Latency is not gated

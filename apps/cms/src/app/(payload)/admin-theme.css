@@ -162,3 +162,5 @@ html[data-theme='dark'] :focus-visible { outline: 2px solid #a19dff; outline-off
 .illapa-settings__group a span { color: var(--illapa-muted); font-size: 0.9rem; }
 .illapa-settings__group a:hover, .illapa-settings__group a:focus-visible { border-color: var(--illapa-accent); outline: none; }
 @media (max-width: 640px) { .illapa-settings { padding: 16px; } .illapa-site-selector__meta { display: none; } }
+/* The selector's site details stay available to assistive technology without crowding the header. */
+.illapa-site-selector__meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

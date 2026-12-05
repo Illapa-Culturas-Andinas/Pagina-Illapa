@@ -35,7 +35,8 @@ export type EditorialExtension = {
 }
 
 export function editorialCollection({ slug, fields, workspace = { label: slug }, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
-  const labels: Record<string, { singular: string; plural: string }> = { tours: { singular: 'Tour', plural: 'Tours' }, destinations: { singular: 'Destino', plural: 'Destinos' }, experiences: { singular: 'Experiencia', plural: 'Experiencias' }, articles: { singular: 'Artículo', plural: 'Artículos' }, pages: { singular: 'Página', plural: 'Páginas' } }
+  const labels: Record<string, { singular: string; plural: string }> = { tours: { singular: 'Tour', plural: 'Tours' }, destinations: { singular: 'Destino', plural: 'Destinos' }, experiences: { singular: 'Experiencia', plural: 'Experiencias' }, articles: { singular: 'Artículo', plural: 'Artículos' }, pages: { singular: 'Página', plural: 'Páginas' },
+    categories: { singular: 'Categoría', plural: 'Categorías' }, tags: { singular: 'Etiqueta', plural: 'Etiquetas' }, 'site-settings': { singular: 'Ajustes del sitio', plural: 'Ajustes de los sitios' } }
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
     if (!['text', 'textarea', 'checkbox', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
