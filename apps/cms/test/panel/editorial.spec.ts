@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openEditorial, openModule, selectSite } from './editorial-context'
 
 
 async function section(page: Page, name: 'Contenido' | 'SEO y relaciones' | 'Publicación') {
@@ -27,24 +28,17 @@ async function editorialAction(page: Page, name: string) {
 
 // Runs only after content.integration.ts on its dedicated disposable database.
 // All authoring/decisions below use visible UI, never privileged write APIs.
-async function login(page: Page, role: string) {
+async function login(page: Page, role: string, collection = 'pages') {
   await page.goto('/admin/login')
   await page.locator('input[name="email"]').fill(`ter10-${role}@example.test`)
   await page.locator('input[name="password"]').fill('ter10-disposable-editorial-password')
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
-  const openMenu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
-  if (await openMenu.isVisible()) await openMenu.click()
-  await page.getByRole('link', { name: 'Espacio editorial' }).click()
-  await expect(page.getByRole('heading', { name: 'Espacio editorial', exact: true })).toBeVisible()
-  const closeMenu = page.getByRole('button', { name: 'Cerrar Menú', exact: true })
-  if (await closeMenu.isVisible()) await closeMenu.click()
-  await page.getByLabel('Sitio', { exact: true }).selectOption('ter10-en')
-  await expect(page.locator('[id="pathname"]')).toBeVisible()
+  await openEditorial(page, 'ter10-en', collection)
 }
 async function openDocument(page: Page, type: string, title: string) {
+  await openModule(page, type)
   await section(page, 'Contenido')
-  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption(type)
   await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
   await page.getByLabel('Documento', { exact: true }).selectOption({ label: title })
   await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
@@ -52,7 +46,7 @@ async function openDocument(page: Page, type: string, title: string) {
 }
 async function reviewAndPublish(reviewer: Page, publisher: Page, type: string, title: string) {
   await openDocument(reviewer, type, title)
-  await expect(reviewer.locator('[id="pathname"]')).toBeDisabled()
+  await expect(reviewer.locator(type === 'pages' ? '#slug' : '#pathname')).toBeDisabled()
   await editorialAction(reviewer, 'Aprobar versión')
   await expect(reviewer.getByText(/Operación completada: approved/)).toBeVisible()
   await openDocument(publisher, type, title)
@@ -60,10 +54,11 @@ async function reviewAndPublish(reviewer: Page, publisher: Page, type: string, t
   await expect(publisher.getByText(/Operación completada: published/)).toBeVisible()
 }
 
-test('editor, independent reviewer and publisher create, relate and move a custom URL through the real panel', async ({ browser }, testInfo) => {
+test('editor, independent reviewer and publisher create, relate and move a derived URL through the real panel', async ({ browser }, testInfo) => {
   const suffix = Date.now().toString(36)
   const title = 'Panel Salkantay fixture ' + suffix
   const pathname = `/panel-salkantay-${suffix}/`, renamed = `/panel-salkantay-renamed-${suffix}/`
+  const slug = pathname.slice(1, -1), renamedSlug = renamed.slice(1, -1)
   const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()])
   const [editor, reviewer, publisher] = await Promise.all(contexts.map(context => context.newPage()))
   try {
@@ -71,8 +66,9 @@ test('editor, independent reviewer and publisher create, relate and move a custo
     await editor.locator('[id="title"]').fill(title)
     await editor.locator('[id="summary"]').fill('Development only, no approved commercial offer')
     await editor.locator('[id="body"]').fill('Original introduction for the test hub')
-    await editor.locator('[id="pathname"]').fill(pathname)
-    await expect(editor.getByRole('status').filter({ hasText: 'Ruta disponible: ' + pathname })).toBeVisible()
+    await expect(editor.locator('#pathname')).toHaveCount(0)
+    await expect(editor.getByTestId('derived-route')).toContainText('se generará al guardar')
+    await editor.locator('#slug').fill(slug)
     await section(editor, 'SEO y relaciones')
     await editor.locator('[id="seo.title"]').fill('Panel development fixture')
     await editor.locator('[id="seo.description"]').fill('Development content, not approved for sale')
@@ -86,6 +82,8 @@ test('editor, independent reviewer and publisher create, relate and move a custo
     await editor.locator('[id="experiences"]').selectOption({ label: 'Experiencias: Trekking development fixture' })
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
     await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
+    await section(editor, 'Contenido')
+    await expect(editor.getByTestId('derived-route')).toContainText(pathname)
     await editorialAction(editor, 'Enviar a revisión')
     await expect(editor.getByText(/Operación completada: in-review/)).toBeVisible()
     await expectNoPublicationAction(editor, 'Aprobar versión', 'En revisión')
@@ -94,12 +92,13 @@ test('editor, independent reviewer and publisher create, relate and move a custo
     await testInfo.attach('Published editorial panel', { path: testInfo.outputPath('published-panel.png'), contentType: 'image/png' })
     await editor.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
     await section(editor, 'Contenido')
-    await editor.locator('[id="pathname"]').fill(renamed)
+    await editor.locator('#slug').fill(renamedSlug)
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
     await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
     await editorialAction(editor, 'Enviar a revisión')
     await expect(editor.locator('.editorial-workspace').getByRole('alert')).toContainText('Documente motivo')
-    await expect(editor.locator('[id="pathname"]')).toHaveValue(renamed)
+    await expect(editor.locator('#slug')).toHaveValue(renamedSlug)
+    await expect(editor.getByTestId('derived-route')).toContainText(renamed)
     await expect(editor.locator('.status-pill').filter({ hasText: 'Ruta publicada:' })).toContainText(pathname)
     await section(editor, 'SEO y relaciones')
     await editor.locator('[id="routeChange.reason"]').fill('Development route change')
@@ -119,13 +118,15 @@ test('editor, independent reviewer and publisher create, relate and move a custo
     // Foreign site and technical path feedback are visible without granting any authority.
     await section(editor, 'Contenido')
     await editor.getByLabel('Documento', { exact: true }).selectOption('')
-    await editor.locator('[id="pathname"]').fill('/api/unsafe/')
-    await expect(editor.getByRole('status').filter({ hasText: 'reservada' })).toBeVisible()
-    // Exactly the editor's grants plus the empty choice (as before the redesign).
-    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option')).toHaveCount(3)
-    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option[value="ter10-sandbox"]')).toHaveCount(1)
-    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option[value="ter10-en"]')).toHaveCount(1)
-    await expect(editor.getByLabel('Sitio', { exact: true }).locator('option[value="ter10-other"]')).toHaveCount(0)
+    await editor.locator('#title').fill('Reserved route fixture')
+    await editor.locator('#slug').fill('api')
+    await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+    await expect(editor.locator('.editorial-workspace').getByRole('alert')).toContainText('reservada')
+    const sites = editor.getByTestId('site-selector')
+    await expect(sites.locator('option')).toHaveCount(2)
+    await expect(sites.locator('option[value="ter10-sandbox"]')).toHaveCount(1)
+    await expect(sites.locator('option[value="ter10-en"]')).toHaveCount(1)
+    await expect(sites.locator('option[value="ter10-other"]')).toHaveCount(0)
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
 })
 
@@ -135,7 +136,7 @@ test('tour itinerary and FAQ can be authored and published from the panel with s
   const suffix = Date.now().toString(36), title = 'Panel tour fixture ' + suffix
   try {
     await login(editor, 'editor'); await login(reviewer, 'reviewer'); await login(publisher, 'publisher')
-    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('tours')
+    await openModule(editor, 'tours')
     await expect(editor.locator('[id="productIdentity"]')).toBeVisible()
     for (const [field, text] of Object.entries({ title, summary: 'Development only; not a commercial offer', body: 'Salkantay development fixture', pathname: `/panel-tour-${suffix}/`, productIdentity: 'panel-product-' + suffix, durationDays: '5', 'seo.title': title, 'seo.description': 'Development fixture, not an approved commercial offer' })) { await fieldSection(editor, field); await editor.locator(`[id="${field}"]`).fill(text) }
     await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
@@ -164,18 +165,21 @@ test('tour itinerary and FAQ can be authored and published from the panel with s
 
 
 test('unsaved article and itinerary survive cancelled selection, reload, save failure and stale requests', async ({ page }, testInfo) => {
-  await login(page, 'editor')
-  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('articles')
+  await login(page, 'editor', 'articles')
   await expect(page.locator('[id="authorName"]')).toBeVisible()
   const longGuide = 'Extensive SEO guide paragraph. '.repeat(150)
   await page.locator('[id="body"]').fill(longGuide)
   await page.locator('[id="title"]').fill('Unsaved guide fixture')
   // A: switch site and stay, preserving the entire rich document.
-  await page.getByLabel('Sitio', { exact: true }).selectOption('ter10-sandbox')
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
+  const confirming = page.waitForEvent('dialog')
+  const selecting = page.getByTestId('site-selector').selectOption('ter10-sandbox')
+  const siteConfirmation = await confirming
+  expect(siteConfirmation.type()).toBe('confirm')
+  expect(siteConfirmation.message()).toContain('cambios sin guardar')
+  await siteConfirmation.dismiss()
+  await selecting
   await expect(page.locator('[id="body"]')).toHaveText(longGuide.trim())
-  await expect(page.getByLabel('Sitio', { exact: true })).toHaveValue('ter10-en')
+  await expect(page.getByTestId('site-selector')).toHaveValue('ter10-en')
   // Relationship search is a read and must not demand a discard decision.
   await section(page, 'SEO y relaciones')
   await page.getByLabel('Buscar relaciones por título').fill('Cusco')
@@ -226,7 +230,7 @@ test('unsaved article and itinerary survive cancelled selection, reload, save fa
   // Panel navigation links use the same decision.
   const menu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
   if (await menu.isVisible()) await menu.click()
-  await page.getByRole('link', { name: 'Tours', exact: true }).click()
+  await page.getByRole('link', { name: 'Páginas', exact: true }).click()
   await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
   await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
   const close = page.getByRole('button', { name: 'Cerrar Menú', exact: true }); if (await close.isVisible()) await close.click()
@@ -265,7 +269,7 @@ test('structured article authored with Lexical controls survives reopen, edit, i
   const title = 'Structured panel article ' + Date.now().toString(36)
   try {
     await login(editor, 'editor'); await login(reviewer, 'reviewer'); await login(publisher, 'publisher')
-    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('articles')
+    await openModule(editor, 'articles')
     await expect(editor.locator('[id="authorName"]')).toBeVisible()
     for (const [field, value] of Object.entries({ title, summary: 'Structured SEO fixture', pathname: '/structured-panel-' + Date.now().toString(36) + '/', 'seo.title': title, 'seo.description': 'No commercial offer', primaryTopic: 'Preparation', searchIntent: 'Information', authorName: 'Fixture writer' })) { await fieldSection(editor, field); await editor.locator(`[id="${field}"]`).fill(value) }
     await section(editor, 'SEO y relaciones')
@@ -336,16 +340,27 @@ test('acknowledged save followed by failed refresh retains changes and retries w
   await expect(page.locator('.editorial-workspace').getByRole('alert')).toContainText('Refresh failed after commit')
   await expect(page.locator('[id="body"]')).toHaveText('Preserve this work even if the refresh fails')
   await expect(page.getByLabel('Estado del documento').getByText('Cambios sin guardar', { exact: true })).toBeVisible()
-  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('tours')
+  const menu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('link', { name: 'Categorías', exact: true }).click()
   await page.getByRole('button', { name: 'Guardar y continuar', exact: true }).click()
-  await expect(page.locator('[id="productIdentity"]')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Categorías', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).not.toBeVisible()
   expect(commands).toEqual(['create', 'edit'])
 })
 
 test('home requires root in the panel while different sites own independent roots', async ({ page }) => {
   await login(page, 'editor')
-  await page.getByLabel('Sitio', { exact: true }).selectOption('ter10-sandbox')
+  await selectSite(page, 'ter10-sandbox')
+  const publishedRoot = await page.request.get('/public/v1/content?siteId=ter10-en&pathname=%2F')
+  expect(publishedRoot.status()).toBe(200)
+  expect(await publishedRoot.json()).toMatchObject({ siteId: 'ter10-en', pathname: '/', title: 'Home development fixture' })
+  await openModule(page, 'categories')
+  const categoryTitle = 'Sandbox home category ' + Date.now()
+  await page.locator('#title').fill(categoryTitle)
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+  await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
+  await openModule(page, 'pages')
   await expect(page.locator('[id="pageKind"]')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Guardar borrador', exact: true })).toBeEnabled()
   // Reuse this site's fixture if a local rerun already reserved its root.
@@ -356,12 +371,16 @@ test('home requires root in the panel while different sites own independent root
   }
   await page.locator('[id="title"]').fill('Sandbox home fixture')
   await page.locator('[id="pageKind"]').selectOption('home')
-  await page.locator('[id="pathname"]').fill('/home/')
+  await expect(page.locator('#pathname')).toHaveCount(0)
+  await page.locator('#slug').fill('sandbox-home')
+  const category = page.locator('#primaryCategory')
+  await category.selectOption({ label: 'Categorías: ' + categoryTitle })
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
-  await expect(page.locator('.editorial-workspace').getByRole('alert')).toContainText('portada')
-  await page.locator('[id="pathname"]').fill('/')
+  await expect(page.locator('.editorial-workspace').getByRole('alert')).toContainText('La portada no puede pertenecer a una categoría')
+  await category.selectOption('')
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
+  await expect(page.getByTestId('derived-route').locator('strong')).toHaveText('/')
 })
 
 test('required selection stays a draft until completed, independently reviewed and published', async ({ browser }, testInfo) => {
@@ -370,11 +389,11 @@ test('required selection stays a draft until completed, independently reviewed a
   const suffix = Date.now().toString(36), title = 'Required selection panel ' + suffix
   try {
     await login(editor, 'editor'); await login(reviewer, 'reviewer'); await login(publisher, 'publisher')
-    for (const [field, value] of Object.entries({ title, summary: 'Required selection fixture', body: 'Original fixture', pathname: `/required-selection-${suffix}/`, 'seo.title': title, 'seo.description': 'Development fixture' })) { await fieldSection(editor, field); await editor.locator(`[id="${field}"]`).fill(value) }
+    for (const [field, value] of Object.entries({ title, summary: 'Required selection fixture', body: 'Original fixture', slug: `required-selection-${suffix}`, 'seo.title': title, 'seo.description': 'Development fixture' })) { await fieldSection(editor, field); await editor.locator(`[id="${field}"]`).fill(value) }
     await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
     await section(editor, 'Contenido')
     await editor.locator('[id="pageKind"]').selectOption('commercial-hub')
-    await editor.getByRole('button', { name: 'Añadir Selección editorial', exact: true }).click()
+    await editor.getByRole('button', { name: 'Añadir Contenido relacionado', exact: true }).click()
     await editor.locator('[id="sections.0.heading"]').fill('Required items')
     await editor.locator('[id="sections.0.items"]').selectOption([])
     const savedResponse = editor.waitForResponse(response => response.url().endsWith('/api/pages/editorial') && response.request().method() === 'POST')
@@ -386,18 +405,20 @@ test('required selection stays a draft until completed, independently reviewed a
     await expect(editor.locator('[id="sections.0.heading"]')).toHaveValue('Required items')
     await openDocument(reviewer, 'pages', title)
     await expectNoPublicationAction(reviewer, 'Aprobar versión', 'Borrador')
-    const sections = editor.getByRole('group', { name: 'Bloques aprobados', exact: true })
-    await expect(sections.getByRole('button', { name: /^Añadir / })).toHaveCount(6)
+    const sections = editor.getByRole('group', { name: 'Contenido', exact: true })
+    const componentLabels = ['Encabezado', 'Texto enriquecido', 'Preguntas frecuentes', 'Imagen', 'Vídeo', 'Galería', 'Lista',
+      'Enlaces', 'Itinerario', 'Tabla', 'Llamada a la acción', 'Contenido relacionado', 'Portada', 'Texto con encabezado (v1)']
+    await expect(sections.getByRole('button', { name: /^Añadir / })).toHaveText(componentLabels.map(label => 'Añadir ' + label))
     const items = editor.locator('[id="sections.0.items"]')
     await expect(items.getByRole('option', { name: /Other site private home/ })).toHaveCount(0)
     await items.selectOption({ label: 'Tours: Development fixture tours' })
-    await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
+    await sections.getByRole('button', { name: 'Añadir Texto con encabezado (v1)', exact: true }).click()
     await editor.locator('[id="sections.1.heading"]').fill('Introduction')
     await editor.locator('[id="sections.1.body"]').fill('Approved prose fixture')
-    await sections.getByRole('button', { name: 'Subir 2 Texto', exact: true }).click()
+    await sections.getByRole('button', { name: 'Subir 2 Texto con encabezado (v1)', exact: true }).click()
     await expect(editor.locator('[id="sections.0.body"]')).toHaveText('Approved prose fixture')
-    await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
-    await sections.getByRole('button', { name: 'Quitar 3 Texto', exact: true }).click()
+    await sections.getByRole('button', { name: 'Añadir Texto con encabezado (v1)', exact: true }).click()
+    await sections.getByRole('button', { name: 'Quitar 3 Texto con encabezado (v1)', exact: true }).click()
     await expect(editor.locator('[id="sections.2.heading"]')).toHaveCount(0)
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
     await expect(editor.getByText(/Operación completada: draft/)).toBeVisible()
@@ -415,7 +436,7 @@ test('required selection stays a draft until completed, independently reviewed a
 
 test('editor saves a private category with a parent from the selected site', async ({ page }) => {
   await login(page, 'editor')
-  await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('categories')
+  await openModule(page, 'categories')
   await section(page, 'SEO y relaciones')
   const parent = page.locator('[id="parent"]')
   await expect(parent).toBeVisible()
@@ -460,6 +481,7 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
       await mediaPrep.locator('input[name="password"]').fill('ter10-disposable-editorial-password')
       await mediaPrep.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
       await mediaPrep.waitForURL('**/admin')
+      await selectSite(mediaPrep, 'ter10-en')
       await mediaPrep.goto('/admin/medios')
       await mediaPrep.getByRole('combobox', { name: 'Sitio', exact: true }).selectOption('ter10-en')
       await mediaPrep.getByLabel('Título en el idioma del sitio').fill(pdfTitle)
@@ -478,20 +500,20 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
     await login(editor, 'editor'); await login(reviewer, 'reviewer'); await login(publisher, 'publisher')
 
     // Safe field label from server schema applies on site-settings without falling back to generic "Título".
-    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('site-settings')
+    await openModule(editor, 'site-settings')
     await expect(editor.getByLabel('Nombre de marca *')).toBeVisible()
 
     // Taxonomy image field only offers approved/published images, never PDFs.
-    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('categories')
+    await openModule(editor, 'categories')
     await expect(editor.locator('[id="image"] option').filter({ hasText: pdfTitle })).toHaveCount(0)
 
     // Pages: governed-image excludes PDFs, mediaReferences filters Image vs PDF by usage, and up/down controls reorder accessibly.
-    await editor.getByLabel('Tipo de contenido', { exact: true }).selectOption('pages')
+    await openModule(editor, 'pages')
     for (const [field, value] of Object.entries({
       title: pageTitle,
       summary: 'Development fixture for media kind and reorder controls',
       body: 'Workspace verification content',
-      pathname: `/panel-media-reorder-${suffix}/`,
+      slug: `panel-media-reorder-${suffix}`,
       'seo.title': pageTitle,
       'seo.description': 'Development fixture only',
     })) { await fieldSection(editor, field); await editor.locator(`[id="${field}"]`).fill(value) }
@@ -499,8 +521,8 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
     await section(editor, 'Contenido')
     await editor.locator('[id="pageKind"]').selectOption('library')
 
-    const sections = editor.getByRole('group', { name: 'Bloques aprobados', exact: true })
-    await sections.getByRole('button', { name: 'Añadir Imagen gobernada', exact: true }).click()
+    const sections = editor.getByRole('group', { name: 'Contenido', exact: true })
+    await sections.getByRole('button', { name: 'Añadir Imagen', exact: true }).click()
     await editor.locator('[id="sections.0.heading"]').fill('Imagen gobernada')
     await expect(editor.locator('[id="sections.0.image"] option').filter({ hasText: pdfTitle })).toHaveCount(0)
     const imageOption = await editor.locator('[id="sections.0.image"] option').filter({ hasText: 'Imagen' }).first().getAttribute('value')
@@ -508,20 +530,20 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
     await editor.locator('[id="sections.0.image"]').selectOption(imageOption!)
 
     // Single block has both Subir 1 and Bajar 1 disabled.
-    await expect(sections.getByRole('button', { name: 'Subir 1 Imagen gobernada', exact: true })).toBeDisabled()
-    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Subir 1 Imagen', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen', exact: true })).toBeDisabled()
 
-    await sections.getByRole('button', { name: 'Añadir Texto', exact: true }).click()
+    await sections.getByRole('button', { name: 'Añadir Texto con encabezado (v1)', exact: true }).click()
     await editor.locator('[id="sections.1.heading"]').fill('Bloque texto')
     await editor.locator('[id="sections.1.body"]').fill('Contenido movido arriba')
 
     // Move row 1 down with Bajar 1 and verify order & focus management.
-    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true })).toBeEnabled()
-    await sections.getByRole('button', { name: 'Bajar 1 Imagen gobernada', exact: true }).click()
+    await expect(sections.getByRole('button', { name: 'Bajar 1 Imagen', exact: true })).toBeEnabled()
+    await sections.getByRole('button', { name: 'Bajar 1 Imagen', exact: true }).click()
     await expect(editor.locator('[id="sections.0.body"]')).toHaveText('Contenido movido arriba')
     await expect(editor.locator('[id="sections.1.heading"]')).toHaveValue('Imagen gobernada')
-    await expect(sections.getByRole('button', { name: 'Bajar 2 Imagen gobernada', exact: true })).toBeDisabled()
-    await expect(sections.getByRole('button', { name: 'Subir 2 Imagen gobernada', exact: true })).toBeFocused()
+    await expect(sections.getByRole('button', { name: 'Bajar 2 Imagen', exact: true })).toBeDisabled()
+    await expect(sections.getByRole('button', { name: 'Subir 2 Imagen', exact: true })).toBeFocused()
 
     // mediaReferences filters by usage: gallery -> image only; document -> PDF only.
     await section(editor, 'SEO y relaciones')
@@ -540,7 +562,7 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
 
     // Reviewer sees read-only disabled reorder controls.
     await openDocument(reviewer, 'pages', pageTitle)
-    await expect(reviewer.getByRole('group', { name: 'Bloques aprobados', exact: true }).getByRole('button', { name: 'Subir 2 Imagen gobernada', exact: true })).toBeDisabled()
+    await expect(reviewer.getByRole('group', { name: 'Contenido', exact: true }).getByRole('button', { name: 'Subir 2 Imagen', exact: true })).toBeDisabled()
     await expect(publisher.locator('body')).toBeVisible()
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
 })

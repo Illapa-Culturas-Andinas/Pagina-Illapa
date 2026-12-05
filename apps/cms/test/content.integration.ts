@@ -122,7 +122,16 @@ try {
     const term = (title: string, parent?: string) => call(editor, type, { action: 'create', siteId: 'ter10-en',
       content: { title, ...(parent ? { parent: Number(parent) } : {}) } })
     const foreign = await call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Foreign private term' } })
-    await assert.rejects(() => term('Invalid', foreign.id), /Referencia no disponible/)
+    if (type === 'categories') {
+      // Derivation treats a foreign category like an absent one.
+      for (const parent of [foreign.id, '2147483647']) {
+        await assert.rejects(() => term('Invalid', parent), {
+          status: 400, message: 'La categoría principal no existe en este sitio.',
+        })
+      }
+    } else {
+      await assert.rejects(() => term('Invalid', foreign.id), /Referencia no disponible/)
+    }
     const root = await term('Root')
     assert.equal((await http('/api/' + type + '/editorial', tokens[0], { action: 'create', siteId: 'ter10-en',
       content: { title: 'Duplicate', slug: ' RÓOT ' } })).status, 409)
@@ -139,9 +148,8 @@ try {
     const child = await term('Child', root.id)
     const leaf = await term('Leaf', child.id)
     if (type === 'categories') {
-      let deepest = leaf
-      for (let depth = 3; depth <= 20; depth++) deepest = await term('Depth ' + depth, deepest.id)
-      await assert.rejects(() => term('Beyond depth limit', deepest.id), /20 ancestros/)
+      const fourthLevel = await term('Depth 4', leaf.id)
+      await assert.rejects(() => term('Beyond depth limit', fourthLevel.id), { status: 400, message: /máximo 4 niveles/ })
     }
     await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(root.id) })), /propio padre/)
     await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(leaf.id) })), /ciclo/)

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { openEditorial } from './editorial-context'
 
 // Runs only after content.integration.ts on its dedicated disposable database.
 // All authoring/decisions below use visible UI, never privileged write APIs.
@@ -8,14 +9,7 @@ async function login(page: Page, role: string) {
   await page.locator('input[name="password"]').fill('ter10-disposable-editorial-password')
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
-  const openMenu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
-  if (await openMenu.isVisible()) await openMenu.click()
-  await page.getByRole('link', { name: 'Espacio editorial' }).click()
-  await expect(page.getByRole('heading', { name: 'Espacio editorial', exact: true })).toBeVisible()
-  const closeMenu = page.getByRole('button', { name: 'Cerrar Menú', exact: true })
-  if (await closeMenu.isVisible()) await closeMenu.click()
-  await page.getByLabel('Sitio', { exact: true }).selectOption('ter10-en')
-  await expect(page.locator('[id="pathname"]')).toBeVisible()
+  await openEditorial(page, 'ter10-en', 'site-settings')
 }
 
 test('independent users edit, approve and publish private settings', async ({ browser }) => {
@@ -23,7 +17,6 @@ test('independent users edit, approve and publish private settings', async ({ br
     const page = await browser.newPage()
     try {
       await login(page, role)
-      await page.getByLabel('Tipo de contenido', { exact: true }).selectOption('site-settings')
       await page.getByLabel('Documento', { exact: true }).selectOption({ label: 'Settings fixture' })
       await expect(page.locator('#title')).toHaveValue('Settings fixture')
       if (role === 'editor') {
