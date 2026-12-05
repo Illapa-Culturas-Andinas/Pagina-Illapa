@@ -9,7 +9,8 @@ import { defaultSiteByLocale, sitesById } from '../../../../sites/registry'
 
 type QaRouteParams = Promise<{ market: string; path?: string[] }>
 
-const validSegment = /^[a-z0-9-]+$/
+// Same grammar as the CMS router (routing/pathname.ts): lowercase ASCII, digits, '.' and '-'.
+const validSegment = /^[a-z0-9][a-z0-9.-]*$/
 
 const getQaPage = cache((siteId: string, pathname: string) => readPublicPageV2(siteId, pathname))
 

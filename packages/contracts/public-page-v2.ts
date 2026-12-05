@@ -11,6 +11,8 @@ export type { PublicImage, RichNode } from './public-content-v1.ts'
 
 export const publicPageV2SchemaVersion = 2
 export const publicPageV2Path = '/public/v2/page'
+/** Maximum components of one page; the CMS refuses content that would exceed it. */
+export const publicComponentsLimit = 100
 
 export type PublicLinkV2 = { pathname: string; title: string }
 
@@ -82,5 +84,5 @@ export function isPublicPageV2(value: unknown): value is PublicPageV2 {
   return isRecord(value) && value.schemaVersion === 2 && value.kind === 'page' && str(value.siteId, 64) && path(value.pathname) &&
     str(value.title, 500) && str(value.summary, 4000) && isRecord(value.seo) &&
     str(value.seo.title, 500) && str(value.seo.description, 4000) && (value.seo.indexIntent === 'index' || value.seo.indexIntent === 'noindex') &&
-    list(value.breadcrumbs, 10, link) && list(value.components, 100, isPublicComponentV2)
+    list(value.breadcrumbs, 10, link) && list(value.components, publicComponentsLimit, isPublicComponentV2)
 }

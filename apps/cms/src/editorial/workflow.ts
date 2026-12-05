@@ -1,16 +1,17 @@
 import { sql } from '@payloadcms/db-postgres'
-import { createHash } from 'node:crypto'
 import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, type RequiredDataFromCollectionSlug, type DataFromCollectionSlug } from 'payload'
 import { currentActor, lockAuthority, preauthenticate, requireRole } from './authority'
 import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
 import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
 import { isTaxonomy } from '../collections/content/fields'
-import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug, taxonomyMetadata } from './taxonomy'
+import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug } from './taxonomy'
+import { fingerprint } from './fingerprint'
 import { selectedPolicy, checkPolicy } from './policy'
 import { attest } from '../operations/attestation'
-import { assertCategoryDepth, assertCategoryRoutesStable, assertPageRoute, derivePageRoute, derivesRoute } from './pageRoutes'
+import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStable, assertNotCategoryPath, assertPageRoute, derivePageRoute, derivesRoute } from './pageRoutes'
 import { validateComponents } from './components'
+import { activeSiteKey } from './activeSite'
 
 const writes = new WeakSet<PayloadRequest>()
 export const isEditorialWrite = (req: PayloadRequest) => writes.has(req)
@@ -23,31 +24,7 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical)
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => [key, canonical(item)]))
-  return value
-}
-export function fingerprint(version: object, fields: readonly string[], site: number, taxonomy = false) {
-  // Historical snapshots predate taxonomy assignments. Payload materializes absent hasMany values as [].
-  // Settings snapshots approved before branding and submenus carry neither value.
-  const settings = fields.includes('mainNavigation') && fields.includes('footerNavigation')
-  const digestFields = fields.filter(key => !(['categories', 'tags'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length) &&
-    !(taxonomy && taxonomyMetadata.includes(key) && Reflect.get(version, key) == null) &&
-    !(settings && key === 'logo' && Reflect.get(version, key) == null))
-  const value = (key: string) => settings && (key === 'mainNavigation' || key === 'footerNavigation')
-    ? withoutEmptySubItems(Reflect.get(version, key)) : Reflect.get(version, key)
-  return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(digestFields.map(key => [key, value(key)])) }))).digest('hex')
-}
-
-function withoutEmptySubItems(rows: unknown) {
-  if (!Array.isArray(rows)) return rows
-  return rows.map(row => {
-    if (!row || typeof row !== 'object') return row
-    const { subItems, ...rest } = row as Record<string, unknown>
-    return subItems == null || Array.isArray(subItems) && !subItems.length ? rest : row
-  })
-}
+export { fingerprint } from './fingerprint'
 
 /** The sole write entry point, for authenticated REST and trusted server callers.
  * Owns a fresh transaction. The caller must not compose it into another transaction.
@@ -99,6 +76,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (!site) throw new APIError('Editorial resource unavailable', 403)
     }
     if (!site) throw new APIError('Editorial resource unavailable', 403)
+    // ADR-007 §2.2: a browser request carrying an active site may only operate on
+    // that site. Server callers without the preference keep membership scope.
+    const preference = activeSiteKey(incoming.headers?.get?.('cookie'))
+    if (preference) {
+      const target = await db.execute<{ site_id: string }>(sql`SELECT site_id FROM sites WHERE id = ${site}`)
+      if (target.rows[0]?.site_id !== preference) throw new APIError('El documento pertenece a otro sitio que el sitio activo. Seleccione su sitio en la cabecera.', 409)
+    }
     const role = action === 'approve' || action === 'reject' ? 'reviewer' : action === 'publish' ? 'publisher' : 'editor'
     const actor = await requireRole(req, site, role)
     // Hold a shared row lock through commit. Concurrent status changes either
@@ -151,12 +135,13 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           const pathname = await derivePageRoute(db, site, merged, 'draft')
           content.pathname = merged.pathname = pathname
           if (merged.slug !== undefined) content.slug = merged.slug
-        }
+        } else await assertNotCategoryPath(db, site, merged.pathname)
         validateComponents(merged.sections, false)
       }
       if (slug === 'categories') {
         await assertCategoryDepth(db, site, merged.parent)
         if (id) await assertCategoryRoutesStable(db, site, id, { slug: merged.slug, parent: merged.parent })
+        await assertCategoryPathsFree(db, site, id || null, { slug: merged.slug, parent: merged.parent })
       }
       if (routable) { try { assertHomeRoute(slug, merged) } catch (error) { throw new APIError((error as Error).message, 400) } }
       const refs = validateContent(schema, merged, false)
@@ -243,7 +228,10 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
         if (slug === 'pages') await assertPageRoute(db, site, content, 'published')
-        if (slug === 'categories') await assertCategoryRoutesStable(db, site, id, { slug: content.slug, parent: content.parent })
+        if (slug === 'categories') {
+          await assertCategoryRoutesStable(db, site, id, { slug: content.slug, parent: content.parent })
+          await assertCategoryPathsFree(db, site, id, { slug: content.slug, parent: content.parent })
+        }
         if (taxonomy) {
           await protectTermParent(db, slug, id, content.parent, 'published')
           await claimTermSlug(db, slug, site, id, requireSnapshotSlug(content.slug), true)

@@ -16,13 +16,16 @@ try {
   const user = async (name: string) => ({ ...await payload.create({ collection: 'users', user: admin, overrideAccess: false,
     data: { email: `${prefix}-${name}@example.test`, password, role: 'member' } }), collection: 'users' as const })
   const editor = await user('editor'); const reviewer = await user('reviewer'); const publisher = await user('publisher'); await user('outsider')
+  // Editor of a single site, used to prove a forged preference never widens scope.
+  const ptOnly = await user('ptonly')
   for (const [siteId, name, primaryLocale] of [['illapa-en', 'Illapa English', 'en'], ['illapa-es', 'Illapa Español', 'es'], ['illapa-pt', 'Illapa Português', 'pt']] as const) {
     const site = await payload.create({ collection: 'sites', user: admin, overrideAccess: false, data: { siteId, name, primaryLocale, market: 'global', status: 'active' } })
     for (const [member, role] of [[editor, 'editor'], [reviewer, 'reviewer'], [publisher, 'publisher']] as const) {
       await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: member.id, site: site.id, role } })
     }
+    if (siteId === 'illapa-pt') await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: ptOnly.id, site: site.id, role: 'editor' } })
   }
-  console.log(`ADR-007 seed: 3 sites and 5 synthetic accounts (${prefix}-admin/editor/reviewer/publisher/outsider)`)
+  console.log(`ADR-007 seed: 3 sites and 6 synthetic accounts (${prefix}-admin/editor/reviewer/publisher/outsider/ptonly)`)
 } finally {
   await payload.destroy()
 }

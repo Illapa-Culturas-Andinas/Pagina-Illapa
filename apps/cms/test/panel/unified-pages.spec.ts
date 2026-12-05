@@ -25,7 +25,7 @@ async function login(browser: Browser, role: string): Promise<Page> {
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
   // Members land in one site: the selector auto-selects the first accessible site and reloads.
-  if (['editor', 'reviewer', 'publisher'].includes(role)) await expect(page.getByTestId('site-selector')).toHaveValue(/^illapa-/, { timeout: 30000 })
+  if (['editor', 'reviewer', 'publisher', 'ptonly'].includes(role)) await expect(page.getByTestId('site-selector')).toHaveValue(/^illapa-/, { timeout: 30000 })
   return page
 }
 const tab = (page: Page, name: 'Contenido' | 'SEO y relaciones' | 'Publicación') => page.getByRole('button', { name, exact: true }).click()
@@ -163,6 +163,12 @@ test('site context isolates lists and cannot be widened by a forged cookie', asy
   // REST honours the same scope; a forged preference narrows to nothing, never widens.
   const own = await editor.request.get('/api/pages?depth=0&limit=100&draft=true')
   expect((await own.json()).docs.map((doc: { title: string }) => doc.title)).toEqual(['Ceviche andino'])
+  // A single-site editor forging another site's preference gets nothing, and cannot select it.
+  const ptOnly = await login(browser, 'ptonly')
+  await expect(ptOnly.getByTestId('site-selector').locator('option')).toHaveText(['Illapa Português'])
+  await ptOnly.context().addCookies([{ name: 'illapa-active-site', value: 'illapa-es', url: process.env.CMS_TEST_REST_URL ?? 'http://127.0.0.1:3301' }])
+  expect((await (await ptOnly.request.get('/api/pages?depth=0&limit=100&draft=true')).json()).docs).toEqual([])
+  expect((await ptOnly.request.post('/api/editorial/active-site', { data: { siteId: 'illapa-es' }, headers: { Origin: new URL(process.env.CMS_TEST_REST_URL ?? 'http://127.0.0.1:3301').origin } })).status()).toBe(403)
   const outsider = await login(browser, 'outsider')
   await outsider.context().addCookies([{ name: 'illapa-active-site', value: 'illapa-es', url: process.env.CMS_TEST_REST_URL ?? 'http://127.0.0.1:3301' }])
   expect((await (await outsider.request.get('/api/pages?depth=0&limit=100&draft=true')).json()).docs).toEqual([])
