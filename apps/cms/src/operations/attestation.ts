@@ -16,9 +16,9 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError } from 'payload'
 
 export const attestationFields = {
-  editorial_events: ['collection', 'document_id', 'version_id', 'actor_id', 'action', 'policy_id', 'previous_slug', 'next_slug', 'site_id'],
+  editorial_events: ['collection', 'document_id', 'version_id', 'actor_id', 'action', 'policy_id', 'previous_slug', 'next_slug', 'site_id', 'publication_mode'],
   editorial_revisions: ['collection', 'document_id', 'version_id', 'author_id', 'site_id', 'content_hash'],
-  route_events: ['site_id', 'collection', 'document_id', 'version_id', 'old_pathname', 'pathname', 'actor_id', 'reviewer_id', 'reason', 'decision', 'note'],
+  route_events: ['site_id', 'collection', 'document_id', 'version_id', 'old_pathname', 'pathname', 'actor_id', 'reviewer_id', 'reason', 'decision', 'note', 'publication_mode', 'content_hash'],
   media_events: ['media_id', 'revision', 'action', 'actor_id', 'site_id'],
   media_withdrawals: ['media_id', 'actor_id', 'reason', 'site_id'],
   declarative_exposures: ['definition_id', 'site_id', 'actor_id', 'decision', 'reason'],

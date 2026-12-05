@@ -35,7 +35,7 @@ import { APIError, type BaseDatabaseAdapter, type Payload } from 'payload'
 import { attestationKey, attestationMessage, type AttestationKey } from './attestation.ts'
 
 /** Collections whose tables the SQL guard protects; keep in sync with the migration. */
-export const identityCollections = ['users', 'site-memberships', 'policy-delegations', 'editorial-policies'] as const
+export const identityCollections = ['users', 'site-memberships', 'policy-delegations', 'editorial-policies', 'authorization-roles', 'global-grants'] as const
 const guarded = new Set<string>(identityCollections)
 export const identitySetting = 'illapa.identity_attestation'
 
@@ -45,6 +45,17 @@ export function identityAttestationValue(key: AttestationKey, instance: string, 
 }
 
 type Executor = { execute: (query: ReturnType<typeof sql>) => Promise<{ rows: unknown[] }> }
+
+/** The authorization triggers verify the actor in addition to the CMS identity. */
+export async function attestAuthorityActor(db: Executor, actor: number) {
+  const key = attestationKey()
+  if (!key) throw new APIError('Application attestation key unavailable', 503)
+  const { rows: [context] } = await db.execute(sql`SELECT instance, tx FROM illapa_attestation_context()`) as { rows: { instance: string | null; tx: string }[] }
+  if (!context?.instance) throw new APIError('Database attestation context unavailable', 503)
+  const value = createHmac('sha256', key.secret).update(attestationMessage('authority-actor', context.instance, context.tx, [String(actor)])).digest('hex')
+  await db.execute(sql`SELECT set_config('illapa.actor', ${String(actor)}, true),
+    set_config('illapa.authority_actor_attestation', ${key.id + ':' + value}, true)`)
+}
 
 // A schema below 20261202_120000 (disposable down/up rehearsal) verifies nothing.
 let verifying = false

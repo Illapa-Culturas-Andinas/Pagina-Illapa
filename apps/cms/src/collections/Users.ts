@@ -3,9 +3,13 @@ import { APIError, type Access, type CollectionConfig, type PayloadRequest } fro
 import { trustedProvisioning } from '../access/provisioning.ts'
 import { isAdministrator } from '../access/administrator.ts'
 import { canAccessAdmin } from '../access/editorialAdmin.ts'
-import { lockAuthority } from '../editorial/authority.ts'
+import { currentActor, lockAuthority } from '../editorial/authority.ts'
+import { globalAccess, hasGlobalCapability, requireGlobalCapability } from '../access/permissions.ts'
 
-const administratorOrSelf: Access = async ({ req }) => await isAdministrator({ req }) || (req.user ? { id: { equals: req.user.id } } : false)
+const manage = globalAccess('users.manage')
+const managerOrSelf: Access = async ({ req }) => await manage({ req }) || (req.user ? { id: { equals: req.user.id } } : false)
+const read: Access = async ({ req }) => await hasGlobalCapability(req, 'memberships.manage') ||
+  await hasGlobalCapability(req, 'audit.read') || managerOrSelf({ req })
 
 // Authentication lockout (TER-8). The database lets the last recoverable
 // administrator be locked only within this temporary window, never extended
@@ -37,6 +41,23 @@ async function protectLastAdministrator(req: PayloadRequest, id: number | string
   if (!rows[0]?.total) throw new APIError('The last administrator cannot be revoked', 409)
 }
 
+// A delegated user manager must never gain another account's greater authority
+// through a password reset, account deletion, or email change. Evaluate grants
+// even while the target is locked because it may recover after the change.
+async function protectManagedAccount(req: PayloadRequest, actor: number, target: number) {
+  const db = await lockAuthority(req)
+  const { rows: [result] } = await db.execute<{ allowed: boolean }>(sql`SELECT EXISTS (
+    SELECT 1 FROM users u WHERE u.id = ${target} AND u.role <> 'administrator'
+      AND NOT EXISTS (SELECT 1 FROM global_grants g JOIN authorization_role_capabilities c ON c.role_id = g.role_id
+        WHERE g.user_id = u.id AND NOT illapa_has_global_capability(${actor}, c.capability))
+      AND NOT EXISTS (SELECT 1 FROM site_memberships m JOIN authorization_role_capabilities c ON c.role_id = m.authorization_role_id
+        WHERE m.user_id = u.id AND NOT illapa_has_site_capability(${actor}, m.site_id, c.capability))
+      AND NOT EXISTS (SELECT 1 FROM editorial_policy_managers d JOIN sites s ON s.site_id = d.site_key
+        WHERE d.user_id = u.id AND (NOT illapa_has_site_capability(${actor}, s.id, 'policies.manage')
+          OR NOT illapa_has_site_capability(${actor}, s.id, 'declarative.exposure')))) AS allowed`)
+  if (!result?.allowed) throw new APIError('La cuenta tiene permisos superiores a los suyos.', 403)
+}
+
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: { singular: 'Usuario', plural: 'Usuarios' },
@@ -44,19 +65,30 @@ export const Users: CollectionConfig = {
   admin: { useAsTitle: 'email' },
   access: {
     admin: canAccessAdmin,
-    read: administratorOrSelf,
-    create: isAdministrator,
-    update: administratorOrSelf,
-    delete: isAdministrator,
+    read,
+    create: manage,
+    update: managerOrSelf,
+    delete: manage,
   },
   hooks: {
     beforeChange: [async ({ data, operation, originalDoc, req }) => {
       // Payload's first-register operation can bypass collection access.
       // Guard the write itself, including that path, with the CLI capability.
-      if (operation === 'create' && !Reflect.get(req.context, trustedProvisioning) && !await isAdministrator({ req })) {
-        throw new APIError('Administrative provisioning required', 403)
+      const provisioning = operation === 'create' && Reflect.get(req.context, trustedProvisioning) === true
+      if (!provisioning) {
+        if (operation === 'create' && !req.user) throw new APIError('Administrative provisioning required', 403)
+        await lockAuthority(req)
+        const actor = await currentActor(req)
+        if (operation === 'create' || Number(originalDoc?.id) !== actor.id) {
+          await requireGlobalCapability(req, 'users.manage')
+          if (operation === 'update' && actor.role !== 'administrator') await protectManagedAccount(req, actor.id, Number(originalDoc?.id))
+        }
+        if (operation === 'update' && originalDoc && losesRecovery(originalDoc, data)) await protectLastAdministrator(req, originalDoc.id)
+        if (data.role !== undefined && data.role !== (originalDoc?.role ?? 'member') &&
+            (actor.role !== 'administrator' || Number(originalDoc?.id) === actor.id)) {
+          throw new APIError('Solo otro administrador global puede cambiar esta concesión.', 403)
+        }
       }
-      if (operation === 'update' && originalDoc && losesRecovery(originalDoc, data)) await protectLastAdministrator(req, originalDoc.id)
       // The adapter also rewrites nested sessions after updating the users row.
       // Clear them in the write data so that it cannot reinsert revoked sessions.
       if (operation === 'update' && originalDoc?.role === 'administrator' && data.role === 'member') {
@@ -65,8 +97,11 @@ export const Users: CollectionConfig = {
       return data
     }],
     beforeDelete: [async ({ id, req }) => {
+      const actor = await requireGlobalCapability(req, 'users.manage')
       const target = await req.payload.findByID({ collection: 'users', id, req, overrideAccess: true, depth: 0, disableErrors: true })
       if (target?.role === 'administrator' && recoverable(target.lockUntil)) await protectLastAdministrator(req, id)
+      if (!await isAdministrator({ req })) await protectManagedAccount(req, actor, Number(id))
+      if (target?.role === 'administrator' && actor === Number(id)) throw new APIError('Se requiere otro administrador global.', 403)
     }],
   },
   fields: [

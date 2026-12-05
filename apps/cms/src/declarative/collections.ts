@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { isAdministrator } from '../access/administrator'
+import { globalAccess } from '../access/permissions'
 import { declarativeCatalog } from './catalog'
 import { createEntries, definitionSlug, entrySlug, guard, readDefinitions, readEntries, updateEntries } from './guard'
 import { recordRevision, workflowCommandEndpoint, workflowStatusEndpoint } from './publication'
@@ -18,7 +18,7 @@ export const DeclarativeDefinitions: CollectionConfig = {
     useAsTitle: 'label', defaultColumns: ['label', 'key', 'version', 'site'],
     description: 'Cada registro es una versión inmutable. Para cambiar un tipo, cree otra con la misma clave y la versión siguiente.',
   },
-  access: { read: readDefinitions, create: isAdministrator, update: () => false, delete: () => false },
+  access: { read: readDefinitions, create: globalAccess('declarative.manage'), update: () => false, delete: () => false },
   disableDuplicate: true,
   graphQL: false,
   hooks: { beforeOperation: [guard('definition')] },

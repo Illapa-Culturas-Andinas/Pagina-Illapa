@@ -1,4 +1,7 @@
-import { getPayload } from 'payload'
+import { createLocalReq, getPayload } from 'payload'
+import { sql } from '@payloadcms/db-postgres'
+import { activeSiteKey } from '@/editorial/activeSite'
+import { readAuthority } from '@/access/permissions'
 import config from '@payload-config'
 import { loadVariant, type Manifest, type Variant } from '@/media/storage'
 
@@ -14,11 +17,14 @@ async function download(request: Request, context: Context) {
   const { user } = await payload.auth({ headers: request.headers })
   if (!user || user.collection !== 'users') return missing()
   const preview = new URL(request.url).searchParams.get('preview') === '1'
-  const { rows } = await payload.db.pool.query<{ manifest: Manifest }>(`SELECT m.manifest FROM available_media m JOIN sites s ON s.id=m.site_id
-    JOIN site_memberships g ON g.site_id=s.id JOIN users u ON u.id=g.user_id
-    WHERE m.revision=$1 AND u.id=$2 AND (u.lock_until IS NULL OR u.lock_until<=now())
-    AND ((m.state='published' AND s.status='active') OR ($3 AND m.state IN ('draft','in-review','approved')
-      AND g.role IN ('editor','reviewer','publisher') AND s.status<>'archived')) LIMIT 1`, [revision,user.id,preview])
+  const req = await createLocalReq({ user }, payload)
+  const preference = activeSiteKey(request.headers.get('cookie'))
+  const { rows } = await readAuthority(req, (db, id) => db.execute<{ manifest: Manifest }>(sql`
+    SELECT m.manifest FROM available_media m JOIN sites s ON s.id = m.site_id
+    WHERE m.revision = ${revision} AND illapa_has_site_capability(${id}, s.id, 'media.read')
+    AND (${preference}::text IS NULL OR s.site_id = ${preference})
+    AND ((m.state = 'published' AND s.status = 'active') OR
+      (${preview} AND m.state IN ('draft', 'in-review', 'approved') AND s.status <> 'archived')) LIMIT 1`))
   const hash = rows[0]?.manifest[variant as Variant]
   if (!hash) return missing()
   let bytes: Buffer

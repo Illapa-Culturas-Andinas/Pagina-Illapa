@@ -1,13 +1,15 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, type RequiredDataFromCollectionSlug, type DataFromCollectionSlug } from 'payload'
-import { currentActor, lockAuthority, preauthenticate, requireRole } from './authority'
+import { currentActor, lockAuthority, preauthenticate } from './authority'
+import { requireEditorialCapability, userCanEditorial } from '../access/permissions'
+import { pageCapabilities } from '../access/capabilities'
 import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
 import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
 import { isTaxonomy } from '../collections/content/fields'
 import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug } from './taxonomy'
 import { fingerprint } from './fingerprint'
-import { selectedPolicy, checkPolicy } from './policy'
+import { directPublicationPolicy, selectedPolicy, checkPolicy } from './policy'
 import { attest } from '../operations/attestation'
 import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStable, assertNotCategoryPath, assertPageRoute, derivePageRoute, derivesRoute } from './pageRoutes'
 import { validateComponents } from './components'
@@ -36,7 +38,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   const command = object(input)
   if (JSON.stringify(command).length > 1000000) throw new APIError('El contenido supera el límite de 1 MB por comando', 413)
   const action = command.action
-  if (typeof action !== 'string' || !['create', 'edit', 'submit', 'approve', 'reject', 'return', 'publish'].includes(action)) {
+  if (typeof action !== 'string' || !Object.hasOwn(pageCapabilities, action)) {
     throw new APIError('Unknown editorial action', 400)
   }
   const allowed = ['action', 'id', 'expectedVersion', ...(action === 'create' ? ['siteId', 'content'] : action === 'edit' ? ['content'] : [])]
@@ -54,7 +56,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   const publishedOnly = config.custom?.illapaEditorial?.publishedReferencesOnly === true
   const publishedOnPublish = config.custom?.illapaEditorial?.publishedReferencesOnPublish === true
   const schema = config.fields.filter(field => 'name' in field && fields.includes(field.name))
-  const req = await createLocalReq({ user: incoming.user ?? undefined }, payload)
+  const req = await createLocalReq({ user: incoming.user ?? undefined, req: { headers: incoming.headers } }, payload)
   const transactionID = await payload.db.beginTransaction({ isolationLevel: 'read committed' })
   if (transactionID == null) throw new APIError('Transactions required', 503)
   req.transactionID = transactionID
@@ -76,8 +78,11 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (!site) throw new APIError('Editorial resource unavailable', 403)
     }
     if (!site) throw new APIError('Editorial resource unavailable', 403)
-    const role = action === 'approve' || action === 'reject' ? 'reviewer' : action === 'publish' ? 'publisher' : 'editor'
-    const actor = await requireRole(req, site, role)
+    const actor = await requireEditorialCapability(req, site, slug, action as keyof typeof pageCapabilities)
+    const direct = action === 'publish-direct'
+    const publishing = action === 'publish' || direct
+    const publicationMode = publishing ? direct ? 'direct' : 'reviewed' : null
+    const recordedAction = publishing ? 'publish' : action
     // ADR-007 §2.2 (after the role check, so inaccessible resources stay a uniform 403):
     // a browser request carrying an active site may only operate on
     // that site. Server callers without the preference keep membership scope.
@@ -91,22 +96,24 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
     const lifecycle = await db.execute<{ status: 'draft' | 'active' | 'archived' }>(sql`SELECT status FROM sites WHERE id = ${site} FOR SHARE`)
     const status = lifecycle.rows[0]?.status
     if (!status) throw new APIError('Editorial resource unavailable', 403)
-    if (status === 'archived' || action === 'publish' && status !== 'active') {
+    if (status === 'archived' || publishing && status !== 'active') {
       throw new APIError('Site lifecycle does not allow this editorial action', 409)
     }
     if (resource && resource.version_id !== command.expectedVersion) invalid('Stale version')
     // Native IDs are server-generated; a digest additionally detects an in-place
     // change to their content through future adapter/version behavior.
-    let reviewedSnapshot: object | undefined
-    if (resource && ['approve', 'reject', 'publish'].includes(String(action))) {
+    let snapshot: object | undefined
+    let snapshotHash: string | undefined
+    if (resource && (action === 'approve' || action === 'reject' || publishing)) {
       const latest = await payload.findVersions({ collection, req, overrideAccess: true, where: { parent: { equals: resource.document_id } }, sort: '-id', limit: 1, depth: 0 })
       const evidence = await db.execute<{ content_hash: string }>(sql`SELECT content_hash FROM editorial_revisions
         WHERE collection = ${slug} AND document_id = ${resource.document_id} AND version_id = ${resource.version_id}`)
       if (String(latest.docs[0]?.id) !== resource.version_id || !latest.docs[0] ||
         fingerprint(latest.docs[0].version, fields, site, taxonomy) !== evidence.rows[0]?.content_hash) invalid('Native revision changed')
-      reviewedSnapshot = latest.docs[0].version
+      snapshot = latest.docs[0].version
+      snapshotHash = evidence.rows[0].content_hash
     }
-    let submittedPolicy: number | null = null
+    let recordedPolicy: number | null = null
     let next: State = 'draft'
     let version = resource?.version_id ?? ''
     let id = resource?.document_id ?? ''
@@ -192,7 +199,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           const change = content.routeChange as { reason?: string; note?: string; decision?: string } | undefined
           if (old.rows[0] && old.rows[0].pathname !== content.pathname && (!change?.reason?.trim() || !change.note?.trim() || !change.decision)) invalid('Documente motivo, decisión e impacto del cambio de URL antes de enviar a revisión')
         }
-        submittedPolicy = await selectedPolicy(req, site, slug)
+        recordedPolicy = await selectedPolicy(req, site, slug)
         next = 'in-review'
       } else if (action === 'approve' || action === 'reject') {
         if (state !== 'in-review') invalid('Version must be in review')
@@ -200,8 +207,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         // A legacy in-review snapshot may predate a stricter completion rule.
         // Reject remains available; approval must meet the current contract.
         if (action === 'approve') {
-          if (!reviewedSnapshot) invalid('Native snapshot required')
-          const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
+          if (!snapshot) invalid('Native snapshot required')
+          const content = Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)]))
           if (taxonomy) requireSnapshotSlug(content.slug)
           const refs = validateContent(schema, content, true)
           await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
@@ -211,24 +218,28 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       } else if (action === 'return') {
         if (!['in-review', 'approved', 'rejected'].includes(state)) invalid('Review state required')
         next = 'draft'
-      } else if (action === 'publish') {
-        if (state !== 'approved') invalid('Current version approval required')
-        await checkPolicy(req, slug, site, id, version, 'publish', actor, resource.author_id)
-        // Check the most recent transition, including returns/rejections, for THIS revision.
-        const decision = await db.execute<{ action: string; actor_id: number }>(sql`SELECT action, actor_id FROM editorial_events
-          WHERE collection = ${slug} AND document_id = ${id} AND version_id = ${version} ORDER BY id DESC LIMIT 1`)
-        if (decision.rows[0]?.action !== 'approve') invalid('Current approval required')
-        const reviewer = await db.execute(sql`SELECT m.id FROM site_memberships m JOIN users u ON u.id = m.user_id
-          WHERE m.user_id = ${decision.rows[0].actor_id} AND m.site_id = ${site} AND m.role = 'reviewer'
-          AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`)
-        if (!reviewer.rows.length) invalid('Approving reviewer authority was revoked')
-        if (!reviewedSnapshot) invalid('Native snapshot required')
-        const content = Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)]))
+      } else if (publishing) {
+        if (!snapshot || !snapshotHash) invalid('Native snapshot required')
+        const content = Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)]))
+        let reviewer: number | null = null
+        if (direct) {
+          if (!['draft', 'rejected'].includes(state)) invalid('La publicación directa requiere un borrador vigente.')
+          recordedPolicy = await directPublicationPolicy(req, site, slug, content.pageKind)
+        } else {
+          if (state !== 'approved') invalid('Current version approval required')
+          await checkPolicy(req, slug, site, id, version, 'publish', actor, resource.author_id)
+          const { rows: [decision] } = await db.execute<{ action: string; actor_id: number }>(sql`SELECT action, actor_id FROM editorial_events
+            WHERE collection = ${slug} AND document_id = ${id} AND version_id = ${version} ORDER BY id DESC LIMIT 1`)
+          if (decision?.action !== 'approve') invalid('Current approval required')
+          if (!await userCanEditorial(db, decision.actor_id, site, slug, 'approve')) invalid('Approving reviewer authority was revoked')
+          reviewer = decision.actor_id
+        }
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
         const refs = validateContent(schema, content, true)
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
         if (slug === 'pages') {
+          validateComponents(content.sections, true)
           await assertPageRoute(db, site, content, 'published')
           if (!derivesRoute(content)) await assertNotCategoryPath(db, site, content.pathname, 'published')
         }
@@ -240,21 +251,21 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           await protectTermParent(db, slug, id, content.parent, 'published')
           await claimTermSlug(db, slug, site, id, requireSnapshotSlug(content.slug), true)
         }
-        if (routable) await publishRoute(req, site, slug, id, version, actor, decision.rows[0].actor_id, reviewedSnapshot)
+        if (routable) await publishRoute(req, site, slug, id, version, actor, reviewer, snapshot, snapshotHash)
         await saveReferences(req, refs, slug, id, 'published')
-        // Publish the exact stored native snapshot, never content supplied by the publisher.
+        // Publish the exact stored native snapshot.
         writes.add(req)
         await payload.update({ collection, id, req, overrideAccess: false, draft: false,
-          data: { ...Object.fromEntries(fields.map(key => [key, Reflect.get(reviewedSnapshot, key)])), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
+          data: { ...Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)])), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
         writes.delete(req)
         next = 'published'
       }
       await db.execute(sql`UPDATE editorial_resources SET state = ${next} WHERE collection = ${slug} AND document_id = ${id}`)
     }
-    await attest(db, 'editorial_events', { collection: slug, document_id: id, version_id: version, actor_id: actor, action: String(action),
-      policy_id: submittedPolicy, previous_slug: slugChange?.from ?? null, next_slug: slugChange?.to ?? null, site_id: site })
-    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, previous_slug, next_slug, policy_id)
-      VALUES (${slug}, ${id}, ${version}, ${actor}, ${String(action)}, ${slugChange?.from ?? null}, ${slugChange?.to ?? null}, ${submittedPolicy})`)
+    await attest(db, 'editorial_events', { collection: slug, document_id: id, version_id: version, actor_id: actor, action: recordedAction,
+      policy_id: recordedPolicy, previous_slug: slugChange?.from ?? null, next_slug: slugChange?.to ?? null, site_id: site, publication_mode: publicationMode })
+    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, previous_slug, next_slug, policy_id, publication_mode)
+      VALUES (${slug}, ${id}, ${version}, ${actor}, ${recordedAction}, ${slugChange?.from ?? null}, ${slugChange?.to ?? null}, ${recordedPolicy}, ${publicationMode})`)
     await payload.db.commitTransaction(transactionID)
     return { id, version, state: next }
   } catch (error) {

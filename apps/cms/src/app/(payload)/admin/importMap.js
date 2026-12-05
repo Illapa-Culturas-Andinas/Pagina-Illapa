@@ -1,3 +1,5 @@
+import { CapabilityCheckboxes as CapabilityCheckboxes_589c626bbaf6f9f943a52237d9b12487 } from '../../../admin/users/CapabilityCheckboxes'
+import { PublicationProfiles as PublicationProfiles_4ec126cc092d8b76101a36074100839a } from '../../../admin/users/PublicationProfiles'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -37,12 +39,15 @@ import { SiteSelector as SiteSelector_fec34b476e16653bf317402fe65dff64 } from '.
 import { ModuleLinks as ModuleLinks_038fd4774fd45bedd99213775aeb91b4 } from '../../../admin/ModuleLinks'
 import { MediaView as MediaView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { EditorialView as EditorialView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
+import { UsersView as UsersView_d97db42a1a509cb27d46421c557b6051 } from '../../../admin/users/UsersView'
 import { SettingsView as SettingsView_588ed96c437ee37aa2dba697690970b0 } from '../../../admin/SettingsView'
 import { HomeView as HomeView_69362432ca3200455c1eec573b9d1fd0 } from '../../../admin/HomeView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/admin/users/CapabilityCheckboxes#CapabilityCheckboxes": CapabilityCheckboxes_589c626bbaf6f9f943a52237d9b12487,
+  "/admin/users/PublicationProfiles#PublicationProfiles": PublicationProfiles_4ec126cc092d8b76101a36074100839a,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -82,6 +87,7 @@ export const importMap = {
   "/admin/ModuleLinks#ModuleLinks": ModuleLinks_038fd4774fd45bedd99213775aeb91b4,
   "/admin/EditorialView#MediaView": MediaView_8479265ddf735811df773cc71b5f9877,
   "/admin/EditorialView#EditorialView": EditorialView_8479265ddf735811df773cc71b5f9877,
+  "/admin/users/UsersView#UsersView": UsersView_d97db42a1a509cb27d46421c557b6051,
   "/admin/SettingsView#SettingsView": SettingsView_588ed96c437ee37aa2dba697690970b0,
   "/admin/HomeView#HomeView": HomeView_69362432ca3200455c1eec573b9d1fd0,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1

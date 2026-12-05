@@ -19,6 +19,10 @@ import * as migration_20261202_120000_identity_attestation from './20261202_1200
 import * as migration_20261205_025941_unified_pages_components from './20261205_025941_unified_pages_components';
 import * as migration_20261205_031000_pages_generic_default from './20261205_031000_pages_generic_default';
 
+import * as migration_20261205_110000_ter45_roles from './20261205_110000_ter45_roles';
+
+import * as migration_20261205_110100_ter44_capability_publication from './20261205_110100_ter44_capability_publication';
+
 export const migrations = [
   {
     up: migration_20261117_175051.up,
@@ -119,5 +123,15 @@ export const migrations = [
     up: migration_20261205_031000_pages_generic_default.up,
     down: migration_20261205_031000_pages_generic_default.down,
     name: '20261205_031000_pages_generic_default',
+  },
+  {
+    up: migration_20261205_110000_ter45_roles.up,
+    down: migration_20261205_110000_ter45_roles.down,
+    name: '20261205_110000_ter45_roles',
+  },
+  {
+    up: migration_20261205_110100_ter44_capability_publication.up,
+    down: migration_20261205_110100_ter44_capability_publication.down,
+    name: '20261205_110100_ter44_capability_publication',
   },
 ];

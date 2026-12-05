@@ -11,12 +11,14 @@ import { Sites } from './collections/Sites'
 import { Users } from './collections/Users'
 import { EditorialPolicies, PolicyDelegations } from './collections/EditorialPolicies'
 import { SiteMemberships } from './collections/SiteMemberships'
+import { AuthorizationRoles } from './collections/AuthorizationRoles'
+import { GlobalGrants } from './collections/GlobalGrants'
 import { safeLoggerOptions } from './logging/safeLogger'
 import { editorialCollection } from './editorial/collection'
 import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
 import { draftDiagnostics } from './editorial/draftDiagnostics'
-import { activeSiteKey, getActiveSite, setActiveSite } from './editorial/activeSite'
+import { activeSiteKey, accessibleSites, getActiveSite, setActiveSite } from './editorial/activeSite'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
 import { DeclarativeExposures } from './declarative/exposure'
@@ -31,18 +33,20 @@ export function createCMSConfig(): Config { return {
   admin: {
     user: Users.slug,
     theme: 'dark',
+    avatar: 'default',
     importMap: { baseDir: dirname },
     components: {
-      // ADR-007 §2.1–2.2: three primary modules, Configuración and the active site selector.
+      // ADR-007 §2.1–2.2: module navigation, Configuración and the active site selector.
       Nav: '/admin/IllapaNav#IllapaNav',
       beforeNavLinks: ['/admin/ModuleLinks#ModuleLinks'],
       actions: ['/admin/SiteSelector#SiteSelector'],
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' },
+        personas: { Component: '/admin/users/UsersView#UsersView', path: '/personas' },
         configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' },
         dashboard: { Component: '/admin/HomeView#HomeView' } },
     },
   },
-  collections: [Users, Media, Sites, SiteMemberships, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
+  collections: [Users, Media, Sites, SiteMemberships, AuthorizationRoles, GlobalGrants, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
     ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true, workspace: { label: type } })),
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
     DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures],
@@ -63,10 +67,8 @@ export function createCMSConfig(): Config { return {
     filterAvailableLocales: async ({ locales, req }) => {
       const key = activeSiteKey(req.headers?.get('cookie'))
       if (!key || !req.user) return locales
-      // Only a site the user holds a live membership on may set the content language.
-      const site = await req.payload.db.pool.query<{ primary_locale: string }>(`SELECT s.primary_locale::text FROM sites s
-        JOIN site_memberships m ON m.site_id = s.id WHERE s.site_id = $1 AND m.user_id = $2 AND s.status <> 'archived' LIMIT 1`, [key, req.user.id])
-      const primary = site.rows[0]?.primary_locale
+      const site = (await accessibleSites(req)).find(item => item.siteId === key)
+      const primary = site?.primaryLocale
       return primary ? locales.filter(locale => locale.code === primary) : locales
     },
     fallback: false,

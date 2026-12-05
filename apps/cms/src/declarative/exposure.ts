@@ -9,7 +9,7 @@
  */
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Access, type CollectionBeforeOperationHook, type CollectionConfig, type PayloadRequest } from 'payload'
-import { isAdministrator } from '../access/administrator'
+import { requireSiteCapability, siteScope } from '../access/permissions'
 import { currentActor, lockAuthority, preauthenticate } from '../editorial/authority'
 import { assertSameOrigin } from '../editorial/workspace'
 import { definitionSlug, delegatedSites } from './guard'
@@ -35,18 +35,14 @@ export function parseReason(value: unknown): string {
 }
 
 async function memberOrDelegate(req: PayloadRequest): Promise<number[]> {
-  if (!req.user || req.user.collection !== 'users') return []
-  const { rows } = await req.payload.db.pool.query<{ site_id: number }>(`SELECT m.site_id FROM site_memberships m
-    JOIN users u ON u.id = m.user_id WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`, [req.user.id])
-  return [...new Set([...rows.map(row => row.site_id), ...await delegatedSites(req)])]
+  return [...new Set([...(await siteScope(req, 'pages.read', true)).map(site => site.id), ...await delegatedSites(req)])]
 }
 
 const read: Access = async ({ req }) => {
-  if (await isAdministrator({ req })) return true
   const sites = await memberOrDelegate(req)
   return sites.length ? { site: { in: sites } } : false
 }
-const create: Access = async ({ req }) => await isAdministrator({ req }) || (await delegatedSites(req)).length > 0
+const create: Access = async ({ req }) => (await delegatedSites(req)).length > 0
 
 async function prepareExposure(req: PayloadRequest, input: unknown) {
   const db = await lockAuthority(req)
@@ -62,10 +58,7 @@ async function prepareExposure(req: PayloadRequest, input: unknown) {
     SELECT d.site_id, s.site_id AS site_key, s.status::text AS status, d.created_by FROM declarative_definitions d
     JOIN sites s ON s.id = d.site_id WHERE d.id = ${definition as number} FOR SHARE OF s`)
   if (!target) throw unavailable()
-  if (actor.role !== 'administrator') {
-    const grant = await db.execute(sql`SELECT 1 FROM editorial_policy_managers WHERE user_id = ${actor.id} AND site_key = ${target.site_key}`)
-    if (!grant.rows.length) throw unavailable()
-  }
+  await requireSiteCapability(req, target.site_id, 'declarative.exposure')
   // Four eyes: whoever designed the version, including its public markings,
   // cannot also be the one who exposes it.
   if (actor.id === target.created_by) throw new APIError('Independent governance decision required', 403)

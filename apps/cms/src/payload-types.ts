@@ -71,6 +71,8 @@ export interface Config {
     media: Media;
     sites: Site;
     'site-memberships': SiteMembership;
+    'authorization-roles': AuthorizationRole;
+    'global-grants': GlobalGrant;
     'editorial-policies': EditorialPolicy;
     'policy-delegations': PolicyDelegation;
     tours: Tour;
@@ -95,6 +97,8 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     'site-memberships': SiteMembershipsSelect<false> | SiteMembershipsSelect<true>;
+    'authorization-roles': AuthorizationRolesSelect<false> | AuthorizationRolesSelect<true>;
+    'global-grants': GlobalGrantsSelect<false> | GlobalGrantsSelect<true>;
     'editorial-policies': EditorialPoliciesSelect<false> | EditorialPoliciesSelect<true>;
     'policy-delegations': PolicyDelegationsSelect<false> | PolicyDelegationsSelect<true>;
     tours: ToursSelect<false> | ToursSelect<true>;
@@ -217,14 +221,49 @@ export interface Site {
   createdAt: string;
 }
 /**
+ * Abra una membresía y guarde el nuevo rol para actualizarla en una sola operación.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-memberships".
  */
 export interface SiteMembership {
   id: number;
+  user?: (number | null) | User;
+  site?: (number | null) | Site;
+  authorizationRole?: (number | null) | AuthorizationRole;
+  role?: ('editor' | 'reviewer' | 'publisher') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "authorization-roles".
+ */
+export interface AuthorizationRole {
+  id: number;
+  name: string;
+  description?: string | null;
+  scope: 'site' | 'global';
+  capabilities:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "global-grants".
+ */
+export interface GlobalGrant {
+  id: number;
   user: number | User;
-  site: number | Site;
-  role: 'editor' | 'reviewer' | 'publisher';
+  role: number | AuthorizationRole;
   updatedAt: string;
   createdAt: string;
 }
@@ -249,6 +288,16 @@ export interface EditorialPolicy {
   reviewers: number;
   extraReviewerRole?: ('editor' | 'publisher') | null;
   reviewOnly?: boolean | null;
+  allowDirect?: boolean | null;
+  directProfiles?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   independentPublisher?: boolean | null;
   actor?: number | null;
   updatedAt: string;
@@ -1423,10 +1472,6 @@ export interface PayloadLockedDocument {
         value: number | Site;
       } | null)
     | ({
-        relationTo: 'site-memberships';
-        value: number | SiteMembership;
-      } | null)
-    | ({
         relationTo: 'editorial-policies';
         value: number | EditorialPolicy;
       } | null)
@@ -1589,6 +1634,29 @@ export interface SitesSelect<T extends boolean = true> {
 export interface SiteMembershipsSelect<T extends boolean = true> {
   user?: T;
   site?: T;
+  authorizationRole?: T;
+  role?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "authorization-roles_select".
+ */
+export interface AuthorizationRolesSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  scope?: T;
+  capabilities?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "global-grants_select".
+ */
+export interface GlobalGrantsSelect<T extends boolean = true> {
+  user?: T;
   role?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1604,6 +1672,8 @@ export interface EditorialPoliciesSelect<T extends boolean = true> {
   reviewers?: T;
   extraReviewerRole?: T;
   reviewOnly?: T;
+  allowDirect?: T;
+  directProfiles?: T;
   independentPublisher?: T;
   actor?: T;
   updatedAt?: T;

@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { CollectionConfig, PayloadRequest } from 'payload'
 
-import { isAdministrator } from '../access/administrator.ts'
+import { globalAccess, hasGlobalCapability, requireGlobalCapability } from '../access/permissions.ts'
 import { transactionDB } from '../editorial/authority.ts'
 import { attest } from '../operations/attestation.ts'
 
@@ -24,13 +24,15 @@ export const Sites: CollectionConfig = {
   labels: { singular: 'Sitio', plural: 'Sitios' },
   admin: { useAsTitle: 'name' },
   access: {
-    read: isAdministrator,
-    create: isAdministrator,
-    update: isAdministrator,
-    delete: isAdministrator,
+    read: async ({ req }) => await hasGlobalCapability(req, 'sites.manage') ||
+      await hasGlobalCapability(req, 'memberships.manage') || await hasGlobalCapability(req, 'audit.read'),
+    create: globalAccess('sites.manage'),
+    update: globalAccess('sites.manage'),
+    delete: globalAccess('sites.manage'),
   },
   hooks: {
     beforeChange: [async ({ data, operation, originalDoc, req }) => {
+      if (req?.user) await requireGlobalCapability(req, 'sites.manage')
       if (operation === 'update' && data.siteId !== undefined && data.siteId !== originalDoc?.siteId) {
         throw new Error('siteId is immutable')
       }
@@ -47,6 +49,7 @@ export const Sites: CollectionConfig = {
       }
       return data
     }],
+    beforeDelete: [async ({ req }) => { if (req.user) await requireGlobalCapability(req, 'sites.manage') }],
   },
   fields: [
     { name: 'siteId', type: 'text', required: true, unique: true, index: true,

@@ -1,5 +1,8 @@
 import { APIError, type PayloadRequest } from 'payload'
-import { preauthenticate, requireEditorialIdentity } from './authority.ts'
+import { sql } from '@payloadcms/db-postgres'
+import { preauthenticate } from './authority.ts'
+import { readAuthority, requestAuthorityRead } from '../access/permissions.ts'
+import type { SiteCapability } from '../access/capabilities'
 
 /** ADR-007 §2.2: administrative site context. The cookie is a preference that
  * can only narrow what memberships already allow; it never grants access.
@@ -27,18 +30,25 @@ export function activeSiteKey(cookieHeader: string | null | undefined): string |
   return isSiteKey(found) ? found : null
 }
 
-export type AccessibleSite = { id: number; siteId: string; name: string; status: string; market: string; primaryLocale: string; roles: string[] }
+export type AccessibleSite = { id: number; siteId: string; name: string; status: string; market: string; primaryLocale: string; roles: string[]; capabilities: SiteCapability[] }
 
-/** Sites the current identity holds a live membership on; archived sites are not selectable. */
-export async function accessibleSites(req: PayloadRequest): Promise<AccessibleSite[]> {
-  const user = requireEditorialIdentity(req)
-  const result = await req.payload.db.pool.query<{ id: number; site_id: string; name: string; status: string; market: string; primary_locale: string; roles: string[] }>(
-    `SELECT s.id, s.site_id, s.name, s.status::text, s.market, s.primary_locale::text, array_agg(DISTINCT m.role::text ORDER BY m.role::text) AS roles
-    FROM site_memberships m JOIN sites s ON s.id = m.site_id JOIN users u ON u.id = m.user_id
-    WHERE m.user_id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP) AND s.status <> 'archived'
-    GROUP BY s.id ORDER BY s.site_id`, [user])
-  return result.rows.map(row => ({ id: row.id, siteId: row.site_id, name: row.name, status: row.status, market: row.market,
-    primaryLocale: row.primary_locale, roles: row.roles }))
+const requestSites = new WeakMap<PayloadRequest, Promise<AccessibleSite[]>>()
+
+export async function accessibleSites(req: PayloadRequest, includeArchived = false): Promise<AccessibleSite[]> {
+  if (!req.user || req.user.collection !== 'users') return []
+  const sites = await requestAuthorityRead(req, requestSites, () => readAuthority(req, async (db, user) => {
+    const { rows } = await db.execute<AccessibleSite>(sql`
+      SELECT s.id, s.site_id AS "siteId", s.name, s.status::text, s.market, s.primary_locale AS "primaryLocale",
+        ARRAY(SELECT COALESCE(r.preset, r.name) FROM site_memberships m JOIN authorization_roles r ON r.id = m.authorization_role_id
+          WHERE m.site_id = s.id AND m.user_id = ${user} ORDER BY r.name) AS roles,
+        permitted.capabilities
+      FROM sites s CROSS JOIN LATERAL
+        (SELECT ARRAY(SELECT c FROM illapa_site_capabilities(${user}, s.id) c ORDER BY c) AS capabilities) permitted
+      WHERE cardinality(permitted.capabilities) > 0
+      ORDER BY s.site_id`)
+    return rows
+  }))
+  return includeArchived ? sites : sites.filter(site => site.status !== 'archived')
 }
 
 /** Membership scope narrowed by the request's active site. A preference naming a
