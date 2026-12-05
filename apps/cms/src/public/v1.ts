@@ -208,7 +208,8 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (v2) {
     const parts = pathname.split('/').filter(Boolean)
     const breadcrumbs = ['/', ...parts.map((_, at) => '/' + parts.slice(0, at + 1).join('/') + '/')].flatMap(path => {
-      const target = [...links.values()].find(item => item.pathname === path)
+      // v2 serves unified pages only: legacy owners of a prefix are not linked.
+      const target = [...links.values()].find(item => item.pathname === path && item.collection === 'pages')
       return target ? [{ pathname: path, title: target.title }] : []
     })
     return v2.build(data, { siteId, pathname, breadcrumbs, sections, context: { rich, resolve, image } })

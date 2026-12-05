@@ -125,9 +125,9 @@ export async function assertPageRoute(db: DB, site: number, content: Record<stri
 }
 
 /** Rejects a page route equal to a category route of the site (legacy explicit routes included). */
-export async function assertNotCategoryPath(db: DB, site: number, pathname: unknown) {
+export async function assertNotCategoryPath(db: DB, site: number, pathname: unknown, mode: RouteMode = 'draft') {
   if (typeof pathname !== 'string') return
-  const categories = await categoryMap(db, site, 'draft')
+  const categories = await categoryMap(db, site, mode)
   for (const node of categories.values()) {
     let categoryPath: string
     try { categoryPath = categoryPathname(node.id, categories) } catch { continue }
@@ -139,9 +139,10 @@ export async function assertNotCategoryPath(db: DB, site: number, pathname: unkn
  * a route already claimed by a page in any state (reserved, published, previous).
  * Runs under the same authority lock as page reservations, so the two
  * directions cannot race. */
-export async function assertCategoryPathsFree(db: DB, site: number, id: string | null, next: { slug: unknown; parent: unknown }) {
+export async function assertCategoryPathsFree(db: DB, site: number, id: string | null, next: { slug: unknown; parent: unknown }, mode: RouteMode = 'draft') {
   if (typeof next.slug !== 'string' || !next.slug) return
-  const categories = await categoryMap(db, site, 'draft')
+  // At publication the effective tree is the published one plus this category's approved values.
+  const categories = await categoryMap(db, site, mode)
   const key = id ?? 'new-category'
   categories.set(key, { id: key, slug: next.slug, parent: positiveId(next.parent) })
   const paths = [...categories.values()].flatMap(node => {

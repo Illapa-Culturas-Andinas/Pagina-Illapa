@@ -171,7 +171,7 @@ export async function workspace(req: PayloadRequest) {
   const site = sites.find(row => row.site_id === params.get('siteId'))
   // ADR-007 §2.2: with an active site preference, only that site is served.
   const preference = activeSiteKey(req.headers?.get?.('cookie'))
-  if (site && preference && site.site_id !== preference) throw new APIError('El sitio solicitado no es el sitio activo. Seleccione el sitio en la cabecera.', 409)
+  if (site && preference && (site.site_id !== preference || site.status === 'archived')) throw new APIError('El sitio solicitado no es el sitio activo. Seleccione el sitio en la cabecera.', 409)
   if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
   if (!site) return Response.json({ sites, models: catalog })
   if (params.get('mode') === 'withdrawals') {
