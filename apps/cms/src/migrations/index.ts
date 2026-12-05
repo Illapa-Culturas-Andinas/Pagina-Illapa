@@ -1,21 +1,22 @@
-import * as editorialPolicies from './20261126_221115_ter44_editorial_policies';
-import * as taxonomyAdmin from './20261124_120000_taxonomy_admin'
 import * as migration_20261117_175051 from './20261117_175051';
 import * as migration_20261117_200000 from './20261117_200000';
 import * as migration_20261118_150915_ter9_memberships from './20261118_150915_ter9_memberships';
 import * as migration_20261120_020446_ter10_content from './20261120_020446_ter10_content';
 import * as migration_20261120_021000_ter10_routes from './20261120_021000_ter10_routes';
 import * as migration_20261120_200000_ter10_integrity from './20261120_200000_ter10_integrity';
-import * as media from './20261122_230000_ter11_media';
-import * as governance from './20261123_010000_media_governance';
+import * as migration_20261122_230000_ter11_media from './20261122_230000_ter11_media';
+import * as migration_20261123_010000_media_governance from './20261123_010000_media_governance';
 import * as migration_20261124_024719_private_taxonomies from './20261124_024719_private_taxonomies';
 import * as migration_20261124_042958_site_settings from './20261124_042958_site_settings';
-import * as publicImageBlock from './20261124_090000_public_image_block';
-import * as declarative from './20261126_041247_ter42_declarative';
-import * as publicContract from './20261126_212926_ter13_public_contract';
-import * as declarativePublication from './20261126_233411_ter42_declarative_publication';
-import * as dbAuthority from './20261127_100001_db_authority';
-import * as identityAttestation from './20261202_120000_identity_attestation';
+import * as migration_20261124_090000_public_image_block from './20261124_090000_public_image_block';
+import * as migration_20261124_120000_taxonomy_admin from './20261124_120000_taxonomy_admin';
+import * as migration_20261126_041247_ter42_declarative from './20261126_041247_ter42_declarative';
+import * as migration_20261126_212926_ter13_public_contract from './20261126_212926_ter13_public_contract';
+import * as migration_20261126_221115_ter44_editorial_policies from './20261126_221115_ter44_editorial_policies';
+import * as migration_20261126_233411_ter42_declarative_publication from './20261126_233411_ter42_declarative_publication';
+import * as migration_20261127_100001_db_authority from './20261127_100001_db_authority';
+import * as migration_20261202_120000_identity_attestation from './20261202_120000_identity_attestation';
+import * as migration_20261205_025941_unified_pages_components from './20261205_025941_unified_pages_components';
 
 export const migrations = [
   {
@@ -48,24 +49,69 @@ export const migrations = [
     down: migration_20261120_200000_ter10_integrity.down,
     name: '20261120_200000_ter10_integrity',
   },
-  { ...media, name: '20261122_230000_ter11_media' },
-  { ...governance, name: '20261123_010000_media_governance' },
+  {
+    up: migration_20261122_230000_ter11_media.up,
+    down: migration_20261122_230000_ter11_media.down,
+    name: '20261122_230000_ter11_media',
+  },
+  {
+    up: migration_20261123_010000_media_governance.up,
+    down: migration_20261123_010000_media_governance.down,
+    name: '20261123_010000_media_governance',
+  },
   {
     up: migration_20261124_024719_private_taxonomies.up,
     down: migration_20261124_024719_private_taxonomies.down,
-    name: '20261124_024719_private_taxonomies'
+    name: '20261124_024719_private_taxonomies',
   },
   {
     up: migration_20261124_042958_site_settings.up,
     down: migration_20261124_042958_site_settings.down,
-    name: '20261124_042958_site_settings'
+    name: '20261124_042958_site_settings',
   },
-  { ...publicImageBlock, name: '20261124_090000_public_image_block' },
-  { ...taxonomyAdmin, name: '20261124_120000_taxonomy_admin' },
-  { ...declarative, name: '20261126_041247_ter42_declarative' },
-  { ...publicContract, name: '20261126_212926_ter13_public_contract' },
-  { ...editorialPolicies, name: '20261126_221115_ter44_editorial_policies' },
-  { ...declarativePublication, name: '20261126_233411_ter42_declarative_publication' },
-  { ...dbAuthority, name: '20261127_100001_db_authority' },
-  { ...identityAttestation, name: '20261202_120000_identity_attestation' },
+  {
+    up: migration_20261124_090000_public_image_block.up,
+    down: migration_20261124_090000_public_image_block.down,
+    name: '20261124_090000_public_image_block',
+  },
+  {
+    up: migration_20261124_120000_taxonomy_admin.up,
+    down: migration_20261124_120000_taxonomy_admin.down,
+    name: '20261124_120000_taxonomy_admin',
+  },
+  {
+    up: migration_20261126_041247_ter42_declarative.up,
+    down: migration_20261126_041247_ter42_declarative.down,
+    name: '20261126_041247_ter42_declarative',
+  },
+  {
+    up: migration_20261126_212926_ter13_public_contract.up,
+    down: migration_20261126_212926_ter13_public_contract.down,
+    name: '20261126_212926_ter13_public_contract',
+  },
+  {
+    up: migration_20261126_221115_ter44_editorial_policies.up,
+    down: migration_20261126_221115_ter44_editorial_policies.down,
+    name: '20261126_221115_ter44_editorial_policies',
+  },
+  {
+    up: migration_20261126_233411_ter42_declarative_publication.up,
+    down: migration_20261126_233411_ter42_declarative_publication.down,
+    name: '20261126_233411_ter42_declarative_publication',
+  },
+  {
+    up: migration_20261127_100001_db_authority.up,
+    down: migration_20261127_100001_db_authority.down,
+    name: '20261127_100001_db_authority',
+  },
+  {
+    up: migration_20261202_120000_identity_attestation.up,
+    down: migration_20261202_120000_identity_attestation.down,
+    name: '20261202_120000_identity_attestation',
+  },
+  {
+    up: migration_20261205_025941_unified_pages_components.up,
+    down: migration_20261205_025941_unified_pages_components.down,
+    name: '20261205_025941_unified_pages_components'
+  },
 ];

@@ -22,6 +22,8 @@ test('video URLs resolve to provider and id only', () => {
   assert.deepEqual(parseVideoUrl('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'), { provider: 'youtube', videoId: 'dQw4w9WgXcQ' })
   assert.deepEqual(parseVideoUrl('https://vimeo.com/76979871'), { provider: 'vimeo', videoId: '76979871' })
   assert.deepEqual(parseVideoUrl('https://player.vimeo.com/video/76979871'), { provider: 'vimeo', videoId: '76979871' })
+  // Shared links with tracking or timestamp parameters stay accepted.
+  assert.deepEqual(parseVideoUrl('https://youtu.be/dQw4w9WgXcQ?si=abc123&t=42'), { provider: 'youtube', videoId: 'dQw4w9WgXcQ' })
   assert.throws(() => parseVideoUrl('https://evil.example/watch?v=dQw4w9WgXcQ'), err => err.code === 'video-provider')
   assert.throws(() => parseVideoUrl('http://youtube.com/watch?v=dQw4w9WgXcQ'), err => err.code === 'url-protocol')
   assert.throws(() => parseVideoUrl('https://youtube.com/watch?v=<script>'), err => err.code === 'video-id')
@@ -30,7 +32,9 @@ test('video URLs resolve to provider and id only', () => {
   for (const ambiguous of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&v=aaaaaaaaaaa', 'https://youtu.be/dQw4w9WgXcQ/extra',
     'https://www.youtube.com/embed/dQw4w9WgXcQ/extra', 'https://vimeo.com/76979871/other', 'https://player.vimeo.com/video/76979871/x',
     'https://www.youtube.com/watch/extra?v=dQw4w9WgXcQ', 'https://www.youtube.com/embed//dQw4w9WgXcQ', 'https://youtu.be//dQw4w9WgXcQ',
-    'https://youtu.be/dQw4w9WgXcQ/', 'https://vimeo.com//76979871', 'https://www.youtube.com//watch?v=dQw4w9WgXcQ']) {
+    'https://youtu.be/dQw4w9WgXcQ/', 'https://vimeo.com//76979871', 'https://www.youtube.com//watch?v=dQw4w9WgXcQ',
+    'https://www.youtube.com/x/../embed/dQw4w9WgXcQ', 'https://www.youtube.com/embed/./dQw4w9WgXcQ', 'https://www.youtube.com/x/%2e%2e/embed/dQw4w9WgXcQ',
+    String.raw`https://www.youtube.com\embed\dQw4w9WgXcQ`, String.raw`https://www.youtube.com/embed\dQw4w9WgXcQ`, 'https://vimeo.com/%37%36979871']) {
     assert.throws(() => parseVideoUrl(ambiguous), err => err.code === 'video-id', ambiguous)
   }
 })

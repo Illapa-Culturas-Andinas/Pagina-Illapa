@@ -1,6 +1,7 @@
 import { PublicReadError } from './query.ts'
 import { galleryItems, type PageBlockType, type PublicCollection, type PublicImage, type PublicLink, type RichNode } from './contract.ts'
 import type { Payload } from 'payload'
+import { v2OnlyBlocks } from '../collections/content/blocks.ts'
 
 type Row = Record<string, unknown>
 type Media = { kind: string; title: string; alt: string }
@@ -122,6 +123,9 @@ export function pageSections(data: Row): { block: BlockProjection; row: Row }[] 
   const sections = data.sections ?? []
   if (!Array.isArray(sections) || sections.length > 100) throw new PublicReadError(503)
   return sections.map(row => {
+    // ADR-007 §2.8: v1 is frozen. Components of the v2 catalog are valid content
+    // that v1 cannot represent: the page is unavailable through v1, not corrupt.
+    if (record(row) && typeof row.blockType === 'string' && v2OnlyBlocks.includes(row.blockType)) throw new PublicReadError(404)
     if (!record(row) || typeof row.blockType !== 'string' || !Object.hasOwn(blocks, row.blockType)) throw new PublicReadError(503)
     return { block: blocks[row.blockType as PageBlockType], row }
   })
@@ -167,7 +171,11 @@ const models: { readonly [K in PublicCollection]: ModelProjection<K> } = {
   pages: {
     collection: 'pages',
     sections: pageSections,
-    project: (data, context) => ({ pageKind: data.pageKind, sections: projectSections(context) }),
+    project: (data, context) => {
+      // The v2 'generic' profile is not part of the v1 page kinds.
+      if (data.pageKind === 'generic') throw new PublicReadError(404)
+      return { pageKind: data.pageKind, sections: projectSections(context) }
+    },
   },
 }
 

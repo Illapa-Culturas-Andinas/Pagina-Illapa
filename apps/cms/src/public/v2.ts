@@ -1,0 +1,118 @@
+import type { Payload } from 'payload'
+import { parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
+import { isPublicPageV2, type PublicLinkV2, type PublicPageV2 } from '../../../../packages/contracts/public-page-v2.ts'
+import { galleryItems } from './contract.ts'
+import { array, id, record, requiredString, type RouteImageUse } from './projections.ts'
+import { PublicReadError } from './query.ts'
+import { publicSnapshot } from './snapshot.ts'
+import { projectRoute, type V2Variant } from './v1.ts'
+import type { PublicImage, PublicLink, RichNode } from './contract.ts'
+
+/** ADR-007 §2.8: public page contract v2. It reuses the v1 core (route claim,
+ * attested event, exact native version, fingerprint, site lifecycle, media and
+ * link availability) and only replaces the projection of unified pages. */
+
+type Row = Record<string, unknown>
+type Context = {
+  rich: (value: unknown) => RichNode
+  resolve: (value: unknown, fallback?: 'pages') => PublicLink | null
+  image: (use: RouteImageUse, mediaId: string | null, alt?: unknown) => PublicImage
+}
+type ComponentProjection = {
+  project: (row: Row, context: Context, section: number) => Row | Row[] | null
+  imageIds?: (row: Row) => (string | null)[]
+}
+
+const nonEmpty = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined
+const link = (value: PublicLink | null): PublicLinkV2 | null => value ? { pathname: value.pathname, title: value.title } : null
+const galleryRows = (row: Row) => {
+  if (!Array.isArray(row.items) || row.items.length > galleryItems || !row.items.every(record)) throw new PublicReadError(503)
+  return row.items as Row[]
+}
+
+const components: Readonly<Record<string, ComponentProjection>> = {
+  heading: { project: row => ({ type: 'heading', level: Number(row.level), text: requiredString(row.text) }) },
+  'rich-text': { project: (row, { rich }) => ({ type: 'rich-text', body: rich(row.body) }) },
+  prose: { project: (row, { rich }) => [{ type: 'heading', level: 2, text: requiredString(row.heading) }, { type: 'rich-text', body: rich(row.body) }] },
+  faq: { project: row => ({ type: 'faq', items: array(row.items).map(item => ({ question: requiredString(item.question), answer: requiredString(item.answer) })) }) },
+  'governed-image': {
+    imageIds: row => [id(row.image)],
+    project: (row, { image }, section) => ({ type: 'image', ...(nonEmpty(row.heading) ? { heading: row.heading } : {}), image: image({ section }, id(row.image)) }),
+  },
+  hero: {
+    imageIds: row => [id(row.image)],
+    project: (row, { image }, section) => ({ type: 'hero', heading: requiredString(row.heading),
+      ...(nonEmpty(row.text) ? { text: row.text } : {}), image: image({ section }, id(row.image)) }),
+  },
+  gallery: {
+    imageIds: row => galleryRows(row).map(item => id(item.image)),
+    project: (row, { image }, section) => ({ type: 'gallery', ...(nonEmpty(row.heading) ? { heading: row.heading } : {}),
+      items: galleryRows(row).map((item, at) => ({ image: image({ section, item: at }, id(item.image)),
+        ...(nonEmpty(item.caption) ? { caption: item.caption } : {}) })) }),
+  },
+  video: {
+    project: row => {
+      try { return { type: 'video', ...parseVideoUrl(row.url), title: requiredString(row.title) } } catch { throw new PublicReadError(503) }
+    },
+  },
+  list: { project: row => ({ type: 'list', style: row.style === 'number' ? 'number' : 'bullet', items: array(row.items).map(item => requiredString(item.text)) }) },
+  links: {
+    project: (row, { resolve }) => ({ type: 'links', items: array(row.items).flatMap((item): Row[] => {
+      if (item.kind === 'external') {
+        try { return [{ kind: 'external', label: requiredString(item.label), url: validateExternalLink(item.url) }] } catch { throw new PublicReadError(503) }
+      }
+      // An internal link to a page that is not publicly available is omitted.
+      const target = link(resolve(item.page, 'pages'))
+      return target ? [{ kind: 'internal', label: requiredString(item.label), target }] : []
+    }) }),
+  },
+  itinerary: { project: row => ({ type: 'itinerary', stages: array(row.stages).map(stage => ({ day: stage.day, title: requiredString(stage.title), description: requiredString(stage.description) })) }) },
+  table: {
+    project: row => ({ type: 'table', caption: requiredString(row.caption), columns: array(row.columns).map(column => requiredString(column.label)),
+      rows: array(row.rows).map(tableRow => array(tableRow.cells).map(cell => typeof cell.value === 'string' ? cell.value : '')) }),
+  },
+  cta: {
+    project: (row, { resolve }) => {
+      const target = link(resolve(row.target))
+      return target ? { type: 'cta', heading: requiredString(row.heading), ...(nonEmpty(row.text) ? { text: row.text } : {}), label: requiredString(row.label), target } : null
+    },
+  },
+  selection: {
+    project: (row, { resolve }) => ({ type: 'related-content', heading: requiredString(row.heading),
+      items: (Array.isArray(row.items) ? row.items : []).flatMap(item => link(resolve(item)) ?? []) }),
+  },
+}
+
+/** Sections of a unified page in native order, with their image requirements. */
+export function componentSections(data: Row) {
+  const sections = data.sections ?? []
+  if (!Array.isArray(sections) || sections.length > 100) throw new PublicReadError(503)
+  return sections.map(row => {
+    if (!record(row) || typeof row.blockType !== 'string' || !Object.hasOwn(components, row.blockType)) throw new PublicReadError(503)
+    const block = components[row.blockType]
+    return { block: { imageIds: block.imageIds, project: (value: Row, context: unknown, section?: number) => block.project(value, context as Context, section ?? 0) as Row | null }, row }
+  })
+}
+
+export const pageV2Variant: V2Variant = {
+  sections: componentSections,
+  build: (data, { siteId, pathname, breadcrumbs, sections, context }) => {
+    const seo = record(data.seo) ? data.seo : {}
+    const body = context.rich(data.body)
+    const intro = Array.isArray(body.children) && body.children.length ? [{ type: 'rich-text', body }] : []
+    const result: PublicPageV2 = {
+      schemaVersion: 2, kind: 'page', siteId, pathname,
+      title: requiredString(data.title), summary: requiredString(data.summary),
+      seo: { title: requiredString(seo.title), description: requiredString(seo.description), indexIntent: seo.indexIntent === 'index' ? 'index' : 'noindex' },
+      breadcrumbs: breadcrumbs.map(({ pathname: path, title }) => ({ pathname: path, title })),
+      components: [...intro, ...sections.flatMap(({ block, row }, index) => block.project(row, context as never, index) ?? [])] as PublicPageV2['components'],
+    }
+
+    if (!isPublicPageV2(result)) throw new PublicReadError(503)
+    return result
+  },
+}
+
+export function readPublicPageV2(payload: Payload, siteId: string, pathname: string): Promise<PublicPageV2> {
+  return publicSnapshot(payload, ctx => projectRoute(ctx, siteId, pathname, false, pageV2Variant)) as Promise<PublicPageV2>
+}

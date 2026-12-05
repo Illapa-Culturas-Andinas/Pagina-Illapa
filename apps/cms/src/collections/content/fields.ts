@@ -24,7 +24,12 @@ const typeFields: Record<ContentType, () => Field[]> = {
     { name: 'editorialKind', type: 'select', required: true, options: ['guide', 'pillar', 'cluster', 'comparison'] },
     list('sources', [text('label', true), text('url', true), { name: 'consultedAt', type: 'date', required: true }]),
     { name: 'reviewedAt', type: 'date' }, { name: 'contentUpdatedAt', type: 'date' }],
-  pages: () => [{ name: 'pageKind', type: 'select', required: true, options: ['home', 'institutional', 'commercial-hub', 'library'] }],
+  // ADR-007 §2.4–2.5: the unified page owns a slug and a primary category; the
+  // server derives `pathname` from them (routing/derive.ts), never the editor.
+  pages: () => [{ name: 'pageKind', label: 'Perfil de contenido', type: 'select', required: true, defaultValue: 'generic', options: ['generic', 'home', 'institutional', 'commercial-hub', 'library'] },
+    { name: 'slug', label: 'Slug (segmento de la ruta)', type: 'text', maxLength: 80 },
+    { name: 'primaryCategory', label: 'Categoría principal', type: 'relationship', relationTo: 'categories', hasMany: false,
+      filterOptions: ({ data }) => ({ site: { equals: data?.site } }) }],
 }
 
 export function contentFields(type: ContentType): Field[] {

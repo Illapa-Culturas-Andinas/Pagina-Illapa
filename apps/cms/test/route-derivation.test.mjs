@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { categoryPathname, maxCategoryDepth, normalizeSegment, pagePathname, routeImpact } from '../src/routing/derive.ts'
+import { categoryPathname, maxCategoryDepth, normalizeSegment, ownerKey, pagePathname, routeImpact } from '../src/routing/derive.ts'
 
 const tree = entries => new Map(entries.map(([id, slug, parent = null]) => [id, { id, slug, parent }]))
 const es = tree([['dest', 'destinos'], ['cusco', 'cusco', 'dest'], ['puno', 'puno', 'dest'], ['blog', 'blog']])
@@ -61,14 +61,14 @@ test('route impact reports duplicate targets and collisions with routes kept by 
   const merged = new Map(es)
   merged.set('puno', { id: 'puno', slug: 'cusco-sur', parent: 'dest' })
   merged.set('cusco', { id: 'cusco', slug: 'cusco-sur', parent: 'dest' })
-  const reserved = new Map([['/destinos/cusco-sur/mercado/', 'other-page'], ['/destinos/cusco/lago/', 'a']])
+  const reserved = new Map([['/destinos/cusco-sur/mercado/', ownerKey('pages', 'other-page')], ['/destinos/cusco/lago/', ownerKey('pages', 'a')]])
   const report = routeImpact(pages, merged, reserved)
   assert.deepEqual(report.conflicts, [
     { pathname: '/destinos/cusco-sur/lago/', pageIds: ['a', 'b'], reason: 'duplicate-target' },
     { pathname: '/destinos/cusco-sur/mercado/', pageIds: ['c'], reason: 'reserved' },
   ])
   // A route the page itself already holds is not a conflict.
-  assert.deepEqual(routeImpact([pages[0]], merged, new Map([['/destinos/cusco-sur/lago/', 'a']])).conflicts, [])
+  assert.deepEqual(routeImpact([pages[0]], merged, new Map([['/destinos/cusco-sur/lago/', ownerKey('pages', 'a')]])).conflicts, [])
 })
 
 test('swapping routes between two pages is a conflict: outgoing routes stay reserved as history', () => {
@@ -78,7 +78,7 @@ test('swapping routes between two pages is a conflict: outgoing routes stay rese
     { id: 'p2', profile: 'generic', slug: 'tour', primaryCategory: 'y', publishedPathname: '/y/tour/' },
   ]
   const swapped = tree([['x', 'y'], ['y', 'x']])
-  const reserved = new Map([['/x/tour/', 'p1'], ['/y/tour/', 'p2']])
+  const reserved = new Map([['/x/tour/', ownerKey('pages', 'p1')], ['/y/tour/', ownerKey('pages', 'p2')]])
   const report = routeImpact(pages, swapped, reserved)
   assert.equal(report.changes.length, 2)
   assert.deepEqual(report.conflicts, [
@@ -86,4 +86,12 @@ test('swapping routes between two pages is a conflict: outgoing routes stay rese
     { pathname: '/y/tour/', pageIds: ['p1'], reason: 'reserved' },
   ])
   assert.deepEqual(routeImpact(pages, swapTree, reserved), { changes: [], conflicts: [] })
+})
+
+test('owners are compared by collection and document, including first publications', () => {
+  // A historical route of tours/7 blocks pages/7, even before the page is published.
+  const pages = [{ id: '7', profile: 'generic', slug: 'machu-picchu', primaryCategory: 'cusco', publishedPathname: null }]
+  const reserved = new Map([['/destinos/cusco/machu-picchu/', ownerKey('tours', '7')]])
+  assert.deepEqual(routeImpact(pages, es, reserved), { changes: [], conflicts: [{ pathname: '/destinos/cusco/machu-picchu/', pageIds: ['7'], reason: 'reserved' }] })
+  assert.deepEqual(routeImpact(pages, es, new Map([['/destinos/cusco/machu-picchu/', ownerKey('pages', '7')]])).conflicts, [])
 })

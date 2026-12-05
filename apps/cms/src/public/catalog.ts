@@ -43,13 +43,19 @@ async function availableRoutes(ctx: PublicContext, site: number, model: ContentM
   const fields = publicationFields(ctx.payload, model)
   const projection = getPublicProjection(model)
   if (!projection) throw new PublicReadError(503)
-  const candidates = rows.map(row => {
+  const candidates = rows.flatMap(row => {
     const native = byVersion.get(row.version_id!)
     const snapshot = native?.version
     if (!record(snapshot) || String(native?.parent) !== row.document_id || id(snapshot.site) !== String(site) ||
       snapshot.pathname !== row.pathname || fingerprint(snapshot, fields, site) !== row.content_hash) throw new PublicReadError(503)
-    const media = requiredMedia(snapshot, projection.sections?.(snapshot) ?? [])
-    return { pathname: row.pathname, media }
+    // ADR-007 §2.8: unified pages that v1 cannot represent are not listed by v1.
+    if (model === 'pages' && snapshot.pageKind === 'generic') return []
+    try {
+      return [{ pathname: row.pathname, media: requiredMedia(snapshot, projection.sections?.(snapshot) ?? []) }]
+    } catch (error) {
+      if (error instanceof PublicReadError && error.status === 404) return []
+      throw error
+    }
   })
   const media = await snapshotMedia(ctx, site, [...new Set(candidates.flatMap(candidate => candidate.media.ids))])
   return new Set(candidates.filter(candidate => hasRequiredMedia(candidate.media, media)).map(candidate => candidate.pathname))
@@ -112,7 +118,7 @@ export function readListing(payload: Payload, query: ListingQuery) {
       })
       for (const { pathname } of found.selected) {
         await ctx.checkBudget()
-        const content = await projectRoute(ctx, siteId, pathname)
+        const content = await projectRoute(ctx, siteId, pathname) as { title: string; summary: string }
         items.push({ pathname, title: content.title, summary: content.summary })
       }
       more = found.more
