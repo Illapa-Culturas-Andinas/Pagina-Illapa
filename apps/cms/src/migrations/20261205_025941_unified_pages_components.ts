@@ -10,7 +10,9 @@ import { assertDisposableDown } from '../operations/disposableDatabase'
  * application: PostgreSQL rejects using an enum value added in the same
  * transaction. Privileges of the new tables follow the role matrix.
  *
- * down: disposable databases only; it fails if a row already uses "generic".
+ * down: disposable databases only (rollback rehearsals). Rows using "generic" are
+ * mapped to "institutional" by the type conversion itself (no row triggers fire),
+ * which is lossy by design: production rollbacks restore from backup instead.
  */
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
@@ -480,11 +482,11 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   ALTER TABLE "pages" ALTER COLUMN "page_kind" SET DATA TYPE text;
   DROP TYPE "public"."enum_pages_page_kind";
   CREATE TYPE "public"."enum_pages_page_kind" AS ENUM('home', 'institutional', 'commercial-hub', 'library');
-  ALTER TABLE "pages" ALTER COLUMN "page_kind" SET DATA TYPE "public"."enum_pages_page_kind" USING "page_kind"::"public"."enum_pages_page_kind";
+  ALTER TABLE "pages" ALTER COLUMN "page_kind" SET DATA TYPE "public"."enum_pages_page_kind" USING (CASE WHEN "page_kind" = 'generic' THEN 'institutional' ELSE "page_kind" END)::"public"."enum_pages_page_kind";
   ALTER TABLE "_pages_v" ALTER COLUMN "version_page_kind" SET DATA TYPE text;
   DROP TYPE "public"."enum__pages_v_version_page_kind";
   CREATE TYPE "public"."enum__pages_v_version_page_kind" AS ENUM('home', 'institutional', 'commercial-hub', 'library');
-  ALTER TABLE "_pages_v" ALTER COLUMN "version_page_kind" SET DATA TYPE "public"."enum__pages_v_version_page_kind" USING "version_page_kind"::"public"."enum__pages_v_version_page_kind";
+  ALTER TABLE "_pages_v" ALTER COLUMN "version_page_kind" SET DATA TYPE "public"."enum__pages_v_version_page_kind" USING (CASE WHEN "version_page_kind" = 'generic' THEN 'institutional' ELSE "version_page_kind" END)::"public"."enum__pages_v_version_page_kind";
   DROP INDEX "pages_primary_category_idx";
   DROP INDEX "_pages_v_version_version_primary_category_idx";
   ALTER TABLE "pages" ALTER COLUMN "page_kind" DROP DEFAULT;
