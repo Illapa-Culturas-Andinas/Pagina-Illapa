@@ -7,6 +7,11 @@ import { currentActor, lockAuthority } from '../editorial/authority.ts'
 import { globalAccess, hasGlobalCapability, requireGlobalCapability } from '../access/permissions.ts'
 
 const manage = globalAccess('users.manage')
+
+// Payload's own forgot-password operation updates two fields through Local API
+// before the caller has authenticated. Authorize that service write once, in
+// its originating transaction, without exposing it to ordinary user updates.
+const passwordRecovery = new WeakMap<PayloadRequest, { transaction: string | number; email: string }>()
 const managerOrSelf: Access = async ({ req }) => await manage({ req }) || (req.user ? { id: { equals: req.user.id } } : false)
 const read: Access = async ({ req }) => await hasGlobalCapability(req, 'memberships.manage') ||
   await hasGlobalCapability(req, 'audit.read') || managerOrSelf({ req })
@@ -71,7 +76,26 @@ export const Users: CollectionConfig = {
     delete: manage,
   },
   hooks: {
+    beforeOperation: [async ({ operation, req, args }) => {
+      if (operation === 'forgotPassword') {
+        const transaction = await req.transactionID
+        const email = args.data.email
+        if (transaction != null && typeof email === 'string') {
+          passwordRecovery.set(req, { transaction, email: email.trim().toLowerCase() })
+        }
+      }
+      return args
+    }],
     beforeChange: [async ({ data, operation, originalDoc, req }) => {
+      const recovery = passwordRecovery.get(req)
+      if (recovery && operation === 'update') {
+        passwordRecovery.delete(req)
+        if (recovery.transaction === await req.transactionID && recovery.email === originalDoc?.email &&
+            typeof data.resetPasswordToken === 'string' && typeof data.resetPasswordExpiration === 'string') {
+          return { email: originalDoc.email, role: originalDoc.role,
+            resetPasswordToken: data.resetPasswordToken, resetPasswordExpiration: data.resetPasswordExpiration }
+        }
+      }
       // Payload's first-register operation can bypass collection access.
       // Guard the write itself, including that path, with the CLI capability.
       const provisioning = operation === 'create' && Reflect.get(req.context, trustedProvisioning) === true

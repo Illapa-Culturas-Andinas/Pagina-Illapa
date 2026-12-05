@@ -1,5 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type PayloadRequest } from 'payload'
+import { cache } from 'react'
 import { accessibleSites, activeSiteKey } from '../editorial/activeSite.ts'
 import { currentActor, lockAuthority, requireEditorialIdentity, transactionDB } from '../editorial/authority.ts'
 import type { GlobalCapability, SiteCapability, pageCapabilities } from './capabilities.ts'
@@ -37,23 +38,24 @@ async function readUnderGuard<T>(req: PayloadRequest, actor: number, read: (db: 
   }
 }
 
-const requestGlobals = new WeakMap<PayloadRequest, Promise<GlobalCapability[]>>()
-
-/** Reuse the read snapshot within Payload's permission fan-out. Mutations
- * always consult live authority on their own guarded transaction. */
-export function requestAuthorityRead<T>(req: PayloadRequest, snapshots: WeakMap<PayloadRequest, Promise<T>>, read: () => Promise<T>) {
-  if (req.transactionID != null) return read()
-  const snapshot = snapshots.get(req) ?? read()
-  snapshots.set(req, snapshot)
-  return snapshot
+/** React scopes this memo to the current server render. Outside React, every
+ * invocation runs the query, including Local API callers reusing a req object. */
+export function requestAuthorityRead<T>(read: (req: PayloadRequest, actor: number) => Promise<T>) {
+  const duringRender = cache(read)
+  return (req: PayloadRequest) => {
+    const actor = requireEditorialIdentity(req)
+    return req.transactionID != null ? read(req, actor) : duringRender(req, actor)
+  }
 }
+
+const readGlobals = requestAuthorityRead((req, actor) => readAuthority(req, async db => {
+  const { rows } = await db.execute<{ capability: GlobalCapability }>(sql`SELECT illapa_global_capabilities(${actor}) AS capability`)
+  return rows.map(row => row.capability)
+}))
 
 export async function globalCapabilities(req: PayloadRequest): Promise<GlobalCapability[]> {
   if (!req.user || req.user.collection !== 'users') return []
-  return requestAuthorityRead(req, requestGlobals, () => readAuthority(req, async (db, id) => {
-    const { rows } = await db.execute<{ capability: GlobalCapability }>(sql`SELECT illapa_global_capabilities(${id}) AS capability`)
-    return rows.map(row => row.capability)
-  }))
+  return readGlobals(req)
 }
 
 export async function hasGlobalCapability(req: PayloadRequest, capability: GlobalCapability): Promise<boolean> {

@@ -15,6 +15,7 @@ import { assertSameOrigin } from '../editorial/workspace'
 import { definitionSlug, delegatedSites } from './guard'
 import { DeclarativeError, onlyKeys, plainObject } from './schema'
 import { attest } from '../operations/attestation'
+import { attestAuthorityActor } from '../operations/identityAttestation'
 
 export const exposureSlug = 'declarative-exposures'
 export const exposureDecisions = ['enable', 'disable'] as const
@@ -71,6 +72,7 @@ async function prepareExposure(req: PayloadRequest, input: unknown) {
     const fields = await db.execute(sql`SELECT 1 FROM declarative_definitions_attributes WHERE _parent_id = ${definition as number} AND is_public LIMIT 1`)
     if (!fields.rows.length) conflict('The version has no field marked public')
   }
+  await attestAuthorityActor(db, actor.id)
   await db.execute(sql`SELECT set_config('illapa.declarative_actor', ${String(actor.id)}, true)`)
   // The exposure row is the next decision this transaction writes.
   await attest(db, 'declarative_exposures', { definition_id: definition as number, site_id: target.site_id, actor_id: actor.id, decision, reason })

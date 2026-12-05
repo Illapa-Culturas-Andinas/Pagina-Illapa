@@ -23,9 +23,10 @@ export async function UsersView(props: AdminViewServerProps) {
     hasGlobalCapability(req, 'users.manage'), hasGlobalCapability(req, 'roles.manage'),
     hasGlobalCapability(req, 'memberships.manage'), hasGlobalCapability(req, 'audit.read'),
   ])
-  const params = new URL(req.url ?? '', 'http://localhost').searchParams
-  const email = (params.get('email') ?? '').trim().slice(0, 254)
-  const site = (params.get('site') ?? '').trim().slice(0, 64)
+  const emailParam = props.searchParams?.email
+  const siteParam = props.searchParams?.site
+  const email = typeof emailParam === 'string' ? emailParam.trim().slice(0, 254) : ''
+  const site = typeof siteParam === 'string' ? siteParam.trim().slice(0, 64) : ''
   const result = audit && email ? await effectivePermissions(req, email, site) : undefined
   const events = audit ? await readAuthority(req, async (db, actor) => (await db.execute<{
     id: number; actor_id: number | null; entity: string; operation: string; occurred_at: Date
@@ -49,10 +50,10 @@ export async function UsersView(props: AdminViewServerProps) {
         <h2 id="permisos-efectivos">Permisos efectivos</h2>
         <form method="get" action="/admin/personas">
           <p><label>Correo de la persona <input type="email" name="email" required maxLength={254} defaultValue={email} /></label></p>
-          <p><label>Sitio <select name="site" defaultValue={site}>
+          <p><label htmlFor="effective-site">Sitio</label> <select id="effective-site" name="site" defaultValue={site}>
             <option value="">Permisos globales</option>
             {sites?.docs.map(item => <option value={item.siteId} key={item.id}>{item.name}</option>)}
-          </select></label></p>
+          </select></p>
           <button type="submit">Consultar permisos</button>
         </form>
         {email && !result && <p role="status">No se encontró una cuenta con ese correo.</p>}
