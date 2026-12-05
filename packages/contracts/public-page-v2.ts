@@ -31,6 +31,21 @@ export type PublicComponentV2 =
   | { type: 'related-content'; heading: string; items: PublicLinkV2[] }
   | { type: 'hero'; heading: string; text?: string; image: PublicImage }
 
+/** TER-46/47 (additive): identity of the instance a component comes from.
+ * `origin: 'template'` fills the slot `slotId` of the linked global template;
+ * `origin: 'local'` belongs to the page only (free page or local extension).
+ * Absent on the introduction projected from the page body. Hidden instances
+ * are never part of the response. */
+export type PublicComponentInstanceV2 = { id: string; origin: 'template' | 'local'; slotId?: string }
+
+/** TER-46/47 (additive): traceability of the composition actually served: the
+ * approved page revision and, for a linked page, the template publication whose
+ * structure decided order and inherited composition. */
+export type PublicCompositionV2 = {
+  page: { id: string; version: string }
+  template: { id: string; version: number; mode: 'fixed' | 'flexible' } | null
+}
+
 export type PublicPageV2 = {
   schemaVersion: 2
   kind: 'page'
@@ -40,7 +55,10 @@ export type PublicPageV2 = {
   summary: string
   seo: { title: string; description: string; indexIntent: 'index' | 'noindex' }
   breadcrumbs: PublicLinkV2[]
-  components: PublicComponentV2[]
+  /** In effective order: template slots and local components already combined by the CMS. */
+  components: (PublicComponentV2 & { instance?: PublicComponentInstanceV2 })[]
+  /** Always sent by the CMS since TER-46; optional for consumers of older responses. */
+  composition?: PublicCompositionV2
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
@@ -75,14 +93,24 @@ const components: Record<PublicComponentV2['type'], (value: Record<string, unkno
   hero: v => str(v.heading, 500) && opt(v.text) && image(v.image),
 }
 
+const stableId = (value: unknown) => str(value, 64) && /^[A-Za-z0-9_-]+$/.test(value)
+const instance = (value: unknown) => value === undefined || isRecord(value) && keys(value, ['id', 'origin', 'slotId']) && stableId(value.id) &&
+  (value.origin === 'template' ? stableId(value.slotId) : value.origin === 'local' && value.slotId === undefined)
+const composition = (value: unknown) => value === undefined || isRecord(value) && keys(value, ['page', 'template']) &&
+  isRecord(value.page) && keys(value.page, ['id', 'version']) && str(value.page.id, 32) && /^[1-9]\d*$/.test(value.page.id as string) &&
+  str(value.page.version, 32) && /^[1-9]\d*$/.test(value.page.version as string) &&
+  (value.template === null || isRecord(value.template) && keys(value.template, ['id', 'version', 'mode']) && str(value.template.id, 32) &&
+    /^[1-9]\d*$/.test(value.template.id as string) && Number.isInteger(value.template.version) && (value.template.version as number) >= 1 &&
+    (value.template.mode === 'fixed' || value.template.mode === 'flexible'))
+
 export function isPublicComponentV2(value: unknown): value is PublicComponentV2 {
   return isRecord(value) && typeof value.type === 'string' && Object.hasOwn(components, value.type) &&
-    components[value.type as PublicComponentV2['type']](value)
+    components[value.type as PublicComponentV2['type']](value) && instance(value.instance)
 }
 
 export function isPublicPageV2(value: unknown): value is PublicPageV2 {
   return isRecord(value) && value.schemaVersion === 2 && value.kind === 'page' && str(value.siteId, 64) && path(value.pathname) &&
     str(value.title, 500) && str(value.summary, 4000) && isRecord(value.seo) &&
     str(value.seo.title, 500) && str(value.seo.description, 4000) && (value.seo.indexIntent === 'index' || value.seo.indexIntent === 'noindex') &&
-    list(value.breadcrumbs, 10, link) && list(value.components, publicComponentsLimit, isPublicComponentV2)
+    list(value.breadcrumbs, 10, link) && list(value.components, publicComponentsLimit, isPublicComponentV2) && composition(value.composition)
 }

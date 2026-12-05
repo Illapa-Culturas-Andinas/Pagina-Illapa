@@ -119,9 +119,17 @@ export function contentMedia(data: Row, { image }: Pick<Context, 'image'>) {
     gallery: rows.filter(row => row.usage === 'gallery').map((row, item) => image({ slot: 'gallery', item }, id(row.asset), row.alt)) }
 }
 
+const compositionValue = (value: unknown) => value === true || typeof value === 'string' && value !== ''
+
 export function pageSections(data: Row): { block: BlockProjection; row: Row }[] {
   const sections = data.sections ?? []
   if (!Array.isArray(sections) || sections.length > 100) throw new PublicReadError(503)
+  // TER-46/47: v1 is frozen and has no notion of linked templates, hidden
+  // instances or anchored local components. A page using any of them is not
+  // representable in v1 (as with v2-only blocks), so v1 never serves hidden data.
+  if (data.template != null || sections.some(row => record(row) && ['slot', 'placement', 'anchor', 'hidden'].some(key => compositionValue(row[key])))) {
+    throw new PublicReadError(404)
+  }
   return sections.map(row => {
     // ADR-007 §2.8: v1 is frozen. Components of the v2 catalog are valid content
     // that v1 cannot represent: the page is unavailable through v1, not corrupt.

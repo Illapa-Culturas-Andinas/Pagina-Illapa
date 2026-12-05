@@ -18,6 +18,8 @@ import * as migration_20261127_100001_db_authority from './20261127_100001_db_au
 import * as migration_20261202_120000_identity_attestation from './20261202_120000_identity_attestation';
 import * as migration_20261205_025941_unified_pages_components from './20261205_025941_unified_pages_components';
 import * as migration_20261205_031000_pages_generic_default from './20261205_031000_pages_generic_default';
+import * as migration_20261205_232030_ter46_templates from './20261205_232030_ter46_templates';
+import * as migration_20261205_233000_ter47_promotions from './20261205_233000_ter47_promotions';
 
 export const migrations = [
   {
@@ -119,5 +121,15 @@ export const migrations = [
     up: migration_20261205_031000_pages_generic_default.up,
     down: migration_20261205_031000_pages_generic_default.down,
     name: '20261205_031000_pages_generic_default',
+  },
+  {
+    up: migration_20261205_232030_ter46_templates.up,
+    down: migration_20261205_232030_ter46_templates.down,
+    name: '20261205_232030_ter46_templates',
+  },
+  {
+    up: migration_20261205_233000_ter47_promotions.up,
+    down: migration_20261205_233000_ter47_promotions.down,
+    name: '20261205_233000_ter47_promotions',
   },
 ];
