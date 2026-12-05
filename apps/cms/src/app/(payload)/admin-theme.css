@@ -167,4 +167,4 @@ html[data-theme='dark'] :focus-visible { outline: 2px solid #a19dff; outline-off
 /* Keep the active site name readable next to the content language indicator. */
 .illapa-site-selector select { min-width: 13rem; max-width: 18rem; }
 /* Payload fades the end of the header actions; keep the selector clear of that gradient. */
-.illapa-site-selector { margin-right: calc(var(--base) * 1.5); }
+.illapa-site-selector { margin-right: calc(var(--base) * 3.5); }
