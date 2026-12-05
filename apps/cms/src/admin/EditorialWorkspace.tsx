@@ -59,11 +59,13 @@ const mediaKindLabel = (kind?: string) => kind === 'document' ? 'PDF (documento)
 const mediaKindShort = (kind?: string) => kind === 'document' ? 'PDF' : kind === 'image' ? 'Imagen' : ''
 const mediaStateLabel = (state?: string) => ({ draft: 'borrador', 'in-review': 'en revisión', approved: 'aprobado', published: 'publicado' }[state ?? ''] ?? state ?? '')
 const mediaUsageKind = (usage: unknown): MediaKind | undefined => usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' || usage === 'hero' ? 'image' : undefined
+/** Payload fills an English default label from the field name; only an explicit, different label wins over the Spanish catalogue. */
+const customLabel = (field: Field) => field.label && field.label.replace(/[^a-z0-9]/gi, '').toLowerCase() !== field.name.replace(/[^a-z0-9]/gi, '').toLowerCase() ? field.label : undefined
 const fieldLabel = (field: Field, collection: string) => field.name === 'parent' && collection === 'destinations'
   ? 'Destino padre'
   : field.name === 'title' && collection === 'site-settings'
     ? field.label ?? label(field.name)
-    : field.label ?? labels[field.name] ?? field.name
+    : customLabel(field) ?? labels[field.name] ?? field.label ?? field.name
 const fieldTitle = (field: Field, collection: string) => fieldLabel(field, collection) + (field.required ? ' *' : '')
 const describedIds = (...ids: (string | undefined)[]) => { const list = ids.filter(Boolean); return list.length ? list.join(' ') : undefined }
 
@@ -174,7 +176,8 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
 function Fields({ fields, data, update, choices, readOnly, collection, prefix = '', mediaKindHint }: {
   fields: Field[]; data: Data; update: (data: Data) => void; choices: Workspace['choices']; readOnly: boolean; collection: string; prefix?: string; mediaKindHint?: MediaKind
 }) {
-  return <>{fields.map(field => {
+  // Row identities and block names are Payload internals, never editorial fields.
+  return <>{fields.filter(field => field.name !== 'id' && field.name !== 'blockName').map(field => {
     const value = data[field.name], id = prefix + field.name
     const set = (nextValue: unknown) => update({ ...data, [field.name]: nextValue })
     const baseLabel = fieldLabel(field, collection)
