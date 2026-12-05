@@ -1,6 +1,7 @@
 import { APIError } from 'payload'
 import { ComponentPolicyError, componentLimits, parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
 import { publicComponentsLimit } from '../../../../packages/contracts/public-page-v2.ts'
+import { isStableId, placements } from './composition/model.ts'
 
 /** ADR-007 §2.6–2.7: component rules the generic field walk cannot express.
  * Runs on every draft save (format of the values present) and, with
@@ -29,9 +30,13 @@ export function validateComponents(sections: unknown, complete: boolean) {
   // introduction (body) adds one and each legacy 'prose' block projects into two.
   const projected = 1 + sections.length + sections.filter(row => record(row) && row.blockType === 'prose').length
   if (projected > publicComponentsLimit) fail('sections', `la página publicaría ${projected} componentes y el contrato público admite ${publicComponentsLimit}. Reduzca componentes o bloques de texto con encabezado (v1).`)
+  validateInstances(sections)
+  const strict = complete
   sections.forEach((row, index) => {
     if (!record(row)) fail(`sections.${index}`, 'formato no válido')
     const at = `componente ${index + 1}`
+    // A hidden instance keeps unfinished data; it must be completed to be shown (TER-47).
+    const complete = strict && row.hidden !== true
     if (row.blockType === 'video' && filled(row.url)) policy(`${at} (vídeo)`, () => parseVideoUrl(row.url))
     if (row.blockType === 'links' && Array.isArray(row.items)) row.items.forEach((item, position) => {
       if (!record(item)) return
@@ -53,5 +58,33 @@ export function validateComponents(sections: unknown, complete: boolean) {
         if (complete && cells !== columns) fail(`${at} (fila ${position + 1})`, `debe tener exactamente ${columns} celdas, una por columna`)
       })
     }
+  })
+}
+
+/** TER-46/47 · Structural rules of component instances (pure; the template side
+ * is checked against its publications in composition/store.ts). */
+function validateInstances(sections: unknown[]) {
+  const seen = new Set<string>(), slots = new Set<string>()
+  sections.forEach((row, index) => {
+    if (!record(row)) return
+    const at = `componente ${index + 1}`
+    const value = (key: string) => row[key] == null || row[key] === '' ? null : row[key]
+    const instance = value('instanceId'), slot = value('slot'), placement = value('placement'), anchor = value('anchor')
+    if (instance !== null) {
+      if (!isStableId(instance)) fail(at, 'identificador de instancia no válido')
+      if (seen.has(instance)) fail(at, 'identificador de instancia duplicado')
+      seen.add(instance)
+    }
+    if (row.hidden != null && typeof row.hidden !== 'boolean') fail(at, 'visibilidad no válida')
+    if (slot !== null) {
+      if (!isStableId(slot)) fail(at, 'componente de plantilla no válido')
+      if (slots.has(slot)) fail(at, 'dos componentes de la página ocupan el mismo componente de la plantilla')
+      if (placement !== null || anchor !== null) fail(at, 'un componente de la plantilla no admite posición local')
+      if (row.blockType === 'prose') fail(at, 'el bloque de texto v1 no puede ocupar un componente de plantilla')
+      slots.add(slot)
+    }
+    if (placement !== null && !(placements as readonly unknown[]).includes(placement)) fail(at, 'posición local no válida')
+    if ((placement === 'before' || placement === 'after') !== (anchor !== null)) fail(at, 'indique el componente de referencia solo para «antes de» o «después de»')
+    if (anchor !== null && !isStableId(anchor)) fail(at, 'componente de referencia no válido')
   })
 }

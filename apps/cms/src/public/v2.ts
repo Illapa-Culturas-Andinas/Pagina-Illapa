@@ -1,6 +1,8 @@
 import type { Payload } from 'payload'
 import { parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
-import { isPublicPageV2, type PublicLinkV2, type PublicPageV2 } from '../../../../packages/contracts/public-page-v2.ts'
+import { isPublicPageV2, type PublicComponentInstanceV2, type PublicLinkV2, type PublicPageV2 } from '../../../../packages/contracts/public-page-v2.ts'
+import { resolveComposition } from '../editorial/composition/resolve.ts'
+import { compositionOf } from './read-cache.ts'
 import { galleryItems } from './contract.ts'
 import { array, id, record, requiredString, type RouteImageUse } from './projections.ts'
 import { PublicReadError } from './query.ts'
@@ -83,16 +85,30 @@ const components: Readonly<Record<string, ComponentProjection>> = {
   },
 }
 
-/** Sections of a unified page in native order, with their image requirements. */
+/** TER-46/47 · Effective components of a unified page: the latest publication
+ * of its linked template combined with this approved revision (or, for a free
+ * page, its own visible instances in stored order). Hidden instances, retired
+ * slots and unresolved locals never reach the projection, its media
+ * requirements or its links. `index` is the native position of the instance in
+ * the revision: image URLs stay bound to the instance, not to its place. */
 export function componentSections(data: Row) {
   const sections = data.sections ?? []
   if (!Array.isArray(sections) || sections.length > 100) throw new PublicReadError(503)
-  return sections.map(row => {
-    if (!record(row) || typeof row.blockType !== 'string' || !Object.hasOwn(components, row.blockType)) throw new PublicReadError(503)
+  const composition = compositionOf(data)
+  // Every snapshot is read through read-cache.ts; a linked page without its
+  // template publication in the same snapshot is never served.
+  if (!composition && data.template != null) throw new PublicReadError(503)
+  const resolved = resolveComposition({ pageId: composition?.page ?? null, sections, template: composition?.template ?? null })
+  return resolved.entries.map(({ row, index, instanceId, origin, slotId }) => {
+    if (typeof row.blockType !== 'string' || !Object.hasOwn(components, row.blockType)) throw new PublicReadError(503)
     const block = components[row.blockType]
-    return { block: { imageIds: block.imageIds, project: (value: Row, context: unknown, section?: number) => block.project(value, context as Context, section ?? 0) as Row | null }, row }
+    const instance: PublicComponentInstanceV2 = { id: instanceId, origin, ...(slotId ? { slotId } : {}) }
+    // `prose` projects into two components (an array); build() flattens it.
+    return { block: { imageIds: block.imageIds, project: (value: Row, context: unknown, section?: number) => block.project(value, context as Context, section ?? index) as Row | null }, row, index, instance }
   })
 }
+
+type Section = ReturnType<typeof componentSections>[number]
 
 export const pageV2Variant: V2Variant = {
   sections: componentSections,
@@ -100,12 +116,20 @@ export const pageV2Variant: V2Variant = {
     const seo = record(data.seo) ? data.seo : {}
     const body = context.rich(data.body)
     const intro = Array.isArray(body.children) && body.children.length ? [{ type: 'rich-text', body }] : []
+    const composition = compositionOf(data)
+    if (!composition) throw new PublicReadError(503)
+    const projected = (sections as Section[]).flatMap(({ block, row, index, instance }) => {
+      const value = block.project(row, context as never, index)
+      return (Array.isArray(value) ? value : value ? [value] : []).map(component => ({ ...component, instance }))
+    })
     const result: PublicPageV2 = {
       schemaVersion: 2, kind: 'page', siteId, pathname,
       title: requiredString(data.title), summary: requiredString(data.summary),
       seo: { title: requiredString(seo.title), description: requiredString(seo.description), indexIntent: seo.indexIntent === 'index' ? 'index' : 'noindex' },
       breadcrumbs: breadcrumbs.map(({ pathname: path, title }) => ({ pathname: path, title })),
-      components: [...intro, ...sections.flatMap(({ block, row }, index) => block.project(row, context as never, index) ?? [])] as PublicPageV2['components'],
+      components: [...intro, ...projected] as PublicPageV2['components'],
+      composition: { page: { id: composition.page, version: composition.version },
+        template: composition.template ? { id: composition.template.id, version: composition.template.version, mode: composition.template.structure.mode } : null },
     }
 
     if (!isPublicPageV2(result)) throw new PublicReadError(503)
