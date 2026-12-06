@@ -7,6 +7,7 @@ export function MarketNavigation({ locale, languages }: { locale: Locale; langua
   const labels = { en: copy.english, es: copy.spanish, pt: copy.portuguese }
   const links = languages.filter(language =>
     language.path === localePaths[language.locale] && language.siteId === defaultSiteByLocale[language.locale])
+  if (!links.length) return null
   return <nav aria-label={copy.languages}>
     {links.map(language => <a key={language.siteId} href={language.path} lang={language.locale}
       aria-current={language.locale === locale ? 'page' : undefined}>{labels[language.locale]}</a>)}

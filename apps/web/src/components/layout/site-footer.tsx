@@ -8,7 +8,7 @@ const networks = { facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTu
 export function SiteFooter({ site, settings }: { site: MarketSite; settings: PublicSettingsV2 }) {
   const { contact, footerColumns, footerNavigation, socialLinks } = settings
   if (!contact && !footerNavigation.length && !footerColumns.length && !socialLinks.length) return null
-  const copy = translations[settings.locale]
+  const copy = translations[site.locale]
   return <footer className="site-footer">
     <div className="site-footer__content">
       {footerNavigation.length > 0 && <nav aria-label={copy.navigation.footer}><SiteMenu items={footerNavigation} site={site} /></nav>}
