@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto'
 import { settingsV2Fields } from '../collections/siteSettingsPolicy.ts'
 
 /** Taxonomy fields that historical term snapshots may lack. */
-export const taxonomyMetadata = ['slug', 'sortOrder', 'indexIntent', 'image']
+export const taxonomyMetadata = ['slug', 'sortOrder', 'indexIntent', 'image',
+  // ADR-007 §2.3 category configuration (TER-37), absent from earlier snapshots.
+  'defaultProfile', 'landingPage', 'seoTitle', 'seoDescription']
+/** ADR-007 §2.4 profile fields (TER-37/42): NULL in every page version written
+ * before them; an absent value keeps the digest those versions were approved with. */
+export const profileFields = ['profileDefinition', 'profileVersion', 'profileData']
 
 /** Digest of the approved native version. Pure: shared by the editorial command
  * and the public projections, and unit-testable without Payload. */
@@ -15,7 +20,8 @@ export function fingerprint(version: object, fields: readonly string[], site: nu
   // Historical snapshots predate taxonomy assignments. Payload materializes absent hasMany values as [].
   // Settings snapshots approved before branding and submenus carry neither value.
   const settings = kind === 'site-settings'
-  const digestFields = fields.filter(key => !(['categories', 'tags'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length) &&
+  const digestFields = fields.filter(key => !(['categories', 'tags', 'relatedPages'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length) &&
+    !(profileFields.includes(key) && Reflect.get(version, key) == null) &&
     !(kind === 'taxonomy' && taxonomyMetadata.includes(key) && Reflect.get(version, key) == null) &&
     !(settings && (key === 'logo' || settingsV2Fields.includes(key)) && absent(Reflect.get(version, key))) &&
     // ADR-007 M1 adds slug and primaryCategory to existing page versions as NULL:

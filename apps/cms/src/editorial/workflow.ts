@@ -12,7 +12,10 @@ import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlu
 import { fingerprint, fingerprintAlgorithm, verifiesFingerprint } from './fingerprint'
 import { directPublicationPolicy, selectedPolicy, checkPolicy } from './policy'
 import { attest } from '../operations/attestation'
-import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStable, assertNotCategoryPath, assertPageRoute, derivePageRoute, derivesRoute } from './pageRoutes'
+import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStable, assertLandingPage, assertNotCategoryPath, assertPageRoute, categoryDefaultProfile, derivePageRoute, derivesRoute } from './pageRoutes'
+import { resolvePageProfile } from '../profiles/resolve'
+import { parseProfileData, ProfileDataError } from '../profiles/validate'
+import type { ProfileDefinition } from '../profiles/model'
 import { assertInstanceIdentity, validateComponents } from './components'
 import { effectiveSections, type DB } from './composition/store'
 import { activeSiteKey } from './activeSite'
@@ -23,6 +26,7 @@ type State = 'draft' | 'in-review' | 'approved' | 'published' | 'rejected'
 type Resource = { document_id: string; site_id: number; version_id: string; author_id: number; state: State }
 
 function invalid(message: string): never { throw new APIError(message, 409) }
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new APIError('Object required', 400)
   return value as Record<string, unknown>
@@ -125,6 +129,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
     // TER-47 (A3): references of the components a page revision publishes; the
     // others are retained editorial data (composition/store.ts effectiveSections).
     const effective = (content: Record<string, unknown>) => slug === 'pages' ? effectiveSections(db as unknown as DB, id || null, content.template, content.sections) : Promise.resolve(null)
+    // ADR-007 §2.4: the profile a page version declares structures its profileData.
+    const profileOf = (content: Record<string, unknown>): Promise<ProfileDefinition | null> => slug === 'pages' ? resolvePageProfile(db, site, content) : Promise.resolve(null)
     if (action === 'create' || action === 'edit') {
       const raw = object(command.content)
       const previous = action === 'edit' ? await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 }) : {}
@@ -144,7 +150,28 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (termSlug !== oldSlug) slugChange = { from: oldSlug ?? null, to: termSlug }
       }
       if (slug === 'tours' && Reflect.get(previous, 'productIdentity') && content.productIdentity !== undefined && content.productIdentity !== Reflect.get(previous, 'productIdentity')) invalid('La identidad del producto es estable; cree otro producto si corresponde')
+      // A category may suggest the profile of a page created inside it.
+      if (slug === 'pages' && action === 'create' && content.pageKind === undefined && content.primaryCategory != null) {
+        const suggested = await categoryDefaultProfile(db, site, content.primaryCategory)
+        if (suggested) content.pageKind = suggested
+      }
       const merged = { ...Object.fromEntries(fields.map(key => [key, Reflect.get(previous, key)])), ...content }
+      let profile: ProfileDefinition | null = null
+      if (slug === 'pages') {
+        profile = await resolvePageProfile(db, site, merged)
+        // Normalized server value; the version of the profile schema is fixed here.
+        try { content.profileData = merged.profileData = parseProfileData(profile, merged.profileData, false).data } catch (error) {
+          if (error instanceof ProfileDataError) throw new APIError(`Contenido inválido: ${error.message}`, 400)
+          throw error
+        }
+        content.profileVersion = merged.profileVersion = profile.fields.length ? profile.version : null
+        if (profile.pageKind !== 'declarative') content.profileDefinition = merged.profileDefinition = null
+        const before = Reflect.get(previous, 'profileData') as Record<string, unknown> | null | undefined
+        if (Reflect.get(previous, 'pageKind') === 'tour' && before?.productIdentity && (merged.pageKind !== 'tour' ||
+          !sameValue((merged.profileData as Record<string, unknown> | null)?.productIdentity, before.productIdentity))) {
+          invalid('La identidad del producto de un tour es estable; cree otra página si corresponde')
+        }
+      }
       // ADR-007: unified pages (slug or primary category, or created without a
       // typed route) get a server-derived route. Legacy pages without
       // slug or category keep their reviewed pathname until an editor opts in.
@@ -160,10 +187,11 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         await assertCategoryDepth(db, site, merged.parent)
         if (id) await assertCategoryRoutesStable(db, site, id, { slug: merged.slug, parent: merged.parent })
         await assertCategoryPathsFree(db, site, id || null, { slug: merged.slug, parent: merged.parent })
+        await assertLandingPage(db, site, id || null, merged.landingPage, 'draft')
       }
       if (routable) { try { assertHomeRoute(slug, merged) } catch (error) { throw new APIError((error as Error).message, 400) } }
       const settingsWrite = settings ? { previous } : undefined
-      const refs = validateContent(schema, merged, false, await effective(merged), settingsWrite)
+      const refs = validateContent(schema, merged, false, await effective(merged), settingsWrite, profile)
       await authorizeReferences(req, refs, site, slug, id, publishedOnly)
       if (taxonomy && id) await protectTermParent(db, slug, id, merged.parent, 'draft')
       writes.add(req)
@@ -177,7 +205,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (!versions.docs[0]) throw new APIError('Native version missing', 500)
       version = String(versions.docs[0].id)
       const saved = Object.fromEntries(fields.map(key => [key, Reflect.get(versions.docs[0].version, key)]))
-      const savedRefs = validateContent(schema, saved, false, await effective(saved), settingsWrite)
+      const savedRefs = validateContent(schema, saved, false, await effective(saved), settingsWrite, await profileOf(saved))
       await authorizeReferences(req, savedRefs, site, slug, id, publishedOnly)
       const hash = fingerprint(versions.docs[0].version, fields, site, evidenceKind)
       await attest(db, 'editorial_revisions', { collection: slug, document_id: id, version_id: version, author_id: actor, site_id: site, content_hash: hash })
@@ -201,7 +229,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
         if (taxonomy) requireSnapshotSlug(content.slug)
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
-        const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined)
+        const profile = await profileOf(content)
+        const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined, profile)
         await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
         if (slug === 'pages') await assertPageRoute(db, site, content, 'draft')
         if (routable) {
@@ -210,7 +239,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           const change = content.routeChange as { reason?: string; note?: string; decision?: string } | undefined
           if (old.rows[0] && old.rows[0].pathname !== content.pathname && (!change?.reason?.trim() || !change.note?.trim() || !change.decision)) invalid('Documente motivo, decisión e impacto del cambio de URL antes de enviar a revisión')
         }
-        recordedPolicy = await selectedPolicy(req, site, slug)
+        recordedPolicy = await selectedPolicy(req, site, slug, profile?.key ?? null)
         next = 'in-review'
       } else if (action === 'approve' || action === 'reject') {
         if (state !== 'in-review') invalid('Version must be in review')
@@ -221,7 +250,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           if (!snapshot) invalid('Native snapshot required')
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)]))
           if (taxonomy) requireSnapshotSlug(content.slug)
-          const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined)
+          const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined, await profileOf(content))
           await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
           if (slug === 'pages') validateComponents(content.sections, true)
         }
@@ -232,10 +261,11 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       } else if (publishing) {
         if (!snapshot || !snapshotHash) invalid('Native snapshot required')
         const content = Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)]))
+        const profile = await profileOf(content)
         let reviewer: number | null = null
         if (direct) {
           if (!['draft', 'rejected'].includes(state)) invalid('La publicación directa requiere un borrador vigente.')
-          recordedPolicy = await directPublicationPolicy(req, site, slug, content.pageKind)
+          recordedPolicy = await directPublicationPolicy(req, site, slug, profile?.key)
         } else {
           if (state !== 'approved') invalid('Current version approval required')
           await checkPolicy(req, slug, site, id, version, 'publish', actor, resource.author_id)
@@ -246,7 +276,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           reviewer = decision.actor_id
         }
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
-        const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined)
+        const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined, profile)
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
         if (slug === 'pages') {
@@ -257,6 +287,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (slug === 'categories') {
           await assertCategoryRoutesStable(db, site, id, { slug: content.slug, parent: content.parent })
           await assertCategoryPathsFree(db, site, id, { slug: content.slug, parent: content.parent }, 'published')
+          await assertLandingPage(db, site, id, content.landingPage, 'published')
         }
         if (taxonomy) {
           await protectTermParent(db, slug, id, content.parent, 'published')
