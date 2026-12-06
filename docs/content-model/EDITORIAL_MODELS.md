@@ -6,6 +6,8 @@ Implementación privada sobre Payload 3.93.0 y PostgreSQL 17. La navegación ing
 
 ## Modelos y relaciones
 
+> **Revisión TER-37/38 (ADR-007).** Los datos especializados de Tours, Destinations, Experiences y Articles se administran ahora como perfiles `tour`, `destination`, `experience` y `article` de Páginas, con las mismas claves ([UNIFIED_PAGES.md §1.1](UNIFIED_PAGES.md)). El contenido existente se migra por sitio con la operación del [runbook de migración](../runbooks/LEGACY_CONTENT_MIGRATION.md); después, las colecciones anteriores de ese sitio son de solo lectura y v1 las sirve mediante la proyección de compatibilidad. La tabla siguiente describe el modelo anterior.
+
 `tours`, `destinations`, `experiences`, `articles` y `pages` usan `editorialCollection()`, versiones nativas y el mismo servicio TER-9. Cada documento tiene ID nativo estable y sitio inmutable. El contenido no está localizado por campo: un mercado/sitio mantiene documentos y revisiones independientes. La configuración de locales heredada de Media no habilita campos editoriales localizados.
 
 | Colección | Responsabilidad y campos propios |

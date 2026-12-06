@@ -1,8 +1,17 @@
-# ADR-007 — Modelo editorial unificado: Usuarios, Categorías y Páginas
+# ADR-007 — Modelo editorial unificado: Usuarios, Categorías, Páginas y Plantillas
 
-Estado: **propuesto** (pendiente de aprobación del responsable técnico). Sustituye, una vez aprobado, la decisión de ADR-003 que establecía Tours, Destinations, Experiences y Articles como módulos editoriales independientes. ADR-003 (registro de rutas derivado de versiones), ADR-004 (datos declarativos) y ADR-006 (políticas editoriales) se conservan en todo lo no contradicho aquí.
+Estado: **propuesto** (pendiente de aprobación del responsable técnico). Revisión del 7 de diciembre de 2026 (TER-37, TER-38, TER-42): las «Decisiones vigentes» siguientes prevalecen sobre el texto original donde lo contradicen; §2.3, §2.4, §2.8 y §4 describen lo implementado. Sustituye, una vez aprobado, la decisión de ADR-003 que establecía Tours, Destinations, Experiences y Articles como módulos editoriales independientes. ADR-003 (registro de rutas derivado de versiones), ADR-004 (datos declarativos) y ADR-006 (políticas editoriales) se conservan en todo lo no contradicho aquí.
 
 Base verificada: rama `agent/illapa-cms-restructure` sobre `afd1fc7` (PR #28). Payload 3.93.0, Next.js 16.3.3, React 19.2.6, PostgreSQL con `push: false`.
+
+## 0. Decisiones vigentes
+
+1. **Cuatro módulos principales**: Usuarios, Categorías, Páginas y Plantillas (TER-46/47, ADR-009), filtrados por permisos efectivos. **Configuración** es un acceso secundario que agrupa sitio activo, personas y permisos, contenido de apoyo y auditoría. Ocultar un módulo no es un control de seguridad.
+2. **El administrador global es una autoridad de confianza** y no queda restringido por membresías: recibe las capacidades globales y las de cada sitio no archivado (ADR-008). Sigue sujeto a bloqueo de cuenta y a la separación de funciones del flujo supervisado. Sustituye la frase de §2.2 según la cual un administrador sin membresía no tiene acceso editorial.
+3. **Roles y capacidades configurables** (ADR-008): un catálogo cerrado de capacidades y roles definidos desde el CMS. Los roles predefinidos (Editor, Revisor, Publicador) son preajustes, no la única autoridad.
+4. **Publicación directa explícita** además de la supervisada: la decide la política vigente del sitio, la colección y el perfil (ADR-006, ADR-008); el administrador global puede publicar directamente un borrador vigente.
+5. **La composición la gobierna el CMS** (plantillas, orden, visibilidad, componentes; ADR-009). Next.js solo presenta los contratos publicados y no decide la composición.
+6. **Vocabulario**: *Categoría* = clasificación y jerarquía del sitio (fija el prefijo de la ruta); *Perfil* = estructura de los datos especializados de una página (`profileData`); *Plantilla* = composición global reutilizable de componentes; *Componente* = unidad tipada de contenido dentro de una página. Ninguno de ellos admite código, HTML, CSS, JavaScript ni `iframe` aportados desde el panel.
 
 ## 1. Contexto
 
@@ -27,9 +36,9 @@ El inventario detallado por colección, dependencia, prueba y documento se adjun
 
 ## 2. Decisión
 
-### 2.1 Tres módulos administrativos
+### 2.1 Módulos administrativos
 
-La navegación principal contiene exclusivamente **Usuarios**, **Categorías** y **Páginas**, filtrados por permisos efectivos. Se sustituye la navegación de Payload por un componente `admin.components.Nav` propio (mecanismo nativo de extensión, sin manipulación del DOM). Bajo los tres módulos aparece un único acceso **Configuración** (vista `admin.components.views`), visible solo si el usuario tiene al menos una función secundaria, que agrupa por contexto:
+La navegación principal contiene **Usuarios**, **Categorías**, **Páginas** y **Plantillas** (§0.1), filtrados por permisos efectivos. Se sustituye la navegación de Payload por un componente `admin.components.Nav` propio (mecanismo nativo de extensión, sin manipulación del DOM). Bajo los tres módulos aparece un único acceso **Configuración** (vista `admin.components.views`), visible solo si el usuario tiene al menos una función secundaria, que agrupa por contexto:
 
 - *Sitio activo*: ajustes del sitio, marca, navegación, SEO del sitio, políticas de medios externos.
 - *Personas y permisos* (administración): sitios, membresías, políticas editoriales, delegaciones.
@@ -56,7 +65,9 @@ Se distinguen explícitamente `siteId` (identidad estable), `market`, `primaryLo
 
 Se **evoluciona** la colección `categories` existente; no se crea una tabla ni una colección por categoría.
 
-Campos: `site`, `title` (nombre), `slug` (segmento de ruta), `description`, `parent` (opcional, mismo sitio), `sortOrder`, estado editorial (flujo existente), `seo`, `image`, `defaultProfile` (perfil sugerido para páginas nuevas), `landingPage` (opcional).
+Campos: `site`, `title` (nombre), `slug` (segmento de ruta), `description`, `parent` (opcional, mismo sitio), `sortOrder`, estado editorial (flujo existente), `seo` (implementado como `seoTitle` y `seoDescription`, además de `indexIntent`), `image`, `defaultProfile` (perfil incorporado sugerido para páginas nuevas; el servidor lo aplica al crear una página en la categoría sin perfil explícito), `landingPage` (opcional).
+
+**Implementado (TER-37).** `landingPage` solo admite una página del mismo sitio con perfil `category-landing` cuya categoría principal es esa categoría (borrador al guardar; revisión publicada al publicar la categoría). Por eso la página de aterrizaje se publica antes de que la categoría la nombre. La página de aterrizaje reserva en `route_claims` exactamente la ruta de su categoría, como propietaria `pages`; no se crea una reserva con `collection = 'categories'`. La comprobación de colisiones página↔categoría admite únicamente esa coincidencia, y dos páginas de aterrizaje de la misma categoría colisionan en la clave del registro de rutas.
 
 Invariantes en servidor y base de datos:
 
@@ -78,16 +89,18 @@ Invariantes en servidor y base de datos:
 | `primaryCategory` | Opcional; determina la ruta canónica |
 | `secondaryCategories` | Opcional; clasificación y listados, nunca generan URL |
 | `tags` | Opcional |
-| `profile` | `generic`, `home`, `institutional`, `tour`, `destination`, `experience`, `article`, `category-landing` |
-| `profileData` | Grupo por perfil con `admin.condition`; los perfiles especializados conservan los campos actuales (duración, itinerario, inclusiones, autor, fuentes…) |
+| `profile` (`pageKind`) | `generic`, `home`, `institutional`, `commercial-hub`, `library`, `tour`, `destination`, `experience`, `article`, `category-landing` o `declarative` |
+| `profileDefinition` | Solo con `declarative`: versión inmutable de una definición declarativa **del mismo sitio** (FK compuesta en PostgreSQL) |
+| `profileData` | JSON validado por el servidor contra el perfil resuelto (`apps/cms/src/profiles/validate.ts`); los perfiles especializados conservan las claves de las colecciones anteriores (duración, itinerario, inclusiones, autor, fuentes…) |
 | `profileVersion` | Versión del esquema del perfil, fijada por el servidor |
+| `relatedPages` | Relaciones con otras páginas del sitio (sustituyen a las relaciones con las colecciones anteriores) |
 | `summary`, `seo`, `mediaReferences`, `contextualLinks`, `relatedPages` | Conservados |
 | `sections` | Bloques del catálogo global (§2.6) |
 | `pathname` | **Derivado por el servidor**, de solo lectura para el redactor |
 
-Las políticas editoriales de ADR-006 se seleccionan hoy por colección (enum `model`, unicidad `(sitio, modelo, revisión)`). Para conservar exigencias distintas por tipo de contenido, la selección pasa a `(sitio, colección, perfil)`: las políticas existentes de `tours`, `articles`, etc. se trasladan al perfil equivalente de `pages`, y `generic` hereda la política de `pages`.
+Las políticas editoriales de ADR-006 se seleccionan por `(sitio, colección, perfil)`. **Implementado (TER-37):** `editorial_policies.profile` (nulo = política de toda la colección); la política efectiva es la última revisión del perfil y, si no existe, la última de la colección (`illapa_current_policy`), y la misma función decide en la aplicación y en el trigger de envío; las revisiones son consecutivas por ámbito; la publicación directa (`illapa_direct_policy`) sigue el mismo ámbito. Las políticas que existían para `tours`, `articles`, etc. no se trasladan automáticamente: el responsable de políticas crea, si procede, la política equivalente del perfil (la migración de contenidos no modifica gobierno).
 
-Los perfiles son código versionado (grupos de campos reutilizables). Una categoría nueva utiliza el perfil `generic` sin cambios de código. No se admite JavaScript, SQL, hooks ni lógica comercial desde el panel. Los datos declarativos de ADR-004 siguen disponibles como datos estructurados auxiliares; no se convierten en perfiles.
+Los perfiles incorporados son código versionado: descriptores cerrados y tipados (`apps/cms/src/profiles/model.ts`). **Revisión:** un perfil también puede ser **declarativo**: una definición declarativa del sitio (ADR-004, creada desde el CMS con `declarative.manage`) usada como estructura de `profileData`, con el mismo catálogo cerrado de tipos (texto, texto largo, entero, sí/no, fecha, opción) y el mismo validador. Una página fija la versión exacta de la definición. Su clave de política es `declarative:<clave>`. No se admite JavaScript, SQL, hooks, HTML, CSS, `iframe` ni lógica comercial desde el panel. El editor de Páginas muestra los campos del perfil elegido; los datos especializados ya no se editan en las colecciones anteriores.
 
 ### 2.5 Rutas
 
@@ -120,6 +133,8 @@ Se reutilizan `normalizePathname` (rutas reservadas, longitud ≤ 240), `route_c
 - Los snapshots aprobados anteriores no se modifican nunca.
 
 
+**Transferencia de rutas de contenido migrado (implementado, TER-37/38).** Distinta de `relocateRoutes`: la ruta publicada de un documento anterior pasa, **sin cambiar de pathname**, a la página que lo sustituye. Es un `route_event` de la página con `transferred_from_collection/document` (CHECK: misma ruta de origen y destino), registrado por la operación de migración del propietario de la base; las reservas `previous` (históricas) permanecen con el propietario anterior y siguen bloqueando su ruta. La reversión registra la transferencia inversa con la misma evidencia. `relocateRoutes` (cambios de ruta por reestructuración de categorías) sigue pendiente, y el cambio estructural de categorías con rutas publicadas sigue rechazado con 409.
+
 ### 2.6 Catálogo global de componentes
 
 Definición única en código, compartida por todos los sitios (`packages/contracts/components-v1` para el contrato y `apps/cms/src/components/catalog/*` para la representación Payload). Cada componente declara: identificador estable, `schemaVersion`, campos tipados, validación y límites, etiquetas en español, DTO público discriminado por `type`, reglas de medios y pruebas.
@@ -138,7 +153,7 @@ El editor de páginas reutiliza el espacio editorial dirigido por esquema existe
 
 ### 2.8 Contrato público
 
-El contrato v1 no cambia de semántica. Durante la transición se sirve mediante una **proyección de compatibilidad** que reconstruye sus discriminantes (`collection`), DTO cerrados, filtros y semántica de imágenes a partir de las páginas migradas y su perfil; la auditoría confirmó que la unificación interna cabe en v1 de este modo. Los perfiles y componentes nuevos no se añaden a v1. El modelo nuevo se publica como **v2** aditivo:
+El contrato v1 no cambia de semántica. Durante la transición se sirve mediante una **proyección de compatibilidad** que reconstruye sus discriminantes (`collection`), DTO cerrados, filtros y semántica de imágenes a partir de las páginas migradas y su perfil. **Implementado (TER-37/38)** en `apps/cms/src/public/legacy-compat.ts` y `v1.ts`, `catalog.ts`, `settings.ts`: una ruta transferida se proyecta como el documento anterior (discriminante, identidad en enlaces, relaciones, migas, descendientes, listados, filtros y menús) a partir del snapshot aprobado y la evidencia de la página; mientras la página no se republica, las URL de imagen conservan la generación de la evidencia anterior. Una página con perfil nuevo creada directamente (no migrada) no es representable en v1 (404). Los perfiles y componentes nuevos no se añaden a v1. El modelo nuevo se publica como **v2** aditivo:
 
 - `GET /public/v2/route?siteId&path` → DTO discriminado `{ kind: 'page' | 'category' }` con breadcrumbs, SEO y componentes.
 - `GET /public/v2/categories?siteId` → árbol publicado.
@@ -167,11 +182,11 @@ Transición incremental; cada paso es una migración revisable con `down` probad
 
 | Paso | Contenido | Reversible |
 |---|---|---|
-| M1 | Esquema aditivo: campos nuevos de `pages`/`categories`, tablas de bloques del catálogo, tabla `legacy_content_map (legacy_collection, legacy_id, page_id, migrated_at)` | Sí (`down`) |
-| M2 | Copia de `tours`/`destinations`/`experiences`/`articles` a `pages` con su perfil; conversión de `destinations.parent` en categorías bajo «Destinos»; informe de reconciliación (recuentos, huellas, rutas, medios, referencias) | Sí: las tablas origen no se modifican |
-| M3 | Publicación de las páginas migradas mediante `relocateRoutes` (§2.5), cuando exista y esté aprobada, nunca reescribiendo `route_claims` directamente. **Precondición:** la proyección de compatibilidad v1 (§2.8) está operativa y probada, de modo que una ruta transferida de `tours` a `pages` conserva el discriminante y el DTO v1 a partir del snapshot atestado del nuevo propietario. Las versiones aprobadas originales permanecen intactas | Con plan de reversión probado |
-| M4 | Colecciones antiguas en solo lectura y fuera de la administración; v1 sirve las rutas no migradas desde ellas y las migradas mediante la proyección de compatibilidad | Sí |
-| M5 | Retirada de v1 y eliminación de tablas antiguas | **Requiere aprobación específica posterior** |
+| M1 | Esquema aditivo: campos nuevos de `pages`/`categories`, tablas de bloques del catálogo, tabla `legacy_content_map (legacy_collection, legacy_id, page_id, migrated_at)`. **Implementado:** `20261205_025941`, `20261207_010000_profiles`, `20261207_010100_profile_identity`, `20261207_020000_legacy_content_map` | Sí (`down`, base desechable) |
+| M2 | Copia de `tours`/`destinations`/`experiences`/`articles` a `pages` con su perfil; informe de reconciliación (recuentos, huellas, rutas, medios, referencias). **Implementado** como operación explícita del propietario (`pnpm --filter @illapa/cms legacy:migrate`, runbook `docs/runbooks/LEGACY_CONTENT_MIGRATION.md`), nunca dentro de `payload migrate`: por sitio y en una transacción; nuevas versiones y huellas para las páginas, evidencia anterior intacta; incluye la transferencia de rutas sin cambio de pathname (§2.5) y verificación de equivalencia v1. **Desviación:** `destinations.parent` se conserva como referencia de página en `profileData.parent` en lugar de convertirse en categorías (convertirlo cambiaría rutas publicadas) | Sí: las tablas origen no se modifican; reversión probada |
+| M3 | Publicación de las páginas migradas mediante `relocateRoutes` (§2.5), cuando exista y esté aprobada. **Precondición:** la proyección de compatibilidad v1 (§2.8) está operativa y probada, de modo que una ruta transferida de `tours` a `pages` conserva el discriminante y el DTO v1 a partir del snapshot atestado del nuevo propietario. Las versiones aprobadas originales permanecen intactas. **Revisión (TER-37/38):** para el contenido migrado, la transferencia **sin cambio de ruta** se ejecuta en M2 (§2.5): la sesión propietaria cambia el propietario de la reserva publicada y de la reservada y registra el `route_event` de transferencia en la misma transacción (fuera de la atestación HMAC, como toda migración del propietario); `relocateRoutes` queda para los cambios de ruta | Con plan de reversión probado |
+| M4 | Colecciones antiguas en solo lectura y fuera de la administración; v1 sirve las rutas no migradas desde ellas y las migradas mediante la proyección de compatibilidad. **Implementado** por sitio (`legacy_site_freeze`) y por documento migrado, en la aplicación y en PostgreSQL (`illapa_legacy_read_only`). El módulo «Contenido heredado» sigue visible en Configuración solo para consulta | Sí (reversión del sitio) |
+| M5 | Retirada de v1 y eliminación de tablas antiguas | **Requiere aprobación específica posterior** (no implementado) |
 
 Requisitos: `push: false`; sin `migrate:fresh`; ensayo sobre base desechable y clon representativo; reconciliación antes/después; copia de seguridad verificada (`tools/ops/verify-restore.mjs`) previa a cualquier ejecución sobre una base persistente.
 
@@ -188,6 +203,11 @@ Se preservan: denegación por defecto, membresías por sitio, separación de fun
 | URL externa hacia red interna | El CMS no descarga; lista permitida https, sin IP/localhost/puertos |
 | Vídeo con HTML arbitrario | Solo `{provider, videoId}` validados |
 | Ruta que intercepta endpoints técnicos | Rutas reservadas en `normalizePathname` y exclusiones del catch-all |
+| Datos de perfil con claves, tipos o contenido arbitrario (HTML, `iframe`, enlaces) | Validador cerrado por perfil en el comando editorial (borrador y versión completa); Lexical cerrado; URL públicas sin credenciales; CHECK de forma y tamaño en PostgreSQL |
+| Perfil declarativo de otro sitio | Resolución por sitio en el servidor y FK compuesta `(profile_definition_id, site_id)` |
+| Política de perfil eludida al enviar | `illapa_current_policy` decide en la aplicación y en el trigger de envío |
+| Escritura en colecciones anteriores tras migrar | 409 en el comando editorial y trigger `illapa_legacy_read_only` para el rol de ejecución |
+| Migración ejecutada por el rol de ejecución | La operación exige sesión propietaria; `ownerMigrationWrite` rechaza cualquier otra; `legacy_content_map` es de solo lectura para `illapa_app` |
 
 ## 6. Consecuencias y riesgos
 
