@@ -3,6 +3,8 @@
 
 El contrato 2.2.0 del ADR-007 agrega cuatro operaciones a la superficie pública. Swagger protegido muestra OpenAPI v1 y v2 en el selector. El cliente `PublicV2Client` se genera a partir de las operaciones v2 y valida los DTO en ejecución, incluida su correspondencia con el sitio y la ruta solicitados.
 
+El cierre de TER-13 depende de la unidad D. Antes de M3 debe verificarse la proyección v1 de las páginas migradas que exige el ADR-007 §2.8.
+
 | GET | Parámetros | Respuesta 200 |
 | --- | --- | --- |
 | `/public/v2/route` | `siteId`, `path` | `kind: 'page'` con título, resumen, SEO, migas y composición efectiva. `kind: 'category'` añade `listing.category` con su ruta canónica. `/` se resuelve como portada. |

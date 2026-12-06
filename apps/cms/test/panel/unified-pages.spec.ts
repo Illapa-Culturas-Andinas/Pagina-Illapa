@@ -56,7 +56,7 @@ async function govern(editor: Page, reviewer: Page, publisher: Page, collection:
 test('navigation shows only the permitted primary modules', async ({ browser }) => {
   const admin = await login(browser, 'admin')
   const nav = admin.getByRole('navigation', { name: 'Módulos principales' })
-  await expect(nav.getByRole('link')).toHaveText(['Usuarios', 'Categorías', 'Páginas', 'Configuración'])
+  await expect(nav.getByRole('link')).toHaveText(['Usuarios', 'Categorías', 'Páginas', 'Plantillas', 'Configuración'])
   const editor = await login(browser, 'editor')
   await expect(editor.getByRole('navigation', { name: 'Módulos principales' }).getByRole('link')).toHaveText(['Categorías', 'Páginas', 'Configuración'])
   await expect(editor.getByTestId('site-selector').locator('option')).toHaveText(['Illapa English', 'Illapa Español', 'Illapa Português'])

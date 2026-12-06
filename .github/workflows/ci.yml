@@ -181,6 +181,67 @@ jobs:
             apps/cms/test-results
           retention-days: 7
 
+  public-navigation-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_disposable_00000000000000000000000000000013
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_disposable_00000000000000000000000000000013"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@127.0.0.1:5432/illapa_disposable_00000000000000000000000000000013
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@127.0.0.1:5432/illapa_disposable_00000000000000000000000000000013
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+      CMS_TEST_REST_URL: http://127.0.0.1:3001
+      PUBLIC_READ_SITE_IDS: illapa-en,illapa-es,illapa-pt
+      ILLAPA_MEDIA_DIR: /tmp/illapa-navigation-media
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+            psql -U illapa -d illapa_disposable_00000000000000000000000000000013 -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
+      - name: Install the application attestation key (schema owner)
+        run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
+      - run: pnpm --filter @illapa/cms build
+      - name: Verify CMS navigation and seed the web fixture
+        run: NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms exec payload run test/public-navigation-v2.integration.ts
+      - run: pnpm --filter @illapa/web build
+      - name: Verify production market routes against the CMS
+        run: |
+          pnpm --filter @illapa/cms start > /tmp/illapa-navigation.log 2>&1 &
+          CMS_PID=$!
+          trap 'kill "$CMS_PID" 2>/dev/null || true; cat /tmp/illapa-navigation.log' EXIT
+          curl --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 "$CMS_TEST_REST_URL/api/sites" -o /dev/null
+          pnpm --filter @illapa/web exec node --test tests/market-route.integration.mjs
+
   declarative-integration:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -507,6 +568,17 @@ jobs:
       - name: Query budget log
         if: always()
         run: cat apps/cms/perf/results/benchmark.log || true
+      # The seed runs before the benchmark: without its log a seed failure has no evidence.
+      # Synthetic fixture data only; credentials in URLs and key=value pairs are masked.
+      - name: Seed and migration logs (sanitized)
+        if: failure()
+        run: |
+          for name in migrate attestation-key seed; do
+            file="apps/cms/perf/results/$name.log"
+            [ -f "$file" ] || continue
+            echo "=== $name"
+            tail -n 120 "$file" | sed -E 's#(postgres(ql)?://)[^@ ]+@#\1***@#g; s#((password|secret|token|key)["=: ]+)[^", ]+#\1***#Ig'
+          done
 
   inquiry-integration:
     runs-on: ubuntu-24.04
