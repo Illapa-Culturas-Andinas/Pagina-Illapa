@@ -1,4 +1,7 @@
-export type Reference = { collection: string; id: string; path: string; mediaUsage?: string; approvedMedia?: boolean }
+/** `section`: native position of the page component holding the reference.
+ * `retained`: the component is not part of the effective composition (hidden,
+ * retired or inactive): editorial data, checked for site and shape only. */
+export type Reference = { collection: string; id: string; path: string; mediaUsage?: string; approvedMedia?: boolean; section?: number; retained?: boolean }
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const collections = ['tours', 'destinations', 'experiences', 'articles', 'pages']
 
