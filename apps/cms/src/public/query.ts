@@ -10,7 +10,7 @@ export class PublicReadError extends Error {
 }
 const sitePattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
-function authorizedSite(params: URLSearchParams, allowed: string) {
+export function authorizedSite(params: URLSearchParams, allowed: string) {
   const siteId = params.get('siteId') ?? ''
   if (params.getAll('siteId').length !== 1 || !sitePattern.test(siteId) || siteId.length > 64) throw new PublicReadError(400)
   if (!allowed) throw new PublicReadError(503)
@@ -18,7 +18,7 @@ function authorizedSite(params: URLSearchParams, allowed: string) {
   return siteId
 }
 
-function closedParams(url: string, keys: string[]) {
+export function closedParams(url: string, keys: string[]) {
   const params = new URL(url).searchParams
   for (const key of params.keys()) {
     if (!keys.includes(key) || params.getAll(key).length > 1) throw new PublicReadError(400)
@@ -46,7 +46,7 @@ export function parseListingQuery(url: string, allowed: string) {
   return { siteId: authorizedSite(params, allowed), model, category, tag, related, page: number('page', 1, 100), limit: number('limit', 10, 25) }
 }
 
-function pathnameValue(raw: string) {
+export function pathnameValue(raw: string) {
   try { return normalizePathname(raw) } catch { throw new PublicReadError(400) }
 }
 
