@@ -246,6 +246,26 @@ jobs:
           # trigger) uses the owner, on its own connection (CMS_TEST_OWNER_DATABASE_URL).
           NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms test:declarative
           NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" CMS_TEST_READONLY_DATABASE_URL="$READONLY_DATABASE_URL" pnpm --filter @illapa/cms test:security
+      - name: TER-45/44 authorization and publication (server and tests as illapa_app)
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+          CMS_TEST_REST_URL: http://127.0.0.1:3002
+          ILLAPA_TER45_PASSWORD: ci-only-authorization-password-not-a-secret
+        run: |
+          docker exec "$POSTGRES_SERVICE_ID" createdb -U illapa -O illapa_owner illapa_ter45_test
+          owner="${OWNER_DATABASE_URL%/*}/illapa_ter45_test"
+          export DATABASE_URL="${DATABASE_URL%/*}/illapa_ter45_test"
+          DATABASE_URL="$owner" pnpm --filter @illapa/cms db:preflight
+          DATABASE_URL="$owner" pnpm --filter @illapa/cms migrate
+          DATABASE_URL="$owner" pnpm --filter @illapa/cms attestation:key
+          pnpm --filter @illapa/cms exec next start --hostname 127.0.0.1 --port 3002 > /tmp/illapa-authorization.log 2>&1 &
+          CMS_PID=$!
+          trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-authorization.log' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -s -o /dev/null "$CMS_TEST_REST_URL/api/sites"; then break; fi
+            sleep 2
+          done
+          NODE_ENV=production pnpm --filter @illapa/cms test:authorization
       - name: Identity and authority migrations down/up keep the runtime role operational (disposable clone)
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
@@ -407,6 +427,9 @@ jobs:
       ILLAPA_MEDIA_DIR: /tmp/illapa-unified-media
       ILLAPA_E2E_PASSWORD: ci-only-e2e-password-not-a-secret
       ILLAPA_E2E_EMAIL_PREFIX: e2e
+      TER45_PANEL: "1"
+      ILLAPA_TER45_ADMIN_EMAIL: e2e-admin@example.test
+      ILLAPA_TER45_PASSWORD: ci-only-e2e-password-not-a-secret
       CMS_BASE_URL: http://127.0.0.1:3001
       CMS_TEST_REST_URL: http://127.0.0.1:3001
       WEB_QA_URL: http://127.0.0.1:3000
@@ -447,7 +470,7 @@ jobs:
             if curl -s -o /dev/null http://127.0.0.1:3001/api/sites && curl -s -o /dev/null http://127.0.0.1:3000/qa/es/; then break; fi
             sleep 2
           done
-          pnpm --filter @illapa/cms exec playwright test unified-pages.spec.ts
+          pnpm --filter @illapa/cms exec playwright test unified-pages.spec.ts authorization.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
