@@ -11,3 +11,18 @@ p { line-height: 1.7; max-width: 70ch; }
 .notice { border-left: 4px solid #297568; background: #edf5f2; padding: 1rem; }
 .home-template--editorial h1 { max-width: 24ch; }
 .home-template--standard h1 { max-width: 38ch; }
+.site-header__content, .site-footer__content { max-width: 72rem; margin: 0 auto; }
+.site-header__content { margin-top: 0.75rem; }
+.site-brand { display: inline-flex; align-items: center; }
+.site-brand img { object-fit: contain; object-position: left center; }
+.site-menu { list-style: none; margin: 0; padding: 0; }
+.site-menu > li { margin-block: 0.3rem; }
+.site-menu .site-menu { padding-inline-start: 1rem; }
+.site-header nav > .site-menu { display: flex; flex-wrap: wrap; align-items: start; gap: 0.5rem 1.5rem; }
+.site-footer { border-top: 1px solid #dce8e3; background: #edf5f2; padding: 1.5rem; }
+[data-brand-tone="neutral"] .site-footer { background: #f0f1f1; }
+.site-footer__content { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: start; gap: 1.5rem; }
+.site-footer__content nav { margin: 0; }
+.site-footer h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+.site-footer address { font-style: normal; overflow-wrap: anywhere; }
+.site-footer address p { margin: 0 0 0.35rem; white-space: pre-line; }

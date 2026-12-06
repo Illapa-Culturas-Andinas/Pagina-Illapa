@@ -40,7 +40,7 @@ test('web source does not import other app source directories', () => {
   scan(file('src'))
 })
 
-test('QA dynamic route is scoped under /qa/[market] with no root catch-all and no dangerouslySetInnerHTML', () => {
+test('QA remains scoped under /qa/[market] and market routes use a shared required catch-all', () => {
   assert.ok(existsSync(file('src/app/qa/[market]/[[...path]]/page.tsx')))
 
   const appEntries = readdirSync(file('src/app'), { withFileTypes: true })
@@ -50,10 +50,9 @@ test('QA dynamic route is scoped under /qa/[market] with no root catch-all and n
   }
 
   for (const marketDir of ['src/app/(english)', 'src/app/es', 'src/app/pt']) {
-    for (const entry of readdirSync(file(marketDir), { withFileTypes: true })) {
-      assert.ok(!entry.name.startsWith('[...') && !entry.name.startsWith('[[...'),
-        `unexpected catch-all under ${marketDir}: ${entry.name}`)
-    }
+    assert.ok(existsSync(file(marketDir + '/[...path]/page.tsx')))
+    assert.match(readFileSync(file(marketDir + '/[...path]/page.tsx'), 'utf8'), /marketRoute/)
+    assert.ok(!existsSync(file(marketDir + '/[[...path]]')))
   }
 
   const qaPageRoute = readFileSync(file('src/app/qa/[market]/[[...path]]/page.tsx'), 'utf8')

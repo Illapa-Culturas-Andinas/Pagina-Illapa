@@ -36,7 +36,7 @@ test('every request reads the governed v1 content of one market root', async (t)
     assert.equal(url.pathname, '/public/v1/content')
     assert.equal(url.searchParams.get('pathname'), '/')
     assert.deepEqual([...url.searchParams.keys()].sort(), ['pathname', 'siteId'])
-    assert.deepEqual(options.next, { revalidate: 60 })
+    assert.equal(options.cache, 'no-store')
     assert.equal(options.redirect, 'error')
     assert.equal(options.headers, undefined)
     seen.push(siteOf(url))
@@ -113,13 +113,13 @@ test('an invalid CMS origin or an unknown market never reaches the network', asy
   assert.equal(fetch.mock.callCount(), 0)
 })
 
-test('an expired cached home waits for a fresh response and falls back during an outage', async (t) => {
+test('an outage falls back on the first read without using cached homes', async (t) => {
   t.mock.method(console, 'warn', () => {})
   const requests = t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (options.cache === 'no-store') throw new Error('CMS stopped')
     return Response.json(content(siteOf(url)), { headers: { date: new Date(Date.now() - 61_000).toUTCString() } })
   })
   assert.deepEqual(await fetchPublicHome(site, '/', registry), fallback)
-  assert.equal(requests.mock.callCount(), 6)
+  assert.equal(requests.mock.callCount(), 3)
   assert.ok(requests.mock.calls.filter(call => call.arguments[1].cache === 'no-store').length === 3)
 })
