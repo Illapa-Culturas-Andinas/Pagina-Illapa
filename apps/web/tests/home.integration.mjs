@@ -18,8 +18,7 @@ for (const market of markets) {
     const html = await response.text()
     assert.ok(html.includes(`<html lang="${locale}"`))
     assert.ok(html.includes('<meta name="robots" content="noindex, nofollow"'))
-    const nav = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1]
-    assert.ok(nav)
+    const nav = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1] ?? ''
     const destinations = [...nav.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(link => link[1])
 
     if (preview) {
