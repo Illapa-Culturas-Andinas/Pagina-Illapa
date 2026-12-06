@@ -1,7 +1,7 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
 import { isTaxonomy } from '../collections/content/fields.ts'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
-import { requireEditorialCapability } from '../access/permissions.ts'
+import { editorialUnavailable, requireEditorialCapability } from '../access/permissions.ts'
 import { normalizePathname } from '../routing/pathname.ts'
 import { accessibleSites, activeSiteKey } from './activeSite.ts'
 
@@ -169,10 +169,10 @@ export async function workspace(req: PayloadRequest) {
   // ADR-007 §2.2: with an active site preference, only that site is served.
   const preference = activeSiteKey(req.headers?.get?.('cookie'))
   if (site && preference && (site.site_id !== preference || site.status === 'archived')) throw new APIError('El sitio solicitado no es el sitio activo. Seleccione el sitio en la cabecera.', 409)
-  if (params.has('siteId') && !site) throw new APIError('Editorial resource unavailable', 403)
+  if (params.has('siteId') && !site) throw editorialUnavailable()
   if (!site) return Response.json({ sites, models: catalog })
   if (params.get('mode') === 'withdrawals') {
-    if (!site.capabilities.includes('media.read')) throw new APIError('Editorial resource unavailable', 403)
+    if (!site.capabilities.includes('media.read')) throw editorialUnavailable()
     const audit = await req.payload.db.pool.query(`SELECT w.media_id,w.reason,w.actor_id,w.occurred_at
       FROM media_withdrawals w JOIN media m ON m.id=w.media_id
       WHERE m.site_id=$1 ORDER BY w.occurred_at DESC LIMIT 1000`, [site.id])

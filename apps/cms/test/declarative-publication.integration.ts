@@ -352,7 +352,7 @@ try {
   await payload.db.updateOne({ collection: 'users', id: publisher.id, data: { lockUntil: null } })
   const local = async (who: Actor | undefined, input: object) => declarativeCommand(await createLocalReq({ user: who?.user }, payload), input)
   await assert.rejects(() => local(undefined, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /Authentication required/)
-  await assert.rejects(() => local(outsider, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /unavailable/)
+  await assert.rejects(() => local(outsider, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /Recurso editorial no disponible\./)
   const nested = await createLocalReq({ user: publisher.user }, payload)
   nested.transactionID = 'caller-owned'
   await assert.rejects(() => declarativeCommand(nested, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /owns its transaction/)

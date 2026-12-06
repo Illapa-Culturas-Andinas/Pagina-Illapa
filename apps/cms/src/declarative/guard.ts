@@ -1,6 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Access, type CollectionBeforeOperationHook, type PayloadRequest } from 'payload'
-import { hasGlobalCapability, requireGlobalCapability, requireSiteCapability, siteScope } from '../access/permissions'
+import { editorialUnavailable as unavailable, hasGlobalCapability, requireGlobalCapability, requireSiteCapability, siteScope } from '../access/permissions'
 import { attestAuthorityActor } from '../operations/identityAttestation'
 import type { SiteCapability } from '../access/capabilities'
 import { currentActor, lockAuthority, preauthenticate } from '../editorial/authority'
@@ -13,7 +13,6 @@ export const definitionSlug = 'declarative-definitions'
 export const entrySlug = 'declarative-entries'
 
 // Same message as the editorial guard: missing and foreign resources are indistinguishable.
-const unavailable = () => new APIError('Editorial resource unavailable', 403)
 const invalid = (message: string): never => { throw new APIError(message, 400) }
 const conflict = (message: string): never => { throw new APIError(message, 409) }
 const absent = (value: unknown) => value === undefined || value === null
@@ -38,7 +37,7 @@ export async function delegatedSites(req: PayloadRequest): Promise<number[]> {
  * their own sites' types (never values). */
 export const readDefinitions: Access = async ({ req }) => await hasGlobalCapability(req, 'declarative.manage') ||
   within([...new Set([...await memberSites(req), ...await delegatedSites(req)])])
-/** Entry values are private to site members. Global administration grants nothing. */
+/** Entry values are private to authorized site users. Global administrators can read entries on non-archived sites. */
 export const readEntries: Access = async ({ req }) => within(await memberSites(req))
 export const createEntries: Access = async ({ req }) => (await memberSites(req, 'pages.create')).length > 0
 export const updateEntries: Access = async ({ req }) => within(await memberSites(req, 'pages.update'))

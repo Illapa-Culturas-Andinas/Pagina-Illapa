@@ -322,7 +322,10 @@ test('labels are scoped to current grants and a reviewer gets a read-only form',
   const scoped = await api.get(catalog, { headers: auth(foreign) })
   expect(scoped.status()).toBe(200)
   expect(scoped.headers()['cache-control']).toContain('no-store')
-  expect(await scoped.json()).toEqual({ sites: [{ id: b, ...siteB, status: 'draft', roles: ['editor'] }], types: [], truncated: false })
+  expect(await scoped.json()).toEqual({
+    sites: [expect.objectContaining({ id: b, ...siteB, status: 'draft', roles: ['editor'] })],
+    types: [], truncated: false,
+  })
   const mine = await (await api.get(catalog, { headers: auth(reviewer) })).text()
   expect(mine).toContain(siteA.siteId)
   expect(mine).not.toContain(siteB.siteId)
@@ -349,7 +352,7 @@ test('revoking the editor grant stops an already open form', async ({ browser })
     const refused = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().includes(`${entries}/${entryID}`))
     await save(page).click()
     expect((await refused).status()).toBe(403)
-    await expect(toast(page, 'Editorial resource unavailable')).toBeVisible()
+    await expect(toast(page, 'Recurso editorial no disponible.')).toBeVisible()
     expect(await stored(entryID, reviewer)).toMatchObject({ revision: 6, values: { title: 'Saved elsewhere' } })
     expect((await api.get(`${definitions}/catalog`, { headers: auth(editor) })).status()).toBe(403)
   } finally { await page.context().close() }

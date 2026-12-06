@@ -41,6 +41,11 @@ export function validCapabilities(value: unknown, scope: unknown): value is Capa
 // Compatibility for additional-reviewer requirements on historical policies.
 export const additionalReviewCapability = { editor: 'pages.update', publisher: 'pages.publish' } as const
 
+export function editorialModelCapability(collection: string): SiteCapability | undefined {
+  if (collection === 'categories' || collection === 'tags') return 'categories.manage'
+  if (collection === 'site-settings') return 'settings.manage'
+}
+
 export const pageCapabilities = {
   create: 'pages.create', edit: 'pages.update', submit: 'pages.submit', return: 'pages.update',
   approve: 'pages.approve', reject: 'pages.review', publish: 'pages.publish', 'publish-direct': 'pages.publish.direct',

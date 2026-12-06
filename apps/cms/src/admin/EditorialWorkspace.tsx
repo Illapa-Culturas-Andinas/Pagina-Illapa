@@ -6,7 +6,8 @@ import { useSearchParams } from 'next/navigation'
 import { StructuredEditor } from './StructuredEditor'
 import { DraftDiagnosticsPanel } from './DraftDiagnostics'
 import { snapshot } from './draftState'
-import { pageCapabilities, type SiteCapability } from '../access/capabilities'
+import { pageProfiles } from '../collections/content/fields'
+import { editorialModelCapability, pageCapabilities, type SiteCapability } from '../access/capabilities'
 
 type Data = Record<string, unknown>
 type MediaKind = 'image' | 'document'
@@ -31,7 +32,7 @@ type Field = {
   approvedMedia?: boolean
   mediaUsageField?: 'usage'
 }
-type Site = { site_id: string; name: string; roles: string[]; capabilities: SiteCapability[]; status: string }
+type Site = { site_id: string; name: string; roleNames: string[]; capabilities: SiteCapability[]; status: string }
 type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string; direct_allowed?: boolean }
 type Selection = { siteId: string; collection: string; id: string; page: number }
 /** ADR-007 §2.1: the editorial modules shown by the navigation. */
@@ -52,9 +53,10 @@ const labels: Record<string, string> = { slug: 'Slug', sortOrder: 'Orden editori
 const label = (key: string) => labels[key] ?? key
 Object.assign(labels, { openGraphTitle: 'Título social (Open Graph)', openGraphDescription: 'Descripción social', consultedAt: 'Fecha de consulta', reviewedAt: 'Fecha de revisión', contentUpdatedAt: 'Fecha de actualización', cta: 'Llamada a la acción', url: 'URL de la fuente' })
 Object.assign(labels, { asset: 'Medio gobernado', primaryCategory: 'Categoría principal', pageKind: 'Perfil de contenido', level: 'Nivel', style: 'Estilo', kind: 'Tipo', page: 'Página', stages: 'Etapas', day: 'Día', columns: 'Columnas', rows: 'Filas', cells: 'Celdas', value: 'Valor' })
-const optionLabels: Record<string, string> = { index: 'Indexar (intención editorial)', noindex: 'No indexar', unspecified: 'Sin especificar', replace: 'Sustituir URL', 'redirect-proposal': 'Proponer redirección (sin activarla)', home: 'Portada', institutional: 'Institucional', 'commercial-hub': 'Hub comercial', library: 'Biblioteca', guide: 'Guía', pillar: 'Pilar', cluster: 'Artículo de cluster', comparison: 'Comparativa', easy: 'Fácil', moderate: 'Moderada', challenging: 'Exigente', expert: 'Experto', gallery: 'Galería (imagen)', social: 'Imagen social', prose: 'Texto', selection: 'Selección editorial' }
+const optionLabels: Record<string, string> = { index: 'Indexar (intención editorial)', noindex: 'No indexar', unspecified: 'Sin especificar', replace: 'Sustituir URL', 'redirect-proposal': 'Proponer redirección (sin activarla)', guide: 'Guía', pillar: 'Pilar', cluster: 'Artículo de cluster', comparison: 'Comparativa', easy: 'Fácil', moderate: 'Moderada', challenging: 'Exigente', expert: 'Experto', gallery: 'Galería (imagen)', social: 'Imagen social', prose: 'Texto', selection: 'Selección editorial' }
 Object.assign(optionLabels, { document: 'Documento privado (PDF)' })
-Object.assign(optionLabels, { generic: 'Página genérica', bullet: 'Viñetas', number: 'Numerada', internal: 'Página de este sitio', external: 'Sitio externo (https)' })
+Object.assign(optionLabels, Object.fromEntries(pageProfiles.map(({ value, label }) => [value, label])))
+Object.assign(optionLabels, { bullet: 'Viñetas', number: 'Numerada', internal: 'Página de este sitio', external: 'Sitio externo (https)' })
 
 const mediaKindLabel = (kind?: string) => kind === 'document' ? 'PDF (documento)' : kind === 'image' ? 'Imagen' : 'Medio'
 const mediaKindShort = (kind?: string) => kind === 'document' ? 'PDF' : kind === 'image' ? 'Imagen' : ''
@@ -332,10 +334,10 @@ export function EditorialWorkspace() {
   const desiredKey = key(selected), dirty = snapshot(content) !== saved, loading = loadedKey !== desiredKey
   const resource = workspace.resources?.find(row => row.document_id === id)
   const site = workspace.sites.find(site => site.site_id === siteId)
+  const modelCapability = editorialModelCapability(collection)
   const can = (action: keyof typeof pageCapabilities) => site?.status !== 'archived' &&
-    Boolean(site?.capabilities.includes(pageCapabilities[action]) || action !== 'publish-direct' &&
-      ((collection === 'categories' || collection === 'tags') && site?.capabilities.includes('categories.manage') ||
-        collection === 'site-settings' && site?.capabilities.includes('settings.manage')))
+    Boolean(site?.capabilities.includes(pageCapabilities[action]) ||
+      action !== 'publish-direct' && modelCapability && site?.capabilities.includes(modelCapability))
   const editor = can(id ? 'edit' : 'create')
   const updateContent = (next: Data) => { local.current = next; setContent(next) }
   const apply = useCallback((next: Workspace, value: Selection) => {
@@ -473,7 +475,6 @@ export function EditorialWorkspace() {
   const categoryField = derivedRoute ? allFields.filter(field => field.name === 'primaryCategory') : []
   const stateLabels: Record<string, string> = { draft: 'Borrador', 'in-review': 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', published: 'Publicado' }
   const siteStates: Record<string, string> = { draft: 'borrador', active: 'activo', archived: 'archivado' }
-  const roleLabels: Record<string, string> = { editor: 'Editor', reviewer: 'Revisor', publisher: 'Publicador' }
   const stateLabel = resource ? stateLabels[resource.state] ?? resource.state : 'Nuevo'
 
   return <main className="editorial-workspace">
@@ -546,7 +547,7 @@ export function EditorialWorkspace() {
             {moduleModels.length > 1 && <><label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{moduleModels.map(model => <option key={model.slug} value={model.slug}>{labels[model.slug] ?? model.label}</option>)}</select></>}
             <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
             {(workspace.totalPages ?? 1) > 1 && <div className="editorial-pagination"><button type="button" disabled={page <= 1 || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page - 1 }))}>Anterior</button><span>Página {page}</span><button type="button" disabled={page >= (workspace.totalPages ?? 1) || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page + 1 }))}>Siguiente</button></div>}
-            <dl className="document-meta"><div><dt>Estado</dt><dd>{stateLabel}</dd></div><div><dt>Versión</dt><dd>{resource?.version_id ?? 'Sin guardar'}</dd></div><div><dt>Ruta publicada</dt><dd>{resource?.published_pathname ?? 'Ninguna'}</dd></div><div><dt>Roles</dt><dd>{site?.roles.map(role => roleLabels[role] ?? role).join(', ')}</dd></div></dl>
+            <dl className="document-meta"><div><dt>Estado</dt><dd>{stateLabel}</dd></div><div><dt>Versión</dt><dd>{resource?.version_id ?? 'Sin guardar'}</dd></div><div><dt>Ruta publicada</dt><dd>{resource?.published_pathname ?? 'Ninguna'}</dd></div><div><dt>Roles</dt><dd>{site?.roleNames.join(', ')}</dd></div></dl>
           </>}
         </section>
         {siteId && <div className="editorial-card editorial-activity">

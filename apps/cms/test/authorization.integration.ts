@@ -5,7 +5,12 @@ import config from '../src/payload.config'
 import { editorialCommand } from '../src/editorial/workflow'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { requireGlobalCapability } from '../src/access/permissions'
-import { capabilityCatalog } from '../src/access/capabilities'
+import { additionalReviewCapability, capabilityCatalog, editorialModelCapability, pageCapabilities } from '../src/access/capabilities'
+import { transitionCapability } from '../src/declarative/lifecycle'
+import { pageProfiles } from '../src/collections/content/fields'
+import { accessibleSites } from '../src/editorial/activeSite'
+import { attestAuthorityActor, attestIdentity } from '../src/operations/identityAttestation'
+import { sql } from '@payloadcms/db-postgres'
 
 const database = new URL(process.env.DATABASE_URL ?? '')
 assert.equal(database.username, 'illapa_app')
@@ -33,6 +38,22 @@ try {
     'SELECT capability, scope FROM authorization_capability_catalog')
   assert.deepEqual(Object.fromEntries(catalog.rows.map(row => [row.capability, row.scope])),
     Object.fromEntries(Object.entries(capabilityCatalog).map(([name, definition]) => [name, definition.scope])))
+  const policyCheck = await payload.db.pool.query<{ profiles: string[] }>(`
+    SELECT (regexp_match(pg_get_constraintdef(oid), '<@ ''([[][^'']*[]])''::jsonb'))[1]::jsonb AS profiles
+    FROM pg_constraint WHERE conrelid = 'editorial_policies'::regclass AND conname = 'editorial_policy_direct_profiles_check'`)
+  const pageKinds = await payload.db.pool.query<{ typname: string; profiles: string[] }>(`
+    SELECT typname, array_agg(enumlabel::text ORDER BY enumsortorder) AS profiles
+    FROM pg_enum JOIN pg_type ON pg_type.oid = enumtypid
+    WHERE typname IN ('enum_pages_page_kind', 'enum__pages_v_version_page_kind') GROUP BY typname`)
+  const profiles = pageProfiles.map(profile => profile.value).sort()
+  assert.deepEqual(policyCheck.rows[0]?.profiles?.sort(), profiles)
+  assert.equal(pageKinds.rowCount, 2)
+  for (const row of pageKinds.rows) assert.deepEqual(row.profiles.sort(), profiles, row.typname)
+  for (const [preset, capability] of [...Object.entries(additionalReviewCapability), ['reviewer', null], ['otro', null]]) {
+    const { rows: [row] } = await payload.db.pool.query('SELECT illapa_extra_review_capability($1) AS capability', [preset])
+    assert.equal(row?.capability, capability, String(preset))
+  }
+
   const existing = (await payload.find({ collection: 'users', where: { email: { equals: adminEmail } }, depth: 0 })).docs[0]
   const admin = { ...(existing ?? await provisionAdministrator(payload, adminEmail, password)), collection: 'users' as const }
   const account = async (name: string) => ({ ...await payload.create({ collection: 'users', user: admin, overrideAccess: false,
@@ -70,6 +91,32 @@ try {
     assert.equal(selected.status, 200)
     assert.match(selected.headers.get('Set-Cookie') ?? '', RegExp(site.siteId))
   }
+  // Compare each action with every singleton site capability, including the
+  // collection-specific fallback and overlapping native/declarative actions.
+  const actions = { read: 'pages.read', ...pageCapabilities, ...transitionCapability }
+  const models = ['pages', 'categories', 'tags', 'site-settings', 'declarative-entries']
+  for (const [name, definition] of Object.entries(capabilityCatalog)) {
+    if (definition.scope !== 'site') continue
+    const role = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+      data: { name: realm + ' ' + name, scope: 'site', capabilities: [name] } })
+    const membership = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+      data: { site: pt.id, user: reviewer.id, authorizationRole: role.id } })
+    const { rows } = await payload.db.pool.query<{ model: string; action: string; allowed: boolean }>(`
+      SELECT model, action, illapa_can_editorial($1, $2, model, action) AS allowed
+      FROM unnest($3::text[]) AS model CROSS JOIN unnest($4::text[]) AS action`,
+    [reviewer.id, pt.id, models, [...Object.keys(actions), 'unknown']])
+    for (const { model, action, allowed } of rows) {
+      const mapped = Object.hasOwn(actions, action) && actions[action as keyof typeof actions] === name
+      const fallback = (action === 'read' || Object.hasOwn(pageCapabilities, action) && action !== 'publish-direct') &&
+        editorialModelCapability(model) === name
+      assert.equal(allowed, mapped || fallback, `${model} / ${action} / ${name}`)
+    }
+    await payload.delete({ collection: 'site-memberships', id: membership.id, user: admin, overrideAccess: false })
+  }
+  for (const [action, capability] of Object.entries(transitionCapability)) {
+    if (Object.hasOwn(pageCapabilities, action)) assert.equal(pageCapabilities[action as keyof typeof pageCapabilities], capability)
+  }
+
   const adminGrants = await payload.count({ collection: 'site-memberships', where: { user: { equals: admin.id } }, user: admin, overrideAccess: false })
   assert.equal(adminGrants.totalDocs, 0)
   const category = await call(admin, 'categories', { action: 'create', siteId: es.siteId, content: { title: 'Destinos de prueba' } })
@@ -89,7 +136,7 @@ try {
   const direct = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
     data: { name: realm + ' directa', scope: 'site', capabilities: ['pages.read', 'pages.create', 'pages.publish.direct'] } })
   const manager = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
-    data: { name: realm + ' gestión', scope: 'global', capabilities: ['roles.manage', 'memberships.manage'] } })
+    data: { name: realm + ' gestión', scope: 'global', capabilities: ['roles.manage', 'memberships.manage', 'users.manage'] } })
   await assert.rejects(payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
     data: { name: realm + ' inválido', scope: 'site', capabilities: ['templates.publish'] } }))
   await payload.create({ collection: 'global-grants', user: admin, overrideAccess: false, data: { user: delegate.id, role: manager.id } })
@@ -100,10 +147,85 @@ try {
   await assert.rejects(payload.create({ collection: 'site-memberships', user: delegate, overrideAccess: false,
     data: { site: es.id, user: reviewer.id, authorizationRole: direct.id } }), forbidden)
   await assert.rejects(payload.update({ collection: 'authorization-roles', id: manager.id, user: delegate, overrideAccess: true,
-    data: { capabilities: ['roles.manage', 'memberships.manage', 'templates.publish'] } }), forbidden)
+    data: { capabilities: ['roles.manage', 'memberships.manage', 'users.manage', 'templates.publish'] } }), forbidden)
   await assert.rejects(payload.create({ collection: 'global-grants', user: admin, overrideAccess: false,
     data: { user: participant.id, role: direct.id } }), forbidden)
   await assert.rejects(requireGlobalCapability(await createLocalReq({ user: participant }, payload), 'templates.publish'), forbidden)
+  const editor = await account('editor')
+  const { docs: [existingEditor] } = await payload.find({ collection: 'authorization-roles', user: admin,
+    overrideAccess: false, where: { name: { equals: 'editor' } } })
+  const accountManager = existingEditor ?? await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: 'editor', scope: 'site', capabilities: [
+      'pages.read', 'pages.create', 'pages.update', 'pages.submit', 'pages.review', 'pages.approve', 'pages.publish', 'media.read', 'media.manage',
+    ] } })
+  await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { site: en.id, user: delegate.id, authorizationRole: accountManager.id } })
+  await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { site: en.id, user: editor.id, role: 'editor' } })
+  const roleDisplay = async (user: TypedUser) =>
+    (await accessibleSites(await createLocalReq({ user }, payload))).find(site => site.id === en.id)?.roleNames
+  assert.deepEqual(await roleDisplay(delegate), ['editor'])
+  assert.deepEqual(await roleDisplay(editor), ['Editor'])
+  const delegateToken = await login(delegate.email)
+  const limited = (error: unknown) => forbidden(error) && /El restablecimiento por correo/i.test(String(error))
+  const changeAccount = (id: number, data: { password?: string; email?: string; lockUntil?: string }, overrideAccess = false) =>
+    payload.update({ collection: 'users', id, user: delegate, data, overrideAccess })
+  // An authorized editor is independent even when the manager has every editor capability.
+  await assert.rejects(changeAccount(editor.id, { password: randomUUID() }), limited)
+  const emailChange = await request('/api/users/' + editor.id, delegateToken, 'PATCH', { email: realm + '-alternate@example.test' })
+  assert.equal(emailChange.status, 403)
+  assert.match(await emailChange.text(), /restablecimiento por correo/)
+  assert.equal((await request('/api/users/unlock', delegateToken, 'POST', { email: editor.email })).status, 403)
+  await assert.rejects(changeAccount(editor.id, { lockUntil: new Date(Date.now() + 60_000).toISOString() }, true), limited)
+  assert.equal((await payload.findByID({ collection: 'users', id: editor.id })).email, editor.email)
+
+  const attestLock = (id: number, until: string) => payload.db.drizzle.transaction(async db => {
+    await attestIdentity(db)
+    await attestAuthorityActor(db, delegate.id)
+    await db.execute(sql`UPDATE users SET lock_until = ${until}::timestamptz WHERE id = ${id}`)
+  })
+  await assert.rejects(attestLock(editor.id, new Date(Date.now() + 60_000).toISOString()),
+    error => error instanceof Error && error.cause instanceof Error &&
+    blockedSQL(error.cause) && /restablecimiento por correo/.test(error.cause.message))
+  const globalTarget = await account('global-assignment')
+  const emptyGlobal = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: realm + ' concesión sin capacidades', scope: 'global', capabilities: [] } })
+  await payload.create({ collection: 'global-grants', user: admin, overrideAccess: false,
+    data: { user: globalTarget.id, role: emptyGlobal.id } })
+  await assert.rejects(changeAccount(globalTarget.id, { password: randomUUID() }), limited)
+  const policyTarget = await account('delegated-policy')
+  await payload.create({ collection: 'policy-delegations', user: admin, overrideAccess: false,
+    data: { siteKey: en.siteId, user: policyTarget.id, decision: 'grant' } })
+  await assert.rejects(changeAccount(policyTarget.id, { password: randomUUID() }), limited)
+
+  const ownDraft = await call(delegate, 'pages', { action: 'create', siteId: en.siteId, content: content('Independencia', 'independencia') })
+  await call(delegate, 'pages', action('submit', ownDraft))
+  await assert.rejects(call(delegate, 'pages', action('approve', ownDraft)), forbidden)
+  await assert.rejects(call(delegate, 'pages', action('publish', ownDraft)), error => error instanceof APIError && error.status === 409)
+
+  const suspended = await payload.create({ collection: 'users', user: delegate, overrideAccess: false,
+    data: { email: realm + '-sin-concesiones@example.test', password, role: 'member' } })
+  const updatedEmail = realm + '-cuenta-actualizada@example.test'
+  const until = new Date(Date.now() + 60_000).toISOString()
+  await changeAccount(suspended.id, { email: updatedEmail, password: randomUUID() })
+  await attestLock(suspended.id, until)
+  const unlock = await request('/api/users/unlock', delegateToken, 'POST', { email: updatedEmail })
+  assert.equal(unlock.status, 200, await unlock.text())
+  await payload.delete({ collection: 'users', id: suspended.id, user: delegate, overrideAccess: false })
+  const accountEvents = (id: number) => payload.db.pool.query(`SELECT id, actor_id, operation, before_data, after_data
+    FROM authorization_events WHERE entity = 'users' AND COALESCE(after_data->>'id', before_data->>'id') = $1 ORDER BY id`, [String(id)])
+  const { rows: accountAudit } = await accountEvents(suspended.id)
+  assert.deepEqual(accountAudit.map(row => [row.actor_id, row.operation]), [
+    [delegate.id, 'INSERT'], [delegate.id, 'UPDATE'], [delegate.id, 'UPDATE'], [delegate.id, 'UPDATE'], [delegate.id, 'DELETE'],
+  ])
+  assert.deepEqual(Object.keys(accountAudit[1].after_data).sort(), ['credentials_changed', 'email', 'id', 'lock_until', 'role'])
+  assert.equal(accountAudit[1].after_data.credentials_changed, true)
+  assert.equal(accountAudit[1].after_data.email, updatedEmail)
+  assert.equal(new Date(accountAudit[2].after_data.lock_until).toISOString(), until)
+  assert.equal(accountAudit[3].after_data.lock_until, null)
+  await assert.rejects(payload.db.pool.query('DELETE FROM authorization_events WHERE id=$1', [accountAudit[1].id]), blockedSQL)
+  assert.deepEqual((await accountEvents(editor.id)).rows.map(row => row.operation), ['INSERT'])
+
   const memberToken = await login(participant.email)
   assert.equal((await request('/api/editorial/active-site', memberToken, 'POST', { siteId: pt.siteId })).status, 403)
   const sharedRequest = await createLocalReq({ user: participant }, payload)
@@ -159,12 +281,34 @@ try {
   await assert.rejects(payload.db.pool.query('INSERT INTO global_grants (user_id, role_id) VALUES ($1, $2)', [participant.id, manager.id]), blockedSQL)
   await assert.rejects(payload.db.pool.query('INSERT INTO site_memberships (user_id, site_id, authorization_role_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now())',
     [participant.id, es.id, direct.id]), blockedSQL)
-  const forgot = await request('/api/users/forgot-password', undefined, 'POST', { email: participant.email })
+  const elevated = await account('elevated')
+  await payload.update({ collection: 'users', id: elevated.id, user: admin, overrideAccess: false, data: { role: 'administrator' } })
+  const roleChange = (await accountEvents(elevated.id)).rows.at(-1)
+  assert.equal(roleChange?.actor_id, admin.id)
+  assert.equal(roleChange?.before_data.role, 'member')
+  assert.equal(roleChange?.after_data.role, 'administrator')
+  await payload.update({ collection: 'users', id: elevated.id, user: admin, overrideAccess: false, data: { role: 'member' } })
+
+  const archivedPolicy = await payload.create({ collection: 'editorial-policies', user: admin, overrideAccess: false,
+    data: { siteKey: pt.siteId, model: 'pages', revision: 1, reviewers: 1 } })
+  await payload.update({ collection: 'sites', id: pt.id, user: admin, overrideAccess: false, data: { status: 'archived' } })
+  assert.equal((await request('/api/editorial-policies/' + archivedPolicy.id, token, 'GET', undefined, 'illapa-active-site=' + es.siteId)).status, 200)
+  assert.ok([403, 404].includes((await request('/api/editorial-policies/' + archivedPolicy.id, delegateToken)).status))
+  await assert.rejects(payload.create({ collection: 'editorial-policies', user: admin, overrideAccess: false,
+    data: { siteKey: pt.siteId, model: 'pages', revision: 2, reviewers: 1 } }), error => error instanceof APIError && [403, 409].includes(error.status))
+  await assert.rejects(payload.update({ collection: 'editorial-policies', id: archivedPolicy.id, user: admin,
+    overrideAccess: false, data: { reviewers: 2 } }), forbidden)
+  await assert.rejects(payload.delete({ collection: 'editorial-policies', id: archivedPolicy.id, user: admin, overrideAccess: false }), forbidden)
+
+  const forgot = await request('/api/users/forgot-password', undefined, 'POST', { email: editor.email })
   assert.equal(forgot.status, 200)
-  const recovery = (await payload.db.pool.query<{ token: string }>('SELECT reset_password_token AS token FROM users WHERE id = $1', [participant.id])).rows[0]?.token
+  const recovery = (await payload.db.pool.query<{ token: string }>('SELECT reset_password_token AS token FROM users WHERE id = $1', [editor.id])).rows[0]?.token
   assert.ok(recovery)
   const reset = await request('/api/users/reset-password', undefined, 'POST', { token: recovery, password: randomUUID() })
   assert.equal(reset.status, 200)
+  const recoveryAudit = (await accountEvents(editor.id)).rows.at(-1)
+  assert.equal(recoveryAudit?.after_data.credentials_changed, true)
+  assert.equal(recoveryAudit?.actor_id, editor.id)
   console.log('TER-45/44: REST, Local API and PostgreSQL as illapa_app; grants, revocation, both publication modes and password recovery')
 } finally {
   await payload.destroy()
