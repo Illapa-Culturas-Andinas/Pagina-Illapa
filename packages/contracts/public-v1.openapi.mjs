@@ -57,7 +57,7 @@ const imageParams = [siteId,
   parameter('section', { type: 'integer', minimum: 0, maximum: 99 }, false, 'Native Page block index'),
   parameter('slot', choice(['hero', 'social', 'gallery']), false, 'Editorial media of a route'),
   parameter('item', { type: 'integer', minimum: 0, maximum: 99 }, false, `Gallery position: required for slot=gallery, and up to ${galleryItems - 1} inside a gallery block`),
-  parameter('brand', choice(['logo']), false, 'Site branding'),
+  parameter('brand', choice(['logo', 'favicon']), false, 'Site branding'),
   parameter('model', choice(['categories', 'tags']), false, 'Term image, together with term'),
   parameter('term', termSlug, false, 'Term slug'),
   parameter('variant', choice(['original', 'card', 'hero']), true),
@@ -77,7 +77,7 @@ const declarativeField = { description: 'Plain text label and value: never inter
 const recordItem = { id: declarativeId, typeVersion: { type: 'integer', minimum: 1, maximum: 1000 }, fields: arr(ref('DeclarativeField'), declarativeFieldsLimit) }
 
 export const openapi = {
-  openapi: '3.1.0', info: { title: 'Illapa CMS public read API', version: '1.1.1', description: 'Candidate TER-13 contract, not yet accepted by its consumer. Covers the seven implemented public routes. 1.1.0 added the TER-42 declarative records, additively. 1.1.1 changes no route, field or server response: it states bounds, headers and route input the server already applied.' },
+  openapi: '3.1.0', info: { title: 'Illapa CMS public read API', version: '1.2.0', description: 'Candidate TER-13 contract, not yet accepted by its consumer. Covers the seven implemented public routes. 1.1.0 added the TER-42 declarative records, additively. 1.2.0 adds a governed favicon image use for settings v2. The v1 settings DTO retains its existing fields and shapes.' },
   servers: [{ url: '/' }], security: [],
   paths: {
     '/public/v1/content': { get: { operationId: 'getContent', summary: 'Read published content', parameters: [siteId, pathname], responses: responses('PublicContentV1') } },

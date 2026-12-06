@@ -34,8 +34,8 @@ export type GetContentParams = { siteId: string; pathname: string }
 export type GetListingParams = { siteId: string; model: "tours" | "destinations" | "experiences" | "articles" | "pages" | "categories" | "tags"; category?: string; tag?: string; related?: string; page?: number; limit?: number }
 export type GetSettingsParams = { siteId: string }
 export type GetTermParams = { siteId: string; model: "categories" | "tags"; slug: string }
-export type GetImageParams = { siteId: string; pathname?: string; section?: number; slot?: "hero" | "social" | "gallery"; item?: number; brand?: "logo"; model?: "categories" | "tags"; term?: string; variant: "original" | "card" | "hero"; generation: string }
-export type HeadImageParams = { siteId: string; pathname?: string; section?: number; slot?: "hero" | "social" | "gallery"; item?: number; brand?: "logo"; model?: "categories" | "tags"; term?: string; variant: "original" | "card" | "hero"; generation: string }
+export type GetImageParams = { siteId: string; pathname?: string; section?: number; slot?: "hero" | "social" | "gallery"; item?: number; brand?: "logo" | "favicon"; model?: "categories" | "tags"; term?: string; variant: "original" | "card" | "hero"; generation: string }
+export type HeadImageParams = { siteId: string; pathname?: string; section?: number; slot?: "hero" | "social" | "gallery"; item?: number; brand?: "logo" | "favicon"; model?: "categories" | "tags"; term?: string; variant: "original" | "card" | "hero"; generation: string }
 export type GetRecordsParams = { siteId: string; type: string; page?: number; limit?: number }
 export type GetRecordParams = { siteId: string; type: string; id: string }
 

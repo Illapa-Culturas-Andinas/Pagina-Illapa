@@ -19,6 +19,10 @@ try {
   for (const site of [first, second]) for (const [user, role] of [[editor, 'editor'], [reviewer, 'reviewer'], [publisher, 'publisher']] as const) {
     await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: user.id, site: site.id, role } })
   }
+  const settingsRole = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: 'Gestión de ajustes de prueba', scope: 'site', capabilities: ['settings.manage'] } })
+  await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: editor.id, site: first.id, authorizationRole: settingsRole.id } })
   const call = async (user: typeof editor, slug: string, input: object) => {
     const fields = payload.collections[slug as CollectionSlug]?.config.custom?.illapaEditorial?.contentFields
     assert.ok(Array.isArray(fields))

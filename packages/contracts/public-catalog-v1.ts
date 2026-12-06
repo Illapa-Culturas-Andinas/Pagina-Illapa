@@ -10,7 +10,7 @@ export type CatalogModel = typeof catalogModels[number]
 export const isCatalogModel = (value: unknown): value is CatalogModel => catalogModels.some(model => model === value)
 export const isTermSlug = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
-const isPath = (value: unknown) => typeof value === 'string' && value.length <= 240 && /^\/(?:[a-z0-9][a-z0-9_.-]*\/)*$/.test(value)
+export const isCatalogPath = (value: unknown) => typeof value === 'string' && value.length <= 240 && /^\/(?:[a-z0-9][a-z0-9_.-]*\/)*$/.test(value)
 export type TermModel = 'categories' | 'tags'
 type Page<K, T> = { schemaVersion: 1; siteId: string; model: K; page: number; nextPage: number | null; truncated: boolean; items: T[] }
 export type PublicListingV1 = Page<PublicCollection, { title: string; pathname: string; summary: string }> |
@@ -38,7 +38,7 @@ export function isPublicListingV1(value: unknown): value is PublicListingV1 {
     ? exact(item, ['title', 'slug', 'parent']) && typeof item.title === 'string' && isTermSlug(item.slug) &&
       (item.parent === null || isTermSlug(item.parent))
     : exact(item, ['title', 'pathname', 'summary']) && typeof item.title === 'string' &&
-      isPath(item.pathname) && typeof item.summary === 'string')
+      isCatalogPath(item.pathname) && typeof item.summary === 'string')
 }
 
 export function isPublicTermV1(value: unknown): value is PublicTermV1 {
@@ -55,7 +55,7 @@ export function isPublicTermV1(value: unknown): value is PublicTermV1 {
 
 export function isPublicSettingsV1(value: unknown): value is PublicSettingsV1 {
   const navLink = (item: unknown, optional: string[] = []): item is Record<string, unknown> =>
-    exact(item, ['label', 'pathname'], optional) && typeof item.label === 'string' && isPath(item.pathname)
+    exact(item, ['label', 'pathname'], optional) && typeof item.label === 'string' && isCatalogPath(item.pathname)
   const nav = (v: unknown) => Array.isArray(v) && v.length <= navigationItems && v.every(item =>
     navLink(item, ['children']) && (item.children === undefined || Array.isArray(item.children) &&
       item.children.length <= navigationSubItems && item.children.every(child => navLink(child))))

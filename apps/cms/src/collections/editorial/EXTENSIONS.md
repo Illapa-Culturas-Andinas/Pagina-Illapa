@@ -40,7 +40,7 @@ Para ampliar una colección o un bloque, modifique su fábrica de campos, una mi
 
 ## Ajustes privados por sitio
 
-`site-settings` es una colección editorial por sitio. Cada sitio puede crear un documento y revisarlo mediante el workspace y el workflow existente. Las listas de navegación conservan el orden y solo admiten referencias publicadas del mismo sitio. Contacto, nombre de marca e intención SEO permanecen en el snapshot editorial. El candidato expone **únicamente** `title`, `tagline`, `mainNavigation` y `footerNavigation` en `GET /public/v1/settings`; contacto y SEO no tienen proyección pública. La configuración no activa rutas, indexación ni despliegues.
+`site-settings` conserva un documento editorial por sitio. `GET /public/v1/settings` expone nombre, lema, logo gobernado, mercado, idioma, contacto, SEO y navegación compatible con v1. `GET /public/v2/settings` añade favicon, marca y cabecera semánticas, navegación mixta, columnas del pie, WhatsApp, dirección y redes desde la versión publicada. Consulte el [modelo de ajustes, permisos y migración](../../../../../docs/content-model/SITE_SETTINGS.md).
 
 Set `publishedReferencesOnly: true` when references must target published content even in drafts, as site navigation does. Set `publishedReferencesOnPublish: true` when drafts may refer to unpublished content but publication must wait for its targets. Both policies are registered by server configuration; callers cannot supply them to editorial commands. Private extensions default to same-site reference checks without route claims.
 

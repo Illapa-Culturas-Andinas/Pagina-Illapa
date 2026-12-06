@@ -3,6 +3,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { transactionDB } from './authority.ts'
 import { isPublicSourceURL } from '../../../../packages/contracts/public-content-v1.ts'
 import { validateLexical, type Reference } from './lexical.ts'
+import { settingsIssues } from '../collections/siteSettingsPolicy.ts'
 
 function fail(path: string): never { throw new APIError(`Contenido inválido: ${path}`, 400) }
 export type { Reference } from './lexical.ts'
@@ -108,6 +109,8 @@ export function validateContent(fields: Field[], content: Record<string, unknown
     }
   }
   walk(fields, content)
+  if (fields.some(field => 'name' in field && field.name === 'mainNavigation') &&
+    fields.some(field => 'name' in field && field.name === 'footerColumns')) settingsIssues(content, complete, fail)
   // The public projection exposes one hero and one social image per document.
   if (Array.isArray(content.mediaReferences)) for (const usage of ['hero', 'social']) {
     if (content.mediaReferences.filter(row => record(row) && row.usage === usage).length > 1) fail(`mediaReferences admite un solo uso ${usage}`)

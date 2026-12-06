@@ -7,6 +7,7 @@ import { authorizeReferences, draftInput, saveReferences, validateContent } from
 import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
 import { isTaxonomy } from '../collections/content/fields'
+import { settingsWriteData } from '../collections/siteSettingsPolicy'
 import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug } from './taxonomy'
 import { fingerprint } from './fingerprint'
 import { directPublicationPolicy, selectedPolicy, checkPolicy } from './policy'
@@ -156,7 +157,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       await authorizeReferences(req, refs, site, slug, id, publishedOnly)
       if (taxonomy && id) await protectTermParent(db, slug, id, merged.parent, 'draft')
       writes.add(req)
-      const data = { ...content, site, _status: 'draft' as const }
+      const data = { ...(slug === 'site-settings' ? settingsWriteData(content) : content), site, _status: 'draft' as const }
       const doc = action === 'create'
         ? await payload.create({ collection, data: data as unknown as RequiredDataFromCollectionSlug<CollectionSlug>, req, overrideAccess: false, draft: true, depth: 0 })
         : await payload.update({ collection, id, data: data as Partial<DataFromCollectionSlug<CollectionSlug>>, req, overrideAccess: false, draft: true, depth: 0 })
@@ -256,7 +257,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         // Publish the exact stored native snapshot.
         writes.add(req)
         await payload.update({ collection, id, req, overrideAccess: false, draft: false,
-          data: { ...Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)])), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
+          data: { ...(slug === 'site-settings' ? settingsWriteData(content) : content), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
         writes.delete(req)
         next = 'published'
       }
