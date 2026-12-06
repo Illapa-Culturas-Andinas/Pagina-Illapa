@@ -83,9 +83,14 @@ try {
     assert.ok(isPublicPageV2(page))
     assert.equal(page.title, `Machu Picchu ${locale}`)
     assert.deepEqual(page.components.map(component => component.type), ['rich-text', 'faq', 'heading', 'rich-text', 'video', 'list', 'links', 'itinerary', 'table'])
-    const faq = page.components.find(component => component.type === 'faq')
+    // TER-46/47 (2.1.0): free page components name their local instance (additive).
+    const { instance: faqInstance, ...faq } = page.components.find(component => component.type === 'faq')!
     assert.deepEqual(faq, { type: 'faq', items: [{ question: `¿Pregunta ${locale}?`, answer: `Respuesta ${locale}` }] })
-    assert.deepEqual(page.components.find(component => component.type === 'video'), { type: 'video', provider: 'youtube', videoId: 'dQw4w9WgXcQ', title: `Vídeo ${locale}` })
+    assert.equal(faqInstance?.origin, 'local'); assert.match(faqInstance?.id ?? '', /^[0-9a-f-]{36}$/)
+    const { instance: _video, ...video } = page.components.find(component => component.type === 'video')!
+    assert.equal(_video?.origin, 'local')
+    assert.deepEqual(video, { type: 'video', provider: 'youtube', videoId: 'dQw4w9WgXcQ', title: `Vídeo ${locale}` })
+    assert.deepEqual(page.composition, { page: { id: page.composition!.page.id, version: page.composition!.page.version }, template: null })
     // v1 stays frozen: the unified page is not representable there.
     assert.equal(await status(readPublicContent(payload, siteId, published[siteId])), 404)
   }
