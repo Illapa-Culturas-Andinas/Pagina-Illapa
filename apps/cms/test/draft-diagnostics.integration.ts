@@ -199,7 +199,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
   privateHeaders(await get(page, tokens[0]), 403)
   await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, data: { status: 'active' } })
   privateHeaders(await get(page, tokens[0]), 200)
-  console.log('TER-43 HTTP: exact saved metadata-only diagnostics, all editorial states and semantic order passed; anonymous, foreign, revoked, admin-only, stale, timeout and archived denied')
+  console.log('TER-43 HTTP: exact saved metadata-only diagnostics, all editorial states and semantic order passed; explicit global administrators allowed; anonymous, foreign, revoked, stale, timeout and archived denied')
   return page
 }
 
