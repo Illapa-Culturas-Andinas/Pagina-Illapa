@@ -18,6 +18,7 @@ export const capabilityCatalog = {
   'sites.manage': { scope: 'global', group: 'Configuración', label: 'Gestionar el catálogo de sitios' },
   'declarative.manage': { scope: 'global', group: 'Configuración', label: 'Crear definiciones declarativas' },
   'templates.manage': { scope: 'global', group: 'Plantillas', label: 'Gestionar plantillas' },
+  'templates.review': { scope: 'global', group: 'Plantillas', label: 'Revisar plantillas (aprobar, rechazar, devolver)' },
   'templates.publish': { scope: 'global', group: 'Plantillas', label: 'Publicar plantillas' },
   'users.manage': { scope: 'global', group: 'Usuarios', label: 'Gestionar cuentas' },
   'roles.manage': { scope: 'global', group: 'Usuarios', label: 'Gestionar roles' },

@@ -30,6 +30,7 @@ import * as migration_20261205_110200_ter45_user_authority from './20261205_1102
 import * as migration_20261206_002754_ter40_site_config from './20261206_002754_ter40_site_config';
 
 import * as migration_20261206_010000_mvp_template_capabilities from './20261206_010000_mvp_template_capabilities';
+import * as migration_20261208_000000_templates_review from './20261208_000000_templates_review';
 
 export const migrations = [
   {
@@ -166,5 +167,10 @@ export const migrations = [
     up: migration_20261206_010000_mvp_template_capabilities.up,
     down: migration_20261206_010000_mvp_template_capabilities.down,
     name: '20261206_010000_mvp_template_capabilities',
+  },
+  {
+    up: migration_20261208_000000_templates_review.up,
+    down: migration_20261208_000000_templates_review.down,
+    name: '20261208_000000_templates_review',
   },
 ];

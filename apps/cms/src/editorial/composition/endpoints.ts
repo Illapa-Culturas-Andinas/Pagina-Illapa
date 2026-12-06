@@ -1,15 +1,18 @@
 import { APIError, type PayloadRequest } from 'payload'
 import { preauthenticate, requireEditorialIdentity } from '../authority.ts'
-import { readTemplateAuthority } from '../templateAuthority.ts'
+import { readTemplateAuthority, templateAbilities, templateCapabilities } from '../templateAuthority.ts'
 import { isTemplateStructure, slotTypeLabel, templateModes, templateSlotTypes, type TemplateSlot, type TemplateStructure } from './model.ts'
 import { publications, templateImpact, type DB } from './store.ts'
 import { impactMedia } from './impactMedia.ts'
 import { pendingPromotions } from './templates.ts'
 
-/** TER-46/47 · Read endpoints of the templates module. Workspace, impact and
- * page sources are global (template authority); the catalog of published
- * templates is readable by anyone with a live editorial membership, because
- * editors link pages to it. Nothing here writes.
+/** TER-46/47 · Read endpoints of the templates module. Workspace, history and
+ * impact are global and readable with ANY template capability (R2-4: whoever
+ * reviews or publishes reads what they decide on, without gaining edition);
+ * page sources for derivation and promotion need the authoring capability. The
+ * catalog of published templates is readable by whoever can read pages of a
+ * site (editors link pages to it; reviewers and publishers read the composition
+ * of the page they decide on). Nothing here writes.
  *
  * Lists are searched and paginated (`q`, `offset`, `pageSize` rows plus `more`);
  * the selected template, page or linked template is always read by its ID, so
@@ -47,6 +50,7 @@ export function instanceSummary(row: Record<string, unknown>): string {
 export function templateWorkspace(req: PayloadRequest) {
   return guarded(req, async () => {
     const actor = await readTemplateAuthority(req)
+    const can = await templateAbilities(req, actor)
     const pool = req.payload.db.pool
     const { pattern, offset } = listQuery(req)
     const list = page((await pool.query(`SELECT t.id, t.title, t.mode::text AS mode, r.revision, r.state, r.author_id,
@@ -54,7 +58,7 @@ export function templateWorkspace(req: PayloadRequest) {
       (SELECT count(DISTINCT page_id)::integer FROM template_page_links l WHERE l.template_id = t.id) AS pages
       FROM templates t JOIN template_resources r ON r.template_id = t.id
       WHERE ($1::text IS NULL OR t.title ILIKE $1) ORDER BY t.title, t.id LIMIT $2 OFFSET $3`, [pattern, pageSize + 1, offset])).rows)
-    const base = { actor, templates: list.rows, more: list.more, offset, modes: templateModes,
+    const base = { actor, can, templates: list.rows, more: list.more, offset, modes: templateModes,
       slotTypes: templateSlotTypes.map(value => ({ value, label: slotTypeLabel(value) })) }
     const id = positive(params(req).get('id'))
     if (!id) return json(base)
@@ -126,8 +130,8 @@ export function templateCatalog(req: PayloadRequest) {
     const user = requireEditorialIdentity(req)
     const pool = req.payload.db.pool
     const allowed = await pool.query(`SELECT 1 FROM users u WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)
-      AND (illapa_has_global_capability(u.id, 'templates.manage') OR illapa_has_global_capability(u.id, 'templates.publish')
-        OR EXISTS (SELECT 1 FROM sites s WHERE s.status <> 'archived' AND illapa_has_site_capability(u.id, s.id, 'pages.update')))`, [user])
+      AND (EXISTS (SELECT 1 FROM unnest($2::text[]) c WHERE illapa_has_global_capability(u.id, c))
+        OR EXISTS (SELECT 1 FROM sites s WHERE s.status <> 'archived' AND illapa_has_site_capability(u.id, s.id, 'pages.read')))`, [user, [...templateCapabilities]])
     if (!allowed.rows.length) throw new APIError('Sin acceso editorial', 403)
     const query = params(req)
     const only = positive(query.get('id'))
@@ -137,10 +141,10 @@ export function templateCatalog(req: PayloadRequest) {
       WHERE ($2::text IS NULL OR title ILIKE $2) ORDER BY title, template_id LIMIT $3 OFFSET $4`, [only, only ? null : pattern, pageSize + 1, only ? 0 : offset])).rows)
     const known = await pool.query(`SELECT template_id, structure FROM template_publications WHERE template_id = ANY($1::integer[])`, [list.rows.map(row => row.template_id)])
     // Provenance of a promoted or derived slot is disclosed only for the page
-    // being edited, and only to someone with a role on that page's site.
+    // being read, and only to someone who can read pages of that page's site.
     const pageId = positive(query.get('pageId'))
-    const ownPage = pageId && (await pool.query(`SELECT 1 FROM editorial_resources r JOIN site_memberships m ON m.site_id = r.site_id
-      WHERE r.collection = 'pages' AND r.document_id = $1 AND m.user_id = $2 LIMIT 1`, [String(pageId), user])).rows.length ? String(pageId) : null
+    const ownPage = pageId && (await pool.query(`SELECT 1 FROM editorial_resources r JOIN sites s ON s.id = r.site_id
+      WHERE r.collection = 'pages' AND r.document_id = $1 AND s.status <> 'archived' AND illapa_has_site_capability($2, r.site_id, 'pages.read')`, [String(pageId), user])).rows.length ? String(pageId) : null
     const templates = list.rows.filter(row => isTemplateStructure(row.structure)).map(row => {
       const structure = row.structure as TemplateStructure
       const history = new Map<string, { slotId: string; type: string; label: string }>()
