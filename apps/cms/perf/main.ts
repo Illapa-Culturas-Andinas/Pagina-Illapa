@@ -36,9 +36,13 @@ async function seed() {
   for (const role of ['editor', 'reviewer', 'publisher']) users.push({ ...await payload.create({ collection: 'users', user: admin, overrideAccess: false, data: { email: `perf-${role}@example.test`, password, role: 'member' } }), collection: 'users' })
   const [editor, reviewer, publisher] = users
   const governor = { ...await payload.create({ collection: 'users', user: admin, overrideAccess: false, data: { email: 'perf-governor@example.test', password, role: 'administrator' } }), collection: 'users' as const }
+  // Site settings drafts need their own capability (TER-40): page presets never grant it.
+  const settingsRole = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: 'Performance fixture site settings', scope: 'site', capabilities: ['settings.manage'] } })
   for (const siteId of ['perf-a', 'perf-b']) {
     const site = await payload.create({ collection: 'sites', user: admin, overrideAccess: false, data: { siteId, name: siteId, primaryLocale: 'en', market: 'global', status: 'active' } })
     for (const [i, role] of (['editor', 'reviewer', 'publisher'] as const).entries()) await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: users[i].id, site: site.id, role } })
+    await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: editor.id, site: site.id, authorizationRole: settingsRole.id } })
     for (let version = 1; version <= 2; version++) {
       const definition = await payload.create({ collection: 'declarative-definitions', user: admin, overrideAccess: false,
         data: { site: site.id, key: 'guide', version, label: 'Synthetic guide', attributes: [
@@ -83,7 +87,8 @@ async function seed() {
           ...(type === 'pages' ? { pageKind: 'commercial-hub', sections: [{ blockType: 'governed-image', heading: 'Synthetic image', image: asset.id }, { blockType: 'prose', heading: 'Synthetic prose', body: rich('Synthetic section') }] } : {}) }
         const id = await publish(type, content)
         if (type === 'destinations' && i === 0) destination = id
-        if (i < 2) nav.push({ label: `${type} ${i}`, target: { relationTo: type, value: id } })
+        // New menu links may only target pages or categories (TER-40): same ten links, all pages.
+        if (type === 'pages' && i < 10) nav.push({ label: `${type} ${i}`, target: { relationTo: type, value: id } })
       }
       console.log('seeded', siteId, type, count)
     }
