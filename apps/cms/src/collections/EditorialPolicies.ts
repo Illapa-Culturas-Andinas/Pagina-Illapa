@@ -1,6 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Access, type CollectionBeforeOperationHook, type CollectionConfig, type Field, type PayloadRequest } from 'payload'
 import { isAdministrator } from '../access/administrator'
+import { requireAuthorityRecipient } from '../access/separationOfDuties'
 import { currentActor, lockAuthority } from '../editorial/authority'
 import { readAuthority, requireSiteCapability, siteScope } from '../access/permissions'
 import { attestAuthorityActor } from '../operations/identityAttestation'
@@ -56,6 +57,7 @@ export const PolicyDelegations: CollectionConfig = {
       const db = await lockAuthority(req)
       const actor = await currentActor(req)
       if (actor.role !== 'administrator' || actor.id === Number(data.user)) throw new APIError('Se requiere otro administrador global.', 403)
+      if (data.decision === 'grant') await requireAuthorityRecipient(db, Number(data.user))
       // Revocation stays available on archived sites.
       if (await siteStatus(db, data.siteKey) === 'archived' && data.decision === 'grant') throw new APIError('El sitio está archivado.', 409)
       await attestAuthorityActor(db, actor.id)

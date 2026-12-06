@@ -36,7 +36,7 @@ export const SiteMemberships: CollectionConfig = {
     beforeDelete: [async ({ req, id }) => {
       await lockAuthority(req)
       const grant = await req.payload.findByID({ collection: 'site-memberships', id, req, overrideAccess: true, depth: 0 })
-      await authorizeGrant(req, grant.user, grant.site, grant.authorizationRole)
+      await authorizeGrant(req, grant.user, grant.site, grant.authorizationRole, undefined, true)
     }],
   },
   fields: [

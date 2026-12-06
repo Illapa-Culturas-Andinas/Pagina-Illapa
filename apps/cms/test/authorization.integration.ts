@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { APIError, createLocalReq, getPayload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
 import { editorialCommand } from '../src/editorial/workflow'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { requireGlobalCapability } from '../src/access/permissions'
+import { accountManagementCompatible } from '../src/access/separationOfDuties'
 import { additionalReviewCapability, capabilityCatalog, editorialModelCapability, pageCapabilities } from '../src/access/capabilities'
 import { transitionCapability } from '../src/declarative/lifecycle'
 import { pageProfiles } from '../src/collections/content/fields'
 import { accessibleSites } from '../src/editorial/activeSite'
 import { attestAuthorityActor, attestIdentity } from '../src/operations/identityAttestation'
 import { sql } from '@payloadcms/db-postgres'
+import { fixtureOwnerPool } from './owner-fixture'
 
 const database = new URL(process.env.DATABASE_URL ?? '')
 assert.equal(database.username, 'illapa_app')
@@ -38,6 +41,10 @@ try {
     'SELECT capability, scope FROM authorization_capability_catalog')
   assert.deepEqual(Object.fromEntries(catalog.rows.map(row => [row.capability, row.scope])),
     Object.fromEntries(Object.entries(capabilityCatalog).map(([name, definition]) => [name, definition.scope])))
+  const { rows: compatible } = await payload.db.pool.query<{ capability: string }>(`
+    SELECT capability FROM authorization_capability_catalog
+    WHERE illapa_account_management_compatible(capability) ORDER BY capability`)
+  assert.deepEqual(compatible.map(row => row.capability), [...accountManagementCompatible].sort())
   const policyCheck = await payload.db.pool.query<{ profiles: string[] }>(`
     SELECT (regexp_match(pg_get_constraintdef(oid), '<@ ''([[][^'']*[]])''::jsonb'))[1]::jsonb AS profiles
     FROM pg_constraint WHERE conrelid = 'editorial_policies'::regclass AND conname = 'editorial_policy_direct_profiles_check'`)
@@ -58,7 +65,9 @@ try {
   const admin = { ...(existing ?? await provisionAdministrator(payload, adminEmail, password)), collection: 'users' as const }
   const account = async (name: string) => ({ ...await payload.create({ collection: 'users', user: admin, overrideAccess: false,
     data: { email: `${realm}-${name}@example.test`, password, role: 'member' } }), collection: 'users' as const })
-  const [delegate, participant, reviewer] = await Promise.all([account('delegate'), account('participant'), account('reviewer')])
+  const [delegate, userManager, participant, reviewer] = await Promise.all([
+    account('delegate'), account('user-manager'), account('participant'), account('reviewer'),
+  ])
   const [en, es, pt] = await Promise.all(markets.map(primaryLocale => payload.create({
     collection: 'sites', user: admin, overrideAccess: false,
     data: { siteId: `${realm}-${primaryLocale}`, name: `Illapa ${primaryLocale.toUpperCase()} ${realm}`, primaryLocale, market: 'global', status: 'active' },
@@ -106,8 +115,11 @@ try {
       FROM unnest($3::text[]) AS model CROSS JOIN unnest($4::text[]) AS action`,
     [reviewer.id, pt.id, models, [...Object.keys(actions), 'unknown']])
     for (const { model, action, allowed } of rows) {
-      const mapped = Object.hasOwn(actions, action) && actions[action as keyof typeof actions] === name
-      const fallback = (action === 'read' || Object.hasOwn(pageCapabilities, action) && action !== 'publish-direct') &&
+      const settings = model === 'site-settings'
+      const settingsDraftAction = settings && ['create', 'edit', 'submit', 'return'].includes(action)
+      const mapped = settingsDraftAction ? name === 'settings.manage' :
+        Object.hasOwn(actions, action) && actions[action as keyof typeof actions] === name
+      const fallback = (action === 'read' || !settings && Object.hasOwn(pageCapabilities, action) && action !== 'publish-direct') &&
         editorialModelCapability(model) === name
       assert.equal(allowed, mapped || fallback, `${model} / ${action} / ${name}`)
     }
@@ -136,10 +148,16 @@ try {
   const direct = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
     data: { name: realm + ' directa', scope: 'site', capabilities: ['pages.read', 'pages.create', 'pages.publish.direct'] } })
   const manager = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
-    data: { name: realm + ' gestión', scope: 'global', capabilities: ['roles.manage', 'memberships.manage', 'users.manage'] } })
+    data: { name: realm + ' accesos', scope: 'global', capabilities: ['roles.manage', 'memberships.manage'] } })
+  const directory = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: realm + ' cuentas', scope: 'global', capabilities: ['users.manage', 'audit.read'] } })
   await assert.rejects(payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
     data: { name: realm + ' inválido', scope: 'site', capabilities: ['templates.publish'] } }))
   await payload.create({ collection: 'global-grants', user: admin, overrideAccess: false, data: { user: delegate.id, role: manager.id } })
+  await payload.create({ collection: 'global-grants', user: admin, overrideAccess: false,
+    data: { user: delegate.id, role: directory.id } })
+  const directoryGrant = await payload.create({ collection: 'global-grants', user: admin, overrideAccess: false,
+    data: { user: userManager.id, role: directory.id } })
   const grant = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
     data: { site: es.id, user: participant.id, authorizationRole: read.id } })
   await assert.rejects(payload.create({ collection: 'site-memberships', user: delegate, overrideAccess: true,
@@ -160,71 +178,195 @@ try {
     ] } })
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
     data: { site: en.id, user: delegate.id, authorizationRole: accountManager.id } })
-  await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+  let editorGrant = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
     data: { site: en.id, user: editor.id, role: 'editor' } })
   const roleDisplay = async (user: TypedUser) =>
     (await accessibleSites(await createLocalReq({ user }, payload))).find(site => site.id === en.id)?.roleNames
   assert.deepEqual(await roleDisplay(delegate), ['editor'])
   assert.deepEqual(await roleDisplay(editor), ['Editor'])
   const delegateToken = await login(delegate.email)
-  const limited = (error: unknown) => forbidden(error) && /El restablecimiento por correo/i.test(String(error))
-  const changeAccount = (id: number, data: { password?: string; email?: string; lockUntil?: string }, overrideAccess = false) =>
-    payload.update({ collection: 'users', id, user: delegate, data, overrideAccess })
-  // An authorized editor is independent even when the manager has every editor capability.
-  await assert.rejects(changeAccount(editor.id, { password: randomUUID() }), limited)
-  const emailChange = await request('/api/users/' + editor.id, delegateToken, 'PATCH', { email: realm + '-alternate@example.test' })
-  assert.equal(emailChange.status, 403)
-  assert.match(await emailChange.text(), /restablecimiento por correo/)
-  assert.equal((await request('/api/users/unlock', delegateToken, 'POST', { email: editor.email })).status, 403)
-  await assert.rejects(changeAccount(editor.id, { lockUntil: new Date(Date.now() + 60_000).toISOString() }, true), limited)
-  assert.equal((await payload.findByID({ collection: 'users', id: editor.id })).email, editor.email)
-
-  const attestLock = (id: number, until: string) => payload.db.drizzle.transaction(async db => {
+  const managerToken = await login(userManager.email)
+  const deniedSQL = (message: RegExp) => (error: unknown) =>
+    error instanceof Error && error.cause instanceof Error && blockedSQL(error.cause) && message.test(error.cause.message)
+  const changeAccount = (user: TypedUser, id: number, data: { password?: string; email?: string }, overrideAccess = false) =>
+    payload.update({ collection: 'users', id, user, data, overrideAccess })
+  const asActor = (actor: number, statement: ReturnType<typeof sql>) => payload.db.drizzle.transaction(async db => {
     await attestIdentity(db)
-    await attestAuthorityActor(db, delegate.id)
-    await db.execute(sql`UPDATE users SET lock_until = ${until}::timestamptz WHERE id = ${id}`)
+    await attestAuthorityActor(db, actor)
+    return db.execute(statement)
   })
-  await assert.rejects(attestLock(editor.id, new Date(Date.now() + 60_000).toISOString()),
-    error => error instanceof Error && error.cause instanceof Error &&
-    blockedSQL(error.cause) && /restablecimiento por correo/.test(error.cause.message))
+  const managerCapability = (user: TypedUser) => payload.db.pool.query<{ allowed: boolean }>(
+    "SELECT illapa_has_global_capability($1, 'users.manage') AS allowed", [user.id]).then(({ rows }) => rows[0]?.allowed)
+  assert.equal(await managerCapability(delegate), false)
+  assert.equal(await managerCapability(userManager), true)
+  assert.equal(await managerCapability(admin), true)
+  await assert.rejects(requireGlobalCapability(await createLocalReq({ user: delegate }, payload), 'users.manage'), forbidden)
+
+  const protectedUnlock = await request('/api/users/unlock', managerToken, 'POST', { email: editor.email })
+  const missingUnlock = await request('/api/users/unlock', managerToken, 'POST', { email: realm + '-missing@example.test' })
+  assert.equal(protectedUnlock.status, 403)
+  assert.equal(missingUnlock.status, 403)
+  assert.deepEqual(await protectedUnlock.json(), await missingUnlock.json())
+  await assert.rejects(changeAccount(userManager, editor.id, { password: randomUUID() }, true), forbidden)
+
+  // R3. The access delegate can revoke and restore the editor role. Neither
+  // the access delegate nor the account manager can change the credentials
+  // or recovery address during the interval with no assignments.
+  await payload.delete({ collection: 'site-memberships', id: editorGrant.id, user: delegate, overrideAccess: false })
+  for (const operator of [delegate, userManager]) {
+    await assert.rejects(changeAccount(operator, editor.id, { password: randomUUID() }, true), forbidden)
+    await assert.rejects(changeAccount(operator, editor.id, { email: realm + '-alternate@example.test' }, true), forbidden)
+    await assert.rejects(asActor(operator.id, sql`UPDATE users SET hash = 'fixture-change' WHERE id = ${editor.id}`),
+      deniedSQL(/gestión delegada de cuentas/))
+    await assert.rejects(asActor(operator.id, sql`UPDATE users SET email = 'fixture-change@example.test' WHERE id = ${editor.id}`),
+      deniedSQL(/gestión delegada de cuentas/))
+  }
+  editorGrant = await payload.create({ collection: 'site-memberships', user: delegate, overrideAccess: false,
+    data: { site: en.id, user: editor.id, role: 'editor' } })
+  assert.ok(editorGrant.id)
+  assert.equal((await payload.findByID({ collection: 'users', id: editor.id })).email, editor.email)
+  assert.ok(await login(editor.email))
+
+  // A delegate cannot create a second identity, even with a valid actor
+  // attestation or overrideAccess enabled.
+  for (const operator of [delegate, userManager]) {
+    await assert.rejects(payload.create({ collection: 'users', user: operator, overrideAccess: true,
+      data: { email: realm + '-unavailable@example.test', password, role: 'member' } }), forbidden)
+  }
+  for (const actor of [delegate.id, userManager.id, 0]) {
+    await assert.rejects(asActor(actor, sql`INSERT INTO users (email, role)
+      VALUES ('fixture-unavailable@example.test', 'member')`), deniedSQL(/alta de cuentas/))
+  }
+  await assert.rejects(asActor(delegate.id, sql`UPDATE users SET role = 'administrator' WHERE id = ${delegate.id}`),
+    deniedSQL(/cambiar el rol de sistema/))
   const globalTarget = await account('global-assignment')
   const emptyGlobal = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
     data: { name: realm + ' concesión sin capacidades', scope: 'global', capabilities: [] } })
   await payload.create({ collection: 'global-grants', user: admin, overrideAccess: false,
     data: { user: globalTarget.id, role: emptyGlobal.id } })
-  await assert.rejects(changeAccount(globalTarget.id, { password: randomUUID() }), limited)
+  await assert.rejects(changeAccount(userManager, globalTarget.id, { password: randomUUID() }, true), forbidden)
   const policyTarget = await account('delegated-policy')
   await payload.create({ collection: 'policy-delegations', user: admin, overrideAccess: false,
     data: { siteKey: en.siteId, user: policyTarget.id, decision: 'grant' } })
-  await assert.rejects(changeAccount(policyTarget.id, { password: randomUUID() }), limited)
+  await assert.rejects(changeAccount(userManager, policyTarget.id, { password: randomUUID() }, true), forbidden)
 
   const ownDraft = await call(delegate, 'pages', { action: 'create', siteId: en.siteId, content: content('Independencia', 'independencia') })
   await call(delegate, 'pages', action('submit', ownDraft))
   await assert.rejects(call(delegate, 'pages', action('approve', ownDraft)), forbidden)
   await assert.rejects(call(delegate, 'pages', action('publish', ownDraft)), error => error instanceof APIError && error.status === 409)
 
-  const suspended = await payload.create({ collection: 'users', user: delegate, overrideAccess: false,
-    data: { email: realm + '-sin-concesiones@example.test', password, role: 'member' } })
-  const updatedEmail = realm + '-cuenta-actualizada@example.test'
+  const suspended = await account('unassigned')
   const until = new Date(Date.now() + 60_000).toISOString()
-  await changeAccount(suspended.id, { email: updatedEmail, password: randomUUID() })
-  await attestLock(suspended.id, until)
-  const unlock = await request('/api/users/unlock', delegateToken, 'POST', { email: updatedEmail })
+  await asActor(admin.id, sql`UPDATE users SET lock_until = ${until}::timestamptz WHERE id = ${suspended.id}`)
+  const unlock = await request('/api/users/unlock', managerToken, 'POST', { email: suspended.email })
   assert.equal(unlock.status, 200, await unlock.text())
-  await payload.delete({ collection: 'users', id: suspended.id, user: delegate, overrideAccess: false })
+  await payload.delete({ collection: 'users', id: suspended.id, user: userManager, overrideAccess: false })
   const accountEvents = (id: number) => payload.db.pool.query(`SELECT id, actor_id, operation, before_data, after_data
     FROM authorization_events WHERE entity = 'users' AND COALESCE(after_data->>'id', before_data->>'id') = $1 ORDER BY id`, [String(id)])
   const { rows: accountAudit } = await accountEvents(suspended.id)
   assert.deepEqual(accountAudit.map(row => [row.actor_id, row.operation]), [
-    [delegate.id, 'INSERT'], [delegate.id, 'UPDATE'], [delegate.id, 'UPDATE'], [delegate.id, 'UPDATE'], [delegate.id, 'DELETE'],
+    [admin.id, 'INSERT'], [admin.id, 'UPDATE'], [userManager.id, 'UPDATE'], [userManager.id, 'DELETE'],
   ])
-  assert.deepEqual(Object.keys(accountAudit[1].after_data).sort(), ['credentials_changed', 'email', 'id', 'lock_until', 'role'])
-  assert.equal(accountAudit[1].after_data.credentials_changed, true)
-  assert.equal(accountAudit[1].after_data.email, updatedEmail)
-  assert.equal(new Date(accountAudit[2].after_data.lock_until).toISOString(), until)
-  assert.equal(accountAudit[3].after_data.lock_until, null)
+  assert.equal(new Date(accountAudit[1].after_data.lock_until).toISOString(), until)
+  assert.equal(accountAudit[2].after_data.lock_until, null)
   await assert.rejects(payload.db.pool.query('DELETE FROM authorization_events WHERE id=$1', [accountAudit[1].id]), blockedSQL)
   assert.deepEqual((await accountEvents(editor.id)).rows.map(row => row.operation), ['INSERT'])
+
+  // The same session observes a conflicting assignment in another scope,
+  // including a later role edit and historical policy delegation.
+  const actorSessionUnlock = () => request('/api/users/unlock', managerToken, 'POST', { email: globalTarget.email })
+  const latent = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { site: pt.id, user: userManager.id, authorizationRole: read.id } })
+  assert.equal(await managerCapability(userManager), true)
+  await payload.update({ collection: 'authorization-roles', id: read.id, user: admin, overrideAccess: false,
+    data: { capabilities: ['pages.read', 'pages.approve'] } })
+  assert.equal(await managerCapability(userManager), false)
+  assert.equal((await actorSessionUnlock()).status, 403)
+  await payload.update({ collection: 'authorization-roles', id: read.id, user: admin, overrideAccess: false,
+    data: { capabilities: ['pages.read'] } })
+  await payload.delete({ collection: 'site-memberships', id: latent.id, user: admin, overrideAccess: false })
+  for (const decision of ['grant', 'revoke'] as const) {
+    await payload.create({ collection: 'policy-delegations', user: admin, overrideAccess: false,
+      data: { siteKey: pt.siteId, user: userManager.id, decision } })
+    assert.equal(await managerCapability(userManager), decision === 'revoke')
+  }
+  const unassigned = await account('authority-race')
+  const role = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: realm + ' suspendido', scope: 'site', capabilities: [] } })
+  await asActor(admin.id, sql`UPDATE users SET lock_until = ${until}::timestamptz WHERE id = ${unassigned.id}`)
+  let unlockPid!: number
+  let concurrentUnlock!: ReturnType<typeof asActor>
+  await payload.db.drizzle.transaction(async db => {
+    await attestIdentity(db)
+    await attestAuthorityActor(db, admin.id)
+    await db.execute(sql`INSERT INTO site_memberships (user_id, site_id, authorization_role_id)
+      VALUES (${unassigned.id}, ${pt.id}, ${role.id})`)
+    concurrentUnlock = payload.db.drizzle.transaction(async contender => {
+      await attestIdentity(contender)
+      await attestAuthorityActor(contender, userManager.id)
+      const { rows } = await contender.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      unlockPid = rows[0].pid
+      return contender.execute(sql`UPDATE users SET lock_until = null, login_attempts = 0 WHERE id = ${unassigned.id}`)
+    })
+    void concurrentUnlock.catch(() => {})
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (unlockPid) {
+        const { rows } = await db.execute<{ blocked: boolean }>(sql`
+          SELECT pg_backend_pid() = ANY(pg_blocking_pids(${unlockPid})) AS blocked`)
+        if (rows[0]?.blocked) return
+      }
+      await delay(25)
+    }
+    assert.fail('The account operation must wait for the concurrent assignment')
+  })
+  await assert.rejects(concurrentUnlock, deniedSQL(/No se puede desbloquear/))
+
+  const unlocked = await account('active-session')
+  const unlockRequest = () => request('/api/users/unlock', managerToken, 'POST', { email: unlocked.email })
+  assert.equal((await unlockRequest()).status, 200)
+  await payload.delete({ collection: 'global-grants', user: admin, overrideAccess: false, id: directoryGrant.id })
+  assert.equal((await unlockRequest()).status, 403)
+  await assert.rejects(payload.db.pool.query('ALTER TABLE users DISABLE TRIGGER illapa_user_authority_write'), blockedSQL)
+  await assert.rejects(payload.db.pool.query("INSERT INTO authorization_events (entity, operation) VALUES ('users', 'INSERT')"), blockedSQL)
+  await assert.rejects(payload.db.pool.query("UPDATE authorization_events SET actor_id = NULL WHERE entity = 'users'"), blockedSQL)
+  await assert.rejects(payload.db.pool.query('SELECT illapa_global_capabilities_before_separation($1)', [delegate.id]), blockedSQL)
+
+  // Seed evidence from before the forward migration. Only the owner fixture
+  // connection writes historical evidence. All decisions below use illapa_app.
+  assert.ok(process.env.CMS_TEST_OWNER_DATABASE_URL)
+  const legacyAccount = await account('legacy-delegated')
+  const legacyToken = await login(legacyAccount.email)
+  const legacyGrant = await payload.create({ collection: 'site-memberships', user: delegate, overrideAccess: false,
+    data: { site: en.id, user: legacyAccount.id, role: 'editor' } })
+  const legacyAccess = () => request('/api/editorial/active-site', legacyToken, 'POST', { siteId: en.siteId })
+  assert.equal((await legacyAccess()).status, 200)
+  const fixture = fixtureOwnerPool(payload)
+  try {
+    await fixture.query(`INSERT INTO authorization_events (actor_id, entity, operation, before_data, after_data)
+      VALUES ($1, 'users', 'UPDATE', jsonb_build_object('id', $2::integer, 'email', $3::text),
+        jsonb_build_object('id', $2::integer, 'email', $3::text, 'credentials_changed', true))`,
+    [delegate.id, legacyAccount.id, legacyAccount.email])
+  } finally {
+    await fixture.end()
+  }
+  assert.equal((await legacyAccess()).status, 403)
+  await assert.rejects(call(legacyAccount, 'pages', { action: 'create', siteId: en.siteId,
+    content: content('Cuenta heredada', 'cuenta-heredada') }), forbidden)
+  await payload.delete({ collection: 'site-memberships', user: delegate, overrideAccess: false, id: legacyGrant.id })
+  await assert.rejects(payload.create({ collection: 'site-memberships', user: delegate, overrideAccess: false,
+    data: { site: en.id, user: legacyAccount.id, role: 'editor' } }), forbidden)
+  await assert.rejects(payload.create({ collection: 'global-grants', user: admin, overrideAccess: false,
+    data: { user: legacyAccount.id, role: directory.id } }), forbidden)
+  await assert.rejects(payload.create({ collection: 'policy-delegations', user: admin, overrideAccess: false,
+    data: { siteKey: en.siteId, user: legacyAccount.id, decision: 'grant' } }), forbidden)
+  await assert.rejects(payload.update({ collection: 'users', user: admin, overrideAccess: false,
+    id: legacyAccount.id, data: { role: 'administrator' } }), forbidden)
+  await assert.rejects(asActor(delegate.id, sql`INSERT INTO site_memberships (user_id, site_id, role)
+    VALUES (${legacyAccount.id}, ${en.id}, 'editor')`), deniedSQL(/asignar autoridad/))
+  await assert.rejects(asActor(admin.id, sql`INSERT INTO global_grants (user_id, role_id)
+    VALUES (${legacyAccount.id}, ${directory.id})`), deniedSQL(/asignar autoridad/))
+  await assert.rejects(asActor(admin.id, sql`UPDATE users SET role = 'administrator' WHERE id = ${legacyAccount.id}`),
+    deniedSQL(/asignar autoridad/))
 
   const memberToken = await login(participant.email)
   assert.equal((await request('/api/editorial/active-site', memberToken, 'POST', { siteId: pt.siteId })).status, 403)
@@ -299,6 +441,17 @@ try {
   await assert.rejects(payload.update({ collection: 'editorial-policies', id: archivedPolicy.id, user: admin,
     overrideAccess: false, data: { reviewers: 2 } }), forbidden)
   await assert.rejects(payload.delete({ collection: 'editorial-policies', id: archivedPolicy.id, user: admin, overrideAccess: false }), forbidden)
+
+  const adminChangedAccount = await account('admin-email-change')
+  const oldToken = await login(adminChangedAccount.email)
+  assert.equal((await request('/api/users/forgot-password', undefined, 'POST', { email: adminChangedAccount.email })).status, 200)
+  await changeAccount(admin, adminChangedAccount.id, { email: realm + '-new-verified-mailbox@example.test' })
+  const { rows: [changed] } = await payload.db.pool.query(`SELECT reset_password_token,
+    EXISTS (SELECT 1 FROM users_sessions WHERE _parent_id = u.id) AS session FROM users u WHERE u.id = $1`, [adminChangedAccount.id])
+  assert.equal(changed.reset_password_token, null)
+  assert.equal(changed.session, false)
+  const oldSession = await request('/api/users/me', oldToken)
+  assert.equal((await oldSession.json()).user, null)
 
   const forgot = await request('/api/users/forgot-password', undefined, 'POST', { email: editor.email })
   assert.equal(forgot.status, 200)
