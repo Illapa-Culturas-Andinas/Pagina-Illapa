@@ -23,6 +23,8 @@ import * as migration_20261205_110000_ter45_roles from './20261205_110000_ter45_
 
 import * as migration_20261205_110100_ter44_capability_publication from './20261205_110100_ter44_capability_publication';
 
+import * as migration_20261205_110200_ter45_user_authority from './20261205_110200_ter45_user_authority';
+
 export const migrations = [
   {
     up: migration_20261117_175051.up,
@@ -133,5 +135,10 @@ export const migrations = [
     up: migration_20261205_110100_ter44_capability_publication.up,
     down: migration_20261205_110100_ter44_capability_publication.down,
     name: '20261205_110100_ter44_capability_publication',
+  },
+  {
+    up: migration_20261205_110200_ter45_user_authority.up,
+    down: migration_20261205_110200_ter45_user_authority.down,
+    name: '20261205_110200_ter45_user_authority',
   },
 ];
