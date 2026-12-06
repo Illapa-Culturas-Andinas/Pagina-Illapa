@@ -20,6 +20,7 @@
     "test:authorization-migration": "payload run test/authorization-migration.integration.ts",
     "test:route-migration": "payload run test/route-migration.integration.ts",
     "test:taxonomy-migration": "payload run test/taxonomy-migration.integration.ts",
+    "test:profiles": "payload run test/profiles.integration.ts",
     "taxonomy:adoption:preflight": "payload run scripts/taxonomy-adoption-preflight.ts",
     "test:panel": "playwright test",
     "generate:types": "payload generate:types",
