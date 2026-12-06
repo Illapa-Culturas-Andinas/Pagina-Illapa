@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { isCanonicalPathV2, isPublicListingV2, type PublicListingItemV2 } from '../../../../packages/contracts/public-navigation-v2.ts'
-import { fingerprint } from '../editorial/workflow'
+import { verifiesFingerprint } from '../editorial/fingerprint'
 import { categoriesForPath } from './categories-v2'
 import { activeSite } from './evidence'
 import { imageGeneration } from './image-generation'
@@ -16,7 +16,7 @@ import { publicSnapshot, type PublicContext } from './snapshot'
 import { hasRequiredMedia, publicationFields, requiredMedia } from './v1'
 import { componentSections } from './v2'
 
-type Candidate = { pathname: string; document_id: string; version_id: string; content_hash: string }
+type Candidate = { pathname: string; document_id: string; version_id: string; content_hash: string; fingerprint_algorithm: string | null }
 const batchSize = 32
 
 function listingCursor(secret: string, siteId: string, category: string, document: string) {
@@ -42,7 +42,7 @@ function listingCursor(secret: string, siteId: string, category: string, documen
 async function pageCandidates(ctx: PublicContext, site: number, category: string, after: string) {
   await ctx.checkBudget()
   return (await ctx.db.execute<Candidate>(sql`
-    SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c
+    SELECT c.pathname,c.document_id,e.version_id,r.content_hash,r.fingerprint_algorithm FROM route_claims c
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
       AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
     JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
@@ -63,7 +63,7 @@ async function publicItems(ctx: PublicContext, siteId: string, site: number, cat
     const native = versions.get(row.version_id)
     const data = native?.version
     if (!record(data) || String(native?.parent) !== row.document_id || id(data.site) !== String(site) || data.pathname !== row.pathname ||
-      fingerprint(data, fields, site) !== row.content_hash) throw new PublicReadError(503)
+      !verifiesFingerprint(data, fields, site, row)) throw new PublicReadError(503)
     // Recheck the approved relation independently of the coarse index.
     if (id(data.primaryCategory) !== category && !(Array.isArray(data.categories) && data.categories.some(value => id(value) === category))) return []
     if (data.pageKind === 'category-landing') return []
