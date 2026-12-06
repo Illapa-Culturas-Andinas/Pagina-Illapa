@@ -52,7 +52,7 @@ export async function up({ db }: MigrateUpArgs) {
           OR (illapa_has_global_capability(actor, 'users.manage') AND illapa_is_unprivileged_account(OLD.id))) THEN
           RETURN OLD;
         END IF;
-        RAISE EXCEPTION 'Esta cuenta tiene autoridad asignada. Use el restablecimiento por correo para recuperar el acceso.' USING ERRCODE = '42501';
+        RAISE EXCEPTION 'No puede modificar las credenciales de esta cuenta: o tiene autoridad asignada o usted no tiene la gestión de cuentas requerida. Las cuentas con autoridad recuperan el acceso por restablecimiento por correo.' USING ERRCODE = '42501';
       END
     $fn$;
 

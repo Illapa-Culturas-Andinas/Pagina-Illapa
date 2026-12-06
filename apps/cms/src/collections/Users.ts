@@ -52,7 +52,7 @@ async function protectLastAdministrator(req: PayloadRequest, id: number | string
 // A separately authorized account must remain independent of its user manager.
 async function protectManagedAccount(db: Awaited<ReturnType<typeof lockAuthority>>, target: number) {
   const { rows: [result] } = await db.execute<{ allowed: boolean }>(sql`SELECT illapa_is_unprivileged_account(${target}) AS allowed`)
-  if (!result?.allowed) throw new APIError('Esta cuenta tiene autoridad asignada. Use el restablecimiento por correo para recuperar el acceso.', 403)
+  if (!result?.allowed) throw new APIError('No puede modificar las credenciales de esta cuenta: o tiene autoridad asignada o usted no tiene la gestión de cuentas requerida. Las cuentas con autoridad recuperan el acceso por restablecimiento por correo.', 403)
 }
 
 export const Users: CollectionConfig = {
