@@ -46,7 +46,7 @@ export async function publishedSnapshots(ctx: PublicContext, site: number, colle
     const native = byVersion.get(String(proof.version_id))
     const data = native?.version
     if (!record(data) || String(native?.parent) !== document || id(data.site) !== String(site) ||
-      fingerprint(data, fields, site, collection !== 'site-settings') !== proof.content_hash) throw new PublicReadError(503)
+      fingerprint(data, fields, site, collection === 'site-settings' ? 'site-settings' : 'taxonomy') !== proof.content_hash) throw new PublicReadError(503)
     snapshots.set(document, { data, version: proof.version_id, hash: proof.content_hash })
   }
   return snapshots

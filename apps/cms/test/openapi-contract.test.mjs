@@ -25,6 +25,8 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context)
 } })
 const { publicResponse } = await import('../src/public/http.ts')
+const { projectSettingsV2 } = await import('../src/public/settings.ts')
+const { fingerprint } = await import('../src/editorial/fingerprint.ts')
 const { pageSections } = await import('../src/public/projections.ts')
 const { PublicV1Client, PublicV1HttpError, PublicV1ContractError, PublicV1NetworkError, PublicV1TimeoutError } = await import('../../../packages/contracts/public-v1.client.ts')
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
@@ -79,6 +81,43 @@ test('wire validators reject external or unsafe internal paths and source scheme
     assert.equal(isPublicContentV1(value), false)
     assert.equal(content(value), false, ajv.errorsText(content.errors))
   }
+})
+
+test('a formerly approved external URL is omitted without losing valid settings or disclosing it in logs', async () => {
+  const destination = (label, externalUrl) => ({ label, linkKind: 'external', externalUrl })
+  const valid = 'https://example.com/valid'
+  const stale = 'https://stale.internal/never-log-this'
+  const version = { site: 1, title: 'Published settings',
+    mainNavigation: [{ ...destination('Parent', stale), subItems: [destination('Child', valid)] }],
+    footerColumns: [{ heading: 'Footer', links: [destination('Keep', valid), destination('Omit', stale)] }],
+    socialLinks: [{ network: 'instagram', externalUrl: stale }, { network: 'youtube', externalUrl: valid }],
+  }
+  const fields = Object.keys(version).filter(key => key !== 'site')
+  const content_hash = fingerprint(version, fields, 1, 'site-settings')
+  const replies = [
+    { id: 1, locale: 'pt', market: 'BR' }, { document: '2' }, { document_id: '2', version_id: '3', content_hash },
+  ]
+  const logs = []
+  const ctx = {
+    checkBudget: async () => {},
+    db: { execute: async () => ({ rows: [replies.shift()] }) },
+    payload: {
+      collections: { 'site-settings': { config: { custom: { illapaEditorial: { contentFields: fields } } } } },
+      findVersions: async () => ({ docs: [{ id: '3', parent: '2', version }] }),
+      logger: { warn: entry => logs.push(entry) },
+    },
+  }
+  const response = await publicResponse(() => projectSettingsV2(ctx, 'illapa-pt'))
+  assert.equal(response.status, 200)
+  const settings = await response.json()
+  assert.deepEqual(settings.mainNavigation, [{ kind: 'group', label: 'Parent', children: [
+    { kind: 'external', label: 'Child', url: valid },
+  ] }])
+  assert.deepEqual(settings.footerColumns[0].links, [{ kind: 'external', label: 'Keep', url: valid }])
+  assert.deepEqual(settings.socialLinks, [{ network: 'youtube', url: valid }])
+  assert.deepEqual(logs, ['social', 'menu', 'menu'].map(source => ({
+    msg: 'Published settings external link omitted', siteId: 'illapa-pt', source,
+  })))
 })
 
 test('real JSON response helper matches exact error envelopes and shared headers', async () => {

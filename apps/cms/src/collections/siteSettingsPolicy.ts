@@ -1,6 +1,6 @@
 import { validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
 import { navigationItems, navigationSubItems } from '../../../../packages/contracts/public-catalog-v1.ts'
-import { footerColumnLimit, footerLinkLimit, socialNetworks, whatsappPattern } from '../../../../packages/contracts/public-settings-v2.ts'
+import { contactEmailPattern, contactPhonePattern, footerColumnLimit, footerLinkLimit, socialNetworks, whatsappPattern } from '../../../../packages/contracts/public-settings-v2.ts'
 
 type Row = Record<string, unknown>
 const record = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value)
@@ -29,11 +29,32 @@ export function settingsWriteData(data: Row) {
   return result
 }
 
-export function settingsIssues(data: Row, complete: boolean, fail: (path: string) => never) {
+export function settingsIssues(data: Row, complete: boolean, fail: (path: string) => never, previous?: Row) {
   function rows(value: unknown, max: number, path: string) {
     if (value == null) return []
     if (!Array.isArray(value) || value.length > max || !value.every(record)) fail(path)
     return value as Row[]
+  }
+  // Historical destinations may be kept or removed, with at most the prior
+  // number of occurrences of each relation. New targets are pages/categories.
+  const legacy = new Map<string, number>()
+  function legacyTarget(row: Row) {
+    if (row.linkKind != null || !record(row.target)) return null
+    const { relationTo, value } = row.target
+    return relationTo && relationTo !== 'pages' && relationTo !== 'categories' ? `${relationTo}:${value}` : null
+  }
+  function countPrevious(value: unknown) {
+    if (!Array.isArray(value)) return
+    for (const row of value) {
+      if (!record(row)) continue
+      const key = legacyTarget(row)
+      if (key) legacy.set(key, (legacy.get(key) ?? 0) + 1)
+      countPrevious(row.subItems)
+      countPrevious(row.links)
+    }
+  }
+  if (previous) {
+    for (const key of ['mainNavigation', 'footerNavigation', 'footerColumns']) countPrevious(previous[key])
   }
   function https(value: unknown, path: string) {
     let url: string
@@ -45,6 +66,12 @@ export function settingsIssues(data: Row, complete: boolean, fail: (path: string
       const at = `${path}.${index + 1}`
       const kind = settingsLinkKind(row)
       const relation = record(row.target) ? row.target.relationTo : undefined
+      const key = previous && legacyTarget(row)
+      if (key) {
+        const remaining = legacy.get(key) ?? 0
+        if (!remaining) fail(at + ' requiere una página, una categoría o un enlace externo')
+        legacy.set(key, remaining - 1)
+      }
       if (kind === 'group' && !parent) fail(at + ' no admite agrupadores')
       if (kind === 'external' || kind === 'group') {
         if (present(row.target)) fail(at + ' admite un solo destino')
@@ -72,5 +99,7 @@ export function settingsIssues(data: Row, complete: boolean, fail: (path: string
     }
     if (complete || present(row.externalUrl)) https(row.externalUrl, 'socialLinks')
   }
+  if (present(data.contactEmail) && !contactEmailPattern.test(String(data.contactEmail))) fail('contactEmail requiere un correo válido')
+  if (present(data.contactPhone) && !contactPhonePattern.test(String(data.contactPhone))) fail('contactPhone requiere un teléfono válido')
   if (present(data.contactWhatsapp) && !whatsappPattern.test(String(data.contactWhatsapp))) fail('contactWhatsapp requiere formato internacional')
 }

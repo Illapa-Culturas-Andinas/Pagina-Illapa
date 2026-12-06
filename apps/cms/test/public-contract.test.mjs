@@ -162,9 +162,9 @@ test('evidence approved before branding and submenus keeps its digest', () => {
   const before = { title: 'Brand', tagline: null, mainNavigation: [{ id: 'a', label: 'Home', target: { relationTo: 'pages', value: 1 } }], footerNavigation: [] }
   const old = fingerprint(before, ['title', 'tagline', 'mainNavigation', 'footerNavigation'], 1)
   const upgraded = { ...before, logo: null, mainNavigation: [{ ...before.mainNavigation[0], subItems: [] }] }
-  assert.equal(fingerprint(upgraded, settingsFields, 1), old)
-  assert.notEqual(fingerprint({ ...upgraded, logo: 4 }, settingsFields, 1), old)
-  assert.notEqual(fingerprint({ ...upgraded, mainNavigation: [{ ...before.mainNavigation[0], subItems: [{ id: 'b', label: 'Sub' }] }] }, settingsFields, 1), old)
+  assert.equal(fingerprint(upgraded, settingsFields, 1, 'site-settings'), old)
+  assert.notEqual(fingerprint({ ...upgraded, logo: 4 }, settingsFields, 1, 'site-settings'), old)
+  assert.notEqual(fingerprint({ ...upgraded, mainNavigation: [{ ...before.mainNavigation[0], subItems: [{ id: 'b', label: 'Sub' }] }] }, settingsFields, 1, 'site-settings'), old)
   // The omission belongs to settings only: other collections keep every value.
   assert.notEqual(fingerprint({ title: 'x', logo: null }, ['title', 'logo'], 1), fingerprint({ title: 'x' }, ['title'], 1))
 })
