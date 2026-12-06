@@ -23,7 +23,7 @@ Estos permisos también están sujetos al ciclo de vida del sitio descrito abajo
 
 Combinar editor y revisor no permite aprobar una versión propia. El publicador puede ser autor si otra persona autorizada revisó la versión. Usuarios bloqueados o eliminados carecen de autoridad. El bootstrap CLI, los perfiles propios, las sesiones y la protección del último administrador de TER-8 se conservan.
 
-Una persona con gestión de membresías puede conceder las capacidades que posee en el ámbito de destino. La aplicación vuelve a comprobar la cuenta y sus permisos en PostgreSQL bajo el bloqueo de autoridad. Los cambios de membresía dejan evidencia con actor, usuario, sitio, rol, operación y fecha UTC. Cada cuenta necesita a otra persona para cambiar sus concesiones.
+Una persona con gestión de membresías puede conceder las capacidades que posee en el ámbito de destino a una cuenta elegible. La aplicación vuelve a comprobar la cuenta y sus permisos en PostgreSQL bajo el bloqueo de autoridad. Los cambios de membresía dejan evidencia con actor, usuario, sitio, rol, operación y fecha UTC. Cada cuenta necesita a otra persona para cambiar sus concesiones. La gestión de cuentas, las reglas de recuperación y la elegibilidad para ejercer autoridad se describen en [Identidad y separación de funciones](IDENTITY_AUTHORITY.md).
 
 ## Rechazo temprano y errores externos
 
