@@ -2,7 +2,9 @@
 // (public-page-v2.ts); parameters, errors and headers mirror v1 (public/query.ts, public/http.ts).
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { settingsOpenAPI } from './public-settings-v2.openapi.mjs'
+import { settingsImageOpenAPI, settingsOpenAPI } from './public-settings-v2.openapi.mjs'
+
+import { publicSettingsImageV2Path } from './public-settings-v2.ts'
 
 const route = { type: 'string', maxLength: 240, pattern: '^/(.*/)?$', description: 'Canonical route: starts and ends with /.' }
 const text = maxLength => ({ type: 'string', maxLength })
@@ -74,7 +76,7 @@ const document = {
       404: reply('Ajustes o sitio activo no disponibles', ref('Error404')),
       503: reply('Lectura pública no disponible', ref('Error503')),
     },
-  } } },
+  } }, [publicSettingsImageV2Path]: settingsImageOpenAPI(siteId) },
   components: { schemas: {
     ...settingsOpenAPI({ array, object, ref }),
     PublicPageV2: object(['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'summary', 'seo', 'breadcrumbs', 'components'], {

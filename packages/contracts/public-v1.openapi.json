@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa CMS public read API",
-    "version": "1.2.0",
-    "description": "Candidate TER-13 contract, not yet accepted by its consumer. Covers the seven implemented public routes. 1.1.0 added the TER-42 declarative records, additively. 1.2.0 adds a governed favicon image use for settings v2. The v1 settings DTO retains its existing fields and shapes."
+    "version": "1.1.1",
+    "description": "Candidate TER-13 contract, not yet accepted by its consumer. Covers the seven implemented public routes. 1.1.0 added the TER-42 declarative records, additively. 1.1.1 changes no route, field or server response: it states bounds, headers and route input the server already applied."
   },
   "servers": [
     {
@@ -799,8 +799,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "logo",
-                "favicon"
+                "logo"
               ]
             },
             "description": "Site branding"
@@ -1102,8 +1101,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "logo",
-                "favicon"
+                "logo"
               ]
             },
             "description": "Site branding"

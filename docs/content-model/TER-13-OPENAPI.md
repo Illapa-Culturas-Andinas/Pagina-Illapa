@@ -1,6 +1,6 @@
 # TER-13 public v1 OpenAPI candidate
 
-The machine readable contract is [public-v1.openapi.json](../../packages/contracts/public-v1.openapi.json), OpenAPI 3.1, version `1.2.0` (candidate, not yet accepted by its consumer). [public-v1.client.ts](../../packages/contracts/public-v1.client.ts) is a generated, fetch based TypeScript client. Run `corepack pnpm openapi:generate` after editing [public-v1.openapi.mjs](../../packages/contracts/public-v1.openapi.mjs), then `corepack pnpm openapi:check` and `corepack pnpm openapi:validate`. The first gate checks reproducibility, fixtures with pinned AJV `8.20.0`, response envelopes and parser bounds. The second runs pinned Redocly CLI `2.64.1` for complete OpenAPI 3.1 document validation. AJV alone validates individual JSON Schemas, not the OpenAPI document. CI runs both gates.
+The machine readable contract is [public-v1.openapi.json](../../packages/contracts/public-v1.openapi.json), OpenAPI 3.1, version `1.1.1` (candidate, not yet accepted by its consumer). [public-v1.client.ts](../../packages/contracts/public-v1.client.ts) is a generated, fetch based TypeScript client. Run `corepack pnpm openapi:generate` after editing [public-v1.openapi.mjs](../../packages/contracts/public-v1.openapi.mjs), then `corepack pnpm openapi:check` and `corepack pnpm openapi:validate`. The first gate checks reproducibility, fixtures with pinned AJV `8.20.0`, response envelopes and parser bounds. The second runs pinned Redocly CLI `2.64.1` for complete OpenAPI 3.1 document validation. AJV alone validates individual JSON Schemas, not the OpenAPI document. CI runs both gates.
 
 Swagger UI is served by the CMS at `/api-docs`, with its OpenAPI JSON at `/api-docs/openapi.json`. Set `CMS_API_DOCS_ENABLED=true`, `CMS_API_DOCS_BASIC_USER`, and `CMS_API_DOCS_BASIC_PASSWORD` at runtime. Without all three, the routes return 404; invalid credentials receive a Basic authentication challenge. The UI is documentary: `supportedSubmitMethods: []` disables Try it out. Serve this route over TLS outside localhost and restrict access at the deployment boundary as well. The CSS and JavaScript are served from pinned `swagger-ui-dist` assets, without a CDN. All documentation responses are private, uncached, and marked noindex. The local CMS Compose passes these three variables through, with docs disabled by default; store credentials only in its ignored `.env`, never in the Compose file or command history.
 
@@ -28,7 +28,7 @@ The document has seven paths and eight operations: `GET /public/v1/content`, `GE
 
 `childrenTruncated` means more than 100 published direct children exist; only the first 100 are considered, so fewer may be returned when some are unavailable. A document whose published relations together with the routes that prefix its pathname exceed 200 answers 503.
 
-La configuración ampliada está documentada en [Configuración por sitio](SITE_SETTINGS.md). El uso de imagen `brand=favicon` corresponde a los ajustes v2.
+La configuración ampliada está documentada en [Configuración por sitio](SITE_SETTINGS.md). El favicon publicado se sirve en `GET/HEAD /public/v2/settings/image`.
 
 ## Image targets
 

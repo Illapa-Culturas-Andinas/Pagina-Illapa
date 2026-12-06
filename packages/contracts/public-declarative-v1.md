@@ -1,6 +1,6 @@
 # Registros declarativos públicos v1 (TER-42)
 
-Añadidos en el contrato 1.1.0, aditivo a TER-13; versión vigente 1.2.0. Tipos y validadores en `public-declarative-v1.ts`; esquema en `public-v1.openapi.json`; cliente en `public-v1.client.ts` (`getRecords`, `getRecord`).
+Añadidos en el contrato 1.1.0, aditivo a TER-13; versión vigente 1.1.1. Tipos y validadores en `public-declarative-v1.ts`; esquema en `public-v1.openapi.json`; cliente en `public-v1.client.ts` (`getRecords`, `getRecord`).
 
 `GET /public/v1/records?siteId=ter42-b&type=trail&page=1&limit=10` y `GET /public/v1/record?siteId=ter42-b&type=trail&id=12`.
 
