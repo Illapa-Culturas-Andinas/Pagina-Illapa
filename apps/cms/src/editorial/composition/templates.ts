@@ -269,7 +269,7 @@ async function publish(context: Context, template: number, resource: Resource, c
     if (decision?.action !== 'approve') bad('Se requiere la aprobación vigente de esta revisión', 409)
     approver = Number(decision.actor_id)
     // The approval stands only while its author keeps global authority (revocation).
-    const still = await db.execute(sql`SELECT 1 WHERE illapa_has_global_capability(${approver}, 'templates.publish')`)
+    const still = await db.execute(sql`SELECT 1 WHERE illapa_has_global_capability(${approver}, 'templates.review')`)
     if (!still.rows.length) bad('La autoridad de quien aprobó fue revocada; solicite una nueva revisión', 409)
     if (pending.some(item => item.preparedBy === approver)) bad('Quien preparó la incorporación de un componente no puede aprobar su publicación', 409)
   }

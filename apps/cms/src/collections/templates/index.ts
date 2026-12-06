@@ -5,6 +5,7 @@ import { templateCatalog, templateSources, templateWorkspace } from '../../edito
 import { assertSameOrigin } from '../../editorial/workspace.ts'
 import { requireEditorialIdentity } from '../../editorial/authority.ts'
 import { hasGlobalCapability } from '../../access/permissions.ts'
+import { templateCapabilities } from '../../editorial/templateAuthority.ts'
 
 /** TER-46 · Global linked templates (slug `templates`, no siteId).
  *
@@ -18,7 +19,7 @@ export const Templates: CollectionConfig = {
   labels: { singular: 'Plantilla', plural: 'Plantillas' },
   admin: { useAsTitle: 'title', description: 'Gestione las plantillas globales desde el módulo Plantillas (/admin/plantillas).', defaultColumns: ['title', 'mode', 'updatedAt'] },
   access: {
-    read: async ({ req }) => await hasGlobalCapability(req, 'templates.manage') || await hasGlobalCapability(req, 'templates.publish'),
+    read: async ({ req }) => (await Promise.all(templateCapabilities.map(capability => hasGlobalCapability(req, capability)))).some(Boolean),
     readVersions: () => false,
     create: ({ req }) => isTemplateWrite(req),
     update: ({ req }) => isTemplateWrite(req),
