@@ -109,6 +109,44 @@ export async function effectiveSections(db: DB, page: string | null, template: u
   return effectiveIndexes(resolveComposition({ pageId: page, sections, template: latest ? { id: String(id), version: latest.version, structure: latest.structure } : null }))
 }
 
+/** Media a reactivated component needs that the public read would not find
+ * (withdrawn, unpublished, of another kind or another site): the instances of the
+ * approved snapshot that the candidate makes effective, by the read's own image
+ * table. A medium the page already needed under the current publication is not
+ * attributed to the candidate (that page is already unavailable). */
+async function reactivatedMedia(pages: { page: PageRef; site: number; version: string; was: Resolution; will: Resolution }[], media: ImpactMedia) {
+  const result: Impact['unavailableMedia'] = []
+  if (!pages.length) return result
+  const snapshots = await media.versions([...new Set(pages.map(item => item.version))])
+  const pending: { page: PageRef; site: number; instance: string; slotId: string | null; ids: (string | null)[] }[] = []
+  for (const item of pages) {
+    const snapshot = snapshots.get(item.version)
+    const sections = Array.isArray(snapshot?.sections) ? snapshot.sections as Record<string, unknown>[] : null
+    const ids = (index: number) => {
+      const row = sections?.[index]
+      try { return row ? media.imageIds(row) : [null] } catch { return [null] }
+    }
+    const already = new Set(item.was.entries.flatMap(entry => ids(entry.index)))
+    const before = effectiveIndexes(item.was)
+    for (const entry of item.will.entries) {
+      if (before.has(entry.index) || !media.hasImages(entry.row.blockType)) continue
+      // The ledger usage and the snapshot must describe the same instance.
+      const same = sections?.[entry.index] && (sections[entry.index].instanceId ?? null) === (entry.row.instanceId ?? null)
+      pending.push({ page: item.page, site: item.site, instance: entry.instanceId, slotId: entry.slotId ?? null,
+        ids: same ? ids(entry.index).filter(value => value === null || !already.has(value)) : [null] })
+    }
+  }
+  const bySite = new Map<number, Set<string>>()
+  for (const item of pending) for (const value of item.ids) if (value !== null) bySite.set(item.site, (bySite.get(item.site) ?? new Set()).add(value))
+  const found = new Map<number, Map<string, { kind: string }>>()
+  for (const [site, ids] of [...bySite].sort(([a], [b]) => a - b)) found.set(site, await media.available(site, [...ids].sort()))
+  for (const item of pending) {
+    const missing = item.ids.filter(value => value === null || found.get(item.site)?.get(value)?.kind !== 'image').map(value => value ?? '?')
+    if (missing.length) result.push({ page: item.page, instance: item.instance, slotId: item.slotId, media: [...new Set(missing)] })
+  }
+  return result
+}
+
 export function describeIssue(item: Issue) {
   return `componente ${item.index + 1}: ${issueText[item.kind] ?? item.kind}`
 }
@@ -129,7 +167,25 @@ export type Impact = {
   anchorConflicts: { page: PageRef; instance: string | null; anchor: string | null; hidden: boolean }[]
   fixedLocals: { page: PageRef; instance: string | null; hidden: boolean }[]
   incompatible: { page: PageRef; slotId: string; instance: string; kind: string; expected: string; found: string }[]
+  /** R2-1: components the candidate makes effective again (restored slot,
+   * recovered anchor, fixed → flexible) on a PUBLISHED page revision whose
+   * governed media is not available to the public read: publishing would take
+   * that page down (404). Blocks the publication like `incompatible`. */
+  unavailableMedia: { page: PageRef; instance: string; slotId: string | null; media: string[] }[]
   hash: string
+}
+
+/** How the impact checks the media of components that become effective again.
+ * Injected (editorial/composition/impactMedia.ts) so the rules are the public
+ * read's own: `imageIds` is the v2 projection table (public/v2.ts) and
+ * `available` the public media view (public/media.ts). `available` runs under a
+ * FOR SHARE lock of those media rows inside the publication transaction, so a
+ * withdrawal cannot interleave between this check and the commit. */
+export type ImpactMedia = {
+  hasImages: (blockType: unknown) => boolean
+  imageIds: (row: Record<string, unknown>) => (string | null)[]
+  versions: (ids: string[]) => Promise<Map<string, Record<string, unknown>>>
+  available: (site: number, ids: string[]) => Promise<Map<string, { kind: string }>>
 }
 
 export const impactLimit = 5000
@@ -143,10 +199,10 @@ export const impactLimit = 5000
  * from that page: it is `incompatible` and blocks the publication.
  * Deterministic; its digest binds a publication to the impact the publisher
  * reviewed. */
-export async function templateImpact(db: DB, template: number, candidate: TemplateStructure, candidateHash: string): Promise<Impact> {
+export async function templateImpact(db: DB, template: number, candidate: TemplateStructure, candidateHash: string, media: ImpactMedia): Promise<Impact> {
   const current = await latestPublication(db, template)
-  const { rows } = await db.execute<{ page_id: string; revision: 'draft' | 'published'; usage: unknown; site_key: string; site_name: string; title: string | null }>(sql`
-    SELECT l.page_id, l.slot AS revision, l.usage, s.site_id AS site_key, s.name AS site_name, p.title
+  const { rows } = await db.execute<{ page_id: string; revision: 'draft' | 'published'; usage: unknown; site_key: string; site_name: string; title: string | null; site: number; version_id: string }>(sql`
+    SELECT l.page_id, l.slot AS revision, l.usage, s.site_id AS site_key, s.name AS site_name, p.title, l.site_id AS site, l.version_id
     FROM template_page_links l JOIN sites s ON s.id = l.site_id LEFT JOIN pages p ON p.id::text = l.page_id
     WHERE l.template_id = ${template} ORDER BY s.site_id, l.page_id::bigint, l.slot LIMIT ${impactLimit + 1}`)
   if (rows.length > impactLimit) throw new APIError(`La plantilla tiene más de ${impactLimit} revisiones de página vinculadas; el impacto no puede evaluarse de forma completa.`, 409)
@@ -157,8 +213,10 @@ export async function templateImpact(db: DB, template: number, candidate: Templa
     added: candidate.slots.filter(slot => !before.some(old => old.slotId === slot.slotId)).map(slot => ({ slotId: slot.slotId, type: slot.type, label: slot.label })),
     removed: before.filter(slot => !next.has(slot.slotId)).map(slot => ({ slotId: slot.slotId, type: slot.type, label: slot.label, pages: [] as PageRef[] })),
     reordered: before.filter(slot => next.has(slot.slotId)).map(slot => slot.slotId).join() !== candidate.slots.filter(slot => before.some(old => old.slotId === slot.slotId)).map(slot => slot.slotId).join(),
-    pages: [], sites: [], adopted: [], anchorConflicts: [], fixedLocals: [], incompatible: [],
+    pages: [], sites: [], adopted: [], anchorConflicts: [], fixedLocals: [], incompatible: [], unavailableMedia: [],
   }
+  // R2-1: published revisions where a component with governed images becomes effective.
+  const reactivated: { page: PageRef; site: number; version: string; was: Resolution; will: Resolution }[] = []
   const sites = new Map<string, { siteId: string; name: string; pages: Set<string> }>()
   const issueKey = (item: Issue) => `${item.kind}:${item.index}:${item.slotId ?? ''}`
   for (const row of rows) {
@@ -170,6 +228,10 @@ export async function templateImpact(db: DB, template: number, candidate: Templa
     const resolve = (structure: TemplateStructure | null): Resolution => resolveComposition({ pageId: row.page_id, sections,
       template: structure ? { id: String(template), version: 0, structure } : null })
     const was = resolve(current?.structure ?? null), will = resolve(candidate)
+    const before = effectiveIndexes(was)
+    if (row.revision === 'published' && will.entries.some(entry => !before.has(entry.index) && media.hasImages(entry.row.blockType))) {
+      reactivated.push({ page, site: Number(row.site), version: String(row.version_id), was, will })
+    }
     for (const removed of impact.removed) if (was.slots.some(slot => slot.slotId === removed.slotId && slot.index !== undefined)) removed.pages.push(page)
     for (const slot of will.slots) {
       if (slot.via === 'source' && slot.state !== 'mismatch' && !was.slots.some(old => old.slotId === slot.slotId && old.via === 'source')) impact.adopted.push({ page, slotId: slot.slotId, instance: slot.instanceId! })
@@ -189,6 +251,7 @@ export async function templateImpact(db: DB, template: number, candidate: Templa
     }
   }
   impact.sites = [...sites.values()].map(site => ({ siteId: site.siteId, name: site.name, pages: site.pages.size }))
+  impact.unavailableMedia = await reactivatedMedia(reactivated, media)
   // Titles are informative; the digest binds identities, revisions and effects.
   const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
     : record(value) ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'title' && key !== 'name' && key !== 'label').map(([key, item]) => [key, strip(item)])) : value

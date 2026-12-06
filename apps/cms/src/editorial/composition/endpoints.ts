@@ -3,6 +3,7 @@ import { preauthenticate, requireEditorialIdentity } from '../authority.ts'
 import { readTemplateAuthority } from '../templateAuthority.ts'
 import { isTemplateStructure, slotTypeLabel, templateModes, templateSlotTypes, type TemplateSlot, type TemplateStructure } from './model.ts'
 import { publications, templateImpact, type DB } from './store.ts'
+import { impactMedia } from './impactMedia.ts'
 import { pendingPromotions } from './templates.ts'
 
 /** TER-46/47 · Read endpoints of the templates module. Workspace, impact and
@@ -75,7 +76,7 @@ export function templateWorkspace(req: PayloadRequest) {
     // The impact may fail on its own (e.g. more linked revisions than it can
     // evaluate): the editor and its history stay available, publication does not.
     let impact = null, impactError: string | null = null
-    try { impact = await templateImpact(db(req), id, draft, resource.structure_hash) } catch (error) {
+    try { impact = await templateImpact(db(req), id, draft, resource.structure_hash, impactMedia(req, db(req))) } catch (error) {
       if (!(error instanceof APIError)) throw error
       impactError = error.message
     }
