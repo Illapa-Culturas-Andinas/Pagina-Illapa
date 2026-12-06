@@ -4,6 +4,7 @@ import { getPayload } from 'payload'
 import config from '../src/payload.config'
 import * as roles from '../src/migrations/20261205_110000_ter45_roles'
 import * as publication from '../src/migrations/20261205_110100_ter44_capability_publication'
+import * as userAuthority from '../src/migrations/20261205_110200_ter45_user_authority'
 import { assertDisposableDown } from '../src/operations/disposableDatabase'
 
 const url = new URL(process.env.DATABASE_URL ?? '')
@@ -12,8 +13,11 @@ assert.match(url.pathname, /^\/illapa_disposable_[a-f0-9]{32}$/)
 const payload = await getPayload({ config })
 
 try {
+  const rollback = new Error('Discard migration rehearsal fixture')
   await payload.db.drizzle.transaction(async db => {
+    const args = { db, payload, req: {} as never }
     await assertDisposableDown(db)
+    await userAuthority.down(args)
     await publication.down({ db, payload, req: {} as never })
     await roles.down({ db, payload, req: {} as never })
     await db.execute(sql`
@@ -45,8 +49,23 @@ try {
     await roles.up({ db, payload, req: {} as never })
     await publication.up({ db, payload, req: {} as never })
     assert.deepEqual((await membershipRows()).rows, original)
-  })
-  console.log('TER-45/44: tres membresías históricas preservadas con IDs, fechas y auditoría en up, down y segundo up')
+    await userAuthority.up(args)
+    await db.execute(sql`UPDATE users SET email = 'migration-updated@example.test' WHERE id = 902`)
+    const accountAudit = () => db.execute(sql`SELECT actor_id, before_data, after_data FROM authorization_events WHERE entity = 'users'`)
+    const auditBeforeDown = (await accountAudit()).rows
+    assert.equal(auditBeforeDown.length, 1)
+    assert.equal(auditBeforeDown[0]?.actor_id, 901)
+    await assert.rejects(db.transaction(async fixture => {
+      await fixture.execute(sql`DELETE FROM authorization_events WHERE entity = 'users'`)
+    }), error => error instanceof Error && error.cause instanceof Error && /immutable/.test(error.cause.message))
+    await userAuthority.down(args)
+    assert.deepEqual((await accountAudit()).rows, auditBeforeDown)
+    await userAuthority.up(args)
+    await db.execute(sql`UPDATE users SET email = 'migration-reapplied@example.test' WHERE id = 902`)
+    assert.equal((await accountAudit()).rows.length, 2)
+    throw rollback
+  }).catch(error => { if (error !== rollback) throw error })
+  console.log('TER-45/44: preserva membresías históricas y auditoría de cuentas en up, down y segundo up')
 } finally {
   await payload.destroy()
 }

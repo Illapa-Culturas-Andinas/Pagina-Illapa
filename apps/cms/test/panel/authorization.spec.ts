@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { openModule, selectSite } from './editorial-context'
 
 const password = process.env.ILLAPA_TER45_PASSWORD ?? ''
+const adminEmail = process.env.ILLAPA_TER45_ADMIN_EMAIL ?? 'ter45-admin@example.test'
 test.skip(!password || process.env.TER45_PANEL !== '1', 'Requiere el CMS TER-45 y una base desechable.')
 test.describe.configure({ mode: 'serial' })
 const ref = 'panel-' + randomUUID().slice(0, 8)
@@ -11,7 +12,7 @@ const directTitle = 'Página directa ' + ref
 const sites = (['en', 'es', 'pt'] as const).map(locale => ({ siteId: ref + '-' + locale, name: 'Illapa ' + ref + ' ' + locale.toUpperCase(), primaryLocale: locale }))
 
 test.beforeAll(async ({ request }) => {
-  const session = await request.post('/api/users/login', { data: { email: 'ter45-admin@example.test', password } })
+  const session = await request.post('/api/users/login', { data: { email: adminEmail, password } })
   expect(session.status()).toBe(200)
   const { token } = await session.json() as { token: string }
   for (const site of sites) {
@@ -24,7 +25,7 @@ test.beforeAll(async ({ request }) => {
 
 async function login(page: Page) {
   await page.goto('/admin/login')
-  await page.locator('input[name="email"]').fill('ter45-admin@example.test')
+  await page.locator('input[name="email"]').fill(adminEmail)
   await page.locator('input[name="password"]').fill(password)
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
@@ -40,6 +41,15 @@ async function selectField(page: Page, field: string, text: string) {
 async function saveDraft(page: Page) {
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(page.getByText(/Operación completada: draft/)).toBeVisible({ timeout: 30000 })
+}
+
+async function publishDirect(page: Page) {
+  await page.getByRole('button', { name: 'Publicación', exact: true }).click()
+  const publication = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/editorial') &&
+    response.request().method() === 'POST' && response.request().postDataJSON()?.action === 'publish-direct')
+  await page.getByRole('button', { name: 'Publicar directamente', exact: true }).click()
+  expect((await publication).status()).toBe(200)
+  await expect(page.getByText(/Operación completada: published/)).toBeVisible()
 }
 
 test('administrador sin membresías publica la revisión guardada en un sitio', async ({ page }) => {
@@ -58,9 +68,7 @@ test('administrador sin membresías publica la revisión guardada en un sitio', 
   await page.locator('[id="title"]').fill(categoryTitle)
   await page.locator('[id="slug"]').fill('cat-' + ref)
   await saveDraft(page)
-  await page.getByRole('button', { name: 'Publicación', exact: true }).click()
-  await page.getByRole('button', { name: 'Publicar directamente', exact: true }).click()
-  await expect(page.getByText(/Operación completada: published/)).toBeVisible()
+  await publishDirect(page)
 
   await openModule(page, 'pages')
   await page.locator('[id="title"]').fill(directTitle)
@@ -75,9 +83,7 @@ test('administrador sin membresías publica la revisión guardada en un sitio', 
   await saveDraft(page)
   await page.locator('[id="summary"]').fill('Resumen de la revisión publicada')
   await saveDraft(page)
-  await page.getByRole('button', { name: 'Publicación', exact: true }).click()
-  await page.getByRole('button', { name: 'Publicar directamente', exact: true }).click()
-  await expect(page.getByText(/Operación completada: published/)).toBeVisible()
+  await publishDirect(page)
   await page.getByText('Historial de decisiones y rutas', { exact: true }).click()
   await expect(page.getByText(/Publicación directa · usuario/)).toBeVisible()
   await expect(page.getByText(/SHA-256 [a-f0-9]{64}/)).toBeVisible()
@@ -87,6 +93,11 @@ test('los cambios de membresía actualizan los permisos y la revocación los ret
   await login(page)
   const created = await page.request.post('/api/users', { data: { email, password } })
   expect(created.status()).toBe(201)
+  const { doc: { id: accountId } } = await created.json() as { doc: { id: number } }
+  for (const role of ['administrator', 'member']) {
+    const change = await page.request.patch('/api/users/' + accountId, { data: { role } })
+    expect(change.status()).toBe(200)
+  }
   const roleName = 'Consulta ' + ref
   await page.goto('/admin/collections/authorization-roles/create')
   await page.locator('#field-name').fill(roleName)
@@ -113,6 +124,9 @@ test('los cambios de membresía actualizan los permisos y la revocación los ret
     await page.getByRole('button', { name: 'Guardar', exact: true }).click()
     expect((await saved).status()).toBe(200)
     await page.goto('/admin/personas')
+    const audit = page.getByRole('region', { name: 'Cambios recientes de acceso' })
+    await expect(audit.getByText(new RegExp(`Alta de cuenta #${accountId} ·`))).toBeVisible()
+    await expect(audit.getByText(new RegExp(`Cambio de cuenta #${accountId} \\(rol de sistema\\)`))).toHaveCount(2)
     await page.getByLabel('Correo de la persona').fill(email)
     await page.getByLabel('Sitio', { exact: true }).selectOption(sites[1].siteId)
     await page.getByRole('button', { name: 'Consultar permisos' }).click()
