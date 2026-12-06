@@ -63,7 +63,14 @@ const impactDB = (current, links) => {
     { rows: links }]
   return { execute: async () => answers.shift() }
 }
-const link = (page, revision, sections) => ({ page_id: page, revision, usage: JSON.parse(JSON.stringify(pageUsage(sections))), site_key: 'illapa-es', site_name: 'ES', title: `P${page}` })
+const link = (page, revision, sections, version = `${page}-${revision}`) => ({ page_id: page, revision, usage: JSON.parse(JSON.stringify(pageUsage(sections))), site_key: 'illapa-es', site_name: 'ES', title: `P${page}`, site: 3, version_id: version })
+/** Media rules of the impact (impactMedia.ts in the CMS): here a governed image names its medium in `image`. */
+const media = (snapshots = new Map(), available = new Set(), calls = []) => ({
+  hasImages: type => type === 'governed-image',
+  imageIds: row => [row.image == null ? null : String(row.image)],
+  versions: async ids => { calls.push(['versions', ids]); return new Map(ids.flatMap(value => snapshots.has(value) ? [[value, snapshots.get(value)]] : [])) },
+  available: async (site, ids) => { calls.push(['available', site, ids]); return new Map(ids.filter(value => available.has(value)).map(value => [value, { kind: 'image' }])) },
+})
 
 test('A2: the impact and the read resolve with the same matcher, so an incompatible promotion is blocked', async () => {
   const intro = slot(id(), 'rich-text', 'Intro')
@@ -72,7 +79,7 @@ test('A2: the impact and the read resolve with the same matcher, so an incompati
   // A candidate prepared from a draft whose instance kept the UUID with another type.
   const candidate = { mode: 'flexible', slots: [intro, slot(id(), 'faq', 'FAQ', { source: { page: '10', instance: local.instanceId } })] }
   const published = [row('rich-text', { slot: intro.slotId }), local]
-  const impact = await templateImpact(impactDB(current, [link('10', 'published', published)]), 7, candidate, 'c'.repeat(64))
+  const impact = await templateImpact(impactDB(current, [link('10', 'published', published)]), 7, candidate, 'c'.repeat(64), media())
   const read = resolveComposition({ pageId: '10', sections: published, template: template('flexible', candidate.slots, 2) })
   assert.ok(read.issues.some(item => item.kind === 'type-mismatch'), 'the read would drop the visible component')
   assert.equal(impact.incompatible.length, 1, 'so the impact reports it and blocks the publication')
@@ -86,7 +93,7 @@ test('A2: two revisions (draft and published) holding the same identity are both
   const candidate = { mode: 'flexible', slots: [intro, slot(id(), 'faq', 'FAQ', { source: { page: '10', instance: local.instanceId } })] }
   const draft = [row('rich-text', { slot: intro.slotId }), { ...local, hidden: true }]
   const published = [row('rich-text', { slot: intro.slotId }), local]
-  const impact = await templateImpact(impactDB({ mode: 'flexible', slots: [intro] }, [link('10', 'draft', draft), link('10', 'published', published)]), 7, candidate, 'c'.repeat(64))
+  const impact = await templateImpact(impactDB({ mode: 'flexible', slots: [intro] }, [link('10', 'draft', draft), link('10', 'published', published)]), 7, candidate, 'c'.repeat(64), media())
   assert.deepEqual(impact.adopted.map(item => [item.page.revision, item.instance]), [['draft', local.instanceId], ['published', local.instanceId]])
   assert.deepEqual(impact.incompatible, [])
   for (const sections of [draft, published]) {
@@ -95,8 +102,40 @@ test('A2: two revisions (draft and published) holding the same identity are both
   }
   // A conflict that already existed is not attributed to the new publication.
   const explicit = row('faq', { slot: candidate.slots[1].slotId })
-  const again = await templateImpact(impactDB(candidate, [link('10', 'published', [...published, explicit])]), 7, candidate, 'c'.repeat(64))
+  const again = await templateImpact(impactDB(candidate, [link('10', 'published', [...published, explicit])]), 7, candidate, 'c'.repeat(64), media())
   assert.deepEqual(again.incompatible, [])
+})
+
+test('R2-1: components a publication makes effective again need available media; page and site are reported', async () => {
+  const heading = slot(id(), 'heading', 'Título'), photo = slot(id(), 'governed-image', 'Foto'), faq = slot(id(), 'faq', 'FAQ')
+  const sections = [row('heading', { slot: heading.slotId }), row('governed-image', { slot: photo.slotId, image: 41 }),
+    row('governed-image', { placement: 'after', anchor: faq.slotId, image: 42 }), row('governed-image', { placement: 'end', image: 43 })]
+  const snapshots = new Map([['10-published', { sections }]])
+  const retired = { mode: 'flexible', slots: [heading] }
+  const restored = { mode: 'flexible', slots: [heading, faq, photo] }
+  const calls = []
+  // 41 (restored slot) and 42 (local that recovers its anchor) are withdrawn; 43 is effective already.
+  const impact = await templateImpact(impactDB(retired, [link('10', 'draft', sections), link('10', 'published', sections)]), 7, restored, 'c'.repeat(64), media(snapshots, new Set(['43']), calls))
+  assert.deepEqual(impact.unavailableMedia.map(item => [item.page.pageId, item.page.siteId, item.page.revision, item.instance, item.media]),
+    [['10', 'illapa-es', 'published', sections[2].instanceId, ['42']], ['10', 'illapa-es', 'published', sections[1].instanceId, ['41']]], 'effective order; published revision only')
+  assert.deepEqual(calls, [['versions', ['10-published']], ['available', 3, ['41', '42']]], 'one bounded load and one availability query per site')
+  const fine = await templateImpact(impactDB(retired, [link('10', 'published', sections)]), 7, restored, 'c'.repeat(64), media(snapshots, new Set(['41', '42', '43'])))
+  assert.deepEqual(fine.unavailableMedia, [])
+  assert.notEqual(fine.hash, impact.hash, 'the conflict is part of the reviewed impact')
+  // Fixed → flexible reactivates locals; a medium the page already needed is not attributed.
+  const shared = [row('heading', { slot: heading.slotId, image: 9 }), row('governed-image', { placement: 'end', image: 43 }), row('governed-image', { slot: photo.slotId, image: 43 })]
+  const fixed = await templateImpact(impactDB({ mode: 'fixed', slots: [heading, photo] }, [link('11', 'published', shared)]), 7, { mode: 'flexible', slots: [heading, photo] }, 'c'.repeat(64),
+    media(new Map([['11-published', { sections: shared }]])))
+  assert.deepEqual(fixed.unavailableMedia, [], 'already required by the effective slot: the page is already in that state')
+  // Hidden instances never become effective; nothing is loaded.
+  const hidden = sections.map(item => item.blockType === 'governed-image' ? { ...item, hidden: true } : item)
+  const none = []
+  assert.deepEqual((await templateImpact(impactDB(retired, [link('12', 'published', hidden)]), 7, restored, 'c'.repeat(64), media(new Map(), new Set(), none))).unavailableMedia, [])
+  assert.deepEqual(none, [])
+  // A snapshot that does not match the ledger is never assumed fine.
+  const mismatch = await templateImpact(impactDB(retired, [link('10', 'published', sections)]), 7, restored, 'c'.repeat(64),
+    media(new Map([['10-published', { sections: sections.map(item => ({ ...item, instanceId: id() })) }]]), new Set(['41', '42', '43'])))
+  assert.deepEqual(mismatch.unavailableMedia.map(item => item.media), [['?'], ['?']])
 })
 
 test('A2: an instance identity keeps its type and never comes back after leaving the page', () => {
@@ -122,10 +161,16 @@ test('A3: references of components outside the effective composition are retaine
   // With the effective composition of the read (here: only the CTA is shown).
   const effective = validateContent([sectionsField], content, true, new Set([1]))
   assert.deepEqual(effective.map(ref => [ref.id, ref.retained === true]), [['5', true], ['9', false], ['6', true]])
-  // A hidden component keeps its data incomplete; the budget counts effective references only.
+  // A hidden component keeps its data incomplete; the budget counts every linkable
+  // reference, retained ones too: the published index keeps them all (R2-2).
   assert.doesNotThrow(() => validateContent([sectionsField], { sections: [{ blockType: 'governed-image', hidden: true }] }, true))
   const many = { sections: Array.from({ length: 90 }, (_, at) => ({ blockType: 'cta', page: at + 1, hidden: at >= 2 })) }
   assert.doesNotThrow(() => validateContent([{ ...sectionsField }], many, true))
+  const tooMany = { sections: Array.from({ length: 100 }, (_, at) => ({ blockType: 'cta', page: at + 1, hidden: at >= 2 })) }
+  const listField = { name: 'links', type: 'array', fields: [link1] }
+  const content179 = { ...tooMany, links: Array.from({ length: 79 }, (_, at) => ({ page: 500 + at })) }
+  assert.throws(() => validateContent([sectionsField, listField], content179, true, new Set([0, 1])), /máximo 178/, '98 retained + 81 effective exceed the bound')
+  assert.doesNotThrow(() => validateContent([sectionsField, listField], { ...content179, links: content179.links.slice(1) }, true, new Set([0, 1])))
   const effectiveRows = new Set(Array.from({ length: 90 }, (_, at) => at))
   assert.equal(validateContent([sectionsField], { sections: many.sections.map(item => ({ ...item, hidden: false })) }, true, effectiveRows).filter(ref => !ref.retained).length, 90)
   // The free page resolution decides effectiveness: slot data of a free page is retained.

@@ -9,6 +9,7 @@ import { isSlotType, isStableId, isTemplateStructure, normalizeStructure, placem
   type TemplateMode, type TemplateSlot, type TemplateStructure } from './model.ts'
 import { resolveComposition } from './resolve.ts'
 import { latestPublication, publications, structureDigest, templateImpact, type DB } from './store.ts'
+import { impactMedia } from './impactMedia.ts'
 import { invalidateTemplateCache } from '../../public/read-cache.ts'
 
 /** TER-46/47 · The only write path of global templates: one transaction per
@@ -278,10 +279,16 @@ async function publish(context: Context, template: number, resource: Resource, c
     const next = current.structure.slots.find(item => item.slotId === slot.slotId)
     if (next && next.type !== slot.type) bad(`El componente «${slot.label}» cambió de tipo; no puede publicarse`, 409)
   }
-  const impact = await templateImpact(db, template, current.structure, current.structure_hash)
+  // Recomputed in this transaction, media locked: what was reviewed must still hold.
+  const impact = await templateImpact(db, template, current.structure, current.structure_hash, impactMedia(context.req, db, true))
   if (impact.incompatible.length) {
     throw new APIError('Publicación bloqueada: hay páginas cuyo componente visible dejaría de mostrarse con la nueva estructura: ' +
       impact.incompatible.slice(0, 20).map(item => `${item.page.siteId} #${item.page.pageId} (${item.page.revision}): ${item.found} → ${item.expected}`).join('; '), 409)
+  }
+  // R2-1: a restored slot, a recovered anchor or fixed → flexible must not take a working page down.
+  if (impact.unavailableMedia.length) {
+    throw new APIError('Publicación bloqueada: componentes que volverían a mostrarse usan medios retirados o no publicados; corrija esas páginas (otro medio u ocultar el componente) y vuelva a publicarlas: ' +
+      impact.unavailableMedia.slice(0, 20).map(item => `${item.page.siteId} #${item.page.pageId} (medios ${item.media.join(', ')})`).join('; '), 409)
   }
   if (command.impactHash !== impact.hash) bad('El impacto de la publicación cambió o no se ha revisado. Consulte el impacto actual antes de publicar.', 409)
   const version = (previous.at(-1)?.version ?? 0) + 1
