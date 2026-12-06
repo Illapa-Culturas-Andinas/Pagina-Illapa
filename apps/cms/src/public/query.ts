@@ -89,7 +89,7 @@ export type ImageTarget =
   | { pathname: string; section: number; item?: number }
   | { pathname: string; slot: 'hero' | 'social' }
   | { pathname: string; slot: 'gallery'; item: number }
-  | { brand: 'logo' }
+  | { brand: 'logo' | 'favicon' }
   | { model: TermModel; term: string }
 export type ImageQuery = ImageTarget & { siteId: string; variant: ImageVariant; generation: string }
 
@@ -118,8 +118,9 @@ export function parseImageQuery(url: string, allowed: string): ImageQuery {
   let target: ImageTarget
   if (params.has('brand')) {
     only('brand')
-    if (params.get('brand') !== 'logo') throw new PublicReadError(400)
-    target = { brand: 'logo' }
+    const brand = params.get('brand')
+    if (brand !== 'logo' && brand !== 'favicon') throw new PublicReadError(400)
+    target = { brand }
   } else if (params.has('model') || params.has('term')) {
     only('model', 'term')
     const model = params.get('model'), term = params.get('term')

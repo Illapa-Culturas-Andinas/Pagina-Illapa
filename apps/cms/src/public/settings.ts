@@ -1,14 +1,20 @@
-import { snapshotMedia, snapshotVersions } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import type { CollectionSlug, Payload } from 'payload'
-import { PublicReadError } from './query'
-import { getPublicProjection, id, record } from './projections'
+import { settingsLinkKind } from '../collections/siteSettingsPolicy'
+import { validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
+import { footerColumnLimit, footerLinkLimit, isPublicSettingsV2, socialNetworks,
+  type PublicSettingsItem, type PublicSettingsLink } from '../../../../packages/contracts/public-settings-v2.ts'
+import { isPublicSettingsV1, navigationItems, navigationSubItems } from './catalog-contract'
 import { activeSite, publishedSnapshot } from './evidence'
 import { imageGeneration } from './image-generation'
 import { publicImage } from './media'
-import { projectRoute } from './v1'
+import { getPublicProjection, id, record } from './projections'
+import { PublicReadError } from './query'
+import { snapshotMedia, snapshotVersions } from './read-cache'
 import { publicSnapshot, type PublicContext } from './snapshot'
-import { isPublicSettingsV1, navigationItems, navigationSubItems } from './catalog-contract'
+import { publishedCategoryPath } from './term'
+import { projectRoute } from './v1'
+import { pageV2Variant } from './v2'
 
 export async function visibleRoute(ctx: PublicContext, siteId: string, pathname: string) {
   try { return await projectRoute(ctx, siteId, pathname) }
@@ -18,110 +24,168 @@ export async function visibleRoute(ctx: PublicContext, siteId: string, pathname:
   }
 }
 
-type NavLink = { label: string; pathname: string }
+type Row = Record<string, unknown>
+function rows(value: unknown, maximum: number): Row[] {
+  if (value == null) return []
+  if (!Array.isArray(value) || value.length > maximum || !value.every(record)) throw new PublicReadError(503)
+  return value
+}
+function text(value: unknown) {
+  if (typeof value !== 'string') throw new PublicReadError(503)
+  return value
+}
+const optional = (value: unknown) => value == null ? undefined : value
+function externalURL(value: unknown) {
+  try { return validateExternalLink(value) } catch { throw new PublicReadError(503) }
+}
 
-export async function projectSettings(ctx: PublicContext, siteId: string, { navigation: withNavigation = true } = {}) {
+async function readSnapshot(ctx: PublicContext, siteId: string, modern: boolean) {
   const { id: site, locale, market } = await activeSite(ctx, siteId)
   const { rows: [settings] } = await ctx.db.execute<{ document: string }>(sql`
     SELECT id::text AS document FROM site_settings WHERE site_id=${site} AND _status='published'`)
   if (!settings) throw new PublicReadError(404)
   const { data, version, hash } = await publishedSnapshot(ctx, site, 'site-settings', settings.document)
-  // Menus often repeat a destination. Resolve its approved snapshot only once
-  // within this request and its consistent DB snapshot.
-  const destinations = new Map<string, Promise<string | null>>()
-  // Published claims of every well-formed menu target, in one statement. Rows
-  // are still validated, in order, by resolveLink; a target missing here has no
-  // published claim, exactly as the former per-link lookup found.
+  const media = await snapshotMedia(ctx, site, [id(data.logo), modern ? id(data.favicon) : null].filter(value => value !== null))
+  function image(brand: 'logo' | 'favicon') {
+    const mediaId = id(data[brand])
+    return mediaId && media.get(mediaId)?.kind === 'image' ? publicImage({ images: ctx.images, siteId,
+      // Preserve existing logo URLs. A favicon has its own cache identity.
+      target: { brand }, generation: imageGeneration(siteId, brand === 'logo' ? 'brand' : 'brand:favicon', version, hash), media, mediaId }) : null
+  }
+  const contact = { name: optional(data.contactName), email: optional(data.contactEmail), phone: optional(data.contactPhone),
+    ...(modern ? { whatsapp: optional(data.contactWhatsapp), address: optional(data.contactAddress) } : {}) }
+  const seo = { title: optional(data.seoTitle), description: optional(data.seoDescription), indexIntent: optional(data.indexIntent) }
+  const supplied = (object: Record<string, unknown>) => Object.values(object).some(value => value !== undefined)
+  return { site, data, image, base: { siteId, title: data.title, locale, market, logo: image('logo'),
+    ...(data.tagline != null ? { tagline: data.tagline } : {}),
+    ...(supplied(contact) ? { contact } : {}), ...(supplied(seo) ? { seo } : {}) } }
+}
+
+function pageTarget(row: Row) {
+  if (row.hidden === true || settingsLinkKind(row) !== 'page' || !record(row.target)) return null
+  const model = getPublicProjection(row.target.relationTo)
+  const target = id(row.target.value)
+  return model && target ? { collection: model.collection, target, key: `${model.collection}:${target}` } : null
+}
+
+async function navigationProjection(ctx: PublicContext, siteId: string, site: number, data: Row, modern: boolean, enabled: boolean) {
+  const main = enabled ? rows(data.mainNavigation, navigationItems) : []
+  const footer = enabled ? rows(data.footerNavigation, navigationItems) : []
+  const columns = enabled && modern ? rows(data.footerColumns, footerColumnLimit) : []
+  const targets = new Map<string, NonNullable<ReturnType<typeof pageTarget>>>()
+  for (const row of [...main, ...footer].filter(row => row.hidden !== true).flatMap(row => [row, ...rows(row.subItems, navigationSubItems)])
+    .concat(columns.flatMap(column => rows(column.links, footerLinkLimit)))) {
+    const target = pageTarget(row)
+    if (target) targets.set(target.key, target)
+  }
+  // Batch claims and native version prefetch, then replay the attested route
+  // per distinct destination. The public read uses one database snapshot.
   const claims = new Map<string, string>()
-  const targets = new Map<string, [string, string]>()
-  if (withNavigation) {
-    const rowsOf = (value: unknown) => Array.isArray(value) ? value : []
-    for (const row of [...rowsOf(data.mainNavigation), ...rowsOf(data.footerNavigation)].flatMap(row => [row, ...(record(row) ? rowsOf(row.subItems) : [])])) {
-      const collection = record(row) && record(row.target) ? getPublicProjection(row.target.relationTo)?.collection : undefined
-      const target = record(row) && record(row.target) ? id(row.target.value) : null
-      if (collection && target) targets.set(`${collection}:${target}`, [collection, target])
-    }
-    if (targets.size) {
-      await ctx.checkBudget()
-      const { rows } = await ctx.db.execute<{ collection: string; document_id: string; pathname: string; version_id: string | null }>(sql`
-        SELECT c.collection,c.document_id,c.pathname,e.version_id FROM route_claims c
-        LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
-          AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
-        WHERE c.site_id=${site} AND c.state='published'
-        AND (c.collection,c.document_id) IN (${sql.join([...targets.values()].map(([collection, target]) => sql`(${collection}::text,${target}::text)`), sql`,`)})`)
-      for (const row of rows) claims.set(`${row.collection}:${row.document_id}`, row.pathname)
-      // IO prefetch only: one native version read per collection instead of one
-      // per destination. projectRoute still re-reads ownership and verifies
-      // parent, site, pathname and hash of whatever version it is given.
-      const versions = new Map<string, string[]>()
-      for (const row of rows) if (row.version_id) versions.set(row.collection, [...versions.get(row.collection) ?? [], row.version_id])
-      for (const [collection, ids] of versions) await snapshotVersions(ctx, collection as CollectionSlug, ids)
-    }
-  }
-  function destination(collection: string, target: string) {
-    const key = `${collection}:${target}`
-    let pending = destinations.get(key)
-    if (!pending) {
-      pending = (async () => {
-        await ctx.checkBudget()
-        const pathname = targets.has(key) ? claims.get(key) : (await ctx.db.execute<{ pathname: string }>(sql`
-          SELECT pathname FROM route_claims WHERE site_id=${site} AND collection=${collection}
-          AND document_id=${target} AND state='published'`)).rows[0]?.pathname
-        return pathname && await visibleRoute(ctx, siteId, pathname) ? pathname : null
-      })()
-      destinations.set(key, pending)
-    }
-    return pending
-  }
-  async function resolveLink(row: unknown): Promise<NavLink | null> {
+  if (targets.size) {
     await ctx.checkBudget()
-    if (!record(row) || typeof row.label !== 'string' || !record(row.target)) throw new PublicReadError(503)
-    const model = getPublicProjection(row.target.relationTo)
-    const target = id(row.target.value)
-    if (!model || !target) return null
-    const pathname = await destination(model.collection, target)
-    return pathname ? { label: row.label, pathname } : null
+    const { rows: claimed } = await ctx.db.execute<{ collection: string; document_id: string; pathname: string; version_id: string | null }>(sql`
+      SELECT c.collection,c.document_id,c.pathname,e.version_id FROM route_claims c
+      LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
+        AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
+      WHERE c.site_id=${site} AND c.state='published'
+      AND (c.collection,c.document_id) IN (${sql.join([...targets.values()].map(({ collection, target }) => sql`(${collection}::text,${target}::text)`), sql`,`)})`)
+    const versions = new Map<CollectionSlug, string[]>()
+    for (const row of claimed) {
+      claims.set(`${row.collection}:${row.document_id}`, row.pathname)
+      const collection = row.collection as CollectionSlug
+      if (row.version_id) versions.set(collection, [...versions.get(collection) ?? [], row.version_id])
+    }
+    for (const [collection, ids] of versions) await snapshotVersions(ctx, collection, ids)
   }
-  function rows(value: unknown, maximum: number) {
-    if (value == null) return []
-    if (!Array.isArray(value) || value.length > maximum) throw new PublicReadError(503)
-    return value
-  }
-  async function navigation(value: unknown) {
-    const items: (NavLink & { children?: NavLink[] })[] = []
-    if (!withNavigation) return items
-    for (const row of rows(value, navigationItems)) {
-      // An unavailable parent hides its submenu: no orphaned or promoted links.
-      const item = await resolveLink(row)
-      if (!item) continue
-      const children: NavLink[] = []
-      for (const child of rows((row as Record<string, unknown>).subItems, navigationSubItems)) {
-        const resolved = await resolveLink(child)
-        if (resolved) children.push(resolved)
+
+  const destinations = new Map<string, string | null>()
+  async function resolveLink(row: Row): Promise<PublicSettingsLink | null> {
+    await ctx.checkBudget()
+    if (row.hidden === true) return null
+    const kind = settingsLinkKind(row)
+    if (kind === 'group' || !modern && kind !== 'page') return null
+    const label = text(row.label)
+    if (kind === 'external') return { kind, label, url: externalURL(row.externalUrl) }
+    const page = pageTarget(row)
+    if (page) {
+      if (!destinations.has(page.key)) {
+        const pathname = claims.get(page.key)
+        let available = false
+        if (pathname && modern && page.collection === 'pages') {
+          try { available = !!await projectRoute(ctx, siteId, pathname, false, pageV2Variant) }
+          catch (error) {
+            if (!(error instanceof PublicReadError) || error.status !== 404) throw error
+          }
+        } else if (pathname) available = !!await visibleRoute(ctx, siteId, pathname)
+        destinations.set(page.key, available ? pathname! : null)
       }
-      items.push({ ...item, ...(children.length ? { children } : {}) })
+      const pathname = destinations.get(page.key)
+      return pathname ? { kind: 'page', label, pathname } : null
+    }
+    if (kind === 'category' && record(row.target) && row.target.relationTo === 'categories') {
+      const target = id(row.target.value)
+      if (!target) return null
+      const key = `categories:${target}`
+      if (!destinations.has(key)) destinations.set(key, await publishedCategoryPath(ctx, siteId, site, target))
+      const pathname = destinations.get(key)
+      return pathname ? { kind, label, pathname } : null
+    }
+    return null
+  }
+  async function links(value: Row[]) {
+    const items: PublicSettingsLink[] = []
+    for (const row of value) {
+      const link = await resolveLink(row)
+      if (link) items.push(link)
     }
     return items
   }
-  const logoId = id(data.logo)
-  const media = await snapshotMedia(ctx, site, logoId ? [logoId] : [])
-  const logo = logoId && media.get(logoId)?.kind === 'image' ? publicImage({ images: ctx.images, siteId,
-    target: { brand: 'logo' }, generation: imageGeneration(siteId, 'brand', version, hash), media, mediaId: logoId }) : null
-  const optional = (value: unknown) => value == null ? undefined : value
-  const contact = { ...(optional(data.contactName) !== undefined ? { name: data.contactName } : {}),
-    ...(optional(data.contactEmail) !== undefined ? { email: data.contactEmail } : {}),
-    ...(optional(data.contactPhone) !== undefined ? { phone: data.contactPhone } : {}) }
-  const seo = { ...(optional(data.seoTitle) !== undefined ? { title: data.seoTitle } : {}),
-    ...(optional(data.seoDescription) !== undefined ? { description: data.seoDescription } : {}),
-    ...(optional(data.indexIntent) !== undefined ? { indexIntent: data.indexIntent } : {}) }
-  const result = { schemaVersion: 1, siteId, title: data.title, locale, market, logo,
-    ...(data.tagline != null ? { tagline: data.tagline } : {}),
-    ...(Object.keys(contact).length ? { contact } : {}), ...(Object.keys(seo).length ? { seo } : {}),
-    mainNavigation: await navigation(data.mainNavigation), footerNavigation: await navigation(data.footerNavigation) }
+  async function menu(value: Row[]) {
+    const items: PublicSettingsItem[] = []
+    for (const row of value) {
+      if (row.hidden === true) continue
+      const group = modern && settingsLinkKind(row) === 'group'
+      const item = group ? null : await resolveLink(row)
+      if (!group && !item) continue
+      const children = await links(rows(row.subItems, navigationSubItems))
+      if (item) items.push({ ...item, ...(children.length ? { children } : {}) })
+      else if (children.length) items.push({ kind: 'group', label: text(row.label), children })
+    }
+    return items
+  }
+  const footerColumns = []
+  for (const column of columns) {
+    const visible = await links(rows(column.links, footerLinkLimit))
+    if (visible.length) footerColumns.push({ heading: text(column.heading), links: visible })
+  }
+  return { mainNavigation: await menu(main), footerNavigation: await menu(footer), footerColumns }
+}
+
+export async function projectSettings(ctx: PublicContext, siteId: string, { navigation = true } = {}) {
+  const { site, data, base } = await readSnapshot(ctx, siteId, false)
+  const { mainNavigation, footerNavigation } = await navigationProjection(ctx, siteId, site, data, false, navigation)
+  const plain = (items: PublicSettingsItem[]) => items.flatMap(item =>
+    item.kind === 'page' ? [{ label: item.label, pathname: item.pathname,
+      ...(item.children ? { children: item.children.flatMap(child => child.kind === 'page' ? [{ label: child.label, pathname: child.pathname }] : []) } : {}) }] : [])
+  const result = { schemaVersion: 1, ...base, mainNavigation: plain(mainNavigation), footerNavigation: plain(footerNavigation) }
   if (!isPublicSettingsV1(result)) throw new PublicReadError(503)
+  return result
+}
+
+export async function projectSettingsV2(ctx: PublicContext, siteId: string, { navigation = true } = {}) {
+  const { site, data, base, image } = await readSnapshot(ctx, siteId, true)
+  const result = { schemaVersion: 2, ...base, favicon: image('favicon'),
+    ...(data.brandTone != null ? { brandTone: data.brandTone } : {}), ...(data.headerMode != null ? { headerMode: data.headerMode } : {}),
+    socialLinks: rows(data.socialLinks, socialNetworks.length).map(row => ({ network: row.network, url: externalURL(row.externalUrl) })),
+    ...await navigationProjection(ctx, siteId, site, data, true, navigation) }
+  if (!isPublicSettingsV2(result)) throw new PublicReadError(503)
   return result
 }
 
 export function readSettings(payload: Payload, siteId: string) {
   return publicSnapshot(payload, ctx => projectSettings(ctx, siteId))
+}
+
+export function readSettingsV2(payload: Payload, siteId: string) {
+  return publicSnapshot(payload, ctx => projectSettingsV2(ctx, siteId))
 }

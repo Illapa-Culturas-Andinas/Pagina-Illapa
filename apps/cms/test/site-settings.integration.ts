@@ -20,7 +20,17 @@ try {
     assert.ok(result.docs[0])
     return { ...result.docs[0], collection: 'users' as const }
   }
-  const [editor, reviewer, publisher, outsider] = await Promise.all(['editor', 'reviewer', 'publisher', 'outsider'].map(actor))
+  const [editor, reviewer, publisher, outsider, admin] = await Promise.all(['editor', 'reviewer', 'publisher', 'outsider', 'admin'].map(actor))
+  const grant = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: 'Edición de ajustes TER-13', scope: 'site',
+      capabilities: ['pages.read', 'pages.create', 'pages.update', 'pages.submit', 'media.read', 'media.manage', 'settings.manage'] } })
+  for (const [user, siteId] of [[editor, 'ter10-en'], [outsider, 'ter10-other']] as const) {
+    const { docs: [site] } = await payload.find({ collection: 'sites', where: { siteId: { equals: siteId } } })
+    const { docs: [membership] } = await payload.find({ collection: 'site-memberships',
+      where: { and: [{ site: { equals: site.id } }, { user: { equals: user.id } }] } })
+    await payload.update({ collection: 'site-memberships', id: membership.id, user: admin, overrideAccess: false,
+      data: { authorizationRole: grant.id } })
+  }
   const call = async (user: typeof editor, data: object) => editorialCommand(await createLocalReq({ user }, payload), 'site-settings', fields, data)
   const create = (siteId: string) => ({ action: 'create', siteId, content: { title: 'Settings fixture' } })
   const race = await Promise.allSettled([call(editor, create('ter10-en')), call(editor, create('ter10-en'))])

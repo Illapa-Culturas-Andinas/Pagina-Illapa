@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import Ajv from 'ajv'
 import { spec, client } from '../../../packages/contracts/generate-public-v1.mjs'
+import { specV2 } from '../../../packages/contracts/generate-public-v2.mjs'
 import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
 import { publicFixtures } from './public-fixtures.ts'
 import { isPublicContentV1 } from '../src/public/contract.ts'
@@ -37,6 +38,7 @@ test('committed JSON and TypeScript client reproduce from the source spec', asyn
   const normalized = value => value.replace(/\r\n/g, '\n')
   assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.openapi.json', import.meta.url), 'utf8')), spec)
   assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.client.ts', import.meta.url), 'utf8')), client)
+  assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v2.openapi.json', import.meta.url), 'utf8')), specV2)
   assert.equal(openapi.openapi, '3.1.0')
   assert.deepEqual(Object.keys(openapi.paths), ['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/term', '/public/v1/image', '/public/v1/records', '/public/v1/record'])
   assert.deepEqual(Object.keys(openapi.paths['/public/v1/image']), ['get', 'head'])

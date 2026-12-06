@@ -2,6 +2,7 @@ import { snapshotMedia } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { PublicReadError } from './query'
+import { categoryPathname } from '../routing/derive'
 import { id, optionalString } from './projections'
 import { activeSite, publishedSnapshots } from './evidence'
 import { imageGeneration } from './image-generation'
@@ -42,10 +43,8 @@ export async function readClaimedTerms(ctx: PublicContext, site: number, model: 
 const claimFor = async (ctx: PublicContext, site: number, model: TermModel, document: string) =>
   (await termClaims(ctx, site, model, sql`AND c.document_id=${document}`, sql`LIMIT 1`))[0]
 
-/** Data for a taxonomy hub. It grants no public URL: routing and indexing policy
- * for categories remain the consumer's pending decision.
- */
-export async function projectTerm(ctx: PublicContext, siteId: string, model: TermModel, slug: string, { hierarchy = true } = {}) {
+/** Published term data. TER-40 derives category navigation from its approved ancestry. */
+export async function projectTerm(ctx: PublicContext, siteId: string, model: TermModel, slug: string, { hierarchy = true, descendants = true, requireAncestors = false } = {}) {
   const { id: site } = await activeSite(ctx, siteId)
   const [claim] = await termClaims(ctx, site, model, sql`AND c.slug=${slug}`, sql`LIMIT 1`)
   if (!claim) throw new PublicReadError(404)
@@ -65,11 +64,16 @@ export async function projectTerm(ctx: PublicContext, siteId: string, model: Ter
       if (depth >= 20 || seen.has(parent)) throw new PublicReadError(503)
       seen.add(parent)
       const above = await claimFor(ctx, site, model, parent)
-      if (!above) break
+      if (!above) {
+        if (requireAncestors) throw new PublicReadError(404)
+        break
+      }
       const ancestor = await readClaimedTerm(ctx, site, model, above)
       ancestors.unshift({ slug: ancestor.slug, title: ancestor.title })
       parent = id(ancestor.data.parent)
     }
+  }
+  if (hierarchy && descendants) {
     const linked = await termClaims(ctx, site, model, sql`AND EXISTS (SELECT 1 FROM content_links l
       WHERE l.collection=${model} AND l.document_id=c.document_id AND l.slot='published' AND l.field_path='parent'
       AND l.target_collection=${model} AND l.target_id=${term.document})`, sql`LIMIT ${relatedTerms + 1}`)
@@ -85,6 +89,21 @@ export async function projectTerm(ctx: PublicContext, siteId: string, model: Ter
     children: children.map(child => ({ slug: child.slug, title: child.title })), childrenTruncated }
   if (!isPublicTermV1(result)) throw new PublicReadError(503)
   return result
+}
+
+export async function publishedCategoryPath(ctx: PublicContext, siteId: string, site: number, target: string) {
+  const claim = await claimFor(ctx, site, 'categories', target)
+  if (!claim) return null
+  try {
+    const term = await projectTerm(ctx, siteId, 'categories', claim.slug, { descendants: false, requireAncestors: true })
+    const chain = [...term.ancestors, term]
+    return categoryPathname(term.slug, new Map(chain.map(({ slug }, index) =>
+      [slug, { id: slug, slug, parent: chain[index - 1]?.slug ?? null }])))
+  } catch (error) {
+    if (error instanceof PublicReadError && error.status === 404) return null
+    if (!(error instanceof PublicReadError)) throw new PublicReadError(503)
+    throw error
+  }
 }
 
 export function readTerm(payload: Payload, { siteId, model, slug }: { siteId: string; model: TermModel; slug: string }) {

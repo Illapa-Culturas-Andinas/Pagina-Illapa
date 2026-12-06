@@ -210,6 +210,9 @@ export interface Site {
   market: string;
   primaryLocale: 'en' | 'es' | 'pt';
   status: 'draft' | 'active' | 'archived';
+  /**
+   * Dato administrativo. No configura DNS, TLS ni redirecciones.
+   */
   domains?:
     | {
         hostname: string;
@@ -1224,57 +1227,86 @@ export interface SiteSetting {
   title: string;
   tagline?: string | null;
   logo?: (number | null) | Media;
+  favicon?: (number | null) | Media;
+  brandTone?: ('natural' | 'neutral') | null;
+  headerMode?: ('brand' | 'brand-and-tagline') | null;
   contactName?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
+  /**
+   * Use el formato internacional, por ejemplo +51900123456.
+   */
+  contactWhatsapp?: string | null;
+  contactAddress?: string | null;
+  socialLinks?:
+    | {
+        network: 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x';
+        externalUrl: string;
+        id?: string | null;
+      }[]
+    | null;
   mainNavigation?:
     | {
         label: string;
-        target:
-          | {
+        linkKind?: ('page' | 'category' | 'external' | 'group') | null;
+        target?:
+          | ({
               relationTo: 'tours';
               value: number | Tour;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'destinations';
               value: number | Destination;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'experiences';
               value: number | Experience;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'articles';
               value: number | Article;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'pages';
               value: number | Page;
-            };
+            } | null)
+          | ({
+              relationTo: 'categories';
+              value: number | Category;
+            } | null);
+        externalUrl?: string | null;
+        hidden?: boolean | null;
         subItems?:
           | {
               label: string;
-              target:
-                | {
+              linkKind?: ('page' | 'category' | 'external') | null;
+              target?:
+                | ({
                     relationTo: 'tours';
                     value: number | Tour;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'destinations';
                     value: number | Destination;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'experiences';
                     value: number | Experience;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'articles';
                     value: number | Article;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'pages';
                     value: number | Page;
-                  };
+                  } | null)
+                | ({
+                    relationTo: 'categories';
+                    value: number | Category;
+                  } | null);
+              externalUrl?: string | null;
+              hidden?: boolean | null;
               id?: string | null;
             }[]
           | null;
@@ -1284,51 +1316,105 @@ export interface SiteSetting {
   footerNavigation?:
     | {
         label: string;
-        target:
-          | {
+        linkKind?: ('page' | 'category' | 'external' | 'group') | null;
+        target?:
+          | ({
               relationTo: 'tours';
               value: number | Tour;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'destinations';
               value: number | Destination;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'experiences';
               value: number | Experience;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'articles';
               value: number | Article;
-            }
-          | {
+            } | null)
+          | ({
               relationTo: 'pages';
               value: number | Page;
-            };
+            } | null)
+          | ({
+              relationTo: 'categories';
+              value: number | Category;
+            } | null);
+        externalUrl?: string | null;
+        hidden?: boolean | null;
         subItems?:
           | {
               label: string;
-              target:
-                | {
+              linkKind?: ('page' | 'category' | 'external') | null;
+              target?:
+                | ({
                     relationTo: 'tours';
                     value: number | Tour;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'destinations';
                     value: number | Destination;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'experiences';
                     value: number | Experience;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'articles';
                     value: number | Article;
-                  }
-                | {
+                  } | null)
+                | ({
                     relationTo: 'pages';
                     value: number | Page;
-                  };
+                  } | null)
+                | ({
+                    relationTo: 'categories';
+                    value: number | Category;
+                  } | null);
+              externalUrl?: string | null;
+              hidden?: boolean | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  footerColumns?:
+    | {
+        heading: string;
+        links?:
+          | {
+              label: string;
+              linkKind?: ('page' | 'category' | 'external') | null;
+              target?:
+                | ({
+                    relationTo: 'tours';
+                    value: number | Tour;
+                  } | null)
+                | ({
+                    relationTo: 'destinations';
+                    value: number | Destination;
+                  } | null)
+                | ({
+                    relationTo: 'experiences';
+                    value: number | Experience;
+                  } | null)
+                | ({
+                    relationTo: 'articles';
+                    value: number | Article;
+                  } | null)
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'categories';
+                    value: number | Category;
+                  } | null);
+              externalUrl?: string | null;
+              hidden?: boolean | null;
               id?: string | null;
             }[]
           | null;
@@ -2274,19 +2360,37 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   title?: T;
   tagline?: T;
   logo?: T;
+  favicon?: T;
+  brandTone?: T;
+  headerMode?: T;
   contactName?: T;
   contactEmail?: T;
   contactPhone?: T;
+  contactWhatsapp?: T;
+  contactAddress?: T;
+  socialLinks?:
+    | T
+    | {
+        network?: T;
+        externalUrl?: T;
+        id?: T;
+      };
   mainNavigation?:
     | T
     | {
         label?: T;
+        linkKind?: T;
         target?: T;
+        externalUrl?: T;
+        hidden?: T;
         subItems?:
           | T
           | {
               label?: T;
+              linkKind?: T;
               target?: T;
+              externalUrl?: T;
+              hidden?: T;
               id?: T;
             };
         id?: T;
@@ -2295,12 +2399,34 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | T
     | {
         label?: T;
+        linkKind?: T;
         target?: T;
+        externalUrl?: T;
+        hidden?: T;
         subItems?:
           | T
           | {
               label?: T;
+              linkKind?: T;
               target?: T;
+              externalUrl?: T;
+              hidden?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  footerColumns?:
+    | T
+    | {
+        heading?: T;
+        links?:
+          | T
+          | {
+              label?: T;
+              linkKind?: T;
+              target?: T;
+              externalUrl?: T;
+              hidden?: T;
               id?: T;
             };
         id?: T;

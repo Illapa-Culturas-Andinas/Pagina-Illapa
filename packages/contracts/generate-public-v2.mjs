@@ -2,6 +2,7 @@
 // (public-page-v2.ts); parameters, errors and headers mirror v1 (public/query.ts, public/http.ts).
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { settingsOpenAPI } from './public-settings-v2.openapi.mjs'
 
 const route = { type: 'string', maxLength: 240, pattern: '^/(.*/)?$', description: 'Canonical route: starts and ends with /.' }
 const text = maxLength => ({ type: 'string', maxLength })
@@ -42,17 +43,20 @@ const components = {
 const types = { Heading: 'heading', RichText: 'rich-text', Faq: 'faq', ImageBlock: 'image', Video: 'video', Gallery: 'gallery', ListBlock: 'list',
   Links: 'links', Itinerary: 'itinerary', TableBlock: 'table', Cta: 'cta', RelatedContent: 'related-content', Hero: 'hero' }
 
+const siteId = { name: 'siteId', in: 'query', required: true,
+  description: 'Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.',
+  schema: { type: 'string', maxLength: 64, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$' } }
+
 const document = {
   openapi: '3.1.0',
-  info: { title: 'Illapa CMS public read API v2', version: '2.0.0',
-    description: 'ADR-007 §2.8: additive contract for unified pages. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability.' },
+  info: { title: 'Illapa CMS public read API v2', version: '2.1.0',
+    description: 'ADR-007 §2.8: additive contracts for unified pages and published site settings. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability.' },
   servers: [{ url: '/' }],
   security: [],
   paths: { '/public/v2/page': { get: {
     operationId: 'getPageV2', summary: 'Read a published unified page',
     parameters: [
-      { name: 'siteId', in: 'query', required: true, description: 'Exactly once; must be in the server allowlist (PUBLIC_READ_SITE_IDS).',
-        schema: { type: 'string', maxLength: 64, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$' } },
+      siteId,
       { name: 'pathname', in: 'query', required: true, description: 'Exactly once; same normalization and reserved first segments as v1. No other query parameters.',
         schema: { type: 'string', minLength: 1, maxLength: 240, pattern: '^/(?!/)[A-Za-z0-9/_.-]*$' } },
     ],
@@ -62,8 +66,17 @@ const document = {
       404: reply('Content unavailable: unknown or disallowed site, absent route, legacy collection or content not publicly available', ref('Error404')),
       503: reply('Service unavailable: no allowlist configured or stored data failing projection', ref('Error503')),
     },
+  } }, '/public/v2/settings': { get: {
+    operationId: 'getSettingsV2', summary: 'Leer los ajustes publicados del sitio', parameters: [siteId],
+    responses: {
+      200: reply('Ajustes del sitio activo con navegación y medios públicos aprobados', ref('PublicSettingsV2')),
+      400: reply('Solicitud inválida', ref('Error400')),
+      404: reply('Ajustes o sitio activo no disponibles', ref('Error404')),
+      503: reply('Lectura pública no disponible', ref('Error503')),
+    },
   } } },
   components: { schemas: {
+    ...settingsOpenAPI({ array, object, ref }),
     PublicPageV2: object(['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'summary', 'seo', 'breadcrumbs', 'components'], {
       schemaVersion: { const: 2 }, kind: { const: 'page' }, siteId: text(64), pathname: route, title: text(500), summary: text(4000),
       seo: object(['title', 'description', 'indexIntent'], { title: text(500), description: text(4000), indexIntent: { enum: ['index', 'noindex'] } }),
@@ -84,4 +97,7 @@ const document = {
   } },
 }
 
-writeFileSync(fileURLToPath(new URL('./public-v2.openapi.json', import.meta.url)), JSON.stringify(document, null, 2) + '\n')
+export const specV2 = JSON.stringify(document, null, 2) + '\n'
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  writeFileSync(fileURLToPath(new URL('./public-v2.openapi.json', import.meta.url)), specV2)
+}

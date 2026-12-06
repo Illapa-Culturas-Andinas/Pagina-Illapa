@@ -93,7 +93,7 @@ test('image queries accept exactly one canonical target and round-trip', () => {
   const url = query => 'https://cms.example' + query
   const common = { siteId: 'ter10-en', variant: 'card', generation }
   const targets = [{ pathname: '/page/', section: 0 }, { pathname: '/page/', section: 99, item: 23 }, { pathname: '/page/', slot: 'hero' },
-    { pathname: '/page/', slot: 'social' }, { pathname: '/page/', slot: 'gallery', item: 99 }, { brand: 'logo' }, { model: 'tags', term: 'inca' }]
+    { pathname: '/page/', slot: 'social' }, { pathname: '/page/', slot: 'gallery', item: 99 }, { brand: 'logo' }, { brand: 'favicon' }, { model: 'tags', term: 'inca' }]
   for (const target of targets) {
     const query = { ...target, ...common }
     assert.deepEqual(parseImageQuery(url(publicImageURL(query)), 'ter10-en'), query)
@@ -102,7 +102,7 @@ test('image queries accept exactly one canonical target and round-trip', () => {
   for (const bad of [base + '&slot=hero', base + '&brand=logo', base + '&item=24', base + '&model=tags',
     publicImageURL({ pathname: '/page/', slot: 'hero', ...common }) + '&item=0',
     publicImageURL({ pathname: '/page/', slot: 'gallery', ...common }),
-    publicImageURL({ brand: 'logo', ...common }) + '&pathname=%2F', publicImageURL({ brand: 'favicon', ...common }),
+    publicImageURL({ brand: 'logo', ...common }) + '&pathname=%2F', publicImageURL({ brand: 'unknown', ...common }),
     publicImageURL({ model: 'tours', term: 'inca', ...common }), publicImageURL({ model: 'tags', ...common }),
     publicImageURL({ pathname: '/page/', ...common })]) {
     assert.throws(() => parseImageQuery(url(bad), 'ter10-en'), { status: 400 }, bad)
@@ -113,17 +113,17 @@ test('generated client mirrors target exclusivity before sending a request', asy
   let requests = 0
   const api = new PublicV1Client('https://cms.example', async () => { requests++; return new Response(null, { headers: { 'content-type': 'image/webp' } }) })
   const common = { siteId: 'ter10-en', variant: 'card', generation }
-  for (const target of [{ pathname: '/page/', slot: 'hero' }, { brand: 'logo' }, { model: 'categories', term: 'inca' }, { pathname: '/page/', section: 2, item: 1 }]) {
+  for (const target of [{ pathname: '/page/', slot: 'hero' }, { brand: 'logo' }, { brand: 'favicon' }, { model: 'categories', term: 'inca' }, { pathname: '/page/', section: 2, item: 1 }]) {
     await api.headImage({ ...common, ...target })
   }
-  assert.equal(requests, 4)
+  assert.equal(requests, 5)
   for (const target of [{}, { pathname: '/page/' }, { pathname: '/page/', section: 0, slot: 'hero' }, { pathname: '/page/', slot: 'gallery' },
     { brand: 'logo', pathname: '/page/' }, { model: 'tags' }, { pathname: '/page/', section: 0, item: 24 }]) {
     await assert.rejects(api.headImage({ ...common, ...target }), PublicV1ContractError)
   }
   await assert.rejects(api.getListing({ siteId: 'ter10-en', model: 'tags', related: '/page/' }), PublicV1ContractError)
   await assert.rejects(api.getTerm({ siteId: 'ter10-en', model: 'tours', slug: 'inca' }), PublicV1ContractError)
-  assert.equal(requests, 4)
+  assert.equal(requests, 5)
 })
 
 test('term hubs, hub filters and settings stay closed', async () => {

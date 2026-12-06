@@ -179,8 +179,14 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
 }) {
   // Row identities and block names are Payload internals, never editorial fields.
   return <>{fields.filter(field => field.name !== 'id' && field.name !== 'blockName').map(field => {
+    const menuDestination = collection === 'site-settings' && Object.hasOwn(data, 'linkKind')
+    if (menuDestination && (field.name === 'externalUrl' && data.linkKind !== 'external' ||
+      field.name === 'target' && (data.linkKind === 'external' || data.linkKind === 'group'))) return null
+    // An older menu row has no kind and keeps its historic destination until the editor changes it.
+    if (collection === 'site-settings' && field.name === 'externalUrl' && field.label === 'URL externa' && !menuDestination) return null
     const value = data[field.name], id = prefix + field.name
-    const set = (nextValue: unknown) => update({ ...data, [field.name]: nextValue })
+    const set = (nextValue: unknown) => update({ ...data, [field.name]: nextValue,
+      ...(collection === 'site-settings' && field.name === 'linkKind' ? { target: null, externalUrl: null } : {}) })
     const baseLabel = fieldLabel(field, collection)
     const title = fieldTitle(field, collection)
     const descId = field.description ? `${id}-description` : undefined
@@ -195,7 +201,10 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
       return <RepeatableField key={id} id={id} title={title} baseLabel={baseLabel} field={field} rows={rows} setRows={set} choices={choices} readOnly={readOnly} collection={collection} />
     }
     if (field.type === 'relationship') {
-      const types = typeof field.relationTo === 'string' ? [field.relationTo] : field.relationTo ?? []
+      const relations = typeof field.relationTo === 'string' ? [field.relationTo] : field.relationTo ?? []
+      const types = collection === 'site-settings' && field.name === 'target'
+        ? relations.filter(type => data.linkKind === 'category' ? type === 'categories' : data.linkKind === 'page' ? type === 'pages' : type !== 'categories')
+        : relations
       const poly = Array.isArray(field.relationTo)
       const isMediaField = types.includes('media')
       const requiredMediaKind = isMediaField ? (field.mediaKind ?? mediaKindHint) : undefined
@@ -332,10 +341,14 @@ export function EditorialWorkspace() {
   const desiredKey = key(selected), dirty = snapshot(content) !== saved, loading = loadedKey !== desiredKey
   const resource = workspace.resources?.find(row => row.document_id === id)
   const site = workspace.sites.find(site => site.site_id === siteId)
-  const can = (action: keyof typeof pageCapabilities) => site?.status !== 'archived' &&
-    Boolean(site?.capabilities.includes(pageCapabilities[action]) || action !== 'publish-direct' &&
-      ((collection === 'categories' || collection === 'tags') && site?.capabilities.includes('categories.manage') ||
-        collection === 'site-settings' && site?.capabilities.includes('settings.manage')))
+  const can = (action: keyof typeof pageCapabilities) => {
+    if (!site || site.status === 'archived') return false
+    if (collection === 'site-settings' && ['create', 'edit', 'submit', 'return'].includes(action)) {
+      return site.capabilities.includes('settings.manage')
+    }
+    return site.capabilities.includes(pageCapabilities[action]) || action !== 'publish-direct' &&
+      (collection === 'categories' || collection === 'tags') && site.capabilities.includes('categories.manage')
+  }
   const editor = can(id ? 'edit' : 'create')
   const updateContent = (next: Data) => { local.current = next; setContent(next) }
   const apply = useCallback((next: Workspace, value: Selection) => {
@@ -463,12 +476,14 @@ export function EditorialWorkspace() {
   const allFields = workspace.fields ?? []
   const isRelation = (field: Field) => field.type === 'relationship' || ['contextualLinks', 'highlights', 'mediaReferences'].includes(field.name)
   const derivedRoute = collection === 'pages'
-  const mainFields = allFields.filter(field => field.name !== 'seo' && field.name !== 'routeChange' && !isRelation(field) && !(derivedRoute && field.name === 'pathname'))
+  const isSeo = (field: Field) => ['seo', 'routeChange'].includes(field.name) ||
+    collection === 'site-settings' && ['seoTitle', 'seoDescription', 'indexIntent'].includes(field.name)
+  const mainFields = allFields.filter(field => !isSeo(field) && !isRelation(field) && !(derivedRoute && field.name === 'pathname'))
   // Contenido heredado also holds registered extensions that no other module owns.
   const owned = Object.entries(modules).filter(([name]) => name !== 'heredado').flatMap(([, entry]) => entry.models)
   const moduleModels = (workspace.models ?? []).filter(model => moduleKey === 'heredado' ? !owned.includes(model.slug) : editorialModule.models.includes(model.slug))
   const siteName = activeSite?.sites.find(entry => entry.siteId === siteId)?.name ?? siteId
-  const seoFields = ['seo', 'routeChange'].flatMap(name => allFields.filter(field => field.name === name))
+  const seoFields = allFields.filter(isSeo)
   const relationFields = allFields.filter(field => isRelation(field) && !(derivedRoute && field.name === 'primaryCategory'))
   const categoryField = derivedRoute ? allFields.filter(field => field.name === 'primaryCategory') : []
   const stateLabels: Record<string, string> = { draft: 'Borrador', 'in-review': 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', published: 'Publicado' }

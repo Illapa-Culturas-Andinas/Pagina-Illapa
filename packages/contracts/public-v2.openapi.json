@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa CMS public read API v2",
-    "version": "2.0.0",
-    "description": "ADR-007 §2.8: additive contract for unified pages. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability."
+    "version": "2.1.0",
+    "description": "ADR-007 §2.8: additive contracts for unified pages and published site settings. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability."
   },
   "servers": [
     {
@@ -21,7 +21,7 @@
             "name": "siteId",
             "in": "query",
             "required": true,
-            "description": "Exactly once; must be in the server allowlist (PUBLIC_READ_SITE_IDS).",
+            "description": "Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.",
             "schema": {
               "type": "string",
               "maxLength": 64,
@@ -164,10 +164,477 @@
           }
         }
       }
+    },
+    "/public/v2/settings": {
+      "get": {
+        "operationId": "getSettingsV2",
+        "summary": "Leer los ajustes publicados del sitio",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "description": "Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ajustes del sitio activo con navegación y medios públicos aprobados",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSettingsV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ajustes o sitio activo no disponibles",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Lectura pública no disponible",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "SettingsLink": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "label",
+              "pathname"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "page",
+                  "category"
+                ]
+              },
+              "pathname": {
+                "type": "string",
+                "maxLength": 240,
+                "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "label",
+              "url"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "external"
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://",
+                "description": "URL pública https sin credenciales, IP ni equipos locales."
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "SettingsItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "label",
+              "pathname"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "page",
+                  "category"
+                ]
+              },
+              "pathname": {
+                "type": "string",
+                "maxLength": 240,
+                "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+              },
+              "children": {
+                "type": "array",
+                "maxItems": 25,
+                "items": {
+                  "$ref": "#/components/schemas/SettingsLink"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "label",
+              "url"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "external"
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://",
+                "description": "URL pública https sin credenciales, IP ni equipos locales."
+              },
+              "children": {
+                "type": "array",
+                "maxItems": 25,
+                "items": {
+                  "$ref": "#/components/schemas/SettingsLink"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "label",
+              "children"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "group"
+              },
+              "children": {
+                "type": "array",
+                "maxItems": 25,
+                "items": {
+                  "$ref": "#/components/schemas/SettingsLink"
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PublicSettingsV2": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "title",
+          "locale",
+          "market",
+          "logo",
+          "favicon",
+          "socialLinks",
+          "mainNavigation",
+          "footerNavigation",
+          "footerColumns"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tagline": {
+            "type": "string"
+          },
+          "locale": {
+            "enum": [
+              "en",
+              "es",
+              "pt"
+            ]
+          },
+          "market": {
+            "type": "string"
+          },
+          "logo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "favicon": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "brandTone": {
+            "enum": [
+              "natural",
+              "neutral"
+            ]
+          },
+          "headerMode": {
+            "enum": [
+              "brand",
+              "brand-and-tagline"
+            ]
+          },
+          "contact": {
+            "type": "object",
+            "required": [],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "whatsapp": {
+                "type": "string",
+                "pattern": "^\\+[1-9][0-9]{6,14}$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "seo": {
+            "type": "object",
+            "required": [],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "indexIntent": {
+                "enum": [
+                  "unspecified",
+                  "noindex"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "socialLinks": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "network",
+                "url"
+              ],
+              "properties": {
+                "network": {
+                  "enum": [
+                    "facebook",
+                    "instagram",
+                    "youtube",
+                    "linkedin",
+                    "tiktok",
+                    "x"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^https://",
+                  "description": "URL pública https sin credenciales, IP ni equipos locales."
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "mainNavigation": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SettingsItem"
+            }
+          },
+          "footerNavigation": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SettingsItem"
+            }
+          },
+          "footerColumns": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "heading",
+                "links"
+              ],
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "links": {
+                  "type": "array",
+                  "maxItems": 12,
+                  "items": {
+                    "$ref": "#/components/schemas/SettingsLink"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "PublicPageV2": {
         "type": "object",
         "required": [

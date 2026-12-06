@@ -52,21 +52,26 @@ export const Sites: CollectionConfig = {
     beforeDelete: [async ({ req }) => { if (req.user) await requireGlobalCapability(req, 'sites.manage') }],
   },
   fields: [
-    { name: 'siteId', type: 'text', required: true, unique: true, index: true,
-      validate: (value: unknown) => typeof value === 'string' && siteIdPattern.test(value) && value.length <= 64 || 'Use a lowercase, hyphenated site ID (max 64 characters)',
+    { name: 'siteId', label: 'Identificador del sitio', type: 'text', required: true, unique: true, index: true,
+      validate: (value: unknown) => typeof value === 'string' && siteIdPattern.test(value) && value.length <= 64 || 'Use un identificador en minúsculas separado por guiones (máximo 64 caracteres).',
     },
-    { name: 'name', type: 'text', required: true, maxLength: 120 },
-    { name: 'market', type: 'text', required: true, maxLength: 80,
+    { name: 'name', label: 'Nombre administrativo', type: 'text', required: true, maxLength: 120 },
+    { name: 'market', label: 'Mercado', type: 'text', required: true, maxLength: 80,
       defaultValue: 'global',
-      validate: (value: unknown) => value === 'global' || typeof value === 'string' && /^[A-Z]{2}(?:-[A-Z0-9]{2,3})?$/.test(value) || 'Use global or an explicit geographic market code such as PE',
+      validate: (value: unknown) => value === 'global' || typeof value === 'string' && /^[A-Z]{2}(?:-[A-Z0-9]{2,3})?$/.test(value) || 'Use global o un código de mercado geográfico como PE.',
     },
-    { name: 'primaryLocale', type: 'select', required: true, options: ['en', 'es', 'pt'] },
-    { name: 'status', type: 'select', required: true, defaultValue: 'draft', options: ['draft', 'active', 'archived'] },
-    { name: 'domains', type: 'array', fields: [
-      { name: 'hostname', type: 'text', required: true,
-        validate: (value: unknown) => typeof value === 'string' && domainPattern.test(value) || 'Use a lowercase hostname without protocol or path',
+    { name: 'primaryLocale', label: 'Idioma principal', type: 'select', required: true, options: [
+      { label: 'Inglés', value: 'en' }, { label: 'Español', value: 'es' }, { label: 'Portugués', value: 'pt' },
+    ] },
+    { name: 'status', label: 'Estado del sitio', type: 'select', required: true, defaultValue: 'draft', options: [
+      { label: 'Borrador', value: 'draft' }, { label: 'Activo', value: 'active' }, { label: 'Archivado', value: 'archived' },
+    ] },
+    { name: 'domains', label: 'Dominios previstos', type: 'array',
+      admin: { description: 'Dato administrativo. No configura DNS, TLS ni redirecciones.' }, fields: [
+      { name: 'hostname', label: 'Nombre de dominio', type: 'text', required: true,
+        validate: (value: unknown) => typeof value === 'string' && domainPattern.test(value) || 'Use un dominio en minúsculas, sin protocolo ni ruta.',
       },
-      { name: 'verificationStatus', type: 'select', required: true, defaultValue: 'pending', options: ['pending'] },
+      { name: 'verificationStatus', label: 'Verificación', type: 'select', required: true, defaultValue: 'pending', options: [{ label: 'Pendiente', value: 'pending' }] },
     ] },
   ],
 }
