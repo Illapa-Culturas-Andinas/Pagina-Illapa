@@ -1,0 +1,88 @@
+/** TER-46/47 migrations on a database populated BEFORE them (phase 2 of
+ * test/ter46-legacy-seed.ts). Disposable databases only; synthetic content.
+ *
+ *   TER46_PHASE=read       (as illapa_app) every revision approved before the
+ *     migrations still verifies with the version-2 digest; every page is a free
+ *     page whose public v2 output is the recorded one plus only the additive
+ *     composition/instance fields, and whose v1 output is unchanged; no template,
+ *     ledger row or promotion was invented.
+ *   TER46_PHASE=rehearsal  (as the schema owner, ILLAPA_ALLOW_DESTRUCTIVE_DOWN
+ *     and the OID-bound disposable marker) down of both migrations and up again
+ *     inside one transaction that is rolled back: approved evidence is identical
+ *     at every step and the composition schema disappears and comes back.
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { sql } from '@payloadcms/db-postgres'
+import { createLocalReq, getPayload } from 'payload'
+import config from '../src/payload.config'
+import { fingerprint, fingerprintAlgorithm } from '../src/editorial/fingerprint'
+import { readPublicPageV2 } from '../src/public/v2'
+import { readPublicContent } from '../src/public/v1'
+import * as ter46 from '../src/migrations/20261205_232030_ter46_templates'
+import * as ter47 from '../src/migrations/20261205_233000_ter47_promotions'
+
+type Baseline = { revisions: { collection: string; document_id: string; version_id: string; content_hash: string }[]
+  pages: { siteId: string; pathname: string; v2: { components: Record<string, unknown>[] } & Record<string, unknown>; v1: unknown }[] }
+const phase = process.env.TER46_PHASE
+assert.ok(phase === 'read' || phase === 'rehearsal', 'TER46_PHASE must be read or rehearsal')
+assert.match(new URL(process.env.DATABASE_URL || '').pathname, /^\/illapa_disposable_[a-f0-9]{32}$/, 'disposable database required')
+const baseline = JSON.parse(readFileSync(process.env.TER46_BASELINE ?? '', 'utf8')) as Baseline
+assert.ok(baseline.revisions.length > 0 && baseline.pages.length > 0, 'populated baseline required')
+const payload = await getPayload({ config })
+try {
+  const migrated = (await payload.db.pool.query(`SELECT count(*)::integer AS n FROM payload_migrations WHERE name IN ('20261205_232030_ter46_templates', '20261205_233000_ter47_promotions')`)).rows[0].n
+  assert.equal(migrated, 2, 'both migrations applied')
+  if (phase === 'read') {
+    assert.equal(fingerprintAlgorithm, 'illapa-content/2')
+    for (const revision of baseline.revisions) {
+      const fields = payload.collections[revision.collection as 'pages'].config.custom?.illapaEditorial?.contentFields
+      const native = await payload.findVersions({ collection: revision.collection as 'pages', where: { id: { equals: revision.version_id } }, overrideAccess: true, depth: 0, limit: 1 })
+      const version = native.docs[0]?.version as unknown as Record<string, unknown>
+      assert.ok(version, `native version ${revision.version_id}`)
+      // The migration added NULL/false composition columns to every stored block.
+      if (Array.isArray(version.sections)) for (const row of version.sections as Record<string, unknown>[]) {
+        assert.equal(row.instanceId ?? null, null); assert.equal(row.slot ?? null, null); assert.equal(row.hidden, false)
+      }
+      assert.equal(version.template ?? null, null)
+      const site = Number((await payload.db.pool.query('SELECT site_id FROM editorial_revisions WHERE collection = $1 AND document_id = $2 AND version_id = $3',
+        [revision.collection, revision.document_id, revision.version_id])).rows[0].site_id)
+      assert.equal(fingerprint(version, fields, site, revision.collection !== 'pages' && revision.collection !== 'site-settings'), revision.content_hash, `digest of ${revision.collection} ${revision.document_id}@${revision.version_id}`)
+    }
+    for (const page of baseline.pages) {
+      const now = await readPublicPageV2(payload, page.siteId, page.pathname) as unknown as Record<string, unknown> & { components: Record<string, unknown>[]; composition: { template: unknown; page: { id: string } } }
+      assert.equal(now.composition.template, null, 'existing pages stay free pages')
+      for (const component of now.components.slice(1)) assert.equal((component.instance as { origin: string }).origin, 'local')
+      const without = <T extends Record<string, unknown>>(value: T, key: string) => Object.fromEntries(Object.entries(value).filter(([name]) => name !== key))
+      const stripped = { ...without(now, 'composition'), components: now.components.map(component => without(component, 'instance')) }
+      assert.deepEqual(stripped, page.v2, `public v2 of ${page.siteId}${page.pathname} unchanged apart from additive fields`)
+      if (page.v1) assert.deepEqual(await readPublicContent(payload, page.siteId, page.pathname), page.v1, `public v1 of ${page.siteId}${page.pathname} unchanged`)
+    }
+    for (const table of ['templates', 'template_revisions', 'template_publications', 'template_page_links', 'template_promotions']) {
+      assert.equal((await payload.db.pool.query(`SELECT count(*)::integer AS n FROM ${table}`)).rows[0].n, 0, `${table} starts empty`)
+    }
+    console.log(`TER-46 populated migration: ${baseline.revisions.length} approved digests verify, ${baseline.pages.length} pages unchanged (v2 additive, v1 identical)`)
+  } else {
+    assert.equal(process.env.ILLAPA_ALLOW_DESTRUCTIVE_DOWN, 'disposable-only')
+    const req = await createLocalReq({}, payload)
+    const rollback = new Error('End disposable rehearsal')
+    await assert.rejects(payload.db.drizzle.transaction(async db => {
+      const evidence = sql`SELECT collection, document_id, version_id, content_hash FROM editorial_revisions ORDER BY collection, document_id, version_id`
+      const before = (await db.execute(evidence)).rows
+      const scalar = async (query: ReturnType<typeof sql>) => Object.values((await db.execute<Record<string, unknown>>(query)).rows[0])[0]
+      await ter47.down({ db, req, payload })
+      await ter46.down({ db, req, payload })
+      assert.equal(await scalar(sql`SELECT to_regclass('public.template_publications') IS NULL AND to_regclass('public.templates') IS NULL`), true)
+      assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name LIKE '%pages%' AND column_name IN ('instance_id', 'slot', 'placement', 'anchor', 'hidden', 'template_id', 'version_template_id')`), 0)
+      assert.deepEqual((await db.execute(evidence)).rows, before, 'down keeps every approved revision')
+      await ter46.up({ db, req, payload })
+      await ter47.up({ db, req, payload })
+      assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name LIKE '%pages%blocks%' AND column_name = 'hidden'`), 28)
+      assert.deepEqual((await db.execute(evidence)).rows, before, 'up keeps every approved revision')
+      throw rollback
+    }), error => error === rollback)
+    console.log('TER-46/47 down/up rehearsal on the populated clone passed (rolled back)')
+  }
+} finally {
+  await payload.destroy()
+}

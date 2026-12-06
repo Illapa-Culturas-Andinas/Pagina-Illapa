@@ -36,7 +36,7 @@ export const qaComponentRegistry = {
 export function renderQaComponent(
   component: PublicComponentV2,
   context: QaRenderContext,
-  key: number,
+  key: string,
 ): ReactNode {
   const Component = qaComponentRegistry[component.type] as (props: {
     component: PublicComponentV2

@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { APIError, type Field, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { transactionDB } from './authority.ts'
+import { isStableId } from './composition/model.ts'
+import { checkPageTemplate, saveTemplateLink, type DB } from './composition/store.ts'
 import { isPublicSourceURL } from '../../../../packages/contracts/public-content-v1.ts'
 import { validateLexical, type Reference } from './lexical.ts'
 import { settingsIssues } from '../collections/siteSettingsPolicy.ts'
@@ -25,6 +28,12 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
         const data = { ...row }; delete data.id
         const schema = field.type === 'array' ? field.fields : field.blocks.find(block => block.slug === row.blockType)?.fields
         if (!schema) fail(field.name + ' bloque desconocido')
+        // TER-46/47: the server assigns the stable instance identity of a new
+        // component; an existing one keeps the identity the page already gave it.
+        if (field.type === 'blocks' && schema.some(item => 'name' in item && item.name === 'instanceId')) {
+          if (data.instanceId == null || data.instanceId === '') data.instanceId = randomUUID()
+          else if (!isStableId(data.instanceId)) fail(field.name + ' identificador de instancia no válido')
+        }
         return draftInput(schema, data)
       })
     }
@@ -36,16 +45,22 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
  * publish require completeness. No localized fields, populated relations or
  * embedded Lexical uploads/HTML/unchecked references can bypass relationship authorization.
  */
+/** TER-46: the linked template travels with the page composition it governs, so
+ * authorizeReferences can check both against the template's publications. */
+export type TemplateReference = Reference & { composition: { template: number; sections: unknown; complete: boolean } }
+const isTemplateReference = (ref: Reference): ref is TemplateReference => ref.collection === 'templates' && 'composition' in ref
+
 export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean): Reference[] {
   const refs: Reference[] = []
-  function walk(schema: Field[], data: Record<string, unknown>, prefix = '') {
+  function walk(schema: Field[], data: Record<string, unknown>, prefix = '', strict = complete) {
+    const complete = strict
     const named = schema.filter(f => 'name' in f)
     if (Object.keys(data).some(key => !named.some(f => 'name' in f && f.name === key) && !['id', 'blockType', 'blockName'].includes(key))) fail(prefix + 'campo desconocido')
     for (const field of named) {
       if (!('name' in field)) continue
       const value = data[field.name], path = prefix + field.name
       if (value === undefined || value === null || value === '' && ['text', 'textarea', 'date', 'select'].includes(field.type)) {
-        if (complete && field.type === 'group') walk(field.fields, {}, path + '.')
+        if (complete && field.type === 'group') walk(field.fields, {}, path + '.', complete)
         if (complete && 'required' in field && field.required) fail(path + ' es obligatorio')
         continue
       }
@@ -53,14 +68,14 @@ export function validateContent(fields: Field[], content: Record<string, unknown
         (field.type === 'array' || field.type === 'blocks' || field.type === 'relationship' && field.hasMany)) {
         fail(path + ' es obligatorio: seleccione al menos un elemento')
       }
-      if (field.type === 'group') { if (!record(value)) fail(path); walk(field.fields, value, path + '.'); continue }
+      if (field.type === 'group') { if (!record(value)) fail(path); walk(field.fields, value, path + '.', complete); continue }
       if (field.type === 'array' || field.type === 'blocks') {
         if (!Array.isArray(value) || value.length > 100) fail(path)
         for (const row of value) {
           if (!record(row)) fail(path)
           if (field.type === 'array') {
             const first = refs.length
-            walk(field.fields, row, path + '.')
+            walk(field.fields, row, path + '.', complete)
             if (field.custom?.illapaMediaUsageField === 'usage') {
               const usage = row.usage
               const kind = usage === 'document' ? 'document' : usage === 'gallery' || usage === 'social' || usage === 'hero' ? 'image' : undefined
@@ -70,7 +85,9 @@ export function validateContent(fields: Field[], content: Record<string, unknown
           else {
             const block = field.blocks.find(b => b.slug === row.blockType)
             if (!block) fail(path)
-            walk(block.fields, row, path + '.')
+            // A hidden instance keeps its data without having to be complete;
+            // showing it again requires valid content (TER-47).
+            walk(block.fields, row, path + '.', complete && row.hidden !== true)
           }
         }
         continue
@@ -111,6 +128,8 @@ export function validateContent(fields: Field[], content: Record<string, unknown
   walk(fields, content)
   if (fields.some(field => 'name' in field && field.name === 'mainNavigation') &&
     fields.some(field => 'name' in field && field.name === 'footerColumns')) settingsIssues(content, complete, fail)
+  const template = refs.find(ref => ref.collection === 'templates' && ref.path === 'template')
+  if (template) Object.assign(template, { composition: { template: Number(template.id), sections: content.sections, complete } })
   // The public projection exposes one hero and one social image per document.
   if (Array.isArray(content.mediaReferences)) for (const usage of ['hero', 'social']) {
     if (content.mediaReferences.filter(row => record(row) && row.usage === usage).length > 1) fail(`mediaReferences admite un solo uso ${usage}`)
@@ -129,6 +148,13 @@ export function validateContent(fields: Field[], content: Record<string, unknown
 export async function authorizeReferences(req: PayloadRequest, refs: Reference[], site: number, collection: string, id: string, published = false, mediaPublished = false) {
   const db = await transactionDB(req)
   for (const ref of refs) {
+    if (ref.collection === 'templates') {
+      // Global templates have no site: they are checked against their publications.
+      if (collection !== 'pages' || !isTemplateReference(ref)) throw new APIError('Referencia de plantilla no admitida', 400)
+      await checkPageTemplate(db as unknown as DB, { template: ref.composition.template, page: id || null, sections: ref.composition.sections,
+        complete: ref.composition.complete, publishing: published })
+      continue
+    }
     if (ref.collection === 'media') {
       const media = await db.execute<{ kind: string }>(sql`SELECT kind FROM available_media WHERE id = ${ref.id} AND site_id = ${site}
         AND state IN ('draft','in-review','approved','published')
@@ -167,6 +193,13 @@ export async function saveReferences(req: PayloadRequest, refs: Reference[], col
   // This ledger has an FK to editorial_resources. Media relations are stored in
   // Payload's native versioned relationship tables and checked above against
   // the effective media view at every workflow transition.
-  for (const ref of refs) if (ref.collection !== 'media') await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
+  // TER-46: the page ↔ template ledger follows the same draft/published slots.
+  if (collection === 'pages') {
+    const linked = refs.find(isTemplateReference)
+    const site = (await db.execute<{ site_id: number }>(sql`SELECT site_id FROM editorial_resources WHERE collection = 'pages' AND document_id = ${id}`)).rows[0]
+    if (!site) throw new APIError('Editorial resource unavailable', 403)
+    await saveTemplateLink(db as unknown as DB, id, slot, Number(site.site_id), linked ? linked.composition.template : null, linked?.composition.sections)
+  }
+  for (const ref of refs) if (ref.collection !== 'media' && ref.collection !== 'templates') await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
     VALUES (${collection}, ${id}, ${slot}, ${ref.collection}, ${ref.id}, ${ref.path}) ON CONFLICT DO NOTHING`)
 }

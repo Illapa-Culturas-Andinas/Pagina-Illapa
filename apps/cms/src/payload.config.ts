@@ -23,6 +23,7 @@ import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
 import { DeclarativeExposures } from './declarative/exposure'
 import { attestIdentityWrites } from './operations/identityAttestation'
+import { Templates } from './collections/templates'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -43,13 +44,15 @@ export function createCMSConfig(): Config { return {
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' },
         personas: { Component: '/admin/users/UsersView#UsersView', path: '/personas' },
         configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' },
+        // TER-46/47: global templates module (authority is decided in the endpoints).
+        plantillas: { Component: '/admin/templates/TemplatesView#TemplatesView', path: '/plantillas' },
         dashboard: { Component: '/admin/HomeView#HomeView' } },
     },
   },
   collections: [Users, Media, Sites, SiteMemberships, AuthorizationRoles, GlobalGrants, EditorialPolicies, PolicyDelegations, ...contentTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), routable: true, workspace: { label: type } })),
     ...taxonomyTypes.map(type => editorialCollection({ slug: type, fields: editorialFields(type), publishedReferencesOnPublish: true, workspace: { label: type } })),
     editorialCollection({ slug: 'site-settings', fields: settingsFields(), uniqueSite: true, publishedReferencesOnly: true, workspace: { label: 'Ajustes del sitio' } }),
-    DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures],
+    DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures, Templates],
   endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
     { path: '/editorial/draft-diagnostics', method: 'get', handler: req => draftDiagnostics(req) },
     // ADR-007 §2.2: registered together with the header selector and the workspace sync.

@@ -59,3 +59,43 @@ test('both reject the same contract violations', () => {
     assert.equal(validate(value), false, JSON.stringify(value).slice(0, 80))
   }
 })
+
+// TER-46/47 (2.1.0): additive composition traceability, same rules in both validators.
+const slotId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
+const composed = {
+  ...page,
+  components: [
+    { type: 'rich-text', body: { type: 'root', children: [] } },
+    { type: 'faq', items: [{ question: '¿Qué llevar?', answer: 'Agua' }], instance: { id: '9c858901-8a57-4791-81fe-4c455b099bc9', origin: 'template', slotId } },
+    { type: 'list', style: 'bullet', items: ['Consejo'], instance: { id: 'row-6750d1e2a3b4c5d6e7f80910', origin: 'local' } },
+  ],
+  composition: { page: { id: '42', version: '317' }, template: { id: '7', version: 3, mode: 'flexible' } },
+}
+
+test('2.1.0: instance origin, slot and composition are accepted by both validators', () => {
+  const validate = validator()
+  for (const value of [composed, { ...composed, composition: { page: { id: '42', version: '317' }, template: null } }]) {
+    assert.equal(isPublicPageV2(value), true)
+    assert.equal(validate(value), true, JSON.stringify(validate.errors))
+  }
+  assert.equal(spec.info.version, '2.1.0')
+})
+
+test('2.1.0: both reject malformed composition data', () => {
+  const validate = validator()
+  const withInstance = instance => ({ ...composed, components: [{ type: 'list', style: 'bullet', items: ['x'], instance }] })
+  const broken = [
+    withInstance({ id: 'x', origin: 'template' }),
+    withInstance({ id: 'x', origin: 'local', slotId }),
+    withInstance({ id: 'x', origin: 'hidden' }),
+    withInstance({ id: '<script>', origin: 'local' }),
+    withInstance({ id: 'x', origin: 'local', data: 'leak' }),
+    { ...composed, composition: { page: { id: '42', version: '317' }, template: { id: '7', version: 0, mode: 'flexible' } } },
+    { ...composed, composition: { page: { id: '42', version: '317' }, template: { id: '7', version: 1, mode: 'free' } } },
+    { ...composed, composition: { page: { id: '42' }, template: null } },
+  ]
+  for (const value of broken) {
+    assert.equal(isPublicPageV2(value), false, JSON.stringify(value).slice(0, 120))
+    assert.equal(validate(value), false, JSON.stringify(value).slice(0, 120))
+  }
+})

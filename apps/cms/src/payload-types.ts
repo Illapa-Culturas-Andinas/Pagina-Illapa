@@ -86,6 +86,7 @@ export interface Config {
     'declarative-definitions': DeclarativeDefinition;
     'declarative-entries': DeclarativeEntry;
     'declarative-exposures': DeclarativeExposure;
+    templates: Template;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -112,6 +113,7 @@ export interface Config {
     'declarative-definitions': DeclarativeDefinitionsSelect<false> | DeclarativeDefinitionsSelect<true>;
     'declarative-entries': DeclarativeEntriesSelect<false> | DeclarativeEntriesSelect<true>;
     'declarative-exposures': DeclarativeExposuresSelect<false> | DeclarativeExposuresSelect<true>;
+    templates: TemplatesSelect<false> | TemplatesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -936,11 +938,17 @@ export interface Page {
   pageKind: 'generic' | 'home' | 'institutional' | 'commercial-hub' | 'library';
   slug?: string | null;
   primaryCategory?: (number | null) | Category;
+  template?: (number | null) | Template;
   sections?:
     | (
         | {
             level: '2' | '3' | '4' | '5' | '6';
             text: string;
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'heading';
@@ -961,6 +969,11 @@ export interface Page {
               };
               [k: string]: unknown;
             };
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'rich-text';
@@ -971,6 +984,11 @@ export interface Page {
               answer: string;
               id?: string | null;
             }[];
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'faq';
@@ -978,6 +996,11 @@ export interface Page {
         | {
             heading: string;
             image: number | Media;
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'governed-image';
@@ -985,6 +1008,11 @@ export interface Page {
         | {
             url: string;
             title: string;
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'video';
@@ -996,6 +1024,11 @@ export interface Page {
               caption?: string | null;
               id?: string | null;
             }[];
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'gallery';
@@ -1006,6 +1039,11 @@ export interface Page {
               text: string;
               id?: string | null;
             }[];
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'list';
@@ -1018,6 +1056,11 @@ export interface Page {
               url?: string | null;
               id?: string | null;
             }[];
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'links';
@@ -1029,6 +1072,11 @@ export interface Page {
               description: string;
               id?: string | null;
             }[];
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'itinerary';
@@ -1046,6 +1094,11 @@ export interface Page {
               }[];
               id?: string | null;
             }[];
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'table';
@@ -1075,6 +1128,11 @@ export interface Page {
                   relationTo: 'pages';
                   value: number | Page;
                 };
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'cta';
@@ -1103,6 +1161,11 @@ export interface Page {
                   value: number | Page;
                 }
             )[];
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'selection';
@@ -1111,6 +1174,11 @@ export interface Page {
             heading: string;
             text?: string | null;
             image: number | Media;
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'hero';
@@ -1132,6 +1200,11 @@ export interface Page {
               };
               [k: string]: unknown;
             };
+            instanceId?: string | null;
+            slot?: string | null;
+            placement?: string | null;
+            anchor?: string | null;
+            hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'prose';
@@ -1194,6 +1267,44 @@ export interface Category {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * Gestione las plantillas globales desde el módulo Plantillas (/admin/plantillas).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "templates".
+ */
+export interface Template {
+  id: number;
+  title: string;
+  description?: string | null;
+  mode: 'fixed' | 'flexible';
+  slots?:
+    | {
+        slotId: string;
+        type:
+          | 'heading'
+          | 'rich-text'
+          | 'faq'
+          | 'governed-image'
+          | 'video'
+          | 'gallery'
+          | 'list'
+          | 'links'
+          | 'itinerary'
+          | 'table'
+          | 'cta'
+          | 'selection'
+          | 'hero';
+        schemaVersion: number;
+        label: string;
+        sourcePage?: string | null;
+        sourceInstance?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Cree, edite y revise desde el Espacio editorial del menú.
@@ -1608,6 +1719,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'declarative-exposures';
         value: number | DeclarativeExposure;
+      } | null)
+    | ({
+        relationTo: 'templates';
+        value: number | Template;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2137,6 +2252,7 @@ export interface PagesSelect<T extends boolean = true> {
   pageKind?: T;
   slug?: T;
   primaryCategory?: T;
+  template?: T;
   sections?:
     | T
     | {
@@ -2145,6 +2261,11 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               level?: T;
               text?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2152,6 +2273,11 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               body?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2165,6 +2291,11 @@ export interface PagesSelect<T extends boolean = true> {
                     answer?: T;
                     id?: T;
                   };
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2173,6 +2304,11 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               heading?: T;
               image?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2181,6 +2317,11 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2195,6 +2336,11 @@ export interface PagesSelect<T extends boolean = true> {
                     caption?: T;
                     id?: T;
                   };
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2208,6 +2354,11 @@ export interface PagesSelect<T extends boolean = true> {
                     text?: T;
                     id?: T;
                   };
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2223,6 +2374,11 @@ export interface PagesSelect<T extends boolean = true> {
                     url?: T;
                     id?: T;
                   };
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2237,6 +2393,11 @@ export interface PagesSelect<T extends boolean = true> {
                     description?: T;
                     id?: T;
                   };
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2261,6 +2422,11 @@ export interface PagesSelect<T extends boolean = true> {
                         };
                     id?: T;
                   };
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2271,6 +2437,11 @@ export interface PagesSelect<T extends boolean = true> {
               text?: T;
               label?: T;
               target?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2279,6 +2450,11 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               heading?: T;
               items?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2288,6 +2464,11 @@ export interface PagesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               image?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2296,6 +2477,11 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               heading?: T;
               body?: T;
+              instanceId?: T;
+              slot?: T;
+              placement?: T;
+              anchor?: T;
+              hidden?: T;
               id?: T;
               blockName?: T;
             };
@@ -2486,6 +2672,28 @@ export interface DeclarativeExposuresSelect<T extends boolean = true> {
   reason?: T;
   site?: T;
   actor?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "templates_select".
+ */
+export interface TemplatesSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  mode?: T;
+  slots?:
+    | T
+    | {
+        slotId?: T;
+        type?: T;
+        schemaVersion?: T;
+        label?: T;
+        sourcePage?: T;
+        sourceInstance?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

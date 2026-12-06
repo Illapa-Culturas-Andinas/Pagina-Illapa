@@ -18,12 +18,16 @@ import * as migration_20261127_100001_db_authority from './20261127_100001_db_au
 import * as migration_20261202_120000_identity_attestation from './20261202_120000_identity_attestation';
 import * as migration_20261205_025941_unified_pages_components from './20261205_025941_unified_pages_components';
 import * as migration_20261205_031000_pages_generic_default from './20261205_031000_pages_generic_default';
+import * as migration_20261205_232030_ter46_templates from './20261205_232030_ter46_templates';
+import * as migration_20261205_233000_ter47_promotions from './20261205_233000_ter47_promotions';
 
 import * as migration_20261205_110000_ter45_roles from './20261205_110000_ter45_roles';
 
 import * as migration_20261205_110100_ter44_capability_publication from './20261205_110100_ter44_capability_publication';
 
 import * as migration_20261206_002754_ter40_site_config from './20261206_002754_ter40_site_config';
+
+import * as migration_20261206_010000_mvp_template_capabilities from './20261206_010000_mvp_template_capabilities';
 
 export const migrations = [
   {
@@ -137,8 +141,23 @@ export const migrations = [
     name: '20261205_110100_ter44_capability_publication',
   },
   {
+    up: migration_20261205_232030_ter46_templates.up,
+    down: migration_20261205_232030_ter46_templates.down,
+    name: '20261205_232030_ter46_templates',
+  },
+  {
+    up: migration_20261205_233000_ter47_promotions.up,
+    down: migration_20261205_233000_ter47_promotions.down,
+    name: '20261205_233000_ter47_promotions',
+  },
+  {
     up: migration_20261206_002754_ter40_site_config.up,
     down: migration_20261206_002754_ter40_site_config.down,
     name: '20261206_002754_ter40_site_config',
+  },
+  {
+    up: migration_20261206_010000_mvp_template_capabilities.up,
+    down: migration_20261206_010000_mvp_template_capabilities.down,
+    name: '20261206_010000_mvp_template_capabilities',
   },
 ];
