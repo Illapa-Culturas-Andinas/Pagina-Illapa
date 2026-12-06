@@ -1,6 +1,6 @@
-import Link from 'next/link'
+import { InternalLink } from './internal-link'
 import type { PublicComponentV2 } from '../../../adapters/public-page-v2'
-import { isSafeHttpsUrl, qaRouteHref, type QaRenderContext } from '../qa-helpers'
+import { isSafeHttpsUrl, type QaRenderContext } from '../qa-helpers'
 import styles from '../qa-page.module.css'
 
 type Props = {
@@ -14,9 +14,9 @@ export function LinksBlock({ component, context }: Props) {
       {component.items.map((item, index) => (
         <li key={index}>
           {item.kind === 'internal' ? (
-            <Link href={qaRouteHref(context.locale, item.target.pathname)}>
+            <InternalLink pathname={item.target.pathname} context={context}>
               {item.label || item.target.title}
-            </Link>
+            </InternalLink>
           ) : isSafeHttpsUrl(item.url) ? (
             <a href={item.url} rel="noopener noreferrer">
               {item.label}

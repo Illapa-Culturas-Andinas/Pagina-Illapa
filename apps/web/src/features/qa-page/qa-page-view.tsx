@@ -1,8 +1,8 @@
-import Link from 'next/link'
-import { componentKey, type PublicPageV2 } from '../../adapters/public-page-v2'
+
+import type { PublicPageV2 } from '../../adapters/public-page-v2'
 import type { Locale } from '../../i18n'
-import { renderQaComponent } from './components/registry'
-import { getBreadcrumbLabel, qaRouteHref, type QaRenderContext } from './qa-helpers'
+import { PublicComposition } from './public-composition'
+import { qaRouteHref, type QaRenderContext } from './qa-helpers'
 import styles from './qa-page.module.css'
 
 type Props = {
@@ -18,33 +18,19 @@ const qaBannerByLocale: Record<Locale, string> = {
 }
 
 export function QaPageView({ page, locale, cmsOrigin }: Props) {
-  const context: QaRenderContext = { locale, cmsOrigin }
+  const context: QaRenderContext = { locale, cmsOrigin, href: pathname => qaRouteHref(locale, pathname) }
 
   return (
     <main className={styles.main}>
       <p className={styles.qaBadge} role="note">
         {qaBannerByLocale[locale]}
       </p>
-
-      {page.breadcrumbs.length > 0 ? (
-        <nav aria-label={getBreadcrumbLabel(locale)} className={styles.breadcrumbs}>
-          <ol>
-            {page.breadcrumbs.map((crumb, index) => (
-              <li key={`${crumb.pathname}-${index}`}>
-                <Link href={qaRouteHref(locale, crumb.pathname)}>{crumb.title}</Link>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      ) : null}
-
       <article lang={locale} className={styles.article}>
         <header className={styles.header}>
           <h1>{page.title}</h1>
           {page.summary ? <p className={styles.summary}>{page.summary}</p> : null}
         </header>
-
-        {page.components.map((component, index) => renderQaComponent(component, context, componentKey(component, index)))}
+        <PublicComposition page={page} context={context} />
       </article>
     </main>
   )
