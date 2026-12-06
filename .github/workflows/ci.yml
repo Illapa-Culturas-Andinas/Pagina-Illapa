@@ -266,7 +266,7 @@ jobs:
             sleep 2
           done
           NODE_ENV=production pnpm --filter @illapa/cms test:authorization
-      - name: Identity and authority migrations down/up keep the runtime role operational (disposable clone)
+      - name: Identity and authority migrations down/up and authorization migration test (disposable clone; the down phase only checks that the runtime role can still insert)
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
           CI: "true"
