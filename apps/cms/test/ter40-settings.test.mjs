@@ -25,6 +25,15 @@ test('TER-40: navegación discriminada con un solo destino, agrupadores de prime
     { network: 'x', externalUrl: external.externalUrl }] }, true, fail), /repite/)
 })
 
+test('TER-40: un vínculo heredado puede mantenerse, pero no añadir ni duplicar su destino', () => {
+  const tour = { label: 'Tour antiguo', target: { relationTo: 'tours', value: 42 } }
+  const previous = { mainNavigation: [tour] }
+  assert.doesNotThrow(() => settingsIssues(previous, true, fail, previous))
+  assert.doesNotThrow(() => settingsIssues({ mainNavigation: [] }, true, fail, previous))
+  assert.throws(() => settingsIssues(previous, true, fail, {}), /requiere una página/)
+  assert.throws(() => settingsIssues({ mainNavigation: [tour, tour] }, true, fail, previous), /requiere una página/)
+})
+
 test('TER-40: una revisión TER-13 mantiene su evidencia con columnas nuevas vacías', () => {
   const legacy = { title: 'Histórico', mainNavigation: [{ label: 'Enlace', target: { relationTo: 'pages', value: 1 } }],
     footerNavigation: [] }
@@ -34,9 +43,9 @@ test('TER-40: una revisión TER-13 mantiene su evidencia con columnas nuevas vac
   const version = { ...legacy, favicon: null, footerColumns: [], mainNavigation: [
     { ...legacy.mainNavigation[0], linkKind: null, hidden: false, externalUrl: null, subItems: [] },
   ] }
-  assert.equal(fingerprint(version, Object.keys(version), 1), hash)
+  assert.equal(fingerprint(version, Object.keys(version), 1, 'site-settings'), hash)
   version.mainNavigation[0].hidden = true
-  assert.notEqual(fingerprint(version, Object.keys(version), 1), hash)
+  assert.notEqual(fingerprint(version, Object.keys(version), 1, 'site-settings'), hash)
 })
 
 test('TER-40: el DTO rechaza destinos privados, ocultos o activos en un agrupador', () => {

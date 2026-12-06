@@ -14,10 +14,10 @@ test('settings reads are per-site, reject cross-site responses and bypass persis
     assert.equal(options.redirect, 'error')
     return site ? Response.json(response(site)) : new Response(null, { status: 404 })
   })
-  assert.deepEqual(await readPublicSettings('illapa-pt', origin), response(site))
+  assert.deepEqual(await readPublicSettings('illapa-pt', 'pt', origin), response(site))
   site = 'illapa-es'
-  assert.equal(await readPublicSettings('illapa-pt', origin), null)
+  assert.equal(await readPublicSettings('illapa-pt', 'pt', origin), null)
   site = null
-  assert.equal(await readPublicSettings('illapa-pt', origin), null)
+  assert.equal(await readPublicSettings('illapa-pt', 'pt', origin), null)
   assert.equal(request.mock.callCount(), 3)
 })

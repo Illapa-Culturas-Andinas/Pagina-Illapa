@@ -50,7 +50,8 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
 export type TemplateReference = Reference & { composition: { template: number; sections: unknown; complete: boolean } }
 const isTemplateReference = (ref: Reference): ref is TemplateReference => ref.collection === 'templates' && 'composition' in ref
 
-export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean): Reference[] {
+export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean,
+  settings?: { previous?: Record<string, unknown> }): Reference[] {
   const refs: Reference[] = []
   function walk(schema: Field[], data: Record<string, unknown>, prefix = '', strict = complete) {
     const complete = strict
@@ -126,8 +127,7 @@ export function validateContent(fields: Field[], content: Record<string, unknown
     }
   }
   walk(fields, content)
-  if (fields.some(field => 'name' in field && field.name === 'mainNavigation') &&
-    fields.some(field => 'name' in field && field.name === 'footerColumns')) settingsIssues(content, complete, fail)
+  if (settings) settingsIssues(content, complete, fail, settings.previous)
   const template = refs.find(ref => ref.collection === 'templates' && ref.path === 'template')
   if (template) Object.assign(template, { composition: { template: Number(template.id), sections: content.sections, complete } })
   // The public projection exposes one hero and one social image per document.
