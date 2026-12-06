@@ -3,8 +3,8 @@
  * (administrators already read every site and type). Authority is re-read on
  * every request and no entry value is included.
  */
-import { APIError, type PayloadRequest } from 'payload'
-import { hasGlobalCapability } from '../access/permissions'
+import type { PayloadRequest } from 'payload'
+import { editorialUnavailable, hasGlobalCapability } from '../access/permissions'
 import { accessibleSites, activeSiteKey } from '../editorial/activeSite'
 import { preauthenticate } from '../editorial/authority'
 import { assertSameOrigin } from '../editorial/workspace'
@@ -23,7 +23,7 @@ export async function declarativeCatalog(req: PayloadRequest): Promise<Response>
       WHERE status <> 'archived' AND ($1::text IS NULL OR site_id = $1) ORDER BY site_id`, [preference])).rows : []
   const sites = [...new Map([...choices.map(site => ({ ...site, roles: [], capabilities: [] })), ...scoped].map(site =>
     [site.id, { ...site, status: site.status as CatalogSite['status'] }])).values()]
-  if (!manager && !sites.length) throw new APIError('Editorial resource unavailable', 403)
+  if (!manager && !sites.length) throw editorialUnavailable()
   const types = await req.payload.db.pool.query<CatalogType>(`SELECT DISTINCT ON (site_id, key)
       id, site_id AS site, key, version::integer AS version, label
     FROM declarative_definitions WHERE site_id = ANY($1::integer[])

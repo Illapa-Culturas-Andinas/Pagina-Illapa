@@ -30,15 +30,19 @@ export function activeSiteKey(cookieHeader: string | null | undefined): string |
   return isSiteKey(found) ? found : null
 }
 
-export type AccessibleSite = { id: number; siteId: string; name: string; status: string; market: string; primaryLocale: string; roles: string[]; capabilities: SiteCapability[] }
+export type AccessibleSite = { id: number; siteId: string; name: string; status: string; market: string; primaryLocale: string; roles: string[]; roleNames: string[]; capabilities: SiteCapability[] }
 
 const readSites = requestAuthorityRead((req, user) => readAuthority(req, async db => {
     const { rows } = await db.execute<AccessibleSite>(sql`
       SELECT s.id, s.site_id AS "siteId", s.name, s.status::text, s.market, s.primary_locale AS "primaryLocale",
-        ARRAY(SELECT COALESCE(r.preset, r.name) FROM site_memberships m JOIN authorization_roles r ON r.id = m.authorization_role_id
-          WHERE m.site_id = s.id AND m.user_id = ${user} ORDER BY r.name) AS roles,
+        memberships.roles, memberships."roleNames",
         permitted.capabilities
-      FROM sites s CROSS JOIN LATERAL
+      FROM sites s CROSS JOIN LATERAL (
+        SELECT COALESCE(array_agg(COALESCE(r.preset, r.name) ORDER BY r.name), '{}') AS roles,
+          COALESCE(array_agg(r.name ORDER BY r.name), '{}') AS "roleNames"
+        FROM site_memberships m JOIN authorization_roles r ON r.id = m.authorization_role_id
+        WHERE m.site_id = s.id AND m.user_id = ${user}
+      ) memberships CROSS JOIN LATERAL
         (SELECT ARRAY(SELECT c FROM illapa_site_capabilities(${user}, s.id) c ORDER BY c) AS capabilities) permitted
       WHERE cardinality(permitted.capabilities) > 0
       ORDER BY s.site_id`)

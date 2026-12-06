@@ -1,6 +1,7 @@
 import { APIError, type Access, type CollectionConfig, type Field } from 'payload'
 import { editorialCommand, isEditorialWrite } from './workflow'
 import { requireEditorialIdentity } from './authority'
+import { editorialModelCapability } from '../access/capabilities'
 import { assertSameOrigin } from './workspace'
 import { accessibleSites, activeSiteKey } from './activeSite'
 
@@ -10,10 +11,9 @@ export const readSite = (collection: string): Access => async ({ req }) => {
   if (!req.user || req.user.collection !== 'users') return false
   const preference = activeSiteKey(req.headers?.get('cookie'))
   const sites = await accessibleSites(req, !preference)
+  const modelCapability = editorialModelCapability(collection)
   const scope = sites.filter(site => (!preference || site.siteId === preference) &&
-    (site.capabilities.includes('pages.read') ||
-      ((collection === 'categories' || collection === 'tags') && site.capabilities.includes('categories.manage')) ||
-      (collection === 'site-settings' && site.capabilities.includes('settings.manage')))).map(site => site.id)
+    (site.capabilities.includes('pages.read') || modelCapability && site.capabilities.includes(modelCapability))).map(site => site.id)
   return { site: { in: scope } }
 }
 

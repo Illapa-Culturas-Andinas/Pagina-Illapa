@@ -27,7 +27,7 @@ const messages: [RegExp, string][] = [
   [/Stale revision/, 'El registro cambió mientras tanto. Recargue la página antes de continuar.'],
   [/Site lifecycle/, 'El estado del sitio no lo permite: un sitio en borrador no publica y uno archivado no admite cambios.'],
   [/Archived records/, 'El registro está archivado y no admite cambios.'],
-  [/Editorial resource unavailable|Current authority/, 'Su cuenta no tiene ahora el rol necesario en este sitio.'],
+  [/Recurso editorial no disponible|Current authority/, 'Su cuenta no tiene ahora el rol necesario en este sitio.'],
   [/quorum|already voted|Review authority changed/, 'La política de revisión del sitio no se cumple todavía (quórum o revisores vigentes).'],
   [/Independent publisher/, 'La política exige que publique otra persona, distinta de autor y revisores.'],
   [/does not allow publication/, 'La política de este envío es solo de revisión: no permite publicar.'],

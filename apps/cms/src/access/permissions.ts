@@ -74,11 +74,13 @@ export async function userHasSiteCapability(db: AuthorityDB, user: number, site:
   return rows[0]?.allowed === true
 }
 
+export const editorialUnavailable = () => new APIError('Recurso editorial no disponible.', 403)
+
 export async function requireSiteCapability(req: PayloadRequest, siteId: number | string, capability: SiteCapability): Promise<number> {
   return readAuthority(req, async (db, id) => {
     const site = typeof siteId === 'number' ? siteId : (await db.execute<{ id: number }>(
       sql`SELECT id FROM sites WHERE site_id = ${siteId}`)).rows[0]?.id
-    if (!site || !await userHasSiteCapability(db, id, site, capability)) throw new APIError('Editorial resource unavailable', 403)
+    if (!site || !await userHasSiteCapability(db, id, site, capability)) throw editorialUnavailable()
     const preference = activeSiteKey(req.headers?.get('cookie'))
     if (preference) {
       const { rows } = await db.execute(sql`SELECT id FROM sites WHERE id = ${site} AND site_id = ${preference} AND status <> 'archived'`)
@@ -98,7 +100,7 @@ export async function siteScope(req: PayloadRequest, capability: SiteCapability,
 
 export async function requireEditorialCapability(req: PayloadRequest, site: number, collection: string, action: keyof typeof pageCapabilities | 'read') {
   return readAuthority(req, async (db, id) => {
-    if (!await userCanEditorial(db, id, site, collection, action)) throw new APIError('Editorial resource unavailable', 403)
+    if (!await userCanEditorial(db, id, site, collection, action)) throw editorialUnavailable()
     return id
   })
 }
