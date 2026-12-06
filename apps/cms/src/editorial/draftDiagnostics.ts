@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type PayloadRequest } from 'payload'
 import { activeSiteKey } from './activeSite'
-import { preauthenticate, requireEditorialIdentity, transactionDB } from './authority.ts'
+import { preauthenticate, transactionDB } from './authority.ts'
 import { readAuthority } from '../access/permissions'
 import { effectiveSections, type DB } from './composition/store.ts'
 import { authorizeReferences, type Reference } from './content.ts'
@@ -82,7 +82,7 @@ async function buildDiagnostics(req: PayloadRequest, deadline: number): Promise<
     if (preference && preference !== siteId) unavailable()
     const authorize = async () => {
       const authorized = await readAuthority(req, (db, actor) => db.execute<Resource>(sql`SELECT s.id AS site,s.site_id AS site_key,s.status,
-        r.document_id,r.version_id,r.state,v.content_hash
+        r.document_id,r.version_id,r.state,v.content_hash,v.fingerprint_algorithm
         FROM sites s
         JOIN editorial_resources r ON r.site_id=s.id AND r.collection='pages' AND r.document_id=${id}
         JOIN editorial_revisions v ON v.collection=r.collection AND v.document_id=r.document_id

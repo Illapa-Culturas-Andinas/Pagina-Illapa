@@ -1,8 +1,9 @@
 
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { cache } from 'react'
+import { normalizePublicPathname } from '../../../../../packages/contracts/public-pathname-v1'
 import { isListingCursorV2 } from '../../../../../packages/contracts/public-navigation-v2'
 import { readMarketListing, readMarketRoute } from '../../adapters/public-market-route'
 import { getCmsOrigin, resolveCmsAssetUrl } from '../../adapters/public-page-v2'
@@ -17,7 +18,13 @@ export type MarketRouteProps = { params: Promise<{ path: string[] }>; searchPara
 const getRoute = cache(async (locale: Locale, pathname: string) => {
   const site = getMarketSite(locale)
   if (!marketPath(site, pathname)) return null
-  return readMarketRoute(site.id, pathname)
+  const canonical = normalizePublicPathname(pathname)
+  if (canonical === pathname) return readMarketRoute(site.id, pathname)
+  // An alias redirects only to a route this same site publishes right now: an absent
+  // or withdrawn target is a 404, never a permanent redirect to nothing.
+  const href = canonical && marketPath(site, canonical)
+  if (!href || !await readMarketRoute(site.id, canonical)) return null
+  permanentRedirect(href)
 })
 
 const labels = {
