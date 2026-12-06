@@ -316,8 +316,8 @@ try {
     for (let attempt = 0; attempt < 200 && !queued; attempt++) {
       await siteLocker.query('SELECT pg_stat_clear_snapshot()')
       const waiting = await siteLocker.query<{ queued: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-        WHERE wait_event_type='Lock' AND query LIKE 'SELECT status FROM sites%'
-        AND pid <> pg_backend_pid()) AS queued`)
+        WHERE datname = current_database() AND pid <> pg_backend_pid()
+          AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS queued`)
       queued = waiting.rows[0].queued
       if (!queued) await setTimeout(10)
     }
