@@ -30,7 +30,16 @@ export async function UsersView(props: AdminViewServerProps) {
   const result = audit && email ? await effectivePermissions(req, email, site) : undefined
   const events = audit ? await readAuthority(req, async (db, actor) => (await db.execute<{
     id: number; actor_id: number | null; entity: string; operation: string; occurred_at: Date
-  }>(sql`SELECT id, actor_id, entity, operation, occurred_at FROM authorization_events
+    account_id: string | null; account_changes: string[]
+  }>(sql`SELECT id, actor_id, entity, operation, occurred_at,
+    CASE WHEN entity = 'users' THEN COALESCE(after_data->>'id', before_data->>'id') END AS account_id,
+    CASE WHEN entity = 'users' AND operation = 'UPDATE' THEN array_remove(ARRAY[
+      CASE WHEN before_data->>'role' IS DISTINCT FROM after_data->>'role' THEN 'rol de sistema' END,
+      CASE WHEN before_data->>'email' IS DISTINCT FROM after_data->>'email' THEN 'correo' END,
+      CASE WHEN after_data->>'credentials_changed' = 'true' THEN 'credenciales' END,
+      CASE WHEN before_data->>'lock_until' IS DISTINCT FROM after_data->>'lock_until' THEN 'bloqueo' END
+    ], NULL) ELSE ARRAY[]::text[] END AS account_changes
+    FROM authorization_events
     WHERE illapa_has_global_capability(${actor}, 'audit.read') ORDER BY id DESC LIMIT 30`)).rows) : []
   const sites = audit ? await req.payload.find({ collection: 'sites', req, overrideAccess: false, depth: 0, limit: 0, pagination: false, sort: 'name' }) : undefined
   const labels = (caps: Capability[]) => caps.length ?
@@ -67,8 +76,10 @@ export async function UsersView(props: AdminViewServerProps) {
         <h2 id="auditoria-accesos">Cambios recientes de acceso</h2>
         {events.length ? <ul>{events.map(event => <li key={event.id}>
           {event.operation === 'INSERT' ? 'Alta' : event.operation === 'DELETE' ? 'Revocación' : 'Cambio'} de {
-            event.entity === 'site_memberships' ? 'membresía' : event.entity === 'global_grants' ? 'concesión global' : 'rol'}
-          {event.actor_id && ` · usuario #${event.actor_id}`} · {new Date(event.occurred_at).toLocaleString('es-PE', { timeZone: 'UTC' })} UTC
+            event.entity === 'users' ? `cuenta #${event.account_id}` :
+              event.entity === 'site_memberships' ? 'membresía' : event.entity === 'global_grants' ? 'concesión global' : 'rol'}
+          {event.account_changes.length > 0 && ` (${event.account_changes.join(', ')})`}
+          {event.actor_id ? ` · usuario #${event.actor_id}` : ' · operación de sistema'} · {new Date(event.occurred_at).toLocaleString('es-PE', { timeZone: 'UTC' })} UTC
         </li>)}</ul> : <p>Por ahora no hay cambios registrados.</p>}
       </section>}
       {!users && !roles && !grants && !audit && <p>No tiene acceso a la administración de usuarios.</p>}
