@@ -27,8 +27,9 @@ function privateHeaders(response: Response, status: number) {
 
 const action = (action: string, doc: DiagnosedDoc, content?: object) => ({ action, id: doc.id, expectedVersion: doc.version, ...(content ? { content } : {}) })
 
-export async function verifyDraftDiagnostics({ payload, rest, tokens, users, admin, site, asset, related, create, call }: {
+export async function verifyDraftDiagnostics({ payload, fixtureOwner, rest, tokens, users, admin, site, asset, related, create, call }: {
   payload: Payload
+  fixtureOwner: Payload['db']['pool']
   rest: string
   tokens: string[]
   users: TypedUser[]
@@ -82,9 +83,9 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
   privateHeaders(await get(page, tokens[3]), 403)
 
   // A locked user loses diagnostics immediately.
-  await payload.db.pool.query("UPDATE users SET lock_until=now()+interval '1 hour' WHERE id=$1", [editor.id])
+  await fixtureOwner.query("UPDATE users SET lock_until=now()+interval '1 hour' WHERE id=$1", [editor.id])
   try { privateHeaders(await get(page, tokens[0]), 403) }
-  finally { await payload.db.pool.query('UPDATE users SET lock_until=NULL WHERE id=$1', [editor.id]) }
+  finally { await fixtureOwner.query('UPDATE users SET lock_until=NULL WHERE id=$1', [editor.id]) }
 
   // Revocation that commits while content is being read must not be answered with diagnostics.
   const racing = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
