@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type PayloadRequest } from 'payload'
 import { preauthenticate } from '../authority.ts'
+import { verifiesFingerprint } from '../fingerprint.ts'
 import { requireTemplateAuthority, type TemplateAction } from '../templateAuthority.ts'
-import { attestTemplate } from './attestation.ts'
+import { attestTemplate, jsonbText } from './attestation.ts'
 import { isSlotType, isStableId, isTemplateStructure, normalizeStructure, placements, slotSchemaVersion, slotTypeLabel, templateLimits, templateModes,
   type TemplateMode, type TemplateSlot, type TemplateStructure } from './model.ts'
+import { resolveComposition } from './resolve.ts'
 import { latestPublication, publications, structureDigest, templateImpact, type DB } from './store.ts'
 import { invalidateTemplateCache } from '../../public/read-cache.ts'
 
@@ -17,8 +19,12 @@ import { invalidateTemplateCache } from '../../public/read-cache.ts'
  * Approval needs a reviewer other than the revision's author (ADR-006 baseline).
  * Publication of an approved revision records publisher and approver; a direct
  * publication (no review) is reserved to a global administrator and recorded as
- * `direct`. Publishing never touches a page: pages pick up the new structure when
- * they are read (editorial/composition/resolve.ts). */
+ * `direct`. A revision that incorporates a pending promotion (a slot promoted
+ * from a page and not yet in any publication) is published only with a current
+ * independent approval, by someone other than who prepared the promotion.
+ * Publishing never touches a page: pages pick up the new structure when they
+ * are read (editorial/composition/resolve.ts). PostgreSQL enforces the same
+ * rules (migration 20261205_232030_ter46_templates). */
 
 const writes = new WeakSet<PayloadRequest>()
 export const isTemplateWrite = (req: PayloadRequest) => writes.has(req)
@@ -27,7 +33,7 @@ type State = 'draft' | 'in-review' | 'approved' | 'published' | 'rejected'
 type Resource = { template_id: number; revision: number; state: State; author_id: number }
 type Revision = { revision: number; structure: TemplateStructure; structure_hash: string; title: string; description: string | null; author_id: number; origin: string }
 type SlotInput = { slotId?: unknown; type?: unknown; label?: unknown }
-export type TemplateResult = { id: string; revision: number; state: State; version?: number; slotId?: string; idempotent?: boolean }
+export type TemplateResult = { id: string; revision: number; state: State; version?: number; slotId?: string; idempotent?: boolean; resumed?: boolean }
 
 const actions = ['create', 'edit', 'submit', 'approve', 'reject', 'return', 'publish', 'restore', 'derive', 'promote'] as const
 type Action = typeof actions[number]
@@ -37,7 +43,7 @@ const keys: Record<Action, string[]> = {
   restore: ['id', 'expectedRevision', 'version'], derive: ['siteId', 'pageId', 'title', 'mode'],
   promote: ['id', 'expectedRevision', 'siteId', 'pageId', 'instanceId', 'placement', 'anchor', 'label'],
 }
-const authority: Record<Action, TemplateAction> = { create: 'manage', edit: 'manage', submit: 'manage', approve: 'manage', reject: 'manage', return: 'manage',
+const authority: Record<Action, TemplateAction> = { create: 'manage', edit: 'manage', submit: 'manage', approve: 'review', reject: 'review', return: 'review',
   restore: 'manage', derive: 'manage', publish: 'publish', promote: 'promote' }
 
 function bad(message: string, status = 400): never { throw new APIError(message, status) }
@@ -78,16 +84,13 @@ export async function templateCommand(incoming: PayloadRequest, input: unknown):
       const template = integer(command.id, 'Plantilla')
       const resource = (await db.execute<Resource>(sql`SELECT template_id, revision, state, author_id FROM template_resources WHERE template_id = ${template} FOR UPDATE`)).rows[0]
       if (!resource) bad('Plantilla no disponible', 404)
-      // A promotion already prepared answers its retry, whatever the current revision.
-      if (action === 'promote') {
-        const done = await existingPromotion(context, resource, command)
-        if (done) { await payload.db.commitTransaction(transactionID); return done }
-      }
-      if (integer(command.expectedRevision, 'Revisión esperada') !== Number(resource.revision)) bad('La plantilla cambió desde que la abrió. Recargue la revisión vigente.', 409)
       const current = await revision(db, template, Number(resource.revision))
+      // A promotion answers its retry from the effective state of its slot, so it
+      // checks the expected revision only when it has to write (promote()).
+      if (action !== 'promote' && integer(command.expectedRevision, 'Revisión esperada') !== Number(resource.revision)) stale()
       if (action === 'edit') result = await saveRevision(context, template, buildStructure(await knownSlots(db, template, current), object(command.content)), object(command.content), 'edit', 'edit')
       else if (action === 'restore') result = await restore(context, template, current, command.version)
-      else if (action === 'promote') result = await promote(context, template, current, command)
+      else if (action === 'promote') result = await promote(context, template, resource, current, command)
       else if (action === 'publish') { result = await publish(context, template, resource, current, command); published = template }
       else result = await transition(context, template, resource, current, action)
     }
@@ -103,6 +106,7 @@ export async function templateCommand(incoming: PayloadRequest, input: unknown):
 }
 
 type Context = { req: PayloadRequest; db: DB; actor: number }
+const stale = (): never => bad('La plantilla cambió desde que la abrió. Recargue la revisión vigente.', 409)
 
 async function revision(db: DB, template: number, number: number): Promise<Revision> {
   const row = (await db.execute<Revision>(sql`SELECT revision, structure, structure_hash, title, description, author_id, origin
@@ -111,15 +115,26 @@ async function revision(db: DB, template: number, number: number): Promise<Revis
   return { ...row, revision: Number(row.revision) }
 }
 
-/** Every slot this template ever knew: current draft, publications and
- * prepared promotions. An identifier can only come back with the same type. */
+/** Every slot this template ever knew, in any revision (publications and
+ * promotions are revisions too). An identifier can only come back with the same
+ * type and provenance; a page instance is the source of one identity only. */
 async function knownSlots(db: DB, template: number, current: Revision | null) {
   const known = new Map<string, TemplateSlot>()
-  for (const publication of await publications(db, template)) for (const slot of publication.structure.slots) known.set(slot.slotId, slot)
-  const promoted = await db.execute<{ slot_id: string; slot: TemplateSlot }>(sql`SELECT slot_id, slot FROM template_promotions WHERE template_id = ${template}`)
-  for (const row of promoted.rows) if (!known.has(row.slot_id)) known.set(row.slot_id, row.slot)
+  const { rows } = await db.execute<{ structure: unknown }>(sql`SELECT structure FROM template_revisions WHERE template_id = ${template} ORDER BY revision`)
+  for (const row of rows) if (isTemplateStructure(row.structure)) for (const slot of row.structure.slots) known.set(slot.slotId, slot)
   for (const slot of current?.structure.slots ?? []) known.set(slot.slotId, slot)
   return known
+}
+
+/** Slots of `structure` promoted from a page and not yet in any publication of
+ * the template, with who prepared each promotion (TER-47 review requirement). */
+export async function pendingPromotions(db: DB, template: number, structure: TemplateStructure) {
+  if (!structure.slots.length) return []
+  const { rows } = await db.execute<{ slot_id: string; prepared_by: number }>(sql`SELECT p.slot_id, p.prepared_by FROM template_promotions p
+    WHERE p.template_id = ${template} AND p.slot_id IN (${sql.join(structure.slots.map(slot => sql`${slot.slotId}`), sql`,`)})
+    AND NOT EXISTS (SELECT 1 FROM template_publications q CROSS JOIN LATERAL jsonb_array_elements(q.structure->'slots') s(slot)
+      WHERE q.template_id = p.template_id AND s.slot->>'slotId' = p.slot_id) ORDER BY p.slot_id`)
+  return rows.map(row => ({ slotId: row.slot_id, preparedBy: Number(row.prepared_by) }))
 }
 
 /** Builds the stored structure from editor input. New slots get a fresh UUID;
@@ -167,9 +182,10 @@ async function writeDraft(context: Context, template: number | null, title: stri
 }
 
 async function event(context: Context, template: number, number: number, action: string, mode: 'approved' | 'direct' | null = null, detail: object | null = null) {
-  await attestTemplate(context.db, 'template_events', { template_id: template, revision: number, actor_id: context.actor, action, mode })
+  const text = await jsonbText(context.db, detail)
+  await attestTemplate(context.db, 'template_events', { template_id: template, revision: number, actor_id: context.actor, action, mode, detail: text })
   await context.db.execute(sql`INSERT INTO template_events (template_id, revision, actor_id, action, mode, detail)
-    VALUES (${template}, ${number}, ${context.actor}, ${action}, ${mode}, ${detail === null ? null : JSON.stringify(detail)}::jsonb)`)
+    VALUES (${template}, ${number}, ${context.actor}, ${action}, ${mode}, ${text}::jsonb)`)
 }
 
 async function setResource(context: Context, template: number, number: number, state: State, author: number) {
@@ -185,7 +201,7 @@ async function saveRevision(context: Context, template: number | null, structure
   const { db } = context
   const number = Number((await db.execute<{ next: number }>(sql`SELECT coalesce(max(revision), 0) + 1 AS next FROM template_revisions WHERE template_id = ${id}`)).rows[0].next)
   const hash = await structureDigest(db, structure)
-  await attestTemplate(db, 'template_revisions', { template_id: id, revision: number, author_id: context.actor, origin, structure_hash: hash })
+  await attestTemplate(db, 'template_revisions', { template_id: id, revision: number, author_id: context.actor, origin, structure_hash: hash, title, description })
   await db.execute(sql`INSERT INTO template_revisions (template_id, revision, structure, structure_hash, title, description, author_id, origin)
     VALUES (${id}, ${number}, ${JSON.stringify(structure)}::jsonb, ${hash}, ${title}, ${description}, ${context.actor}, ${origin})`)
   await event(context, id, number, action, null, detail)
@@ -216,8 +232,12 @@ async function transition(context: Context, template: number, resource: Resource
     next = 'in-review'
   } else if (action === 'approve' || action === 'reject') {
     if (state !== 'in-review') bad('La revisión debe estar en revisión', 409)
-    // Separation of duties: nobody reviews a revision they authored.
+    // Separation of duties: nobody reviews a revision they authored, nor approves
+    // the publication of a promotion they prepared.
     if (Number(current.author_id) === context.actor) bad('El autor no puede revisar su propia revisión de plantilla', 403)
+    if (action === 'approve' && (await pendingPromotions(context.db, template, current.structure)).some(item => item.preparedBy === context.actor)) {
+      bad('Quien preparó la incorporación de un componente no puede aprobarla', 403)
+    }
     next = action === 'approve' ? 'approved' : 'rejected'
   } else {
     if (!['in-review', 'approved', 'rejected'].includes(state)) bad('No hay revisión que devolver', 409)
@@ -233,6 +253,9 @@ async function publish(context: Context, template: number, resource: Resource, c
   const direct = command.direct === true
   if (command.direct !== undefined && typeof command.direct !== 'boolean') bad('Indicador de publicación directa no válido')
   if (resource.state === 'published') bad('Esta revisión ya está publicada', 409)
+  // TER-47: incorporating a promotion needs review and approval, never a direct publication.
+  const pending = await pendingPromotions(db, template, current.structure)
+  if (direct && pending.length) bad('La revisión incorpora componentes promovidos desde páginas: requiere revisión y aprobación independiente; no admite publicación directa', 409)
   let approver: number | null = null
   if (!direct) {
     if (resource.state !== 'approved') bad('Publique una revisión aprobada o use la publicación directa de administrador', 409)
@@ -243,6 +266,7 @@ async function publish(context: Context, template: number, resource: Resource, c
     // The approval stands only while its author keeps global authority (revocation).
     const still = await db.execute(sql`SELECT 1 FROM users WHERE id = ${approver} AND role = 'administrator' AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)`)
     if (!still.rows.length) bad('La autoridad de quien aprobó fue revocada; solicite una nueva revisión', 409)
+    if (pending.some(item => item.preparedBy === approver)) bad('Quien preparó la incorporación de un componente no puede aprobar su publicación', 409)
   }
   // Every slot identifier of earlier publications keeps its type.
   const previous = await publications(db, template)
@@ -252,7 +276,7 @@ async function publish(context: Context, template: number, resource: Resource, c
   }
   const impact = await templateImpact(db, template, current.structure, current.structure_hash)
   if (impact.incompatible.length) {
-    throw new APIError('Publicación bloqueada: hay páginas con datos incompatibles con la nueva estructura: ' +
+    throw new APIError('Publicación bloqueada: hay páginas cuyo componente visible dejaría de mostrarse con la nueva estructura: ' +
       impact.incompatible.slice(0, 20).map(item => `${item.page.siteId} #${item.page.pageId} (${item.page.revision}): ${item.found} → ${item.expected}`).join('; '), 409)
   }
   if (command.impactHash !== impact.hash) bad('El impacto de la publicación cambió o no se ha revisado. Consulte el impacto actual antes de publicar.', 409)
@@ -260,7 +284,7 @@ async function publish(context: Context, template: number, resource: Resource, c
   const mode = direct ? 'direct' : 'approved'
   await event(context, template, current.revision, 'publish', mode, { version, impact: impact.hash, pages: impact.pages.length, sites: impact.sites.length })
   await attestTemplate(db, 'template_publications', { template_id: template, version, revision: current.revision, structure_hash: current.structure_hash,
-    publisher_id: context.actor, approver_id: approver, mode, impact_hash: impact.hash })
+    title: current.title, publisher_id: context.actor, approver_id: approver, mode, impact_hash: impact.hash })
   await db.execute(sql`INSERT INTO template_publications (template_id, version, revision, structure, structure_hash, title, publisher_id, approver_id, mode, impact_hash)
     SELECT template_id, ${version}, revision, structure, structure_hash, title, ${context.actor}, ${approver}, ${mode}, ${impact.hash}
     FROM template_revisions WHERE template_id = ${template} AND revision = ${current.revision}`)
@@ -268,17 +292,27 @@ async function publish(context: Context, template: number, resource: Resource, c
   return { id: String(template), revision: current.revision, state: 'published', version }
 }
 
-/** The page instance to promote or derive from: the working revision of a page
- * of the given site (read with server authority after the global check). */
+/** The working revision of a page of the given site, read with server authority
+ * after the global check and verified against its attested evidence: the exact
+ * native version the editorial resource points to, with its fingerprint. */
 async function sourcePage(context: Context, siteId: unknown, pageId: unknown) {
   if (typeof siteId !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(siteId)) bad('Sitio no válido')
   const page = integer(pageId, 'Página')
-  const owner = (await context.db.execute<{ site: number; version_id: string }>(sql`SELECT r.site_id AS site, r.version_id FROM editorial_resources r
-    JOIN sites s ON s.id = r.site_id WHERE r.collection = 'pages' AND r.document_id = ${String(page)} AND s.site_id = ${siteId}`)).rows[0]
+  const owner = (await context.db.execute<{ site: number; version_id: string; content_hash: string; fingerprint_algorithm: string }>(sql`
+    SELECT r.site_id AS site, r.version_id, v.content_hash, v.fingerprint_algorithm FROM editorial_resources r
+    JOIN sites s ON s.id = r.site_id
+    JOIN editorial_revisions v ON v.collection = r.collection AND v.document_id = r.document_id AND v.version_id = r.version_id AND v.site_id = r.site_id
+    WHERE r.collection = 'pages' AND r.document_id = ${String(page)} AND s.site_id = ${siteId}`)).rows[0]
   if (!owner) bad('Página no disponible en ese sitio', 404)
-  const doc = await context.req.payload.findByID({ collection: 'pages', id: page, req: context.req, overrideAccess: true, draft: true, depth: 0 }) as unknown as Record<string, unknown>
+  const fields = context.req.payload.collections.pages.config.custom?.illapaEditorial?.contentFields as readonly string[] | undefined
+  const found = await context.req.payload.findVersions({ collection: 'pages', req: context.req, overrideAccess: true, depth: 0, limit: 1,
+    where: { and: [{ parent: { equals: page } }, { id: { equals: owner.version_id } }] } })
+  const doc = found.docs[0]?.version as unknown as Record<string, unknown> | undefined
+  if (!fields || !doc || !verifiesFingerprint(doc, fields, Number(owner.site), owner)) bad('La revisión vigente de la página no supera la verificación de integridad', 409)
   return { page: String(page), site: Number(owner.site), version: owner.version_id, doc, sections: Array.isArray(doc.sections) ? doc.sections as Record<string, unknown>[] : [] }
 }
+
+const explicitSlot = (row: Record<string, unknown>) => typeof row.slot === 'string' && row.slot !== ''
 
 /** Free page → global template: the structure (types and order) only, never the data. */
 async function derive(context: Context, command: Record<string, unknown>): Promise<TemplateResult> {
@@ -289,7 +323,7 @@ async function derive(context: Context, command: Record<string, unknown>): Promi
     const type = row.blockType as TemplateSlot['type']
     counts.set(type, (counts.get(type) ?? 0) + 1)
     return { slotId: randomUUID(), type, schemaVersion: slotSchemaVersion(type), label: `${slotTypeLabel(type)} ${counts.get(type)}`,
-      ...(isStableId(row.instanceId) ? { source: { page: source.page, instance: row.instanceId } } : {}) }
+      ...(isStableId(row.instanceId) && !explicitSlot(row) ? { source: { page: source.page, instance: row.instanceId } } : {}) }
   })
   if (!slots.length) bad('La página no tiene componentes del catálogo que puedan formar una plantilla', 409)
   const structure = normalizeStructure({ mode: command.mode === 'fixed' ? 'fixed' : 'flexible', slots })
@@ -297,45 +331,73 @@ async function derive(context: Context, command: Record<string, unknown>): Promi
   return saveRevision(context, null, structure, { title: command.title }, 'derive', 'derive', { siteId: command.siteId, pageId: source.page, pageVersion: source.version })
 }
 
-async function existingPromotion(context: Context, resource: Resource, command: Record<string, unknown>): Promise<TemplateResult | null> {
-  if (typeof command.pageId !== 'string' && typeof command.pageId !== 'number' || !isStableId(command.instanceId)) return null
-  const row = (await context.db.execute<{ slot_id: string }>(sql`SELECT slot_id FROM template_promotions WHERE template_id = ${resource.template_id}
-    AND source_page = ${String(command.pageId)} AND source_instance = ${command.instanceId as string}`)).rows[0]
-  return row ? { id: String(resource.template_id), revision: Number(resource.revision), state: resource.state, slotId: row.slot_id, idempotent: true } : null
+/** Inserts `slot` into `structure` at the requested position of the draft. */
+function place(structure: TemplateStructure, slot: TemplateSlot, placement: unknown, anchor: unknown): TemplateStructure {
+  if (!(placements as readonly unknown[]).includes(placement)) bad('Posición no válida')
+  const slots = [...structure.slots]
+  if (placement === 'start') slots.unshift(slot)
+  else if (placement === 'end') slots.push(slot)
+  else {
+    const at = slots.findIndex(item => item.slotId === anchor)
+    if (at < 0) bad('El componente de referencia no existe en la revisión vigente de la plantilla', 409)
+    slots.splice(placement === 'before' ? at : at + 1, 0, slot)
+  }
+  const next = normalizeStructure({ mode: structure.mode, slots })
+  if (!isTemplateStructure(next)) bad(`La plantilla admite como máximo ${templateLimits.slots} componentes`)
+  return next
 }
 
 /** Local component → slot of a global template (TER-47). Prepares a draft
  * revision of the template; nothing is published and no page changes. Once a
  * publication contains the slot, the source page's own instance fills it (same
  * data, no copy) if the page is linked to that template; other pages inherit the
- * slot hidden and empty. Idempotent per (template, page, instance). */
-async function promote(context: Context, template: number, current: Revision, command: Record<string, unknown>): Promise<TemplateResult> {
-  const source = await sourcePage(context, command.siteId, command.pageId)
+ * slot hidden and empty.
+ *
+ * One identity per page instance and template (A1, M4): if this instance is
+ * already the source of a slot of the template (promoted or derived), the answer
+ * follows that slot's effective state. Present in the working draft: the same
+ * slot, `idempotent`. Absent (retired from the draft, before or after a
+ * publication): the same identity comes back in a new draft revision, with a new
+ * impact, `resumed`. An instance that already fills a slot of the template its
+ * page is linked to (explicitly or by provenance) is not local and is refused. */
+async function promote(context: Context, template: number, resource: Resource, current: Revision, command: Record<string, unknown>): Promise<TemplateResult> {
   if (!isStableId(command.instanceId)) bad('Componente local no válido')
-  const row = source.sections.find(item => item.instanceId === command.instanceId)
+  const instance = command.instanceId
+  const source = await sourcePage(context, command.siteId, command.pageId)
+  const row = source.sections.find(item => item.instanceId === instance)
   if (!row) bad('El componente no existe en la revisión vigente de la página', 404)
-  if (typeof row.slot === 'string' && row.slot) bad('El componente ya pertenece a una plantilla; solo se promueven componentes locales', 409)
+  if (explicitSlot(row)) bad('El componente ya pertenece a una plantilla; solo se promueven componentes locales', 409)
   if (!isSlotType(row.blockType)) bad('Este tipo de componente no puede formar parte de una plantilla', 409)
-  const placement = command.placement
-  if (!(placements as readonly unknown[]).includes(placement)) bad('Posición no válida')
-  const slots = [...current.structure.slots]
-  const slot: TemplateSlot = { slotId: randomUUID(), type: row.blockType, schemaVersion: slotSchemaVersion(row.blockType),
-    label: cleanText(command.label ?? slotTypeLabel(row.blockType), templateLimits.label, 'Nombre del componente')!, source: { page: source.page, instance: command.instanceId } }
-  if (placement === 'start') slots.unshift(slot)
-  else if (placement === 'end') slots.push(slot)
-  else {
-    const at = slots.findIndex(item => item.slotId === command.anchor)
-    if (at < 0) bad('El componente de referencia no existe en la revisión vigente de la plantilla', 409)
-    slots.splice(placement === 'before' ? at : at + 1, 0, slot)
+  const detail = { siteId: command.siteId, pageId: source.page, pageVersion: source.version, instanceId: instance }
+  const known = [...(await knownSlots(context.db, template, current)).values()]
+  const existing = known.find(slot => slot.source?.page === source.page && slot.source.instance === instance)
+  if (existing) {
+    if (existing.type !== row.blockType) bad('El componente cambió de tipo desde su incorporación; no puede reanudarse', 409)
+    if (current.structure.slots.some(slot => slot.slotId === existing.slotId)) {
+      return { id: String(template), revision: current.revision, state: resource.state, slotId: existing.slotId, idempotent: true }
+    }
+    if (integer(command.expectedRevision, 'Revisión esperada') !== current.revision) stale()
+    const structure = place(current.structure, existing, command.placement, command.anchor)
+    const result = await saveRevision(context, template, structure, { title: current.title, description: current.description }, 'promote', 'promote',
+      { ...detail, slotId: existing.slotId, resumed: true })
+    return { ...result, slotId: existing.slotId, resumed: true }
   }
-  const structure = normalizeStructure({ mode: current.structure.mode, slots })
-  if (!isTemplateStructure(structure)) bad(`La plantilla admite como máximo ${templateLimits.slots} componentes`)
-  const result = await saveRevision(context, template, structure, { title: current.title, description: current.description }, 'promote', 'promote',
-    { siteId: command.siteId, pageId: source.page, pageVersion: source.version, instanceId: command.instanceId, slotId: slot.slotId })
+  // Really local: not adopted by a slot of the template the page is linked to.
+  const linked = typeof source.doc.template === 'number' || typeof source.doc.template === 'string' ? integer(source.doc.template, 'Plantilla vinculada') : null
+  const latest = linked ? await latestPublication(context.db, linked) : null
+  if (linked && latest && resolveComposition({ pageId: source.page, sections: source.sections, template: { id: String(linked), version: latest.version, structure: latest.structure } })
+    .slots.some(slot => slot.index !== undefined && slot.instanceId === instance)) {
+    bad('El componente ya ocupa un componente de la plantilla vinculada a la página; solo se promueven componentes locales', 409)
+  }
+  if (integer(command.expectedRevision, 'Revisión esperada') !== current.revision) stale()
+  const slot: TemplateSlot = { slotId: randomUUID(), type: row.blockType, schemaVersion: slotSchemaVersion(row.blockType),
+    label: cleanText(command.label ?? slotTypeLabel(row.blockType), templateLimits.label, 'Nombre del componente')!, source: { page: source.page, instance } }
+  const structure = place(current.structure, slot, command.placement, command.anchor)
+  const result = await saveRevision(context, template, structure, { title: current.title, description: current.description }, 'promote', 'promote', { ...detail, slotId: slot.slotId })
   await attestTemplate(context.db, 'template_promotions', { template_id: template, slot_id: slot.slotId, source_page: source.page, source_site: source.site,
-    source_instance: command.instanceId as string, prepared_by: context.actor })
+    source_instance: instance, source_version: source.version, revision: result.revision, prepared_by: context.actor })
   await context.db.execute(sql`INSERT INTO template_promotions (template_id, slot_id, slot, source_page, source_site, source_instance, source_version, revision, prepared_by)
-    VALUES (${template}, ${slot.slotId}, ${JSON.stringify(slot)}::jsonb, ${source.page}, ${source.site}, ${command.instanceId as string}, ${source.version}, ${result.revision}, ${context.actor})`)
+    VALUES (${template}, ${slot.slotId}, ${JSON.stringify(slot)}::jsonb, ${source.page}, ${source.site}, ${instance}, ${source.version}, ${result.revision}, ${context.actor})`)
   return { ...result, slotId: slot.slotId }
 }
 
