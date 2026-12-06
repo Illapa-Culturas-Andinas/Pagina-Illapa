@@ -61,6 +61,24 @@ export function validateComponents(sections: unknown, complete: boolean) {
   })
 }
 
+/** TER-46/47 (A2) · An instance identity belongs to the component that received
+ * it: the server assigns it (draftInput) and a later revision may only keep it
+ * on a component of the same type. A submitted identity must be one the page's
+ * current working revision holds with that type; an identity that left the page
+ * never comes back. Every revision of a page derives from the previous working
+ * revision, so an identity names one type in all of them. */
+export function assertInstanceIdentity(previous: unknown, submitted: unknown) {
+  if (!Array.isArray(submitted)) return
+  const types = new Map<string, unknown>()
+  if (Array.isArray(previous)) for (const row of previous) if (record(row) && isStableId(row.instanceId)) types.set(row.instanceId, row.blockType)
+  submitted.forEach((row, index) => {
+    if (!record(row) || row.instanceId == null || row.instanceId === '') return
+    const at = `componente ${index + 1}`
+    if (!isStableId(row.instanceId) || !types.has(row.instanceId)) fail(at, 'identificador de instancia desconocido en esta página; los componentes nuevos reciben su identidad del servidor')
+    if (types.get(row.instanceId) !== row.blockType) fail(at, 'una instancia conserva el tipo con el que se creó; añada un componente nuevo para otro tipo')
+  })
+}
+
 /** TER-46/47 · Structural rules of component instances (pure; the template side
  * is checked against its publications in composition/store.ts). */
 function validateInstances(sections: unknown[]) {

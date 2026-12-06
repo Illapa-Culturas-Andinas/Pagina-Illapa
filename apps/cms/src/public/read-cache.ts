@@ -3,12 +3,13 @@ import { sql } from '@payloadcms/db-postgres'
 import type { PublicContext } from './snapshot'
 import { availableMedia, type MediaRow } from './media'
 import { PublicReadError } from './query'
-import { isTemplateStructure, type TemplateStructure } from '../editorial/composition/model'
+import type { TemplateStructure } from '../editorial/composition/model'
+import { invalidateTemplateCache, snapshotStructures, templateCacheSize, type CurrentPublication, type LoadedStructure } from './template-structures'
 import type { LinkedTemplate } from '../editorial/composition/resolve'
 
 export type NativeVersion = { id: number | string; parent?: unknown; version: Record<string, unknown> }
-export type ReadCache = { versions: Map<string, NativeVersion | null>; media: Map<string, MediaRow | null> }
-const cache = (ctx: PublicContext) => ctx.readCache ??= { versions: new Map(), media: new Map() }
+export type ReadCache = { versions: Map<string, NativeVersion | null>; media: Map<string, MediaRow | null>; templates: Map<string, TemplateStructure> }
+const cache = (ctx: PublicContext) => ctx.readCache ??= { versions: new Map(), media: new Map(), templates: new Map() }
 function boundedSet<T>(values: Map<string, T>, key: string, value: T) {
   if (values.size >= 512) values.delete(values.keys().next().value!)
   values.set(key, value)
@@ -59,24 +60,15 @@ export async function snapshotMedia(ctx: PublicContext, site: number, ids: strin
 export type PageComposition = { page: string; version: string; template: LinkedTemplate | null }
 const compositions = new WeakMap<object, PageComposition>()
 export const compositionOf = (data: object): PageComposition | undefined => compositions.get(data)
-
-/** Verified template structures by `id:version:hash`. A publication is immutable
- * (DB trigger), and the current version is re-read inside every request's
- * snapshot, so an entry can never serve a superseded structure. Publishing a
- * template additionally evicts that template's entries (invalidateTemplateCache). */
-const structures = new Map<string, TemplateStructure>()
-const templateKey = (template: number | string, version: number, hash: string) => `${template}:${version}:${hash}`
-export function invalidateTemplateCache(template: number) {
-  for (const key of [...structures.keys()]) if (key.startsWith(`${template}:`)) structures.delete(key)
-}
-export const templateCacheSize = () => structures.size
+export { invalidateTemplateCache, templateCacheSize }
 
 const positive = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value
   : typeof value === 'string' && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null
 
 async function attachCompositions(ctx: PublicContext, rows: NativeVersion[]) {
   const linked = [...new Set(rows.map(row => positive(row.version?.template)).filter((value): value is number => value !== null))]
-  const current = new Map<number, { version: number; hash: string }>()
+  const current = new Map<number, CurrentPublication>()
+  let structures = new Map<number, TemplateStructure>()
   if (linked.length) {
     await ctx.checkBudget()
     const { rows: latest } = await ctx.db.execute<{ template_id: number; version: number; structure_hash: string; intact: boolean }>(sql`
@@ -88,17 +80,10 @@ async function attachCompositions(ctx: PublicContext, rows: NativeVersion[]) {
       if (!row.intact) throw new PublicReadError(503)
       current.set(Number(row.template_id), { version: Number(row.version), hash: row.structure_hash })
     }
-    const misses = [...current.entries()].filter(([id, item]) => !structures.has(templateKey(id, item.version, item.hash)))
-    if (misses.length) {
-      const { rows: loaded } = await ctx.db.execute<{ template_id: number; version: number; structure_hash: string; structure: unknown }>(sql`
+    structures = await snapshotStructures(current, cache(ctx).templates, async misses => (await ctx.db.execute<LoadedStructure>(sql`
         SELECT template_id, version, structure_hash, structure FROM template_publications
-        WHERE (template_id, version) IN (${sql.join(misses.map(([id, item]) => sql`(${id}, ${item.version})`), sql`,`)})`)
-      for (const row of loaded) {
-        if (!isTemplateStructure(row.structure)) throw new PublicReadError(503)
-        if (structures.size >= 256) structures.delete(structures.keys().next().value!)
-        structures.set(templateKey(row.template_id, Number(row.version), row.structure_hash), row.structure)
-      }
-    }
+        WHERE (template_id, version) IN (${sql.join(misses.map(([id, item]) => sql`(${id}, ${item.version})`), sql`,`)})`)).rows,
+      () => { throw new PublicReadError(503) })
   }
   for (const row of rows) {
     if (!row.version || typeof row.version !== 'object') continue
@@ -106,7 +91,7 @@ async function attachCompositions(ctx: PublicContext, rows: NativeVersion[]) {
     let template: LinkedTemplate | null = null
     if (id !== null) {
       const latest = current.get(id)
-      const structure = latest ? structures.get(templateKey(id, latest.version, latest.hash)) : undefined
+      const structure = structures.get(id)
       // A published page always links a published template; anything else is corrupt.
       if (!latest || !structure) throw new PublicReadError(503)
       template = { id: String(id), version: latest.version, structure }
