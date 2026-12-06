@@ -1,8 +1,7 @@
-import Link from 'next/link'
+import { InternalLink } from './internal-link'
 import type { ReactNode } from 'react'
 import type { PublicComponentV2, RichNode } from '../../../adapters/public-page-v2'
-import type { Locale } from '../../../i18n'
-import { qaRouteHref, type QaRenderContext } from '../qa-helpers'
+import type { QaRenderContext } from '../qa-helpers'
 import styles from '../qa-page.module.css'
 
 type Props = {
@@ -33,8 +32,8 @@ function renderTextNode(node: RichNode): ReactNode {
   return content
 }
 
-function renderRichNode(node: RichNode, locale: Locale, key: number): ReactNode {
-  const children = node.children?.map((child, index) => renderRichNode(child, locale, index)) ?? null
+function renderRichNode(node: RichNode, context: QaRenderContext, key: number): ReactNode {
+  const children = node.children?.map((child, index) => renderRichNode(child, context, index)) ?? null
 
   switch (node.type) {
     case 'root':
@@ -64,7 +63,7 @@ function renderRichNode(node: RichNode, locale: Locale, key: number): ReactNode 
       return <span key={key}>{renderTextNode(node)}</span>
     case 'link':
       return node.pathname
-        ? <Link key={key} href={qaRouteHref(locale, node.pathname)}>{children}</Link>
+        ? <InternalLink key={key} pathname={node.pathname} context={context}>{children}</InternalLink>
         : <span key={key}>{children}</span>
     default:
       return null
@@ -72,5 +71,5 @@ function renderRichNode(node: RichNode, locale: Locale, key: number): ReactNode 
 }
 
 export function RichTextBlock({ component, context }: Props) {
-  return <section className={styles.section}>{renderRichNode(component.body, context.locale, 0)}</section>
+  return <section className={styles.section}>{renderRichNode(component.body, context, 0)}</section>
 }

@@ -1,6 +1,6 @@
-import Link from 'next/link'
+import { InternalLink } from './internal-link'
 import type { PublicComponentV2 } from '../../../adapters/public-page-v2'
-import { qaRouteHref, type QaRenderContext } from '../qa-helpers'
+import type { QaRenderContext } from '../qa-helpers'
 import styles from '../qa-page.module.css'
 
 type Props = {
@@ -13,9 +13,9 @@ export function CtaBlock({ component, context }: Props) {
     <section className={styles.cta}>
       <h2>{component.heading}</h2>
       {component.text ? <p>{component.text}</p> : null}
-      <Link href={qaRouteHref(context.locale, component.target.pathname)} className={styles.ctaLink}>
+      <InternalLink pathname={component.target.pathname} context={context} className={styles.ctaLink}>
         {component.label}
-      </Link>
+      </InternalLink>
     </section>
   )
 }

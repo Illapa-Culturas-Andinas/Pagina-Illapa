@@ -3,6 +3,7 @@ import type { Locale } from '../../i18n'
 export type QaRenderContext = {
   locale: Locale
   cmsOrigin: string | null
+  href: (pathname: string) => string | null
 }
 
 /** Builds a QA-scoped internal link for the given market locale and canonical CMS pathname. */
