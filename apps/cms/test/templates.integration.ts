@@ -246,6 +246,34 @@ try {
   assert.equal(reused.composition.page.id, pt.id)
   assert.equal((await read('illapa-en', `/libre-${stamp}/`)).composition.template, null, 'the source page stays free')
 
+  // --- Page-side composition rules (save and review), on the real workflow.
+  const unknown = '00000000-0000-4000-8000-000000000000'
+  const draftPage = (sections: object[], template: number, siteId = 'illapa-es') => page(editor, { action: 'create', siteId, content: { title: `Regla ${stamp} ${Math.random().toString(36).slice(2, 7)}`,
+    slug: `regla-${stamp}-${Math.random().toString(36).slice(2, 7)}`, summary: 'Resumen', body: rich('Cuerpo'), seo: seo('Regla'), pageKind: 'generic', template, sections } })
+  assert.equal(await status(draftPage([{ blockType: 'faq', slot: unknown, items: [] }], Number(t1.id))), 400, 'unknown slot identity')
+  assert.equal(await status(draftPage([{ blockType: 'list', slot: faq, style: 'bullet', items: [] }], Number(t1.id))), 400, 'slot type mismatch')
+  assert.equal(await status(draftPage([{ blockType: 'faq', slot: faq, items: [] }, { blockType: 'faq', slot: faq, items: [] }], Number(t1.id))), 400, 'two instances claim one slot')
+  assert.equal(await status(draftPage([{ blockType: 'heading', placement: 'after', level: '2', text: 'x' }], Number(t1.id))), 400, 'before/after needs an anchor')
+  assert.equal(await status(draftPage([{ blockType: 'heading', slot: faq, placement: 'end', level: '2', text: 'x' }], Number(t1.id))), 400, 'a slot instance has no local position')
+  const orphan = await draftPage([{ blockType: 'heading', placement: 'after', anchor: unknown, level: '2', text: 'Huérfano' }], Number(t1.id))
+  assert.equal(await status(page(editor, step('submit', orphan))), 409, 'a visible local without anchor cannot go to review')
+  const fixedLocal = await draftPage([{ blockType: 'heading', placement: 'end', level: '2', text: 'Local en fija' }], Number(derived.id))
+  assert.equal(await status(page(editor, step('submit', fixedLocal))), 409, 'a fixed template publishes no local component')
+  const fixedRows = (await payload.findByID({ collection: 'pages', id: fixedLocal.id, draft: true, overrideAccess: true, depth: 0 }) as unknown as { sections: Record<string, unknown>[] }).sections
+  const fixedHidden = await page(editor, step('edit', fixedLocal, { sections: hide(fixedRows, () => true, true) }))
+  assert.equal((await page(editor, step('submit', fixedHidden))).state, 'in-review', 'hidden, it is kept and does not block')
+
+  // --- Concurrent retries of one promotion answer the same slot (serialized by the authority lock).
+  const concurrent = await page(editor, { action: 'create', siteId: 'illapa-pt', content: { title: `Concurrente ${stamp}`, slug: `concurrente-${stamp}`, template: Number(t1.id),
+    sections: [{ blockType: 'table', placement: 'end', caption: 'Tabla local' }] } })
+  const tableId = ((await payload.findByID({ collection: 'pages', id: concurrent.id, draft: true, overrideAccess: true, depth: 0 }) as unknown as { sections: { instanceId: string }[] }).sections[0]).instanceId
+  const current = Number((await payload.db.pool.query('SELECT revision FROM template_resources WHERE template_id = $1', [t1.id])).rows[0].revision)
+  const promoteTable = { action: 'promote', id: t1.id, expectedRevision: current, siteId: 'illapa-pt', pageId: concurrent.id, instanceId: tableId, placement: 'start' }
+  const [first, again] = await Promise.all([template(admin, promoteTable), template(second, promoteTable)])
+  assert.equal(first.slotId, again.slotId)
+  assert.equal([first.idempotent, again.idempotent].filter(Boolean).length, 1, 'exactly one preparation')
+  assert.equal(Number((await payload.db.pool.query('SELECT count(*)::integer AS n FROM template_promotions WHERE template_id = $1 AND source_instance = $2', [t1.id, tableId])).rows[0].n), 1)
+
   // --- Revocation: an approval stands only while its author keeps global authority.
   let revoked = await template(admin, { action: 'create', content: { title: `Revocada ${stamp}`, mode: 'fixed', slots: [{ type: 'heading', label: 'H' }] } })
   const thirdAdmin = await person('third-admin', 'administrator')
