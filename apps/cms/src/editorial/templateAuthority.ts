@@ -13,8 +13,8 @@ import { currentActor, lockAuthority, preauthenticate, requireEditorialIdentity 
  *
  * Wiring point: replace the body of `decide` by the capability check; keep the
  * lock, the re-read and the deny-by-default for unknown actions. */
-export type TemplateAction = 'manage' | 'publish' | 'promote'
-const actions: readonly TemplateAction[] = ['manage', 'publish', 'promote']
+export type TemplateAction = 'manage' | 'review' | 'publish' | 'promote'
+const actions: readonly TemplateAction[] = ['manage', 'review', 'publish', 'promote']
 
 function decide(actor: { id: number; role: string }, action: TemplateAction): boolean {
   if (!actions.includes(action)) return false
