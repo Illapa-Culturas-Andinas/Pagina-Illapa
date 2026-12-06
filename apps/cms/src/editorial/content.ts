@@ -50,8 +50,14 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
 export type TemplateReference = Reference & { composition: { template: number; sections: unknown; complete: boolean } }
 const isTemplateReference = (ref: Reference): ref is TemplateReference => ref.collection === 'templates' && 'composition' in ref
 
+/** `effective` (pages): native positions of the components the revision
+ * publishes (composition/store.ts effectiveSections, the read-time resolution).
+ * References held by any other component are `retained` (TER-47, A3): kept with
+ * their site and shape checks, but outside the publication budget and the
+ * public-availability requirements. Without it, hidden components are retained.
+ * `settings` (site settings): the previous snapshot, for the settings rules (TER-40). */
 export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean,
-  settings?: { previous?: Record<string, unknown> }): Reference[] {
+  effective?: Set<number> | null, settings?: { previous?: Record<string, unknown> }): Reference[] {
   const refs: Reference[] = []
   function walk(schema: Field[], data: Record<string, unknown>, prefix = '', strict = complete) {
     const complete = strict
@@ -72,7 +78,7 @@ export function validateContent(fields: Field[], content: Record<string, unknown
       if (field.type === 'group') { if (!record(value)) fail(path); walk(field.fields, value, path + '.', complete); continue }
       if (field.type === 'array' || field.type === 'blocks') {
         if (!Array.isArray(value) || value.length > 100) fail(path)
-        for (const row of value) {
+        for (const [index, row] of value.entries()) {
           if (!record(row)) fail(path)
           if (field.type === 'array') {
             const first = refs.length
@@ -86,9 +92,15 @@ export function validateContent(fields: Field[], content: Record<string, unknown
           else {
             const block = field.blocks.find(b => b.slug === row.blockType)
             if (!block) fail(path)
+            const first = refs.length
             // A hidden instance keeps its data without having to be complete;
             // showing it again requires valid content (TER-47).
             walk(block.fields, row, path + '.', complete && row.hidden !== true)
+            // Page components (instance fields): mark what the composition publishes.
+            if (prefix === '' && block.fields.some(item => 'name' in item && item.name === 'instanceId')) {
+              const retained = effective ? !effective.has(index) : row.hidden === true
+              for (const ref of refs.slice(first)) { ref.section = index; if (retained) ref.retained = true }
+            }
           }
         }
         continue
@@ -136,7 +148,8 @@ export function validateContent(fields: Field[], content: Record<string, unknown
   }
   // Public route projection may add a root, the current route and up to 20
   // ancestors to the published relations. Keep the total below its 200-row bound.
-  if (complete && refs.filter(ref => ref.collection !== 'media').length > 178) {
+  // Only effective references are published (saveReferences), so only they count.
+  if (complete && refs.filter(ref => ref.collection !== 'media' && !ref.retained).length > 178) {
     fail('demasiadas referencias publicables (máximo 178)')
   }
   if (complete && record(content.cta) && Object.values(content.cta).some(value => typeof value === 'string' && value.trim())) {
@@ -153,6 +166,18 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
       if (collection !== 'pages' || !isTemplateReference(ref)) throw new APIError('Referencia de plantilla no admitida', 400)
       await checkPageTemplate(db as unknown as DB, { template: ref.composition.template, page: id || null, sections: ref.composition.sections,
         complete: ref.composition.complete, publishing: published })
+      continue
+    }
+    if (ref.retained) {
+      // Retained editorial data (A3): same site and shape, whatever its public
+      // availability (a withdrawn medium or an unpublished target may stay in a
+      // hidden component). It is never projected while it is not effective.
+      const found = ref.collection === 'media'
+        ? await db.execute<{ kind: string }>(sql`SELECT kind FROM media WHERE id = ${ref.id} AND site_id = ${site} AND revision IS NOT NULL`)
+        : await db.execute<{ kind: string }>(sql`SELECT collection AS kind FROM editorial_resources WHERE collection = ${ref.collection} AND document_id = ${ref.id} AND site_id = ${site}`)
+      if (!found.rows.length || ref.collection === 'media' && ref.mediaUsage && found.rows[0].kind !== ref.mediaUsage) {
+        throw new APIError(ref.collection === 'media' ? 'Medio no disponible para este sitio o uso' : 'Referencia no disponible en este sitio', 400)
+      }
       continue
     }
     if (ref.collection === 'media') {
@@ -187,7 +212,10 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
   }
 }
 
-export async function saveReferences(req: PayloadRequest, refs: Reference[], collection: string, id: string, slot: 'draft' | 'published') {
+/** Ledger of the revision `version` written or published in this transaction.
+ * The draft slot keeps every editorial reference; the published slot only the
+ * references of the effective composition (A3), the ones the public read uses. */
+export async function saveReferences(req: PayloadRequest, refs: Reference[], collection: string, id: string, slot: 'draft' | 'published', version: string) {
   const db = await transactionDB(req)
   await db.execute(sql`DELETE FROM content_links WHERE collection = ${collection} AND document_id = ${id} AND slot = ${slot}`)
   // This ledger has an FK to editorial_resources. Media relations are stored in
@@ -198,8 +226,8 @@ export async function saveReferences(req: PayloadRequest, refs: Reference[], col
     const linked = refs.find(isTemplateReference)
     const site = (await db.execute<{ site_id: number }>(sql`SELECT site_id FROM editorial_resources WHERE collection = 'pages' AND document_id = ${id}`)).rows[0]
     if (!site) throw new APIError('Editorial resource unavailable', 403)
-    await saveTemplateLink(db as unknown as DB, id, slot, Number(site.site_id), linked ? linked.composition.template : null, linked?.composition.sections)
+    await saveTemplateLink(db as unknown as DB, id, slot, Number(site.site_id), version, linked ? linked.composition.template : null, linked?.composition.sections)
   }
-  for (const ref of refs) if (ref.collection !== 'media' && ref.collection !== 'templates') await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
+  for (const ref of refs) if (ref.collection !== 'media' && ref.collection !== 'templates' && !(slot === 'published' && ref.retained)) await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
     VALUES (${collection}, ${id}, ${slot}, ${ref.collection}, ${ref.id}, ${ref.path}) ON CONFLICT DO NOTHING`)
 }

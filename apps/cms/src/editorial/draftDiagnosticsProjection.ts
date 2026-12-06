@@ -49,12 +49,14 @@ async function routeDiagnostics(content: Record<string, unknown>, route: DraftDi
 /** Reuses the workflow's draft and publication validators. Only diagnostics are
  * returned: no editor content, rich-text tree, asset URL or renderable block DTO.
  */
-export async function diagnosePageContent(fields: Field[], content: Record<string, unknown>, resolvers: DraftDiagnosticResolvers): Promise<EditorialDiagnostic[]> {
+/** `effective`: components the revision publishes (TER-47); references of the
+ * others are retained editorial data, diagnosed for site and shape only. */
+export async function diagnosePageContent(fields: Field[], content: Record<string, unknown>, resolvers: DraftDiagnosticResolvers, effective?: Set<number> | null): Promise<EditorialDiagnostic[]> {
   let references: Reference[]
-  try { references = validateContent(fields, content, false) } catch (error) { return [invalidContent(error)] }
+  try { references = validateContent(fields, content, false, effective) } catch (error) { return [invalidContent(error)] }
 
   const diagnostics: EditorialDiagnostic[] = []
-  try { validateContent(fields, content, true) } catch (error) { diagnostics.push(invalidContent(error)) }
+  try { validateContent(fields, content, true, effective) } catch (error) { diagnostics.push(invalidContent(error)) }
 
   diagnostics.push(...await routeDiagnostics(content, resolvers.route))
 

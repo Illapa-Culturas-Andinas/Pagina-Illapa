@@ -1,15 +1,27 @@
-import { isStableId, type TemplateStructure } from './model.ts'
+import { acceptsSlotVersion, isSlotType, isStableId, slotSchemaVersion, type TemplateSlot, type TemplateStructure } from './model.ts'
 
 /** TER-46/47 · Effective composition of a page. Pure and deterministic: the
  * same template publication and page revision always give the same order.
  *
+ * This is the ONLY matching of page instances to template slots. The public
+ * read (public/v2.ts), the page workflow (store.ts checkPageTemplate), the
+ * publication impact (store.ts templateImpact) and the admin editor all call
+ * `resolveComposition`, so what the impact announces is what the read serves.
+ *
  * Free page (no template): the page's own instances in their stored order.
- * Linked page: the slots of the template publication, in its order, each filled
- * by the page instance whose `slot` names it (data keyed by slotId, never by
- * position). In a flexible template the page's local instances are inserted by
- * their anchor: all `start` locals, then per slot its `before` locals, the slot
- * itself and its `after` locals, then all `end` locals; within one anchor the
- * stored order of the page decides. A fixed template shows no local instance.
+ * Linked page: the slots of the template publication, in its order. A slot is
+ * filled by
+ *   1. the instance whose `slot` names it (explicit occupation), otherwise
+ *   2. on its source page only, the local instance it was promoted or derived
+ *      from (`source`, same data, never a copy). An explicit occupation wins:
+ *      the source instance is then kept, reported and never shown twice.
+ * One instance fills at most one slot. A filling instance must be of the slot's
+ * type with a schema version the catalog accepts; otherwise the slot is a
+ * `mismatch` and shows nothing. In a flexible template the page's local
+ * instances are inserted by their anchor: all `start` locals, then per slot its
+ * `before` locals, the slot itself and its `after` locals, then all `end`
+ * locals; within one anchor the stored order of the page decides. A fixed
+ * template shows no local instance.
  *
  * Hidden instances, slots without data on this page, data of a retired slot,
  * locals whose anchor disappeared and every other inconsistency are left out of
@@ -18,17 +30,23 @@ import { isStableId, type TemplateStructure } from './model.ts'
 export type InstanceRow = Record<string, unknown>
 export type LinkedTemplate = { id: string; version: number; structure: TemplateStructure }
 export type Origin = 'template' | 'local'
+/** How a slot got its instance: explicit `slot` value, or provenance adoption. */
+export type Via = 'explicit' | 'source'
 export type Entry = { row: InstanceRow; index: number; instanceId: string; origin: Origin; slotId?: string }
 export type SlotState = 'visible' | 'hidden' | 'empty' | 'mismatch'
-export type SlotView = { slotId: string; type: string; label: string; state: SlotState; instanceId?: string; index?: number }
-export type IssueKind = 'anchor-missing' | 'fixed-template' | 'retired-slot' | 'unbound-slot' | 'type-mismatch' | 'duplicate-slot'
+export type SlotView = { slotId: string; type: string; label: string; state: SlotState; instanceId?: string; index?: number; via?: Via; hidden?: boolean }
+export type IssueKind = 'anchor-missing' | 'fixed-template' | 'retired-slot' | 'unbound-slot' | 'type-mismatch' | 'duplicate-slot' | 'duplicate-source'
 export type Issue = { kind: IssueKind; index: number; instanceId: string; slotId?: string; hidden: boolean }
 export type Resolution = { entries: Entry[]; slots: SlotView[]; issues: Issue[] }
 
 /** Issues that must be resolved before a revision is sent to review or approved
  * (only when the instance would otherwise be visible). The others only inform:
- * retained data of a retired slot or of a former template. */
+ * retained data of a retired slot or of a former template, and a provenance
+ * repeated by a corrupt structure (the instance is shown once, see A1). */
 export const blockingIssues: readonly IssueKind[] = ['anchor-missing', 'fixed-template', 'type-mismatch', 'duplicate-slot']
+/** Conflicts that make a template publication incompatible with a page
+ * revision: a visible instance would disappear (store.ts templateImpact). */
+export const incompatibleIssues: readonly IssueKind[] = ['type-mismatch', 'duplicate-slot']
 
 const text = (value: unknown) => typeof value === 'string' && value !== '' ? value : null
 
@@ -39,13 +57,26 @@ export function instanceKey(row: InstanceRow, index: number): string {
   return typeof row.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(row.id) ? `row-${row.id}` : `index-${index}`
 }
 
+/** Schema version of an instance's data: the catalog version of its type when
+ * it does not carry one (every saved instance is valid for the catalog). */
+export function instanceSchemaVersion(row: InstanceRow): number {
+  if (Number.isInteger(row.schemaVersion)) return row.schemaVersion as number
+  return isSlotType(row.blockType) ? slotSchemaVersion(row.blockType) : 0
+}
+
+/** The one compatibility rule of a slot and the instance that fills it. */
+export function fitsSlot(slot: Pick<TemplateSlot, 'type' | 'schemaVersion'>, row: InstanceRow): boolean {
+  return row.blockType === slot.type && acceptsSlotVersion(slot.type, slot.schemaVersion) && acceptsSlotVersion(slot.type, instanceSchemaVersion(row))
+}
+
 export function resolveComposition(input: { pageId?: string | null; sections: unknown; template: LinkedTemplate | null }): Resolution {
   const rows = (Array.isArray(input.sections) ? input.sections : []).map((row, index) =>
     ({ row: (row && typeof row === 'object' && !Array.isArray(row) ? row : {}) as InstanceRow, index }))
+  type At = (typeof rows)[number]
   const issues: Issue[] = []
-  const issue = (kind: IssueKind, at: { row: InstanceRow; index: number }, slotId?: string) =>
+  const issue = (kind: IssueKind, at: At, slotId?: string) =>
     issues.push({ kind, index: at.index, instanceId: instanceKey(at.row, at.index), ...(slotId ? { slotId } : {}), hidden: at.row.hidden === true })
-  const entry = (at: { row: InstanceRow; index: number }, origin: Origin, slotId?: string): Entry =>
+  const entry = (at: At, origin: Origin, slotId?: string): Entry =>
     ({ row: at.row, index: at.index, instanceId: instanceKey(at.row, at.index), origin, ...(slotId ? { slotId } : {}) })
 
   if (!input.template) {
@@ -59,35 +90,40 @@ export function resolveComposition(input: { pageId?: string | null; sections: un
 
   const { structure } = input.template
   const slotIds = new Set(structure.slots.map(slot => slot.slotId))
-  const filled = new Map<string, { row: InstanceRow; index: number }>()
+  const filled = new Map<string, { at: At; via: Via }>()
   const consumed = new Set<number>()
+  // 1. Explicit occupation, in stored order.
   for (const at of rows) {
     const slot = text(at.row.slot)
     if (!slot) continue
     consumed.add(at.index)
     if (!slotIds.has(slot)) { issue('retired-slot', at, slot); continue }
     if (filled.has(slot)) { issue('duplicate-slot', at, slot); continue }
-    filled.set(slot, at)
+    filled.set(slot, { at, via: 'explicit' })
   }
-  // A promoted or derived slot adopts the original local instance of its source
-  // page: the same data, never a copy, and only on that page.
+  // 2. Provenance, on the source page only, each instance at most once.
+  const locals = new Map<string, At>()
+  for (const at of rows) if (!text(at.row.slot) && isStableId(at.row.instanceId) && !locals.has(at.row.instanceId)) locals.set(at.row.instanceId, at)
+  const adopted = new Set<number>()
   for (const slot of structure.slots) {
-    if (!slot.source || slot.source.page !== input.pageId) continue
-    const original = rows.find(at => !text(at.row.slot) && at.row.instanceId === slot.source!.instance)
+    if (!slot.source || !input.pageId || slot.source.page !== input.pageId) continue
+    const original = locals.get(slot.source.instance)
     if (!original) continue
-    consumed.add(original.index)
+    if (adopted.has(original.index)) { issue('duplicate-source', original, slot.slotId); continue }
+    adopted.add(original.index); consumed.add(original.index)
     if (filled.has(slot.slotId)) issue('duplicate-slot', original, slot.slotId)
-    else filled.set(slot.slotId, original)
+    else filled.set(slot.slotId, { at: original, via: 'source' })
   }
 
   const slots: SlotView[] = []
   const placed = new Map<string, Entry | null>()
   for (const slot of structure.slots) {
-    const at = filled.get(slot.slotId)
+    const match = filled.get(slot.slotId)
     const base = { slotId: slot.slotId, type: slot.type, label: slot.label }
-    if (!at) { slots.push({ ...base, state: 'empty' }); placed.set(slot.slotId, null); continue }
-    const view = { ...base, instanceId: instanceKey(at.row, at.index), index: at.index }
-    if (at.row.blockType !== slot.type) {
+    if (!match) { slots.push({ ...base, state: 'empty' }); placed.set(slot.slotId, null); continue }
+    const { at, via } = match
+    const view = { ...base, instanceId: instanceKey(at.row, at.index), index: at.index, via, hidden: at.row.hidden === true }
+    if (!fitsSlot(slot, at.row)) {
       issue('type-mismatch', at, slot.slotId); slots.push({ ...view, state: 'mismatch' }); placed.set(slot.slotId, null)
     } else if (at.row.hidden === true) {
       slots.push({ ...view, state: 'hidden' }); placed.set(slot.slotId, null)
@@ -121,3 +157,6 @@ export function resolveComposition(input: { pageId?: string | null; sections: un
   entries.push(...end)
   return { entries, slots, issues }
 }
+
+/** Native positions of the instances the public read would show. */
+export const effectiveIndexes = (resolution: Resolution) => new Set(resolution.entries.map(entry => entry.index))

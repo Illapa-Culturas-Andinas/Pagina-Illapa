@@ -1,10 +1,11 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type PayloadRequest } from 'payload'
 import { activeSiteKey } from './activeSite'
-import { preauthenticate } from './authority.ts'
+import { preauthenticate, requireEditorialIdentity, transactionDB } from './authority.ts'
 import { readAuthority } from '../access/permissions'
+import { effectiveSections, type DB } from './composition/store.ts'
 import { authorizeReferences, type Reference } from './content.ts'
-import { fingerprint } from './workflow.ts'
+import { verifiesFingerprint } from './fingerprint.ts'
 import { withinDeadline } from '../public/deadline.ts'
 import { diagnosePageContent } from './draftDiagnosticsProjection.ts'
 
@@ -38,6 +39,7 @@ type Resource = {
   version_id: string
   state: string
   content_hash: string
+  fingerprint_algorithm: string
 }
 
 function query(req: PayloadRequest) {
@@ -103,7 +105,7 @@ async function buildDiagnostics(req: PayloadRequest, deadline: number): Promise<
     inTime()
     const snapshot = saved.docs[0]?.version
     if (!saved.docs[0] || !snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
-      fingerprint(snapshot, fields, resource.site) !== resource.content_hash) {
+      !verifiesFingerprint(snapshot, fields, resource.site, resource)) {
       failure('La versión guardada no supera la verificación de integridad.', 409)
     }
     const content = Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)]))
@@ -117,6 +119,7 @@ async function buildDiagnostics(req: PayloadRequest, deadline: number): Promise<
     req.transactionID = activeTransaction
     let diagnostics
     try {
+      const effective = await effectiveSections(await transactionDB(req) as unknown as DB, id, content.template, content.sections)
       diagnostics = await diagnosePageContent(schema, content, {
         authorize: async (reference: Reference) => {
           budget()
@@ -137,7 +140,7 @@ async function buildDiagnostics(req: PayloadRequest, deadline: number): Promise<
               AND (pathname=$2 OR (collection='pages' AND document_id=$3 AND state='published'))`, [resource.site, pathname, id])
           return { taken: result.rows[0]?.taken === true, published: result.rows[0]?.published ?? null }
         },
-      })
+      }, effective)
     } finally {
       await req.payload.db.rollbackTransaction(activeTransaction)
       req.transactionID = previousTransaction ?? undefined

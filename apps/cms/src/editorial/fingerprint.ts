@@ -34,9 +34,36 @@ export function fingerprint(version: object, fields: readonly string[], site: nu
  * visibility) and the linked template; when they are absent (NULL, or `hidden`
  * false, the column defaults of migration ter46) the digest is byte-for-byte the
  * version 1 digest, so every revision approved before TER-46 still verifies.
- * A revision that uses composition is digested with its values. */
+ * A revision that uses composition is digested with its values.
+ *
+ * The algorithm of each revision is persisted with its evidence
+ * (`editorial_revisions.fingerprint_algorithm`; rows written before the column
+ * read 'illapa-content/1') and selects the verifier: a version 1 revision only
+ * verifies with neutral composition values, so a composition written later into
+ * a legacy snapshot never inherits its approval. */
 export const fingerprintAlgorithm = 'illapa-content/2'
+export const fingerprintAlgorithms = ['illapa-content/1', 'illapa-content/2'] as const
 const compositionKeys = ['instanceId', 'slot', 'placement', 'anchor', 'hidden']
+
+/** Any non-neutral composition value (linked template or instance fields). */
+export function hasComposition(version: object): boolean {
+  if (Reflect.get(version, 'template') != null) return true
+  const sections = Reflect.get(version, 'sections')
+  return Array.isArray(sections) && sections.some(row => !!row && typeof row === 'object' && compositionKeys.some(key => {
+    const item = (row as Record<string, unknown>)[key]
+    return !(item == null || key === 'hidden' && item === false)
+  }))
+}
+
+/** Verifies a native version against its revision evidence with the verifier of
+ * the algorithm the revision was written with. */
+export function verifiesFingerprint(version: object, fields: readonly string[], site: number, evidence: { content_hash?: string | null; fingerprint_algorithm?: string | null } | undefined, kind?: 'taxonomy' | 'site-settings') {
+  if (!evidence?.content_hash) return false
+  const algorithm = evidence.fingerprint_algorithm ?? 'illapa-content/1'
+  if (algorithm === 'illapa-content/1') { if (hasComposition(version)) return false }
+  else if (algorithm !== 'illapa-content/2') return false
+  return fingerprint(version, fields, site, kind) === evidence.content_hash
+}
 
 function withoutAbsentComposition(rows: unknown) {
   if (!Array.isArray(rows)) return rows

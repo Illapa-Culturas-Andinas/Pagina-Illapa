@@ -62,16 +62,28 @@ export type Placement = typeof placements[number]
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const text = (value: unknown, max: number) => typeof value === 'string' && value.trim() !== '' && value.length <= max && !/[\x00-\x1f\x7f]/.test(value)
 
-/** Runtime validation of a stored or submitted structure (closed shape). */
+/** Provenance key of a slot: one page instance can be the source of at most one
+ * slot of a template (TER-47, A1). */
+export const sourceKey = (source: { page: string; instance: string }) => `${source.page}:${source.instance}`
+
+/** Runtime validation of a stored or submitted structure (closed shape). Slot
+ * identities are unique, and so is provenance: two slots of one structure never
+ * adopt the same page instance. PostgreSQL repeats both rules
+ * (`illapa_template_structure_valid`, migration ter46). */
 export function isTemplateStructure(value: unknown): value is TemplateStructure {
   if (!record(value) || Object.keys(value).some(key => key !== 'mode' && key !== 'slots')) return false
   if (!(templateModes as readonly unknown[]).includes(value.mode) || !Array.isArray(value.slots) || value.slots.length > templateLimits.slots) return false
-  const seen = new Set<string>()
+  const seen = new Set<string>(), sources = new Set<string>()
   return value.slots.every(slot => {
     if (!record(slot) || Object.keys(slot).some(key => !['slotId', 'type', 'schemaVersion', 'label', 'source'].includes(key))) return false
     if (!isStableId(slot.slotId) || seen.has(slot.slotId) || !isSlotType(slot.type) || !acceptsSlotVersion(slot.type, slot.schemaVersion) || !text(slot.label, templateLimits.label)) return false
-    if (slot.source !== undefined && !(record(slot.source) && Object.keys(slot.source).every(key => key === 'page' || key === 'instance') &&
-      typeof slot.source.page === 'string' && /^[1-9]\d{0,18}$/.test(slot.source.page) && isStableId(slot.source.instance))) return false
+    if (slot.source !== undefined) {
+      if (!(record(slot.source) && Object.keys(slot.source).length === 2 && Object.keys(slot.source).every(key => key === 'page' || key === 'instance') &&
+        typeof slot.source.page === 'string' && /^[1-9]\d{0,18}$/.test(slot.source.page) && isStableId(slot.source.instance))) return false
+      const key = sourceKey(slot.source as { page: string; instance: string })
+      if (sources.has(key)) return false
+      sources.add(key)
+    }
     seen.add(slot.slotId)
     return true
   })
