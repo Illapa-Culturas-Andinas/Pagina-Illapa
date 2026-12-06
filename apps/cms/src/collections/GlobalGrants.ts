@@ -22,7 +22,7 @@ export const GlobalGrants: CollectionConfig = {
     beforeDelete: [async ({ req, id }) => {
       await lockAuthority(req)
       const grant = await req.payload.findByID({ collection: 'global-grants', id, req, overrideAccess: true, depth: 0 })
-      await authorizeGrant(req, grant.user, null, grant.role)
+      await authorizeGrant(req, grant.user, null, grant.role, undefined, true)
     }],
   },
   fields: [

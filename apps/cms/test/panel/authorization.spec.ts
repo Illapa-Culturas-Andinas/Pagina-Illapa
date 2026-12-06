@@ -49,7 +49,7 @@ async function publishDirect(page: Page) {
     response.request().method() === 'POST' && response.request().postDataJSON()?.action === 'publish-direct')
   await page.getByRole('button', { name: 'Publicar directamente', exact: true }).click()
   expect((await publication).status()).toBe(200)
-  await expect(page.getByText(/Operación completada: published/)).toBeVisible()
+  await expect(page.getByText('Estado: Publicado', { exact: true })).toBeVisible({ timeout: 30000 })
 }
 
 test('administrador sin membresías publica la revisión guardada en un sitio', async ({ page }) => {

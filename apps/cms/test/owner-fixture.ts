@@ -7,7 +7,7 @@ export function fixtureOwnerPool(payload: Payload) {
   if (!connectionString) return payload.db.pool
   const main = new URL(process.env.DATABASE_URL ?? '')
   const owner = new URL(connectionString)
-  assert.match(main.pathname, /^\/illapa_(ter10|editorial)_test$/)
+  assert.match(main.pathname, /^\/illapa_(ter10|editorial|ter45)_test$/)
   assert.equal(owner.username, 'illapa_owner')
   assert.equal(owner.host, main.host)
   assert.equal(owner.pathname, main.pathname)
