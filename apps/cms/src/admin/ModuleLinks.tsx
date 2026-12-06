@@ -18,8 +18,8 @@ export async function modulesFor(req: PayloadRequest) {
     { href: '/admin/editorial?modulo=categorias', match: 'modulo=categorias', title: 'Categorías',
       visible: administrator || pages || sites.some(site => site.capabilities.includes('categories.manage')) },
     { href: '/admin/editorial?modulo=paginas', match: 'modulo=paginas', title: 'Páginas', visible: administrator || pages },
-    { href: '/admin/collections/templates', match: '/admin/collections/templates', title: 'Plantillas',
-      visible: (templates || publishTemplates) && Object.hasOwn(req.payload.collections, 'templates') },
+    { href: '/admin/plantillas', match: '/admin/plantillas', title: 'Plantillas',
+      visible: templates || publishTemplates },
     { href: '/admin/configuracion', match: '/admin/configuracion', title: 'Configuración', secondary: true,
       visible: administrator || siteAdmin || definitions || pages || sites.some(site => site.capabilities.some(capability =>
         ['settings.manage', 'media.read', 'policies.manage', 'declarative.exposure'].includes(capability))) },

@@ -29,7 +29,10 @@ const typeFields: Record<ContentType, () => Field[]> = {
   pages: () => [{ name: 'pageKind', label: 'Perfil de contenido', type: 'select', required: true, defaultValue: 'generic', options: ['generic', 'home', 'institutional', 'commercial-hub', 'library'] },
     { name: 'slug', label: 'Slug (segmento de la ruta)', type: 'text', maxLength: 80 },
     { name: 'primaryCategory', label: 'Categoría principal', type: 'relationship', relationTo: 'categories', hasMany: false,
-      filterOptions: ({ data }) => ({ site: { equals: data?.site } }) }],
+      filterOptions: ({ data }) => ({ site: { equals: data?.site } }) },
+    // TER-46: identity of the linked global template; empty for a free page. The
+    // server only accepts published templates (editorial/content.ts).
+    { name: 'template', label: 'Plantilla global', type: 'relationship', relationTo: 'templates', hasMany: false }],
 }
 
 export function contentFields(type: ContentType): Field[] {

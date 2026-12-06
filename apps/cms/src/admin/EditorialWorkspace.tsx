@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 
 import { StructuredEditor } from './StructuredEditor'
 import { DraftDiagnosticsPanel } from './DraftDiagnostics'
+import { PageComposition } from './templates/PageComposition'
 import { snapshot } from './draftState'
 import { pageCapabilities, type SiteCapability } from '../access/capabilities'
 
@@ -47,7 +48,7 @@ export const siteChangeEvent = 'illapa:before-site-change'
 const key = (value: Selection) => [value.siteId, value.collection, value.id, value.page].join('|')
 const query = (value: Selection) => new URLSearchParams({ ...(value.siteId ? { siteId: value.siteId, collection: value.collection } : {}), page: String(value.page), ...(value.id ? { id: value.id } : {}) })
 
-type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[] }
+type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[]; templateAuthority?: boolean }
 const labels: Record<string, string> = { slug: 'Slug', sortOrder: 'Orden editorial', image: 'Imagen', media: 'Medios', category: 'Categoría', tag: 'Etiqueta', item: 'Elemento', 'site-settings': 'Ajustes del sitio', tagline: 'Lema', contactName: 'Nombre de contacto', contactEmail: 'Correo de contacto', contactPhone: 'Teléfono de contacto', mainNavigation: 'Navegación principal', footerNavigation: 'Navegación del pie', seoTitle: 'Título SEO', seoDescription: 'Descripción SEO', title: 'Título', summary: 'Resumen', body: 'Contenido', pathname: 'Ruta propuesta', routeChange: 'Cambio de URL publicada', reason: 'Motivo', decision: 'Decisión', note: 'Impacto y plan de enlaces', seo: 'SEO', description: 'Descripción', indexIntent: 'Intención de indexación', reviewAt: 'Próxima revisión', productIdentity: 'Identidad de producto', durationDays: 'Duración (días)', itinerary: 'Itinerario', stage: 'Etapa', inclusions: 'Inclusiones', exclusions: 'Exclusiones', difficulty: 'Dificultad', faq: 'Preguntas frecuentes', question: 'Pregunta', answer: 'Respuesta', parent: 'Término superior', categories: 'Categorías', tags: 'Etiquetas', geographicDescription: 'Información geográfica', activityIdentity: 'Identidad de actividad', tours: 'Tours', destinations: 'Destinos', experiences: 'Experiencias', articles: 'Artículos', pages: 'Páginas', contextualLinks: 'Enlaces contextuales', target: 'Contenido relacionado', highlights: 'Destacados (orden editorial)', caption: 'Leyenda', primaryTopic: 'Tema principal', searchIntent: 'Intención de búsqueda', authorName: 'Autor', editorialKind: 'Tipo editorial', sources: 'Fuentes', pageKind: 'Tipo de página', sections: 'Bloques aprobados', items: 'Selección de contenido', heading: 'Encabezado', mediaReferences: 'Referencias de medios (TER-11)', assetReference: 'Referencia de activo', rightsEvidence: 'Evidencia de autorización', alt: 'Texto alternativo', usage: 'Uso', commercialReference: 'Referencia comercial', verificationEvidence: 'Evidencia verificada', label: 'Etiqueta', market: 'Mercado' }
 const label = (key: string) => labels[key] ?? key
 Object.assign(labels, { openGraphTitle: 'Título social (Open Graph)', openGraphDescription: 'Descripción social', consultedAt: 'Fecha de consulta', reviewedAt: 'Fecha de revisión', contentUpdatedAt: 'Fecha de actualización', cta: 'Llamada a la acción', url: 'URL de la fuente' })
@@ -177,8 +178,10 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
 function Fields({ fields, data, update, choices, readOnly, collection, prefix = '', mediaKindHint }: {
   fields: Field[]; data: Data; update: (data: Data) => void; choices: Workspace['choices']; readOnly: boolean; collection: string; prefix?: string; mediaKindHint?: MediaKind
 }) {
-  // Row identities and block names are Payload internals, never editorial fields.
-  return <>{fields.filter(field => field.name !== 'id' && field.name !== 'blockName').map(field => {
+  // Row identities and block names are Payload internals, never editorial fields;
+  // instance identity, slot and anchor are composition data owned by the server
+  // and PageComposition (TER-46/47). Visibility (`hidden`) stays editable.
+  return <>{fields.filter(field => !['id', 'blockName', 'instanceId', 'slot', 'placement', 'anchor'].includes(field.name)).map(field => {
     const menuDestination = collection === 'site-settings' && Object.hasOwn(data, 'linkKind')
     if (menuDestination && (field.name === 'externalUrl' && data.linkKind !== 'external' ||
       field.name === 'target' && (data.linkKind === 'external' || data.linkKind === 'group'))) return null
@@ -478,13 +481,16 @@ export function EditorialWorkspace() {
   const derivedRoute = collection === 'pages'
   const isSeo = (field: Field) => ['seo', 'routeChange'].includes(field.name) ||
     collection === 'site-settings' && ['seoTitle', 'seoDescription', 'indexIntent'].includes(field.name)
-  const mainFields = allFields.filter(field => !isSeo(field) && !isRelation(field) && !(derivedRoute && field.name === 'pathname'))
+  const composed = collection === 'pages'
+  const mainFields = allFields.filter(field => !isSeo(field) && !isRelation(field) && !(derivedRoute && field.name === 'pathname') &&
+    !(composed && (field.name === 'sections' || field.name === 'template')))
+  const sectionsField = composed ? allFields.find(field => field.name === 'sections') : undefined
   // Contenido heredado also holds registered extensions that no other module owns.
   const owned = Object.entries(modules).filter(([name]) => name !== 'heredado').flatMap(([, entry]) => entry.models)
   const moduleModels = (workspace.models ?? []).filter(model => moduleKey === 'heredado' ? !owned.includes(model.slug) : editorialModule.models.includes(model.slug))
   const siteName = activeSite?.sites.find(entry => entry.siteId === siteId)?.name ?? siteId
   const seoFields = allFields.filter(isSeo)
-  const relationFields = allFields.filter(field => isRelation(field) && !(derivedRoute && field.name === 'primaryCategory'))
+  const relationFields = allFields.filter(field => isRelation(field) && !(derivedRoute && field.name === 'primaryCategory') && !(composed && field.name === 'template'))
   const categoryField = derivedRoute ? allFields.filter(field => field.name === 'primaryCategory') : []
   const stateLabels: Record<string, string> = { draft: 'Borrador', 'in-review': 'En revisión', approved: 'Aprobado', rejected: 'Rechazado', published: 'Publicado' }
   const siteStates: Record<string, string> = { draft: 'borrador', active: 'activo', archived: 'archivado' }
@@ -519,6 +525,12 @@ export function EditorialWorkspace() {
               <section className="editorial-card" hidden={section !== 'content'}><h2>Contenido de la versión</h2><p className="editorial-card-description">Escriba y organice la información principal de esta pieza.</p>
                 <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`content-${generation}`} fields={mainFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>
                 {categoryField.length > 0 && <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`category-${generation}`} fields={categoryField} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>}
+                {sectionsField && <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}>
+                  <PageComposition key={`composition-${generation}`} data={content} update={updateContent} blocks={(sectionsField.blocks ?? []) as never} readOnly={!editor || busy || loading}
+                    siteId={siteId} pageId={id} templateAuthority={workspace.templateAuthority === true}
+                    renderFields={(fields, row, update, prefix) => <Fields fields={fields as Field[]} data={row} update={update} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} prefix={prefix} />}
+                    renderFree={() => <Fields fields={[sectionsField]} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} />} />
+                </fieldset>}
                 {derivedRoute
                   ? <p className="editorial-hint" role="status" data-testid="derived-route">Ruta: <strong>{content.pathname ? String(content.pathname) : 'se generará al guardar'}</strong>. Se deriva de la categoría principal y del slug; no se edita manualmente.</p>
                   : allFields.some(field => field.name === 'pathname') && <p className="editorial-hint" role="status">{content.pathname ? pathCheck : 'Introduzca una ruta relativa; el dominio está pendiente de aprobación.'}</p>}

@@ -91,7 +91,19 @@ export const permittedBlocks = {
   tours: [],
 } as const satisfies Record<ContentType, readonly (keyof typeof catalog)[]>
 
+/** TER-46/47: every page component carries its stable instance identity, the
+ * template slot it fills (if any), the anchor of a local component inside a
+ * flexible template and its visibility on this page. The server owns their
+ * meaning (editorial/composition); hidden data is kept, never published. */
+export const instanceFields = (): Field[] => [
+  { name: 'instanceId', label: 'Identificador de la instancia', type: 'text', maxLength: 36, admin: { readOnly: true } },
+  { name: 'slot', label: 'Componente de la plantilla', type: 'text', maxLength: 36 },
+  { name: 'placement', label: 'Posición del componente local', type: 'text', maxLength: 6 },
+  { name: 'anchor', label: 'Componente de referencia', type: 'text', maxLength: 36 },
+  { name: 'hidden', label: 'Oculto en esta página', type: 'checkbox', defaultValue: false },
+]
+
 export function sectionFields(type: ContentType): Field[] {
-  const blocks = permittedBlocks[type].map(slug => catalog[slug]())
+  const blocks = permittedBlocks[type].map(slug => catalog[slug]()).map(block => ({ ...block, fields: [...block.fields, ...instanceFields()] }))
   return blocks.length ? [{ name: 'sections', label: 'Contenido', type: 'blocks', maxRows: componentLimits.sectionsPerPage, blocks }] : []
 }

@@ -10,7 +10,8 @@ const optionalText = text(20000)
 const object = (required, properties, extra = {}) => ({ type: 'object', required, properties, additionalProperties: false, ...extra })
 const array = (items, maxItems, extra = {}) => ({ type: 'array', maxItems, items, ...extra })
 const ref = name => ({ $ref: `#/components/schemas/${name}` })
-const component = (type, required, properties) => object(['type', ...required], { type: { const: type }, ...properties })
+// TER-46/47: every component may name the instance it comes from (additive).
+const component = (type, required, properties) => object(['type', ...required], { type: { const: type }, ...properties, instance: ref('ComponentInstance') })
 const headers = {
   'Cache-Control': { required: true, schema: { const: 'private, no-store, max-age=0' } },
   'X-Robots-Tag': { required: true, schema: { const: 'noindex, nofollow' } },
@@ -50,7 +51,7 @@ const siteId = { name: 'siteId', in: 'query', required: true,
 const document = {
   openapi: '3.1.0',
   info: { title: 'Illapa CMS public read API v2', version: '2.1.0',
-    description: 'ADR-007 §2.8: additive contracts for unified pages and published site settings. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability.' },
+    description: 'ADR-007 §2.8: additive contracts for unified pages and published site settings. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability. 2.1.0 (TER-46/47, ADR-009): components arrive in the effective order decided by the CMS (latest publication of the linked global template combined with the approved page revision); each names its instance and origin, and `composition` traces the page revision and template publication used. Hidden instances are never part of the response.' },
   servers: [{ url: '/' }],
   security: [],
   paths: { '/public/v2/page': { get: {
@@ -81,8 +82,19 @@ const document = {
       schemaVersion: { const: 2 }, kind: { const: 'page' }, siteId: text(64), pathname: route, title: text(500), summary: text(4000),
       seo: object(['title', 'description', 'indexIntent'], { title: text(500), description: text(4000), indexIntent: { enum: ['index', 'noindex'] } }),
       breadcrumbs: array(ref('PublicLinkV2'), 10),
-      components: array(ref('PublicComponentV2'), 100),
+      components: array(ref('PublicComponentV2'), 100, { description: 'Effective order decided by the CMS; renderers must not reorder, filter or merge.' }),
+      composition: ref('Composition'),
     }),
+    ComponentInstance: { description: 'Instance a component comes from. Absent on the introduction projected from the page body.', oneOf: [
+      object(['id', 'origin', 'slotId'], { id: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' }, origin: { const: 'template' },
+        slotId: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]+$', description: 'Stable slot identity of the linked global template.' } }),
+      object(['id', 'origin'], { id: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' }, origin: { const: 'local' } }),
+    ] },
+    Composition: object(['page', 'template'], {
+      page: object(['id', 'version'], { id: { type: 'string', maxLength: 32, pattern: '^[1-9][0-9]*$' }, version: { type: 'string', maxLength: 32, pattern: '^[1-9][0-9]*$', description: 'Approved native revision served.' } }),
+      template: { oneOf: [{ type: 'null', description: 'Free page: no linked template.' },
+        object(['id', 'version', 'mode'], { id: { type: 'string', maxLength: 32, pattern: '^[1-9][0-9]*$' }, version: { type: 'integer', minimum: 1, description: 'Template publication whose structure decided order and inherited composition.' }, mode: { enum: ['fixed', 'flexible'] } })] },
+    }, { description: 'Sent by the CMS since 2.1.0; optional for consumers of earlier responses.' }),
     PublicComponentV2: { oneOf: Object.keys(components).map(ref), discriminator: { propertyName: 'type',
       mapping: Object.fromEntries(Object.entries(types).map(([name, type]) => [type, `#/components/schemas/${name}`])) } },
     PublicLinkV2: object(['pathname', 'title'], { pathname: route, title: text(500) }),

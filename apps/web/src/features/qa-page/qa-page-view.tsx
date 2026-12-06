@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { PublicPageV2 } from '../../adapters/public-page-v2'
+import { componentKey, type PublicPageV2 } from '../../adapters/public-page-v2'
 import type { Locale } from '../../i18n'
 import { renderQaComponent } from './components/registry'
 import { getBreadcrumbLabel, qaRouteHref, type QaRenderContext } from './qa-helpers'
@@ -44,7 +44,7 @@ export function QaPageView({ page, locale, cmsOrigin }: Props) {
           {page.summary ? <p className={styles.summary}>{page.summary}</p> : null}
         </header>
 
-        {page.components.map((component, index) => renderQaComponent(component, context, index))}
+        {page.components.map((component, index) => renderQaComponent(component, context, componentKey(component, index)))}
       </article>
     </main>
   )

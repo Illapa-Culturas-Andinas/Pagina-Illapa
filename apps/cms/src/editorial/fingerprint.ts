@@ -20,10 +20,31 @@ export function fingerprint(version: object, fields: readonly string[], site: nu
     !(settings && (key === 'logo' || settingsV2Fields.includes(key)) && absent(Reflect.get(version, key))) &&
     // ADR-007 M1 adds slug and primaryCategory to existing page versions as NULL:
     // an absent value must keep the digest of snapshots approved before them.
-    !(['slug', 'primaryCategory'].includes(key) && Reflect.get(version, key) == null))
+    !(['slug', 'primaryCategory'].includes(key) && Reflect.get(version, key) == null) &&
+    // TER-46: a page without a linked template keeps the digest it had before.
+    !(key === 'template' && Reflect.get(version, key) == null))
   const value = (key: string) => settings && (key === 'mainNavigation' || key === 'footerNavigation')
-    ? compatibleSettingsMenu(Reflect.get(version, key)) : Reflect.get(version, key)
+    ? compatibleSettingsMenu(Reflect.get(version, key))
+    : key === 'sections' ? withoutAbsentComposition(Reflect.get(version, key)) : Reflect.get(version, key)
   return createHash('sha256').update(JSON.stringify(canonical({ site, content: Object.fromEntries(digestFields.map(key => [key, value(key)])) }))).digest('hex')
+}
+
+/** Digest algorithm identifier. Version 2 (TER-46/47) only adds the composition
+ * values of page components (instance identity, template slot, local anchor,
+ * visibility) and the linked template; when they are absent (NULL, or `hidden`
+ * false, the column defaults of migration ter46) the digest is byte-for-byte the
+ * version 1 digest, so every revision approved before TER-46 still verifies.
+ * A revision that uses composition is digested with its values. */
+export const fingerprintAlgorithm = 'illapa-content/2'
+const compositionKeys = ['instanceId', 'slot', 'placement', 'anchor', 'hidden']
+
+function withoutAbsentComposition(rows: unknown) {
+  if (!Array.isArray(rows)) return rows
+  return rows.map(row => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return row
+    return Object.fromEntries(Object.entries(row as Record<string, unknown>).filter(([key, item]) =>
+      !(compositionKeys.includes(key) && (item == null || key === 'hidden' && item === false))))
+  })
 }
 
 const absent = (value: unknown) => value == null || Array.isArray(value) && !value.length
