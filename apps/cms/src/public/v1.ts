@@ -3,7 +3,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import type { CollectionSlug, Payload } from 'payload'
 import { getPublicProjection, record, id, requiredString, optionalString, array, contentMedia, isImageUsage, type PublicExtensionProjection, type RouteImageUse } from './projections'
-import { fingerprint } from '../editorial/workflow'
+import { verifiesFingerprint } from '../editorial/fingerprint'
 import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
 import { imageGeneration } from './image-generation'
@@ -47,7 +47,7 @@ export function hasRequiredMedia(requirement: MediaRequirement, media: ReadonlyM
     requirement.imageIds.every(value => media.get(value)?.kind === 'image')
 }
 
-type RouteRow = { collection: string; document_id: string; pathname: string; version_id: string; content_hash: string }
+type RouteRow = { collection: string; document_id: string; pathname: string; version_id: string; content_hash: string; fingerprint_algorithm: string }
 
 type Sections = ReturnType<NonNullable<PublicExtensionProjection['sections']>>
 /** ADR-007 §2.8: public contract v2 replaces only the projection of unified pages. */
@@ -60,8 +60,8 @@ export type V2Variant = {
 export async function projectRoute(ctx: PublicContext, siteId: string, pathname: string, extensions = false, v2?: V2Variant) {
   const { payload, db, checkBudget, images } = ctx
   await checkBudget()
-  const owner = (await db.execute<{ site_id: number; collection: string; document_id: string; version_id: string; content_hash: string }>(sql`
-    SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash
+  const owner = (await db.execute<{ site_id: number; collection: string; document_id: string; version_id: string; content_hash: string; fingerprint_algorithm: string }>(sql`
+    SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash, r.fingerprint_algorithm
     FROM sites s JOIN route_claims c ON c.site_id=s.id
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
     JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id AND r.version_id=e.version_id AND r.site_id=s.id
@@ -80,7 +80,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const versions = await snapshotVersions(ctx, collection, [owner.version_id])
   const snapshot = versions.docs[0]?.version
   if (!snapshot || String(versions.docs[0]?.parent) !== owner.document_id || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
-    fingerprint(snapshot, fields, owner.site_id) !== owner.content_hash || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
+    !verifiesFingerprint(snapshot, fields, owner.site_id, owner) || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
   const data = snapshot as unknown as Record<string, unknown>
   const sections = v2 ? v2.sections(data) : (projection ?? extension)?.sections?.(data) ?? []
   const ownerMedia = requiredMedia(data, sections)
@@ -95,7 +95,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const prefixes = [...new Set(Array.from({ length: Math.min(pathname.length, 240) }, (_, at) => pathname.slice(0, at + 1))
     .filter(prefix => /^[\x21-\x7e]+$/.test(prefix)))]
   const rows = await db.execute<RouteRow>(sql`
-    SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash
+    SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash,r.fingerprint_algorithm
     FROM (SELECT site_id,collection,document_id,pathname FROM route_claims
         WHERE site_id=${owner.site_id} AND state='published' AND pathname IN (${sql.join(prefixes.map(prefix => sql`${prefix}`), sql`,`)})
       UNION
@@ -116,7 +116,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (projection?.parentBreadcrumbs) {
     await checkBudget()
     childRows = (await db.execute<RouteRow>(sql`
-      SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash
+      SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash,r.fingerprint_algorithm
       FROM content_links l JOIN route_claims c ON c.collection=l.collection AND c.document_id=l.document_id AND c.state='published'
       JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
         AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
@@ -147,7 +147,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
       const targetSnapshot = version?.version
       const title = Reflect.get(targetSnapshot ?? {}, 'title')
       if (!targetSnapshot || String(version?.parent) !== row.document_id ||
-        fingerprint(targetSnapshot, targetFields, owner.site_id) !== row.content_hash ||
+        !verifiesFingerprint(targetSnapshot, targetFields, owner.site_id, row) ||
         Reflect.get(targetSnapshot, 'pathname') !== row.pathname || typeof title !== 'string') {
         payload.logger.warn({ msg: 'Published relation snapshot rejected', siteId,
           collection: row.collection, documentId: row.document_id })
@@ -244,15 +244,15 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
         SELECT pathname FROM route_claims WHERE site_id=${owner.site_id} AND collection=${collection}
         AND document_id=${parent} AND state='published'`)).rows[0]
       if (!claim) break
-      const event = (await db.execute<{ version_id: string; content_hash: string }>(sql`
-        SELECT e.version_id,r.content_hash FROM route_events e JOIN editorial_revisions r
+      const event = (await db.execute<{ version_id: string; content_hash: string; fingerprint_algorithm: string }>(sql`
+        SELECT e.version_id,r.content_hash,r.fingerprint_algorithm FROM route_events e JOIN editorial_revisions r
         ON r.collection=e.collection AND r.document_id=e.document_id AND r.version_id=e.version_id AND r.site_id=e.site_id
         WHERE e.site_id=${owner.site_id} AND e.collection=${collection} AND e.document_id=${parent} AND e.pathname=${claim.pathname}
         ORDER BY e.id DESC LIMIT 1`)).rows[0]
       if (!event) throw new PublicReadError(503)
       const version = await snapshotVersions(ctx, collection, [event.version_id])
       const ancestor = version.docs[0]?.version
-      if (!ancestor || String(version.docs[0]?.parent) !== parent || fingerprint(ancestor, fields, owner.site_id) !== event.content_hash ||
+      if (!ancestor || String(version.docs[0]?.parent) !== parent || !verifiesFingerprint(ancestor, fields, owner.site_id, event) ||
         Reflect.get(ancestor, 'pathname') !== claim.pathname || typeof Reflect.get(ancestor, 'title') !== 'string') throw new PublicReadError(503)
       const link: PublicLink = { collection: publicCollection, pathname: claim.pathname, title: Reflect.get(ancestor, 'title') as string }
       const ancestorData = ancestor as unknown as Record<string, unknown>
