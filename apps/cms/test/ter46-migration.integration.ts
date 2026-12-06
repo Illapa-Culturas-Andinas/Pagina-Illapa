@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, getPayload } from 'payload'
 import config from '../src/payload.config'
-import { fingerprint, fingerprintAlgorithm } from '../src/editorial/fingerprint'
+import { fingerprint, fingerprintAlgorithm, verifiesFingerprint } from '../src/editorial/fingerprint'
 import { readPublicPageV2 } from '../src/public/v2'
 import { readPublicContent } from '../src/public/v1'
 import * as ter46 from '../src/migrations/20261205_232030_ter46_templates'
@@ -45,9 +45,16 @@ try {
         assert.equal(row.instanceId ?? null, null); assert.equal(row.slot ?? null, null); assert.equal(row.hidden, false)
       }
       assert.equal(version.template ?? null, null)
-      const site = Number((await payload.db.pool.query('SELECT site_id FROM editorial_revisions WHERE collection = $1 AND document_id = $2 AND version_id = $3',
-        [revision.collection, revision.document_id, revision.version_id])).rows[0].site_id)
-      assert.equal(fingerprint(version, fields, site, revision.collection !== 'pages' && revision.collection !== 'site-settings'), revision.content_hash, `digest of ${revision.collection} ${revision.document_id}@${revision.version_id}`)
+      const evidence = (await payload.db.pool.query('SELECT site_id, content_hash, fingerprint_algorithm FROM editorial_revisions WHERE collection = $1 AND document_id = $2 AND version_id = $3',
+        [revision.collection, revision.document_id, revision.version_id])).rows[0]
+      const site = Number(evidence.site_id)
+      const taxonomy = revision.collection !== 'pages' && revision.collection !== 'site-settings'
+      assert.equal(fingerprint(version, fields, site, taxonomy), revision.content_hash, `digest of ${revision.collection} ${revision.document_id}@${revision.version_id}`)
+      // The algorithm column was added without rewriting the row: version 1 by default, verified by its own verifier.
+      assert.equal(evidence.fingerprint_algorithm, 'illapa-content/1')
+      assert.equal(evidence.content_hash, revision.content_hash, 'evidence row unchanged')
+      assert.ok(verifiesFingerprint(version, fields, site, evidence, taxonomy), `verifier of ${revision.collection} ${revision.document_id}@${revision.version_id}`)
+      assert.equal(verifiesFingerprint({ ...version, template: 1 }, fields, site, evidence, taxonomy), false, 'composition written later never inherits a version 1 approval')
     }
     for (const page of baseline.pages) {
       const now = await readPublicPageV2(payload, page.siteId, page.pathname) as unknown as Record<string, unknown> & { components: Record<string, unknown>[]; composition: { template: unknown; page: { id: string } } }
@@ -74,11 +81,13 @@ try {
       await ter46.down({ db, req, payload })
       assert.equal(await scalar(sql`SELECT to_regclass('public.template_publications') IS NULL AND to_regclass('public.templates') IS NULL`), true)
       assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name LIKE '%pages%' AND column_name IN ('instance_id', 'slot', 'placement', 'anchor', 'hidden', 'template_id', 'version_template_id')`), 0)
+      assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name = 'editorial_revisions' AND column_name = 'fingerprint_algorithm'`), 0)
       assert.deepEqual((await db.execute(evidence)).rows, before, 'down keeps every approved revision')
       await ter46.up({ db, req, payload })
       await ter47.up({ db, req, payload })
       assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name LIKE '%pages%blocks%' AND column_name = 'hidden'`), 28)
       assert.deepEqual((await db.execute(evidence)).rows, before, 'up keeps every approved revision')
+      assert.equal(await scalar(sql`SELECT count(*)::integer FROM editorial_revisions WHERE fingerprint_algorithm <> 'illapa-content/1'`), 0, 'existing revisions read as version 1')
       throw rollback
     }), error => error === rollback)
     console.log('TER-46/47 down/up rehearsal on the populated clone passed (rolled back)')
