@@ -1,6 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, type RequiredDataFromCollectionSlug, type DataFromCollectionSlug } from 'payload'
-import { currentActor, lockAuthority, preauthenticate } from './authority'
+import { currentActor, lockAuthority, preauthenticate, transactionDB } from './authority'
 import { editorialUnavailable, requireEditorialCapability, userCanEditorial } from '../access/permissions'
 import { pageCapabilities } from '../access/capabilities'
 import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
@@ -16,6 +16,7 @@ import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStabl
 import { resolvePageProfile } from '../profiles/resolve'
 import { parseProfileData, ProfileDataError } from '../profiles/validate'
 import type { ProfileDefinition } from '../profiles/model'
+import { assertLegacyWritable } from './legacyFreeze'
 import { assertInstanceIdentity, validateComponents } from './components'
 import { effectiveSections, type DB } from './composition/store'
 import { activeSiteKey } from './activeSite'
@@ -33,6 +34,21 @@ function object(value: unknown): Record<string, unknown> {
 }
 
 export { fingerprint } from './fingerprint'
+
+/** ADR-007 M2: the owner-run data migration (migration/legacy/runner.ts) writes
+ * native page documents outside the editorial command. The grant is refused
+ * unless the PostgreSQL session of the request's transaction is the schema
+ * owner (outside the runtime trust boundary, like any migration); the runtime
+ * role can never obtain it. */
+export async function ownerMigrationWrite<T>(req: PayloadRequest, run: () => Promise<T>): Promise<T> {
+  if (!req.transactionID) throw new APIError('Owner migration requires a transaction', 500)
+  const db = await transactionDB(req)
+  const { rows: [session] } = await db.execute<{ owner: boolean }>(sql`SELECT pg_has_role(session_user,
+    (SELECT relowner FROM pg_class WHERE oid = 'pages'::regclass), 'MEMBER') AS owner`)
+  if (session?.owner !== true) throw new APIError('Only the schema owner may run the content migration', 403)
+  writes.add(req)
+  try { return await run() } finally { writes.delete(req) }
+}
 
 /** The sole write entry point, for authenticated REST and trusted server callers.
  * Owns a fresh transaction. The caller must not compose it into another transaction.
@@ -108,6 +124,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       throw new APIError('Site lifecycle does not allow this editorial action', 409)
     }
     if (resource && resource.version_id !== command.expectedVersion) invalid('Stale version')
+    await assertLegacyWritable(db, site, slug, resource?.document_id ?? null)
     // Native IDs are server-generated; a digest additionally detects an in-place
     // change to their content through future adapter/version behavior.
     let snapshot: object | undefined

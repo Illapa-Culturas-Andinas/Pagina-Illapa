@@ -32,6 +32,7 @@ import * as migration_20261206_002754_ter40_site_config from './20261206_002754_
 import * as migration_20261206_010000_mvp_template_capabilities from './20261206_010000_mvp_template_capabilities';
 import * as migration_20261207_010000_profiles from './20261207_010000_profiles';
 import * as migration_20261207_010100_profile_identity from './20261207_010100_profile_identity';
+import * as migration_20261207_020000_legacy_content_map from './20261207_020000_legacy_content_map';
 
 export const migrations = [
   {
@@ -178,5 +179,10 @@ export const migrations = [
     up: migration_20261207_010100_profile_identity.up,
     down: migration_20261207_010100_profile_identity.down,
     name: '20261207_010100_profile_identity',
+  },
+  {
+    up: migration_20261207_020000_legacy_content_map.up,
+    down: migration_20261207_020000_legacy_content_map.down,
+    name: '20261207_020000_legacy_content_map',
   },
 ];

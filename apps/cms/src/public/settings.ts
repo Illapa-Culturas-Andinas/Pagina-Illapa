@@ -1,6 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { CollectionSlug, Payload } from 'payload'
 import { settingsLinkKind } from '../collections/siteSettingsPolicy'
+import { isLegacyCollection } from '../migration/legacy/map'
 import { validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
 import { footerColumnLimit, footerLinkLimit, isPublicSettingsV2, socialNetworks,
   type PublicSettingsItem, type PublicSettingsLink } from '../../../../packages/contracts/public-settings-v2.ts'
@@ -101,6 +102,16 @@ async function navigationProjection(ctx: PublicContext, siteId: string, site: nu
       if (row.version_id) versions.set(collection, [...versions.get(collection) ?? [], row.version_id])
     }
     for (const [collection, ids] of versions) await snapshotVersions(ctx, collection, ids)
+    // ADR-007 §2.8: an entry naming a former document follows its transferred route.
+    const moved = [...targets.values()].filter(({ collection, key }) => isLegacyCollection(collection) && !claims.has(key))
+    if (moved.length) {
+      const { rows: transferred } = await ctx.db.execute<{ legacy_collection: string; legacy_id: string; pathname: string }>(sql`
+        SELECT m.legacy_collection, m.legacy_id, c.pathname FROM legacy_content_map m
+        JOIN route_claims c ON c.site_id=${site} AND c.collection='pages' AND c.document_id=m.page_id AND c.state='published'
+        WHERE m.state='transferred' AND m.site_id=${site}
+        AND (m.legacy_collection,m.legacy_id) IN (${sql.join(moved.map(({ collection, target }) => sql`(${collection}::text,${target}::text)`), sql`,`)})`)
+      for (const row of transferred) claims.set(`${row.legacy_collection}:${row.legacy_id}`, row.pathname)
+    }
   }
 
   const destinations = new Map<string, string | null>()

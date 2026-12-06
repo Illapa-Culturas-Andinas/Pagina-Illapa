@@ -8,6 +8,8 @@ import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
 import { imageGeneration } from './image-generation'
 import { publicImage, type MediaRow } from './media'
+import { compatKey, formerIdentities, type FormerIdentity } from './legacy-compat'
+import { legacyView } from '../migration/legacy/map'
 import { isPublicContentV1, relatedLinks, type PublicContentV1, publicCollections, type PublicCollection, type PublicImage, type PublicLink, type RichNode } from './contract'
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
@@ -67,8 +69,10 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
     JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id AND r.version_id=e.version_id AND r.site_id=s.id
     WHERE s.site_id=${siteId} AND s.status='active' AND c.pathname=${pathname} AND c.state='published'
     FOR SHARE OF s, c`)).rows[0]
-  const projection = getPublicProjection(owner?.collection)
   if (!owner) throw new PublicReadError(404)
+  // ADR-007 §2.8: v1 projects a page that replaces a former document as that document.
+  const ownerFormer = !v2 && owner.collection === 'pages' ? (await formerIdentities(ctx, [owner.document_id])).get(owner.document_id) : undefined
+  const projection = getPublicProjection(ownerFormer?.collection ?? owner.collection)
   // v2 serves unified pages only; legacy collections stay on v1.
   if (v2 && owner.collection !== 'pages') throw new PublicReadError(404)
   const collection = owner.collection as CollectionSlug
@@ -102,7 +106,14 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
       SELECT c.site_id,c.collection,c.document_id,c.pathname FROM content_links l
         JOIN route_claims c ON c.collection=l.target_collection AND c.document_id=l.target_id
         WHERE c.site_id=${owner.site_id} AND c.state='published'
-        AND l.collection=${owner.collection} AND l.document_id=${owner.document_id} AND l.slot='published') c
+        AND l.collection=${owner.collection} AND l.document_id=${owner.document_id} AND l.slot='published'
+      ${v2 ? sql`` : sql`UNION
+      -- v1 compatibility: a reference to a former document follows its transferred route.
+      SELECT c.site_id,c.collection,c.document_id,c.pathname FROM content_links l
+        JOIN legacy_content_map m ON m.legacy_collection=l.target_collection AND m.legacy_id=l.target_id AND m.state='transferred'
+        JOIN route_claims c ON c.collection='pages' AND c.document_id=m.page_id
+        WHERE c.site_id=${owner.site_id} AND c.state='published'
+        AND l.collection=${owner.collection} AND l.document_id=${owner.document_id} AND l.slot='published'`}) c
     JOIN sites s ON s.id=c.site_id
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
       AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
@@ -111,6 +122,13 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
     WHERE s.status='active'
     LIMIT 201`)
   if (rows.rows.length > 200) throw new PublicReadError(503)
+  // Former identities of every page this projection may link (v1 only).
+  const formers: Map<string, FormerIdentity> = v2 ? new Map() : await formerIdentities(ctx,
+    [owner.document_id, ...rows.rows.filter(row => row.collection === 'pages').map(row => row.document_id)])
+  const keyOf = (type: string, target: string) => compatKey(formers, type, target)
+  // A migrated destination keeps its parent as a page reference in its profile data.
+  const parentPath = ownerFormer ? 'profileData.parent' : 'parent'
+  const parentOf = (snapshot: object) => ownerFormer ? id(Reflect.get(Reflect.get(snapshot, 'profileData') ?? {}, 'parent')) : id(Reflect.get(snapshot, 'parent'))
   // Descendants have their own bound so a large hub stays readable.
   let childRows: RouteRow[] = []
   if (projection?.parentBreadcrumbs) {
@@ -123,12 +141,13 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
       JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
         AND r.version_id=e.version_id AND r.site_id=c.site_id
       WHERE c.site_id=${owner.site_id} AND l.collection=${owner.collection} AND l.target_collection=${owner.collection}
-        AND l.target_id=${owner.document_id} AND l.slot='published' AND l.field_path='parent'
+        AND l.target_id=${owner.document_id} AND l.slot='published' AND l.field_path=${parentPath}
       ORDER BY c.pathname COLLATE "C" LIMIT ${relatedLinks + 1}`)).rows
   }
   const childrenTruncated = childRows.length > relatedLinks
   childRows = childRows.slice(0, relatedLinks)
   const byCollection = new Map<PublicCollection, RouteRow[]>()
+  if (childRows.length && !v2) for (const [key, value] of await formerIdentities(ctx, childRows.filter(row => row.collection === 'pages').map(row => row.document_id))) formers.set(key, value)
   for (const row of new Map([...rows.rows, ...childRows].map(row => [`${row.collection}:${row.document_id}`, row])).values()) {
     const target = getPublicProjection(row.collection)
     if (!target) continue
@@ -153,8 +172,9 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
           collection: row.collection, documentId: row.document_id })
         continue
       }
-      // ADR-007: v1 never links a unified page it cannot serve itself.
-      if (!v2 && collection === 'pages' && !isV1Page(targetSnapshot as unknown as Record<string, unknown>)) continue
+      // ADR-007: v1 never links a unified page it cannot serve itself (pages that
+      // replace former documents are served as those documents).
+      if (!v2 && collection === 'pages' && !formers.has(row.document_id) && !isV1Page(targetSnapshot as unknown as Record<string, unknown>)) continue
       const targetProjection = getPublicProjection(collection)!
       try {
         const targetData = targetSnapshot as unknown as Record<string, unknown>
@@ -172,7 +192,8 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   for (const candidate of candidates) {
     if (hasRequiredMedia(candidate.media, targetMedia)) {
       const { collection, row, title } = candidate
-      links.set(`${collection}:${row.document_id}`, { collection, pathname: row.pathname, title })
+      const former = collection === 'pages' ? formers.get(row.document_id) : undefined
+      links.set(keyOf(collection, row.document_id), { collection: former?.collection ?? collection, pathname: row.pathname, title })
     }
   }
   const resolve = (value: unknown, fallback?: PublicCollection): PublicLink | null => {
@@ -180,7 +201,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
     const collection = relation?.relationTo ?? fallback, target = id(relation?.value ?? value)
     // v2 serves unified pages only, so it links nothing else (legacy targets become plain text).
     if (v2 && collection !== 'pages') return null
-    return getPublicProjection(collection) && target ? links.get(`${collection}:${target}`) ?? null : null
+    return getPublicProjection(collection) && target ? links.get(keyOf(String(collection), target)) ?? null : null
   }
   const rich = (value: unknown): RichNode => {
     validateLexical(value)
@@ -200,11 +221,15 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
     }
     return convert((value as { root: unknown }).root) as RichNode
   }
-  const generation = imageGeneration(siteId, pathname, owner.version_id, owner.content_hash)
+  // A migrated page keeps the image URLs of the legacy snapshot it reproduces
+  // until it is republished (opaque generation of the same public content).
+  const generation = ownerFormer && ownerFormer.pageVersion === owner.version_id && ownerFormer.legacyVersion && ownerFormer.legacyHash
+    ? imageGeneration(siteId, pathname, ownerFormer.legacyVersion, ownerFormer.legacyHash)
+    : imageGeneration(siteId, pathname, owner.version_id, owner.content_hash)
   // `media` holds only what this approved snapshot references on its own site.
   const image = (use: RouteImageUse, mediaId: string | null, alt?: unknown) =>
     publicImage({ images, siteId, target: { pathname, ...use }, generation, media, mediaId, alt })
-  const children = { links: childRows.flatMap(row => links.get(`${row.collection}:${row.document_id}`) ?? []), truncated: childrenTruncated }
+  const children = { links: childRows.flatMap(row => links.get(keyOf(row.collection, row.document_id)) ?? []), truncated: childrenTruncated }
   if (v2) {
     const parts = pathname.split('/').filter(Boolean)
     const breadcrumbs = ['/', ...parts.map((_, at) => '/' + parts.slice(0, at + 1).join('/') + '/')].flatMap(path => {
@@ -221,10 +246,14 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   }
   if (!projection) throw new PublicReadError(503)
   const publicCollection = projection.collection
-  const contextualLinks = array(data.contextualLinks).flatMap(row => { const target = resolve(row.target); return target && typeof row.label === 'string' ? [{ label: row.label, target }] : [] })
+  const view = ownerFormer ? legacyView(ownerFormer.collection, data, page => {
+    const former = formers.get(page)
+    return former ? { collection: former.collection, id: former.id } : null
+  }) : data
+  const contextualLinks = array(view.contextualLinks).flatMap(row => { const target = resolve(row.target); return target && typeof row.label === 'string' ? [{ label: row.label, target }] : [] })
   const related: PublicContentV1['related'] = {}
-  for (const type of publicCollections) if (type !== collection) related[type] = (Array.isArray(data[type]) ? data[type] : []).flatMap((value: unknown) => resolve(value, type) ? [resolve(value, type)!] : [])
-  const highlights = array(data.highlights).flatMap(row => { const target = resolve(row.target); return target ? [{ target, ...(typeof row.caption === 'string' ? { caption: row.caption } : {}) }] : [] })
+  for (const type of publicCollections) if (type !== publicCollection) related[type] = (Array.isArray(view[type]) ? view[type] : []).flatMap((value: unknown) => resolve(value, type) ? [resolve(value, type)!] : [])
+  const highlights = array(view.highlights).flatMap(row => { const target = resolve(row.target); return target ? [{ target, ...(typeof row.caption === 'string' ? { caption: row.caption } : {}) }] : [] })
   const root = [...links.values()].find(link => link.pathname === '/')
   const pathParts = pathname.split('/').filter(Boolean)
   const breadcrumbPaths = ['/', ...pathParts.map((_, at) => '/' + pathParts.slice(0, at + 1).join('/') + '/')]
@@ -236,7 +265,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (projection.parentBreadcrumbs) {
     const ancestors: PublicLink[] = []
     const seen = new Set([owner.document_id])
-    let parent = id(data.parent)
+    let parent = parentOf(data)
     for (let depth = 0; parent; depth++) {
       if (depth >= 20 || seen.has(parent)) throw new PublicReadError(503)
       seen.add(parent)
@@ -262,7 +291,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
         if (depth === 0) parentLink = link
         ancestors.unshift(link)
       }
-      parent = id(Reflect.get(ancestor, 'parent'))
+      parent = parentOf(ancestor)
     }
     const self = { pathname, title: requiredString(data.title) }
     breadcrumbs = [...(root ? [{ pathname: root.pathname, title: root.title }] : []),
@@ -271,8 +300,8 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   }
   const seo = record(data.seo) ? data.seo : {}
   const context = { rich, resolve, media, parentLink, children, sections, image }
-  const details = projection.project(data, context)
-  const result = { schemaVersion: 1, siteId, pathname, collection, media: contentMedia(data, context),
+  const details = projection.project(view, context)
+  const result = { schemaVersion: 1, siteId, pathname, collection: publicCollection, media: contentMedia(data, context),
     title: requiredString(data.title), summary: requiredString(data.summary), body: rich(data.body),
     seo: { title: requiredString(seo.title), description: requiredString(seo.description), indexIntent: seo.indexIntent,
       ...(optionalString(seo.openGraphTitle) !== undefined ? { openGraphTitle: optionalString(seo.openGraphTitle) } : {}),
