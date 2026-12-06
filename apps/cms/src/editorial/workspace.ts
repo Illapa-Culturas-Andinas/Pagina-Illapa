@@ -15,6 +15,7 @@ export type ClientBlock = {
 }
 
 export type ClientField = {
+  settingsLinkPart?: 'kind' | 'target' | 'external'
   name?: string
   type: string
   required: boolean
@@ -95,7 +96,9 @@ export function clientField(field: Field): ClientField {
     (field.custom?.illapaMediaKind === 'image' || field.custom?.illapaMediaKind === 'document')
     ? field.custom.illapaMediaKind
     : undefined
+  const settingsLinkPart = field.custom?.illapaSettingsLinkPart
   return {
+    ...(settingsLinkPart === 'kind' || settingsLinkPart === 'target' || settingsLinkPart === 'external' ? { settingsLinkPart } : {}),
     ...('name' in field ? { name: field.name } : {}),
     type: field.type,
     required: 'required' in field && Boolean(field.required),

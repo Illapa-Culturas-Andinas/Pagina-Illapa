@@ -36,7 +36,8 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
  * publish require completeness. No localized fields, populated relations or
  * embedded Lexical uploads/HTML/unchecked references can bypass relationship authorization.
  */
-export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean): Reference[] {
+export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean,
+  settings?: { previous?: Record<string, unknown> }): Reference[] {
   const refs: Reference[] = []
   function walk(schema: Field[], data: Record<string, unknown>, prefix = '') {
     const named = schema.filter(f => 'name' in f)
@@ -109,8 +110,7 @@ export function validateContent(fields: Field[], content: Record<string, unknown
     }
   }
   walk(fields, content)
-  if (fields.some(field => 'name' in field && field.name === 'mainNavigation') &&
-    fields.some(field => 'name' in field && field.name === 'footerColumns')) settingsIssues(content, complete, fail)
+  if (settings) settingsIssues(content, complete, fail, settings.previous)
   // The public projection exposes one hero and one social image per document.
   if (Array.isArray(content.mediaReferences)) for (const usage of ['hero', 'social']) {
     if (content.mediaReferences.filter(row => record(row) && row.usage === usage).length > 1) fail(`mediaReferences admite un solo uso ${usage}`)

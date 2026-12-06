@@ -86,6 +86,14 @@ try {
     await assert.rejects(() => command(payload, editor, 'site-settings', { ...update, content }), { status: 400 })
     assert.equal((await rest(token, { ...update, content })).status, 400, url)
   }
+  for (const content of [
+    { contactEmail: 'ventas@empresa' }, { contactPhone: 'teléfono inválido' },
+    { mainNavigation: [{ label: 'Nuevo tour sin tipo', target: { relationTo: 'tours', value: 1 } }] },
+  ]) {
+    await assert.rejects(() => command(payload, editor, 'site-settings', { ...update, content }), { status: 400 })
+    assert.equal((await rest(token, { ...update, content })).status, 400)
+  }
+
   const wrongSite = { ...update, content: { mainNavigation: [link('pages', enPage.id)] } }
   await assert.rejects(() => command(payload, editor, 'site-settings', wrongSite), { status: 400 })
   assert.equal((await rest(token, wrongSite)).status, 400)

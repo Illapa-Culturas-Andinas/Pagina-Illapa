@@ -11,12 +11,12 @@ function canonical(value: unknown): unknown {
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => [key, canonical(item)]))
   return value
 }
-export function fingerprint(version: object, fields: readonly string[], site: number, taxonomy = false) {
+export function fingerprint(version: object, fields: readonly string[], site: number, kind?: 'taxonomy' | 'site-settings') {
   // Historical snapshots predate taxonomy assignments. Payload materializes absent hasMany values as [].
   // Settings snapshots approved before branding and submenus carry neither value.
-  const settings = fields.includes('mainNavigation') && fields.includes('footerNavigation')
+  const settings = kind === 'site-settings'
   const digestFields = fields.filter(key => !(['categories', 'tags'].includes(key) && Array.isArray(Reflect.get(version, key)) && !Reflect.get(version, key).length) &&
-    !(taxonomy && taxonomyMetadata.includes(key) && Reflect.get(version, key) == null) &&
+    !(kind === 'taxonomy' && taxonomyMetadata.includes(key) && Reflect.get(version, key) == null) &&
     !(settings && (key === 'logo' || settingsV2Fields.includes(key)) && absent(Reflect.get(version, key))) &&
     // ADR-007 M1 adds slug and primaryCategory to existing page versions as NULL:
     // an absent value must keep the digest of snapshots approved before them.
