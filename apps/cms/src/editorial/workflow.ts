@@ -54,6 +54,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   // Collection custom metadata is server-owned; callers cannot alter route policy.
   const routable = config.custom?.illapaEditorial?.routable === true
   const taxonomy = isTaxonomy(slug)
+  const settings = slug === 'site-settings'
+  const evidenceKind = settings ? 'site-settings' : taxonomy ? 'taxonomy' : undefined
   const publishedOnly = config.custom?.illapaEditorial?.publishedReferencesOnly === true
   const publishedOnPublish = config.custom?.illapaEditorial?.publishedReferencesOnPublish === true
   const schema = config.fields.filter(field => 'name' in field && fields.includes(field.name))
@@ -110,7 +112,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       const evidence = await db.execute<{ content_hash: string }>(sql`SELECT content_hash FROM editorial_revisions
         WHERE collection = ${slug} AND document_id = ${resource.document_id} AND version_id = ${resource.version_id}`)
       if (String(latest.docs[0]?.id) !== resource.version_id || !latest.docs[0] ||
-        fingerprint(latest.docs[0].version, fields, site, taxonomy) !== evidence.rows[0]?.content_hash) invalid('Native revision changed')
+        fingerprint(latest.docs[0].version, fields, site, evidenceKind) !== evidence.rows[0]?.content_hash) invalid('Native revision changed')
       snapshot = latest.docs[0].version
       snapshotHash = evidence.rows[0].content_hash
     }
@@ -153,11 +155,12 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         await assertCategoryPathsFree(db, site, id || null, { slug: merged.slug, parent: merged.parent })
       }
       if (routable) { try { assertHomeRoute(slug, merged) } catch (error) { throw new APIError((error as Error).message, 400) } }
-      const refs = validateContent(schema, merged, false)
+      const settingsWrite = settings ? { previous } : undefined
+      const refs = validateContent(schema, merged, false, settingsWrite)
       await authorizeReferences(req, refs, site, slug, id, publishedOnly)
       if (taxonomy && id) await protectTermParent(db, slug, id, merged.parent, 'draft')
       writes.add(req)
-      const data = { ...(slug === 'site-settings' ? settingsWriteData(content) : content), site, _status: 'draft' as const }
+      const data = { ...(settings ? settingsWriteData(content) : content), site, _status: 'draft' as const }
       const doc = action === 'create'
         ? await payload.create({ collection, data: data as unknown as RequiredDataFromCollectionSlug<CollectionSlug>, req, overrideAccess: false, draft: true, depth: 0 })
         : await payload.update({ collection, id, data: data as Partial<DataFromCollectionSlug<CollectionSlug>>, req, overrideAccess: false, draft: true, depth: 0 })
@@ -167,9 +170,9 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (!versions.docs[0]) throw new APIError('Native version missing', 500)
       version = String(versions.docs[0].id)
       const saved = Object.fromEntries(fields.map(key => [key, Reflect.get(versions.docs[0].version, key)]))
-      const savedRefs = validateContent(schema, saved, false)
+      const savedRefs = validateContent(schema, saved, false, settingsWrite)
       await authorizeReferences(req, savedRefs, site, slug, id, publishedOnly)
-      const hash = fingerprint(versions.docs[0].version, fields, site, taxonomy)
+      const hash = fingerprint(versions.docs[0].version, fields, site, evidenceKind)
       await attest(db, 'editorial_revisions', { collection: slug, document_id: id, version_id: version, author_id: actor, site_id: site, content_hash: hash })
       await db.execute(sql`INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash)
         VALUES (${slug}, ${id}, ${version}, ${actor}, ${site}, ${hash})`)
@@ -191,7 +194,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const content = Object.fromEntries(fields.map(key => [key, Reflect.get(draft, key)]))
         if (taxonomy) requireSnapshotSlug(content.slug)
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
-        const refs = validateContent(schema, content, true)
+        const refs = validateContent(schema, content, true, settings ? {} : undefined)
         await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
         if (slug === 'pages') await assertPageRoute(db, site, content, 'draft')
         if (routable) {
@@ -211,7 +214,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           if (!snapshot) invalid('Native snapshot required')
           const content = Object.fromEntries(fields.map(key => [key, Reflect.get(snapshot, key)]))
           if (taxonomy) requireSnapshotSlug(content.slug)
-          const refs = validateContent(schema, content, true)
+          const refs = validateContent(schema, content, true, settings ? {} : undefined)
           await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
           if (slug === 'pages') validateComponents(content.sections, true)
         }
@@ -236,7 +239,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           reviewer = decision.actor_id
         }
         if (routable) try { assertHomeRoute(slug, content) } catch (error) { invalid((error as Error).message) }
-        const refs = validateContent(schema, content, true)
+        const refs = validateContent(schema, content, true, settings ? {} : undefined)
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
         if (slug === 'pages') {
@@ -257,7 +260,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         // Publish the exact stored native snapshot.
         writes.add(req)
         await payload.update({ collection, id, req, overrideAccess: false, draft: false,
-          data: { ...(slug === 'site-settings' ? settingsWriteData(content) : content), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
+          data: { ...(settings ? settingsWriteData(content) : content), site, _status: 'published' } as Partial<DataFromCollectionSlug<CollectionSlug>>, depth: 0 })
         writes.delete(req)
         next = 'published'
       }

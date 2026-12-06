@@ -93,7 +93,7 @@ test('image queries accept exactly one canonical target and round-trip', () => {
   const url = query => 'https://cms.example' + query
   const common = { siteId: 'ter10-en', variant: 'card', generation }
   const targets = [{ pathname: '/page/', section: 0 }, { pathname: '/page/', section: 99, item: 23 }, { pathname: '/page/', slot: 'hero' },
-    { pathname: '/page/', slot: 'social' }, { pathname: '/page/', slot: 'gallery', item: 99 }, { brand: 'logo' }, { brand: 'favicon' }, { model: 'tags', term: 'inca' }]
+    { pathname: '/page/', slot: 'social' }, { pathname: '/page/', slot: 'gallery', item: 99 }, { brand: 'logo' }, { model: 'tags', term: 'inca' }]
   for (const target of targets) {
     const query = { ...target, ...common }
     assert.deepEqual(parseImageQuery(url(publicImageURL(query)), 'ter10-en'), query)
@@ -113,17 +113,17 @@ test('generated client mirrors target exclusivity before sending a request', asy
   let requests = 0
   const api = new PublicV1Client('https://cms.example', async () => { requests++; return new Response(null, { headers: { 'content-type': 'image/webp' } }) })
   const common = { siteId: 'ter10-en', variant: 'card', generation }
-  for (const target of [{ pathname: '/page/', slot: 'hero' }, { brand: 'logo' }, { brand: 'favicon' }, { model: 'categories', term: 'inca' }, { pathname: '/page/', section: 2, item: 1 }]) {
+  for (const target of [{ pathname: '/page/', slot: 'hero' }, { brand: 'logo' }, { model: 'categories', term: 'inca' }, { pathname: '/page/', section: 2, item: 1 }]) {
     await api.headImage({ ...common, ...target })
   }
-  assert.equal(requests, 5)
+  assert.equal(requests, 4)
   for (const target of [{}, { pathname: '/page/' }, { pathname: '/page/', section: 0, slot: 'hero' }, { pathname: '/page/', slot: 'gallery' },
-    { brand: 'logo', pathname: '/page/' }, { model: 'tags' }, { pathname: '/page/', section: 0, item: 24 }]) {
+    { brand: 'logo', pathname: '/page/' }, { brand: 'favicon' }, { model: 'tags' }, { pathname: '/page/', section: 0, item: 24 }]) {
     await assert.rejects(api.headImage({ ...common, ...target }), PublicV1ContractError)
   }
   await assert.rejects(api.getListing({ siteId: 'ter10-en', model: 'tags', related: '/page/' }), PublicV1ContractError)
   await assert.rejects(api.getTerm({ siteId: 'ter10-en', model: 'tours', slug: 'inca' }), PublicV1ContractError)
-  assert.equal(requests, 5)
+  assert.equal(requests, 4)
 })
 
 test('term hubs, hub filters and settings stay closed', async () => {
@@ -162,9 +162,9 @@ test('evidence approved before branding and submenus keeps its digest', () => {
   const before = { title: 'Brand', tagline: null, mainNavigation: [{ id: 'a', label: 'Home', target: { relationTo: 'pages', value: 1 } }], footerNavigation: [] }
   const old = fingerprint(before, ['title', 'tagline', 'mainNavigation', 'footerNavigation'], 1)
   const upgraded = { ...before, logo: null, mainNavigation: [{ ...before.mainNavigation[0], subItems: [] }] }
-  assert.equal(fingerprint(upgraded, settingsFields, 1), old)
-  assert.notEqual(fingerprint({ ...upgraded, logo: 4 }, settingsFields, 1), old)
-  assert.notEqual(fingerprint({ ...upgraded, mainNavigation: [{ ...before.mainNavigation[0], subItems: [{ id: 'b', label: 'Sub' }] }] }, settingsFields, 1), old)
+  assert.equal(fingerprint(upgraded, settingsFields, 1, 'site-settings'), old)
+  assert.notEqual(fingerprint({ ...upgraded, logo: 4 }, settingsFields, 1, 'site-settings'), old)
+  assert.notEqual(fingerprint({ ...upgraded, mainNavigation: [{ ...before.mainNavigation[0], subItems: [{ id: 'b', label: 'Sub' }] }] }, settingsFields, 1, 'site-settings'), old)
   // The omission belongs to settings only: other collections keep every value.
   assert.notEqual(fingerprint({ title: 'x', logo: null }, ['title', 'logo'], 1), fingerprint({ title: 'x' }, ['title'], 1))
 })

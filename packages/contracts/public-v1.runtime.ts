@@ -120,7 +120,7 @@ function validImage(params: Params, term: (value: unknown) => boolean) {
   const only = (...keys: string[]) => set.every(key => keys.includes(key))
   const index = (value: unknown, max: number) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
   if (!(imageVariants as readonly unknown[]).includes(variant) || typeof generation !== 'string' || !/^[a-f0-9]{32}$/.test(generation)) return false
-  if (target.brand !== undefined) return (target.brand === 'logo' || target.brand === 'favicon') && only('brand')
+  if (target.brand !== undefined) return target.brand === 'logo' && only('brand')
   if (target.model !== undefined || target.term !== undefined) {
     return (target.model === 'categories' || target.model === 'tags') && term(target.term) && only('model', 'term')
   }

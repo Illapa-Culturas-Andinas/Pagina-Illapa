@@ -11,9 +11,9 @@ const linkTypes = [
 ]
 const navigationLink = (allowsGroup: boolean): Field[] => [
   { name: 'label', label: 'Texto del enlace', type: 'text', required: true },
-  { name: 'linkKind', label: 'Tipo de destino', type: 'select', options: allowsGroup ? linkTypes : linkTypes.slice(0, 3) },
-  { name: 'target', label: 'Destino publicado', type: 'relationship', relationTo: [...contentTypes, 'categories'] },
-  { name: 'externalUrl', label: 'URL externa', type: 'text' },
+  { name: 'linkKind', label: 'Tipo de destino', type: 'select', options: allowsGroup ? linkTypes : linkTypes.slice(0, 3), custom: { illapaSettingsLinkPart: 'kind' } },
+  { name: 'target', label: 'Destino publicado', type: 'relationship', relationTo: [...contentTypes, 'categories'], custom: { illapaSettingsLinkPart: 'target' } },
+  { name: 'externalUrl', label: 'URL externa', type: 'text', custom: { illapaSettingsLinkPart: 'external' } },
   { name: 'hidden', label: 'Ocultar elemento', type: 'checkbox' },
 ]
 

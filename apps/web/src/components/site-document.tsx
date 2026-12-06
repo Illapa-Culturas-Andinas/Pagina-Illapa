@@ -23,7 +23,7 @@ export async function SiteDocument({ locale, children, chrome = false }: { local
   if (!chrome) return <html lang={locale}><body>{children}</body></html>
   const site = getMarketSite(locale)
   const [settings, { languages }] = await Promise.all([getSettings(locale), getHome(locale)])
-  return <html lang={settings?.locale ?? locale}><body data-brand-tone={settings?.brandTone}>
+  return <html lang={locale}><body data-brand-tone={settings?.brandTone}>
     <SiteHeader site={site} settings={settings} languages={languages} />
     {children}
     {settings && <SiteFooter site={site} settings={settings} />}

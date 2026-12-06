@@ -35,8 +35,13 @@ function text(value: unknown) {
   return value
 }
 const optional = (value: unknown) => value == null ? undefined : value
-function externalURL(value: unknown) {
-  try { return validateExternalLink(value) } catch { throw new PublicReadError(503) }
+function externalURL(ctx: PublicContext, siteId: string, value: unknown, source: 'menu' | 'social') {
+  try {
+    const url = validateExternalLink(value)
+    if (url.length <= 2000) return url
+  } catch { /* Skip the link if the current URL policy rejects it. */ }
+  ctx.payload.logger.warn({ msg: 'Published settings external link omitted', siteId, source })
+  return null
 }
 
 async function readSnapshot(ctx: PublicContext, siteId: string, modern: boolean) {
@@ -105,7 +110,10 @@ async function navigationProjection(ctx: PublicContext, siteId: string, site: nu
     const kind = settingsLinkKind(row)
     if (kind === 'group' || !modern && kind !== 'page') return null
     const label = text(row.label)
-    if (kind === 'external') return { kind, label, url: externalURL(row.externalUrl) }
+    if (kind === 'external') {
+      const url = externalURL(ctx, siteId, row.externalUrl, 'menu')
+      return url ? { kind, label, url } : null
+    }
     const page = pageTarget(row)
     if (page) {
       if (!destinations.has(page.key)) {
@@ -144,9 +152,11 @@ async function navigationProjection(ctx: PublicContext, siteId: string, site: nu
     const items: PublicSettingsItem[] = []
     for (const row of value) {
       if (row.hidden === true) continue
-      const group = modern && settingsLinkKind(row) === 'group'
+      const kind = settingsLinkKind(row)
+      const group = modern && kind === 'group'
       const item = group ? null : await resolveLink(row)
-      if (!group && !item) continue
+      // An invalid external parent loses its link while its valid children remain reachable.
+      if (!group && !item && !(modern && kind === 'external')) continue
       const children = await links(rows(row.subItems, navigationSubItems))
       if (item) items.push({ ...item, ...(children.length ? { children } : {}) })
       else if (children.length) items.push({ kind: 'group', label: text(row.label), children })
@@ -176,7 +186,10 @@ export async function projectSettingsV2(ctx: PublicContext, siteId: string, { na
   const { site, data, base, image } = await readSnapshot(ctx, siteId, true)
   const result = { schemaVersion: 2, ...base, favicon: image('favicon'),
     ...(data.brandTone != null ? { brandTone: data.brandTone } : {}), ...(data.headerMode != null ? { headerMode: data.headerMode } : {}),
-    socialLinks: rows(data.socialLinks, socialNetworks.length).map(row => ({ network: row.network, url: externalURL(row.externalUrl) })),
+    socialLinks: rows(data.socialLinks, socialNetworks.length).flatMap(row => {
+      const url = externalURL(ctx, siteId, row.externalUrl, 'social')
+      return url ? [{ network: row.network, url }] : []
+    }),
     ...await navigationProjection(ctx, siteId, site, data, true, navigation) }
   if (!isPublicSettingsV2(result)) throw new PublicReadError(503)
   return result

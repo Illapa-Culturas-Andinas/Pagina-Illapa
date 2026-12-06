@@ -47,7 +47,7 @@ try {
       assert.equal(version.template ?? null, null)
       const site = Number((await payload.db.pool.query('SELECT site_id FROM editorial_revisions WHERE collection = $1 AND document_id = $2 AND version_id = $3',
         [revision.collection, revision.document_id, revision.version_id])).rows[0].site_id)
-      assert.equal(fingerprint(version, fields, site, revision.collection !== 'pages' && revision.collection !== 'site-settings'), revision.content_hash, `digest of ${revision.collection} ${revision.document_id}@${revision.version_id}`)
+      assert.equal(fingerprint(version, fields, site, revision.collection === 'site-settings' ? 'site-settings' : revision.collection !== 'pages' ? 'taxonomy' : undefined), revision.content_hash, `digest of ${revision.collection} ${revision.document_id}@${revision.version_id}`)
     }
     for (const page of baseline.pages) {
       const now = await readPublicPageV2(payload, page.siteId, page.pathname) as unknown as Record<string, unknown> & { components: Record<string, unknown>[]; composition: { template: unknown; page: { id: string } } }

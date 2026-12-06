@@ -12,5 +12,5 @@ export const getHome = cache(async (locale: Locale) => {
 })
 export const getSettings = cache(async (locale: Locale) => {
   await connection()
-  return readPublicSettings(getMarketSite(locale).id, getCmsOrigin())
+  return readPublicSettings(getMarketSite(locale).id, locale, getCmsOrigin())
 })

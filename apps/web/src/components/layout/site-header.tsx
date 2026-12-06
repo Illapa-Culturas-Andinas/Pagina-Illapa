@@ -7,7 +7,7 @@ import { MarketNavigation } from '../navigation/market-navigation'
 import { SiteMenu } from '../navigation/site-menu'
 
 export function SiteHeader({ site, settings, languages }: { site: MarketSite; settings: PublicSettingsV2 | null; languages: HomeLanguage[] }) {
-  const copy = translations[settings?.locale ?? site.locale]
+  const copy = translations[site.locale]
   const logo = settings?.logo && resolveCmsAssetUrl(settings.logo.urls.card)
   return <header className="site-header">
     <MarketNavigation locale={site.locale} languages={languages} />

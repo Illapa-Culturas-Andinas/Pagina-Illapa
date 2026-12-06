@@ -1,7 +1,14 @@
 import { validateExternalLink } from './components-v1.ts'
-import { isCatalogPath, navigationItems, navigationSubItems, type PublicSettingsV1 } from './public-catalog-v1.ts'
-import { exact, isPublicImage, type PublicImage } from './public-content-v1.ts'
+import { navigationItems, navigationSubItems, type PublicSettingsV1 } from './public-catalog-v1.ts'
+import { exact, imageVariants, isPublicImage, type PublicImage } from './public-content-v1.ts'
 
+import { publicPathnameLength } from './public-pathname-v1.ts'
+
+export const settingsPathPattern = /^\/(?:[a-z0-9][a-z0-9_.-]*\/)*$/
+export const isSettingsPath = (value: unknown) => typeof value === 'string' &&
+  value.length <= publicPathnameLength && settingsPathPattern.test(value)
+
+export const publicSettingsImageV2Path = '/public/v2/settings/image'
 export const brandTones = ['natural', 'neutral'] as const
 export const headerModes = ['brand', 'brand-and-tagline'] as const
 export const socialNetworks = ['facebook', 'instagram', 'youtube', 'linkedin', 'tiktok', 'x'] as const
@@ -40,7 +47,7 @@ function isLink(value: unknown, optional: string[] = []): value is PublicSetting
   return kind === 'external'
     ? exact(value, ['kind', 'label', 'url'], optional) && typeof value.label === 'string' && isSettingsExternalURL(value.url)
     : (kind === 'page' || kind === 'category') &&
-      exact(value, ['kind', 'label', 'pathname'], optional) && typeof value.label === 'string' && isCatalogPath(value.pathname)
+      exact(value, ['kind', 'label', 'pathname'], optional) && typeof value.label === 'string' && isSettingsPath(value.pathname)
 }
 
 function links(value: unknown, maximum: number): value is PublicSettingsLink[] {
@@ -54,6 +61,15 @@ function navigation(value: unknown) {
     isLink(row, ['children']) && (!('children' in row) || links(row.children, navigationSubItems)))
 }
 
+function isPublicFavicon(value: unknown): value is PublicImage {
+  if (!exact(value, ['title', 'alt', 'urls']) || typeof value.title !== 'string' || typeof value.alt !== 'string') return false
+  const urls = value.urls
+  return exact(urls, imageVariants) && imageVariants.every(variant => {
+    const url = urls[variant]
+    return typeof url === 'string' && url.startsWith(publicSettingsImageV2Path + '?')
+  })
+}
+
 const optionalText = (value: unknown) => value === undefined || typeof value === 'string'
 
 export function isPublicSettingsV2(value: unknown): value is PublicSettingsV2 {
@@ -61,7 +77,7 @@ export function isPublicSettingsV2(value: unknown): value is PublicSettingsV2 {
     'footerNavigation', 'footerColumns'], ['tagline', 'contact', 'seo', 'brandTone', 'headerMode']) &&
     value.schemaVersion === 2 && typeof value.siteId === 'string' && typeof value.title === 'string' && optionalText(value.tagline) &&
     (value.locale === 'en' || value.locale === 'es' || value.locale === 'pt') && typeof value.market === 'string' &&
-    (value.logo === null || isPublicImage(value.logo)) && (value.favicon === null || isPublicImage(value.favicon)) &&
+    (value.logo === null || isPublicImage(value.logo)) && (value.favicon === null || isPublicFavicon(value.favicon)) &&
     (value.brandTone === undefined || brandTones.some(tone => tone === value.brandTone)) &&
     (value.headerMode === undefined || headerModes.some(mode => mode === value.headerMode)) &&
     (value.contact === undefined || exact(value.contact, [], ['name', 'email', 'phone', 'address', 'whatsapp']) &&

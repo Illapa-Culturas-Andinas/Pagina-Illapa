@@ -15,6 +15,7 @@ type MediaKind = 'image' | 'document'
 type Choice = { id: number; title: string; label?: string; description?: string; kind?: MediaKind; state?: string }
 type BlockMeta = { slug: string; label: string; description?: string; fields: Field[] }
 type Field = {
+  settingsLinkPart?: 'kind' | 'target' | 'external'
   name: string
   type: string
   label?: string
@@ -138,6 +139,7 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
     setRows(next)
   }
 
+  const menuKind = field.fields?.find(child => child.settingsLinkPart === 'kind')
   const addRow = (initial: Data, addedLabel: string) => {
     if (readOnly) return
     const next = [...rows, initial]
@@ -172,7 +174,7 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
     {field.type === 'blocks' ? <>
       <div className="block-actions">{field.blocks?.map((block, at) => <button key={block.slug} ref={at === 0 ? addRef : undefined} type="button" disabled={readOnly} aria-describedby={block.description ? `${id}.block-${block.slug}-desc` : undefined} onClick={() => addRow({ blockType: block.slug }, block.label)}>Añadir {block.label}</button>)}</div>
       {field.blocks?.some(block => block.description) && <div className="block-descriptions">{field.blocks.filter(block => block.description).map(block => <p key={block.slug} id={`${id}.block-${block.slug}-desc`} className="field-description">{block.label}: {block.description}</p>)}</div>}
-    </> : <button ref={addRef} type="button" disabled={readOnly} onClick={() => addRow({}, baseLabel)}>Añadir {baseLabel}</button>}
+    </> : <button ref={addRef} type="button" disabled={readOnly} onClick={() => addRow(menuKind ? { [menuKind.name]: 'page' } : {}, baseLabel)}>Añadir {baseLabel}</button>}
     <p className="sr-only" aria-live="polite">{announcement}</p>
   </fieldset>
 }
@@ -184,14 +186,11 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
   // instance identity, slot and anchor are composition data owned by the server
   // and PageComposition (TER-46/47). Visibility (`hidden`) stays editable.
   return <>{fields.filter(field => !['id', 'blockName', 'instanceId', 'slot', 'placement', 'anchor'].includes(field.name)).map(field => {
-    const menuDestination = collection === 'site-settings' && Object.hasOwn(data, 'linkKind')
-    if (menuDestination && (field.name === 'externalUrl' && data.linkKind !== 'external' ||
-      field.name === 'target' && (data.linkKind === 'external' || data.linkKind === 'group'))) return null
-    // An older menu row has no kind and keeps its historic destination until the editor changes it.
-    if (collection === 'site-settings' && field.name === 'externalUrl' && field.label === 'URL externa' && !menuDestination) return null
+    if (field.settingsLinkPart === 'external' && data.linkKind !== 'external' ||
+      field.settingsLinkPart === 'target' && (data.linkKind === 'external' || data.linkKind === 'group')) return null
     const value = data[field.name], id = prefix + field.name
     const set = (nextValue: unknown) => update({ ...data, [field.name]: nextValue,
-      ...(collection === 'site-settings' && field.name === 'linkKind' ? { target: null, externalUrl: null } : {}) })
+      ...(field.settingsLinkPart === 'kind' ? { target: null, externalUrl: null } : {}) })
     const baseLabel = fieldLabel(field, collection)
     const title = fieldTitle(field, collection)
     const descId = field.description ? `${id}-description` : undefined
@@ -207,8 +206,8 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
     }
     if (field.type === 'relationship') {
       const relations = typeof field.relationTo === 'string' ? [field.relationTo] : field.relationTo ?? []
-      const types = collection === 'site-settings' && field.name === 'target'
-        ? relations.filter(type => data.linkKind === 'category' ? type === 'categories' : data.linkKind === 'page' ? type === 'pages' : type !== 'categories')
+      const types = field.settingsLinkPart === 'target'
+        ? relations.filter(type => type === (data.linkKind === 'category' ? 'categories' : 'pages'))
         : relations
       const poly = Array.isArray(field.relationTo)
       const isMediaField = types.includes('media')
