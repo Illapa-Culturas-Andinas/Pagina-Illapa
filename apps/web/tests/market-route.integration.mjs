@@ -85,6 +85,18 @@ test('production routes, governed listing, withdrawal and CMS errors', { timeout
     t.diagnostic(`${path} → ${count} lecturas HTTP al CMS; p50 ${samples[5]} ms, p95 ${samples[11]} ms; muestras ${samples.join(', ')}`)
   }
 
+  for (const alias of ['/destinos/cusco/a_primaria/', '/destinos/cusco/a--primaria/']) {
+    const response = await fetch(origin + alias, { redirect: 'manual' })
+    assert.equal(response.status, 308, alias)
+    assert.equal(new URL(response.headers.get('location'), origin).pathname, '/destinos/cusco/a-primaria/')
+  }
+  // No redirect towards a route this site does not publish: absent target, or another site's page.
+  for (const alias of ['/ausente--ter13/', '/pt/sobre--nos/', '/pt/destinos/cusco/a_primaria/']) {
+    const response = await fetch(origin + alias, { redirect: 'manual' })
+    assert.equal(response.status, 404, alias)
+    assert.equal(response.headers.get('location'), null, alias)
+  }
+
   const category = await read('/destinos/cusco/')
   const next = category.html.match(/href="([^"]+cursor=[^"]+)"/)?.[1]
   assert.ok(next)
