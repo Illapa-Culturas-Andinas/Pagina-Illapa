@@ -1,0 +1,291 @@
+'use client'
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+
+/** TER-46/47 · Global templates workspace. Structure editing is a list of
+ * typed components with accessible up/down/retire buttons (no canvas, no drag
+ * and drop). Every action goes to POST /api/templates/command; the server
+ * decides authority, review independence, impact and publication. */
+
+type Slot = { slotId?: string; type: string; label: string; schemaVersion?: number; source?: { page: string; instance: string } }
+type Structure = { mode: 'fixed' | 'flexible'; slots: Slot[] }
+type PageRef = { pageId: string; siteId: string; title: string; revision: 'draft' | 'published' }
+type Impact = { hash: string; fromVersion: number | null; fromMode: string | null; toMode: string; pages: PageRef[]; sites: { siteId: string; name: string; pages: number }[]
+  added: { slotId: string; label: string; type: string }[]; removed: { slotId: string; label: string; type: string; pages: PageRef[] }[]; reordered: boolean
+  adopted: { page: PageRef; slotId: string }[]; anchorConflicts: { page: PageRef; hidden: boolean }[]; fixedLocals: { page: PageRef; hidden: boolean }[]
+  incompatible: { page: PageRef; slotId: string; expected: string; found: string }[] }
+type Selected = { id: number; revision: number; state: string; author: number; origin: string; title: string; description: string | null; structure: Structure; impact: Impact
+  events: { id: number; revision: number; actor: string; actor_id: number; action: string; mode: string | null; occurred_at: string }[]
+  publications: { version: number; revision: number; mode: string; title: string; publisher: number; approver: number | null; publishedAt: string; structure: Structure }[]
+  promotions: { slot_id: string; source_page: string; source_site: string; source_instance: string; revision: number }[]
+  restorable: Slot[] }
+type ListItem = { id: number; title: string; mode: string; revision: number; state: string; published_version: number | null; pages: number }
+type Workspace = { actor: number; templates: ListItem[]; slotTypes: { value: string; label: string }[]; selected?: Selected }
+type Sources = { sites: { site_id: string; name: string; status: string }[]; pages?: { id: number; title: string; template_id: number | null }[]
+  page?: { id: string; title: string; template: number | null; components: { index: number; instanceId: string | null; type: string; label: string; slot: string | null; hidden: boolean; summary: string }[] } }
+
+const stateLabels: Record<string, string> = { draft: 'Borrador', 'in-review': 'En revisión', approved: 'Aprobada', rejected: 'Rechazada', published: 'Publicada' }
+const actionLabels: Record<string, string> = { create: 'Creación', edit: 'Edición', restore: 'Restauración', derive: 'Derivación desde página', promote: 'Incorporación de componente local',
+  submit: 'Envío a revisión', approve: 'Aprobación', reject: 'Rechazo', return: 'Devolución a borrador', publish: 'Publicación' }
+const modeLabel = (mode: string) => mode === 'fixed' ? 'Fija' : 'Flexible'
+
+async function request<T>(url: string, body?: unknown): Promise<T> {
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.errors?.[0]?.message ?? 'No se pudo completar la operación.')
+  return data as T
+}
+
+export function TemplatesWorkspace() {
+  const params = useSearchParams()
+  const [workspace, setWorkspace] = useState<Workspace | null>(null)
+  const [selectedId, setSelectedId] = useState<number | null>(Number(params.get('id')) || null)
+  const [form, setForm] = useState<{ title: string; description: string; structure: Structure } | null>(null)
+  const [baseline, setBaseline] = useState('')
+  const [addType, setAddType] = useState('heading')
+  const [reviewed, setReviewed] = useState(false)
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [denied, setDenied] = useState(false)
+  const dirty = form !== null && JSON.stringify(form) !== baseline
+
+  const load = useCallback((id: number | null) => request<Workspace>('/api/templates/workspace' + (id ? `?id=${id}` : '')).then(next => {
+    setWorkspace(next); setDenied(false); setReviewed(false)
+    const value = next.selected ? { title: next.selected.title, description: next.selected.description ?? '', structure: next.selected.structure }
+      : { title: '', description: '', structure: { mode: 'flexible' as const, slots: [] } }
+    setForm(value); setBaseline(JSON.stringify(value)); setError('')
+  }, (reason: Error) => {
+    if (/autoridad global/i.test(reason.message)) setDenied(true)
+    setError(reason.message)
+  }), [])
+  useEffect(() => { void load(selectedId) }, [selectedId, load])
+
+  const selected = workspace?.selected
+  const select = (id: number | null) => {
+    if (dirty && !window.confirm('Hay cambios sin guardar en la plantilla. ¿Descartarlos?')) return
+    setSelectedId(id); setNotice('')
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set('id', String(id)); else url.searchParams.delete('id')
+    window.history.replaceState(null, '', url)
+  }
+  const run = async (body: Record<string, unknown>, done: string) => {
+    if (busy) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const result = await request<{ id: string; revision: number; state: string; version?: number; idempotent?: boolean }>('/api/templates/command', body)
+      const id = Number(result.id)
+      setNotice(`${done} Estado: ${stateLabels[result.state] ?? result.state}. Revisión ${result.revision}${result.version ? `, versión publicada ${result.version}` : ''}${result.idempotent ? ' (operación ya preparada antes; sin cambios)' : ''}.`)
+      if (id !== selectedId) { setSelectedId(id); const url = new URL(window.location.href); url.searchParams.set('id', String(id)); window.history.replaceState(null, '', url) }
+      else await load(id)
+      return result
+    } catch (reason) { setError((reason as Error).message + ' Los cambios del formulario se conservan.') } finally { setBusy(false) }
+  }
+  const save = () => form && run(selected
+    ? { action: 'edit', id: selected.id, expectedRevision: selected.revision, content: { title: form.title, description: form.description || null, mode: form.structure.mode, slots: form.structure.slots.map(slot => slot.slotId ? { slotId: slot.slotId, label: slot.label } : { type: slot.type, label: slot.label }) } }
+    : { action: 'create', content: { title: form.title, description: form.description || null, mode: form.structure.mode, slots: form.structure.slots.map(slot => ({ type: slot.type, label: slot.label })) } }, 'Borrador de plantilla guardado.')
+  const transition = (action: string, done: string, extra: Record<string, unknown> = {}) => selected && run({ action, id: selected.id, expectedRevision: selected.revision, ...extra }, done)
+  const setSlots = (slots: Slot[]) => form && setForm({ ...form, structure: { ...form.structure, slots } })
+  const move = (index: number, direction: -1 | 1) => {
+    if (!form) return
+    const slots = [...form.structure.slots], target = index + direction
+    if (target < 0 || target >= slots.length) return
+    ;[slots[index], slots[target]] = [slots[target], slots[index]]
+    setSlots(slots); setNotice(`«${slots[target].label}» movido a la posición ${target + 1} de ${slots.length}.`)
+  }
+  const typeLabel = (type: string) => workspace?.slotTypes.find(item => item.value === type)?.label ?? type
+
+  if (denied) return <main className="editorial-workspace"><header className="editorial-header"><div><p className="editorial-eyebrow">CONTENIDO / PLANTILLAS</p><h1>Plantillas globales</h1></div></header>
+    <p className="editorial-message editorial-message--error" role="alert">Sin autoridad global sobre plantillas. Las plantillas publicadas se eligen desde cada página.</p></main>
+
+  const state = selected?.state
+  const canPublish = selected && reviewed && !dirty && !busy && state !== 'published' && (selected.impact.incompatible.length === 0)
+  return <main className="editorial-workspace templates-workspace">
+    <header className="editorial-header">
+      <div><p className="editorial-eyebrow">CONTENIDO / PLANTILLAS</p><h1>Plantillas globales</h1>
+        <p>Estructuras compartidas por todos los sitios. Las páginas vinculadas aplican la última versión publicada al leerse; cada página conserva sus propios datos.</p></div>
+      <div className="editorial-header-actions">
+        <button type="button" className="editorial-button" disabled={busy} onClick={() => select(null)}>Nueva plantilla</button>
+        <button type="button" className="editorial-button editorial-button--primary" disabled={busy || !form || !dirty && !!selected} onClick={() => void save()}>Guardar borrador de plantilla</button>
+      </div>
+    </header>
+    {error && <p className="editorial-message editorial-message--error" role="alert">{error}</p>}
+    {notice && <p className="editorial-message" role="status">{notice}</p>}
+    {selected && <div className="editorial-status" aria-label="Estado de la plantilla">
+      <span className="status-pill">Estado: {stateLabels[selected.state] ?? selected.state}</span>
+      <span className="status-pill">Revisión: {selected.revision}</span>
+      <span className="status-pill">Versión publicada: {selected.publications.at(-1)?.version ?? 'ninguna'}</span>
+      {dirty && <span className="status-pill status-pill--dirty">Cambios sin guardar</span>}
+    </div>}
+    <div className="editorial-layout">
+      <div className="editorial-main">
+        {form && <section className="editorial-card" aria-labelledby="template-structure-title">
+          <h2 id="template-structure-title">{selected ? 'Estructura del borrador' : 'Nueva plantilla'}</h2>
+          <div className="editorial-field"><label htmlFor="template-title">Título *</label>
+            <input id="template-title" value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></div>
+          <div className="editorial-field"><label htmlFor="template-description">Descripción</label>
+            <textarea id="template-description" rows={3} value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></div>
+          <div className="editorial-field"><label htmlFor="template-mode">Modalidad</label>
+            <select id="template-mode" value={form.structure.mode} onChange={event => setForm({ ...form, structure: { ...form.structure, mode: event.target.value as Structure['mode'] } })}>
+              <option value="flexible">Flexible: las páginas pueden añadir componentes locales</option>
+              <option value="fixed">Fija: las páginas no modifican la estructura</option>
+            </select></div>
+          <fieldset aria-describedby="template-slots-help"><legend>Componentes de la plantilla</legend>
+            <p id="template-slots-help" className="field-description">Cada componente tiene una identidad estable: reordenar o renombrar no afecta a los datos de las páginas. El tipo no cambia; para otro tipo retire el componente y añada uno nuevo.</p>
+            {form.structure.slots.length === 0 && <p>La plantilla no tiene componentes.</p>}
+            <ol className="template-slots">{form.structure.slots.map((slot, index) => <li key={slot.slotId ?? `new-${index}`} data-slot-id={slot.slotId ?? ''}>
+              <fieldset><legend>{index + 1} · {typeLabel(slot.type)}{slot.slotId ? '' : ' (nuevo)'}{slot.source ? ' · incorporado desde una página' : ''}</legend>
+                <label htmlFor={`template-slot-${index + 1}-label`}>Nombre del componente {index + 1}</label>
+                <input id={`template-slot-${index + 1}-label`} value={slot.label} onChange={event => setSlots(form.structure.slots.map((item, at) => at === index ? { ...item, label: event.target.value } : item))} />
+                {slot.slotId && <p className="field-hint">Identificador estable: <code>{slot.slotId}</code></p>}
+                <div className="row-actions" role="group" aria-label={`Orden y retirada del componente ${index + 1}`}>
+                  <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)}>Subir componente {index + 1}</button>
+                  <button type="button" disabled={busy || index === form.structure.slots.length - 1} onClick={() => move(index, 1)}>Bajar componente {index + 1}</button>
+                  <button type="button" disabled={busy} onClick={() => { setSlots(form.structure.slots.filter((_, at) => at !== index)); setNotice(`«${slot.label}» retirado del borrador. Los datos de las páginas se conservan.`) }}>Retirar componente {index + 1}</button>
+                </div>
+              </fieldset>
+            </li>)}</ol>
+            <label htmlFor="template-add-type">Tipo de componente</label>
+            <select id="template-add-type" value={addType} onChange={event => setAddType(event.target.value)}>
+              {workspace?.slotTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
+            </select>
+            <button type="button" disabled={busy} onClick={() => { setSlots([...form.structure.slots, { type: addType, label: typeLabel(addType) }]); setNotice(`${typeLabel(addType)} añadido al final del borrador.`) }}>Añadir componente a la plantilla</button>
+            {selected && selected.restorable.length > 0 && <div className="template-restorable"><p>Componentes retirados que pueden restaurarse con sus datos:</p>
+              <ul>{selected.restorable.filter(slot => !form.structure.slots.some(item => item.slotId === slot.slotId)).map(slot => <li key={slot.slotId}>
+                {slot.label} ({typeLabel(slot.type)}) <button type="button" disabled={busy} onClick={() => setSlots([...form.structure.slots, slot])}>Restaurar «{slot.label}»</button></li>)}</ul></div>}
+          </fieldset>
+        </section>}
+        {selected && <section className="editorial-card editorial-publication" aria-labelledby="template-flow-title">
+          <p className="editorial-eyebrow">FLUJO DE LA PLANTILLA</p><h2 id="template-flow-title">Revisión y publicación</h2>
+          <p className="editorial-card-description">Una persona distinta de la autora aprueba cada revisión. La publicación directa queda registrada como tal. Los borradores nunca afectan a las páginas públicas.</p>
+          {dirty && <p className="editorial-hint">Guarde el borrador antes de una acción del flujo.</p>}
+          <div className="editorial-actions" aria-label="Acciones de la plantilla">
+            {['draft', 'rejected'].includes(state ?? '') && <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('submit', 'Enviada a revisión.')}>Enviar plantilla a revisión</button>}
+            {state === 'in-review' && <><button className="editorial-button editorial-button--primary" disabled={busy || dirty} onClick={() => void transition('approve', 'Revisión aprobada.')}>Aprobar revisión de plantilla</button>
+              <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('reject', 'Revisión rechazada.')}>Rechazar revisión de plantilla</button></>}
+            {['in-review', 'approved', 'rejected'].includes(state ?? '') && <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('return', 'Devuelta a borrador.')}>Devolver plantilla a borrador</button>}
+          </div>
+          <ImpactPanel impact={selected.impact} typeLabel={typeLabel} />
+          {state !== 'published' && <>
+            <label className="impact-confirmation" htmlFor="impact-reviewed"><input id="impact-reviewed" type="checkbox" checked={reviewed} onChange={event => setReviewed(event.target.checked)} /> He revisado el impacto en páginas y sitios</label>
+            <div className="editorial-actions">
+              {state === 'approved' && <button className="editorial-button editorial-button--primary" disabled={!canPublish} onClick={() => void transition('publish', 'Plantilla publicada.', { impactHash: selected.impact.hash })}>Publicar revisión aprobada</button>}
+              <button className="editorial-button" disabled={!canPublish} onClick={() => { if (window.confirm('La publicación directa omite la revisión independiente y queda registrada como directa. ¿Continuar?')) void transition('publish', 'Plantilla publicada directamente.', { impactHash: selected.impact.hash, direct: true }) }}>Publicar directamente (administración global)</button>
+            </div>
+          </>}
+        </section>}
+        {selected && <section className="editorial-card" aria-labelledby="template-history-title">
+          <h2 id="template-history-title">Historial</h2>
+          <h3>Versiones publicadas</h3>
+          {selected.publications.length ? <ol className="template-publications">{[...selected.publications].reverse().map(item => <li key={item.version}>
+            Versión {item.version} (revisión {item.revision}) · {item.mode === 'direct' ? 'publicación directa' : `aprobada por usuario #${item.approver}`} · publicada por usuario #{item.publisher} · {item.publishedAt} · {item.structure.slots.length} componentes, {modeLabel(item.structure.mode).toLowerCase()}
+            {' '}<button type="button" disabled={busy || dirty} onClick={() => void transition('restore', `Estructura de la versión ${item.version} restaurada en un borrador nuevo.`, { version: item.version })}>Restaurar estructura de la versión {item.version}</button>
+          </li>)}</ol> : <p>Sin publicaciones.</p>}
+          <h3>Decisiones</h3>
+          <ul>{selected.events.map(item => <li key={item.id}>{item.occurred_at}: {actionLabels[item.action] ?? item.action}{item.mode ? ` (${item.mode === 'direct' ? 'directa' : 'aprobada'})` : ''} · revisión {item.revision} · {item.actor}</li>)}</ul>
+          {selected.promotions.length > 0 && <><h3>Incorporaciones desde páginas</h3>
+            <ul>{selected.promotions.map(item => <li key={item.slot_id}>Componente <code>{item.slot_id}</code> desde la página #{item.source_page} ({item.source_site}), revisión {item.revision}</li>)}</ul></>}
+        </section>}
+      </div>
+      <aside className="editorial-aside">
+        <section className="editorial-card"><h2>Plantillas</h2>
+          <label htmlFor="template-select">Plantilla</label>
+          <select id="template-select" disabled={busy} value={selectedId ?? ''} onChange={event => select(event.target.value ? Number(event.target.value) : null)}>
+            <option value="">Nueva plantilla</option>
+            {workspace?.templates.map(item => <option key={item.id} value={item.id}>{item.title} · {stateLabels[item.state] ?? item.state}{item.published_version ? ` · v${item.published_version}` : ''}</option>)}
+          </select>
+          <ul className="template-list">{workspace?.templates.map(item => <li key={item.id}>{item.title}: {modeLabel(item.mode)}, {item.pages} páginas vinculadas</li>)}</ul>
+        </section>
+        <DeriveCard busy={busy} run={run} initialSite={params.get('derivar') ? params.get('sitio') : null} initialPage={params.get('derivar') ? params.get('pagina') : null} />
+        <PromoteCard busy={busy} run={run} templates={workspace?.templates ?? []} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />
+      </aside>
+    </div>
+  </main>
+}
+
+function ImpactPanel({ impact, typeLabel }: { impact: Impact; typeLabel: (type: string) => string }) {
+  const pageText = (page: PageRef) => `${page.siteId} · ${page.title} (${page.revision === 'published' ? 'publicada' : 'borrador'})`
+  return <section className="template-impact" aria-labelledby="template-impact-title" data-testid="template-impact">
+    <h3 id="template-impact-title">Impacto de la publicación</h3>
+    <p>{impact.pages.length === 0 ? 'Ninguna página está vinculada.' : `${new Set(impact.pages.map(page => page.pageId)).size} páginas vinculadas en ${impact.sites.length} sitios (${impact.sites.map(site => `${site.name}: ${site.pages}`).join(', ')}).`}
+      {' '}Versión publicada actual: {impact.fromVersion ?? 'ninguna'}.{impact.fromMode && impact.fromMode !== impact.toMode ? ` Cambia de ${modeLabel(impact.fromMode).toLowerCase()} a ${modeLabel(impact.toMode).toLowerCase()}.` : ''}{impact.reordered ? ' Cambia el orden de los componentes.' : ''}</p>
+    {impact.added.length > 0 && <p>Componentes nuevos (llegan ocultos y sin contenido a las páginas existentes): {impact.added.map(slot => `${slot.label} (${typeLabel(slot.type)})`).join(', ')}.</p>}
+    {impact.removed.map(slot => <p key={slot.slotId}>Se retira «{slot.label}»: deja de mostrarse en {slot.pages.length} revisiones de página que conservan sus datos{slot.pages.length ? `: ${slot.pages.map(pageText).join('; ')}` : ''}.</p>)}
+    {impact.adopted.length > 0 && <p>Componentes locales que pasan a ocupar su componente promovido (sin duplicarse): {impact.adopted.map(item => pageText(item.page)).join('; ')}.</p>}
+    {impact.anchorConflicts.length > 0 && <p role="note">Componentes locales cuyo componente de referencia desaparece (conflicto que la página deberá resolver; no se publican mientras tanto): {impact.anchorConflicts.map(item => pageText(item.page)).join('; ')}.</p>}
+    {impact.fixedLocals.length > 0 && <p role="note">Componentes locales que una plantilla fija no publica: {impact.fixedLocals.map(item => pageText(item.page)).join('; ')}.</p>}
+    {impact.incompatible.length > 0 && <p className="field-warning" role="alert">Publicación bloqueada por datos incompatibles: {impact.incompatible.map(item => `${pageText(item.page)}: ${item.found} → ${item.expected}`).join('; ')}.</p>}
+    {impact.pages.length > 0 && <details><summary>Páginas vinculadas</summary><ul>{impact.pages.map(page => <li key={`${page.pageId}-${page.revision}`}>{pageText(page)}</li>)}</ul></details>}
+  </section>
+}
+
+function useSources(siteId: string, pageId: string) {
+  const [sources, setSources] = useState<Sources | null>(null)
+  useEffect(() => {
+    const query = new URLSearchParams({ ...(siteId ? { siteId } : {}), ...(siteId && pageId ? { pageId } : {}) })
+    request<Sources>('/api/templates/sources?' + query).then(setSources).catch(() => setSources(null))
+  }, [siteId, pageId])
+  return sources
+}
+
+function DeriveCard({ busy, run, initialSite, initialPage }: { busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; initialSite: string | null; initialPage: string | null }) {
+  const [siteId, setSiteId] = useState(initialSite ?? ''), [pageId, setPageId] = useState(initialPage ?? '')
+  const [title, setTitle] = useState(''), [mode, setMode] = useState('flexible')
+  const sources = useSources(siteId, pageId)
+  const free = sources?.page && sources.page.template == null
+  return <section className="editorial-card" aria-labelledby="derive-title">
+    <h2 id="derive-title">Crear plantilla desde una página libre</h2>
+    <p className="field-description">Reutiliza la estructura (tipos y orden), nunca los datos de la página. La plantilla nace en borrador y sigue el flujo de aprobación.</p>
+    <label htmlFor="derive-site">Sitio</label>
+    <select id="derive-site" value={siteId} onChange={event => { setSiteId(event.target.value); setPageId('') }}><option value="">Seleccionar</option>
+      {sources?.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name}</option>)}</select>
+    <label htmlFor="derive-page">Página</label>
+    <select id="derive-page" value={pageId} disabled={!siteId} onChange={event => setPageId(event.target.value)}><option value="">Seleccionar</option>
+      {sources?.pages?.filter(item => item.template_id == null).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+    {sources?.page && <p className="field-hint">{free ? `Componentes: ${sources.page.components.map(item => item.label).join(', ') || 'ninguno'}.` : 'La página ya está vinculada a una plantilla.'}</p>}
+    <label htmlFor="derive-title-input">Título de la plantilla</label>
+    <input id="derive-title-input" value={title} onChange={event => setTitle(event.target.value)} />
+    <label htmlFor="derive-mode">Modalidad</label>
+    <select id="derive-mode" value={mode} onChange={event => setMode(event.target.value)}><option value="flexible">Flexible</option><option value="fixed">Fija</option></select>
+    <button type="button" className="editorial-button" disabled={busy || !free || !title.trim()} onClick={() => void run({ action: 'derive', siteId, pageId, title, mode }, 'Plantilla creada en borrador a partir de la estructura de la página.')}>Crear plantilla en borrador</button>
+  </section>
+}
+
+function PromoteCard({ busy, run, templates, initial }: { busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; templates: ListItem[]
+  initial: { site: string | null; page: string | null; instance: string | null } | null }) {
+  const [siteId, setSiteId] = useState(initial?.site ?? ''), [pageId, setPageId] = useState(initial?.page ?? ''), [instanceId, setInstanceId] = useState(initial?.instance ?? '')
+  const [target, setTarget] = useState(''), [position, setPosition] = useState('end'), [label, setLabel] = useState('')
+  const [loaded, setLoaded] = useState<{ target: string; revision: number; slots: Slot[] } | null>(null)
+  const structure = loaded && loaded.target === target ? loaded : null
+  const sources = useSources(siteId, pageId)
+  const locals = useMemo(() => sources?.page?.components.filter(item => !item.slot && item.instanceId && item.type !== 'prose') ?? [], [sources])
+  useEffect(() => {
+    if (!target) return
+    request<Workspace>(`/api/templates/workspace?id=${target}`).then(next => setLoaded(next.selected ? { target, revision: next.selected.revision, slots: next.selected.structure.slots } : null), () => setLoaded(null))
+  }, [target])
+  const [placement, anchor] = position.split(':')
+  return <section className="editorial-card" aria-labelledby="promote-title">
+    <h2 id="promote-title">Incorporar componente local a una plantilla</h2>
+    <p className="field-description">Prepara un borrador de la plantilla con un componente nuevo. Tras aprobarlo y publicarlo, la página de origen conserva su contenido en ese componente (sin duplicarlo) y las demás páginas lo reciben oculto y vacío.</p>
+    <label htmlFor="promote-site">Sitio</label>
+    <select id="promote-site" value={siteId} onChange={event => { setSiteId(event.target.value); setPageId(''); setInstanceId('') }}><option value="">Seleccionar</option>
+      {sources?.sites.map(site => <option key={site.site_id} value={site.site_id}>{site.name}</option>)}</select>
+    <label htmlFor="promote-page">Página</label>
+    <select id="promote-page" value={pageId} disabled={!siteId} onChange={event => { setPageId(event.target.value); setInstanceId('') }}><option value="">Seleccionar</option>
+      {sources?.pages?.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+    <label htmlFor="promote-instance">Componente local</label>
+    <select id="promote-instance" value={instanceId} disabled={!pageId} onChange={event => setInstanceId(event.target.value)}><option value="">Seleccionar</option>
+      {locals.map(item => <option key={item.instanceId!} value={item.instanceId!}>{item.index + 1}. {item.label}{item.summary ? `: ${item.summary}` : ''}{item.hidden ? ' (oculto)' : ''}</option>)}</select>
+    <label htmlFor="promote-template">Plantilla de destino</label>
+    <select id="promote-template" value={target} onChange={event => setTarget(event.target.value)}><option value="">Seleccionar</option>
+      {templates.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+    <label htmlFor="promote-position">Posición en la plantilla</label>
+    <select id="promote-position" value={position} onChange={event => setPosition(event.target.value)}>
+      <option value="start">Al inicio</option>
+      {structure?.slots.flatMap(slot => [<option key={`b-${slot.slotId}`} value={`before:${slot.slotId}`}>Antes de «{slot.label}»</option>, <option key={`a-${slot.slotId}`} value={`after:${slot.slotId}`}>Después de «{slot.label}»</option>])}
+      <option value="end">Al final</option>
+    </select>
+    <label htmlFor="promote-label">Nombre del componente en la plantilla</label>
+    <input id="promote-label" value={label} onChange={event => setLabel(event.target.value)} />
+    <button type="button" className="editorial-button" disabled={busy || !instanceId || !structure} onClick={() => void run({ action: 'promote', id: target, expectedRevision: structure!.revision, siteId, pageId, instanceId, placement,
+      ...(anchor ? { anchor } : {}), ...(label.trim() ? { label } : {}) }, 'Incorporación preparada en un borrador de la plantilla.')}>Preparar incorporación</button>
+  </section>
+}
