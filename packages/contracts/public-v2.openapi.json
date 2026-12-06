@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa CMS public read API v2",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "ADR-007 §2.8: additive contracts for unified pages and published site settings. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability. 2.1.0 (TER-46/47, ADR-009): components arrive in the effective order decided by the CMS (latest publication of the linked global template combined with the approved page revision); each names its instance and origin, and `composition` traces the page revision and template publication used. Hidden instances are never part of the response."
   },
   "servers": [
@@ -12,6 +12,546 @@
   ],
   "security": [],
   "paths": {
+    "/public/v2/route": {
+      "get": {
+        "operationId": "getRoute",
+        "summary": "Resolver una ruta publicada",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "description": "Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^/(?!/)[A-Za-z0-9/_.-]*$"
+            }
+          }
+        ],
+        "description": "Cada parámetro se admite una sola vez. Se rechazan parámetros desconocidos.",
+        "responses": {
+          "200": {
+            "description": "Resolver una ruta publicada",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicRouteV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sitio, ruta o categoría pública no disponible",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Lectura pública no disponible",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v2/categories": {
+      "get": {
+        "operationId": "getCategories",
+        "summary": "Leer el árbol de categorías publicadas",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "description": "Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "description": "Cada parámetro se admite una sola vez. Se rechazan parámetros desconocidos.",
+        "responses": {
+          "200": {
+            "description": "Leer el árbol de categorías publicadas",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCategoriesV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sitio, ruta o categoría pública no disponible",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Lectura pública no disponible",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v2/listing": {
+      "get": {
+        "operationId": "getListing",
+        "summary": "Listar páginas publicadas de una categoría",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "description": "Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "^/(?!/)[A-Za-z0-9/_.-]*$",
+              "description": "Ruta canónica de la categoría. La portada no es una categoría."
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 10
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{2,320}\\.[A-Za-z0-9_-]{43}$",
+              "description": "Cursor opaco emitido por la respuesta anterior para el mismo sitio y categoría."
+            }
+          }
+        ],
+        "description": "Cada parámetro se admite una sola vez. Se rechazan parámetros desconocidos.",
+        "responses": {
+          "200": {
+            "description": "Listar páginas publicadas de una categoría",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicListingV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sitio, ruta o categoría pública no disponible",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error404"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Lectura pública no disponible",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error503"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v2/components": {
+      "get": {
+        "operationId": "getComponents",
+        "summary": "Leer el catálogo global de componentes",
+        "parameters": [],
+        "description": "Cada parámetro se admite una sola vez. Se rechazan parámetros desconocidos.",
+        "responses": {
+          "200": {
+            "description": "Leer el catálogo global de componentes",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicComponentsV2"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error400"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/v2/page": {
       "get": {
         "operationId": "getPageV2",
@@ -1202,6 +1742,381 @@
           },
           "composition": {
             "$ref": "#/components/schemas/Composition"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicRouteV2": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PublicPageV2"
+          },
+          {
+            "$ref": "#/components/schemas/PublicCategoryRouteV2"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "page": "#/components/schemas/PublicPageV2",
+            "category": "#/components/schemas/PublicCategoryRouteV2"
+          }
+        }
+      },
+      "PublicCategoryRouteV2": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "kind",
+          "siteId",
+          "pathname",
+          "title",
+          "summary",
+          "seo",
+          "breadcrumbs",
+          "components",
+          "listing"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          },
+          "kind": {
+            "const": "category"
+          },
+          "siteId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "pathname": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9]+(?:-[a-z0-9]+)*/){1,4}$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "seo": {
+            "type": "object",
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "indexIntent": {
+                "enum": [
+                  "index",
+                  "noindex"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/PublicLinkV2"
+            }
+          },
+          "components": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/PublicComponentV2"
+            },
+            "description": "Effective order decided by the CMS; renderers must not reorder, filter or merge."
+          },
+          "listing": {
+            "type": "object",
+            "required": [
+              "category"
+            ],
+            "properties": {
+              "category": {
+                "type": "string",
+                "maxLength": 240,
+                "pattern": "^/(?:[a-z0-9]+(?:-[a-z0-9]+)*/){1,4}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicCategoriesV2": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "categories"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          },
+          "siteId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "categories": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/PublicCategoryV2"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "description": "Hasta 4 niveles y 1000 categorías en total. Si se excede el límite se devuelve 503."
+      },
+      "PublicCategoryV2": {
+        "type": "object",
+        "required": [
+          "pathname",
+          "title",
+          "children"
+        ],
+        "properties": {
+          "pathname": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9]+(?:-[a-z0-9]+)*/){1,4}$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "children": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/PublicCategoryV2"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicListingItemV2": {
+        "type": "object",
+        "required": [
+          "pathname",
+          "title",
+          "summary",
+          "seo",
+          "image"
+        ],
+        "properties": {
+          "pathname": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(.*/)?$",
+            "description": "Canonical route: starts and ends with /."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "seo": {
+            "type": "object",
+            "required": [
+              "title",
+              "description",
+              "indexIntent"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "indexIntent": {
+                "enum": [
+                  "index",
+                  "noindex"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "title",
+                  "alt",
+                  "urls"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "alt": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "urls": {
+                    "type": "object",
+                    "required": [
+                      "original",
+                      "card",
+                      "hero"
+                    ],
+                    "properties": {
+                      "original": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "pattern": "^/public/v1/image\\?"
+                      },
+                      "card": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "pattern": "^/public/v1/image\\?"
+                      },
+                      "hero": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "pattern": "^/public/v1/image\\?"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null",
+                "description": "La composición pública carece de imágenes."
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicListingV2": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "siteId",
+          "category",
+          "items",
+          "hasMore",
+          "nextCursor"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          },
+          "siteId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^/(?:[a-z0-9]+(?:-[a-z0-9]+)*/){1,4}$"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "$ref": "#/components/schemas/PublicListingItemV2"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{2,320}\\.[A-Za-z0-9_-]{43}$"
+              },
+              {
+                "type": "null",
+                "description": "Última página."
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Orden ascendente por ruta canónica. Cada página se lee en un snapshot propio."
+      },
+      "PublicComponentsV2": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "components"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          },
+          "components": {
+            "type": "array",
+            "maxItems": 13,
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "versions"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "heading",
+                    "rich-text",
+                    "faq",
+                    "image",
+                    "video",
+                    "gallery",
+                    "list",
+                    "links",
+                    "itinerary",
+                    "table",
+                    "cta",
+                    "related-content",
+                    "hero"
+                  ]
+                },
+                "versions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 13
           }
         },
         "additionalProperties": false

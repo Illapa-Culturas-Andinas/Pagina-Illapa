@@ -1,15 +1,16 @@
+
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
 
-const upstream = process.env.CMS_TEST_REST_URL
-assert.equal(upstream, 'http://127.0.0.1:31641', 'Run the disposable TER-40 CMS fixture first')
+const upstream = new URL(process.env.CMS_TEST_REST_URL ?? '')
+assert.equal(upstream.hostname, '127.0.0.1', 'Use the disposable TER-13 CMS fixture')
 
-test('market routes preserve 404, report CMS failures and count fresh CMS reads', { timeout: 60_000 }, async t => {
+test('production routes, governed listing, withdrawal and CMS errors', { timeout: 90_000 }, async t => {
   let unavailable = () => false
-  let mismatch = false
+  let withdrawnHome = false
   const observed = []
   const proxy = createServer(async (req, res) => {
     const url = new URL(req.url, upstream)
@@ -18,14 +19,14 @@ test('market routes preserve 404, report CMS failures and count fresh CMS reads'
       res.writeHead(503).end('private-upstream-error')
       return
     }
+    if (withdrawnHome && url.pathname === '/public/v2/route' &&
+      url.searchParams.get('siteId') === 'illapa-en' && url.searchParams.get('path') === '/') {
+      res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":{"code":"NOT_FOUND","message":"Content unavailable"}}')
+      return
+    }
     try {
       const source = await fetch(url)
-      if (mismatch && url.pathname === '/public/v2/settings' && source.ok) {
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ ...await source.json(), locale: 'es' }))
-        return
-      }
-      res.writeHead(source.status, { 'Content-Type': source.headers.get('content-type') ?? 'text/plain' })
+      res.writeHead(source.status, { 'content-type': source.headers.get('content-type') ?? 'text/plain' })
       res.end(Buffer.from(await source.arrayBuffer()))
     } catch {
       res.writeHead(502).end()
@@ -58,45 +59,56 @@ test('market routes preserve 404, report CMS failures and count fresh CMS reads'
 
   const read = async path => {
     observed.length = 0
-    const start = performance.now()
-    const response = await fetch(origin + path, { signal: AbortSignal.timeout(15_000) })
+    const started = performance.now()
+    const response = await fetch(origin + path, { signal: AbortSignal.timeout(20_000) })
     const html = await response.text()
-    return { status: response.status, html, ms: Math.round(performance.now() - start) }
+    return { status: response.status, html, ms: Math.round(performance.now() - started), requests: [...observed] }
   }
-  for (const [path, expected, count] of [
-    ['/pt/recursos/', 200, 5], ['/pt/cultura/festivales/', 200, 7], ['/pt/ausente-ter40/', 404, 8],
+
+  for (const [path, expected, text, count] of [
+    ['/', 200, /<h2[^>]*>Componente de portada en<\/h2>/, 4],
+    ['/destinos/cusco/a-primaria/', 200, /<h2[^>]*>Visible<\/h2>/, 5],
+    ['/destinos/cusco/', 200, /fixture-000/, 6],
   ]) {
     await read(path)
     const samples = []
-    for (let sample = 0; sample < 5; sample++) {
-      const { status, ms } = await read(path)
+    for (let sample = 0; sample < 12; sample++) {
+      const { status, html, ms, requests } = await read(path)
       assert.equal(status, expected, path)
-      assert.equal(observed.length, count, JSON.stringify(observed))
-      // Next renders the document metadata again for the 404 response.
-      assert.equal(new Set(observed).size, expected === 404 ? count - 1 : count)
+      assert.match(html, text)
+      assert.equal(requests.length, count, JSON.stringify(requests))
+      assert.equal(new Set(requests).size, count, 'metadata and rendering share the read')
+      assert.ok(requests.every(request => !request.startsWith('/public/v1/')))
       samples.push(ms)
     }
     samples.sort((a, b) => a - b)
-    t.diagnostic(path + ' → ' + expected + ', ' + count + ' CMS reads, median ' + samples[2] + ' ms, samples ' + samples.join(', '))
+    t.diagnostic(`${path} → ${count} lecturas HTTP al CMS; p50 ${samples[5]} ms, p95 ${samples[11]} ms; muestras ${samples.join(', ')}`)
   }
 
-  mismatch = true
-  const locale = await read('/pt/recursos/')
-  assert.match(locale.html, /<html lang="pt"/)
-  assert.match(locale.html, /aria-label="Navegação principal"/)
-  assert.match(locale.html, /aria-label="Redes sociais"/)
-  assert.match(locale.html, /aria-label="Navegação do rodapé"/)
-  assert.match(serverLog, /Locale differs from route market for illapa-pt/)
-  mismatch = false
+  const category = await read('/destinos/cusco/')
+  const next = category.html.match(/href="([^"]+cursor=[^"]+)"/)?.[1]
+  assert.ok(next)
+  const second = await read(next)
+  assert.equal(second.status, 200)
+  assert.doesNotMatch(second.html, /fixture-000/)
+  assert.match(second.html, /fixture-013/)
 
-  for (const stage of ['/public/v2/page', '/public/v1/content', '/public/v1/term']) {
-    unavailable = url => url.pathname === stage && url.searchParams.get('pathname') !== '/'
-    const failure = await read('/pt/cultura/festivales/')
-    assert.equal(failure.status, 500, stage)
+  const absent = await read('/ausente-ter13/')
+  assert.equal(absent.status, 404)
+  const robots = await read('/robots.txt')
+  assert.equal(robots.status, 200)
+  assert.equal(robots.requests.length, 0)
+
+  for (const [path, operation] of [['/', 'route'], ['/destinos/cusco/a-primaria/', 'route'], ['/destinos/cusco/', 'listing']]) {
+    unavailable = url => url.pathname === '/public/v2/' + operation &&
+      (operation === 'listing' || url.searchParams.get('path') === path)
+    const failure = await read(path)
+    assert.equal(failure.status, 500, path)
     assert.doesNotMatch(failure.html, /private-upstream-error/)
   }
-  unavailable = () => true
-  const home = await read('/pt/')
-  assert.equal(home.status, 200)
-  assert.doesNotMatch(home.html, /<nav\b/)
+  unavailable = () => false
+  withdrawnHome = true
+  const withdrawn = await read('/')
+  assert.equal(withdrawn.status, 200)
+  assert.doesNotMatch(withdrawn.html, /Componente de portada en|Portada en/)
 })

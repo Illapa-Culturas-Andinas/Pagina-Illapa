@@ -78,7 +78,7 @@ test('2.1.0: instance origin, slot and composition are accepted by both validato
     assert.equal(isPublicPageV2(value), true)
     assert.equal(validate(value), true, JSON.stringify(validate.errors))
   }
-  assert.equal(spec.info.version, '2.1.0')
+  assert.equal(spec.info.version, '2.2.0')
 })
 
 test('2.1.0: both reject malformed composition data', () => {

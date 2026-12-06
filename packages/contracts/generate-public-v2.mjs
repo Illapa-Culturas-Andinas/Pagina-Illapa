@@ -2,6 +2,8 @@
 // (public-page-v2.ts); parameters, errors and headers mirror v1 (public/query.ts, public/http.ts).
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { navigationOpenAPI } from './public-navigation-v2.openapi.mjs'
+import { generatePublicV2Client } from './generate-public-v2-client.mjs'
 import { settingsImageOpenAPI, settingsOpenAPI } from './public-settings-v2.openapi.mjs'
 
 import { publicSettingsImageV2Path } from './public-settings-v2.ts'
@@ -50,13 +52,22 @@ const siteId = { name: 'siteId', in: 'query', required: true,
   description: 'Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.',
   schema: { type: 'string', maxLength: 64, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$' } }
 
+const page = object(['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'summary', 'seo', 'breadcrumbs', 'components'], {
+      schemaVersion: { const: 2 }, kind: { const: 'page' }, siteId: text(64), pathname: route, title: text(500), summary: text(4000),
+      seo: object(['title', 'description', 'indexIntent'], { title: text(500), description: text(4000), indexIntent: { enum: ['index', 'noindex'] } }),
+      breadcrumbs: array(ref('PublicLinkV2'), 10),
+      components: array(ref('PublicComponentV2'), 100, { description: 'Effective order decided by the CMS; renderers must not reorder, filter or merge.' }),
+      composition: ref('Composition'),
+    })
+const navigation = navigationOpenAPI({ array, object, ref, reply, siteId, page })
+
 const document = {
   openapi: '3.1.0',
-  info: { title: 'Illapa CMS public read API v2', version: '2.1.0',
+  info: { title: 'Illapa CMS public read API v2', version: '2.2.0',
     description: 'ADR-007 §2.8: additive contracts for unified pages and published site settings. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability. 2.1.0 (TER-46/47, ADR-009): components arrive in the effective order decided by the CMS (latest publication of the linked global template combined with the approved page revision); each names its instance and origin, and `composition` traces the page revision and template publication used. Hidden instances are never part of the response.' },
   servers: [{ url: '/' }],
   security: [],
-  paths: { '/public/v2/page': { get: {
+  paths: { ...navigation.paths, '/public/v2/page': { get: {
     operationId: 'getPageV2', summary: 'Read a published unified page',
     parameters: [
       siteId,
@@ -80,13 +91,8 @@ const document = {
   } }, [publicSettingsImageV2Path]: settingsImageOpenAPI(siteId) },
   components: { schemas: {
     ...settingsOpenAPI({ array, object, ref }),
-    PublicPageV2: object(['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'summary', 'seo', 'breadcrumbs', 'components'], {
-      schemaVersion: { const: 2 }, kind: { const: 'page' }, siteId: text(64), pathname: route, title: text(500), summary: text(4000),
-      seo: object(['title', 'description', 'indexIntent'], { title: text(500), description: text(4000), indexIntent: { enum: ['index', 'noindex'] } }),
-      breadcrumbs: array(ref('PublicLinkV2'), 10),
-      components: array(ref('PublicComponentV2'), 100, { description: 'Effective order decided by the CMS; renderers must not reorder, filter or merge.' }),
-      composition: ref('Composition'),
-    }),
+    PublicPageV2: page,
+    ...navigation.schemas,
     ComponentInstance: { description: 'Instance a component comes from. Absent on the introduction projected from the page body.', oneOf: [
       object(['id', 'origin', 'slotId'], { id: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' }, origin: { const: 'template' },
         slotId: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]+$', description: 'Stable slot identity of the linked global template.' } }),
@@ -111,7 +117,9 @@ const document = {
   } },
 }
 
+export const clientV2 = generatePublicV2Client(document)
 export const specV2 = JSON.stringify(document, null, 2) + '\n'
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(fileURLToPath(new URL('./public-v2.openapi.json', import.meta.url)), specV2)
+  writeFileSync(fileURLToPath(new URL('./public-v2.client.ts', import.meta.url)), clientV2)
 }

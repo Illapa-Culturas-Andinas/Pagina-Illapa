@@ -1,6 +1,6 @@
-import Link from 'next/link'
+import { InternalLink } from './internal-link'
 import type { PublicComponentV2 } from '../../../adapters/public-page-v2'
-import { qaRouteHref, type QaRenderContext } from '../qa-helpers'
+import type { QaRenderContext } from '../qa-helpers'
 import styles from '../qa-page.module.css'
 
 type Props = {
@@ -15,7 +15,7 @@ export function RelatedContentBlock({ component, context }: Props) {
       <ul className={styles.linksList}>
         {component.items.map((item, index) => (
           <li key={`${item.pathname}-${index}`}>
-            <Link href={qaRouteHref(context.locale, item.pathname)}>{item.title}</Link>
+            <InternalLink pathname={item.pathname} context={context}>{item.title}</InternalLink>
           </li>
         ))}
       </ul>
