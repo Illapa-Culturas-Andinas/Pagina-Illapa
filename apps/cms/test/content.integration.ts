@@ -3,6 +3,7 @@ import Ajv from 'ajv'
 import openapi from '../../../packages/contracts/public-v1.openapi.json'
 import { PublicV1Client, PublicV1HttpError } from '../../../packages/contracts/public-v1.client.ts'
 import { verifyRouteEvidence } from './route-evidence.integration'
+import { fixtureOwnerPool } from './owner-fixture'
 import { verifyMedia } from './media.integration'
 import { verifyPolicies } from './policy.integration'
 import { verifyPublicContract } from './public-contract.integration'
@@ -21,6 +22,7 @@ if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') t
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'Real REST server required')
 const payload = await getPayload({ config })
+const fixtureOwner = fixtureOwnerPool(payload)
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
 const validatePublicWire = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicContentV1' })
 const password = 'ter10-disposable-editorial-password'
@@ -64,7 +66,7 @@ try {
   assert.equal(originDenied.status, 403)
   const dualRole = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
     data: { user: editor.id, site: sites[0].id, role: 'reviewer' } })
-  const { asset, pending, withdraw } = await verifyMedia(payload, users, tokens, rest)
+  const { asset, pending, withdraw } = await verifyMedia(payload, users, tokens, rest, fixtureOwner)
   await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id: dualRole.id })
   const mediaReferences = [{ asset, usage: 'gallery' }]
   await assert.rejects(() => create('pages', '/wrong-media-kind/', { mediaReferences: [{ asset, usage: 'document' }] }))
@@ -355,7 +357,7 @@ try {
   await assert.rejects(() => call(editor, 'pages', action('edit', home, { pageKind: 'institutional' })), /portada/)
   const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/', { title: 'Other site private home' }) })
   assert.ok(otherHome.id)
-  await verifyRouteEvidence(payload)
+  await verifyRouteEvidence(payload, fixtureOwner)
   const emptySelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [] }]
   const validSelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [{ relationTo: 'tours', value: Number(docs.tours!.id) }] }]
   for (const mode of ['Local API', 'REST']) {
@@ -388,7 +390,7 @@ try {
         // Simulate a legacy in-review snapshot accepted by the previous validator.
         // The native revision and hash are unchanged; current approval must refuse it.
         await payload.db.pool.query("UPDATE editorial_resources SET state='in-review' WHERE collection='pages' AND document_id=$1", [selection.id])
-        await payload.db.pool.query("INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action) VALUES('pages',$1,$2,$3,'submit')", [selection.id, selection.version, editor.id])
+        await fixtureOwner.query("INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action) VALUES('pages',$1,$2,$3,'submit')", [selection.id, selection.version, editor.id])
         await assert.rejects(() => call(reviewer, 'pages', action('approve', selection)), /sections.items.*obligatorio/)
         assert.equal((await http('/api/pages/editorial', tokens[1], action('approve', selection))).status, 400)
         assert.equal((await payload.db.pool.query("SELECT count(*) FROM editorial_events WHERE collection='pages' AND document_id=$1 AND action='approve'", [selection.id])).rows[0].count, '0')
@@ -498,7 +500,7 @@ try {
   await publish('tours', related)
   const hub = await create('pages', '/hubs/salkantay-fixture/', { title: 'Salkantay commercial hub fixture', tours: [Number(related.id)] })
   await publish('pages', hub)
-  const diagnosedPage = await verifyDraftDiagnostics({ payload, rest, tokens, users, admin, site: sites[0], asset, related, create, call })
+  const diagnosedPage = await verifyDraftDiagnostics({ payload, fixtureOwner, rest, tokens, users, admin, site: sites[0], asset, related, create, call })
   for (const change of [{ itinerary: [{ stage: 2, title: 'Changed', description: rich('Changed itinerary') }] }, { faq: [{ question: 'Changed?', answer: 'Changed FAQ' }] }, { destinations: [] }]) {
     const before = await payload.findByID({ collection: 'tours', id: related.id, user: editor, overrideAccess: false, draft: false, depth: 0 })
     const edited = await call(editor, 'tours', action('edit', related, change))
@@ -745,4 +747,7 @@ try {
   // The fixtures must not leak into later suites: the test actors stop seeing the market sites.
   for (const id of homeGrants) await payload.delete({ collection: 'site-memberships', id, user: admin, overrideAccess: false })
   console.log('TER-13 market homes: anonymous v1 read, market isolation, published snapshots and read-only endpoint passed')
-} finally { await payload.destroy() }
+} finally {
+  if (fixtureOwner !== payload.db.pool) await fixtureOwner.end()
+  await payload.destroy()
+}

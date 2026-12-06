@@ -3,8 +3,8 @@ import type { Payload } from 'payload'
 
 /** Real constraint errors must match SQLSTATE and constraint identity. A broken
  * connection, missing FK fixture or unrelated SQL error must fail this suite. */
-export async function verifyRouteEvidence(payload: Payload) {
-  const client = await payload.db.pool.connect()
+export async function verifyRouteEvidence(payload: Payload, fixtureOwner = payload.db.pool) {
+  const client = await fixtureOwner.connect()
   const count = await payload.db.pool.query('SELECT count(*) FROM route_events')
   try {
     await client.query('BEGIN')

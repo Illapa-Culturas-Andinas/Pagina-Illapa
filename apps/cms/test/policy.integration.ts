@@ -59,13 +59,15 @@ export async function verifyPolicies(payload: Payload, base: string, token: stri
   const revised = await call(editor, { action: 'edit', id: doc.id, expectedVersion: doc.version, content: { title: 'Held' } })
   const held = (user: TypedUser, action: string) => call(user, { action, id: doc.id, expectedVersion: revised.version })
   await held(editor, 'submit')
-  await assert.rejects(() => held(reviewer, 'approve'), /unavailable/)
+  await assert.rejects(() => held(reviewer, 'approve'), /Recurso editorial no disponible\./)
   assert.equal((await held(publisher, 'approve')).state, 'approved')
   await assert.rejects(() => held(publisher, 'publish'), /does not allow publication/)
   for (const { id } of cleanup) await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id })
+  const immutable = (error: { code?: string; message?: string }) =>
+    error.code === '42501' || error.code === '23514' && /immutable/.test(error.message ?? '')
   for (const table of ['editorial_policies', 'policy_delegations']) {
-    await assert.rejects(() => payload.db.pool.query('UPDATE ' + table + ' SET actor=actor'), /immutable/)
-    await assert.rejects(() => payload.db.pool.query('TRUNCATE ' + table + ' CASCADE'), /immutable/)
+    await assert.rejects(() => payload.db.pool.query('UPDATE ' + table + ' SET actor=actor'), immutable)
+    await assert.rejects(() => payload.db.pool.query('TRUNCATE ' + table + ' CASCADE'), immutable)
   }
   // Invalid input is a validation error, not a database failure.
   for (const reviewers of [0, 1.5, 9]) {
@@ -76,7 +78,7 @@ export async function verifyPolicies(payload: Payload, base: string, token: stri
   await assert.rejects(() => policy(1, 1, admin, 'ter10-unknown'), /Indique un sitio válido/)
   // Direct SQL that bypasses the hooks cannot mint authority.
   await assert.rejects(() => payload.db.pool.query(`INSERT INTO policy_delegations (site_key,user_id,decision,actor)
-    VALUES ($1,$2,'grant',$3)`, [siteKey, publisher.id, editor.id]), /governance authority/)
+    VALUES ($1,$2,'grant',$3)`, [siteKey, publisher.id, editor.id]), /governance authority|attestation required/)
   await assert.rejects(() => payload.db.pool.query(`INSERT INTO editorial_policies (site_key,model,revision,reviewers,actor)
-    VALUES ($1,$2,9,1,$3)`, [siteKey, model, editor.id]), /governance authority/)
+    VALUES ($1,$2,9,1,$3)`, [siteKey, model, editor.id]), /governance authority|attestation required/)
 }
