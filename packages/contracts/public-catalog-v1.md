@@ -1,4 +1,4 @@
-﻿# Lectura pública del catálogo v1
+# Lectura pública del catálogo v1
 
 Los endpoints de catálogo (`listing`, `settings` y `term`) requieren un `siteId` activo e incluido en `PUBLIC_READ_SITE_IDS`. Las respuestas, incluso los errores, llevan `Cache-Control: private, no-store, max-age=0` y `X-Robots-Tag: noindex, nofollow`. Los tipos y validadores para consumidores están en `public-catalog-v1.ts`.
 
@@ -23,6 +23,8 @@ Los modelos de contenido entregan título, ruta y resumen. Los términos entrega
 `GET /public/v1/settings?siteId=fixture`
 
 Devuelve `schemaVersion`, `siteId`, `title`, `tagline` opcional, `locale`, `market`, `logo` (anulable), `contact` y `seo` opcionales y los arreglos ordenados `mainNavigation` y `footerNavigation`. Cada enlace contiene `label` y `pathname`; los principales pueden llevar `children` (un nivel, hasta 25). Un destino que pierde su disponibilidad pública desaparece de la navegación y un padre no disponible oculta su submenú. Los ajustes deben tener una versión publicada. Colores, tipografías y composición no son ajustes del CMS: se deciden en código en `apps/web`.
+
+Desde TER-40, la navegación ampliada se consume en [`/public/v2/settings`](../../docs/content-model/SITE_SETTINGS.md). El DTO v1 conserva sus campos y solo incluye enlaces internos compatibles.
 
 ## Término
 

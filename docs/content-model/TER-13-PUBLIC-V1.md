@@ -1,6 +1,6 @@
 # TER-13 Fase A: lectura pública de contenido v1
 
-> Estado del candidato: `GET /public/v1/content`, `listing`, `settings`, `term`, `records`, `record` y `GET/HEAD /public/v1/image` (contrato 1.1.1) estan implementados en `apps/cms/src/public/` y sujetos a allowlist, no-store y noindex. Los parrafos de Fase A y B siguientes conservan contexto historico; no describen una fusion a `main` ni la aceptacion del contrato por Royer. Consulte [el contrato de catalogo](../../packages/contracts/public-catalog-v1.md) para filtros, paginacion, navegacion y errores vigentes.
+> Estado del candidato: `GET /public/v1/content`, `listing`, `settings`, `term`, `records`, `record` y `GET/HEAD /public/v1/image` (contrato 1.2.0) estan implementados en `apps/cms/src/public/` y sujetos a allowlist, no-store y noindex. Los parrafos de Fase A y B siguientes conservan contexto historico; no describen una fusion a `main` ni la aceptacion del contrato por Royer. Consulte [el contrato de catalogo](../../packages/contracts/public-catalog-v1.md) para filtros, paginacion, navegacion y errores vigentes.
 
 ## Ampliación del 26/11/2026
 
