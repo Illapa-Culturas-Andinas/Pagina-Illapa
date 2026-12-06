@@ -73,7 +73,7 @@ export async function verifyPolicies(payload: Payload, base: string, token: stri
       body: JSON.stringify({ siteKey, model, revision: 4, reviewers }) })).ok, false)
     await assert.rejects(() => payload.create({ collection: 'editorial-policies', user: admin, data: { siteKey, model, revision: 4, reviewers } }))
   }
-  await assert.rejects(() => policy(1, 1, admin, 'ter10-unknown'), /Unknown Site ID/)
+  await assert.rejects(() => policy(1, 1, admin, 'ter10-unknown'), /Indique un sitio válido/)
   // Direct SQL that bypasses the hooks cannot mint authority.
   await assert.rejects(() => payload.db.pool.query(`INSERT INTO policy_delegations (site_key,user_id,decision,actor)
     VALUES ($1,$2,'grant',$3)`, [siteKey, publisher.id, editor.id]), /governance authority/)
