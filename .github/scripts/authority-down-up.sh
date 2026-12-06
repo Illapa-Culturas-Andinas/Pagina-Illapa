@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# TER-34 (P2-1): migrate:down of 20261202_120000_identity_attestation and then of
-# 20261127_100001_db_authority must revert their functions and privileges together
-# and leave the runtime role operational; up must restore enforcement on the same
-# data. Runs only on a new disposable clone inside the ephemeral CI PostgreSQL
-# service, with CI-only role passwords.
+# Rehearse the authority migrations on a new disposable clone. Exercise
+# account and membership inserts and their audit as illapa_app on the legacy
+# schema, then verify their conversion and attested workflows after the up.
 set -euo pipefail
 : "${POSTGRES_SERVICE_ID:?CI postgres service container required}"
 : "${ILLAPA_DB_OWNER_PASSWORD:?}" "${ILLAPA_DB_APP_PASSWORD:?}" "${ILLAPA_DB_READONLY_PASSWORD:?}"
@@ -27,15 +25,19 @@ oid="$(q 'SELECT oid FROM pg_database WHERE datname = current_database()')"
 q "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$oid,\"expiresAt\":$(date -u -d '+1 hour' +%s)}'"
 disposable() { ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" DATABASE_URL="$owner" "$@"; }
 disposable cms test:authorization-migration
-# Payload reverts a whole batch. Revert dependents first, without taking down unrelated schema.
-migrations=(20261205_110200_ter45_user_authority 20261205_110100_ter44_capability_publication 20261205_110000_ter45_roles
-  20261202_120000_identity_attestation 20261127_100001_db_authority)
-for index in "${!migrations[@]}"; do
-  q "UPDATE payload_migrations SET batch = batch + ${#migrations[@]} - $index WHERE name = '${migrations[index]}'"
+# Payload reverts a batch in descending migration-name order. Place the
+# dependent migrations together and keep each older authority stage separate.
+dependents=(20261206_020000_ter45_separation_of_duties 20261206_010000_mvp_template_capabilities
+  20261206_002754_ter40_site_config 20261205_233000_ter47_promotions 20261205_232030_ter46_templates
+  20261205_110200_ter45_user_authority 20261205_110100_ter44_capability_publication 20261205_110000_ter45_roles)
+for migration in "${dependents[@]}"; do
+  q "UPDATE payload_migrations SET batch = batch + 3 WHERE name = '$migration'"
 done
+q "UPDATE payload_migrations SET batch = batch + 2 WHERE name = '20261202_120000_identity_attestation'"
+q "UPDATE payload_migrations SET batch = batch + 1 WHERE name = '20261127_100001_db_authority'"
 down() { disposable cms exec payload migrate:down; }
-for migration in "${migrations[@]:0:3}"; do
-  down
+down
+for migration in "${dependents[@]}"; do
   test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '$migration'")" = 0
 done
 down
@@ -47,13 +49,29 @@ test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '20261127_100001
 test "$(q "SELECT to_regprocedure('public.illapa_apply_privileges()') IS NULL AND to_regnamespace('illapa_vault') IS NULL")" = t
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT') AND has_sequence_privilege('illapa_app', 'editorial_events_id_seq', 'USAGE')")" = t
 
-# Exercise the schema that actually exists at this point, before the runtime
-# application regained its dependency on the new role and attestation columns.
-pg psql -U illapa_app -d "$clone" -v ON_ERROR_STOP=1 -q -c \
-  "INSERT INTO users (email, role) VALUES ('authority-legacy@example.test', 'administrator')"
+# The current CMS depends on columns introduced by the migrated schema.
+# Exercise the older interface directly, including its caller-owned audit.
+pg psql -U illapa_app -d "$clone" -v ON_ERROR_STOP=1 -q -c "
+  INSERT INTO users (email, role) VALUES ('authority-legacy@example.test', 'administrator'),
+    ('authority-legacy-editor@example.test', 'member');
+  INSERT INTO sites (site_id, name, primary_locale, status)
+    VALUES ('authority-legacy', 'Legacy authority', 'es', 'active');
+  SELECT set_config('illapa.actor', id::text, true) FROM users WHERE email = 'authority-legacy@example.test';
+  INSERT INTO site_memberships (user_id, site_id, role, created_at, updated_at)
+    SELECT u.id, s.id, 'editor', now(), now() FROM users u CROSS JOIN sites s
+    WHERE u.email = 'authority-legacy-editor@example.test' AND s.site_id = 'authority-legacy'"
+legacy_audit() {
+  pg psql -U illapa_app -d "$clone" -v ON_ERROR_STOP=1 -Atc \
+    "SELECT id, actor_id, user_id, site_id, operation, role, occurred_at FROM membership_events ORDER BY id"
+}
+legacy_event="$(legacy_audit)"
+test -n "$legacy_event"
 DATABASE_URL="$owner" cms migrate
 DATABASE_URL="$owner" cms attestation:key
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT')")" = f
+test "$(legacy_audit)" = "$legacy_event"
+test "$(q "SELECT NOT has_function_privilege('illapa_app', 'illapa_global_capabilities_before_separation(integer)', 'EXECUTE')
+  AND NOT has_function_privilege('illapa_app', 'illapa_site_capabilities_before_separation(integer, integer)', 'EXECUTE')")" = t
 AUTHORITY_PHASE=up DATABASE_URL="$app" NODE_ENV=production cms exec payload run test/authority-down.integration.ts
 # Rotation through the real CLI: the retired id must end up retired, and only it.
 retired() { q "SELECT retired_at IS NOT NULL FROM illapa_vault.attestation_keys WHERE key_id = '$1'"; }

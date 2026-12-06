@@ -35,6 +35,9 @@ try {
   if (phase === 'up') {
     const { rowCount } = await payload.db.pool.query("SELECT id FROM users WHERE email = 'authority-legacy@example.test' AND role = 'administrator'")
     assert.equal(rowCount, 1, 'account created as illapa_app with the legacy schema survives the upgrade')
+    const { rows: [legacy] } = await payload.db.pool.query(`SELECT illapa_has_site_capability(u.id, s.id, 'pages.create') AS allowed
+      FROM users u CROSS JOIN sites s WHERE u.email = 'authority-legacy-editor@example.test' AND s.site_id = 'authority-legacy'`)
+    assert.equal(legacy?.allowed, true, 'legacy membership grants editor authority after conversion')
   }
   const [existing] = (await payload.db.pool.query(`SELECT id FROM users WHERE role = 'administrator' ORDER BY id LIMIT 1`)).rows as { id: number }[]
   const seedDoc = existing ? await payload.findByID({ collection: 'users', id: existing.id, overrideAccess: true, depth: 0 })
@@ -58,14 +61,15 @@ try {
   for (const [whom, action] of [[editor, 'submit'], [reviewer, 'approve'], [publisher, 'publish']] as const) {
     await declarativeCommand(await createLocalReq({ user: whom }, payload), { action, id: record.id, expectedRevision: 1 })
   }
-  // TER-10: a routed destination through the editorial command.
-  const fields = editorialFields('destinations').map(field => 'name' in field ? field.name : '')
-  const call = async (whom: TypedUser, input: object) => editorialCommand(await createLocalReq({ user: whom }, payload), 'destinations', fields, input)
+  // Publish a routed page with separate author, reviewer and publisher accounts.
+  const fields = editorialFields('pages').map(field => 'name' in field ? field.name : '')
+  const call = async (whom: TypedUser, input: object) => editorialCommand(await createLocalReq({ user: whom }, payload), 'pages', fields, input)
   const rich = { root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1, direction: null,
     format: '', indent: 0, children: [{ type: 'text', version: 1, text: 'Synthetic', format: 0, detail: 0, mode: 'normal', style: '' }] }] } }
-  const pathname = `/authority-${stamp}/`
-  let doc = await call(editor, { action: 'create', siteId: site.siteId, content: { title: 'Authority', summary: 'Synthetic', body: rich, pathname,
-    seo: { title: 'Authority', description: 'Synthetic fixture', indexIntent: 'noindex' }, geographicDescription: 'Synthetic' } })
+  const slug = `authority-${stamp}`
+  const pathname = `/${slug}/`
+  let doc = await call(editor, { action: 'create', siteId: site.siteId, content: { title: 'Authority', summary: 'Synthetic', body: rich, slug,
+    seo: { title: 'Authority', description: 'Synthetic fixture', indexIntent: 'noindex' } } })
   for (const [whom, action] of [[editor, 'submit'], [reviewer, 'approve'], [publisher, 'publish']] as const) {
     doc = await call(whom, { action, id: doc.id, expectedVersion: doc.version })
   }
