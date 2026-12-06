@@ -2,7 +2,7 @@ import { snapshotVersions, snapshotMedia } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import type { CollectionSlug, Payload } from 'payload'
-import { getPublicProjection, record, id, requiredString, optionalString, array, contentMedia, isImageUsage, type PublicExtensionProjection, type RouteImageUse } from './projections'
+import { getPublicProjection, isV1Page, record, id, requiredString, optionalString, array, contentMedia, isImageUsage, type PublicExtensionProjection, type RouteImageUse } from './projections'
 import { verifiesFingerprint } from '../editorial/fingerprint'
 import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
@@ -154,7 +154,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
         continue
       }
       // ADR-007: v1 never links a unified page it cannot serve itself.
-      if (!v2 && collection === 'pages' && Reflect.get(targetSnapshot, 'pageKind') === 'generic') continue
+      if (!v2 && collection === 'pages' && !isV1Page(targetSnapshot as unknown as Record<string, unknown>)) continue
       const targetProjection = getPublicProjection(collection)!
       try {
         const targetData = targetSnapshot as unknown as Record<string, unknown>

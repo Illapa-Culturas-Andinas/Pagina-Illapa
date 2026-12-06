@@ -3,7 +3,7 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { verifiesFingerprint } from '../editorial/fingerprint'
 import { PublicReadError, type parseListingQuery } from './query'
-import { getPublicProjection, id, record } from './projections'
+import { getPublicProjection, id, isV1Page, record } from './projections'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import { hasRequiredMedia, projectRoute, publicationFields, requiredMedia } from './v1'
 import { activeSite } from './evidence'
@@ -49,7 +49,7 @@ async function availableRoutes(ctx: PublicContext, site: number, model: ContentM
     if (!record(snapshot) || String(native?.parent) !== row.document_id || id(snapshot.site) !== String(site) ||
       snapshot.pathname !== row.pathname || !verifiesFingerprint(snapshot, fields, site, row)) throw new PublicReadError(503)
     // ADR-007 §2.8: unified pages that v1 cannot represent are not listed by v1.
-    if (model === 'pages' && snapshot.pageKind === 'generic') return []
+    if (model === 'pages' && !isV1Page(snapshot)) return []
     try {
       return [{ pathname: row.pathname, media: requiredMedia(snapshot, projection.sections?.(snapshot) ?? []) }]
     } catch (error) {
