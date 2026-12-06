@@ -1,32 +1,29 @@
-import { isTermSlug } from '../../../../packages/contracts/public-catalog-v1.ts'
-import { PublicV1Client, PublicV1HttpError } from '../../../../packages/contracts/public-v1.client.ts'
-import { getCmsOrigin, readPublicPageV2 } from './public-page-v2'
 
-const unavailable = () => new Error('Published content unavailable')
+import { PublicV2Client, PublicV2HttpError } from '../../../../packages/contracts/public-v2.client.ts'
+import { getCmsOrigin } from './public-page-v2.ts'
+
+function publicClient() {
+  const origin = getCmsOrigin()
+  if (!origin) throw new Error('El contenido publicado no está disponible')
+  return new PublicV2Client(origin)
+}
 
 export async function readMarketRoute(siteId: string, pathname: string) {
-  const origin = getCmsOrigin()
-  if (!origin) throw unavailable()
-  const page = await readPublicPageV2(siteId, pathname)
-  if (page.status === 'published') return page.page
-  if (page.status === 'failed') throw unavailable()
-
-  const client = new PublicV1Client(origin)
   try {
-    const legacy = await client.getContent({ siteId, pathname })
-    return { kind: 'page' as const, ...legacy }
+    return await publicClient().getRoute({ siteId, path: pathname })
   } catch (error) {
-    if (!(error instanceof PublicV1HttpError) || error.status !== 404) throw unavailable()
+    if (error instanceof PublicV2HttpError && error.status === 404 && error.body?.error.code === 'NOT_FOUND') return null
+    throw new Error('El contenido publicado no está disponible')
   }
+}
 
-  const slug = pathname.split('/').at(-2)
-  if (!isTermSlug(slug)) return null
+export async function readMarketListing(siteId: string, category: string, cursor?: string) {
   try {
-    const term = await client.getTerm({ siteId, model: 'categories', slug })
-    const canonical = '/' + [...term.ancestors.map(parent => parent.slug), term.slug].join('/') + '/'
-    return canonical === pathname ? { kind: 'category' as const, ...term } : null
+    return await publicClient().getListing({ siteId, category, cursor })
   } catch (error) {
-    if (error instanceof PublicV1HttpError && error.status === 404) return null
-    throw unavailable()
+    // The category may be withdrawn between the two independent snapshots.
+    if (error instanceof PublicV2HttpError && error.status === 404 && error.body?.error.code === 'NOT_FOUND') return null
+    if (cursor && error instanceof PublicV2HttpError && error.status === 400 && error.body?.error.code === 'INVALID_REQUEST') return null
+    throw new Error('El listado publicado no está disponible')
   }
 }
