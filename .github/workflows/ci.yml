@@ -568,6 +568,17 @@ jobs:
       - name: Query budget log
         if: always()
         run: cat apps/cms/perf/results/benchmark.log || true
+      # The seed runs before the benchmark: without its log a seed failure has no evidence.
+      # Synthetic fixture data only; credentials in URLs and key=value pairs are masked.
+      - name: Seed and migration logs (sanitized)
+        if: failure()
+        run: |
+          for name in migrate attestation-key seed; do
+            file="apps/cms/perf/results/$name.log"
+            [ -f "$file" ] || continue
+            echo "=== $name"
+            tail -n 120 "$file" | sed -E 's#(postgres(ql)?://)[^@ ]+@#\1***@#g; s#((password|secret|token|key)["=: ]+)[^", ]+#\1***#Ig'
+          done
 
   inquiry-integration:
     runs-on: ubuntu-24.04
