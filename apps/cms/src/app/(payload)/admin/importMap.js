@@ -38,6 +38,7 @@ import { ModuleLinks as ModuleLinks_038fd4774fd45bedd99213775aeb91b4 } from '../
 import { MediaView as MediaView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { EditorialView as EditorialView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { SettingsView as SettingsView_588ed96c437ee37aa2dba697690970b0 } from '../../../admin/SettingsView'
+import { TemplatesView as TemplatesView_4b5b4e0f73faf98867a15b4d727b69e4 } from '../../../admin/templates/TemplatesView'
 import { HomeView as HomeView_69362432ca3200455c1eec573b9d1fd0 } from '../../../admin/HomeView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -83,6 +84,7 @@ export const importMap = {
   "/admin/EditorialView#MediaView": MediaView_8479265ddf735811df773cc71b5f9877,
   "/admin/EditorialView#EditorialView": EditorialView_8479265ddf735811df773cc71b5f9877,
   "/admin/SettingsView#SettingsView": SettingsView_588ed96c437ee37aa2dba697690970b0,
+  "/admin/templates/TemplatesView#TemplatesView": TemplatesView_4b5b4e0f73faf98867a15b4d727b69e4,
   "/admin/HomeView#HomeView": HomeView_69362432ca3200455c1eec573b9d1fd0,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

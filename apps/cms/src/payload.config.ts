@@ -40,6 +40,8 @@ export function createCMSConfig(): Config { return {
       actions: ['/admin/SiteSelector#SiteSelector'],
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' },
         configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' },
+        // TER-46/47: global templates module (authority is decided in the endpoints).
+        plantillas: { Component: '/admin/templates/TemplatesView#TemplatesView', path: '/plantillas' },
         dashboard: { Component: '/admin/HomeView#HomeView' } },
     },
   },

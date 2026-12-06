@@ -231,6 +231,10 @@ export async function workspace(req: PayloadRequest) {
   const routes = id ? await req.payload.db.pool.query('SELECT * FROM route_events WHERE site_id=$1 AND collection=$2 AND document_id=$3 ORDER BY id DESC LIMIT 100', [site.id, collection, id]) : { rows: [] }
   const inbound = id ? await req.payload.db.pool.query(`SELECT l.* FROM content_links l JOIN editorial_resources r ON r.collection=l.collection AND r.document_id=l.document_id
     WHERE r.site_id=$1 AND l.target_collection=$2 AND l.target_id=$3`, [site.id, collection, id]) : { rows: [] }
+  // TER-46/47: only a hint for showing global actions (promotion, derivation);
+  // the templates command decides with the authority re-read under its lock.
+  const authority = collection === 'pages' ? await req.payload.db.pool.query(`SELECT 1 FROM users WHERE id = $1 AND role = 'administrator'
+    AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)`, [user]) : { rows: [] }
   return Response.json({ sites, models: catalog, documents: documents.docs, totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
-    fields: model.fields.map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows })
+    fields: model.fields.map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows, templateAuthority: authority.rows.length > 0 })
 }
