@@ -1,4 +1,5 @@
 import { normalizePathname } from './pathname.ts'
+import type { PageKind } from '../profiles/model.ts'
 
 /** ADR-007 §2.5: canonical routes derive from the category hierarchy and the
  * page slug. Pure and deterministic; persistence, uniqueness and history stay
@@ -10,7 +11,8 @@ export const maxSegmentLength = 80
 
 const segmentPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
-export type PageProfile = 'generic' | 'home' | 'institutional' | 'tour' | 'destination' | 'experience' | 'article' | 'category-landing'
+/** Every `pageKind`; only `home` and `category-landing` change the derivation. */
+export type PageProfile = PageKind
 
 /** A category as seen by the derivation: its own segment and its parent's id. */
 export type CategoryNode = { id: string; slug: string; parent: string | null }

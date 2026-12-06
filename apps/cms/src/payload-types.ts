@@ -289,6 +289,10 @@ export interface EditorialPolicy {
     | 'tags'
     | 'site-settings'
     | 'declarative-entries';
+  /**
+   * Vacío: política de todas las páginas. Ejemplos: tour, article, declarative:ficha-tecnica.
+   */
+  profile?: string | null;
   revision: number;
   reviewers: number;
   extraReviewerRole?: ('editor' | 'publisher') | null;
@@ -935,7 +939,30 @@ export interface Page {
         id?: string | null;
       }[]
     | null;
-  pageKind: 'generic' | 'home' | 'institutional' | 'commercial-hub' | 'library';
+  pageKind:
+    | 'generic'
+    | 'home'
+    | 'institutional'
+    | 'commercial-hub'
+    | 'library'
+    | 'tour'
+    | 'destination'
+    | 'experience'
+    | 'article'
+    | 'category-landing'
+    | 'declarative';
+  profileDefinition?: (number | null) | DeclarativeDefinition;
+  profileVersion?: number | null;
+  profileData?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  relatedPages?: (number | Page)[] | null;
   slug?: string | null;
   primaryCategory?: (number | null) | Category;
   template?: (number | null) | Template;
@@ -1249,6 +1276,48 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Cada registro es una versión inmutable. Para cambiar un tipo, cree otra con la misma clave y la versión siguiente.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "declarative-definitions".
+ */
+export interface DeclarativeDefinition {
+  id: number;
+  site: number | Site;
+  /**
+   * Identificador estable: minúsculas, números y guiones.
+   */
+  key: string;
+  version: number;
+  label: string;
+  attributes: {
+    /**
+     * camelCase; identifica el valor entre versiones.
+     */
+    key: string;
+    label: string;
+    type: 'text' | 'textarea' | 'integer' | 'boolean' | 'date' | 'select';
+    required?: boolean | null;
+    /**
+     * Vacío: 200 (una línea) o 2000 (texto largo). Máximos: 500 y 10000.
+     */
+    maxLength?: number | null;
+    min?: number | null;
+    max?: number | null;
+    /**
+     * Una opción por línea; de 1 a 50, sin líneas vacías.
+     */
+    options?: string | null;
+    /**
+     * Privado por defecto. Solo se lee públicamente si una decisión de exposición habilita esta versión y el registro está publicado.
+     */
+    isPublic?: boolean | null;
+    id?: string | null;
+  }[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Cree, edite y revise desde el Espacio editorial del menú.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1264,6 +1333,26 @@ export interface Category {
   indexIntent?: ('noindex' | 'index') | null;
   parent?: (number | null) | Category;
   image?: (number | null) | Media;
+  defaultProfile?:
+    | (
+        | 'generic'
+        | 'home'
+        | 'institutional'
+        | 'commercial-hub'
+        | 'library'
+        | 'tour'
+        | 'destination'
+        | 'experience'
+        | 'article'
+        | 'category-landing'
+      )
+    | null;
+  /**
+   * Página con perfil «Página de categoría» cuya categoría principal es esta categoría.
+   */
+  landingPage?: (number | null) | Page;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1538,48 +1627,6 @@ export interface SiteSetting {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
-}
-/**
- * Cada registro es una versión inmutable. Para cambiar un tipo, cree otra con la misma clave y la versión siguiente.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "declarative-definitions".
- */
-export interface DeclarativeDefinition {
-  id: number;
-  site: number | Site;
-  /**
-   * Identificador estable: minúsculas, números y guiones.
-   */
-  key: string;
-  version: number;
-  label: string;
-  attributes: {
-    /**
-     * camelCase; identifica el valor entre versiones.
-     */
-    key: string;
-    label: string;
-    type: 'text' | 'textarea' | 'integer' | 'boolean' | 'date' | 'select';
-    required?: boolean | null;
-    /**
-     * Vacío: 200 (una línea) o 2000 (texto largo). Máximos: 500 y 10000.
-     */
-    maxLength?: number | null;
-    min?: number | null;
-    max?: number | null;
-    /**
-     * Una opción por línea; de 1 a 50, sin líneas vacías.
-     */
-    options?: string | null;
-    /**
-     * Privado por defecto. Solo se lee públicamente si una decisión de exposición habilita esta versión y el registro está publicado.
-     */
-    isPublic?: boolean | null;
-    id?: string | null;
-  }[];
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * Registros privados por defecto. El sitio se obtiene del tipo. Cada guardado crea una revisión en borrador; solo una revisión aprobada y publicada de una versión expuesta se lee públicamente.
@@ -1869,6 +1916,7 @@ export interface GlobalGrantsSelect<T extends boolean = true> {
 export interface EditorialPoliciesSelect<T extends boolean = true> {
   siteKey?: T;
   model?: T;
+  profile?: T;
   revision?: T;
   reviewers?: T;
   extraReviewerRole?: T;
@@ -2250,6 +2298,10 @@ export interface PagesSelect<T extends boolean = true> {
         id?: T;
       };
   pageKind?: T;
+  profileDefinition?: T;
+  profileVersion?: T;
+  profileData?: T;
+  relatedPages?: T;
   slug?: T;
   primaryCategory?: T;
   template?: T;
@@ -2516,6 +2568,10 @@ export interface CategoriesSelect<T extends boolean = true> {
   indexIntent?: T;
   parent?: T;
   image?: T;
+  defaultProfile?: T;
+  landingPage?: T;
+  seoTitle?: T;
+  seoDescription?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;

@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { StructuredEditor } from './StructuredEditor'
 import { DraftDiagnosticsPanel } from './DraftDiagnostics'
 import { PageComposition } from './templates/PageComposition'
+import { ProfileSection, type PanelProfile } from './ProfileSection'
 import { snapshot } from './draftState'
 import { pageProfiles } from '../collections/content/fields'
 import { editorialModelCapability, pageCapabilities, type SiteCapability } from '../access/capabilities'
@@ -50,7 +51,10 @@ export const siteChangeEvent = 'illapa:before-site-change'
 const key = (value: Selection) => [value.siteId, value.collection, value.id, value.page].join('|')
 const query = (value: Selection) => new URLSearchParams({ ...(value.siteId ? { siteId: value.siteId, collection: value.collection } : {}), page: String(value.page), ...(value.id ? { id: value.id } : {}) })
 
-type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[]; templateAuthority?: boolean }
+type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[]; templateAuthority?: boolean
+  profiles?: PanelProfile<Field>[]; categoryProfiles?: Record<string, string> }
+/** Profile fields of Páginas are edited in ProfileSection, not as generic fields. */
+const profileFieldNames = ['pageKind', 'profileDefinition', 'profileVersion', 'profileData']
 const labels: Record<string, string> = { slug: 'Slug', sortOrder: 'Orden editorial', image: 'Imagen', media: 'Medios', category: 'Categoría', tag: 'Etiqueta', item: 'Elemento', 'site-settings': 'Ajustes del sitio', tagline: 'Lema', contactName: 'Nombre de contacto', contactEmail: 'Correo de contacto', contactPhone: 'Teléfono de contacto', mainNavigation: 'Navegación principal', footerNavigation: 'Navegación del pie', seoTitle: 'Título SEO', seoDescription: 'Descripción SEO', title: 'Título', summary: 'Resumen', body: 'Contenido', pathname: 'Ruta propuesta', routeChange: 'Cambio de URL publicada', reason: 'Motivo', decision: 'Decisión', note: 'Impacto y plan de enlaces', seo: 'SEO', description: 'Descripción', indexIntent: 'Intención de indexación', reviewAt: 'Próxima revisión', productIdentity: 'Identidad de producto', durationDays: 'Duración (días)', itinerary: 'Itinerario', stage: 'Etapa', inclusions: 'Inclusiones', exclusions: 'Exclusiones', difficulty: 'Dificultad', faq: 'Preguntas frecuentes', question: 'Pregunta', answer: 'Respuesta', parent: 'Término superior', categories: 'Categorías', tags: 'Etiquetas', geographicDescription: 'Información geográfica', activityIdentity: 'Identidad de actividad', tours: 'Tours', destinations: 'Destinos', experiences: 'Experiencias', articles: 'Artículos', pages: 'Páginas', contextualLinks: 'Enlaces contextuales', target: 'Contenido relacionado', highlights: 'Destacados (orden editorial)', caption: 'Leyenda', primaryTopic: 'Tema principal', searchIntent: 'Intención de búsqueda', authorName: 'Autor', editorialKind: 'Tipo editorial', sources: 'Fuentes', pageKind: 'Tipo de página', sections: 'Bloques aprobados', items: 'Selección de contenido', heading: 'Encabezado', mediaReferences: 'Referencias de medios (TER-11)', assetReference: 'Referencia de activo', rightsEvidence: 'Evidencia de autorización', alt: 'Texto alternativo', usage: 'Uso', commercialReference: 'Referencia comercial', verificationEvidence: 'Evidencia verificada', label: 'Etiqueta', market: 'Mercado' }
 const label = (key: string) => labels[key] ?? key
 Object.assign(labels, { openGraphTitle: 'Título social (Open Graph)', openGraphDescription: 'Descripción social', consultedAt: 'Fecha de consulta', reviewedAt: 'Fecha de revisión', contentUpdatedAt: 'Fecha de actualización', cta: 'Llamada a la acción', url: 'URL de la fuente' })
@@ -484,7 +488,7 @@ export function EditorialWorkspace() {
     collection === 'site-settings' && ['seoTitle', 'seoDescription', 'indexIntent'].includes(field.name)
   const composed = collection === 'pages'
   const mainFields = allFields.filter(field => !isSeo(field) && !isRelation(field) && !(derivedRoute && field.name === 'pathname') &&
-    !(composed && (field.name === 'sections' || field.name === 'template')))
+    !(composed && (field.name === 'sections' || field.name === 'template' || profileFieldNames.includes(field.name))))
   const sectionsField = composed ? allFields.find(field => field.name === 'sections') : undefined
   // Contenido heredado also holds registered extensions that no other module owns.
   const owned = Object.entries(modules).filter(([name]) => name !== 'heredado').flatMap(([, entry]) => entry.models)
@@ -525,6 +529,11 @@ export function EditorialWorkspace() {
               <section className="editorial-card" hidden={section !== 'content'}><h2>Contenido de la versión</h2><p className="editorial-card-description">Escriba y organice la información principal de esta pieza.</p>
                 <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`content-${generation}`} fields={mainFields} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>
                 {categoryField.length > 0 && <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}><Fields key={`category-${generation}`} fields={categoryField} data={content} update={updateContent} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} /></fieldset>}
+                {composed && workspace.profiles && <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}>
+                  <ProfileSection key={`profile-${generation}`} profiles={workspace.profiles} data={content} update={updateContent} readOnly={!editor || busy || loading}
+                    categoryProfiles={workspace.categoryProfiles}
+                    renderFields={(fields, value, update) => <Fields fields={fields} data={value} update={update} choices={workspace.choices} readOnly={!editor || busy || loading} collection={collection} prefix="profileData." />} />
+                </fieldset>}
                 {sectionsField && <fieldset className="editorial-form-fields" disabled={!editor || busy || loading}>
                   <PageComposition key={`composition-${generation}`} data={content} update={updateContent} blocks={(sectionsField.blocks ?? []) as never} readOnly={!editor || busy || loading}
                     siteId={siteId} pageId={id} templateAuthority={workspace.templateAuthority === true}

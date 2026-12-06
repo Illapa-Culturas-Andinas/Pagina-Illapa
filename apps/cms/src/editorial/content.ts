@@ -7,6 +7,8 @@ import { checkPageTemplate, saveTemplateLink, type DB } from './composition/stor
 import { isPublicSourceURL } from '../../../../packages/contracts/public-content-v1.ts'
 import { validateLexical, type Reference } from './lexical.ts'
 import { settingsIssues } from '../collections/siteSettingsPolicy.ts'
+import type { ProfileDefinition } from '../profiles/model.ts'
+import { parseProfileData, ProfileDataError } from '../profiles/validate.ts'
 
 function fail(path: string): never { throw new APIError(`Contenido inválido: ${path}`, 400) }
 export type { Reference } from './lexical.ts'
@@ -55,9 +57,11 @@ const isTemplateReference = (ref: Reference): ref is TemplateReference => ref.co
  * References held by any other component are `retained` (TER-47, A3): kept with
  * their site and shape checks, but outside the publication budget and the
  * public-availability requirements. Without it, hidden components are retained.
- * `settings` (site settings): the previous snapshot, for the settings rules (TER-40). */
+ * `settings` (site settings): the previous snapshot, for the settings rules (TER-40).
+ * `profile` (pages): the resolved definition `profileData` must satisfy
+ * (profiles/resolve.ts); without it profile data is rejected. */
 export function validateContent(fields: Field[], content: Record<string, unknown>, complete: boolean,
-  effective?: Set<number> | null, settings?: { previous?: Record<string, unknown> }): Reference[] {
+  effective?: Set<number> | null, settings?: { previous?: Record<string, unknown> }, profile?: ProfileDefinition | null): Reference[] {
   const refs: Reference[] = []
   function walk(schema: Field[], data: Record<string, unknown>, prefix = '', strict = complete) {
     const complete = strict
@@ -68,6 +72,10 @@ export function validateContent(fields: Field[], content: Record<string, unknown
       const value = data[field.name], path = prefix + field.name
       if (value === undefined || value === null || value === '' && ['text', 'textarea', 'date', 'select'].includes(field.type)) {
         if (complete && field.type === 'group') walk(field.fields, {}, path + '.', complete)
+        if (field.type === 'json' && profile) try { parseProfileData(profile, null, complete, path) } catch (error) {
+          if (error instanceof ProfileDataError) fail(error.message)
+          throw error
+        }
         if (complete && 'required' in field && field.required) fail(path + ' es obligatorio')
         continue
       }
@@ -76,6 +84,14 @@ export function validateContent(fields: Field[], content: Record<string, unknown
         fail(path + ' es obligatorio: seleccione al menos un elemento')
       }
       if (field.type === 'group') { if (!record(value)) fail(path); walk(field.fields, value, path + '.', complete); continue }
+      if (field.type === 'json') {
+        if (field.custom?.illapaProfileData !== true || !profile) fail(path + ' requiere un perfil')
+        try { refs.push(...parseProfileData(profile, value, complete, path).refs) } catch (error) {
+          if (error instanceof ProfileDataError) fail(error.message)
+          throw error
+        }
+        continue
+      }
       if (field.type === 'array' || field.type === 'blocks') {
         if (!Array.isArray(value) || value.length > 100) fail(path)
         for (const [index, row] of value.entries()) {
@@ -103,6 +119,11 @@ export function validateContent(fields: Field[], content: Record<string, unknown
             }
           }
         }
+        continue
+      }
+      if (field.type === 'relationship' && field.custom?.illapaProfileDefinition === true) {
+        // Resolved and checked against the page site by profiles/resolve.ts.
+        if (!(typeof value === 'number' && Number.isSafeInteger(value) && value > 0)) fail(path)
         continue
       }
       if (field.type === 'relationship') {

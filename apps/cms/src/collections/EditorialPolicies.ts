@@ -5,6 +5,7 @@ import { currentActor, lockAuthority } from '../editorial/authority'
 import { readAuthority, requireSiteCapability, siteScope } from '../access/permissions'
 import { attestAuthorityActor } from '../operations/identityAttestation'
 import { editorialTypes, pageProfiles } from './content/fields'
+import { isProfileKey } from '../profiles/model'
 import { assertSameOrigin } from '../editorial/workspace'
 
 function guard(fields: string[]): CollectionBeforeOperationHook {
@@ -68,12 +69,13 @@ export const PolicyDelegations: CollectionConfig = {
 
 export const EditorialPolicies: CollectionConfig = {
   slug: 'editorial-policies', labels: { singular: 'Política editorial', plural: 'Políticas editoriales' }, disableDuplicate: true, graphQL: false,
-  admin: { defaultColumns: ['siteKey', 'model', 'revision', 'reviewers', 'actor'] },
+  admin: { defaultColumns: ['siteKey', 'model', 'profile', 'revision', 'reviewers', 'actor'] },
   access: { read, create: async ({ req }) => (await delegatedSites(req)).length > 0,
     update: deny, delete: deny },
-  indexes: [{ fields: ['siteKey', 'model', 'revision'], unique: true }],
+  // Uniqueness of (siteKey, model, profile, revision), NULL profile included, is a
+  // PostgreSQL expression index (migration 20261207_010000_profiles).
   hooks: {
-    beforeOperation: [guard(['siteKey', 'model', 'reviewers', 'revision', 'independentPublisher', 'extraReviewerRole', 'reviewOnly', 'allowDirect', 'directProfiles'])],
+    beforeOperation: [guard(['siteKey', 'model', 'profile', 'reviewers', 'revision', 'independentPublisher', 'extraReviewerRole', 'reviewOnly', 'allowDirect', 'directProfiles'])],
     beforeChange: [async ({ req, data }) => {
       const db = await lockAuthority(req)
       const actor = await currentActor(req)
@@ -81,14 +83,22 @@ export const EditorialPolicies: CollectionConfig = {
       if (!site) throw new APIError('Indique un sitio válido.', 400)
       await requireSiteCapability(req, site.id, 'policies.manage')
       if (await siteStatus(db, data.siteKey) === 'archived') throw new APIError('El sitio está archivado.', 409)
+      // Revisions are consecutive per scope: site × collection × profile (NULL: the collection).
+      const profile = typeof data.profile === 'string' && data.profile ? data.profile : null
       const latest = await db.execute<{ revision: number }>(sql`SELECT revision FROM editorial_policies WHERE site_key=${data.siteKey}
-        AND model=${data.model} ORDER BY revision DESC LIMIT 1`)
+        AND model=${data.model} AND profile IS NOT DISTINCT FROM ${profile} ORDER BY revision DESC LIMIT 1`)
       if (data.revision !== Number(latest.rows[0]?.revision ?? 0) + 1) throw new APIError('Indique la siguiente versión consecutiva de la política.', 409)
       await attestAuthorityActor(db, actor.id)
-      return { ...data, actor: actor.id }
+      return { ...data, profile, actor: actor.id }
     }],
   },
   fields: [siteField, { name: 'model', type: 'select', required: true, options: [...editorialTypes, 'site-settings', 'declarative-entries'] },
+    // ADR-006/007: a page profile may have its own policy; without one the policy
+    // of Páginas applies. Values: a built-in profile or `declarative:<clave>`.
+    { name: 'profile', type: 'text', label: 'Perfil de página (opcional)',
+      admin: { condition: data => data.model === 'pages', description: 'Vacío: política de todas las páginas. Ejemplos: tour, article, declarative:ficha-tecnica.' },
+      validate: (value: unknown, { siblingData }: { siblingData: unknown }) => value == null || value === '' ||
+        (siblingData as { model?: unknown }).model === 'pages' && isProfileKey(value) || 'Indique un perfil de página válido.' },
     { name: 'revision', type: 'number', required: true, min: 1, validate: integer(2147483647) },
     { name: 'reviewers', type: 'number', required: true, min: 1, max: 8, defaultValue: 1, validate: integer(8) },
     { name: 'extraReviewerRole', type: 'select', options: ['editor', 'publisher'], label: 'Capacidad adicional para aprobar' },
