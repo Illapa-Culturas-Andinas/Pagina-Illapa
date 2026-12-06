@@ -10,7 +10,6 @@ type PublicHome = {
 type HomeRead = { status: 'published'; home: HomeContent } | { status: 'absent' } | { status: 'failed' }
 
 const fallback: PublicHome = { home: null, languages: [] }
-const revalidate = 60
 const failed: HomeRead = { status: 'failed' }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,14 +44,7 @@ async function readHome(origin: URL, siteId: string): Promise<HomeRead> {
     const url = new URL('/public/v1/content', origin)
     url.searchParams.set('siteId', siteId)
     url.searchParams.set('pathname', '/')
-    const options = () => ({ redirect: 'error' as const, signal: AbortSignal.timeout(5000) })
-    let response = await fetch(url, { ...options(), next: { revalidate } })
-    // Next can serve a stale cache entry while it refreshes in the background.
-    // After the freshness window, wait for the CMS and fall back if it is down.
-    const servedAt = Date.parse(response.headers.get('date') ?? '')
-    if (Date.now() - servedAt >= revalidate * 1000) {
-      response = await fetch(url, { ...options(), cache: 'no-store' })
-    }
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000), cache: 'no-store' })
     if (response.status === 404) return { status: 'absent' }
     if (response.ok) {
       const home = toHome(await response.json(), siteId)

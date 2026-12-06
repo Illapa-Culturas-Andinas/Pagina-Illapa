@@ -1,6 +1,8 @@
 import '../globals.css'
-import { SiteDocument } from '../../components/site-document'
+import { SiteDocument, siteMetadata } from '../../components/site-document'
+
+export const generateMetadata = () => siteMetadata('en')
 
 export default function EnglishLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <SiteDocument locale="en">{children}</SiteDocument>
+  return <SiteDocument locale="en" chrome>{children}</SiteDocument>
 }
