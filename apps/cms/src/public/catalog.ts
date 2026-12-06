@@ -1,7 +1,7 @@
 import { snapshotVersions, snapshotMedia } from './read-cache'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
-import { fingerprint } from '../editorial/workflow'
+import { verifiesFingerprint } from '../editorial/fingerprint'
 import { PublicReadError, type parseListingQuery } from './query'
 import { getPublicProjection, id, record } from './projections'
 import { publicSnapshot, type PublicContext } from './snapshot'
@@ -30,7 +30,7 @@ async function withParents(ctx: PublicContext, site: number, model: TermModel, i
   return items.map(({ slug, title, data }) => ({ slug, title, parent: slugs.get(id(data.parent) ?? '') ?? null }))
 }
 
-type RouteCandidate = { pathname: string; document_id: string; version_id: string | null; content_hash: string | null }
+type RouteCandidate = { pathname: string; document_id: string; version_id: string | null; content_hash: string | null; fingerprint_algorithm: string | null }
 
 // Check exact approved versions and effective media once per SQL batch. Full DTO
 // projection is needed only for returned items, never for skipped page positions.
@@ -47,7 +47,7 @@ async function availableRoutes(ctx: PublicContext, site: number, model: ContentM
     const native = byVersion.get(row.version_id!)
     const snapshot = native?.version
     if (!record(snapshot) || String(native?.parent) !== row.document_id || id(snapshot.site) !== String(site) ||
-      snapshot.pathname !== row.pathname || fingerprint(snapshot, fields, site) !== row.content_hash) throw new PublicReadError(503)
+      snapshot.pathname !== row.pathname || !verifiesFingerprint(snapshot, fields, site, row)) throw new PublicReadError(503)
     // ADR-007 §2.8: unified pages that v1 cannot represent are not listed by v1.
     if (model === 'pages' && snapshot.pageKind === 'generic') return []
     try {
@@ -101,7 +101,7 @@ export function readListing(payload: Payload, query: ListingQuery) {
         fetchBatch: async after => {
           await ctx.checkBudget()
           const { rows } = await ctx.db.execute<RouteCandidate>(sql`
-            SELECT c.pathname,c.document_id,e.version_id,r.content_hash FROM route_claims c
+            SELECT c.pathname,c.document_id,e.version_id,r.content_hash,r.fingerprint_algorithm FROM route_claims c
             LEFT JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
               AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
             LEFT JOIN editorial_revisions r ON r.collection=c.collection AND r.document_id=c.document_id
