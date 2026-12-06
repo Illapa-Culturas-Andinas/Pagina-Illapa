@@ -1,6 +1,6 @@
 # Inventario del contrato CMS para Royer
 
-Estado (27/11/2026): **candidato técnico, sin aceptación de Royer**. Contrato público `1.2.0`, aún no estable. Compara las necesidades de TER-22/24/26/27 y las plantillas reservadas de `apps/web/src/templates/` con la salida real de `apps/cms/src/public/`. No autoriza cambios en `apps/web` ni activa SEO, indexación o dominios. El detalle de parámetros, errores y versiones está en [TER-13-OPENAPI.md](TER-13-OPENAPI.md).
+Estado (27/11/2026): **candidato técnico, sin aceptación de Royer**. Contrato público `1.1.1`, aún no estable. Compara las necesidades de TER-22/24/26/27 y las plantillas reservadas de `apps/web/src/templates/` con la salida real de `apps/cms/src/public/`. No autoriza cambios en `apps/web` ni activa SEO, indexación o dominios. El detalle de parámetros, errores y versiones está en [TER-13-OPENAPI.md](TER-13-OPENAPI.md).
 
 ## Reparto de responsabilidades (code-first)
 

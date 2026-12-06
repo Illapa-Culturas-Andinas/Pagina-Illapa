@@ -9,7 +9,7 @@ import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
 import { publicFixtures } from './public-fixtures.ts'
 import { isPublicContentV1 } from '../src/public/contract.ts'
 import { isPublicListingV1, isPublicSettingsV1 } from '../src/public/catalog-contract.ts'
-import { parsePublicQuery, parseListingQuery, parseSettingsQuery, parseImageQuery, PublicReadError } from '../src/public/query.ts'
+import { parsePublicQuery, parseListingQuery, parseSettingsQuery, parseImageQuery, parseSettingsImageQuery, PublicReadError } from '../src/public/query.ts'
 import { normalizePathname } from '../src/routing/pathname.ts'
 import { normalizePublicPathname } from '../../../packages/contracts/public-pathname-v1.ts'
 import { declarativeFieldsLimit, declarativeIntegerBound, isPublicRecordV1 } from '../../../packages/contracts/public-declarative-v1.ts'
@@ -180,9 +180,29 @@ test('consumer preserves HTTP status and distinguishes network failure and timeo
   assert.equal(bodySignal.aborted, true)
 })
 
+test('only the additive settings image route accepts favicon uses', () => {
+  const params = 'siteId=ter10-en&brand=favicon&variant=card&generation=0123456789abcdef0123456789abcdef'
+  const url = 'https://cms.example/public/v2/settings/image?' + params
+  assert.throws(() => parseImageQuery(url.replace('/v2/settings/', '/v1/'), 'ter10-en'), { status: 400 })
+  assert.equal(parseSettingsImageQuery(url, 'ter10-en').brand, 'favicon')
+  assert.throws(() => parseSettingsImageQuery(url + '&brand=favicon', 'ter10-en'), { status: 400 })
+  assert.throws(() => parseSettingsImageQuery(url.replace('favicon', 'logo'), 'ter10-en'), { status: 400 })
+  assert.throws(() => parseSettingsImageQuery(url, 'ter10-es'), { status: 404 })
+  const path = JSON.parse(specV2).paths['/public/v2/settings/image']
+  assert.deepEqual(Object.keys(path), ['get', 'head'])
+  for (const method of ['get', 'head']) {
+    assert.deepEqual(path[method].responses, JSON.parse(spec).paths['/public/v1/image'][method].responses)
+    assert.equal(path[method].parameters.find(parameter => parameter.name === 'brand').schema.const, 'favicon')
+  }
+})
+
 test('image route and spec retain empty errors and no-store headers for GET and HEAD', async () => {
-  const source = await readFile(new URL('../src/app/public/v1/image/route.ts', import.meta.url), 'utf8')
-  assert.match(source, /export \{ serve as GET, serve as HEAD \}/)
+  for (const path of ['v1/image', 'v2/settings/image']) {
+    const route = await readFile(new URL(`../src/app/public/${path}/route.ts`, import.meta.url), 'utf8')
+    assert.match(route, /export \{ serve as GET, serve as HEAD \}/)
+    assert.match(route, /imageResponse\(request, parse(?:Settings)?ImageQuery\)/)
+  }
+  const source = await readFile(new URL('../src/public/image-response.ts', import.meta.url), 'utf8')
   assert.match(source, /new Response\(null, \{ status, headers \}\)/)
   assert.match(source, /request\.method === 'HEAD' \? null/)
   assert.match(source, /'Cache-Control': 'private, no-store, max-age=0'/)

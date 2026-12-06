@@ -305,6 +305,456 @@
           }
         }
       }
+    },
+    "/public/v2/settings/image": {
+      "get": {
+        "operationId": "getSettingsImageV2",
+        "summary": "Get an approved favicon",
+        "description": "Follow the favicon URL from published site settings. Exactly one value per parameter. Errors have no body.",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "description": "Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "favicon"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "original",
+                "card",
+                "hero"
+              ]
+            }
+          },
+          {
+            "name": "generation",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "description": "Opaque approved snapshot generation"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved WebP bytes",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              },
+              "Content-Length": {
+                "description": "Byte length, also sent for HEAD",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            },
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headSettingsImageV2",
+        "summary": "Inspect an approved favicon",
+        "description": "Follow the favicon URL from published site settings. Exactly one value per parameter. Errors have no body.",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "description": "Una vez. Identificador de sitio admitido por PUBLIC_READ_SITE_IDS.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "favicon"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "original",
+                "card",
+                "hero"
+              ]
+            }
+          },
+          {
+            "name": "generation",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "description": "Opaque approved snapshot generation"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved WebP bytes",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              },
+              "Content-Length": {
+                "description": "Byte length, also sent for HEAD",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Content unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always private, no-store, max-age=0",
+                "required": true,
+                "schema": {
+                  "const": "private, no-store, max-age=0"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Always noindex, nofollow",
+                "required": true,
+                "schema": {
+                  "const": "noindex, nofollow"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff",
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "Content-Security-Policy": {
+                "description": "Always sandboxed",
+                "required": true,
+                "schema": {
+                  "const": "default-src 'none'; sandbox"
+                }
+              },
+              "Content-Type": {
+                "description": "Always image/webp, including empty error responses. OpenAPI tools ignore this entry and use the declared content type.",
+                "required": true,
+                "schema": {
+                  "const": "image/webp"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -331,7 +781,7 @@
               "pathname": {
                 "type": "string",
                 "maxLength": 240,
-                "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+                "pattern": "^\\/(?:[a-z0-9][a-z0-9_.-]*\\/)*$"
               }
             },
             "additionalProperties": false
@@ -383,7 +833,7 @@
               "pathname": {
                 "type": "string",
                 "maxLength": 240,
-                "pattern": "^/(?:[a-z0-9][a-z0-9_.-]*/)*$"
+                "pattern": "^\\/(?:[a-z0-9][a-z0-9_.-]*\\/)*$"
               },
               "children": {
                 "type": "array",
@@ -503,7 +953,44 @@
           "favicon": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/PublicImage"
+                "type": "object",
+                "required": [
+                  "title",
+                  "alt",
+                  "urls"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "alt": {
+                    "type": "string"
+                  },
+                  "urls": {
+                    "type": "object",
+                    "required": [
+                      "original",
+                      "card",
+                      "hero"
+                    ],
+                    "properties": {
+                      "original": {
+                        "type": "string",
+                        "pattern": "^/public/v2/settings/image\\?"
+                      },
+                      "card": {
+                        "type": "string",
+                        "pattern": "^/public/v2/settings/image\\?"
+                      },
+                      "hero": {
+                        "type": "string",
+                        "pattern": "^/public/v2/settings/image\\?"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
               },
               {
                 "type": "null"

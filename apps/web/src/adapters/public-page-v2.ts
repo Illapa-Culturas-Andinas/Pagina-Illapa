@@ -8,6 +8,8 @@ import {
   type RichNode,
 } from '../../../../packages/contracts/public-page-v2.ts'
 
+import { publicSettingsImageV2Path } from '../../../../packages/contracts/public-settings-v2.ts'
+
 export type { PublicComponentV2, PublicImage, PublicLinkV2, PublicPageV2, RichNode }
 
 export type PublicPageV2Read =
@@ -42,7 +44,7 @@ export function resolveCmsAssetUrl(relativePath: string, origin?: string | null)
     const base = parseCmsOrigin(origin ?? process.env.CMS_BASE_URL)
     const resolved = new URL(relativePath, base)
     // Only the CMS's own governed image route, on the configured origin.
-    if (resolved.origin !== new URL(base).origin || resolved.pathname !== '/public/v1/image') return null
+    if (resolved.origin !== new URL(base).origin || !['/public/v1/image', publicSettingsImageV2Path].includes(resolved.pathname)) return null
     return resolved.toString()
   } catch {
     return null
