@@ -9,7 +9,7 @@
  */
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Access, type CollectionBeforeOperationHook, type CollectionConfig, type PayloadRequest } from 'payload'
-import { requireSiteCapability, siteScope } from '../access/permissions'
+import { editorialUnavailable as unavailable, requireSiteCapability, siteScope } from '../access/permissions'
 import { currentActor, lockAuthority, preauthenticate } from '../editorial/authority'
 import { assertSameOrigin } from '../editorial/workspace'
 import { definitionSlug, delegatedSites } from './guard'
@@ -21,7 +21,6 @@ export const exposureSlug = 'declarative-exposures'
 export const exposureDecisions = ['enable', 'disable'] as const
 export const reasonLimit = 500
 
-const unavailable = () => new APIError('Editorial resource unavailable', 403)
 const invalid = (message: string): never => { throw new DeclarativeError(message) }
 const conflict = (message: string): never => { throw new APIError(message, 409) }
 const absent = (value: unknown) => value === undefined || value === null

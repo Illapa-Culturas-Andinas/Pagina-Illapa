@@ -6,6 +6,14 @@ export { contentTypes, type ContentType } from './fieldGroups.ts'
 export { proseBlock, selectionBlock } from './blocks.ts'
 export const taxonomyTypes = ['categories', 'tags'] as const
 export const editorialTypes = [...contentTypes, ...taxonomyTypes] as const
+export const pageProfiles = [
+  { value: 'generic', label: 'Página genérica' },
+  { value: 'home', label: 'Portada' },
+  { value: 'institutional', label: 'Institucional' },
+  { value: 'commercial-hub', label: 'Hub comercial' },
+  { value: 'library', label: 'Biblioteca' },
+] as const
+
 export type EditorialType = typeof editorialTypes[number]
 export const isTaxonomy = (type: string) => taxonomyTypes.some(taxonomy => taxonomy === type)
 
@@ -26,7 +34,7 @@ const typeFields: Record<ContentType, () => Field[]> = {
     { name: 'reviewedAt', type: 'date' }, { name: 'contentUpdatedAt', type: 'date' }],
   // ADR-007 §2.4–2.5: the unified page owns a slug and a primary category; the
   // server derives `pathname` from them (routing/derive.ts), never the editor.
-  pages: () => [{ name: 'pageKind', label: 'Perfil de contenido', type: 'select', required: true, defaultValue: 'generic', options: ['generic', 'home', 'institutional', 'commercial-hub', 'library'] },
+  pages: () => [{ name: 'pageKind', label: 'Perfil de contenido', type: 'select', required: true, defaultValue: 'generic', options: [...pageProfiles] },
     { name: 'slug', label: 'Slug (segmento de la ruta)', type: 'text', maxLength: 80 },
     { name: 'primaryCategory', label: 'Categoría principal', type: 'relationship', relationTo: 'categories', hasMany: false,
       filterOptions: ({ data }) => ({ site: { equals: data?.site } }) },

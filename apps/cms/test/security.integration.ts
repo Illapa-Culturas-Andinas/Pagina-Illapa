@@ -24,7 +24,7 @@
  *      of its own and without the key, accounts, password hashes, reset tokens,
  *      roles, lockouts, sessions, memberships, delegations and policies cannot
  *      be written, so nobody can sign in and publish with them; the same SQL
- *      with the CMS identity attestation completes the whole chain up to an
+ *      with the CMS identity and administrator attestations completes the whole chain up to an
  *      anonymous public read (positive control), and login, lockout, unlock,
  *      password reset, refresh and logout keep working through the CMS.
  * Every user, site and record is synthetic. Never run against real data.
@@ -37,7 +37,7 @@ import config from '../src/payload.config'
 import { declarativeCommand } from '../src/declarative/publication'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { attestationKey, attestationValue, type AttestationKey, type AttestationKind, type AttestedRow } from '../src/operations/attestation'
-import { identityAttestationValue } from '../src/operations/identityAttestation'
+import { authorityActorAttestationValue, identityAttestationValue, identityServiceActor } from '../src/operations/identityAttestation'
 
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'REST integration is mandatory; start the built CMS (runtime role) and set CMS_TEST_REST_URL')
@@ -122,8 +122,16 @@ async function signIdentity(client: PoolClient, signer: AttestationKey = key!) {
   await client.query(`SELECT set_config('illapa.identity_attestation', $1, true)`, [value])
   return value
 }
-/** A committed identity write as the CMS would make it (fixtures: lockouts and their reversal). */
-const asCMS = (text: string, params: unknown[] = []) => attempt(async client => { await signIdentity(client); return client.query(text, params) }, true)
+async function signUserWrite(client: PoolClient, actor: number) {
+  await signIdentity(client)
+  const { rows: [context] } = await client.query('SELECT instance, tx FROM illapa_attestation_context()')
+  const value = authorityActorAttestationValue(key!, context.instance, context.tx, actor)
+  await client.query(`SELECT set_config('illapa.actor', $1, true), set_config('illapa.authority_actor_attestation', $2, true)`,
+    [String(actor), value])
+}
+/** A committed authentication-service write (lockout fixtures and their reversal). */
+const asCMS = (text: string, params: unknown[] = [], actor = identityServiceActor) =>
+  attempt(async client => { await signUserWrite(client, actor); return client.query(text, params) }, true)
 const UNATTESTED_IDENTITY = /42501.*identity attestation|Application identity attestation required/
 const publicGet = (path: string) => fetch(`${rest}/public/v1/${path}`)
 
@@ -368,7 +376,7 @@ try {
   // Leave exactly admin and admin2 recoverable, inside rolled-back transactions. These
   // transactions carry the CMS identity attestation: even then the rule holds.
   const onlyTwo = async (client: PoolClient) => {
-    await signIdentity(client)
+    await signUserWrite(client, admin.id)
     if (admins.length) await client.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = ANY($1)`, [admins])
   }
   for (const [label, statement] of [
@@ -392,8 +400,9 @@ try {
   // P1-3: while that lockout runs, the last administrator keeps its protection.
   const lockedLast = async (client: PoolClient) => {
     await onlyTwo(client)
-    await client.query(`UPDATE users SET lock_until = now() + interval '5 minutes', login_attempts = 5 WHERE id = ${admin.id}`)
     await client.query(`UPDATE users SET role = 'member' WHERE id = ${admin2.id}`)
+    await signUserWrite(client, identityServiceActor)
+    await client.query(`UPDATE users SET lock_until = now() + interval '5 minutes', login_attempts = 5 WHERE id = ${admin.id}`)
   }
   for (const [label, statement] of [
     ['demote while locked', `UPDATE users SET role = 'member' WHERE id = ${admin.id}`],
@@ -409,7 +418,7 @@ try {
     try {
       await first.query('BEGIN'); await onlyTwo(first); await first.query('COMMIT')
       await first.query('BEGIN'); await second.query('BEGIN')
-      await signIdentity(first); await signIdentity(second)
+      await signUserWrite(first, admin.id); await signUserWrite(second, admin2.id)
       await first.query(`UPDATE users SET role = 'member' WHERE id = ${admin2.id}`)
       const blockedDemotion = second.query(`UPDATE users SET role = 'member' WHERE id = ${admin.id}`).then(() => 'committed', error => chain(error))
       await new Promise(resolve => setTimeout(resolve, 300))
@@ -419,7 +428,7 @@ try {
     } finally {
       await first.query('ROLLBACK').catch(() => undefined); await second.query('ROLLBACK').catch(() => undefined)
       first.release(); second.release()
-      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = ${admin2.id}`).catch(() => undefined)
+      await asCMS('UPDATE users SET role = $2 WHERE id = $1', [admin2.id, 'administrator'], admin.id)
       if (admins.length) await asCMS('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins]).catch(() => undefined)
     }
   }
@@ -440,7 +449,7 @@ try {
       } finally { await asCMS('UPDATE users SET lock_until = NULL WHERE id = $1', [admin.id]) }
       assert.equal((await rows<{ role: string }>('SELECT role FROM users WHERE id = $1', [admin.id]))[0].role, 'administrator')
     } finally {
-      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = $1`, [admin2.id])
+      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = $1`, [admin2.id], admin.id)
       if (admins.length) await asCMS('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins])
     }
     // Demotion revoked admin2's sessions (TER-8); a new login is required.
@@ -698,7 +707,7 @@ try {
       const identityChain = async (label: string, signed: boolean) => {
         // 1-2. Three accounts and their memberships on the public site, naming a real current administrator.
         const ids = await steal(async client => {
-          if (signed) await signIdentity(client)
+          if (signed) await signUserWrite(client, admin.id)
           const made: number[] = []
           for (const role of roles) made.push((await client.query(`INSERT INTO users (email, role, hash, salt, login_attempts, updated_at, created_at)
             VALUES ($1, 'member', $2, $3, 0, now(), now()) RETURNING id`, [forgedEmail(label, role), plantedHash, plantedSalt])).rows[0].id)
@@ -719,7 +728,7 @@ try {
         return publicGet(`record?siteId=${publicKey}&type=usec${stamp}&id=${forged.id}`)
       }
 
-      // Positive control: with the CMS identity attestation the chain is complete.
+      // Positive control: the CMS attests its administrator on account writes.
       assert.equal((await identityChain('control', true)).status, 200, 'positive control: the signed chain reaches the anonymous public read')
 
       // The runtime credential alone: the chain stops at its first write, and so does every variant.

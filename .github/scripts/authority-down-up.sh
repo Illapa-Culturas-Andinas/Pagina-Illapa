@@ -23,13 +23,21 @@ q() { pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -Atc "$1"; }
 
 DATABASE_URL="$owner" cms migrate
 DATABASE_URL="$owner" cms attestation:key
-# Payload reverts a whole batch; isolate each migration in its own batch: the
-# identity guard (it calls functions of the authority migration) goes down first.
-q "UPDATE payload_migrations SET batch = batch + 1 WHERE name = '20261127_100001_db_authority'"
-q "UPDATE payload_migrations SET batch = batch + 2 WHERE name = '20261202_120000_identity_attestation'"
 oid="$(q 'SELECT oid FROM pg_database WHERE datname = current_database()')"
 q "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$oid,\"expiresAt\":$(date -u -d '+1 hour' +%s)}'"
-down() { ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" DATABASE_URL="$owner" cms exec payload migrate:down; }
+disposable() { ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" DATABASE_URL="$owner" "$@"; }
+disposable cms test:authorization-migration
+# Payload reverts a whole batch. Revert dependents first, without taking down unrelated schema.
+migrations=(20261205_110200_ter45_user_authority 20261205_110100_ter44_capability_publication 20261205_110000_ter45_roles
+  20261202_120000_identity_attestation 20261127_100001_db_authority)
+for index in "${!migrations[@]}"; do
+  q "UPDATE payload_migrations SET batch = batch + ${#migrations[@]} - $index WHERE name = '${migrations[index]}'"
+done
+down() { disposable cms exec payload migrate:down; }
+for migration in "${migrations[@]:0:3}"; do
+  down
+  test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '$migration'")" = 0
+done
 down
 test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '20261202_120000_identity_attestation'")" = 0
 test "$(q "SELECT to_regprocedure('public.illapa_identity_guard()') IS NULL AND to_regprocedure('public.illapa_apply_privileges()') IS NOT NULL")" = t
@@ -39,7 +47,10 @@ test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '20261127_100001
 test "$(q "SELECT to_regprocedure('public.illapa_apply_privileges()') IS NULL AND to_regnamespace('illapa_vault') IS NULL")" = t
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT') AND has_sequence_privilege('illapa_app', 'editorial_events_id_seq', 'USAGE')")" = t
 
-AUTHORITY_PHASE=down DATABASE_URL="$app" NODE_ENV=production cms exec payload run test/authority-down.integration.ts
+# Exercise the schema that actually exists at this point, before the runtime
+# application regained its dependency on the new role and attestation columns.
+pg psql -U illapa_app -d "$clone" -v ON_ERROR_STOP=1 -q -c \
+  "INSERT INTO users (email, role) VALUES ('authority-legacy@example.test', 'administrator')"
 DATABASE_URL="$owner" cms migrate
 DATABASE_URL="$owner" cms attestation:key
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT')")" = f
@@ -63,4 +74,4 @@ if ILLAPA_ATTESTATION_RETIRE_KEY_ID="$ILLAPA_ATTESTATION_KEY_ID" DATABASE_URL="$
   echo 'The signing key must not be retired'; exit 1
 fi
 test "$(retired "$ILLAPA_ATTESTATION_KEY_ID")" = f
-echo 'TER-34: authority migration down/up with the runtime role and key retirement passed'
+echo 'TER-34/45/44: authority migration down/up with the runtime role and key retirement passed'
