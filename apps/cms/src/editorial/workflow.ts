@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type CollectionSlug, type PayloadRequest, type RequiredDataFromCollectionSlug, type DataFromCollectionSlug } from 'payload'
 import { currentActor, lockAuthority, preauthenticate } from './authority'
-import { requireEditorialCapability, userCanEditorial } from '../access/permissions'
+import { editorialUnavailable, requireEditorialCapability, userCanEditorial } from '../access/permissions'
 import { pageCapabilities } from '../access/capabilities'
 import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
 import { assertHomeRoute, normalizePathname } from '../routing/pathname'
@@ -69,16 +69,16 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (typeof command.id !== 'string' || typeof command.expectedVersion !== 'string') throw new APIError('Document and expected version required', 400)
       const result = await db.execute<Resource>(sql`SELECT * FROM editorial_resources WHERE collection = ${slug} AND document_id = ${command.id} FOR UPDATE`)
       resource = result.rows[0]
-      if (!resource) throw new APIError('Editorial resource unavailable', 403)
+      if (!resource) throw editorialUnavailable()
     }
     let site = resource?.site_id
     if (action === 'create') {
       if (typeof command.siteId !== 'string') throw new APIError('siteId required', 400)
       const result = await db.execute<{ id: number }>(sql`SELECT id FROM sites WHERE site_id = ${command.siteId}`)
       site = result.rows[0]?.id
-      if (!site) throw new APIError('Editorial resource unavailable', 403)
+      if (!site) throw editorialUnavailable()
     }
-    if (!site) throw new APIError('Editorial resource unavailable', 403)
+    if (!site) throw editorialUnavailable()
     const actor = await requireEditorialCapability(req, site, slug, action as keyof typeof pageCapabilities)
     const direct = action === 'publish-direct'
     const publishing = action === 'publish' || direct
@@ -96,7 +96,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
     // finish first and are observed here, or wait for this editorial operation.
     const lifecycle = await db.execute<{ status: 'draft' | 'active' | 'archived' }>(sql`SELECT status FROM sites WHERE id = ${site} FOR SHARE`)
     const status = lifecycle.rows[0]?.status
-    if (!status) throw new APIError('Editorial resource unavailable', 403)
+    if (!status) throw editorialUnavailable()
     if (status === 'archived' || publishing && status !== 'active') {
       throw new APIError('Site lifecycle does not allow this editorial action', 409)
     }

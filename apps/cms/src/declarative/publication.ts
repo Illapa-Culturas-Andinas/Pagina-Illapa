@@ -10,7 +10,7 @@
  */
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type CollectionAfterChangeHook, type PayloadRequest } from 'payload'
-import { requireSiteCapability, siteScope, userHasSiteCapability } from '../access/permissions'
+import { editorialUnavailable as unavailable, requireSiteCapability, siteScope, userHasSiteCapability } from '../access/permissions'
 import { accessibleSites } from '../editorial/activeSite'
 import { currentActor, lockAuthority, preauthenticate, requireEditorialIdentity, transactionDB } from '../editorial/authority'
 import { checkPolicy, selectedPolicy } from '../editorial/policy'
@@ -24,7 +24,6 @@ type DB = Awaited<ReturnType<typeof transactionDB>>
 type Resource = { version_id: string; author_id: number; state: EditorialState }
 type Snapshot = { site_id: number; actor_id: number; definition_id: number; revision: number; snapshot: unknown }
 
-const unavailable = () => new APIError('Editorial resource unavailable', 403)
 const conflict = (message: string): never => { throw new APIError(message, 409) }
 const model = declarativeModel
 
