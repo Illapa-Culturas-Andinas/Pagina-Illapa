@@ -1,15 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
+import { waitForAdminShell } from './editorial-context'
 
 const password = 'ter10-disposable-editorial-password'
 
 async function selectField(page: Page, field: string, query: string) {
-  const input = page.locator(`#field-${field} input`)
-  await input.fill(query)
-  await page.getByRole('option', { name: query, exact: true }).click()
+  const container = page.locator(`#field-${field}`)
+  await container.locator('input').fill(query)
+  // Scoped to the field: the header site selector renders native options with the same names.
+  await container.getByRole('option', { name: query, exact: true }).click()
 }
 
 async function grant(page: Page, email: string, site: string, role: string) {
   await page.goto('/admin/collections/site-memberships/create')
+  await waitForAdminShell(page)
   await selectField(page, 'user', email)
   await selectField(page, 'site', site)
   await selectField(page, 'authorizationRole', role)
@@ -25,6 +28,7 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   await page.locator('input[name="password"]').fill(password)
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
+  await waitForAdminShell(page)
   const menu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
   if (await menu.isVisible()) await menu.click()
   const modules = page.getByRole('navigation', { name: 'Módulos principales' })
@@ -34,6 +38,7 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   await expect(page.getByRole('link', { name: 'Membresías de sitios', exact: true })).toHaveAttribute('href', '/admin/collections/site-memberships')
 
   await page.goto('/admin/collections/users/create')
+  await waitForAdminShell(page)
   await page.locator('#field-email').fill(email)
   await page.locator('#field-password').fill(password)
   await page.locator('#field-confirm-password').fill(password)
@@ -65,6 +70,7 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   const revokedId = revokedGrant.match(/\/(\d+)$/)?.[1]
   expect(revokedId).toBeTruthy()
   await page.goto('/admin/collections/site-memberships')
+  await waitForAdminShell(page)
   await page.locator(`tr[data-id="${revokedId}"] .select-row__checkbox input`).check()
   await page.locator('.delete-documents__toggle').click()
   await page.locator('#confirm-action').click()

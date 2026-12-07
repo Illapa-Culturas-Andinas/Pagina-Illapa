@@ -11,6 +11,17 @@ export const moduleFor = (collection: string) =>
 
 export const moduleTitle: Record<string, string> = { paginas: 'Páginas', categorias: 'Categorías', heredado: 'Contenido heredado', ajustes: 'Ajustes del sitio' }
 
+/** Waits for the admin shell to finish loading and hydrate after login. Clicks and
+ * navigations issued before hydration are silently lost or aborted by the shell. */
+export async function waitForAdminShell(page: Page) {
+  await page.waitForLoadState('networkidle')
+  const selector = page.getByTestId('site-selector').first()
+  await expect(selector).toBeVisible()
+  // With no stored active site the selector auto-selects the first site and
+  // reloads; wait until that settles so later selections are not overwritten.
+  await expect(selector).not.toHaveValue('')
+}
+
 /** Selects the active site with the visible header selector. */
 export async function selectSite(page: Page, siteId: string) {
   const selector = page.getByTestId('site-selector')

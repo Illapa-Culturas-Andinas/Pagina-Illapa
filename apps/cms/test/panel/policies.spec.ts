@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { selectSite } from './editorial-context'
+import { selectSite, waitForAdminShell } from './editorial-context'
 
 for (const role of ['admin', 'editor']) {
   test(`native policy collection for ${role}`, async ({ page }) => {
@@ -8,7 +8,9 @@ for (const role of ['admin', 'editor']) {
     await page.locator('input[name="password"]').fill('ter10-disposable-editorial-password')
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
     await page.waitForURL('**/admin')
+    await waitForAdminShell(page)
     if (role === 'editor') await selectSite(page, 'ter10-en')
+    else await selectSite(page, 'ter10-sandbox')
     await page.goto('/admin/collections/editorial-policies/create')
     const save = page.getByRole('button', { name: 'Guardar', exact: true })
     if (role === 'editor') {
