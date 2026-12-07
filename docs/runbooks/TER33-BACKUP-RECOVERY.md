@@ -3,6 +3,15 @@
 Este procedimiento usa recursos desechables locales. No configura staging, DNS, TLS,
 programación, alertas, cifrado de transporte o cifrado de almacenamiento.
 
+El MVP rechaza una reversión de esquema que descartaría perfiles, configuración,
+imágenes externas o evidencia de autorización/migración. Ese rechazo exige restaurar
+una copia compatible; no se desactivan los guards para forzar el descenso. El job
+`content-integration` ensaya el orden completo de dependencias dentro de una
+transacción revertida y comprueba ese rechazo con datos poblados. El descenso y
+reaplicación completos de DDL usan otra base desechable sin datos; las suites de
+plantillas y perfiles verifican además sus migraciones pobladas compatibles. La
+restauración del dump poblado debe conservar el digest de todas sus tablas y secuencias.
+
 ## Herramientas
 
 Node 24.22.1, pnpm 11.28.11 y PostgreSQL 17 `pg_dump`, `pg_restore`, `psql`. Si el host no
