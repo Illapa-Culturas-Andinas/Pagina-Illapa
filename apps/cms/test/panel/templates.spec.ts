@@ -242,7 +242,7 @@ test('6–7: local component, promotion without duplication, hidden inherited an
   const promoted = await v2(admin, es.siteId, es.slug)
   const lists = promoted.components.filter(component => component.type === 'list')
   expect(lists).toHaveLength(1)
-  expect(lists[0].instance).toEqual({ id: instance.id, origin: 'template', slotId: expect.any(String) })
+  expect(lists[0].instance).toEqual({ id: instance.id, origin: 'template', schemaVersion: 1, slotId: expect.any(String) })
   expect(types(promoted)).toEqual(['itinerary', 'rich-text', 'faq', 'list'])
   const inherited = await others()
   expect(types(inherited.en)).toEqual(['itinerary', 'rich-text', 'faq'])

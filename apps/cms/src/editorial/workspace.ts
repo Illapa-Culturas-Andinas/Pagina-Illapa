@@ -244,8 +244,8 @@ export async function workspace(req: PayloadRequest) {
     WHERE r.site_id=$1 AND l.target_collection=$2 AND l.target_id=$3`, [site.id, collection, id]) : { rows: [] }
   // TER-46/47: only a hint for showing global actions (promotion, derivation);
   // the templates command decides with the authority re-read under its lock.
-  const authority = collection === 'pages' ? await req.payload.db.pool.query(`SELECT 1 FROM users WHERE id = $1 AND role = 'administrator'
-    AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)`, [user]) : { rows: [] }
+  const authority = collection === 'pages' ? await req.payload.db.pool.query(`SELECT 1
+    WHERE illapa_has_global_capability($1, 'templates.manage')`, [user]) : { rows: [] }
   // ADR-007 §2.4: the Pages editor administers the specialised data of each
   // profile; categories suggest a profile for new pages. Schema metadata only.
   const profileContext = collection === 'pages' ? {
