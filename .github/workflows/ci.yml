@@ -592,6 +592,43 @@ jobs:
         run: bash .github/scripts/templates-integration.sh
       - name: Populated pre-template migration and complete dependent down/up chain
         run: bash .github/scripts/ter46-migration.sh
+  profiles-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_profiles_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_profiles_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+      PUBLIC_READ_SITE_IDS: illapa-en,illapa-es,illapa-pt
+      ILLAPA_MEDIA_DIR: /tmp/illapa-profiles-media
+      POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Profiles, populated legacy cutover, interruption, recovery and rollback (separated roles)
         run: bash .github/scripts/profiles-integration.sh
 
