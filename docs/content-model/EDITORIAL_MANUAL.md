@@ -12,11 +12,16 @@ En la cabecera, junto a su perfil, **Sitio activo** muestra los sitios donde tie
 
 ## 2. Módulos
 
-- **Usuarios** (solo administración): personas con acceso al panel.
-- **Categorías**: jerarquía de categorías y etiquetas del sitio activo.
-- **Páginas**: el contenido publicable del sitio activo.
-- **Plantillas**: estructura compartida, orden e historial de componentes, con permisos globales de gestión, revisión y publicación.
-- **Configuración**: ajustes del sitio, biblioteca de medios, contenido heredado y, para administración, sitios, membresías, políticas editoriales y datos estructurados.
+El menú lateral agrupa las funciones en módulos. Pulse el nombre de un módulo (o use Intro o Espacio) para desplegar o contraer sus apartados; el apartado abierto queda resaltado. Solo aparecen los módulos y apartados que su cuenta puede usar; el servidor vuelve a comprobar cada operación.
+
+- **Usuarios** (administración): todos los usuarios, roles y permisos, accesos por sitio, permisos globales, consulta de permisos y auditoría de accesos.
+- **Categorías**: todas las categorías, crear categoría y etiquetas del sitio activo.
+- **Páginas**: todas las páginas, crear página, borradores, en revisión y publicadas del sitio activo.
+- **Plantillas**: biblioteca global de plantillas, creación, creación desde una página y revisión y publicación, con permisos globales.
+- **Componentes**: catálogo global de componentes, versiones y compatibilidad y uso. Los tipos de componente se definen en el código y no se modifican desde el panel.
+- **Configuración**: sitios y mercados, identidad, menús, encabezado y pie, contacto y redes y SEO del sitio activo, biblioteca de medios, políticas editoriales y delegaciones, tipos y campos personalizados y, como acceso técnico, contenido heredado.
+
+Sobre el contenido, la cabecera muestra la ruta de la pantalla (por ejemplo, *Inicio / Páginas / Borradores / Título*) y, cuando corresponde, el botón **Volver**, que lleva al listado del que forma parte la pantalla aunque haya llegado por un enlace directo. La dirección del navegador identifica el apartado y el registro abiertos: puede recargar, guardar la dirección o usar atrás y adelante. Si hay cambios sin guardar, el sistema le pide una decisión antes de salir del formulario.
 
 ## 3. Crear una categoría o subcategoría
 
