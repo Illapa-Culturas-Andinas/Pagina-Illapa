@@ -143,7 +143,7 @@ try {
   assert.deepEqual(types(before['illapa-es']), ['rich-text', 'list', 'faq', 'itinerary'], 'local extension after its anchor')
   const faqOf = (result: Awaited<ReturnType<typeof read>>) => result.components.find(component => component.type === 'faq') as { items: unknown[]; instance: { id: string; origin: string; slotId: string } }
   assert.deepEqual([1, 3, 2], ['illapa-en', 'illapa-es', 'illapa-pt'].map(siteId => faqOf(before[siteId]).items.length), 'per-page data, never copied between sites')
-  assert.deepEqual(faqOf(before['illapa-es']).instance, { id: faqOf(before['illapa-es']).instance.id, origin: 'template', slotId: faq })
+  assert.deepEqual(faqOf(before['illapa-es']).instance, { id: faqOf(before['illapa-es']).instance.id, origin: 'template', schemaVersion: 1, slotId: faq })
   const revisionHashes = async () => (await payload.db.pool.query(`SELECT document_id, version_id, content_hash FROM editorial_revisions WHERE collection = 'pages'
     AND document_id = ANY($1::text[]) ORDER BY document_id, version_id`, [Object.values(pages).map(doc => doc.id)])).rows
   const hashesBefore = await revisionHashes()
@@ -240,7 +240,7 @@ try {
   const esPromoted = await read('illapa-es', pathname)
   const lists = esPromoted.components.filter(component => component.type === 'list')
   assert.equal(lists.length, 1, 'no duplication')
-  assert.deepEqual(lists[0].instance, { id: locals.es, origin: 'template', slotId: prepared.slotId })
+  assert.deepEqual(lists[0].instance, { id: locals.es, origin: 'template', schemaVersion: 1, slotId: prepared.slotId })
   assert.equal(esPromoted.components.at(-1)?.type, 'list', 'at the slot position')
   assert.ok(!(await read('illapa-en', pathname)).components.some(component => component.type === 'list'), 'other pages inherit it hidden and empty')
   // Another site activates the new slot with its own data.
