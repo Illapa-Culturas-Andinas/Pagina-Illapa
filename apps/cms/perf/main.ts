@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { writeFile, readFile } from 'node:fs/promises'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import sharp from 'sharp'
+import { Pool } from 'pg'
 import { declarativeCommand } from '../src/declarative/publication'
 import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
@@ -14,7 +15,11 @@ import { assertPerfURL, assertPerfIdentity } from './guard.mjs'
 
 assertPerfURL(process.env.DATABASE_URL || '')
 const payload = await getPayload({ config })
-const pool = payload.db.pool
+assert.equal(new URL(process.env.DATABASE_URL || '').username, 'illapa_app', 'The fixture application runs as illapa_app')
+const observerURL = process.env.PERF_OBSERVER_DATABASE_URL
+if (observerURL) assertPerfURL(observerURL)
+const observer = observerURL ? new Pool({ connectionString: observerURL }) : null
+const pool = observer ?? payload.db.pool
 // Same OID-bound expiring marker as operations/disposableDatabase.ts. Its name
 // regexp only permits illapa_disposable_<uuid>, incompatible with this assigned DB.
 const identity = (await pool.query("SELECT datname name, oid::integer, shobj_description(oid,'pg_database') marker FROM pg_database WHERE datname=current_database()")).rows[0]
@@ -318,4 +323,4 @@ async function faultCheck(rows: unknown[] = [], output = 'perf/results/fault.jso
   assert.equal(verificationErrors.length, 0, verificationErrors.join('; '))
 }
 try { if (process.env.PERF_PHASE === 'seed') await seed(); else if (process.env.PERF_PHASE === 'extend') await extendFixture(); else if (process.env.PERF_PHASE === 'fault') await faultCheck(); else if (process.env.PERF_PHASE === 'bench') await benchmark(); else throw new Error('PERF_PHASE must be seed, extend, bench or fault') }
-finally { await payload.destroy() }
+finally { if (observer) await observer.end(); await payload.destroy() }
