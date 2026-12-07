@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from '@playwright/test'
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { openModule, selectSite } from './editorial-context'
 
 /** TER-46/47 acceptance scenarios 4–8 in a real browser: CMS panel (runtime
@@ -7,6 +7,18 @@ import { openModule, selectSite } from './editorial-context'
  * with TER46_E2E=1. Every name carries a stamp, so the suite is re-runnable. */
 test.skip(process.env.TER46_E2E !== '1', 'Requires the TER-46 E2E stack (TER46_E2E=1)')
 test.describe.configure({ mode: 'serial' })
+const contexts: BrowserContext[] = []
+test.afterEach(async ({}, info) => {
+  const owned = contexts.splice(0)
+  try {
+    if (info.status !== info.expectedStatus) for (const [index, context] of owned.entries()) {
+      for (const [pageIndex, page] of context.pages().entries()) {
+        const path = info.outputPath(`template-context-${index}-${pageIndex}.png`)
+        await page.screenshot({ path, fullPage: true }).then(() => info.attach(`template-context-${index}-${pageIndex}`, { path, contentType: 'image/png' })).catch(() => {})
+      }
+    }
+  } finally { await Promise.allSettled(owned.map(context => context.close())) }
+})
 
 const password = process.env.ILLAPA_E2E_PASSWORD ?? ''
 const prefix = process.env.ILLAPA_E2E_EMAIL_PREFIX ?? 'e2e'
@@ -23,6 +35,7 @@ type Dto = { components: { type: string; items?: unknown[]; stages?: unknown[]; 
 
 async function login(browser: Browser, role: string): Promise<Page> {
   const context = await browser.newContext()
+  contexts.push(context)
   const page = await context.newPage()
   page.on('dialog', dialog => void dialog.accept())
   await page.goto('/admin/login')

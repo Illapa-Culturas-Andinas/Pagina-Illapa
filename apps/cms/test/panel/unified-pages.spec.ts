@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from '@playwright/test'
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { openModule, selectSite } from './editorial-context'
 
 /** ADR-007 vertical slice through the real browser, CMS, PostgreSQL (runtime
@@ -6,6 +6,18 @@ import { openModule, selectSite } from './editorial-context'
  * on a dedicated database; enabled with UNIFIED_E2E=1. */
 test.skip(process.env.UNIFIED_E2E !== '1', 'Requires the unified pages E2E stack (UNIFIED_E2E=1)')
 test.describe.configure({ mode: 'serial' })
+const contexts: BrowserContext[] = []
+test.afterEach(async ({}, info) => {
+  const owned = contexts.splice(0)
+  try {
+    if (info.status !== info.expectedStatus) for (const [index, context] of owned.entries()) {
+      for (const [pageIndex, page] of context.pages().entries()) {
+        const path = info.outputPath(`unified-context-${index}-${pageIndex}.png`)
+        await page.screenshot({ path, fullPage: true }).then(() => info.attach(`unified-context-${index}-${pageIndex}`, { path, contentType: 'image/png' })).catch(() => {})
+      }
+    }
+  } finally { await Promise.allSettled(owned.map(context => context.close())) }
+})
 
 const password = process.env.ILLAPA_E2E_PASSWORD ?? ''
 const prefix = process.env.ILLAPA_E2E_EMAIL_PREFIX ?? 'e2e'
@@ -18,6 +30,7 @@ const markets = [
 
 async function login(browser: Browser, role: string): Promise<Page> {
   const context = await browser.newContext()
+  contexts.push(context)
   const page = await context.newPage()
   await page.goto('/admin/login')
   await page.locator('input[name="email"]').fill(`${prefix}-${role}@example.test`)
