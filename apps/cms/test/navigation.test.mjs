@@ -194,6 +194,8 @@ test('el regreso contextual conduce al listado autorizado y no a rutas arbitrari
   // Registro abierto desde un listado filtrado: vuelve al mismo listado con sus filtros saneados.
   assert.deepEqual(backTarget(at('/admin/editorial?modulo=paginas&estado=draft&pagina=2&q=cusco&id=5'), visible),
     { title: 'Borradores', href: '/admin/editorial?modulo=paginas&estado=draft&pagina=2&q=cusco' })
+  assert.deepEqual(backTarget(at('/admin/editorial?modulo=paginas&categoria=3&modalidad=plantilla&id=5'), visible),
+    { title: 'Todas las páginas', href: '/admin/editorial?modulo=paginas&categoria=3&modalidad=plantilla' })
   // URL directa con parámetros hostiles: se descartan, nunca se redirige fuera del árbol.
   assert.deepEqual(backTarget(at('/admin/editorial?modulo=paginas&id=5&pagina=-1&next=https://evil.test&q=' + 'x'.repeat(500)), visible),
     { title: 'Todas las páginas', href: '/admin/editorial?modulo=paginas' })
@@ -225,13 +227,16 @@ test('cambiar de sitio con un registro abierto lleva al listado del módulo y no
 
 test('el estado editorial en la URL es recargable, saneado y estable', () => {
   const state = parseEditorialLocation(new URLSearchParams('modulo=paginas&estado=in-review&pagina=2&q=%20Cusco%20&id=14'))
-  assert.deepEqual(state, { modulo: 'paginas', coleccion: null, id: '14', vista: null, pagina: 2, estado: 'in-review', q: 'Cusco', seccion: null })
+  assert.deepEqual(state, { modulo: 'paginas', coleccion: null, id: '14', vista: null, pagina: 2, estado: 'in-review', q: 'Cusco', seccion: null, categoria: null, modalidad: null, padre: null })
   assert.equal(editorialHref(state), '/admin/editorial?modulo=paginas&estado=in-review&pagina=2&q=Cusco&id=14')
   assert.deepEqual(parseEditorialLocation(new URLSearchParams('modulo=desconocido&coleccion=users&id=1%3B&vista=borrar&pagina=0&estado=x&seccion=x')),
-    { modulo: 'paginas', coleccion: null, id: null, vista: null, pagina: 1, estado: null, q: null, seccion: null })
+    { modulo: 'paginas', coleccion: null, id: null, vista: null, pagina: 1, estado: null, q: null, seccion: null, categoria: null, modalidad: null, padre: null })
   assert.deepEqual(parseEditorialLocation(new URLSearchParams('modulo=categorias&coleccion=tags&vista=nuevo&id=3')),
-    { modulo: 'categorias', coleccion: 'tags', id: null, vista: 'nuevo', pagina: 1, estado: null, q: null, seccion: null }, 'vista=nuevo excluye un identificador')
+    { modulo: 'categorias', coleccion: 'tags', id: null, vista: 'nuevo', pagina: 1, estado: null, q: null, seccion: null, categoria: null, modalidad: null, padre: null }, 'vista=nuevo excluye un identificador')
   assert.equal(parseEditorialLocation(new URLSearchParams('modulo=paginas&coleccion=categories')).coleccion, null, 'la colección pertenece al módulo')
   assert.equal(editorialHref({ modulo: 'ajustes', seccion: 'contacto' }), '/admin/editorial?modulo=ajustes&seccion=contacto')
   assert.equal(editorialHref({ modulo: 'categorias', coleccion: 'tags', vista: 'nuevo' }), '/admin/editorial?modulo=categorias&coleccion=tags&vista=nuevo')
+  assert.equal(editorialHref(parseEditorialLocation(new URLSearchParams('modulo=categorias&vista=nuevo&padre=8'))),
+    '/admin/editorial?modulo=categorias&vista=nuevo&padre=8')
+  assert.equal(parseEditorialLocation(new URLSearchParams('modulo=categorias&padre=8&id=3')).padre, null)
 })

@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { openModule, selectEditorialDocument, selectSite } from './editorial-context'
+import { editorialSection as tab, openModule, openNewEditorial, selectEditorialDocument, selectSite } from './editorial-context'
 
 /** ADR-007 vertical slice through the real browser, CMS, PostgreSQL (runtime
  * role), public API v2 and the Next.js QA route. Requires unified-e2e-setup.ts
@@ -41,7 +41,6 @@ async function login(browser: Browser, role: string, owned = contexts): Promise<
   if (['editor', 'reviewer', 'publisher', 'ptonly'].includes(role)) await expect(page.getByTestId('site-selector')).toHaveValue(/^illapa-/, { timeout: 30000 })
   return page
 }
-const tab = (page: Page, name: 'Contenido' | 'SEO y relaciones' | 'Publicación') => page.getByRole('button', { name, exact: true }).click()
 async function save(page: Page) {
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(page.getByText(/Operación completada: draft/)).toBeVisible({ timeout: 30000 })
@@ -102,30 +101,29 @@ for (const market of markets) {
     // Separate workflow checkpoints keep the existing per-test budget. The
     // same three real user sessions continue through the complete serial flow.
     test('root category is authored, independently reviewed and published', async () => {
-    await openModule(editor, 'categories')
+    await openNewEditorial(editor, 'categories')
     await editor.locator('[id="title"]').fill(market.root)
     await editor.locator('[id="slug"]').fill(market.rootSlug)
     await save(editor)
     await govern(editor, reviewer, publisher, 'categories', market.root)
     })
     test('subcategory is authored, independently reviewed and published', async () => {
-    await openModule(editor, 'categories')
+    await openNewEditorial(editor, 'categories')
     await editor.locator('[id="title"]').fill(market.child)
     await editor.locator('[id="slug"]').fill(market.childSlug)
-    await tab(editor, 'SEO y relaciones')
-    await editor.locator('[id="parent"]').selectOption({ label: `Categorías: ${market.root}` })
-    await tab(editor, 'Contenido')
+    await editor.getByLabel('Categoría padre', { exact: true }).selectOption({ label: market.root })
     await save(editor)
     await govern(editor, reviewer, publisher, 'categories', market.child)
     })
 
     test('page components, derived route and saved data survive reload', async () => {
-    await openModule(editor, 'pages')
+    await openNewEditorial(editor, 'pages')
     await editor.locator('[id="title"]').fill(market.page)
     await editor.locator('[id="summary"]').fill(`Resumen ${market.market}`)
     await editor.locator('[id="body"]').fill(`Introducción ${market.market}`)
     await editor.locator('[id="slug"]').fill(market.slug)
     await editor.locator('[id="primaryCategory"]').selectOption({ label: `Categorías: ${market.child}` })
+    await tab(editor, 'Composición y componentes')
     await editor.getByRole('button', { name: 'Añadir Encabezado', exact: true }).click()
     await editor.locator('[id="sections.0.text"]').fill(`Cómo llegar ${market.market}`)
     await editor.getByRole('button', { name: 'Añadir Preguntas frecuentes', exact: true }).click()
@@ -154,6 +152,7 @@ for (const market of markets) {
     // 3. Persistence across a real reload.
     await editor.reload()
     await openDocument(editor, 'pages', market.page)
+    await tab(editor, 'Composición y componentes')
     await expect(editor.locator('[id="sections.0.items.0.question"]')).toHaveValue(market.faq)
     await expect(editor.locator('[id="sections.1.text"]')).toHaveValue(`Cómo llegar ${market.market}`)
     await editor.screenshot({ path: test.info().outputPath(`${market.siteId}-editor.png`), fullPage: true })
@@ -190,8 +189,9 @@ test('site context isolates lists and cannot be widened by a forged cookie', asy
   const editor = await login(browser, 'editor')
   await selectSite(editor, 'illapa-pt')
   await openModule(editor, 'pages')
-  await expect(editor.locator('#editorial-document option', { hasText: 'Ceviche andino' })).toHaveCount(1)
-  const titles = await editor.locator('#editorial-document option').allTextContents()
+  const pageTitles = editor.getByRole('table', { name: 'Páginas del sitio' }).locator('tbody td:first-child a')
+  await expect(pageTitles.filter({ hasText: 'Ceviche andino' })).toHaveCount(1)
+  const titles = await pageTitles.allTextContents()
   expect(titles).toContain('Ceviche andino')
   expect(titles).not.toContain('Machu Picchu')
   expect(titles).not.toContain('Andean cooking class')
@@ -212,8 +212,10 @@ test('site context isolates lists and cannot be widened by a forged cookie', asy
   expect((await (await outsider.request.get('/api/pages?depth=0&limit=100&draft=true')).json()).docs).toEqual([])
   expect((await outsider.request.post('/api/editorial/active-site', { data: { siteId: 'illapa-es' }, headers: { Origin: new URL(process.env.CMS_TEST_REST_URL ?? 'http://127.0.0.1:3301').origin } })).status()).toBe(403)
   // An edit in progress blocks switching sites (unsaved changes guard).
+  await openNewEditorial(editor, 'pages')
   await editor.locator('[id="title"]').fill('Borrador sin guardar')
   editor.once('dialog', dialog => void dialog.dismiss())
   await editor.getByTestId('site-selector').selectOption('illapa-es')
   await expect(editor.getByTestId('site-selector')).toHaveValue('illapa-pt')
+  await expect(editor.locator('[id="title"]')).toHaveValue('Borrador sin guardar')
 })

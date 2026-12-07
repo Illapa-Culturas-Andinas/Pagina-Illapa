@@ -13,9 +13,12 @@
  *   estado   draft | in-review | published (filtro del listado de páginas)
  *   q        texto de búsqueda del listado (máximo 120 caracteres)
  *   seccion  identidad | menus | encabezado-pie | contacto | seo (módulo ajustes)
+ *   categoria  identificador de la categoría principal (filtro del listado de páginas)
+ *   modalidad  libre | plantilla (filtro del listado de páginas)
+ *   padre    categoría padre propuesta al crear una subcategoría (solo con vista=nuevo)
  *
- * Los listados con filtros (estado, q, pagina) y las secciones de ajustes se
- * implementan en unidades posteriores sobre este mismo contrato.
+ * Páginas y Categorías muestran su listado sin `id` ni `vista`; las secciones de
+ * ajustes se implementan en otra unidad sobre este mismo contrato.
  */
 export const editorialModuleModels = {
   paginas: ['pages'],
@@ -27,6 +30,8 @@ export const editorialModuleModels = {
 export type EditorialModule = keyof typeof editorialModuleModels
 export const editorialStates = ['draft', 'in-review', 'published'] as const
 export const settingsSections = ['identidad', 'menus', 'encabezado-pie', 'contacto', 'seo'] as const
+export const pageModalities = ['libre', 'plantilla'] as const
+const numericId = (value: string | null) => value && /^\d{1,18}$/.test(value) ? value : null
 
 export type EditorialLocation = {
   modulo: EditorialModule
@@ -37,6 +42,9 @@ export type EditorialLocation = {
   estado: (typeof editorialStates)[number] | null
   q: string | null
   seccion: (typeof settingsSections)[number] | null
+  categoria: string | null
+  modalidad: (typeof pageModalities)[number] | null
+  padre: string | null
 }
 
 const isModule = (value: string | null): value is EditorialModule => value !== null && Object.hasOwn(editorialModuleModels, value)
@@ -57,6 +65,7 @@ export function parseEditorialLocation(params: URLSearchParams): EditorialLocati
   const estado = params.get('estado')
   const seccion = params.get('seccion')
   const q = params.get('q')?.trim() ?? ''
+  const modalidad = params.get('modalidad')
   return {
     modulo,
     coleccion: collectionFor(modulo, params.get('coleccion')),
@@ -66,6 +75,9 @@ export function parseEditorialLocation(params: URLSearchParams): EditorialLocati
     estado: (editorialStates as readonly string[]).includes(estado ?? '') ? estado as EditorialLocation['estado'] : null,
     q: q.length > 0 && q.length <= 120 && !/[\u0000-\u001f\u007f]/.test(q) ? q : null,
     seccion: modulo === 'ajustes' && (settingsSections as readonly string[]).includes(seccion ?? '') ? seccion as EditorialLocation['seccion'] : null,
+    categoria: modulo === 'paginas' ? numericId(params.get('categoria')) : null,
+    modalidad: modulo === 'paginas' && (pageModalities as readonly string[]).includes(modalidad ?? '') ? modalidad as EditorialLocation['modalidad'] : null,
+    padre: modulo === 'categorias' && vista ? numericId(params.get('padre')) : null,
   }
 }
 
@@ -76,8 +88,11 @@ export function editorialHref(state: Partial<EditorialLocation> & { modulo: Edit
   if (state.vista) params.set('vista', state.vista)
   if (state.seccion) params.set('seccion', state.seccion)
   if (state.estado) params.set('estado', state.estado)
+  if (state.categoria) params.set('categoria', state.categoria)
+  if (state.modalidad) params.set('modalidad', state.modalidad)
   if (state.pagina && state.pagina > 1) params.set('pagina', String(state.pagina))
   if (state.q) params.set('q', state.q)
+  if (state.padre && state.vista) params.set('padre', state.padre)
   if (state.id && !state.vista) params.set('id', state.id)
   return '/admin/editorial?' + params
 }

@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { openModule, selectSite } from './editorial-context'
+import { editorialSection as tab, openNewEditorial, selectSite } from './editorial-context'
 
 /** TER-37/42 · The Pages module is not generic: a redactor creates and edits a
  * tour with its specialised data (profileData) from Páginas, sees the server
@@ -25,12 +25,7 @@ const prefix = process.env.ILLAPA_E2E_EMAIL_PREFIX ?? 'e2e'
 const title = 'Camino Inca en cuatro días'
 
 async function openPages(page: Page) {
-  // The heading may precede the workspace response. Await the real page-data
-  // request before asserting the profile controls; no sleeps or retries.
-  const loaded = page.waitForResponse(response => response.request().method() === 'GET' &&
-    response.url().includes('/api/editorial/workspace?') && new URL(response.url()).searchParams.get('collection') === 'pages')
-  await openModule(page, 'pages')
-  expect((await loaded).ok()).toBe(true)
+  await openNewEditorial(page, 'pages')
   await expect(page.locator('#page-profile')).toBeEnabled()
 }
 
@@ -46,7 +41,6 @@ async function login(browser: Browser, role: string): Promise<Page> {
   await expect(page.getByTestId('site-selector')).toHaveValue(/^illapa-/, { timeout: 30000 })
   return page
 }
-const tab = (page: Page, name: 'Contenido' | 'SEO y relaciones' | 'Publicación') => page.getByRole('button', { name, exact: true }).click()
 async function save(page: Page) {
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(page.getByText(/Operación completada: draft/)).toBeVisible({ timeout: 30000 })
@@ -57,20 +51,21 @@ test('a tour is created, validated and edited from Páginas with its specialised
   await selectSite(editor, 'illapa-es')
   await openPages(editor)
   const profile = editor.getByTestId('profile-section')
-  await expect(profile).toContainText('La categoría clasifica y ordena')
+  await expect(profile).toContainText('La categoría solo clasifica la página y fija el inicio de su ruta')
   await editor.locator('#page-profile').selectOption({ label: 'Tour' })
   const data = editor.getByTestId('profile-data')
-  await expect(editor.getByRole('group', { name: 'Datos de Tour' })).toBeVisible()
   await editor.locator('[id="title"]').fill(title)
   await editor.locator('[id="summary"]').fill('Ruta clásica hacia Machu Picchu')
   await editor.locator('[id="body"]').fill('Cuatro días por el camino inca.')
   await editor.locator('[id="slug"]').fill('camino-inca-4d')
+  await tab(editor, 'Datos especializados')
+  await expect(editor.getByRole('group', { name: 'Datos de Tour' })).toBeVisible()
   await editor.locator('[id="profileData.durationDays"]').fill('4')
   await tab(editor, 'SEO y relaciones')
   await editor.locator('[id="seo.title"]').fill(title)
   await editor.locator('[id="seo.description"]').fill('Tour sintético de prueba')
   await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
-  await tab(editor, 'Contenido')
+  await tab(editor, 'Datos especializados')
   // A draft may be incomplete.
   await save(editor)
 
@@ -78,7 +73,7 @@ test('a tour is created, validated and edited from Páginas with its specialised
   await tab(editor, 'Publicación')
   await editor.getByRole('button', { name: 'Enviar a revisión', exact: true }).click()
   await expect(editor.locator('.editorial-message--error')).toContainText('profileData.productIdentity es obligatorio')
-  await tab(editor, 'Contenido')
+  await tab(editor, 'Datos especializados')
 
   // Out-of-range values are flagged by the form (limits from the same profile
   // descriptors the server enforces; the server-side refusal is covered by
@@ -101,13 +96,16 @@ test('a tour is created, validated and edited from Páginas with its specialised
   await editor.locator('[id="profileData.inclusions.0.item"]').fill('Guía oficial')
   await editor.locator('[id="profileData.difficulty"]').selectOption('challenging')
   await save(editor)
+  await tab(editor, 'Contenido')
   await expect(editor.getByTestId('derived-route')).toContainText('/camino-inca-4d/')
 
   // Persistence across a real reload, then submission succeeds.
+  const recordURL = editor.url()
   await editor.reload()
-  await openPages(editor)
-  await editor.locator('#editorial-document').selectOption({ label: title })
+  await expect(editor).toHaveURL(recordURL)
+  await expect(editor.getByTestId('editorial-workspace')).toHaveAttribute('data-ready', 'true')
   await expect(editor.locator('#page-profile')).toHaveValue('tour')
+  await tab(editor, 'Datos especializados')
   await expect(editor.locator('[id="profileData.productIdentity"]')).toHaveValue('INCA-4D')
   await expect(editor.locator('[id="profileData.itinerary.0.title"]')).toHaveValue('Cusco – Km 82')
   await expect(editor.locator('[id="profileData.difficulty"]')).toHaveValue('challenging')
@@ -123,10 +121,14 @@ test('changing the profile empties the specialised data and a generic page has n
   await selectSite(editor, 'illapa-es')
   await openPages(editor)
   await editor.locator('#page-profile').selectOption({ label: 'Artículo' })
+  await tab(editor, 'Datos especializados')
   await expect(editor.locator('[id="profileData.authorName"]')).toBeVisible()
   await editor.locator('[id="profileData.authorName"]').fill('Redacción')
+  await tab(editor, 'Contenido')
   await editor.locator('#page-profile').selectOption({ label: 'Página genérica' })
+  await editor.getByRole('alertdialog', { name: 'Cambiar el perfil de datos' }).getByRole('button', { name: 'Cambiar y vaciar los datos' }).click()
   await expect(editor.getByTestId('profile-data')).toHaveCount(0)
   await editor.locator('#page-profile').selectOption({ label: 'Artículo' })
+  await tab(editor, 'Datos especializados')
   await expect(editor.locator('[id="profileData.authorName"]')).toHaveValue('')
 })

@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
-import { openModule, selectSite, waitForAdminShell } from './editorial-context'
+import { openNewEditorial, selectSite, waitForAdminShell } from './editorial-context'
 
 test.skip(process.env.UNIFIED_E2E !== '1', 'Requires the disposable unified fixture')
 const password = process.env.ILLAPA_E2E_PASSWORD ?? ''
@@ -51,7 +51,7 @@ test('explicit and cross-tab switches preserve a dirty form until the editor con
   await page.goto('/admin')
   await waitForAdminShell(page)
   await selectSite(page, 'illapa-es')
-  await openModule(page, 'pages')
+  await openNewEditorial(page, 'pages')
   const title = page.locator('[id="title"]')
   await title.fill('Cambios locales sin guardar')
   page.once('dialog', dialog => dialog.dismiss())

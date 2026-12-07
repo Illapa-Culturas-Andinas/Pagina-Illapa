@@ -28,7 +28,7 @@ type Visibility = (authority: NavigationAuthority) => boolean
 type QueryRule = Readonly<Record<string, string | null>>
 export type MatchRule = { path: string; prefix?: boolean; query?: QueryRule }
 /** Parámetros de listado que el regreso y el cambio de sitio conservan, saneados. */
-export type PreservedParam = 'coleccion' | 'pagina' | 'q'
+export type PreservedParam = 'coleccion' | 'pagina' | 'q' | 'categoria' | 'modalidad'
 
 export type NavEntry = {
   key: string
@@ -68,6 +68,7 @@ const templateDecider: Visibility = authority => authority.templates.review || a
 const pageReader = onSite('pages.read')
 const settingsReader = onSite('settings.manage', 'pages.read')
 const editorialPreserve = ['pagina', 'q'] as const
+const pagePreserve = [...editorialPreserve, 'categoria', 'modalidad'] as const
 
 function collection(slug: string, rest: Omit<NavEntry, 'href' | 'match' | 'record'>): NavEntry {
   const path = `/admin/collections/${slug}`
@@ -110,11 +111,11 @@ export const navigationTree: readonly NavModule[] = [
     key: 'paginas', title: 'Páginas',
     entries: [
       editorial({ modulo: 'paginas' }, { key: 'paginas.todas', title: 'Todas las páginas', scope: 'site', record: 'query',
-        preserve: editorialPreserve, visible: pageReader, alsoWhen: { modulo: null } }),
+        preserve: pagePreserve, visible: pageReader, alsoWhen: { modulo: null } }),
       editorial({ modulo: 'paginas', vista: 'nuevo' }, { key: 'paginas.crear', title: 'Crear página', scope: 'site', creates: true, visible: onSite('pages.create') }),
-      editorial({ modulo: 'paginas', estado: 'draft' }, { key: 'paginas.borradores', title: 'Borradores', scope: 'site', record: 'query', preserve: editorialPreserve, visible: pageReader }),
-      editorial({ modulo: 'paginas', estado: 'in-review' }, { key: 'paginas.revision', title: 'En revisión', scope: 'site', record: 'query', preserve: editorialPreserve, visible: pageReader }),
-      editorial({ modulo: 'paginas', estado: 'published' }, { key: 'paginas.publicadas', title: 'Publicadas', scope: 'site', record: 'query', preserve: editorialPreserve, visible: pageReader }),
+      editorial({ modulo: 'paginas', estado: 'draft' }, { key: 'paginas.borradores', title: 'Borradores', scope: 'site', record: 'query', preserve: pagePreserve, visible: pageReader }),
+      editorial({ modulo: 'paginas', estado: 'in-review' }, { key: 'paginas.revision', title: 'En revisión', scope: 'site', record: 'query', preserve: pagePreserve, visible: pageReader }),
+      editorial({ modulo: 'paginas', estado: 'published' }, { key: 'paginas.publicadas', title: 'Publicadas', scope: 'site', record: 'query', preserve: pagePreserve, visible: pageReader }),
     ],
   },
   {
@@ -249,6 +250,8 @@ const sanitizers: Record<PreservedParam, (value: string) => string | null> = {
     const trimmed = value.trim()
     return trimmed.length > 0 && trimmed.length <= 120 && !/[\u0000-\u001f\u007f]/.test(trimmed) ? trimmed : null
   },
+  categoria: value => /^\d{1,18}$/.test(value) ? value : null,
+  modalidad: value => value === 'libre' || value === 'plantilla' ? value : null,
 }
 /** Destino de listado de una entrada con los filtros conservables saneados; nunca otros parámetros. */
 function listingHref(entry: NavEntry, url: URLish, keys: readonly PreservedParam[] = entry.preserve ?? []) {

@@ -196,7 +196,7 @@ try {
     assert.ok(data.choices[type].some((row: { id: number }) => row.id === Number(root.id)))
     assert.ok(!JSON.stringify(data).includes('Foreign private term'))
     assert.deepEqual(data.fields.map((f: { name: string }) => f.name), ['title', 'slug', 'description', 'sortOrder', 'indexIntent', 'parent', 'image',
-      ...(type === 'categories' ? ['defaultProfile', 'landingPage', 'seoTitle', 'seoDescription'] : [])])
+      ...(type === 'categories' ? ['landingPage', 'seoTitle', 'seoDescription'] : [])])
     assert.equal((await payload.db.pool.query('SELECT 1 FROM route_claims WHERE collection=$1', [type])).rowCount, 0)
     await assert.rejects(() => create('articles', '/invalid-assignment/', { [type]: [Number(foreign.id)] }), /Referencia no disponible/)
     await publish('articles', await create('articles', '/with-' + type + '/', { title: 'Article assigned to ' + type, [type]: [Number(child.id)] }))

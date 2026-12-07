@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { openModule, selectSite } from './editorial-context'
+import { editorialSection as tab, openNewEditorial, selectSite } from './editorial-context'
 
 const password = process.env.ILLAPA_TER45_PASSWORD ?? ''
 const adminEmail = process.env.ILLAPA_TER45_ADMIN_EMAIL ?? 'ter45-admin@example.test'
@@ -49,7 +49,8 @@ async function publishDirect(page: Page) {
     response.request().method() === 'POST' && response.request().postDataJSON()?.action === 'publish-direct')
   await page.getByRole('button', { name: 'Publicar directamente', exact: true }).click()
   expect((await publication).status()).toBe(200)
-  await expect(page.getByText('Estado: Publicado', { exact: true })).toBeVisible({ timeout: 30000 })
+  await expect(page.getByText('Estado: Publicada', { exact: true })).toBeVisible({ timeout: 30000 })
+  await expect(page.getByRole('region', { name: 'Revisión y publicación' })).toContainText('Versión publicada vigente')
 }
 
 test('administrador sin membresías publica la revisión guardada en un sitio', async ({ page }) => {
@@ -64,14 +65,14 @@ test('administrador sin membresías publica la revisión guardada en un sitio', 
     await expect(page.getByTestId('site-selector-meta')).toContainText(site.siteId)
   }
   await selectSite(page, sites[1].siteId)
-  await openModule(page, 'categories')
+  await openNewEditorial(page, 'categories')
   const categoryTitle = 'Categoría de prueba ' + ref
   await page.locator('[id="title"]').fill(categoryTitle)
   await page.locator('[id="slug"]').fill('cat-' + ref)
   await saveDraft(page)
   await publishDirect(page)
 
-  await openModule(page, 'pages')
+  await openNewEditorial(page, 'pages')
   await page.locator('[id="title"]').fill(directTitle)
   await page.locator('[id="summary"]').fill('Resumen del borrador')
   await page.locator('[id="body"]').fill('Texto sintético para verificación')
@@ -80,12 +81,12 @@ test('administrador sin membresías publica la revisión guardada en un sitio', 
   await page.locator('[id="seo.title"]').fill(directTitle)
   await page.locator('[id="seo.description"]').fill('Descripción sintética')
   await page.locator('[id="seo.indexIntent"]').selectOption('noindex')
-  await page.getByRole('button', { name: 'Contenido', exact: true }).click()
+  await tab(page, 'Contenido')
   await saveDraft(page)
   await page.locator('[id="summary"]').fill('Resumen de la revisión publicada')
   await saveDraft(page)
   await publishDirect(page)
-  await page.getByText('Historial de decisiones y rutas', { exact: true }).click()
+  await tab(page, 'Historial y dependencias')
   await expect(page.getByText(/Publicación directa · usuario/)).toBeVisible()
   await expect(page.getByText(/SHA-256 [a-f0-9]{64}/)).toBeVisible()
 })
