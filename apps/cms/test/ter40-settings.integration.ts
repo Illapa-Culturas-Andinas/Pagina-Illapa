@@ -10,7 +10,9 @@ import { publishImage } from './publish-image'
 
 assertDisposable()
 const base = process.env.CMS_TEST_REST_URL!
-assert.equal(base, 'http://127.0.0.1:31641')
+assert.equal(new URL(base).hostname, '127.0.0.1')
+assert.equal(new URL(base).protocol, 'http:')
+assert.match(new URL(base).port, /^[1-9]\d{0,4}$/)
 const payload = await getPayload({ config })
 const client = new PublicV1Client(base)
 const ajv = new Ajv({ strict: false, validateFormats: false })

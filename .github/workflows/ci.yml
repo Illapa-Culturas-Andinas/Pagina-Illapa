@@ -590,6 +590,47 @@ jobs:
       - name: Populated pre-template migration and complete dependent down/up chain
         run: bash .github/scripts/ter46-migration.sh
 
+  site-settings-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_settings_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_settings_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+      ILLAPA_E2E_PASSWORD: ci-only-e2e-password-not-a-secret
+      ILLAPA_MEDIA_DIR: /tmp/illapa-settings-media
+      POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+      - name: Published settings, site isolation and real editorial panel
+        run: bash .github/scripts/settings-integration.sh
+
   public-read-budget:
     # TER-34: deterministic SQL budgets and snapshot behaviour. Latency is not gated
     # here. The harness creates and removes its own disposable PostgreSQL container.

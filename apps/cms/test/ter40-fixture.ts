@@ -13,7 +13,8 @@ export const password = () => {
 export function assertDisposable() {
   const url = new URL(process.env.DATABASE_URL ?? '')
   assert.equal(url.hostname, '127.0.0.1')
-  assert.equal(url.port, '55483')
+  assert.match(url.port, /^[1-9]\d{0,4}$/, 'explicit loopback PostgreSQL port required')
+  assert.ok(Number(url.port) <= 65535)
   assert.equal(url.username, 'illapa_app')
   assert.match(url.pathname, /^\/illapa_disposable_[a-f0-9]{32}$/)
 }
