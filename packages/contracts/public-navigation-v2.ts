@@ -1,6 +1,6 @@
 
 import { componentSchemaVersions, componentTypes, validateExternalLink, type ComponentType } from './components-v1.ts'
-import { isPublicPageV2, type PublicComponentV2, type PublicImage, type PublicLinkV2, type PublicPageV2 } from './public-page-v2.ts'
+import { isExternalPublicImageV2, isPublicPageV2, type PublicComponentV2, type PublicImage, type PublicLinkV2, type PublicPageV2 } from './public-page-v2.ts'
 import { normalizePublicPathname } from './public-pathname-v1.ts'
 
 export const publicRouteV2Path = '/public/v2/route'
@@ -84,8 +84,8 @@ function componentFields(value: PublicComponentV2, siteId: string, pathname: str
   if (!object(value) || !keys(value, ['type', 'instance', ...componentKeys[value.type]])) return false
   switch (value.type) {
     case 'rich-text': return publicRichNode(value.body)
-    case 'hero':
-    case 'image': return governedImage(value.image, siteId, pathname)
+    case 'hero': return governedImage(value.image, siteId, pathname)
+    case 'image': return isExternalPublicImageV2(value.image) || governedImage(value.image, siteId, pathname)
     case 'gallery': return value.items.every(item => keys(item, ['image', 'caption']) && governedImage(item.image, siteId, pathname))
     case 'faq': return value.items.every(item => keys(item, ['question', 'answer']))
     case 'itinerary': return value.stages.every(item => keys(item, ['day', 'title', 'description']))
@@ -103,7 +103,7 @@ function componentFields(value: PublicComponentV2, siteId: string, pathname: str
 export function isPublicRouteV2(value: unknown): value is PublicRouteV2 {
   if (!object(value) || !isSiteIdV2(value.siteId) || !isCanonicalPathV2(value.pathname) || !seo(value.seo) ||
     !Array.isArray(value.breadcrumbs) || value.breadcrumbs.length > 10 || !value.breadcrumbs.every(link)) return false
-  const fields = ['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'summary', 'seo', 'breadcrumbs', 'components']
+  const fields = ['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'summary', 'seo', 'breadcrumbs', 'components', 'profile']
   const { siteId, pathname } = value
   const safeComponent = (component: PublicComponentV2) => componentFields(component, siteId, pathname)
   if (value.kind === 'page') return keys(value, [...fields, 'composition']) && isPublicPageV2(value) && value.components.every(safeComponent)

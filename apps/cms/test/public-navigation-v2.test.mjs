@@ -62,6 +62,21 @@ test('route and listing params reject traversal, out-of-range and duplicate valu
   assert.throws(() => parseComponentsV2Query(request('')), { status: 400 })
 })
 
+test('page routes and the generated client preserve authorized profile and external image additions', async () => {
+  const profile = { key: 'institutional', kind: 'institutional', version: 1, data: {} }
+  const image = { source: 'external', url: 'https://images.example.org/photo.jpg', alt: 'Montaña', license: 'CC BY 4.0', credit: 'Autora' }
+  const page = { ...base, kind: 'page', profile, components: [{ type: 'image', image, instance: { id: 'image-one', origin: 'local', schemaVersion: 1 } }] }
+  const schema = ajv.compile({ ...spec, $ref: '#/components/schemas/PublicRouteV2' })
+  assert.equal(schema(page), true, ajv.errorsText(schema.errors))
+  assert.equal(isPublicRouteV2(page), true)
+  const client = new PublicV2Client('https://cms.example.test', async () => Response.json(page))
+  assert.deepEqual(await client.getRoute({ siteId, path: pathname }), page)
+  assert.equal(isPublicRouteV2({ ...page, profile: { ...profile, authorization: {} } }), false)
+  for (const bad of [{ ...image, credit: '' }, { ...image, url: 'http://images.example.org/' }, { ...image, url: 'https://127.0.0.1/private' }]) {
+    assert.equal(isPublicRouteV2({ ...page, components: [{ type: 'image', image: bad }] }), false)
+  }
+})
+
 test('generated client rejects cross-site responses, wrong listing limits and wrong paths', async () => {
   let body = { ...route, siteId: 'illapa-pt' }
   const client = new PublicV2Client('https://cms.example.test', async () => Response.json(body))

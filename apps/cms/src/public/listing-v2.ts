@@ -14,7 +14,7 @@ import { PublicReadError } from './query'
 import { snapshotMedia, snapshotVersions } from './read-cache'
 import { publicSnapshot, type PublicContext } from './snapshot'
 import { hasRequiredMedia, publicationFields, requiredMedia } from './v1'
-import { componentSections } from './v2'
+import { componentSections, pageV2Variant } from './v2'
 
 type Candidate = { pathname: string; document_id: string; version_id: string; content_hash: string; fingerprint_algorithm: string | null }
 const batchSize = 32
@@ -59,18 +59,22 @@ async function publicItems(ctx: PublicContext, siteId: string, site: number, cat
   const fields = publicationFields(ctx.payload, 'pages')
   const { docs } = await snapshotVersions(ctx, 'pages', rows.map(row => row.version_id))
   const versions = new Map(docs.map(row => [String(row.id), row]))
-  const pages = rows.flatMap(row => {
+  const pages = []
+  for (const row of rows) {
     const native = versions.get(row.version_id)
     const data = native?.version
     if (!record(data) || String(native?.parent) !== row.document_id || id(data.site) !== String(site) || data.pathname !== row.pathname ||
       !verifiesFingerprint(data, fields, site, row)) throw new PublicReadError(503)
     // Recheck the approved relation independently of the coarse index.
-    if (id(data.primaryCategory) !== category && !(Array.isArray(data.categories) && data.categories.some(value => id(value) === category))) return []
-    if (data.pageKind === 'category-landing') return []
+    if (id(data.primaryCategory) !== category && !(Array.isArray(data.categories) && data.categories.some(value => id(value) === category))) continue
+    if (data.pageKind === 'category-landing') continue
+    // A listing and a full route must apply the same current published image
+    // policy and profile/schema validation, in their own consistent snapshot.
+    await pageV2Variant.prepare?.(ctx, site, data)
     const sections = componentSections(data)
     const card = sections.find(section => section.block.imageIds?.(section.row).length)
-    return [{ row, data, requirement: requiredMedia(data, sections), card }]
-  })
+    pages.push({ row, data, requirement: requiredMedia(data, sections), card })
+  }
   await ctx.checkBudget()
   const media = await snapshotMedia(ctx, site, [...new Set(pages.flatMap(page => page.requirement.ids))])
   return pages.flatMap(({ row, data, requirement, card }): PublicListingItemV2[] => {

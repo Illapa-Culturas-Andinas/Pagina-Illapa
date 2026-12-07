@@ -7,6 +7,8 @@ import { templateWorkspace } from '../src/editorial/composition/endpoints'
 import { readPublicPageV2 } from '../src/public/v2'
 import { PublicReadError } from '../src/public/query'
 import { readPublicContent } from '../src/public/v1'
+import { readPublicRouteV2 } from '../src/public/route-v2'
+import { readPublicListingV2 } from '../src/public/listing-v2'
 
 assert.equal(new URL(process.env.DATABASE_URL ?? '').username, 'illapa_app')
 assert.match(new URL(process.env.DATABASE_URL ?? '').pathname, /^\/illapa_disposable_[a-f0-9]{32}$/)
@@ -20,7 +22,7 @@ try {
   const account = async (name: string) => ({ ...(await payload.find({ collection: 'users', where: { email: { equals: `${prefix}-${name}@example.test` } }, depth: 0, limit: 1 })).docs[0], collection: 'users' }) as TypedUser
   const admin = await account('admin'), editor = await account('editor'), reviewer = await account('reviewer'), publisher = await account('publisher')
   assert.ok(admin.id && editor.id && reviewer.id && publisher.id)
-  const command = async (actor: TypedUser, collection: 'pages' | 'site-settings', input: object) => editorialCommand(await createLocalReq({ user: actor }, payload), collection,
+  const command = async (actor: TypedUser, collection: 'pages' | 'site-settings' | 'categories', input: object) => editorialCommand(await createLocalReq({ user: actor }, payload), collection,
     payload.collections[collection].config.custom?.illapaEditorial?.contentFields, input) as Promise<Doc>
   const publish = async (collection: 'pages' | 'site-settings', doc: Doc) => {
     for (const [actor, action] of [[editor, 'submit'], [reviewer, 'approve'], [publisher, 'publish']] as const) await command(actor, collection, { action, id: doc.id, expectedVersion: doc.version })
@@ -28,8 +30,11 @@ try {
   }
   const status = async (work: Promise<unknown>) => { try { await work; return 200 } catch (error) { return error instanceof APIError || error instanceof PublicReadError ? error.status : 500 } }
   const external = { blockType: 'governed-image', heading: 'Montaña', source: 'external', externalUrl: 'https://images.example.org/photo.jpg', alt: 'Nevado de prueba', license: 'CC BY 4.0', credit: 'Autora de prueba' }
+  const categorySlug = `external-policy-${stamp}`
+  const category = await command(admin, 'categories', { action: 'create', siteId: 'illapa-es', content: { title: 'Política de imágenes', slug: categorySlug, description: 'Prueba de la política publicada de imágenes externas' } })
+  await command(admin, 'categories', { action: 'publish-direct', id: category.id, expectedVersion: category.version })
   const content = { title: `Política ${stamp}`, summary: 'Imagen externa gobernada', slug: `external-${stamp}`, body: rich('Introducción'),
-    seo: { title: 'Imagen externa', description: 'Prueba de derechos', indexIntent: 'noindex' }, sections: [external] }
+    seo: { title: 'Imagen externa', description: 'Prueba de derechos', indexIntent: 'noindex' }, categories: [Number(category.id)], sections: [external] }
   for (const pageKind of ['destination', 'article', 'institutional']) {
     await assert.rejects(command(editor, 'pages', { action: 'create', siteId: 'illapa-es', content: { ...content,
       slug: `${content.slug}-${pageKind}`, pageKind, sections: [{ blockType: 'itinerary', stages: [] }] } }),
@@ -44,7 +49,10 @@ try {
   const page = await publish('pages', await command(editor, 'pages', { action: 'create', siteId: 'illapa-es', content: { ...content, slug: content.slug + '-valid' } }))
   const pathname = `/${content.slug}-valid/`
   const read = () => readPublicPageV2(payload, 'illapa-es', pathname)
+  const listing = () => readPublicListingV2(payload, { siteId: 'illapa-es', category: `/${categorySlug}/`, cursor: null, limit: 10 })
   const image = (await read()).components.find(item => item.type === 'image')
+  assert.equal((await readPublicRouteV2(payload, 'illapa-es', pathname)).components.some(item => item.type === 'image'), true, 'route contract accepts the same authorized external image and profile')
+  assert.equal((await listing()).items.some(item => item.pathname === pathname), true)
   assert.equal(await status(readPublicContent(payload, 'illapa-es', pathname)), 404, 'new external images are explicitly v2-only; the v1 contract stays frozen')
   assert.ok(image && image.type === 'image' && 'source' in image.image)
   assert.equal(image.image.source, 'external')
@@ -57,6 +65,7 @@ try {
   assert.equal((await read()).components.some(item => item.type === 'image'), true)
   await command(admin, 'site-settings', { action: 'publish-direct', id: settings.id, expectedVersion: settings.version })
   assert.equal(await status(read()), 503, 'published host revocation never serves stale external content')
+  assert.equal(await status(listing()), 503, 'listing applies the same published host policy and never lists stale unavailable content')
   settings = await command(admin, 'site-settings', { action: 'edit', id: settings.id, expectedVersion: settings.version, content: { externalImageHosts: 'images.example.org' } })
   await command(admin, 'site-settings', { action: 'publish-direct', id: settings.id, expectedVersion: settings.version })
   assert.equal((await read()).components.some(item => item.type === 'image'), true)
