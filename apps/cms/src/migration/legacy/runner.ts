@@ -45,9 +45,10 @@ type MapRow = { legacy_collection: LegacyCollection; legacy_id: string; page_id:
 
 export type Baseline = { content: Record<string, string>; listings: Record<string, string>; settings: string }
 export type Reconciliation = { ok: boolean; issues: string[]; counts: Record<string, number>; v1: { routes: number; identical: number; different: string[] } }
-export type RunReport = { runId: string; siteId: string; operation: 'apply' | 'rollback'; phase: string; copied: number; transferred: number
-  skipped: number; reconciliation?: Reconciliation; rolledBack?: boolean; error?: string }
-export type ApplyOptions = { autoRollback?: boolean
+export type RunReport = { runId: string; siteId: string; actorId: number; operation: 'apply' | 'rollback'; phase: string; copied: number; transferred: number
+  skipped: number; alreadyVerified?: boolean; reconciliation?: Reconciliation; rolledBack?: boolean; error?: string }
+export type MigrationActorOptions = { actorId?: number }
+export type ApplyOptions = MigrationActorOptions & { autoRollback?: boolean
   /** Diagnostic interruption point: the cutover is still uncommitted here. */
   beforeReconcile?: () => void | Promise<void>
   /** Called after each document is copied inside the copy transaction (tests inject interruptions here). */
@@ -58,11 +59,16 @@ const listingModels = [...legacyCollections, 'pages'] as const
 const sameClaims = (a: { pathname: string; state: string }[], b: unknown): boolean => Array.isArray(b) &&
   JSON.stringify(a.map(row => [row.pathname, row.state]).sort()) === JSON.stringify(b.map(row => [row.pathname, row.state]).sort())
 
-async function migrationReader(db: DB, site: number) {
-  return (await db.execute<{ id: number }>(sql`SELECT u.id FROM users u WHERE
-    illapa_has_site_capability(u.id, ${site}, 'media.read') AND illapa_has_site_capability(u.id, ${site}, 'pages.read')
+async function migrationActor(db: DB, site: number, actorId: number | undefined) {
+  if (!Number.isSafeInteger(actorId) || actorId! <= 0 || actorId! > 2147483647) {
+    throw new LegacyMappingError('Explicit migration actorId is required (ILLAPA_LEGACY_ACTOR); no user is selected implicitly')
+  }
+  const actor = (await db.execute<{ id: number }>(sql`SELECT u.id FROM users u WHERE u.id = ${actorId}
+    AND illapa_has_site_capability(u.id, ${site}, 'media.read') AND illapa_has_site_capability(u.id, ${site}, 'pages.read')
     AND illapa_can_editorial(u.id, ${site}, 'pages', 'create') AND illapa_can_editorial(u.id, ${site}, 'pages', 'edit')
-    ORDER BY u.id LIMIT 1`)).rows[0]
+    `)).rows[0]
+  if (!actor) throw new LegacyMappingError('Selected migration actor is not currently authorized to create, edit and read pages and read media of this site')
+  return actor
 }
 
 async function policyIssues(db: DB, site: number) {
@@ -171,7 +177,7 @@ export async function publicBaseline(payload: Payload, siteId: string, pathnames
 }
 
 /** Read-only preflight: what would be copied, transferred and what blocks it. */
-export async function planLegacyMigration(payload: Payload, siteId: string) {
+export async function planLegacyMigration(payload: Payload, siteId: string, options: MigrationActorOptions = {}) {
   await assertOwner(payload)
   const site = await siteOf(payload, siteId)
   const documents = await legacyDocuments(payload.db.drizzle, site.id)
@@ -179,7 +185,8 @@ export async function planLegacyMigration(payload: Payload, siteId: string) {
     .map(row => [`${row.legacy_collection}:${row.legacy_id}`, row]))
   const issues: string[] = []
   issues.push(...await policyIssues(payload.db.drizzle, site.id))
-  if (!await migrationReader(payload.db.drizzle, site.id)) issues.push('No current site member can create, edit and read pages and read media; provision an explicit migration actor before freezing')
+  try { await migrationActor(payload.db.drizzle, site.id, options.actorId) }
+  catch (error) { if (!(error instanceof LegacyMappingError)) throw error; issues.push(error.message) }
   const placeholder = () => 1
   for (const collection of legacyCollections) {
     const docs = documents.filter(doc => doc.collection === collection)
@@ -208,7 +215,7 @@ export async function planLegacyMigration(payload: Payload, siteId: string) {
   const claims = (await payload.db.pool.query<{ collection: string; state: string; n: number }>(`SELECT collection, state, count(*)::integer AS n FROM route_claims
     WHERE site_id = $1 AND collection IN ('tours','destinations','experiences','articles') GROUP BY collection, state ORDER BY 1, 2`, [site.id])).rows
   return {
-    siteId, siteStatus: site.status,
+    siteId, siteStatus: site.status, actorId: options.actorId ?? null,
     documents: Object.fromEntries(legacyCollections.map(type => [type, documents.filter(doc => doc.collection === type).length])),
     published: documents.filter(doc => doc.published_version).length,
     alreadyMapped: documents.filter(doc => ['copied', 'transferred'].includes(mapped.get(`${doc.collection}:${doc.document_id}`)?.state ?? '')).length,
@@ -279,41 +286,67 @@ export async function reconcile(payload: Payload, siteId: string, baseline?: Bas
 }
 
 async function record(payload: Payload, runId: string, phase: string, report: object, finished = true) {
-  await payload.db.pool.query(`UPDATE legacy_migration_runs SET phase = $2, report = $3::jsonb, finished_at = CASE WHEN $4 THEN clock_timestamp() END WHERE id = $1`,
+  await payload.db.pool.query(`UPDATE legacy_migration_runs SET phase = $2, report = $3::jsonb, finished_at = CASE WHEN $4 THEN clock_timestamp() END
+    WHERE id = $1 AND phase <> 'verified'`,
     [runId, phase, JSON.stringify(report), finished])
+}
+
+type PreparedRun = { id: string; baseline: Baseline | null; phase: string; report: Partial<RunReport> }
+function assertRunActor(run: PreparedRun, actorId: number) {
+  if (run.report.actorId !== actorId) throw new LegacyMappingError(
+    'Frozen migration requires its originally recorded explicit actor; missing or different actor must be resolved through audited recovery')
+}
+function verifiedNoop(run: PreparedRun, siteId: string, actorId: number): RunReport {
+  return { runId: run.id, siteId, actorId, operation: 'apply', phase: 'verified', alreadyVerified: true,
+    copied: 0, transferred: 0, skipped: (run.report.copied ?? 0) + (run.report.skipped ?? 0) }
 }
 
 /** M2 copy + attested route transfer + M4 freeze for one site (see module comment). */
 export async function applyLegacyMigration(payload: Payload, siteId: string, options: ApplyOptions = {}): Promise<RunReport> {
   await assertOwner(payload)
   const site = await siteOf(payload, siteId)
-  const plan = await planLegacyMigration(payload, siteId)
-  if (plan.issues.length) throw new LegacyMappingError(plan.issues.join('; '))
+  const actor = await migrationActor(payload.db.drizzle, site.id, options.actorId)
   // Freeze and persist the baseline under the same authority guard used by
   // every editorial writer. A crash resumes this exact run and original input.
   const prepared = await transaction(payload, async (req, db) => {
     await lockAuthority(req)
     await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('illapa-legacy-migration'), ${site.id})`)
-    const previous = (await db.execute<{ id: string; baseline: Baseline | null }>(sql`SELECT r.id, r.baseline FROM legacy_site_freeze f
+    await migrationActor(db, site.id, actor.id)
+    const previous = (await db.execute<PreparedRun>(sql`SELECT r.id, r.baseline, r.phase, r.report FROM legacy_site_freeze f
       JOIN legacy_migration_runs r ON r.id = f.run_id WHERE f.site_id = ${site.id}`)).rows[0]
     if (previous) {
+      assertRunActor(previous, actor.id)
       if (!previous.baseline) throw new LegacyMappingError('Existing frozen run has no baseline; restore or reconcile its original evidence before resuming')
       return previous
     }
+    const plan = await planLegacyMigration(payload, siteId, options)
+    if (plan.issues.length) throw new LegacyMappingError(plan.issues.join('; '))
     const id = randomUUID()
-    await db.execute(sql`INSERT INTO legacy_migration_runs (id, site_id, operation, phase) VALUES (${id}, ${site.id}, 'apply', 'started')`)
+    const report: RunReport = { runId: id, siteId, actorId: actor.id, operation: 'apply', phase: 'started', copied: 0, transferred: 0, skipped: 0 }
+    await db.execute(sql`INSERT INTO legacy_migration_runs (id, site_id, operation, phase, report)
+      VALUES (${id}, ${site.id}, 'apply', 'started', ${JSON.stringify(report)}::jsonb)`)
     await db.execute(sql`INSERT INTO legacy_site_freeze (site_id, run_id) VALUES (${site.id}, ${id})`)
     const paths = (await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims
       WHERE site_id = ${site.id} AND state = 'published' ORDER BY pathname`)).rows.map(row => row.pathname)
     const baseline = await publicBaseline(payload, siteId, paths, transactionReadContext(payload, req, db))
     await db.execute(sql`UPDATE legacy_migration_runs SET baseline = ${JSON.stringify(baseline)}::jsonb WHERE id = ${id}`)
-    return { id, baseline }
+    return { id, baseline, phase: 'started', report }
   })
+  // A verified run certifies the historical cutover. Current editorial activity
+  // is legitimate; apply must not recompare it to the pre-cutover baseline.
+  if (prepared.phase === 'verified') return verifiedNoop(prepared, siteId, actor.id)
   const runId = prepared.id
-  const report: RunReport = { runId, siteId, operation: 'apply', phase: 'started', copied: 0, transferred: 0, skipped: 0 }
+  const report: RunReport = { runId, siteId, actorId: actor.id, operation: 'apply', phase: 'started', copied: 0, transferred: 0, skipped: 0 }
+  let concurrentVerified: RunReport | undefined
   try {
     await transaction(payload, async (req, db) => {
       await lockAuthority(req)
+      const current = (await db.execute<PreparedRun>(sql`SELECT id, baseline, phase, report FROM legacy_migration_runs
+        WHERE id = ${runId} FOR UPDATE`)).rows[0]
+      if (!current) throw new LegacyMappingError('Prepared migration run is missing')
+      assertRunActor(current, actor.id)
+      if (current.phase === 'verified') { concurrentVerified = verifiedNoop(current, siteId, actor.id); return }
+      await migrationActor(db, site.id, actor.id)
       const governance = await policyIssues(db, site.id)
       if (governance.length) throw new LegacyMappingError(governance.join('; '))
       await copySite(payload, req, db, site.id, runId, report, options)
@@ -330,7 +363,7 @@ export async function applyLegacyMigration(payload: Payload, siteId: string, opt
     await record(payload, runId, 'failed', report)
     throw error
   }
-  return report
+  return concurrentVerified ?? report
 }
 
 async function copySite(payload: Payload, req: PayloadRequest, db: DB, site: number, runId: string, report: RunReport, options: ApplyOptions) {
@@ -343,12 +376,10 @@ async function copySite(payload: Payload, req: PayloadRequest, db: DB, site: num
   const pending = documents.filter(doc => !['copied', 'transferred'].includes(existing.get(`${doc.collection}:${doc.document_id}`)?.state ?? ''))
   report.skipped = documents.length - pending.length
   if (!pending.length) return
-  // Payload validates relationships (media, categories, pages) with the read scope
-  // of req.user, never with the owner session: the copy reads as a current member
-  // of the site who may read its pages and media. It grants nothing; writes stay
-  // owner-only and the evidence names the authors of the legacy revisions.
-  const reader = await migrationReader(db, site)
-  if (!reader) throw new LegacyMappingError('No current member of the site can read its pages and media; grant one before migrating')
+  // Payload validates relationships with the selected operator's current scope,
+  // never the owner's privileges or an implicitly chosen user. Global admins
+  // remain eligible through the existing capability helpers without membership.
+  const reader = await migrationActor(db, site, report.actorId)
   req.user = { ...await payload.findByID({ collection: 'users', id: reader.id, req, overrideAccess: true, depth: 0 }), collection: 'users' } as PayloadRequest['user']
   const pages = new Map<string, number>()
   for (const [key, row] of existing) pages.set(key, Number(row.page_id))
@@ -445,15 +476,18 @@ async function copySite(payload: Payload, req: PayloadRequest, db: DB, site: num
 
 /** Returns the routes of a site to the former owners and unfreezes it. Refuses
  * when a migrated page was republished or moved since (manual decision). */
-export async function rollbackLegacyMigration(payload: Payload, siteId: string): Promise<RunReport> {
+export async function rollbackLegacyMigration(payload: Payload, siteId: string, options: MigrationActorOptions = {}): Promise<RunReport> {
   await assertOwner(payload)
   const site = await siteOf(payload, siteId)
+  const actor = await migrationActor(payload.db.drizzle, site.id, options.actorId)
   const runId = randomUUID()
-  await payload.db.pool.query(`INSERT INTO legacy_migration_runs (id, site_id, operation, phase) VALUES ($1, $2, 'rollback', 'started')`, [runId, site.id])
-  const report: RunReport = { runId, siteId, operation: 'rollback', phase: 'started', copied: 0, transferred: 0, skipped: 0 }
+  const report: RunReport = { runId, siteId, actorId: actor.id, operation: 'rollback', phase: 'started', copied: 0, transferred: 0, skipped: 0 }
+  await payload.db.pool.query(`INSERT INTO legacy_migration_runs (id, site_id, operation, phase, report)
+    VALUES ($1, $2, 'rollback', 'started', $3::jsonb)`, [runId, site.id, JSON.stringify(report)])
   try {
     await transaction(payload, async (req, db) => {
       await lockAuthority(req)
+      await migrationActor(db, site.id, actor.id)
       await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('illapa-legacy-migration'), ${site.id})`)
       const rows = (await db.execute<MapRow>(sql`SELECT * FROM legacy_content_map WHERE site_id = ${site.id} AND state IN ('copied','transferred') ORDER BY legacy_collection, legacy_id`)).rows
       for (const row of rows) {
@@ -483,7 +517,7 @@ export async function rollbackLegacyMigration(payload: Payload, siteId: string):
           await db.execute(sql`INSERT INTO route_events (site_id, collection, document_id, version_id, old_pathname, pathname, actor_id, reviewer_id,
               publication_mode, content_hash, transferred_from_collection, transferred_from_document, transfer_source_event, transfer_run)
             VALUES (${site.id}, ${row.legacy_collection}, ${row.legacy_id}, ${row.legacy_published_version}, ${row.legacy_pathname}, ${row.legacy_pathname},
-              ${current.actor_id}, NULL, 'transfer', ${row.legacy_content_hash}, 'pages', ${row.page_id}, ${current.id}, ${runId})`)
+              ${actor.id}, NULL, 'transfer', ${row.legacy_content_hash}, 'pages', ${row.page_id}, ${current.id}, ${runId})`)
           report.transferred++
         }
         // Restore the exact reservations recorded at cutover, never infer them
