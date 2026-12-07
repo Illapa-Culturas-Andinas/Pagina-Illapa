@@ -14,6 +14,8 @@ import { directPublicationPolicy, selectedPolicy, checkPolicy } from './policy'
 import { attest } from '../operations/attestation'
 import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStable, assertLandingPage, assertNotCategoryPath, assertPageRoute, categoryDefaultProfile, derivePageRoute, derivesRoute } from './pageRoutes'
 import { resolvePageProfile } from '../profiles/resolve'
+import { publishedDestination } from '../profiles/published-reference'
+import { transactionReadContext } from '../public/snapshot'
 import { parseProfileData, ProfileDataError } from '../profiles/validate'
 import type { ProfileDefinition } from '../profiles/model'
 import { assertLegacyWritable } from './legacyFreeze'
@@ -148,7 +150,17 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
     // others are retained editorial data (composition/store.ts effectiveSections).
     const effective = (content: Record<string, unknown>) => slug === 'pages' ? effectiveSections(db as unknown as DB, id || null, content.template, content.sections) : Promise.resolve(null)
     // ADR-007 §2.4: the profile a page version declares structures its profileData.
-    const profileOf = (content: Record<string, unknown>): Promise<ProfileDefinition | null> => slug === 'pages' ? resolvePageProfile(db, site, content) : Promise.resolve(null)
+    const profileOf = async (content: Record<string, unknown>): Promise<ProfileDefinition | null> => {
+      if (slug !== 'pages') return null
+      const publishedReference = publishing || action === 'approve'
+      const profile = await resolvePageProfile(db, site, content, publishedReference ? 'public' : 'working')
+      const parent = content.profileData && typeof content.profileData === 'object' && 'parent' in content.profileData ? content.profileData.parent : null
+      if (publishedReference && profile.pageKind === 'destination' && parent != null &&
+        !await publishedDestination(transactionReadContext(payload, req, db), site, parent)) {
+        throw new APIError('El destino relacionado debe ser una página Destino publicada del mismo sitio.', 409)
+      }
+      return profile
+    }
     if (action === 'create' || action === 'edit') {
       const raw = object(command.content)
       const previous = action === 'edit' ? await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 }) : {}

@@ -43,6 +43,8 @@ En **Contenido**, los botones **Añadir …** incorporan componentes: Encabezado
 - Vídeo: pegue la dirección de YouTube o Vimeo y escriba un título descriptivo.
 - Enlaces externos: solo direcciones seguras `https://` de sitios públicos. Para enlazar una página propia, elija «Página de este sitio» y la página.
 - Tabla: cada fila necesita una celda por columna.
+- Portada está disponible para portada o aterrizaje de categoría; Itinerario para Tour, Experiencia o Genérico. El catálogo se ajusta al perfil de la página.
+- Imagen permite la biblioteca del sitio o una URL externa autorizada. Para la segunda complete URL HTTPS, texto alternativo, licencia y crédito. El dominio exacto debe estar autorizado en los ajustes publicados del mismo sitio.
 - El título de la página es el encabezado principal; los encabezados de componentes empiezan en el nivel H2.
 
 ## 6. Guardar, revisar y publicar
@@ -65,3 +67,9 @@ Antes de publicar una plantilla revise su impacto. Una restauración con depende
 - **El sitio activo cambió en otra pestaña**: el sistema conserva su formulario y bloquea las escrituras contra el sitio anterior. Copie los cambios que necesite antes de pulsar **Actualizar contexto**; si cancela la confirmación, el formulario permanece intacto.
 - **La ruta ya no coincide con la categoría**: guarde de nuevo la página antes de enviarla; si ya estaba aprobada, devuélvala a borrador.
 - **«La ruta pertenece a una categoría»** o **«ya pertenece a un contenido»**: cambie el slug de la página.
+
+## 8. Configuración independiente de cada sitio
+
+En **Configuración**, abra los ajustes del sitio activo. Puede editar nombre y lema, logotipo, favicon, contenido de cabecera y pie, menús y submenús, datos de contacto, WhatsApp, redes y SEO. Los enlaces de navegación pueden apuntar a páginas o categorías del sitio, o a direcciones externas HTTPS admitidas. Estos datos se guardan y publican con su propio historial y política editorial; un borrador no cambia el sitio público ni los otros idiomas.
+
+En **Dominios de imágenes externas** indique un dominio público exacto por línea, sin protocolo ni comodines. Antes de retirar uno, cambie o retire sus imágenes de las páginas publicadas. Publicar la retirada revoca inmediatamente el permiso: las páginas que aún lo usan y sus listados dejan de estar disponibles hasta corregirlas o publicar de nuevo una autorización. La restauración de una plantilla tampoco puede reactivar esas imágenes mientras el dominio no esté autorizado.

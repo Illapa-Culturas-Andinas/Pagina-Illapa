@@ -36,7 +36,7 @@ const options = (values: readonly (keyof typeof optionLabels)[]) =>
 export const settingsFields = (): Field[] => [
   { name: 'title', label: 'Nombre de marca', type: 'text', required: true },
   { name: 'externalImageHosts', label: 'Dominios de imágenes externas', type: 'textarea', maxLength: 2000,
-    admin: { description: 'Un dominio público exacto por línea, sin https:// ni comodines. Solo la configuración publicada autoriza imágenes externas.' } },
+    admin: { description: 'Un dominio público exacto por línea, sin https:// ni comodines. Solo la configuración publicada autoriza imágenes externas. Antes de retirar un dominio, cambie o retire sus imágenes en las páginas publicadas: publicar la retirada bloquea inmediatamente esas páginas y sus listados hasta corregirlas.' } },
   { name: 'tagline', label: 'Lema', type: 'text' },
   image('logo', 'Logotipo'),
   image('favicon', 'Icono del sitio (favicon)'),
