@@ -1,5 +1,6 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
 import { isRetiredField, isTaxonomy } from '../collections/content/fields.ts'
+import { isTermCollection, listPages, listTerms, pageListQuery } from './listing.ts'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
 import { editorialUnavailable, requireEditorialCapability } from '../access/permissions.ts'
 import { normalizePathname } from '../routing/pathname.ts'
@@ -209,6 +210,17 @@ export async function workspace(req: PayloadRequest) {
   }
   const model = models.find(model => model.slug === collection)
   if (!model) throw new APIError('Editorial collection unavailable', 400)
+  // Listings of the Pages and Categories modules: working versions of this site
+  // only, one query per listing (editorial/listing.ts).
+  if (params.get('mode') === 'list') {
+    const query = <T>(text: string, values: unknown[]) => req.payload.db.pool.query(text, values) as unknown as Promise<{ rows: T[] }>
+    if (collection === 'pages') {
+      const [pages, categories] = await Promise.all([listPages(query, site.id, pageListQuery(params)), listTerms(query, site.id, 'categories')])
+      return Response.json({ list: pages, categories: categories.rows.map(({ id, title, parent }) => ({ id, title, parent })) })
+    }
+    if (isTermCollection(collection)) return Response.json({ terms: await listTerms(query, site.id, collection) })
+    throw new APIError('Listing unavailable for this collection', 400)
+  }
   const retiredFields = new Set(req.payload.collections[collection as CollectionSlug].config.fields
     .flatMap(field => 'name' in field && isRetiredField(field) ? [field.name] : []))
   const project = (doc: Record<string, unknown>) => retiredFields.size ? Object.fromEntries(Object.entries(doc).filter(([key]) => !retiredFields.has(key))) : doc
