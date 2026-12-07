@@ -7,19 +7,19 @@
 | Rutas Next.js | `apps/web/src/app` |
 | Identidad técnica de mercado y variantes | `apps/web/src/sites` |
 | Componentes compartidos | `apps/web/src/components` |
-| Plantillas comunes (blog, tour, destino, categoría y home) | `apps/web/src/templates` |
+| Plantillas de presentación compartidas | `apps/web/src/templates` |
 | Composición por caso de uso | `apps/web/src/features` |
 | Textos de interfaz | `apps/web/src/i18n` |
-| Contenido editorial y SEO | `apps/cms` (modelos, workflow y rutas privadas TER-10) |
+| Contenido, composición editorial vinculada y ajustes por sitio | `apps/cms` |
 | APIs comerciales | `apps/api` cuando exista caso de uso |
 | Despliegues separados por mercado | `infrastructure/deployment/markets` (por implementar) |
 
 ## Regla principal
 **Compartir diseño base no implica compartir contenido editorial ni despliegue.**
-La futura TourPage deberá componer contenido aprobado para un `siteId` específico. El identificador de sitio será independiente del idioma; varios sitios podrán compartir `en` sin compartir contenido.
+Cada lectura pública se limita al `siteId` de la solicitud y a contenido publicado autorizado. El identificador de sitio es independiente del idioma. Varios sitios pueden compartir `en` con contenido, permisos y configuración propios.
 
 ## Variaciones
-Blogs, tours, destinos y categorías: plantillas comunes. Home: variantes prediseñadas. Excepciones visuales solo mediante composición y casos justificados.
+La candidata modela tours, destinos y artículos con Páginas, categorías y perfiles de datos. El CMS decide la composición editorial y puede vincular una plantilla global con slots estables. Next.js presenta los componentes publicados con renderizadores compartidos y variantes tipadas. Home usa variantes prediseñadas.
 Evitar `if (locale === ...)` dispersos por los componentes. Centralizar la configuración de sitio y usar variantes tipadas.
 
 ## Arquitectura de releases
@@ -28,14 +28,11 @@ La configuración futura de Host debe rechazar orígenes no permitidos y los end
 Cada release mantiene su versión, pruebas y rollback. El contenido compartido del CMS sigue siendo un punto de fallo y requiere estrategia de caché.
 
 ## Estado real
-Las rutas actuales `/`, `/es/` y `/pt/` siguen disponibles en un solo proceso local, con `robots.txt` bloqueando indexación.
-Solo existe la plantilla Home funcional; las demas siguen reservadas. No hay multi-frontend desplegado. Sites, membresias y cinco modelos editoriales estan en `main`. La lectura publica por ruta TER-13 esta solo en el candidato; la aceptacion y el consumo de Royer siguen pendientes.
+Las rutas `/`, `/es/` y `/pt/` comparten un proceso en desarrollo y se mantienen en **noindex**. Home es la plantilla pública disponible en ese recorrido. La activación de dominios y despliegues por mercado sigue pendiente.
+
+`main` contiene el rediseño editorial inicial. El [PR #29](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/29) aporta la candidata unificada sobre la estabilización del [PR #28](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/28). El [ADR-007](../adr/ADR-007-unified-editorial-model.md) define Páginas y categorías, el [ADR-008](../adr/ADR-008-authorization-and-publication.md) define capacidades y publicación y el [ADR-009](../adr/ADR-009-linked-templates-and-composition.md) define plantillas vinculadas. TER-13 conserva v1 para compatibilidad y expone el modelo unificado en v2. La aceptación del candidato y el consumo del nuevo contrato por Next.js se verifican por separado.
 
 ## Orden de trabajo
-1. Revisar ADR y decidir el nombre comercial inglés; ambos siguen pendientes.
-2. Revisar e integrar el candidato con TER-11 y los endpoints TER-13 de contenido, listados y ajustes; validar los DTO con Royer antes del consumo real por Next.js.
-3. Consumir los contratos de contenido publicado y validado en el adaptador frontend cuando Royer los acepte.
-4. Implementar despliegues reales por sitio y aislamiento por host.
-5. Validar SEO, Core Web Vitals, permisos, pruebas E2E y rollback antes de cualquier lanzamiento. No hay cambio de DNS aprobado.
-
-El modelo editorial integrado (TER-10) contiene Destinations jerárquicos, Experiences, Tours, Articles y Pages (incluidos hubs/pilares), relaciones e índices de rutas internas. El candidato agrega `categories` y `tags` como taxonomías editoriales independientes, con slug y lectura de términos publicados; no reemplazan Destinations, Experiences ni los hubs comerciales de Pages. La arquitectura SEO/comercial y dominios definitivos dependen de TER-16/Marketing. Ver [capacidades y gates](./CMS_CAPABILITIES_AND_GATES.md).
+1. Verificar el CMS sobre el SHA final de la candidata y revisar con el equipo frontend los DTO que consume Next.js.
+2. Confirmar identidad comercial y dominios con TER-16 y Marketing antes de preparar despliegues por sitio y aislamiento por host.
+3. Validar SEO, Core Web Vitals, permisos, pruebas E2E y recuperación antes del lanzamiento. Los candidatos a dominio, DNS, canonicals, hreflang y redirecciones permanecen pendientes de autorización. Véase [SEO internacional](../seo/INTERNATIONAL.md).
