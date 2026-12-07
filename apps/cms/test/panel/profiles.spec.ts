@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from '@playwright/test'
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { openModule, selectSite } from './editorial-context'
 
 /** TER-37/42 · The Pages module is not generic: a redactor creates and edits a
@@ -7,6 +7,18 @@ import { openModule, selectSite } from './editorial-context'
  * disposable database and the CMS running as illapa_app; enabled with PROFILES_E2E=1. */
 test.skip(process.env.PROFILES_E2E !== '1', 'Requires the profiles E2E stack (PROFILES_E2E=1)')
 test.describe.configure({ mode: 'serial' })
+const contexts: BrowserContext[] = []
+test.afterEach(async ({}, info) => {
+  const owned = contexts.splice(0)
+  try {
+    if (info.status !== info.expectedStatus) for (const [index, context] of owned.entries()) {
+      for (const [pageIndex, page] of context.pages().entries()) {
+        const path = info.outputPath(`profile-context-${index}-${pageIndex}.png`)
+        await page.screenshot({ path, fullPage: true }).then(() => info.attach(`profile-context-${index}-${pageIndex}`, { path, contentType: 'image/png' })).catch(() => {})
+      }
+    }
+  } finally { await Promise.allSettled(owned.map(context => context.close())) }
+})
 
 const password = process.env.ILLAPA_E2E_PASSWORD ?? ''
 const prefix = process.env.ILLAPA_E2E_EMAIL_PREFIX ?? 'e2e'
@@ -23,7 +35,9 @@ async function openPages(page: Page) {
 }
 
 async function login(browser: Browser, role: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage()
+  const context = await browser.newContext()
+  contexts.push(context)
+  const page = await context.newPage()
   await page.goto('/admin/login')
   await page.locator('input[name="email"]').fill(`${prefix}-${role}@example.test`)
   await page.locator('input[name="password"]').fill(password)

@@ -498,6 +498,9 @@ jobs:
       NEXT_PUBLIC_SITE_READY: "false"
       UNIFIED_E2E: "1"
       TER46_E2E: "1"
+      PROFILES_E2E: "1"
+      CMS_TEST_ADMIN_EMAIL: e2e-admin@example.test
+      CMS_TEST_ADMIN_PASSWORD: ci-only-e2e-password-not-a-secret
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -534,7 +537,7 @@ jobs:
             if curl -s -o /dev/null http://127.0.0.1:3001/api/sites && curl -s -o /dev/null http://127.0.0.1:3000/qa/es/; then break; fi
             sleep 2
           done
-          pnpm --filter @illapa/cms exec playwright test active-site.spec.ts unified-pages.spec.ts authorization.spec.ts templates.spec.ts
+          pnpm --filter @illapa/cms exec playwright test active-site.spec.ts unified-pages.spec.ts authorization.spec.ts templates.spec.ts profiles.spec.ts definition-copy.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -589,6 +592,8 @@ jobs:
         run: bash .github/scripts/templates-integration.sh
       - name: Populated pre-template migration and complete dependent down/up chain
         run: bash .github/scripts/ter46-migration.sh
+      - name: Profiles, populated legacy cutover, interruption, recovery and rollback (separated roles)
+        run: bash .github/scripts/profiles-integration.sh
 
   public-read-budget:
     # TER-34: deterministic SQL budgets and snapshot behaviour. Latency is not gated
