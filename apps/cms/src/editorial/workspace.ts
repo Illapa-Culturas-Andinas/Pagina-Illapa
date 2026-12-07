@@ -1,6 +1,6 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
 import { isRetiredField, isTaxonomy } from '../collections/content/fields.ts'
-import { isTermCollection, listPages, listTerms, pageListQuery } from './listing.ts'
+import { isTermCollection, listingSearch, listPages, listTerms, pageListQuery } from './listing.ts'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
 import { editorialUnavailable, requireEditorialCapability } from '../access/permissions.ts'
 import { normalizePathname } from '../routing/pathname.ts'
@@ -216,9 +216,9 @@ export async function workspace(req: PayloadRequest) {
     const query = <T>(text: string, values: unknown[]) => req.payload.db.pool.query(text, values) as unknown as Promise<{ rows: T[] }>
     if (collection === 'pages') {
       const [pages, categories] = await Promise.all([listPages(query, site.id, pageListQuery(params)), listTerms(query, site.id, 'categories')])
-      return Response.json({ list: pages, categories: categories.rows.map(({ id, title, parent }) => ({ id, title, parent })) })
+      return Response.json({ sites, list: pages, categories: categories.rows.map(({ id, title, slug, parent }) => ({ id, title, slug, parent })) })
     }
-    if (isTermCollection(collection)) return Response.json({ terms: await listTerms(query, site.id, collection) })
+    if (isTermCollection(collection)) return Response.json({ sites, terms: await listTerms(query, site.id, collection, listingSearch(params)) })
     throw new APIError('Listing unavailable for this collection', 400)
   }
   const retiredFields = new Set(req.payload.collections[collection as CollectionSlug].config.fields
@@ -237,6 +237,10 @@ export async function workspace(req: PayloadRequest) {
     documents.docs.push(selected.docs[0])
   }
   const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname,
+      (r.state = 'published' OR c.pathname IS NOT NULL OR EXISTS (
+        SELECT 1 FROM taxonomy_slug_claims t
+        WHERE t.site_id = r.site_id AND t.collection = r.collection AND t.document_id = r.document_id AND t.published
+      )) AS has_publication,
       (illapa_is_administrator($4) OR r.collection = 'pages' AND illapa_direct_policy(r.site_id, r.collection,
         illapa_page_profile(r.document_id, r.version_id)) IS NOT NULL) AS direct_allowed
     FROM editorial_resources r

@@ -12,7 +12,7 @@ Referencia del modelo editorial unificado de ADR-007, verificada contra `apps/cm
 |---|---|
 | `title` | Obligatorio; origen del H1 público. |
 | `summary`, `body` | Obligatorios al enviar a revisión. `body` se publica como primer componente `rich-text` en v2. |
-| `pageKind` («Perfil de contenido») | Incorporados: `generic` (por defecto), `home`, `institutional`, `commercial-hub`, `library`, `tour`, `destination`, `experience`, `article`, `category-landing`; o `declarative` (§1.1). Si una página se crea en una categoría sin perfil explícito, el servidor aplica el `defaultProfile` de la categoría. |
+| `pageKind` («Perfil de contenido») | Incorporados: `generic` (por defecto), `home`, `institutional`, `commercial-hub`, `library`, `tour`, `destination`, `experience`, `article`, `category-landing`; o `declarative` (§1.1). El perfil se selecciona en la página. Cambiarlo en el panel cuando hay datos especializados requiere confirmar que se vaciarán esos datos del borrador. |
 | `profileDefinition` | Solo para `declarative`: versión exacta de una definición declarativa del mismo sitio. |
 | `profileData` | Datos especializados del perfil, validados por el servidor (§1.1). |
 | `profileVersion` | Versión del esquema del perfil; la fija el servidor. |
@@ -78,7 +78,7 @@ Al enviar a revisión y al publicar, el servidor vuelve a derivar la ruta y exig
 | Categoría con la ruta de una página | Rechazo 409 al guardar o publicar la categoría si su ruta o la de una subcategoría ya pertenece a una página (reservada, publicada o histórica) |
 | Sitio activo | Si la petición del navegador trae sitio activo, el comando editorial y el espacio editorial rechazan (409) operar sobre otro sitio |
 | Página de aterrizaje | Una por categoría (misma ruta en `route_claims`). `categories.landingPage` solo admite una página `category-landing` de esa categoría; al publicar la categoría, la página debe estar publicada |
-| Configuración de categoría | `defaultProfile` (perfil sugerido), `landingPage`, `seoTitle`, `seoDescription`; los campos nuevos ausentes no alteran la huella de revisiones anteriores |
+| Configuración de categoría | `landingPage`, `seoTitle`, `seoDescription`. `defaultProfile` se conserva únicamente en el esquema y las revisiones históricas para verificar sus huellas y aprobaciones. Las revisiones nuevas guardan ese campo como nulo. |
 | Contenido anterior migrado | Las colecciones anteriores de un sitio migrado son de solo lectura (409 y trigger `illapa_legacy_read_only`) |
 
 ## 4. Catálogo global de componentes

@@ -35,17 +35,21 @@ export type PageListRow = {
 /** ILIKE pattern of a literal search text. */
 export const likePattern = (text: string) => '%' + text.replace(/[\\%_]/g, match => '\\' + match) + '%'
 
+export function listingSearch(params: URLSearchParams): string | null {
+  const query = (params.get('q') ?? '').trim()
+  return query && query.length <= 120 && !/[\u0000-\u001f\u007f]/.test(query) ? query : null
+}
+
 /** Normalizes the listing filters received from the URL (never trusted). */
 export function pageListQuery(params: URLSearchParams): Required<PageListQuery> {
-  const q = (params.get('q') ?? '').trim()
   const estado = params.get('estado')
   const categoria = params.get('categoria')
   const modalidad = params.get('modalidad')
   const pagina = Number(params.get('pagina'))
   return {
-    q: q && q.length <= 120 && !/[\u0000-\u001f\u007f]/.test(q) ? q : null,
+    q: listingSearch(params),
     estado: (pageStates as readonly string[]).includes(estado ?? '') ? estado as PageStateFilter : null,
-    categoria: categoria && /^\d{1,18}$/.test(categoria) ? categoria : null,
+    categoria: categoria && /^\d{1,10}$/.test(categoria) && Number(categoria) <= 2147483647 ? String(Number(categoria)) : null,
     modalidad: modalidad === 'libre' || modalidad === 'plantilla' ? modalidad : null,
     pagina: Number.isInteger(pagina) && pagina >= 1 && pagina <= 99999 ? pagina : 1,
   }
@@ -69,27 +73,32 @@ export async function listPages(query: Query, site: number, filters: Required<Pa
   if (filters.categoria) { values.push(Number(filters.categoria)); where.push(`w.category_id = $${values.length}`) }
   if (filters.modalidad) where.push(filters.modalidad === 'libre' ? 'w.template_id IS NULL' : 'w.template_id IS NOT NULL')
   values.push(pageListSize, (filters.pagina - 1) * pageListSize)
-  const { rows } = await query<{ id: string; title: string | null; slug: string | null; pathname: string | null; state: string; published_pathname: string | null
+  const { rows } = await query<{ id: string | null; title: string | null; slug: string | null; pathname: string | null; state: string; published_pathname: string | null
     category_id: number | null; category_title: string | null; template_id: number | null; template_title: string | null; page_kind: string | null; updated_at: Date | string; total: string }>(`
     WITH w AS (
       SELECT r.document_id AS id, r.state, v.version_title AS title, v.version_slug AS slug, v.version_pathname AS pathname,
         v.version_primary_category_id AS category_id, v.version_template_id AS template_id, v.version_page_kind::text AS page_kind,
         v.updated_at, c.pathname AS published_pathname
       FROM editorial_resources r
-      JOIN _pages_v v ON v.id::text = r.version_id AND v.parent_id::text = r.document_id
+      JOIN _pages_v v ON v.id::text = r.version_id AND v.parent_id::text = r.document_id AND v.version_site_id = r.site_id
       LEFT JOIN route_claims c ON c.site_id = r.site_id AND c.collection = 'pages' AND c.document_id = r.document_id AND c.state = 'published'
-      WHERE r.site_id = $1 AND r.collection = 'pages')
-    SELECT w.*, cv.version_title AS category_title, t.title AS template_title, count(*) OVER () AS total
-    FROM w
+      WHERE r.site_id = $1 AND r.collection = 'pages'),
+    filtered AS (SELECT w.* FROM w ${where.length ? 'WHERE ' + where.join(' AND ') : ''}),
+    counted AS (SELECT count(*) AS total FROM filtered),
+    windowed AS (
+      SELECT * FROM filtered ORDER BY updated_at DESC, id DESC
+      LIMIT $${values.length - 1} OFFSET $${values.length})
+    SELECT w.*, cv.version_title AS category_title, t.title AS template_title, counted.total
+    FROM counted LEFT JOIN windowed w ON true
     LEFT JOIN editorial_resources cr ON cr.collection = 'categories' AND cr.document_id = w.category_id::text AND cr.site_id = $1
     LEFT JOIN _categories_v cv ON cv.id::text = cr.version_id
-    LEFT JOIN templates t ON t.id = w.template_id
-    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    ORDER BY w.updated_at DESC, w.id DESC
-    LIMIT $${values.length - 1} OFFSET $${values.length}`, values)
+    LEFT JOIN LATERAL (
+      SELECT title FROM template_publications WHERE template_id = w.template_id ORDER BY version DESC LIMIT 1
+    ) t ON true
+    ORDER BY w.updated_at DESC, w.id DESC`, values)
   const total = rows.length ? Number(rows[0].total) : 0
   return {
-    rows: rows.map((row): PageListRow => ({
+    rows: rows.filter(row => row.id !== null).map((row): PageListRow => ({
       id: String(row.id), title: row.title, slug: row.slug, pathname: row.pathname, state: row.state, publishedPathname: row.published_pathname,
       category: row.category_id == null ? null : { id: String(row.category_id), title: row.category_title },
       template: row.template_id == null ? null : { id: String(row.template_id), title: row.template_title },
@@ -118,22 +127,30 @@ export const isTermCollection = (value: string): value is keyof typeof termTable
 
 /** Every term of the site (working versions), ordered for a stable tree. Pages
  * count the working versions whose primary category is the term (categories). */
-export async function listTerms(query: Query, site: number, collection: keyof typeof termTables) {
+export async function listTerms(query: Query, site: number, collection: keyof typeof termTables, search: string | null = null) {
   const pages = collection === 'categories' ? `LEFT JOIN (SELECT pv.version_primary_category_id AS id, count(*) AS pages
-      FROM editorial_resources pr JOIN _pages_v pv ON pv.id::text = pr.version_id
+      FROM editorial_resources pr JOIN _pages_v pv ON pv.id::text = pr.version_id AND pv.parent_id::text = pr.document_id AND pv.version_site_id = pr.site_id
       WHERE pr.site_id = $1 AND pr.collection = 'pages' AND pv.version_primary_category_id IS NOT NULL GROUP BY 1) p ON p.id = v.parent_id` : ''
   const { rows } = await query<{ id: string; title: string | null; slug: string | null; parent: number | null; sort_order: number | string | null
     description: string | null; state: string; published: boolean; pages: string | null; updated_at: Date | string }>(`
-    SELECT r.document_id AS id, r.state, v.version_title AS title, v.version_slug AS slug, v.version_parent_id AS parent,
+    WITH RECURSIVE terms AS (
+      SELECT r.document_id AS id, r.state, v.version_title AS title, v.version_slug AS slug, v.version_parent_id AS parent,
       v.version_sort_order AS sort_order, v.version_description AS description, v.updated_at,
       EXISTS (SELECT 1 FROM taxonomy_slug_claims s WHERE s.collection = $2 AND s.site_id = r.site_id AND s.document_id = r.document_id AND s.published) AS published,
       ${collection === 'categories' ? 'p.pages' : 'NULL'} AS pages
     FROM editorial_resources r
-    JOIN ${termTables[collection]} v ON v.id::text = r.version_id AND v.parent_id::text = r.document_id
+    JOIN ${termTables[collection]} v ON v.id::text = r.version_id AND v.parent_id::text = r.document_id AND v.version_site_id = r.site_id
     ${pages}
-    WHERE r.site_id = $1 AND r.collection = $2
-    ORDER BY v.version_sort_order NULLS LAST, v.version_title, r.document_id
-    LIMIT ${termListLimit + 1}`, [site, collection])
+      WHERE r.site_id = $1 AND r.collection = $2
+    ), matches AS (
+      SELECT id, parent FROM terms WHERE title ILIKE $3 OR slug ILIKE $3
+      UNION
+      SELECT term.id, term.parent FROM terms term JOIN matches ON term.id = matches.parent::text
+    )
+    SELECT * FROM terms
+    WHERE $3::text IS NULL OR id IN (SELECT id FROM matches)
+    ORDER BY sort_order NULLS LAST, title, id
+    LIMIT ${termListLimit + 1}`, [site, collection, search ? likePattern(search) : null])
   return {
     rows: rows.slice(0, termListLimit).map((row): TermListRow => ({
       id: String(row.id), title: row.title, slug: row.slug, parent: row.parent == null ? null : String(row.parent), sortOrder: row.sort_order == null ? null : Number(row.sort_order),
