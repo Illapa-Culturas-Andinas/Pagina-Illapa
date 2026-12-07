@@ -89,16 +89,20 @@ test('R2-4: the same template capabilities in the catalog, SQL, the command, the
   assert.match(latestDefinition('illapa_template_capability_guard').body, /approver_id, 'templates\.review'/)
   assert.match(source('../src/editorial/composition/templates.ts'), /illapa_has_global_capability\(\$\{approver\}, 'templates\.review'\)/)
   // Readers (endpoints, navigation, native collection) use the shared list, never a subset of their own.
-  for (const file of ['../src/editorial/composition/endpoints.ts', '../src/admin/ModuleLinks.tsx', '../src/collections/templates/index.ts']) {
+  // TER-43: the navigation authority is computed in admin/navigation/authority.ts from the shared list.
+  for (const file of ['../src/editorial/composition/endpoints.ts', '../src/admin/navigation/authority.ts', '../src/collections/templates/index.ts']) {
     const text = source(file)
     assert.match(text, /templateCapabilities/, `${file} reads the shared list`)
     assert.doesNotMatch(text, /'templates\.(manage|review|publish)'/, `${file} names no template capability on its own`)
   }
+  // The navigation tree reads only that server-computed authority.
+  assert.doesNotMatch(source('../src/admin/navigation/tree.ts'), /'templates\.(manage|review|publish)'/, 'the navigation tree names no template capability')
 })
 
 test('the sidebar links the registered templates view', () => {
-  const links = source('../src/admin/ModuleLinks.tsx')
+  // TER-43: the sidebar derives from the typed navigation tree.
+  const links = source('../src/admin/navigation/tree.ts')
   const config = source('../src/payload.config.ts')
-  assert.match(links, /href: '\/admin\/plantillas'/)
+  assert.match(links, /view\('\/admin\/plantillas', null, \{ key: 'plantillas\.todas'/)
   assert.match(config, /plantillas: \{[^}]*path: '\/plantillas'/)
 })

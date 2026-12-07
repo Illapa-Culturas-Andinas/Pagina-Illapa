@@ -19,6 +19,9 @@ export type NavigationAuthority = {
   global: readonly GlobalCapability[]
   /** Unión de las capacidades efectivas en los sitios accesibles no archivados. */
   site: readonly SiteCapability[]
+  /** Autoridad global sobre plantillas, derivada en servidor de la lista compartida
+   * `templateCapabilities` (R2-4): el árbol no nombra capacidades de plantillas. */
+  templates: { any: boolean; manage: boolean; review: boolean; publish: boolean }
 }
 type Visibility = (authority: NavigationAuthority) => boolean
 /** Valor exigido de un parámetro; `null` exige que el parámetro no esté presente. */
@@ -59,7 +62,9 @@ const onSite = (...capabilities: SiteCapability[]): Visibility => authority =>
 const either = (...rules: Visibility[]): Visibility => authority => rules.some(rule => rule(authority))
 const onlyAdministrator: Visibility = authority => authority.administrator
 
-const templateAuthority = globally('templates.manage', 'templates.review', 'templates.publish')
+const templateAuthority: Visibility = authority => authority.templates.any
+const templateManager: Visibility = authority => authority.templates.manage
+const templateDecider: Visibility = authority => authority.templates.review || authority.templates.publish
 const pageReader = onSite('pages.read')
 const settingsReader = onSite('settings.manage', 'pages.read')
 const editorialPreserve = ['pagina', 'q'] as const
@@ -116,10 +121,10 @@ export const navigationTree: readonly NavModule[] = [
     key: 'plantillas', title: 'Plantillas',
     entries: [
       view('/admin/plantillas', null, { key: 'plantillas.todas', title: 'Todas las plantillas', scope: 'global', record: 'query', preserve: ['q'], visible: templateAuthority }),
-      view('/admin/plantillas', { vista: 'nuevo' }, { key: 'plantillas.crear', title: 'Crear plantilla', scope: 'global', creates: true, visible: globally('templates.manage') }),
-      view('/admin/plantillas', { vista: 'desde-pagina' }, { key: 'plantillas.desde-pagina', title: 'Crear desde página', scope: 'global', creates: true, visible: globally('templates.manage') }),
+      view('/admin/plantillas', { vista: 'nuevo' }, { key: 'plantillas.crear', title: 'Crear plantilla', scope: 'global', creates: true, visible: templateManager }),
+      view('/admin/plantillas', { vista: 'desde-pagina' }, { key: 'plantillas.desde-pagina', title: 'Crear desde página', scope: 'global', creates: true, visible: templateManager }),
       view('/admin/plantillas', { vista: 'revision' }, { key: 'plantillas.revision', title: 'Revisión y publicación', scope: 'global', record: 'query', preserve: ['q'],
-        visible: globally('templates.review', 'templates.publish') }),
+        visible: templateDecider }),
     ],
   },
   {

@@ -54,11 +54,15 @@ const contract = {
   },
 }
 
-const none = { administrator: false, global: [], site: [] }
+/** Réplica de la derivación de servidor (navigation/authority.ts) a partir de la lista compartida de plantillas. */
+const authorityOf = ({ administrator = false, global = [], site = [] }) => ({ administrator, global, site, templates: {
+  any: ['templates.manage', 'templates.review', 'templates.publish'].some(capability => global.includes(capability)),
+  manage: global.includes('templates.manage'), review: global.includes('templates.review'), publish: global.includes('templates.publish') } })
+const none = authorityOf({})
 const allGlobal = ['sites.manage', 'declarative.manage', 'templates.manage', 'templates.review', 'templates.publish', 'users.manage', 'roles.manage', 'memberships.manage', 'audit.read']
 const allSite = ['pages.read', 'pages.create', 'pages.update', 'pages.submit', 'pages.review', 'pages.approve', 'pages.publish', 'pages.publish.direct', 'categories.manage', 'media.read', 'media.manage', 'media.review', 'media.publish', 'settings.manage', 'policies.manage', 'declarative.exposure']
-const administrator = { administrator: true, global: allGlobal, site: allSite }
-const editor = { administrator: false, global: [], site: ['pages.read', 'pages.create', 'pages.update', 'pages.submit', 'categories.manage', 'media.read', 'media.manage'] }
+const administrator = authorityOf({ administrator: true, global: allGlobal, site: allSite })
+const editor = authorityOf({ site: ['pages.read', 'pages.create', 'pages.update', 'pages.submit', 'categories.manage', 'media.read', 'media.manage'] })
 const at = href => new URL(href, 'http://cms.test')
 function authorityTitles(authority) {
   const keys = visibleKeys(authority)
@@ -140,21 +144,21 @@ test('la visibilidad se calcula sobre un único objeto de autoridad y deniega po
     { Configuración: ['Identidad del sitio', 'Menús y navegación', 'Encabezado y pie', 'Contacto y redes', 'SEO', 'Biblioteca de medios', 'Tipos y campos personalizados', 'Contenido heredado'] },
   ])
   // Un revisor sin capacidad de creación no ve las entradas de creación.
-  const reviewer = { administrator: false, global: [], site: ['pages.read', 'pages.review', 'pages.approve'] }
+  const reviewer = authorityOf({ site: ['pages.read', 'pages.review', 'pages.approve'] })
   assert.equal(visibleKeys(reviewer).has('paginas.crear'), false)
   assert.equal(visibleKeys(reviewer).has('categorias.crear'), false)
   // Capacidades globales separadas: auditoría sin gestión de cuentas.
-  assert.deepEqual(authorityTitles({ administrator: false, global: ['audit.read'], site: [] }), [
+  assert.deepEqual(authorityTitles(authorityOf({ global: ['audit.read'] })), [
     { Usuarios: ['Consultar permisos', 'Auditoría de accesos'] },
   ])
   // Autoridad global de plantillas sin capacidades de sitio: Plantillas y Componentes.
-  assert.deepEqual(authorityTitles({ administrator: false, global: ['templates.review'], site: [] }), [
+  assert.deepEqual(authorityTitles(authorityOf({ global: ['templates.review'] })), [
     { Plantillas: ['Todas las plantillas', 'Revisión y publicación'] },
     { Componentes: ['Catálogo global', 'Versiones y compatibilidad', 'Uso y dependencias'] },
   ])
   // Una capacidad de sitio nunca concede autoridad global sobre plantillas.
-  assert.equal(visibleKeys({ administrator: false, global: [], site: allSite }).has('plantillas'), false)
-  assert.equal(visibleKeys({ administrator: false, global: [], site: allSite }).has('usuarios'), false)
+  assert.equal(visibleKeys(authorityOf({ site: allSite })).has('plantillas'), false)
+  assert.equal(visibleKeys(authorityOf({ site: allSite })).has('usuarios'), false)
   const all = visibleKeys(administrator)
   for (const navModule of navigationTree) {
     assert.ok(all.has(navModule.key), navModule.key)
