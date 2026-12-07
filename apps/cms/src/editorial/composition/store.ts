@@ -43,12 +43,12 @@ export async function structureDigest(db: DB, structure: TemplateStructure): Pro
  * page and revision slot ('draft' = the working revision, 'published' = the
  * published one) for impact analysis. PostgreSQL recomputes this value from the
  * attested native version (`illapa_page_version_usage`) and refuses any other. */
-export type UsageRow = { instanceId: string | null; blockType: string; slot: string | null; placement: string | null; anchor: string | null; hidden: boolean }
+export type UsageRow = { instanceId: string | null; blockType: string; schemaVersion: number; slot: string | null; placement: string | null; anchor: string | null; hidden: boolean }
 export type PageUsage = { instances: UsageRow[] }
 export function pageUsage(sections: unknown): PageUsage {
   const rows = Array.isArray(sections) ? sections.filter(record) : []
   const value = (item: unknown) => typeof item === 'string' && item !== '' ? item : null
-  return { instances: rows.map(row => ({ instanceId: value(row.instanceId), blockType: String(row.blockType), slot: value(row.slot),
+  return { instances: rows.map(row => ({ instanceId: value(row.instanceId), blockType: String(row.blockType), schemaVersion: instanceSchemaVersion(row), slot: value(row.slot),
     placement: value(row.placement), anchor: value(row.anchor), hidden: row.hidden === true })) }
 }
 const usageRows = (usage: unknown): UsageRow[] => record(usage) && Array.isArray(usage.instances) ? usage.instances.filter(record) as UsageRow[] : []

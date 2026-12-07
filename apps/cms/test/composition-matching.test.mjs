@@ -72,6 +72,24 @@ const media = (snapshots = new Map(), available = new Set(), calls = []) => ({
   available: async (site, ids) => { calls.push(['available', site, ids]); return new Map(ids.filter(value => available.has(value)).map(value => [value, { kind: 'image' }])) },
 })
 
+test('the usage index preserves schema versions for the same compatibility decision as the public matcher', async () => {
+  for (const version of [undefined, null, 1, 99]) {
+    const component = row('faq', { schemaVersion: version, placement: 'end' })
+    const sections = [component]
+    const usage = pageUsage(sections)
+    assert.equal(usage.instances[0].schemaVersion, version === 99 ? 99 : 1)
+    const current = { mode: 'fixed', slots: [] }
+    const candidate = { mode: 'fixed', slots: [slot(id(), 'faq', 'FAQ', { source: { page: '10', instance: component.instanceId } })] }
+    const direct = resolveComposition({ pageId: '10', sections, template: template('fixed', candidate.slots) })
+    const indexed = resolveComposition({ pageId: '10', sections: usage.instances, template: template('fixed', candidate.slots) })
+    assert.deepEqual(indexed.issues, direct.issues)
+    assert.deepEqual(shown(indexed), shown(direct))
+    const impact = await templateImpact(impactDB(current, [link('10', 'published', sections)]), 7, candidate, 'c'.repeat(64), media())
+    assert.equal(impact.incompatible.length, version === 99 ? 1 : 0)
+    assert.equal(impact.adopted.length, version === 99 ? 0 : 1)
+  }
+})
+
 test('A2: the impact and the read resolve with the same matcher, so an incompatible promotion is blocked', async () => {
   const intro = slot(id(), 'rich-text', 'Intro')
   const local = row('list', { placement: 'end', items: [] })
