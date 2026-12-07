@@ -2,7 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError } from 'payload'
 import type { lockAuthority } from './authority.ts'
 import { categoryChain, categoryPathname, maxCategoryDepth, normalizeSegment, pagePathname, RouteDerivationError, type CategoryNode } from '../routing/derive.ts'
-import { isBuiltinProfile, isPageKind, type BuiltinProfileId } from '../profiles/model.ts'
+import { isPageKind } from '../profiles/model.ts'
 
 /** ADR-007 §2.3–2.5 inside the existing editorial command and transaction.
  * Category slugs come from taxonomy_slug_claims and the hierarchy from
@@ -167,16 +167,6 @@ export async function assertCategoryPathsFree(db: DB, site: number, id: string |
             AND e.document_id = c.document_id ORDER BY e.id DESC LIMIT 1))))
     LIMIT 1`)
   if (taken.rows[0]) throw new APIError(`La ruta ${taken.rows[0].pathname} ya pertenece a una página de este sitio. Elija otro slug para la categoría.`, 409)
-}
-
-/** Profile a category suggests for pages created in it (draft value). */
-export async function categoryDefaultProfile(db: DB, site: number, category: unknown): Promise<BuiltinProfileId | null> {
-  const id = positiveId(category)
-  if (!id) return null
-  const { rows: [row] } = await db.execute<{ profile: string | null }>(sql`SELECT v.version_default_profile::text AS profile
-    FROM _categories_v v JOIN editorial_resources r ON r.collection = 'categories' AND r.document_id = v.parent_id::text AND r.version_id = v.id::text
-    WHERE v.parent_id = ${Number(id)} AND v.version_site_id = ${site}`)
-  return isBuiltinProfile(row?.profile) ? row.profile : null
 }
 
 /** ADR-007 §2.3–2.5: a category names as landing page only a page of its site

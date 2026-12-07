@@ -1,7 +1,7 @@
 import type { Field } from 'payload'
 import { commonFields, contentReference, contentTypes, list, relation, rich, text, type ContentType } from './fieldGroups.ts'
 import { sectionFields } from './blocks.ts'
-import { builtinProfileIds, builtinProfiles, pageKinds } from '../../profiles/model.ts'
+import { builtinProfiles, pageKinds } from '../../profiles/model.ts'
 
 export { contentTypes, type ContentType } from './fieldGroups.ts'
 export { proseBlock, selectionBlock } from './blocks.ts'
@@ -56,11 +56,26 @@ export function contentFields(type: ContentType): Field[] {
   return fields
 }
 
+/** Values the retired `defaultProfile` column accepted (enum of migration
+ * 20261207_010000_profiles). Frozen: the column only keeps historical evidence. */
+const retiredDefaultProfiles = ['generic', 'home', 'institutional', 'commercial-hub', 'library', 'tour', 'destination', 'experience', 'article', 'category-landing'] as const
+
+/** A field kept only so that historical versions keep their stored value and
+ * their approved digest (editorial/fingerprint.ts): it is not part of any form,
+ * projection or contract, the editorial command refuses input for it and every
+ * new version stores NULL (editorial/workflow.ts). The column is never dropped
+ * nor rewritten. */
+export const isRetiredField = (field: Field) => field.custom?.illapaRetired === true
+
 /** ADR-007 §2.3: a category classifies and orders pages and owns the route
- * prefix; it suggests a profile for new pages, may name its landing page and
- * carries its own SEO. It never defines the structure of page data. */
+ * prefix; it may name its landing page and carries its own SEO. It never
+ * defines the structure of page data nor suggests a profile: the profile is
+ * chosen on each page (corrección funcional 07-12-2026, TER-38). */
 export const categoryConfigurationFields = (): Field[] => [
-  { name: 'defaultProfile', label: 'Perfil sugerido para páginas nuevas', type: 'select', options: builtinProfileIds.map(value => ({ value, label: builtinProfiles[value].label })) },
+  // Retired «Perfil sugerido para páginas nuevas»: historical evidence only.
+  { name: 'defaultProfile', label: 'Perfil sugerido (retirado)', type: 'select', options: [...retiredDefaultProfiles],
+    admin: { hidden: true, readOnly: true, disableListColumn: true, disableListFilter: true },
+    custom: { illapaRetired: true, illapaRetiredReason: 'El perfil sugerido para páginas nuevas se retiró de las categorías: el perfil de datos se elige en cada página.' } },
   { name: 'landingPage', label: 'Página de aterrizaje', type: 'relationship', relationTo: 'pages', hasMany: false,
     admin: { description: 'Página con perfil «Página de categoría» cuya categoría principal es esta categoría.' },
     filterOptions: ({ data }) => ({ site: { equals: data?.site } }) },
