@@ -1,6 +1,6 @@
 # ADR-008 · Autoridad configurable y publicación directa
 
-**Propuesta · TER-45 y TER-44 · 5 de diciembre de 2026**
+**Decisión funcional vigente · TER-45 y TER-44 · mandato del 5–6 de diciembre de 2026.** La aceptación técnica exige evidencia sobre la candidata consolidada; véase [MVP-SPEC](../content-model/MVP-SPEC.md).
 
 El catálogo cerrado de capacidades vive en el CMS. Cada entrada identifica una operación del servidor y fija un ámbito. Los roles configurables contienen capacidades de un solo ámbito. Una membresía concede un rol en un sitio. Una concesión global asigna un rol para los módulos globales. Las capacidades de plantillas son globales y se comprueban con `requireGlobalCapability`.
 

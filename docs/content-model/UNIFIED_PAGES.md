@@ -117,11 +117,10 @@ Una definición por componente para todos los sitios: bloques Payload en `apps/c
 - **v2** (`GET /public/v2/page?siteId&pathname`, especificación `packages/contracts/public-v2.openapi.json`, tipos y validador `packages/contracts/public-page-v2.ts`): reutiliza el núcleo de v1 (reserva de ruta, evento atestado, versión nativa exacta, huella, sitio activo, medios y enlaces disponibles) y proyecta componentes tipados. Mismos parámetros, lista de sitios permitidos (`PUBLIC_READ_SITE_IDS`), cabeceras `no-store`/`noindex` y errores que v1.
 - **v1** queda congelado: una página unificada con componentes v2 o un perfil distinto de `home`, `institutional`, `commercial-hub` y `library` responde **404** en v1 (no representable) y no aparece en sus listados. Las imágenes de páginas v2 se validan con la proyección v2 del mismo snapshot.
 - **Compatibilidad v1 del contenido migrado** (`public/legacy-compat.ts`): una ruta transferida a la página que sustituye a un tour, destino, experiencia o artículo se sirve en v1 como ese documento (discriminante `collection`, identidad en enlaces y relaciones, migas y descendientes de destinos, listados por modelo, filtros `category`/`tag`/`related` y menús de ajustes), a partir del snapshot aprobado y la evidencia de la página. La migración comprueba que la salida v1 es idéntica antes y después (`docs/runbooks/LEGACY_CONTENT_MIGRATION.md`).
-- El contrato v2 de página no incluye todavía `profileData`; añadirlo exige una versión acordada del contrato (TER-13).
+- El contrato v2 aditivo incluye el sobre `profile` con clave, tipo, versión y datos públicos tipados. Los campos privados y evidencias comerciales se excluyen. Un perfil declarativo requiere exposición gobernada de su versión; revocarla elimina el sobre en la siguiente lectura, sin retirar la página. Las relaciones geográficas consultan la publicación del destino, nunca su borrador.
 
 ## 7. Pendiente (no implementado en esta entrega)
 
-- Proyección de `profileData` en el contrato público v2 (requiere versión acordada del contrato).
 - Reubicación atestada de rutas (`relocateRoutes`, diseño en ADR-007 §2.5): sigue bloqueado con 409 el cambio de slug o padre de una categoría con páginas publicadas. M5 (retirada de v1 y de las colecciones anteriores) requiere aprobación posterior.
 - Traslado automático de las políticas por colección anteriores (`tours`, `articles`…) a políticas de perfil: decisión del responsable de políticas.
 - Transformaciones entre versiones de un perfil incorporado (todas en versión 1).

@@ -4,7 +4,7 @@ Guía para el personal editorial. No requiere conocimientos técnicos.
 
 ## 1. Entrar y elegir el sitio activo
 
-En la cabecera, junto a su perfil, el selector **Sitio activo** muestra los sitios en los que tiene una membresía vigente. Al entrar por primera vez se selecciona el primero disponible.
+En la cabecera, junto a su perfil, **Sitio activo** muestra los sitios donde tiene autoridad vigente. El administrador global accede a todos sin membresías editoriales. En navegadores con coordinación entre pestañas se selecciona el primero disponible al entrar sin preferencia; en los demás, elija uno explícitamente. La preferencia se guarda en una cookie del navegador, no en su cuenta.
 
 - Todo lo que vea y cree (categorías, páginas, medios, ajustes) pertenece al sitio activo.
 - El idioma del contenido que indica la cabecera sigue al sitio activo.
@@ -15,6 +15,7 @@ En la cabecera, junto a su perfil, el selector **Sitio activo** muestra los siti
 - **Usuarios** (solo administración): personas con acceso al panel.
 - **Categorías**: jerarquía de categorías y etiquetas del sitio activo.
 - **Páginas**: el contenido publicable del sitio activo.
+- **Plantillas**: estructura compartida, orden e historial de componentes, con permisos globales de gestión, revisión y publicación.
 - **Configuración**: ajustes del sitio, biblioteca de medios, contenido heredado y, para administración, sitios, membresías, políticas editoriales y datos estructurados.
 
 ## 3. Crear una categoría o subcategoría
@@ -31,7 +32,8 @@ Una categoría con páginas publicadas no admite cambios de slug ni de categorí
 1. Abra **Páginas**. El formulario empieza como un borrador nuevo del sitio activo.
 2. Complete **Título**, **Resumen**, **Contenido** (introducción), **Slug** y **Categoría principal**.
 3. La **ruta** se calcula sola a partir de la categoría principal y del slug, y se muestra al guardar. No se escribe a mano.
-4. En **SEO y relaciones** complete el título y la descripción para buscadores y la intención de indexación.
+4. Elija el **perfil** y complete sus datos especializados o los campos declarativos admitidos. Elija una plantilla publicada o mantenga la página libre; perfil, categoría y plantilla tienen responsabilidades distintas.
+5. En **SEO y relaciones** complete el título y la descripción para buscadores y la intención de indexación.
 
 ## 5. Componentes
 
@@ -50,8 +52,16 @@ En **Contenido**, los botones **Añadir …** incorporan componentes: Encabezado
 3. **Aprobar versión**: la realiza una persona con rol de revisión distinta de quien escribió la versión.
 4. **Publicar versión aprobada**: la realiza una persona con rol de publicación. Las categorías de la ruta deben estar publicadas.
 
+Si su autoridad y la política lo permiten, **Publicar directamente** publica el borrador guardado y registra ese modo. No crea aprobaciones ficticias. Roles y membresías pueden cambiarse desde Usuarios; los permisos se revalidan en cada operación.
+
+## Plantillas y datos independientes
+
+Una plantilla define estructura, no los textos o medios de otras páginas. Sus cambios publicados se propagan a las páginas vinculadas, conservando contenido y visibilidad individuales. Los componentes nuevos llegan ocultos. La promoción de un componente local incorpora su estructura y conserva su instancia en la página de origen, sin copiar contenido privado a otros sitios.
+
+Antes de publicar una plantilla revise su impacto. Una restauración con dependencias no disponibles se bloquea y conserva la publicación anterior; corrija la página afectada y vuelva a evaluar. Ocultar o retirar componentes conserva sus datos para una restauración compatible.
+
 ## 7. Situaciones especiales
 
-- **El sitio activo cambió en otra pestaña**: al guardar o cambiar de estado, el sistema lo detecta, no guarda nada y conserva su borrador. Vuelva a seleccionar en la cabecera el sitio de ese formulario.
+- **El sitio activo cambió en otra pestaña**: el sistema conserva su formulario y bloquea las escrituras contra el sitio anterior. Copie los cambios que necesite antes de pulsar **Actualizar contexto**; si cancela la confirmación, el formulario permanece intacto.
 - **La ruta ya no coincide con la categoría**: guarde de nuevo la página antes de enviarla; si ya estaba aprobada, devuélvala a borrador.
 - **«La ruta pertenece a una categoría»** o **«ya pertenece a un contenido»**: cambie el slug de la página.

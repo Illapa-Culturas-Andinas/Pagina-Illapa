@@ -1,6 +1,6 @@
 # ADR-009 — Plantillas globales vinculadas, componentes locales y visibilidad
 
-Estado: **propuesto** (pendiente de aprobación del responsable técnico). Desarrolla la sección «MVP definitivo del CMS» de `AGENTS.md` y amplía ADR-007 (§2.4–2.8) sin sustituirlo. Tareas: TER-46 (plantillas globales vinculadas) y TER-47 (componentes locales, visibilidad y promoción).
+Estado: **decisión funcional vigente** por el mandato del responsable técnico del 5–6 de diciembre de 2026; aceptación técnica pendiente sobre el candidato consolidado. Desarrolla [MVP-SPEC](../content-model/MVP-SPEC.md) y ADR-007 (§2.4–2.8). Tareas: TER-46 (plantillas vinculadas) y TER-47 (componentes locales, visibilidad y promoción).
 
 Base verificada: rama `agent/illapa-cms-restructure` en `d850b29`. Payload 3.93.0, Next.js 16.3.3, PostgreSQL 17, `push: false`.
 
@@ -110,10 +110,10 @@ No existe caché pública entre solicitudes de contenido: la caché de lectura e
 
 ## 6. Consecuencias, riesgos y pendientes
 
-- Integración (rama del coordinador): `requireTemplateAuthority` e `illapa_is_template_authority` cableados al catálogo de capacidades (`templates.manage`, `templates.publish`), «Plantillas» en la navegación y revocaciones de evidencia dentro de `illapa_apply_privileges()` (migración `20261206_010000`). El conjunto de tablas de evidencia no cambia en esta ronda.
+- Autoridad global de plantillas separada en `templates.manage`, `templates.review` y `templates.publish`. El workspace, historial e impacto son legibles para quien debe decidir; ese acceso no concede edición. El catálogo publicado es legible con `pages.read` y no depende del idioma seleccionado. Las ACL y guardias se conservan al reaplicar `illapa_apply_privileges()` y al ensayar la cadena completa de migraciones.
 - Riesgo residual: la clave de atestación es compartida por el proceso CMS; con ella y la credencial de ejecución pueden firmarse actores distintos en una misma transacción. PostgreSQL ya no acepta evidencia menos estricta que el flujo, pero la separación de personas no resiste el compromiso de esa clave (igual que el resto de decisiones TER-34).
 - `editorial/workflow.ts` solo añade la vinculación identidad↔tipo de las instancias, la composición efectiva para las referencias y el algoritmo de huella; el vínculo, las instancias y la visibilidad son campos de la página y entran en su revisión y huella.
 - El borrador de trabajo (`templates`, `templates_slots`) no está protegido por triggers; lo que llega a páginas y lectura pública son revisiones y publicaciones atestadas.
 - El impacto se evalúa hasta 5 000 revisiones de página vinculadas por plantilla; por encima la publicación se rechaza.
 - Imágenes gobernadas en componentes: probado en integración el retiro de un medio, la ocultación del componente y su reactivación con otro medio. No probado con varios procesos CMS ni con imágenes HTTP de extremo a extremo en componentes de plantilla.
-- Un componente retirado de la plantilla cuyos datos retenidos contengan un medio retirado haría que la página deje de servirse (404) si una publicación posterior restaura ese componente; la lectura falla de forma cerrada y la página debe republicarse.
+- Restaurar un slot, recuperar su ancla o pasar de plantilla fija a flexible revalida las dependencias que vuelven a mostrarse. El impacto identifica las páginas con medios no disponibles y bloquea la publicación global (409), conservando la publicación anterior. Los enlaces internos se obtienen del snapshot efectivo verificado, incluso cuando un índice histórico omitió el slot retirado; no se reescriben revisiones aprobadas.
