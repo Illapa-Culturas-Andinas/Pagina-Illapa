@@ -587,7 +587,7 @@ try {
   const unattestedVersion = (await pool.query(`SELECT v.id::text AS id FROM _pages_v v WHERE v.parent_id = $1 AND v.version_template_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM editorial_revisions r WHERE r.collection = 'pages' AND r.document_id = $2 AND r.version_id = v.id::text) ORDER BY v.id DESC LIMIT 1`, [Number(switching.id), switching.id])).rows[0]
   assert.ok(unattestedVersion, 'a publication copy without its own evidence row')
-  for (const [label, usage, linkedTemplate] of [['forged composition', { instances: [] }, t1.id], ['another template', null, other.id]] as const) {
+  for (const [label, usage, linkedTemplate] of [['forged composition', { instances: [] }, t1.id], ['forged schema version', 'schema-version', t1.id], ['another template', null, other.id]] as const) {
     await attested(`ledger with ${label}`, /^23514: The template ledger is the composition of its attested page version/, async client => {
       const real = (await client.query('SELECT usage FROM template_page_links WHERE page_id = $1 AND slot = $2', [switching.id, 'draft'])).rows[0]?.usage
       const { rows: [context] } = await client.query('SELECT instance, tx FROM illapa_attestation_context()')
@@ -597,7 +597,8 @@ try {
         [row.collection, row.document_id, row.version_id, row.author_id, row.site_id, row.content_hash])
       await client.query(`DELETE FROM template_page_links WHERE page_id = $1 AND slot = 'draft'`, [switching.id])
       await client.query(`INSERT INTO template_page_links (page_id, slot, site_id, version_id, template_id, usage) VALUES ($1, 'draft', $2, $3, $4, $5::jsonb)`,
-        [switching.id, esSite, unattestedVersion.id, linkedTemplate, JSON.stringify(usage ?? real)])
+        [switching.id, esSite, unattestedVersion.id, linkedTemplate, JSON.stringify(usage === 'schema-version'
+          ? { instances: real.instances.map((row: Record<string, unknown>) => ({ ...row, schemaVersion: 99 })) } : usage ?? real)])
     })
   }
   console.log('TER-46/47 integration: authority, review, direct publication, propagation in read, slots per site, retire/restore, hidden, locals, promotion (approved, resumed, unique), derivation, template switch, identities, retained references, revocation, PostgreSQL guards and SQL equivalence passed')

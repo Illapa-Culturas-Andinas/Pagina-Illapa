@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs'
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, getPayload } from 'payload'
 import config from '../src/payload.config'
+import { pageUsage } from '../src/editorial/composition/store'
 import { fingerprint, fingerprintAlgorithm, verifiesFingerprint } from '../src/editorial/fingerprint'
 import { readPublicPageV2 } from '../src/public/v2'
 import { readPublicContent } from '../src/public/v1'
@@ -46,6 +47,11 @@ try {
       // The migration added NULL/false composition columns to every stored block.
       if (Array.isArray(version.sections)) for (const row of version.sections as Record<string, unknown>[]) {
         assert.equal(row.instanceId ?? null, null); assert.equal(row.slot ?? null, null); assert.equal(row.hidden, false)
+      }
+      if (revision.collection === 'pages') {
+        const projection = (await payload.db.pool.query('SELECT illapa_page_version_usage($1) AS usage', [revision.version_id])).rows[0].usage
+        assert.deepEqual(projection, pageUsage(version.sections), 'historical NULL schema versions normalize identically in SQL and composition')
+        for (const item of projection.instances) assert.equal(item.schemaVersion, 1)
       }
       assert.equal(version.template ?? null, null)
       const evidence = (await payload.db.pool.query('SELECT site_id, content_hash, fingerprint_algorithm FROM editorial_revisions WHERE collection = $1 AND document_id = $2 AND version_id = $3',

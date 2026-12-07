@@ -4,6 +4,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, getPayload } from 'payload'
 import config from '../src/payload.config'
 import { down, up } from '../src/migrations/20261209_010000_component_governance'
+import { down as usageDown, up as usageUp } from '../src/migrations/20261209_020000_composition_usage_version'
 import { readPublicPageV2 } from '../src/public/v2'
 import { readPublicContent } from '../src/public/v1'
 import { verifiesFingerprint } from '../src/editorial/fingerprint'
@@ -38,9 +39,11 @@ try {
   const rollback = new Error('Successful disposable rehearsal ends here')
   const causeIncludes = (error: unknown, value: string): boolean => error instanceof Error && (error.message.includes(value) || 'cause' in error && causeIncludes(error.cause, value))
   await assert.rejects(payload.db.drizzle.transaction(async db => {
+    await usageDown({ db, req, payload } as never)
     await down({ db, req, payload } as never)
     assert.equal((await db.execute(sql`SELECT to_regtype('public.enum_component_image_source') IS NULL AS absent`)).rows[0].absent, true)
     await up({ db, req, payload } as never)
+    await usageUp({ db, req, payload } as never)
     const columns = (await db.execute(sql`SELECT count(*)::integer AS n FROM information_schema.columns WHERE column_name='schema_version'
       AND (table_name LIKE 'pages_blocks_%' OR table_name LIKE '\\_pages\\_v\\_blocks\\_%')`)).rows[0].n
     assert.equal(columns, 28)
