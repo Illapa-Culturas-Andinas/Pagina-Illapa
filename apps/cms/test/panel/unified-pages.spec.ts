@@ -69,9 +69,10 @@ async function govern(editor: Page, reviewer: Page, publisher: Page, collection:
 test('navigation shows only the permitted primary modules', async ({ browser }) => {
   const admin = await login(browser, 'admin')
   const nav = admin.getByRole('navigation', { name: 'Módulos principales' })
-  await expect(nav.getByRole('link')).toHaveText(['Usuarios', 'Categorías', 'Páginas', 'Plantillas', 'Configuración'])
+  // TER-43: modules are expandable groups (buttons); submodules are links.
+  await expect(nav.getByRole('button')).toHaveText(['Usuarios', 'Categorías', 'Páginas', 'Plantillas', 'Componentes', 'Configuración'])
   const editor = await login(browser, 'editor')
-  await expect(editor.getByRole('navigation', { name: 'Módulos principales' }).getByRole('link')).toHaveText(['Categorías', 'Páginas', 'Configuración'])
+  await expect(editor.getByRole('navigation', { name: 'Módulos principales' }).getByRole('button')).toHaveText(['Categorías', 'Páginas', 'Componentes', 'Configuración'])
   await expect(editor.getByTestId('site-selector').locator('option')).toHaveText(['Illapa English', 'Illapa Español', 'Illapa Português'])
   const outsider = await login(browser, 'outsider')
   await expect(outsider.getByRole('navigation', { name: 'Módulos principales' })).toHaveCount(0)

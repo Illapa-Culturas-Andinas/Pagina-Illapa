@@ -575,7 +575,8 @@ jobs:
           # Browser journeys publish their own pages; the initial QA route is
           # correctly 404 until then. Check web startup without requiring data.
           curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/robots.txt -o /dev/null
-          pnpm --filter @illapa/cms exec playwright test active-site.spec.ts unified-pages.spec.ts authorization.spec.ts templates.spec.ts profiles.spec.ts definition-copy.spec.ts
+          # TER-43 navigation.spec.ts: hierarchical navigation, breadcrumbs, contextual back, URL state and unsaved-changes guard.
+          pnpm --filter @illapa/cms exec playwright test active-site.spec.ts unified-pages.spec.ts authorization.spec.ts templates.spec.ts profiles.spec.ts definition-copy.spec.ts navigation.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:

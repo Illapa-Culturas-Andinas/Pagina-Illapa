@@ -32,10 +32,12 @@ test('administrator grants two site roles in native Payload UI and revokes one',
   const menu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
   if (await menu.isVisible()) await menu.click()
   const modules = page.getByRole('navigation', { name: 'Módulos principales' })
-  await expect(modules.getByRole('link', { name: 'Usuarios', exact: true })).toBeVisible()
-  await modules.getByRole('link', { name: 'Configuración', exact: true }).click()
+  // TER-43: modules are expandable groups; their submodules are the links.
+  await expect(modules.getByRole('button', { name: 'Usuarios', exact: true })).toBeVisible()
+  await modules.getByRole('button', { name: 'Configuración', exact: true }).click()
+  await expect(modules.getByRole('link', { name: 'Sitios y mercados', exact: true })).toHaveAttribute('href', '/admin/collections/sites')
   await page.goto('/admin/personas')
-  await expect(page.getByRole('link', { name: 'Membresías de sitios', exact: true })).toHaveAttribute('href', '/admin/collections/site-memberships')
+  await expect(page.getByRole('main').getByRole('link', { name: 'Accesos por sitio', exact: true })).toHaveAttribute('href', '/admin/collections/site-memberships')
 
   await page.goto('/admin/collections/users/create')
   await waitForAdminShell(page)
