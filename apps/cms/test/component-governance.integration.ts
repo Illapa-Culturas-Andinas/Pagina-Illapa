@@ -50,6 +50,12 @@ try {
   // A draft removal does not revoke the published policy.
   settings = await command(admin, 'site-settings', { action: 'edit', id: settings.id, expectedVersion: settings.version, content: { externalImageHosts: '' } })
   assert.equal((await read()).components.some(item => item.type === 'image'), true)
+  await command(admin, 'site-settings', { action: 'publish-direct', id: settings.id, expectedVersion: settings.version })
+  assert.equal(await status(read()), 503, 'published host revocation never serves stale external content')
+  settings = await command(admin, 'site-settings', { action: 'edit', id: settings.id, expectedVersion: settings.version, content: { externalImageHosts: 'images.example.org' } })
+  await command(admin, 'site-settings', { action: 'publish-direct', id: settings.id, expectedVersion: settings.version })
+  assert.equal((await read()).components.some(item => item.type === 'image'), true)
+  settings = await command(admin, 'site-settings', { action: 'edit', id: settings.id, expectedVersion: settings.version, content: { externalImageHosts: '' } })
   // Link a global template, then retire its image slot and revoke the host.
   const template = (input: object) => createLocalReq({ user: admin }, payload).then(req => templateCommand(req, input)) as Promise<Template>
   const workspace = async (id: string) => {
