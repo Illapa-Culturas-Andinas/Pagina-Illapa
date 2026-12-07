@@ -407,7 +407,7 @@ test('required selection stays a draft until completed, independently reviewed a
     await expectNoPublicationAction(reviewer, 'Aprobar versión', 'Borrador')
     const sections = editor.getByRole('group', { name: 'Contenido', exact: true })
     const componentLabels = ['Encabezado', 'Texto enriquecido', 'Preguntas frecuentes', 'Imagen', 'Vídeo', 'Galería', 'Lista',
-      'Enlaces', 'Itinerario', 'Tabla', 'Llamada a la acción', 'Contenido relacionado', 'Portada', 'Texto con encabezado (v1)']
+      'Enlaces', 'Tabla', 'Llamada a la acción', 'Contenido relacionado', 'Texto con encabezado (v1)']
     await expect(sections.getByRole('button', { name: /^Añadir / })).toHaveText(componentLabels.map(label => 'Añadir ' + label))
     const items = editor.locator('[id="sections.0.items"]')
     await expect(items.getByRole('option', { name: /Other site private home/ })).toHaveCount(0)
