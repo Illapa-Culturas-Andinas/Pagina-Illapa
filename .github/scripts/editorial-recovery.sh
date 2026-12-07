@@ -4,10 +4,8 @@ set -euo pipefail
 test "${CI:-}" = true
 test "${DATABASE_URL##*/}" = illapa_editorial_test
 pg() { docker exec "$POSTGRES_SERVICE_ID" "$@"; }
-snapshot() {
-  pg pg_dump -U illapa -d "$1" --data-only --inserts --no-owner --no-privileges |
-    sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d' ' -f1
-}
+source .github/scripts/database-data-hash.sh
+snapshot() { database_data_hash "$1"; }
 before="$(snapshot illapa_editorial_test)"
 pg pg_dump -U illapa -d illapa_editorial_test -Fc -f /tmp/ter9.dump
 pg createdb -U illapa illapa_editorial_recovered

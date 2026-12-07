@@ -90,7 +90,7 @@ Una definición por componente para todos los sitios: bloques Payload en `apps/c
 | `heading` · Encabezado | `heading` | nivel H2–H6, texto | texto ≤ 500 |
 | `rich-text` · Texto enriquecido | `rich-text` | contenido Lexical | validación Lexical existente |
 | `faq` · Preguntas frecuentes | `faq` | pregunta, respuesta | ≤ 30; 500 / 4000 |
-| `governed-image` · Imagen | `image` | encabezado, medio gobernado del sitio | medio publicado al publicar |
+| `governed-image` · Imagen | `image` | encabezado, medio gobernado del sitio o URL externa gobernada | medio publicado o host permitido por ajustes publicados; alt, licencia y crédito externos obligatorios |
 | `video` · Vídeo | `video` | dirección, título accesible | §5 |
 | `gallery` · Galería | `gallery` | imágenes gobernadas y pies | ≤ 24 |
 | `list` · Lista | `list` | estilo (viñetas / numerada), elementos | ≤ 50; 1000 |
@@ -104,6 +104,8 @@ Una definición por componente para todos los sitios: bloques Payload en `apps/c
 
 `heading`, `rich-text`, `faq`, `video`, `list`, `links`, `itinerary` y `table` solo son representables en v2.
 
+Cada instancia almacena `schemaVersion`; la ausencia histórica se interpreta como versión 1 fija y mantiene la huella aprobada. El servidor rechaza versiones futuras y aplica las restricciones de componentes sobre la composición efectiva: `hero` para `home`/`category-landing`, `itinerary` para `tour`/`experience`/`generic`. La compatibilidad de páginas históricas v1 se conserva según [COMPONENT_GOVERNANCE.md](COMPONENT_GOVERNANCE.md). Una restauración global vuelve a validar todos los componentes que se hacen efectivos.
+
 ## 5. Direcciones externas y vídeo
 
 **El CMS nunca descarga una dirección editorial**; la validación es solo de forma.
@@ -111,6 +113,7 @@ Una definición por componente para todos los sitios: bloques Payload en `apps/c
 - Enlaces externos (`validateExternalLink`): `https`, nombre de host público con punto, sin credenciales, puerto, IP, punto final, `localhost` ni sufijos internos (`.local`, `.internal`, `.intranet`, `.lan`, `.home`, `.corp`, `.localdomain`).
 - Vídeo (`parseVideoUrl`): YouTube (`watch?v=` con un único `v`, `embed`, `shorts`, `live`, `youtu.be`) o Vimeo (`vimeo.com/<id>`, `player.vimeo.com/video/<id>`), con ruta canónica comprobada sobre el texto escrito (sin `..`, `%2e`, barras invertidas, dobles ni finales). Se publica solo `{ provider, videoId }`; la plantilla Next.js usa `youtube-nocookie.com` o `player.vimeo.com`.
 - No se admite HTML ni `iframe` aportados por redactores.
+- Imágenes externas: URL HTTPS validada y host exacto autorizado por la versión publicada de `site-settings.externalImageHosts`; alt, licencia y crédito obligatorios. Un borrador de ajustes no concede hosts. La retirada del permiso impide servir datos obsoletos y bloquea una restauración que los reactivaría. Véase [COMPONENT_GOVERNANCE.md](COMPONENT_GOVERNANCE.md).
 
 ## 6. Contratos públicos
 
@@ -124,6 +127,4 @@ Una definición por componente para todos los sitios: bloques Payload en `apps/c
 - Reubicación atestada de rutas (`relocateRoutes`, diseño en ADR-007 §2.5): sigue bloqueado con 409 el cambio de slug o padre de una categoría con páginas publicadas. M5 (retirada de v1 y de las colecciones anteriores) requiere aprobación posterior.
 - Traslado automático de las políticas por colección anteriores (`tours`, `articles`…) a políticas de perfil: decisión del responsable de políticas.
 - Transformaciones entre versiones de un perfil incorporado (todas en versión 1).
-- Imágenes por dirección externa con lista de dominios permitidos por sitio.
 - FK compuesta `(site_id, parent_id)` y protección SQL de reservas `previous`.
-- Restricción de componentes por perfil en el servidor.
