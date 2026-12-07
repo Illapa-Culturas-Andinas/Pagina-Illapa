@@ -16,15 +16,19 @@ try {
   const evidence = sql`SELECT collection,document_id,version_id,content_hash FROM editorial_revisions ORDER BY collection,document_id,version_id`
   const before = (await payload.db.drizzle.execute(evidence)).rows
   assert.ok(before.length > 0, 'populated editorial evidence required')
-  const protectedRows = (await payload.db.pool.query(`SELECT count(*)::integer AS total FROM _pages_v
-    WHERE version_page_kind::text NOT IN ('generic','home','institutional','commercial-hub','library')
-      OR version_profile_data IS NOT NULL OR version_profile_definition_id IS NOT NULL`)).rows[0].total
-  assert.ok(protectedRows > 0, 'the fixture contains post-migration profile data that cannot be discarded')
   const applied = new Set((await payload.db.pool.query<{ name: string }>('SELECT name FROM payload_migrations')).rows.map(row => row.name))
   const chain = migrations.filter(item => applied.has(item.name)).reverse()
   assert.equal(chain.length, migrations.length, 'the full candidate schema is installed')
   let attempted = '', refusal = ''
   await assert.rejects(payload.db.drizzle.transaction(async db => {
+    // Older content fixtures legitimately have no specialized profile data.
+    // Stage one unapproved native draft only inside this rolled-back owner
+    // transaction. An explicit unused ID leaves sequences unchanged too.
+    const inserted = (await db.execute(sql`INSERT INTO _pages_v
+      (id,parent_id,version_site_id,version_title,version_page_kind,version_profile_version,version_profile_data,version__status,latest)
+      SELECT (SELECT coalesce(max(id),0)+1 FROM _pages_v),id,site_id,'Disposable rollback guard fixture','generic',1,'{}'::jsonb,'draft',false
+      FROM pages ORDER BY id LIMIT 1 RETURNING id`)).rows
+    assert.equal(inserted.length, 1, 'a populated page is required for the disposable unapproved draft')
     for (const migration of chain) {
       attempted = migration.name
       await migration.down({ db, req, payload } as never)
