@@ -14,8 +14,8 @@ export const moduleTitle: Record<string, string> = { paginas: 'Páginas', catego
 /** Waits for the admin shell to finish loading and hydrate after login. Clicks and
  * navigations issued before hydration are silently lost or aborted by the shell. */
 export async function waitForAdminShell(page: Page) {
-  await page.waitForLoadState('networkidle')
-  const selector = page.getByTestId('site-selector').first()
+  await expect(page.locator('[data-testid="admin-site-context"]:visible').first()).toHaveAttribute('data-ready', 'true')
+  const selector = page.locator('[data-testid="site-selector"]:visible').first()
   await expect(selector).toBeVisible()
   // With no stored active site the selector auto-selects the first site and
   // reloads; wait until that settles so later selections are not overwritten.
@@ -24,12 +24,14 @@ export async function waitForAdminShell(page: Page) {
 
 /** Selects the active site with the visible header selector. */
 export async function selectSite(page: Page, siteId: string) {
-  const selector = page.getByTestId('site-selector')
+  await waitForAdminShell(page)
+  const selector = page.locator('[data-testid="site-selector"]:visible').first()
   await expect(selector).toBeEnabled()
   await expect(selector).not.toHaveValue('')
   if (await selector.inputValue() === siteId) return
   await Promise.all([page.waitForEvent('load'), selector.selectOption(siteId)])
-  await expect(page.getByTestId('site-selector')).toHaveValue(siteId)
+  await waitForAdminShell(page)
+  await expect(page.locator('[data-testid="site-selector"]:visible').first()).toHaveValue(siteId)
 }
 
 /** Opens the module that owns `collection` on the active site. */

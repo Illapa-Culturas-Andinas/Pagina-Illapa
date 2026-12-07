@@ -59,6 +59,20 @@ try {
   assert.deepEqual(selectable.sites.map(entry => entry.siteId), ['active-es', 'active-pt'])
   assert.equal(selectable.active, null)
   const local = 'http://127.0.0.1:3001'
+  const actor = String(editor.id)
+  const unchanged = await setActiveSite(await reqWith(editor, `${activeSiteCookie}=active-es`, {
+    body: { siteId: 'active-pt', onlyIfUnset: true, expectedActor: actor }, origin: local,
+  }))
+  assert.equal((await unchanged.json()).active, 'active-es', 'automatic selection preserves an existing explicit choice')
+  assert.equal(unchanged.headers.get('set-cookie'), null, 'no second effective cookie write')
+  await assert.rejects(setActiveSite(await reqWith(editor, undefined, {
+    body: { siteId: 'active-es', expectedActor: String(outsider.id) }, origin: local,
+  })), (error: unknown) => error instanceof APIError && error.status === 409, 'stale identity cannot select for a new session')
+  const automatic = await setActiveSite(await reqWith(editor, undefined, {
+    body: { siteId: 'active-es', onlyIfUnset: true, expectedActor: actor }, origin: local,
+  }))
+  assert.equal((await automatic.json()).actor, actor)
+  assert.match(automatic.headers.get('set-cookie') ?? '', /illapa-active-site=active-es/)
   const selected = await setActiveSite(await reqWith(editor, undefined, { body: { siteId: 'active-pt' }, origin: local }))
   assert.equal(selected.status, 200)
   assert.equal(selected.headers.get('cache-control'), 'no-store')
@@ -72,6 +86,7 @@ try {
   await rejected({ siteId: 'active-en' })
   await rejected({ siteId: 'missing-site' })
   await rejected({ siteId: 'active-es', extra: true })
+  await rejected({ siteId: 'active-es', onlyIfUnset: 'yes' })
   await rejected({ siteId: 'ACTIVE-ES' })
   await rejected({ siteId: 'active-es' }, outsider)
   // Origin is mandatory, must name this host, and plain http is loopback-only.
