@@ -7,7 +7,7 @@ import { assertDisposableDown } from '../operations/disposableDatabase.ts'
 function projection(versioned: boolean) {
   return sql.raw(`
     CREATE OR REPLACE FUNCTION public.illapa_page_version_usage(p_version text) RETURNS jsonb
-    LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+    LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
     DECLARE t record; q text := ''; result jsonb;
     BEGIN
       IF p_version IS NULL OR p_version !~ '^[1-9][0-9]{0,9}$' THEN RETURN NULL; END IF;

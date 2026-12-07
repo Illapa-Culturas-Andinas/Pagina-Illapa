@@ -20,6 +20,7 @@ import * as migration_20261205_025941_unified_pages_components from './20261205_
 import * as migration_20261205_031000_pages_generic_default from './20261205_031000_pages_generic_default';
 import * as migration_20261205_232030_ter46_templates from './20261205_232030_ter46_templates';
 import * as migration_20261209_020000_composition_usage_version from './20261209_020000_composition_usage_version';
+import * as migration_20261209_020100_composition_usage_path from './20261209_020100_composition_usage_path';
 import * as migration_20261205_233000_ter47_promotions from './20261205_233000_ter47_promotions';
 
 import * as migration_20261205_110000_ter45_roles from './20261205_110000_ter45_roles';
@@ -215,5 +216,10 @@ export const migrations = [
     up: migration_20261209_020000_composition_usage_version.up,
     down: migration_20261209_020000_composition_usage_version.down,
     name: '20261209_020000_composition_usage_version',
+  },
+  {
+    up: migration_20261209_020100_composition_usage_path.up,
+    down: migration_20261209_020100_composition_usage_path.down,
+    name: '20261209_020100_composition_usage_path',
   },
 ];

@@ -24,6 +24,8 @@ import { APIError, createLocalReq, getPayload, type CollectionSlug, type TypedUs
 import config from '../src/payload.config'
 import { editorialCommand } from '../src/editorial/workflow'
 import { templateCommand } from '../src/editorial/composition/templates'
+import { pageUsage } from '../src/editorial/composition/store'
+import { fingerprint } from '../src/editorial/fingerprint'
 import { templateCatalog, templateWorkspace } from '../src/editorial/composition/endpoints'
 import { templateAttestationValue, type TemplateAttestationKind, type TemplateAttestedRow } from '../src/editorial/composition/attestation'
 import { attestationKey, attestationValue } from '../src/operations/attestation'
@@ -482,7 +484,7 @@ try {
   const key = attestationKey()!
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw rows of ad hoc SQL
   type Client = { query: (text: string, values?: unknown[]) => Promise<{ rows: Record<string, any>[] }>; release: () => void }
-  const attested = async (label: string, reason: RegExp, work: (client: Client, sign: <K extends TemplateAttestationKind>(kind: K, row: TemplateAttestedRow<K>) => Promise<unknown>) => Promise<void>) => {
+  const attested = async (label: string, reason: RegExp, work: (client: Client, sign: <K extends TemplateAttestationKind>(kind: K, row: TemplateAttestedRow<K>) => Promise<unknown>) => Promise<void>, rollbackOnly = false) => {
     const client = await (pool.connect() as Promise<Client>)
     let outcome = 'ok'
     try {
@@ -491,7 +493,10 @@ try {
       const sign = <K extends TemplateAttestationKind>(kind: K, row: TemplateAttestedRow<K>) =>
         client.query(`SELECT set_config('illapa.attestation', $1, true)`, [templateAttestationValue(key, kind, context.instance, context.tx, row)])
       await work(client, sign)
-      await client.query('COMMIT')
+      if (rollbackOnly) {
+        await client.query('SET CONSTRAINTS ALL IMMEDIATE')
+        await client.query('ROLLBACK')
+      } else await client.query('COMMIT')
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined)
       outcome = `${(error as { code?: string }).code}: ${(error as Error).message}`
@@ -584,22 +589,27 @@ try {
       VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9)`, [eq.id, slotId, JSON.stringify(sourced(slotId)), pictured.id, esSite, headingOfPictured, stale, next, admin.id])
   })
   // Ledger: bound to the native version attested in the transaction (template, site, composition).
-  const unattestedVersion = (await pool.query(`SELECT v.id::text AS id FROM _pages_v v WHERE v.parent_id = $1 AND v.version_template_id IS NOT NULL
+  const unattestedVersion = (await pool.query(`SELECT v.id::text AS id,v.version_template_id::text AS template FROM _pages_v v WHERE v.parent_id = $1 AND v.version_template_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM editorial_revisions r WHERE r.collection = 'pages' AND r.document_id = $2 AND r.version_id = v.id::text) ORDER BY v.id DESC LIMIT 1`, [Number(switching.id), switching.id])).rows[0]
   assert.ok(unattestedVersion, 'a publication copy without its own evidence row')
-  for (const [label, usage, linkedTemplate] of [['forged composition', { instances: [] }, t1.id], ['forged schema version', 'schema-version', t1.id], ['another template', null, other.id]] as const) {
-    await attested(`ledger with ${label}`, /^23514: The template ledger is the composition of its attested page version/, async client => {
-      const real = (await client.query('SELECT usage FROM template_page_links WHERE page_id = $1 AND slot = $2', [switching.id, 'draft'])).rows[0]?.usage
+  const nativeCopy = (await payload.findVersions({ collection: 'pages', where: { id: { equals: unattestedVersion.id } }, depth: 0, limit: 1, overrideAccess: true })).docs[0].version
+  const exactUsage = pageUsage(nativeCopy.sections)
+  assert.ok(exactUsage.instances.length > 0)
+  const alternative = unattestedVersion.template === other.id ? t1.id : other.id
+  for (const [label, usage, linkedTemplate] of [['exact composition', exactUsage, unattestedVersion.template], ['forged composition', { instances: [] }, unattestedVersion.template],
+    ['forged schema version', { instances: exactUsage.instances.map(row => ({ ...row, schemaVersion: 99 })) }, unattestedVersion.template], ['another template', exactUsage, alternative]] as const) {
+    const positive = label === 'exact composition'
+    await attested(`ledger with ${label}`, positive ? /^ok$/ : /^23514: The template ledger is the composition of its attested page version/, async client => {
       const { rows: [context] } = await client.query('SELECT instance, tx FROM illapa_attestation_context()')
-      const row = { collection: 'pages', document_id: switching.id, version_id: unattestedVersion.id, author_id: editor.id, site_id: esSite, content_hash: 'f'.repeat(64) }
+      const row = { collection: 'pages', document_id: switching.id, version_id: unattestedVersion.id, author_id: editor.id, site_id: esSite,
+        content_hash: fingerprint(nativeCopy as unknown as Record<string, unknown>, fields('pages'), esSite) }
       await client.query(`SELECT set_config('illapa.attestation', $1, true)`, [attestationValue(key, 'editorial_revisions', context.instance, context.tx, row)])
       await client.query('INSERT INTO editorial_revisions (collection, document_id, version_id, author_id, site_id, content_hash) VALUES ($1, $2, $3, $4, $5, $6)',
         [row.collection, row.document_id, row.version_id, row.author_id, row.site_id, row.content_hash])
       await client.query(`DELETE FROM template_page_links WHERE page_id = $1 AND slot = 'draft'`, [switching.id])
       await client.query(`INSERT INTO template_page_links (page_id, slot, site_id, version_id, template_id, usage) VALUES ($1, 'draft', $2, $3, $4, $5::jsonb)`,
-        [switching.id, esSite, unattestedVersion.id, linkedTemplate, JSON.stringify(usage === 'schema-version'
-          ? { instances: real.instances.map((row: Record<string, unknown>) => ({ ...row, schemaVersion: 99 })) } : usage ?? real)])
-    })
+        [switching.id, esSite, unattestedVersion.id, linkedTemplate, JSON.stringify(usage)])
+    }, positive)
   }
   console.log('TER-46/47 integration: authority, review, direct publication, propagation in read, slots per site, retire/restore, hidden, locals, promotion (approved, resumed, unique), derivation, template switch, identities, retained references, revocation, PostgreSQL guards and SQL equivalence passed')
 } finally {
