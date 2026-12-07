@@ -29,6 +29,8 @@ cms exec payload run test/component-governance.integration.ts
 oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHERE datname=current_database()')"
 pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$oid,\"expiresAt\":$(date -u -d '+1 hour' +%s)}'"
 DATABASE_URL="$owner" NODE_ENV=test ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" \
+  cms exec payload run test/content-rollback-guard.integration.ts
+DATABASE_URL="$owner" NODE_ENV=test ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" \
   cms exec payload run test/composition-usage-migration.integration.ts
 DATABASE_URL="$owner" NODE_ENV=test ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" \
   cms exec payload run test/component-governance-migration.integration.ts
