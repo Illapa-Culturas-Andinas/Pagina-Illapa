@@ -6,13 +6,13 @@ import { pageCapabilities } from '../access/capabilities'
 import { authorizeReferences, draftInput, saveReferences, validateContent } from './content'
 import { assertHomeRoute, normalizePathname } from '../routing/pathname'
 import { publishRoute, reserveRoute } from '../routing/registry'
-import { isTaxonomy } from '../collections/content/fields'
+import { isRetiredField, isTaxonomy } from '../collections/content/fields'
 import { settingsWriteData } from '../collections/siteSettingsPolicy'
 import { claimTermSlug, normalizeTermSlug, protectTermParent, requireSnapshotSlug } from './taxonomy'
 import { fingerprint, fingerprintAlgorithm, verifiesFingerprint } from './fingerprint'
 import { directPublicationPolicy, selectedPolicy, checkPolicy } from './policy'
 import { attest } from '../operations/attestation'
-import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStable, assertLandingPage, assertNotCategoryPath, assertPageRoute, categoryDefaultProfile, derivePageRoute, derivesRoute } from './pageRoutes'
+import { assertCategoryDepth, assertCategoryPathsFree, assertCategoryRoutesStable, assertLandingPage, assertNotCategoryPath, assertPageRoute, derivePageRoute, derivesRoute } from './pageRoutes'
 import { resolvePageProfile } from '../profiles/resolve'
 import { publishedDestination } from '../profiles/published-reference'
 import { transactionReadContext } from '../public/snapshot'
@@ -163,11 +163,18 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
     }
     if (action === 'create' || action === 'edit') {
       const raw = object(command.content)
+      // Retired fields keep historical evidence only: no input, and a new
+      // version never inherits their value (collections/content/fields.ts).
+      const retired = schema.filter(isRetiredField)
+      for (const field of retired) if ('name' in field && Object.hasOwn(raw, field.name)) {
+        throw new APIError(String(field.custom?.illapaRetiredReason ?? `El campo ${field.name} está retirado.`), 400)
+      }
       const previous = action === 'edit' ? await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 }) : {}
       // TER-46/47 (A2): an instance identity keeps the type that received it.
       if (slug === 'pages') assertInstanceIdentity(Reflect.get(previous, 'sections'), raw.sections)
       const content = draftInput(schema, raw)
       if (!Object.keys(content).length || Object.keys(content).some(key => !fields.includes(key))) throw new APIError('Invalid content fields', 400)
+      for (const field of retired) if ('name' in field) content[field.name] = null
       if (routable && content.pathname != null) {
         try { content.pathname = normalizePathname(content.pathname) } catch (error) { throw new APIError((error as Error).message, 400) }
       }
@@ -180,11 +187,6 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         if (termSlug !== oldSlug) slugChange = { from: oldSlug ?? null, to: termSlug }
       }
       if (slug === 'tours' && Reflect.get(previous, 'productIdentity') && content.productIdentity !== undefined && content.productIdentity !== Reflect.get(previous, 'productIdentity')) invalid('La identidad del producto es estable; cree otro producto si corresponde')
-      // A category may suggest the profile of a page created inside it.
-      if (slug === 'pages' && action === 'create' && content.pageKind === undefined && content.primaryCategory != null) {
-        const suggested = await categoryDefaultProfile(db, site, content.primaryCategory)
-        if (suggested) content.pageKind = suggested
-      }
       const merged = { ...Object.fromEntries(fields.map(key => [key, Reflect.get(previous, key)])), ...content }
       let profile: ProfileDefinition | null = null
       if (slug === 'pages') {

@@ -15,6 +15,7 @@ import { provisionAdministrator } from '../src/operations/provisionAdministrator
 import { fingerprint, verifiesFingerprint } from '../src/editorial/fingerprint'
 import { PublicReadError, readPublicContent } from '../src/public/v1'
 import { readPublicPageV2 } from '../src/public/v2'
+import { workspace } from '../src/editorial/workspace'
 
 const database = new URL(process.env.DATABASE_URL ?? '')
 assert.equal(database.username, 'illapa_app')
@@ -194,15 +195,29 @@ try {
   assert.ok(await direct('experience'))
   assert.equal(await direct('tour'), null)
 
-  // 6. Categories: default profile, landing page and route of a category landing page.
-  const destinos = await call(editor, 'categories', { action: 'create', siteId: site.siteId, content: { title: 'Destinos', slug: 'destinos', defaultProfile: 'destination',
+  // 6. Categories: the suggested profile is retired (corrección funcional
+  // 07-12-2026); landing page and route of a category landing page remain.
+  const retired = call(editor, 'categories', { action: 'create', siteId: site.siteId, content: { title: 'Retirado', slug: 'retirado', defaultProfile: 'destination' } })
+  assert.equal(await status(retired), 400, 'a category no longer accepts a suggested profile')
+  assert.match(await message(call(editor, 'categories', { action: 'create', siteId: site.siteId, content: { title: 'Retirado', slug: 'retirado', defaultProfile: null } })),
+    /perfil sugerido.*se retiró/i, 'even an empty suggested profile is refused: the field is not part of the category form')
+  const destinos = await call(editor, 'categories', { action: 'create', siteId: site.siteId, content: { title: 'Destinos', slug: 'destinos',
     seoTitle: 'Destinos del Perú', seoDescription: 'Destinos sintéticos' } })
   await publish('categories', destinos)
-  const suggested = await create({ ...base('Puno', 'puno'), primaryCategory: Number(destinos.id), profileData: { geographicDescription: 'Altiplano' } })
-  assert.equal((await version(suggested.id)).version.pageKind, 'destination', 'the category suggests the profile of a new page')
+  const categoryVersion = (await payload.findVersions({ collection: 'categories', where: { parent: { equals: destinos.id } }, sort: '-id', limit: 1, overrideAccess: true, depth: 0 })).docs[0]
+  assert.equal(Reflect.get(categoryVersion.version, 'defaultProfile') ?? null, null, 'new category versions never persist a suggested profile')
+  const plain = await create({ ...base('Lago', 'lago'), primaryCategory: Number(destinos.id) })
+  assert.equal((await version(plain.id)).version.pageKind, 'generic', 'a category never imposes a profile on a new page')
+  const suggested = await create({ ...base('Puno', 'puno'), pageKind: 'destination', primaryCategory: Number(destinos.id), profileData: { geographicDescription: 'Altiplano' } })
+  assert.equal((await version(suggested.id)).version.pageKind, 'destination', 'the profile is chosen on the page')
   assert.equal((await version(suggested.id)).version.pathname, '/destinos/puno/')
-  assert.equal(await status(create({ ...base('Destino inválido', 'destino-invalido'), pageKind: 'destination',
-    profileData: { geographicDescription: 'x', parent: Number(tour.id) } })), 400, 'geographic parent cannot be a tour')
+  // The editorial workspace no longer projects the retired field or a category→profile map.
+  const panel = async (collection: string) => (await (await workspace(await createLocalReq({ user: editor,
+    urlSuffix: `/editorial/workspace?siteId=${site.siteId}&collection=${collection}&id=${collection === 'pages' ? plain.id : destinos.id}` }, payload))).json()) as Record<string, unknown>
+  const categoryPanel = await panel('categories')
+  assert.ok(!(categoryPanel.fields as { name?: string }[]).some(field => field.name === 'defaultProfile'), 'the category form has no suggested profile')
+  assert.ok(!(categoryPanel.documents as Record<string, unknown>[]).some(doc => 'defaultProfile' in doc), 'category documents do not project the retired field')
+  assert.ok(!('categoryProfiles' in await panel('pages')), 'the Pages editor receives no category profile suggestions')
   const landing = await create({ ...base('Destinos', 'landing'), pageKind: 'category-landing', primaryCategory: Number(destinos.id) })
   assert.equal((await version(landing.id)).version.pathname, '/destinos/', 'a category landing page takes the category route')
   assert.equal(await status(create({ ...base('Otra', 'otra'), pageKind: 'category-landing', primaryCategory: Number(destinos.id) })), 409, 'one landing page per category')

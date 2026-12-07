@@ -1,5 +1,5 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
-import { isTaxonomy } from '../collections/content/fields.ts'
+import { isRetiredField, isTaxonomy } from '../collections/content/fields.ts'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
 import { editorialUnavailable, requireEditorialCapability } from '../access/permissions.ts'
 import { normalizePathname } from '../routing/pathname.ts'
@@ -159,7 +159,8 @@ function workspaceModels(req: PayloadRequest): Model[] {
   return Object.values(req.payload.collections).flatMap(({ config }) => {
     const policy = config.custom?.illapaEditorial
     if (!policy || policy.workspace?.enabled !== true || !Array.isArray(policy.contentFields)) return []
-    const fields = config.fields.filter((field): field is Field => 'name' in field && policy.contentFields.includes(field.name))
+    // Retired fields keep historical evidence only; they are never projected.
+    const fields = config.fields.filter((field): field is Field => 'name' in field && policy.contentFields.includes(field.name) && !isRetiredField(field))
     return [{ slug: config.slug as CollectionSlug, label: policy.workspace.label, fields,
       searchable: fields.some(field => 'name' in field && field.name === 'title') }]
   })
@@ -208,6 +209,9 @@ export async function workspace(req: PayloadRequest) {
   }
   const model = models.find(model => model.slug === collection)
   if (!model) throw new APIError('Editorial collection unavailable', 400)
+  const retiredFields = new Set(req.payload.collections[collection as CollectionSlug].config.fields
+    .flatMap(field => 'name' in field && isRetiredField(field) ? [field.name] : []))
+  const project = (doc: Record<string, unknown>) => retiredFields.size ? Object.fromEntries(Object.entries(doc).filter(([key]) => !retiredFields.has(key))) : doc
   const documents = await req.payload.find({ collection: collection as CollectionSlug, req, overrideAccess: false, depth: 0, draft: true,
     where: { site: { equals: site.id } }, limit: 100, page: Math.max(1, Math.min(100000, Number(params.get('page')) || 1)),
     sort: taxonomy ? ['sortOrder', 'title', 'id'] : '-updatedAt' })
@@ -247,14 +251,11 @@ export async function workspace(req: PayloadRequest) {
   const authority = collection === 'pages' ? await req.payload.db.pool.query(`SELECT 1
     WHERE illapa_has_global_capability($1, 'templates.manage')`, [user]) : { rows: [] }
   // ADR-007 §2.4: the Pages editor administers the specialised data of each
-  // profile; categories suggest a profile for new pages. Schema metadata only.
+  // profile, chosen on the page itself. Schema metadata only.
   const profileContext = collection === 'pages' ? {
     profiles: (await siteProfiles(req.payload.db.drizzle as unknown as Awaited<ReturnType<typeof lockAuthority>>, site.id,
       documents.docs.flatMap(doc => typeof Reflect.get(doc, 'profileDefinition') === 'number' ? [Reflect.get(doc, 'profileDefinition') as number] : []))).map(clientProfile),
-    categoryProfiles: Object.fromEntries((await req.payload.db.pool.query<{ id: number; profile: string }>(`SELECT v.parent_id AS id, v.version_default_profile::text AS profile
-      FROM _categories_v v JOIN editorial_resources r ON r.collection = 'categories' AND r.document_id = v.parent_id::text AND r.version_id = v.id::text
-      WHERE r.site_id = $1 AND v.version_default_profile IS NOT NULL LIMIT 1000`, [site.id])).rows.map(row => [row.id, row.profile])),
   } : {}
-  return Response.json({ sites, models: catalog, documents: documents.docs, totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
+  return Response.json({ sites, models: catalog, documents: documents.docs.map(doc => project(doc as unknown as Record<string, unknown>)), totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
     fields: model.fields.map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows, migration, templateAuthority: authority.rows.length > 0, ...profileContext })
 }
