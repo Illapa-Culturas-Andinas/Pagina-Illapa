@@ -1,7 +1,7 @@
 /** ADR-007 M2/M4 operator command (docs/runbooks/LEGACY_CONTENT_MIGRATION.md).
  * Runs with the schema owner connection only (DATABASE_URL of illapa_owner).
  *
- *   ILLAPA_LEGACY_COMMAND=plan|apply|verify|rollback ILLAPA_LEGACY_SITE=<siteId> \
+ *   ILLAPA_LEGACY_COMMAND=plan|apply|verify|rollback ILLAPA_LEGACY_SITE=<siteId> ILLAPA_LEGACY_ACTOR=<userId> \
  *     [ILLAPA_LEGACY_REPORT=<file>] [ILLAPA_LEGACY_AUTO_ROLLBACK=false] pnpm --filter @illapa/cms legacy:migrate
  *
  * `apply` requires ILLAPA_LEGACY_CONFIRM=<siteId> (explicit approval of that site). */
@@ -13,6 +13,8 @@ import { applyLegacyMigration, planLegacyMigration, reconcile, rollbackLegacyMig
 
 const command = process.env.ILLAPA_LEGACY_COMMAND ?? ''
 const siteId = process.env.ILLAPA_LEGACY_SITE ?? ''
+const actorValue = process.env.ILLAPA_LEGACY_ACTOR ?? ''
+const actorId = /^[1-9][0-9]*$/.test(actorValue) ? Number(actorValue) : undefined
 let failed = false
 
 async function main() {
@@ -24,10 +26,10 @@ async function main() {
   }
   const payload = await getPayload({ config })
   try {
-    const result = command === 'plan' ? await planLegacyMigration(payload, siteId)
-      : command === 'apply' ? await applyLegacyMigration(payload, siteId, { autoRollback: process.env.ILLAPA_LEGACY_AUTO_ROLLBACK !== 'false' })
+    const result = command === 'plan' ? await planLegacyMigration(payload, siteId, { actorId })
+      : command === 'apply' ? await applyLegacyMigration(payload, siteId, { actorId, autoRollback: process.env.ILLAPA_LEGACY_AUTO_ROLLBACK !== 'false' })
         : command === 'verify' ? await reconcile(payload, siteId)
-          : await rollbackLegacyMigration(payload, siteId)
+          : await rollbackLegacyMigration(payload, siteId, { actorId })
     const text = JSON.stringify(result, null, 2)
     if (process.env.ILLAPA_LEGACY_REPORT) writeFileSync(process.env.ILLAPA_LEGACY_REPORT, text)
     console.log(text)
