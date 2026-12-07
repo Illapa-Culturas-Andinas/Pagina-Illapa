@@ -13,7 +13,14 @@ export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload
   readCache?: ReadCache }
 export const publicReadBudgetMs = 8000
 
-export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>) {
+/** Owner migration reconciliation may reuse its transaction before cutover.
+ * It never commits it; HTTP readers still own their bounded MVCC snapshot. */
+export function transactionReadContext(payload: Payload, req: PayloadRequest, db: Payload['db']['drizzle']): PublicContext {
+  return { payload, req, db, checkBudget: async () => {}, bounded: work => work }
+}
+
+export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>, context?: PublicContext) {
+  if (context) return read(context)
   const deadline = Date.now() + publicReadBudgetMs
   return withinDeadline(attempts(payload, read, deadline), deadline)
 }

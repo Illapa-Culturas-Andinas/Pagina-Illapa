@@ -2,4 +2,6 @@
 
 [PostgreSQL 17: preflight, transición no destructiva, respaldo y recuperación](POSTGRESQL.md).
 
+[Migración del contenido anterior a Páginas (ADR-007 M2 y M4)](LEGACY_CONTENT_MIGRATION.md).
+
 Siguen pendientes los procedimientos de despliegue, incidentes y recuperación integral de archivos/servicios antes de producción.

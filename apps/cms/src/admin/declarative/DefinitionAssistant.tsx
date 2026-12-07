@@ -2,7 +2,7 @@
 
 import { useAllFormFields, useDocumentInfo, useForm, useFormProcessing } from '@payloadcms/ui'
 import { reduceFieldsToValues } from 'payload/shared'
-import React from 'react'
+import React, { useState } from 'react'
 import { definitionProblems, describeAttribute, readAttributes } from '../../declarative/form'
 import { useLatestDefinition } from './DefinitionFields'
 import { ValueInput } from './ValueInput'
@@ -15,7 +15,9 @@ import './declarative.css'
 export function DefinitionAssistant() {
   const [fields] = useAllFormFields()
   const { id } = useDocumentInfo()
-  const { addFieldRow, removeFieldRow, dispatchFields, setModified } = useForm()
+  const { getData, reset, setModified, setProcessing } = useForm()
+  const [copying, setCopying] = useState(false)
+  const [copyError, setCopyError] = useState('')
   const processing = useFormProcessing()
   const creating = !id
   const data = reduceFieldsToValues(fields, true) as Record<string, unknown>
@@ -26,25 +28,37 @@ export function DefinitionAssistant() {
   const preview = readAttributes(data.attributes)
   const source = latest ? readAttributes(latest.attributes) : null
 
-  const copy = () => {
-    if (!latest || !source) return
-    for (let index = rows - 1; index >= 0; index--) removeFieldRow({ path: 'attributes', rowIndex: index })
-    source.forEach((attribute, index) => addFieldRow({
-      path: 'attributes', schemaPath: 'declarative-definitions.attributes', rowIndex: index,
-      subFieldState: Object.fromEntries(Object.entries(attribute).map(([name, value]) => [name, { value, initialValue: value, valid: true }])),
-    }))
-    if (!data.label) { dispatchFields({ type: 'UPDATE', path: 'label', value: latest.label }); setModified(true) }
+  const copy = async () => {
+    if (!latest || !source || processing || copying || !creating) return
+    setCopying(true)
+    setCopyError('')
+    setProcessing(true)
+    try {
+      // Payload's public reset API builds all rows and their conditional fields
+      // in one server form-state request (renderAllFields), then replaces state.
+      // Source attributes omit row IDs: the new version receives fresh identities.
+      // Preserve unrelated edits and deliberately mark this replacement unsaved.
+      const current = getData()
+      await reset({ ...current, label: current.label || latest.label, attributes: structuredClone(source) })
+      setModified(true)
+    } catch {
+      setCopyError('No se pudieron copiar los campos. Puede volver a intentarlo; la definición original permanece intacta.')
+    } finally {
+      setProcessing(false)
+      setCopying(false)
+    }
   }
 
   return <section className="declarative" aria-labelledby="declarative-assistant-heading">
     <h3 id="declarative-assistant-heading">{creating ? 'Comprobación de campos y formulario de datos' : 'Comprobación del formulario de datos'}</h3>
     {latest && <div className="declarative__notice">
-      <button type="button" disabled={processing || !source} onClick={copy}>
+      <button type="button" disabled={processing || copying || !source} onClick={copy} aria-busy={copying}>
         {rows ? `Reemplazar campos con los de v${latest.version}` : `Copiar campos de v${latest.version}`}
       </button>
       <p className="declarative__hint">{source ? 'Cada versión se guarda completa. Los registros existentes conservan su versión.' : 'La última versión guardada no cumple el contrato actual y no se puede copiar.'}</p>
     </div>}
     {error && <p role="alert">{error}</p>}
+    {copyError && <p role="alert">{copyError}</p>}
     {creating && <div role="status" className="declarative__summary">
       {problems.length ? <><p>Pendiente antes de guardar:</p><ul>{problems.map(problem => <li key={problem}>{problem}</li>)}</ul></>
         : <p>Sin problemas detectados. El servidor volverá a validar al guardar.</p>}

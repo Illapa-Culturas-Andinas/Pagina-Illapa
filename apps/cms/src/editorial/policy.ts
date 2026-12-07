@@ -13,11 +13,13 @@ type SubmissionPolicy = {
   review_only: boolean
 }
 
-export async function selectedPolicy(req: PayloadRequest, site: number, slug: string) {
+/** ADR-006/007 policy scope (site × collection × profile): the latest revision
+ * for the page profile, else the latest for the collection. The same SQL
+ * function decides in the submission trigger, so both layers agree. */
+export async function selectedPolicy(req: PayloadRequest, site: number, slug: string, profile: string | null = null) {
   const db = await transactionDB(req)
-  const result = await db.execute<{ id: number }>(sql`SELECT p.id FROM editorial_policies p
-    JOIN sites s ON s.site_id=p.site_key WHERE s.id=${site} AND p.model::text=${slug}
-    ORDER BY p.revision DESC LIMIT 1`)
+  const result = await db.execute<{ id: number | null }>(sql`SELECT illapa_current_policy(s.site_id, ${slug}, ${profile}) AS id
+    FROM sites s WHERE s.id=${site}`)
   return result.rows[0]?.id ?? null
 }
 

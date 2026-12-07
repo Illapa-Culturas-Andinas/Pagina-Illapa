@@ -4,6 +4,9 @@ import { preauthenticate, requireEditorialIdentity } from './authority.ts'
 import { editorialUnavailable, requireEditorialCapability } from '../access/permissions.ts'
 import { normalizePathname } from '../routing/pathname.ts'
 import { accessibleSites, activeSiteKey } from './activeSite.ts'
+import { siteProfiles } from '../profiles/resolve.ts'
+import { clientProfile } from '../profiles/client.ts'
+import type { lockAuthority } from './authority.ts'
 
 export type MediaKind = 'image' | 'document'
 
@@ -15,6 +18,7 @@ export type ClientBlock = {
 }
 
 export type ClientField = {
+  pageProfile?: string
   settingsLinkPart?: 'kind' | 'target' | 'external'
   name?: string
   type: string
@@ -192,7 +196,7 @@ export async function workspace(req: PayloadRequest) {
       const type = model.slug
       const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
         where: { and: [{ site: { equals: site.id } }, { title: { contains: query } }, ...(settings ? [{ _status: { equals: 'published' } }] : [])] }, limit: 100, sort: 'title' })
-      choices[type] = result.docs.map(doc => ({ id: doc.id, title: Reflect.get(doc, 'title') }))
+      choices[type] = result.docs.map(doc => ({ id: doc.id, title: Reflect.get(doc, 'title'), ...(type === 'pages' ? { pageKind: Reflect.get(doc, 'pageKind') } : {}) }))
     }
     return Response.json({ choices })
   }
@@ -218,7 +222,7 @@ export async function workspace(req: PayloadRequest) {
   }
   const resources = await req.payload.db.pool.query(`SELECT r.*, c.pathname AS published_pathname,
       (illapa_is_administrator($4) OR r.collection = 'pages' AND illapa_direct_policy(r.site_id, r.collection,
-        (SELECT v.version_page_kind::text FROM _pages_v v WHERE v.id::text = r.version_id AND v.parent_id::text = r.document_id)) IS NOT NULL) AS direct_allowed
+        illapa_page_profile(r.document_id, r.version_id)) IS NOT NULL) AS direct_allowed
     FROM editorial_resources r
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id)), user])
@@ -227,9 +231,11 @@ export async function workspace(req: PayloadRequest) {
     const type = model.slug
     const result = await req.payload.find({ collection: type, req, overrideAccess: false, depth: 0, draft: !settings,
       where: { site: { equals: site.id }, ...(settings ? { _status: { equals: 'published' } } : {}) }, limit: 100, sort: 'title' })
-    choices[type] = result.docs.map(doc => ({ id: doc.id, title: Reflect.get(doc, 'title') }))
+    choices[type] = result.docs.map(doc => ({ id: doc.id, title: Reflect.get(doc, 'title'), ...(type === 'pages' ? { pageKind: Reflect.get(doc, 'pageKind') } : {}) }))
   }
   const id = params.get('id')
+  const migration = collection === 'pages' && id ? (await req.payload.db.pool.query(`SELECT legacy_collection, legacy_id,
+    legacy_state, legacy_version, provenance FROM legacy_content_map WHERE site_id=$1 AND page_id=$2 AND state <> 'rolled-back'`, [site.id, id])).rows[0] ?? null : null
   const history = id ? await req.payload.db.pool.query(`SELECT e.policy_id, p.revision::integer AS policy_revision, p.reviewers::integer AS required_reviewers, p.independent_publisher, p.extra_reviewer_role, p.review_only, e.action, e.publication_mode, e.actor_id, e.version_id, e.occurred_at, e.previous_slug, e.next_slug FROM editorial_events e LEFT JOIN editorial_policies p ON p.id=e.policy_id
     JOIN editorial_resources r ON r.collection=e.collection AND r.document_id=e.document_id
     WHERE r.site_id=$1 AND e.collection=$2 AND e.document_id=$3 ORDER BY e.id DESC LIMIT 100`, [site.id, collection, id]) : { rows: [] }
@@ -240,6 +246,15 @@ export async function workspace(req: PayloadRequest) {
   // the templates command decides with the authority re-read under its lock.
   const authority = collection === 'pages' ? await req.payload.db.pool.query(`SELECT 1 FROM users WHERE id = $1 AND role = 'administrator'
     AND (lock_until IS NULL OR lock_until <= CURRENT_TIMESTAMP)`, [user]) : { rows: [] }
+  // ADR-007 §2.4: the Pages editor administers the specialised data of each
+  // profile; categories suggest a profile for new pages. Schema metadata only.
+  const profileContext = collection === 'pages' ? {
+    profiles: (await siteProfiles(req.payload.db.drizzle as unknown as Awaited<ReturnType<typeof lockAuthority>>, site.id,
+      documents.docs.flatMap(doc => typeof Reflect.get(doc, 'profileDefinition') === 'number' ? [Reflect.get(doc, 'profileDefinition') as number] : []))).map(clientProfile),
+    categoryProfiles: Object.fromEntries((await req.payload.db.pool.query<{ id: number; profile: string }>(`SELECT v.parent_id AS id, v.version_default_profile::text AS profile
+      FROM _categories_v v JOIN editorial_resources r ON r.collection = 'categories' AND r.document_id = v.parent_id::text AND r.version_id = v.id::text
+      WHERE r.site_id = $1 AND v.version_default_profile IS NOT NULL LIMIT 1000`, [site.id])).rows.map(row => [row.id, row.profile])),
+  } : {}
   return Response.json({ sites, models: catalog, documents: documents.docs, totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
-    fields: model.fields.map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows, templateAuthority: authority.rows.length > 0 })
+    fields: model.fields.map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows, migration, templateAuthority: authority.rows.length > 0, ...profileContext })
 }

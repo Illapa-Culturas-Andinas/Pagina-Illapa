@@ -153,6 +153,8 @@ test('workspace endpoint filters and projects safe media metadata within the per
       },
       find: async () => ({ docs: [], totalDocs: 0, totalPages: 1 }),
       db: {
+        // ADR-007 §2.4 site profiles (no declarative definition in this fixture).
+        drizzle: { execute: async () => ({ rows: [] }) },
         beginTransaction: async () => 'authority',
         commitTransaction: async () => {},
         rollbackTransaction: async () => {},
@@ -194,6 +196,8 @@ test('workspace endpoint filters and projects safe media metadata within the per
   assert.match(mediaSql.sql, /l\.alt,\s*m\.kind,\s*m\.state/)
   assert.doesNotMatch(mediaSql.sql, /manifest|rights_evidence|source_url|revision/)
   assert.equal(pagesPayload.fields.find(f => f.name === 'mediaReferences')?.mediaUsageField, 'usage')
+  assert.deepEqual(pagesPayload.profiles.map(profile => profile.key), ['generic', 'home', 'institutional', 'commercial-hub', 'library', 'tour', 'destination', 'experience', 'article', 'category-landing'])
+  assert.ok(pagesPayload.profiles.find(profile => profile.key === 'tour').fields.some(field => field.name === 'itinerary' && field.type === 'array'))
 
   const choicesReq = {
     ...req,

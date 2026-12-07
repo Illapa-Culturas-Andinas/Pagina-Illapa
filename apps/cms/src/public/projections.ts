@@ -2,6 +2,7 @@ import { PublicReadError } from './query.ts'
 import { galleryItems, type PageBlockType, type PublicCollection, type PublicImage, type PublicLink, type RichNode } from './contract.ts'
 import type { Payload } from 'payload'
 import { v2OnlyBlocks } from '../collections/content/blocks.ts'
+import { v1PageKinds } from '../profiles/model.ts'
 
 type Row = Record<string, unknown>
 type Media = { kind: string; title: string; alt: string }
@@ -180,12 +181,16 @@ const models: { readonly [K in PublicCollection]: ModelProjection<K> } = {
     collection: 'pages',
     sections: pageSections,
     project: (data, context) => {
-      // The v2 'generic' profile is not part of the v1 page kinds.
-      if (data.pageKind === 'generic') throw new PublicReadError(404)
+      // Only the v1 page kinds are representable: 'generic' and the ADR-007
+      // profiles are served by v2 (ADR-007 §2.8, v1 is frozen).
+      if (!isV1Page(data)) throw new PublicReadError(404)
       return { pageKind: data.pageKind, sections: projectSections(context) }
     },
   },
 }
+
+/** Whether the frozen v1 contract represents this unified page snapshot. */
+export const isV1Page = (data: Row) => typeof data.pageKind === 'string' && v1PageKinds.includes(data.pageKind)
 
 export function getPublicProjection(collection: unknown): ModelProjection<PublicCollection> | undefined {
   if (typeof collection === 'string' && Object.hasOwn(models, collection)) return models[collection as PublicCollection]
