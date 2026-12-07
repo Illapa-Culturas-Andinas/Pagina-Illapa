@@ -28,10 +28,11 @@ import config from '../src/payload.config'
 import { editorialCommand } from '../src/editorial/workflow'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { transitionMedia, uploadMedia } from '../src/media/commands'
-import { readPublicContent } from '../src/public/v1'
+import { PublicReadError, readPublicContent } from '../src/public/v1'
+import { transactionReadContext } from '../src/public/snapshot'
 import { readPublicPageV2 } from '../src/public/v2'
 import { verifiesFingerprint } from '../src/editorial/fingerprint'
-import { applyLegacyMigration, planLegacyMigration, reconcile, rollbackLegacyMigration } from '../src/migration/legacy/runner'
+import { applyLegacyMigration, planLegacyMigration, publicBaseline, reconcile, rollbackLegacyMigration } from '../src/migration/legacy/runner'
 import * as profiles from '../src/migrations/20261207_010000_profiles'
 import * as identity from '../src/migrations/20261207_010100_profile_identity'
 import * as legacyMap from '../src/migrations/20261207_020000_legacy_content_map'
@@ -177,6 +178,11 @@ try {
   if (phase === 'apply') {
     const state = load()
     const { a, b } = state.sites
+    const unavailable = new PublicReadError(503)
+    const unavailableRead = { ...transactionReadContext(payload, await createLocalReq({}, payload), payload.db.drizzle),
+      checkBudget: async () => { throw unavailable } }
+    await assert.rejects(publicBaseline(payload, a, ['/diagnostic-unavailable/'], unavailableRead), error => error === unavailable,
+      '503 integrity or deadline failures must abort the baseline, never compare as equivalent content')
     const admin = { ...(await payload.find({ collection: 'users', overrideAccess: true, depth: 0, where: { role: { equals: 'administrator' } }, limit: 1 })).docs[0], collection: 'users' as const }
     assert.notEqual(state.migrationActors.member, state.migrationActors.admin)
     assert.ok((await planLegacyMigration(payload, a)).issues.some(issue => issue.includes('Explicit migration actorId')))
