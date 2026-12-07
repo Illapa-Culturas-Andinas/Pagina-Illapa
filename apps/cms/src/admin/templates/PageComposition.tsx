@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { resolveComposition, type Issue } from '../../editorial/composition/resolve'
 import { slotTypeLabel, type TemplateStructure } from '../../editorial/composition/model'
+import { componentAllowed, componentProfile } from '../../../../../packages/contracts/components-v1'
 
 /** TER-46/47 · Composition of a page inside the editorial workspace: linked
  * template, inherited components with their per-page data and visibility,
@@ -96,7 +97,7 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
   const resolution = useMemo(() => resolveComposition({ pageId: pageId || null, sections: rows,
     template: linked && structure ? { id: linked.id, version: linked.version, structure } : null }), [rows, linked, structure, pageId])
   const blockOf = (slug: unknown) => blocks.find(block => block.slug === slug)
-  const editable = (block: BlockMeta | undefined) => (block?.fields ?? []).filter(field => !['instanceId', 'slot', 'placement', 'anchor'].includes(field.name))
+  const editable = (block: BlockMeta | undefined) => (block?.fields ?? []).filter(field => !['instanceId', 'slot', 'placement', 'anchor', 'schemaVersion'].includes(field.name))
 
   const setRows = (next: Data[], message: string) => { update({ ...data, sections: next }); setAnnouncement(message) }
   const setRow = (index: number, row: Data) => {
@@ -186,7 +187,7 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
         <div className="row-actions" role="group" aria-label={`Acciones de ${slot.label}`}>
           <button type="button" disabled={readOnly} onClick={() => remove(index, `«${slot.label}»`)}>Quitar contenido de {slot.label}</button>
         </div>
-      </> : <button type="button" disabled={readOnly || !block} onClick={() => setRows([...rows, { blockType: slot.type, slot: slot.slotId, hidden: false }], `«${slot.label}» activado: complete su contenido.`)}>Activar {slot.label}</button>}
+      </> : <button type="button" disabled={readOnly || !block || !componentAllowed(slot.type, componentProfile(data))} onClick={() => setRows([...rows, { blockType: slot.type, slot: slot.slotId, hidden: false }], `«${slot.label}» activado: complete su contenido.`)}>Activar {slot.label}</button>}
     </fieldset>
   }
 
@@ -234,13 +235,13 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
         <legend>Añadir componente local</legend>
         <label htmlFor="composition-add-type">Tipo</label>
         <select id="composition-add-type" disabled={readOnly} value={addType} onChange={event => setAddType(event.target.value)}>
-          {blocks.filter(block => block.slug !== 'prose').map(block => <option key={block.slug} value={block.slug}>{block.label}</option>)}
+          {blocks.filter(block => block.slug !== 'prose' && componentAllowed(block.slug, componentProfile(data))).map(block => <option key={block.slug} value={block.slug}>{block.label}</option>)}
         </select>
         <label htmlFor="composition-add-position">Posición</label>
         <select id="composition-add-position" disabled={readOnly} value={addPosition} onChange={event => setAddPosition(event.target.value)}>
           {positionOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-        <button type="button" disabled={readOnly || !addType} onClick={() => {
+        <button type="button" disabled={readOnly || !addType || !componentAllowed(addType, componentProfile(data))} onClick={() => {
           const [placement, anchor] = addPosition.split(':')
           setRows([...rows, { blockType: addType, placement, anchor: anchor || null, hidden: false }], 'Componente local añadido.')
         }}>Añadir componente local</button>

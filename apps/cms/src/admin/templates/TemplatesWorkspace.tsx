@@ -15,7 +15,8 @@ type Impact = { hash: string; fromVersion: number | null; fromMode: string | nul
   added: { slotId: string; label: string; type: string }[]; removed: { slotId: string; label: string; type: string; pages: PageRef[] }[]; reordered: boolean
   adopted: { page: PageRef; slotId: string }[]; anchorConflicts: { page: PageRef; hidden: boolean }[]; fixedLocals: { page: PageRef; hidden: boolean }[]
   incompatible: { page: PageRef; slotId: string; expected: string; found: string }[]
-  unavailableMedia: { page: PageRef; instance: string; slotId: string | null; media: string[] }[] }
+  unavailableMedia: { page: PageRef; instance: string; slotId: string | null; media: string[] }[]
+  policyConflicts: { page: PageRef; message: string }[] }
 type Selected = { id: number; revision: number; state: string; author: number; origin: string; title: string; description: string | null; structure: Structure
   impact: Impact | null; impactError: string | null; pending: { slotId: string; preparedBy: number }[]
   events: { id: number; revision: number; actor: string; actor_id: number; action: string; mode: string | null; occurred_at: string }[]
@@ -148,7 +149,7 @@ export function TemplatesWorkspace() {
   const pending = selected?.pending ?? []
   const can: Can = workspace?.can ?? { manage: false, review: false, publish: false, direct: false }
   const readOnly = !can.manage
-  const canPublish = selected && selected.impact && reviewed && !dirty && !busy && state !== 'published' && selected.impact.incompatible.length === 0 && selected.impact.unavailableMedia.length === 0
+  const canPublish = selected && selected.impact && reviewed && !dirty && !busy && state !== 'published' && selected.impact.incompatible.length === 0 && selected.impact.unavailableMedia.length === 0 && selected.impact.policyConflicts.length === 0
   return <main className="editorial-workspace templates-workspace">
     <header className="editorial-header">
       <div><p className="editorial-eyebrow">CONTENIDO / PLANTILLAS</p><h1>Plantillas globales</h1>
@@ -275,6 +276,7 @@ function ImpactPanel({ impact, typeLabel }: { impact: Impact; typeLabel: (type: 
     {impact.anchorConflicts.length > 0 && <p role="note">Componentes locales cuyo componente de referencia desaparece (conflicto que la página deberá resolver; no se publican mientras tanto): {impact.anchorConflicts.map(item => pageText(item.page)).join('; ')}.</p>}
     {impact.fixedLocals.length > 0 && <p role="note">Componentes locales que una plantilla fija no publica: {impact.fixedLocals.map(item => pageText(item.page)).join('; ')}.</p>}
     {impact.incompatible.length > 0 && <p className="field-warning" role="alert">Publicación bloqueada: componentes visibles que dejarían de mostrarse: {impact.incompatible.map(item => `${pageText(item.page)}: ${item.found} → ${item.expected}`).join('; ')}.</p>}
+    {impact.policyConflicts.length > 0 && <p className="field-warning" role="alert">Publicación bloqueada: {impact.policyConflicts.map(item => `${pageText(item.page)}: ${item.message}`).join('; ')}.</p>}
     {impact.unavailableMedia.length > 0 && <div className="field-warning" role="alert" data-testid="impact-unavailable-media"><p>Publicación bloqueada: estos componentes volverían a mostrarse con medios retirados o no publicados y la página dejaría de estar disponible. Corrija cada página (otro medio o el componente oculto), publíquela y vuelva a evaluar el impacto:</p>
       <ul>{impact.unavailableMedia.map(item => <li key={`${item.page.pageId}-${item.instance}`}>Sitio {item.page.siteId} · página «{item.page.title}» (#{item.page.pageId}, publicada) · medios {item.media.map(value => `#${value}`).join(', ')}</li>)}</ul></div>}
     {impact.pages.length > 0 && <details><summary>Páginas vinculadas</summary><ul>{impact.pages.map(page => <li key={`${page.pageId}-${page.revision}`}>{pageText(page)}</li>)}</ul></details>}

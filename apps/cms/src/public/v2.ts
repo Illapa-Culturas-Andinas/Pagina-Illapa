@@ -1,7 +1,10 @@
 import type { Payload } from 'payload'
-import { parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
+import { componentProfile, parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
 import { isPublicPageV2, type PublicComponentInstanceV2, type PublicLinkV2, type PublicPageV2 } from '../../../../packages/contracts/public-page-v2.ts'
-import { resolveComposition } from '../editorial/composition/resolve.ts'
+import { effectiveIndexes, instanceSchemaVersion, resolveComposition } from '../editorial/composition/resolve.ts'
+import { validateComponents } from '../editorial/components.ts'
+import { hasExternalImages, publishedImageHosts } from '../editorial/componentPolicy.ts'
+import type { DB } from '../editorial/composition/store.ts'
 import { compositionOf } from './read-cache.ts'
 import { galleryItems } from './contract.ts'
 import { array, id, record, requiredString, type RouteImageUse } from './projections.ts'
@@ -39,8 +42,9 @@ const components: Readonly<Record<string, ComponentProjection>> = {
   prose: { project: (row, { rich }) => [{ type: 'heading', level: 2, text: requiredString(row.heading) }, { type: 'rich-text', body: rich(row.body) }] },
   faq: { project: row => ({ type: 'faq', items: array(row.items).map(item => ({ question: requiredString(item.question), answer: requiredString(item.answer) })) }) },
   'governed-image': {
-    imageIds: row => [id(row.image)],
-    project: (row, { image }, section) => ({ type: 'image', ...(nonEmpty(row.heading) ? { heading: row.heading } : {}), image: image({ section }, id(row.image)) }),
+    imageIds: row => row.source === 'external' ? [] : [id(row.image)],
+    project: (row, { image }, section) => ({ type: 'image', ...(nonEmpty(row.heading) ? { heading: row.heading } : {}),
+      image: row.source === 'external' ? { source: 'external', url: validateExternalLink(row.externalUrl), alt: row.alt, license: row.license, credit: row.credit } : image({ section }, id(row.image)) }),
   },
   hero: {
     imageIds: row => [id(row.image)],
@@ -113,7 +117,7 @@ export function componentSections(data: Row) {
   return resolved.entries.map(({ row, index, instanceId, origin, slotId }) => {
     if (typeof row.blockType !== 'string' || !Object.hasOwn(components, row.blockType)) throw new PublicReadError(503)
     const block = components[row.blockType]
-    const instance: PublicComponentInstanceV2 = { id: instanceId, origin, ...(slotId ? { slotId } : {}) }
+    const instance: PublicComponentInstanceV2 = { id: instanceId, origin, schemaVersion: instanceSchemaVersion(row), ...(slotId ? { slotId } : {}) }
     // `prose` projects into two components (an array); build() flattens it.
     return { block: { imageIds: block.imageIds, project: (value: Row, context: unknown, section?: number) => block.project(value, context as Context, section ?? index) as Row | null }, row, index, instance }
   })
@@ -122,7 +126,15 @@ export function componentSections(data: Row) {
 type Section = ReturnType<typeof componentSections>[number]
 
 export const pageV2Variant: V2Variant = {
-  prepare: preparePublicProfile,
+  prepare: async (ctx, site, data) => {
+    await preparePublicProfile(ctx, site, data)
+    const composition = compositionOf(data)
+    const effective = effectiveIndexes(resolveComposition({ pageId: composition?.page ?? null, sections: data.sections, template: composition?.template ?? null }))
+    try {
+      const hosts = hasExternalImages(data.sections, effective) ? await publishedImageHosts(ctx.req, ctx.db as unknown as DB, site) : []
+      validateComponents(data.sections, true, { profile: componentProfile(data), effective, allowedImageHosts: hosts, historical: true })
+    } catch { throw new PublicReadError(503) }
+  },
   sections: componentSections,
   build: (data, { siteId, pathname, breadcrumbs, sections, context }) => {
     const seo = record(data.seo) ? data.seo : {}

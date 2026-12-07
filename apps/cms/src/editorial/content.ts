@@ -9,6 +9,7 @@ import { validateLexical, type Reference } from './lexical.ts'
 import { settingsIssues } from '../collections/siteSettingsPolicy.ts'
 import type { ProfileDefinition } from '../profiles/model.ts'
 import { parseProfileData, ProfileDataError } from '../profiles/validate.ts'
+import { ComponentPolicyError, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
 
 function fail(path: string): never { throw new APIError(`Contenido inválido: ${path}`, 400) }
 export type { Reference } from './lexical.ts'
@@ -28,11 +29,18 @@ export function draftInput(fields: Field[], input: Record<string, unknown>): Rec
       result[field.name] = value.map(row => {
         if (!record(row)) return row
         const data = { ...row }; delete data.id
+        if (field.type === 'blocks' && data.blockType === 'governed-image' && data.source === 'external' && typeof data.externalUrl === 'string' && data.externalUrl) {
+          try { data.externalUrl = validateExternalLink(data.externalUrl) } catch (error) {
+            if (error instanceof ComponentPolicyError) throw new APIError(`Contenido inválido: ${error.message}`, 400)
+            throw error
+          }
+        }
         const schema = field.type === 'array' ? field.fields : field.blocks.find(block => block.slug === row.blockType)?.fields
         if (!schema) fail(field.name + ' bloque desconocido')
         // TER-46/47: the server assigns the stable instance identity of a new
         // component; an existing one keeps the identity the page already gave it.
         if (field.type === 'blocks' && schema.some(item => 'name' in item && item.name === 'instanceId')) {
+          data.schemaVersion ??= 1
           if (data.instanceId == null || data.instanceId === '') data.instanceId = randomUUID()
           else if (!isStableId(data.instanceId)) fail(field.name + ' identificador de instancia no válido')
         }
@@ -111,7 +119,7 @@ export function validateContent(fields: Field[], content: Record<string, unknown
             const first = refs.length
             // A hidden instance keeps its data without having to be complete;
             // showing it again requires valid content (TER-47).
-            walk(block.fields, row, path + '.', complete && row.hidden !== true)
+            walk(block.fields, row, path + '.', complete && row.hidden !== true && (!effective || effective.has(index)))
             // Page components (instance fields): mark what the composition publishes.
             if (prefix === '' && block.fields.some(item => 'name' in item && item.name === 'instanceId')) {
               const retained = effective ? !effective.has(index) : row.hidden === true

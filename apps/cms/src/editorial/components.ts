@@ -1,5 +1,5 @@
 import { APIError } from 'payload'
-import { ComponentPolicyError, componentLimits, parseVideoUrl, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
+import { ComponentPolicyError, componentAllowed, componentLimits, parseVideoUrl, validateExternalImage, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
 import { publicComponentsLimit } from '../../../../packages/contracts/public-page-v2.ts'
 import { isStableId, placements } from './composition/model.ts'
 
@@ -22,7 +22,8 @@ function policy(path: string, check: () => unknown) {
   }
 }
 
-export function validateComponents(sections: unknown, complete: boolean) {
+export type ComponentContext = { profile: string; effective?: ReadonlySet<number>; allowedImageHosts?: readonly string[]; historical?: boolean }
+export function validateComponents(sections: unknown, complete: boolean, context?: ComponentContext) {
   if (sections == null) return
   if (!Array.isArray(sections)) fail('sections', 'formato no válido')
   if (sections.length > componentLimits.sectionsPerPage) fail('sections', `admite como máximo ${componentLimits.sectionsPerPage} componentes`)
@@ -36,7 +37,24 @@ export function validateComponents(sections: unknown, complete: boolean) {
     if (!record(row)) fail(`sections.${index}`, 'formato no válido')
     const at = `componente ${index + 1}`
     // A hidden instance keeps unfinished data; it must be completed to be shown (TER-47).
-    const complete = strict && row.hidden !== true
+    const effective = row.hidden !== true && (!context?.effective || context.effective.has(index))
+    const complete = strict && effective
+    if (row.schemaVersion != null && row.schemaVersion !== 1) fail(at, 'versión de esquema no admitida')
+    if (effective && context && !(context.historical && row.schemaVersion == null) && !componentAllowed(row.blockType, context.profile)) {
+      fail(at, `el componente no se admite en el perfil ${context.profile}`)
+    }
+    if (row.blockType === 'governed-image') {
+      if (row.source != null && row.source !== 'media' && row.source !== 'external') fail(at, 'origen de imagen no admitido')
+      if (row.source === 'external') {
+        if (row.image != null && row.image !== '') fail(at, 'una imagen externa no puede tener además un medio de biblioteca')
+        if (filled(row.externalUrl)) policy(at, () => effective && context?.allowedImageHosts !== undefined
+          ? validateExternalImage(row.externalUrl, context.allowedImageHosts) : validateExternalLink(row.externalUrl))
+        for (const key of ['externalUrl', 'alt', 'license', 'credit']) if (complete && !filled(row[key])) fail(`${at}.${key}`, 'dato obligatorio para una imagen externa')
+      } else {
+        if (complete && row.image == null) fail(at, 'elija una imagen de la biblioteca')
+        if (['externalUrl', 'alt', 'license', 'credit'].some(key => filled(row[key]))) fail(at, 'los datos externos requieren elegir el origen URL externa')
+      }
+    }
     if (row.blockType === 'video' && filled(row.url)) policy(`${at} (vídeo)`, () => parseVideoUrl(row.url))
     if (row.blockType === 'links' && Array.isArray(row.items)) row.items.forEach((item, position) => {
       if (!record(item)) return

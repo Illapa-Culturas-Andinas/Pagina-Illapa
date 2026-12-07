@@ -17,7 +17,8 @@ import { resolvePageProfile } from '../profiles/resolve'
 import { parseProfileData, ProfileDataError } from '../profiles/validate'
 import type { ProfileDefinition } from '../profiles/model'
 import { assertLegacyWritable } from './legacyFreeze'
-import { assertInstanceIdentity, validateComponents } from './components'
+import { assertInstanceIdentity } from './components'
+import { assertPageComponents } from './componentPolicy'
 import { effectiveSections, type DB } from './composition/store'
 import { activeSiteKey } from './activeSite'
 
@@ -198,7 +199,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           content.pathname = merged.pathname = pathname
           if (merged.slug !== undefined) content.slug = merged.slug
         } else await assertNotCategoryPath(db, site, merged.pathname)
-        validateComponents(merged.sections, false)
+        await assertPageComponents(req, site, { ...merged, id: id || null }, false)
       }
       if (slug === 'categories') {
         await assertCategoryDepth(db, site, merged.parent)
@@ -249,7 +250,10 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         const profile = await profileOf(content)
         const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined, profile)
         await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
-        if (slug === 'pages') await assertPageRoute(db, site, content, 'draft')
+        if (slug === 'pages') {
+          await assertPageComponents(req, site, { ...content, id }, true)
+          await assertPageRoute(db, site, content, 'draft')
+        }
         if (routable) {
           await reserveRoute(req, site, slug, id, content.pathname)
           const old = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'published'`)
@@ -269,7 +273,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
           if (taxonomy) requireSnapshotSlug(content.slug)
           const refs = validateContent(schema, content, true, await effective(content), settings ? {} : undefined, await profileOf(content))
           await authorizeReferences(req, refs, site, slug, id, publishedOnly, !taxonomy)
-          if (slug === 'pages') validateComponents(content.sections, true)
+          if (slug === 'pages') await assertPageComponents(req, site, { ...content, id }, true)
         }
         next = action === 'approve' ? await checkPolicy(req, slug, site, id, version, 'approve', actor, resource.author_id) : 'rejected'
       } else if (action === 'return') {
@@ -297,7 +301,7 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         // Private collections retain same-site checks without requiring route claims.
         await authorizeReferences(req, refs, site, slug, id, routable || publishedOnly || publishedOnPublish, true)
         if (slug === 'pages') {
-          validateComponents(content.sections, true)
+          await assertPageComponents(req, site, { ...content, id }, true)
           await assertPageRoute(db, site, content, 'published')
           if (!derivesRoute(content)) await assertNotCategoryPath(db, site, content.pathname, 'published')
         }

@@ -8,6 +8,7 @@ import { DraftDiagnosticsPanel } from './DraftDiagnostics'
 import { PageComposition } from './templates/PageComposition'
 import { ProfileSection, type PanelProfile } from './ProfileSection'
 import { snapshot } from './draftState'
+import { componentAllowed, componentProfile } from '../../../../packages/contracts/components-v1'
 import { pageProfiles } from '../collections/content/fields'
 import { editorialModelCapability, pageCapabilities, type SiteCapability } from '../access/capabilities'
 
@@ -79,8 +80,8 @@ const fieldLabel = (field: Field, collection: string) => field.name === 'parent'
 const fieldTitle = (field: Field, collection: string) => fieldLabel(field, collection) + (field.required ? ' *' : '')
 const describedIds = (...ids: (string | undefined)[]) => { const list = ids.filter(Boolean); return list.length ? list.join(' ') : undefined }
 
-function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, readOnly, collection }: {
-  id: string; title: string; baseLabel: string; field: Field; rows: Data[]; setRows: (next: Data[]) => void; choices: Workspace['choices']; readOnly: boolean; collection: string
+function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, readOnly, collection, profile }: {
+  id: string; title: string; baseLabel: string; field: Field; rows: Data[]; setRows: (next: Data[]) => void; choices: Workspace['choices']; readOnly: boolean; collection: string; profile?: string
 }) {
   // Bump version only on row reorder/removal so nested Lexical editors re-initialize cleanly without losing focus while typing.
   const [version, setVersion] = useState(0)
@@ -177,7 +178,7 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
       </fieldset>
     })}
     {field.type === 'blocks' ? <>
-      <div className="block-actions">{field.blocks?.map((block, at) => <button key={block.slug} ref={at === 0 ? addRef : undefined} type="button" disabled={readOnly} aria-describedby={block.description ? `${id}.block-${block.slug}-desc` : undefined} onClick={() => addRow({ blockType: block.slug }, block.label)}>Añadir {block.label}</button>)}</div>
+      <div className="block-actions">{field.blocks?.filter(block => componentAllowed(block.slug, profile ?? 'generic')).map((block, at) => <button key={block.slug} ref={at === 0 ? addRef : undefined} type="button" disabled={readOnly} aria-describedby={block.description ? `${id}.block-${block.slug}-desc` : undefined} onClick={() => addRow({ blockType: block.slug }, block.label)}>Añadir {block.label}</button>)}</div>
       {field.blocks?.some(block => block.description) && <div className="block-descriptions">{field.blocks.filter(block => block.description).map(block => <p key={block.slug} id={`${id}.block-${block.slug}-desc`} className="field-description">{block.label}: {block.description}</p>)}</div>}
     </> : <button ref={addRef} type="button" disabled={readOnly} onClick={() => addRow(menuKind ? { [menuKind.name]: 'page' } : {}, baseLabel)}>Añadir {baseLabel}</button>}
     <p className="sr-only" aria-live="polite">{announcement}</p>
@@ -190,11 +191,15 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
   // Row identities and block names are Payload internals, never editorial fields;
   // instance identity, slot and anchor are composition data owned by the server
   // and PageComposition (TER-46/47). Visibility (`hidden`) stays editable.
-  return <>{fields.filter(field => !['id', 'blockName', 'instanceId', 'slot', 'placement', 'anchor'].includes(field.name)).map(field => {
+  return <>{fields.filter(field => !['id', 'blockName', 'instanceId', 'slot', 'placement', 'anchor', 'schemaVersion'].includes(field.name)).map(field => {
+    if (data.blockType === 'governed-image' && (field.name === 'image' && data.source === 'external' ||
+      ['externalUrl', 'alt', 'license', 'credit'].includes(field.name) && data.source !== 'external')) return null
     if (field.settingsLinkPart === 'external' && data.linkKind !== 'external' ||
       field.settingsLinkPart === 'target' && (data.linkKind === 'external' || data.linkKind === 'group')) return null
     const value = data[field.name], id = prefix + field.name
     const set = (nextValue: unknown) => update({ ...data, [field.name]: nextValue,
+      ...(field.name === 'source' && data.blockType === 'governed-image'
+        ? nextValue === 'external' ? { image: null } : { externalUrl: null, alt: null, license: null, credit: null } : {}),
       ...(field.settingsLinkPart === 'kind' ? { target: null, externalUrl: null } : {}) })
     const baseLabel = fieldLabel(field, collection)
     const title = fieldTitle(field, collection)
@@ -207,7 +212,7 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
     }
     if (field.type === 'array' || field.type === 'blocks') {
       const rows = Array.isArray(value) ? value as Data[] : []
-      return <RepeatableField key={id} id={id} title={title} baseLabel={baseLabel} field={field} rows={rows} setRows={set} choices={choices} readOnly={readOnly} collection={collection} />
+      return <RepeatableField key={id} id={id} title={title} baseLabel={baseLabel} field={field} rows={rows} setRows={set} choices={choices} readOnly={readOnly} collection={collection} profile={field.name === 'sections' ? componentProfile(data) : undefined} />
     }
     if (field.type === 'relationship') {
       const relations = typeof field.relationTo === 'string' ? [field.relationTo] : field.relationTo ?? []

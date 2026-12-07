@@ -37,6 +37,7 @@ import * as migration_20261207_010000_profiles from './20261207_010000_profiles'
 import * as migration_20261207_010100_profile_identity from './20261207_010100_profile_identity';
 import * as migration_20261207_020000_legacy_content_map from './20261207_020000_legacy_content_map';
 import * as migration_20261207_030000_legacy_cutover from './20261207_030000_legacy_cutover';
+import * as migration_20261209_010000_component_governance from './20261209_010000_component_governance';
 
 export const migrations = [
   {
@@ -203,5 +204,10 @@ export const migrations = [
     up: migration_20261208_000000_templates_review.up,
     down: migration_20261208_000000_templates_review.down,
     name: '20261208_000000_templates_review',
+  },
+  {
+    up: migration_20261209_010000_component_governance.up,
+    down: migration_20261209_010000_component_governance.down,
+    name: '20261209_010000_component_governance',
   },
 ];

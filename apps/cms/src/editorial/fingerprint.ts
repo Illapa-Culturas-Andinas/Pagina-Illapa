@@ -76,7 +76,10 @@ function withoutAbsentComposition(rows: unknown) {
   return rows.map(row => {
     if (!row || typeof row !== 'object' || Array.isArray(row)) return row
     return Object.fromEntries(Object.entries(row as Record<string, unknown>).filter(([key, item]) =>
-      !(compositionKeys.includes(key) && (item == null || key === 'hidden' && item === false))))
+      !(compositionKeys.includes(key) && (item == null || key === 'hidden' && item === false)) &&
+      // E adds nullable metadata; the original catalog has always been v1.
+      !(key === 'schemaVersion' && (item == null || item === 1)) &&
+      !(['source', 'externalUrl', 'alt', 'license', 'credit'].includes(key) && item == null)))
   })
 }
 
