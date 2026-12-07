@@ -171,6 +171,30 @@ try {
     [asset.id, publisher.id, 'Fixture de retiro']))
   assert.equal((await document('/destinos/cusco/c-imagen/')).status, 404)
   assert.ok(!(await consumer.getListing({ siteId, category: categoryPath })).items.some(item => item.pathname.endsWith('/c-imagen/')))
+
+  // R2-3: the listing verifies each revision with its own stored algorithm, exactly
+  // like the document read. Tampering is simulated by the owner on a disposable
+  // database (triggers disabled in the fixture transaction only).
+  const algorithm = async (documentId: string, value: string) => ownerFixture(ownerPool, async client => {
+    await client.query('ALTER TABLE editorial_revisions DISABLE TRIGGER USER')
+    await client.query(`UPDATE editorial_revisions SET fingerprint_algorithm = $2 WHERE collection = 'pages' AND document_id = $1
+      AND version_id = (SELECT version_id FROM route_events WHERE collection = 'pages' AND document_id = $1 ORDER BY id DESC LIMIT 1)`, [documentId, value])
+    await client.query('ALTER TABLE editorial_revisions ENABLE TRIGGER USER')
+  })
+  const parity = async (label: string, path: string, expected: number) => {
+    assert.equal((await document(path)).status, expected, `${label}: document read`)
+    assert.equal((await list(categoryPath)).status, expected, `${label}: listing`)
+  }
+  const secondary = (await payload.db.pool.query(`SELECT document_id FROM route_claims WHERE site_id = (SELECT id FROM sites WHERE site_id = $1)
+    AND collection = 'pages' AND pathname = '/b-secundaria/' AND state = 'published'`, [siteId])).rows[0].document_id as string
+  await algorithm(secondary, 'illapa-content/1')
+  await parity('neutral version 1 evidence', '/b-secundaria/', 200)
+  await algorithm(visible.id, 'illapa-content/1')
+  await parity('version 1 evidence of a revision with composition values', pathname, 503)
+  await algorithm(visible.id, 'illapa-content/9')
+  await parity('incompatible algorithm', pathname, 503)
+  for (const id of [secondary, visible.id]) await algorithm(id, 'illapa-content/2')
+  await parity('valid version 2 evidence', pathname, 200)
   process.env.PUBLIC_READ_SITE_IDS = ' '
   for (const response of [await document('/'), await tree(), await list(categoryPath)]) assert.equal(response.status, 503)
   assert.equal((await get(components)).status, 200)
