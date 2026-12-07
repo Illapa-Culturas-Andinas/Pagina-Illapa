@@ -2,6 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useRecordTitle } from '../navigation/NavigationProvider'
+import { UnsavedChangesDialog } from '../navigation/UnsavedChangesDialog'
+import { useUnsavedChangesGuard } from '../navigation/useUnsavedChangesGuard'
 
 /** TER-46/47 · Global templates workspace. Structure editing is a list of
  * typed components with accessible up/down/retire buttons (no canvas, no drag
@@ -83,7 +86,10 @@ function useTemplateList(reloadKey: number) {
 export function TemplatesWorkspace() {
   const params = useSearchParams()
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
-  const [selectedId, setSelectedId] = useState<number | null>(Number(params.get('id')) || null)
+  // TER-43: the open template is part of the URL (?id=N): reload, direct links
+  // and back/forward reopen it. `vista` is kept for the module's submodules.
+  const idParam = params.get('id')
+  const selectedId = idParam && /^\d{1,18}$/.test(idParam) ? Number(idParam) : null
   const [form, setForm] = useState<Form | null>(null)
   const [baseline, setBaseline] = useState('')
   const [addType, setAddType] = useState('heading')
@@ -92,6 +98,13 @@ export function TemplatesWorkspace() {
   const [reloadKey, setReloadKey] = useState(0)
   const templates = useTemplateList(reloadKey)
   const dirty = form !== null && comparable(form) !== baseline
+  const [leaving, setLeaving] = useState<null | (() => void)>(null)
+  const guard = useUnsavedChangesGuard({ isDirty: () => dirty, isBusy: () => busy, onBlocked: proceed => setLeaving(() => proceed) })
+  const address = (id: number | null) => {
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set('id', String(id)); else url.searchParams.delete('id')
+    return url
+  }
 
   const load = useCallback((id: number | null) => request<Workspace>('/api/templates/workspace' + (id ? `?id=${id}` : '')).then(next => {
     setWorkspace(next); setDenied(false); setReviewed(false)
@@ -105,13 +118,12 @@ export function TemplatesWorkspace() {
   useEffect(() => { void load(selectedId) }, [selectedId, load])
 
   const selected = workspace?.selected
-  const select = (id: number | null) => {
-    if (dirty && !window.confirm('Hay cambios sin guardar en la plantilla. ¿Descartarlos?')) return
-    setSelectedId(id); setNotice('')
-    const url = new URL(window.location.href)
-    if (id) url.searchParams.set('id', String(id)); else url.searchParams.delete('id')
-    window.history.replaceState(null, '', url)
-  }
+  useRecordTitle(selected?.title)
+  const select = (id: number | null) => guard.request(() => {
+    setNotice('')
+    if (id !== selectedId) window.history.pushState(null, '', address(id))
+    else void load(id)
+  })
   const run = async (body: Record<string, unknown>, done: string) => {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
@@ -122,7 +134,7 @@ export function TemplatesWorkspace() {
         : result.resumed ? ' El componente vuelve con su misma identidad en un borrador nuevo; revise el impacto antes de publicar.' : ''
       setNotice(`${done}${outcome} Estado: ${stateLabels[result.state] ?? result.state}. Revisión ${result.revision}${result.version ? `, versión publicada ${result.version}` : ''}.`)
       setReloadKey(value => value + 1)
-      if (id !== selectedId) { setSelectedId(id); const url = new URL(window.location.href); url.searchParams.set('id', String(id)); window.history.replaceState(null, '', url) }
+      if (id !== selectedId) window.history.replaceState(null, '', address(id))
       else await load(id)
       return result
     } catch (reason) { setError((reason as Error).message + ' Los cambios del formulario se conservan.') } finally { setBusy(false) }
@@ -261,6 +273,8 @@ export function TemplatesWorkspace() {
         {can.manage && <PromoteCard busy={busy} run={run} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />}
       </aside>
     </div>
+    <UnsavedChangesDialog open={leaving !== null} busy={busy} onStay={() => setLeaving(null)}
+      onDiscard={() => { const next = leaving; setLeaving(null); next?.() }} />
   </main>
 }
 

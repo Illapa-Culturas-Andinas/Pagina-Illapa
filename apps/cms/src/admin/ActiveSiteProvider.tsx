@@ -2,16 +2,17 @@
 
 import { useAuth } from '@payloadcms/ui'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { listingAfterSiteChange } from './navigation/tree'
+import { siteChangeEvent } from './navigation/useUnsavedChangesGuard'
 
 export type Site = { siteId: string; name: string; market: string; primaryLocale: string; status: string; roles: string[] }
 type Selection = { actor: string; active: string | null; sites: Site[] }
 type Context = { state: Selection | null; busy: boolean; error: string; stale: boolean; retry: () => void; select: (siteId: string) => void; refresh: () => void }
 const ActiveSiteContext = createContext<Context | null>(null)
-const changeEvent = 'illapa:before-site-change'
 const channelName = 'illapa-active-site'
 
 function mayLeave(confirm: boolean) {
-  const clean = window.dispatchEvent(new Event(changeEvent, { cancelable: true }))
+  const clean = window.dispatchEvent(new Event(siteChangeEvent, { cancelable: true }))
   return clean || confirm && window.confirm('Hay cambios sin guardar en el formulario. Si cambia de sitio se descartarán. ¿Desea cambiar de sitio igualmente?')
 }
 
@@ -46,7 +47,15 @@ function AuthenticatedSiteProvider({ actor, retry, children }: { actor: string |
     let queued: (() => Promise<void>) | null = null
     let reloading = false
     const update = (next: Selection) => { current = next; setState(next) }
-    const reload = () => { if (!reloading && !signal.aborted) { reloading = true; window.location.reload() } }
+    // TER-43: a record or creation view of a site-scoped module belongs to the
+    // former site; the new context opens that module's listing instead.
+    const reload = () => {
+      if (reloading || signal.aborted) return
+      reloading = true
+      const target = listingAfterSiteChange(new URL(window.location.href))
+      if (target === window.location.pathname + window.location.search) window.location.reload()
+      else window.location.assign(target)
+    }
     const call = async (body?: object): Promise<Selection> => {
       const response = await fetch('/api/editorial/active-site', { method: body ? 'POST' : 'GET', signal,
         credentials: 'same-origin', cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined,
