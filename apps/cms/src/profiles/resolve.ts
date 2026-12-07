@@ -35,12 +35,12 @@ export async function declarativeDefinitionProfile(db: DB, site: number, id: num
 
 /** The profile a page version declares: a built-in profile, or the pinned
  * declarative definition version of the page's own site. */
-export async function resolvePageProfile(db: DB, site: number, content: Record<string, unknown>): Promise<ProfileDefinition> {
+export async function resolvePageProfile(db: DB, site: number, content: Record<string, unknown>, referenceMode: 'working' | 'public' = 'working'): Promise<ProfileDefinition> {
   const kind = content.pageKind ?? 'generic'
   if (!isPageKind(kind)) throw new APIError('Perfil de contenido no válido.', 400)
   if (kind !== 'declarative') {
     if (content.profileDefinition != null) throw new APIError('Solo un perfil declarativo indica una definición declarativa.', 400)
-    if (kind === 'destination' && content.profileData && typeof content.profileData === 'object' && 'parent' in content.profileData) {
+    if (referenceMode === 'working' && kind === 'destination' && content.profileData && typeof content.profileData === 'object' && 'parent' in content.profileData) {
       const parent = positiveId(content.profileData.parent)
       if (parent !== null) {
         const target = (await db.execute(sql`SELECT 1 FROM editorial_resources r JOIN _pages_v v

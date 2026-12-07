@@ -108,6 +108,12 @@ try {
     const page = await create({ ...base(kind, slug), pageKind: kind, profileData: data })
     assert.equal((await publish('pages', page)).state, 'published', kind)
   }
+  const savedParent = await call(editor, 'pages', step('edit', destinationParent, { pageKind: 'generic', profileData: null }))
+  const beforeParentPublication = await readPublicPageV2(payload, site.siteId, '/cusco/')
+  assert.deepEqual(beforeParentPublication.profile?.data.parent, { pathname: '/peru/', title: 'Perú' }, 'a parent draft cannot change a published geographic reference')
+  await publish('pages', savedParent)
+  const afterParentPublication = await readPublicPageV2(payload, site.siteId, '/cusco/')
+  assert.equal(afterParentPublication.profile?.data.parent, undefined, 'an incompatible published parent removes only the auxiliary relation')
   assert.equal(await status(create({ ...base('Genérica', 'generica-datos'), pageKind: 'generic', profileData: { durationDays: 1 } })), 400)
   // A page reference of another site is refused like any cross-site reference.
   const foreign = await create({ ...base('Destino PT', 'destino-pt'), pageKind: 'destination', profileData: { geographicDescription: 'Lisboa' } }, other)
@@ -125,6 +131,16 @@ try {
   assert.equal(await status(create({ ...base('Montaña 3', 'montana-3'), pageKind: 'declarative', profileDefinition: foreignDefinition.id, profileData: { altitude: 1 } })), 400)
   assert.equal(await status(create({ ...base('Montaña 4', 'montana-4'), pageKind: 'tour', profileDefinition: definition.id })), 400)
   assert.equal((await publish('pages', declarative)).state, 'published')
+  assert.equal((await readPublicPageV2(payload, site.siteId, '/montana/')).profile, undefined, 'a declarative definition is private without governed exposure')
+  const governor = { ...await payload.create({ collection: 'users', user: admin, overrideAccess: false,
+    data: { email: `${realm}-governor@example.test`, password, role: 'administrator' } }), collection: 'users' as const }
+  await payload.create({ collection: 'declarative-exposures', user: governor, overrideAccess: false,
+    data: { definition: definition.id, decision: 'enable', reason: 'Independent exposure of this exact profile version' } })
+  const publicDefinition = await readPublicPageV2(payload, site.siteId, '/montana/')
+  assert.deepEqual(publicDefinition.profile?.data, { altitude: 4200 }, 'exposure never includes private attributes')
+  await payload.create({ collection: 'declarative-exposures', user: governor, overrideAccess: false,
+    data: { definition: definition.id, decision: 'disable', reason: 'Revoke public profile data' } })
+  assert.equal((await readPublicPageV2(payload, site.siteId, '/montana/')).profile, undefined, 'revocation applies on the next read without republishing the page')
 
   // 4. PostgreSQL mirrors the shape and same-site rules (owner probes bypass only the application).
   assert.equal(await sqlCode(owner.query('UPDATE pages SET profile_definition_id = $1 WHERE id = $2', [foreignDefinition.id, declarative.id])), '23503')

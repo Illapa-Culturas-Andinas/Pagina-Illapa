@@ -98,7 +98,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (collection === 'pages') {
     try {
       const schema = payload.collections.pages.config.fields.filter(field => 'name' in field && fields.includes(field.name))
-      const profile = await resolvePageProfile(db, owner.site_id, data)
+      const profile = await resolvePageProfile(db, owner.site_id, data, 'public')
       const effective = new Set(sections.map(section => Array.isArray(data.sections) ? data.sections.indexOf(section.row) : -1))
       pageReferences = validateContent(schema, Object.fromEntries(fields.map(field => [field, data[field]])), false, effective, undefined, profile)
         .filter(ref => ref.collection !== 'media' && ref.collection !== 'templates' && !ref.retained)

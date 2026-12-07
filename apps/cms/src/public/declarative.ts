@@ -8,17 +8,9 @@ import { isPublicRecordsV1, isPublicRecordV1, type DeclarativeRecordItem, type P
 import { activeSite } from './evidence'
 import { PublicReadError } from './query'
 import { publicSnapshot, type PublicContext } from './snapshot'
+import { exposedVersions } from './declarative-exposure.ts'
 
 type Row = { entry: number; revision: string; definition: number; type_version: number; snapshot: unknown; content_hash: string; site_id: number }
-
-/** Versions of `type` on `site` whose latest governed decision is `enable`. */
-async function exposedVersions(ctx: PublicContext, site: number, type: string) {
-  await ctx.checkBudget()
-  const { rows } = await ctx.db.execute<{ id: number }>(sql`SELECT d.id FROM declarative_definitions d
-    JOIN LATERAL (SELECT decision FROM declarative_exposures x WHERE x.definition_id = d.id ORDER BY x.id DESC LIMIT 1) x ON x.decision = 'enable'
-    WHERE d.site_id = ${site} AND d.key = ${type}`)
-  return rows.map(row => row.id)
-}
 
 /** Records whose latest lifecycle decision is a publication of a revision
  * written against an exposed version. Withdrawal and archival end it. */

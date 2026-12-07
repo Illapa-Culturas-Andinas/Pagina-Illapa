@@ -1,10 +1,10 @@
 import type { CollectionSlug } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import type { PublicContext } from './snapshot'
-import { availableMedia, type MediaRow } from './media'
-import { PublicReadError } from './query'
+import { availableMedia, type MediaRow } from './media.ts'
+import { PublicReadError } from './query.ts'
 import type { TemplateStructure } from '../editorial/composition/model'
-import { invalidateTemplateCache, snapshotStructures, templateCacheSize, type CurrentPublication, type LoadedStructure } from './template-structures'
+import { invalidateTemplateCache, snapshotStructures, templateCacheSize, type CurrentPublication, type LoadedStructure } from './template-structures.ts'
 import type { LinkedTemplate } from '../editorial/composition/resolve'
 
 export type NativeVersion = { id: number | string; parent?: unknown; version: Record<string, unknown> }
