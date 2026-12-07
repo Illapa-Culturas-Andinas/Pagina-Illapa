@@ -1,43 +1,72 @@
-import { sql } from '@payloadcms/db-postgres'
 import { DefaultTemplate } from '@payloadcms/next/templates'
+import Link from 'next/link'
 import type { AdminViewServerProps } from 'payload'
-import { hasGlobalCapability, readAuthority } from '../../access/permissions'
+import { hasGlobalCapability } from '../../access/permissions'
 import { requireSession } from '../navigation/requireSession'
+import { readAccessAudit } from './authorityRead'
 
-/** Usuarios › Auditoría de accesos (/admin/personas/auditoria): eventos reales de
- * `authorization_events`, sin datos de credenciales. Requiere `audit.read`, que
- * también exige la consulta SQL. */
+const path = '/admin/personas/auditoria'
+const entities: Record<string, string> = {
+  users: 'cuenta', authorization_roles: 'rol', site_memberships: 'membresía', global_grants: 'concesión global',
+}
+const dateFormat = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium' })
+
+function cursor(value: unknown) {
+  return typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n ? value : null
+}
+
 export async function AccessAuditView(props: AdminViewServerProps) {
-  requireSession(props, '/admin/personas/auditoria')
+  requireSession(props, path)
   const { req } = props.initPageResult
+  const rawAccount = props.searchParams?.cuenta
+  const account = typeof rawAccount === 'string' && /^[1-9][0-9]{0,9}$/.test(rawAccount) && Number(rawAccount) <= 2147483647
+    ? Number(rawAccount) : null
+  const invalidAccount = rawAccount !== undefined && account === null
+  const newer = cursor(props.searchParams?.posterior)
+  const older = cursor(props.searchParams?.anterior)
   const audit = await hasGlobalCapability(req, 'audit.read')
-  const events = audit ? await readAuthority(req, async (db, actor) => (await db.execute<{
-    id: number; actor_id: number | null; entity: string; operation: string; occurred_at: Date
-    account_id: string | null; account_changes: string[]
-  }>(sql`SELECT id, actor_id, entity, operation, occurred_at,
-    CASE WHEN entity = 'users' THEN COALESCE(after_data->>'id', before_data->>'id') END AS account_id,
-    CASE WHEN entity = 'users' AND operation = 'UPDATE' THEN array_remove(ARRAY[
-      CASE WHEN before_data->>'role' IS DISTINCT FROM after_data->>'role' THEN 'rol de sistema' END,
-      CASE WHEN before_data->>'email' IS DISTINCT FROM after_data->>'email' THEN 'correo' END,
-      CASE WHEN after_data->>'credentials_changed' = 'true' THEN 'credenciales' END,
-      CASE WHEN before_data->>'lock_until' IS DISTINCT FROM after_data->>'lock_until' THEN 'bloqueo' END
-    ], NULL) ELSE ARRAY[]::text[] END AS account_changes
-    FROM authorization_events
-    WHERE illapa_has_global_capability(${actor}, 'audit.read') ORDER BY id DESC LIMIT 30`)).rows) : []
+  const data = audit && !invalidAccount ? await readAccessAudit(req, account, newer ?? older, newer !== null) : null
+
+  function pageLink(direction: 'anterior' | 'posterior', id: string) {
+    const params = new URLSearchParams({ [direction]: id })
+    if (account) params.set('cuenta', String(account))
+    return `${path}?${params}`
+  }
+
   return <DefaultTemplate {...props} {...props.initPageResult}>
     <main className="illapa-settings">
       <header><h1>Auditoría de accesos</h1>
-        <p>Últimos cambios registrados en cuentas, roles, accesos por sitio y permisos globales.</p></header>
-      {audit ? <section className="illapa-settings__group" aria-labelledby="auditoria-accesos">
+        <p>Cambios registrados en cuentas, roles, accesos por sitio y permisos globales.</p></header>
+      {data && <section className="illapa-settings__group" aria-labelledby="auditoria-accesos">
         <h2 id="auditoria-accesos">Cambios recientes de acceso</h2>
-        {events.length ? <ul>{events.map(event => <li key={event.id}>
-          {event.operation === 'INSERT' ? 'Alta' : event.operation === 'DELETE' ? 'Revocación' : 'Cambio'} de {
-            event.entity === 'users' ? `cuenta #${event.account_id}` :
-              event.entity === 'site_memberships' ? 'membresía' : event.entity === 'global_grants' ? 'concesión global' : 'rol'}
-          {event.account_changes.length > 0 && ` (${event.account_changes.join(', ')})`}
-          {event.actor_id ? ` · usuario #${event.actor_id}` : ' · operación de sistema'} · {new Date(event.occurred_at).toLocaleString('es-PE', { timeZone: 'UTC' })} UTC
-        </li>)}</ul> : <p>Por ahora no hay cambios registrados.</p>}
-      </section> : <p role="alert">No tiene acceso a la auditoría de accesos. Requiere el permiso global de auditoría.</p>}
+        {account && <p>Historial de la cuenta #{account}. <Link href={path}>Ver todos los cambios</Link></p>}
+        {data.events.length ? <>
+          <ul>{data.events.map(event => {
+            const date = new Date(event.occurred_at)
+            return <li key={event.id}>
+              <strong>{event.operation === 'INSERT' ? 'Alta' : event.operation === 'DELETE' ? 'Revocación' : 'Cambio'}</strong>
+              {' de '}<span>{entities[event.entity] ?? event.entity} #{event.record_id}</span>
+              {event.account_changes.length > 0 && ` (${event.account_changes.join(', ')})`}
+              <dl>
+                <dt>Actor</dt><dd>{event.actor_email ?? (event.actor_id ? `Cuenta #${event.actor_id}` : 'Operación de sistema')}</dd>
+                <dt>Fecha</dt><dd><time dateTime={date.toISOString()}>{dateFormat.format(date)} UTC</time></dd>
+                {event.target_id && <><dt>Cuenta afectada</dt><dd>{event.target_email ?? `Cuenta #${event.target_id}`}</dd></>}
+                {event.site_id && <><dt>Sitio</dt><dd>{event.site_name ?? `Sitio #${event.site_id}`}</dd></>}
+                {event.previous_role_name && <><dt>Rol anterior</dt><dd>{event.previous_role_name}</dd></>}
+                {event.role_name && <><dt>Rol</dt><dd>{event.role_name}</dd></>}
+              </dl>
+            </li>
+          })}</ul>
+          {(data.older || data.newer) && <nav aria-label="Paginación de auditoría">
+            <ul>
+              {data.newer && <li><Link href={pageLink('posterior', data.events[0].id)}>Cambios más recientes</Link></li>}
+              {data.older && <li><Link href={pageLink('anterior', data.events[data.events.length - 1].id)}>Cambios más antiguos</Link></li>}
+            </ul>
+          </nav>}
+        </> : <p>Por ahora no hay cambios registrados en esta vista.</p>}
+      </section>}
+      {!audit && <p role="alert">No tiene acceso a la auditoría de accesos. Requiere el permiso global de auditoría.</p>}
+      {audit && invalidAccount && <p role="alert">El identificador de cuenta no es válido. <Link href={path}>Ver todos los cambios</Link></p>}
     </main>
   </DefaultTemplate>
 }

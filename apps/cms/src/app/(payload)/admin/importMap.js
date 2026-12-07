@@ -1,3 +1,5 @@
+import { AccountAccess as AccountAccess_b76a76156ee7054754f8406506db8661 } from '../../../admin/users/AccountAccess'
+import { MembershipContext as MembershipContext_5322de548abd30a6e0912dcd166508d8 } from '../../../admin/users/MembershipContext'
 import { CapabilityCheckboxes as CapabilityCheckboxes_589c626bbaf6f9f943a52237d9b12487 } from '../../../admin/users/CapabilityCheckboxes'
 import { PublicationProfiles as PublicationProfiles_4ec126cc092d8b76101a36074100839a } from '../../../admin/users/PublicationProfiles'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -53,6 +55,8 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/admin/users/AccountAccess#AccountAccess": AccountAccess_b76a76156ee7054754f8406506db8661,
+  "/admin/users/MembershipContext#MembershipContext": MembershipContext_5322de548abd30a6e0912dcd166508d8,
   "/admin/users/CapabilityCheckboxes#CapabilityCheckboxes": CapabilityCheckboxes_589c626bbaf6f9f943a52237d9b12487,
   "/admin/users/PublicationProfiles#PublicationProfiles": PublicationProfiles_4ec126cc092d8b76101a36074100839a,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
