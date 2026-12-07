@@ -63,7 +63,7 @@ test('block creation focus and semantic reordering persist while diagnostics sta
   })) { await page.getByRole('button', { name: field.startsWith('seo.') ? 'SEO y relaciones' : 'Contenido', exact: true }).click(); await page.locator(`[id="${field}"]`).fill(value) }
   await page.locator('[id="seo.indexIntent"]').selectOption('noindex')
   await page.getByRole('button', { name: 'Contenido', exact: true }).click()
-  await page.locator('[id="pageKind"]').selectOption('library')
+  await page.locator('#page-profile').selectOption('library')
   await expect(diagnostics(page)).toHaveCount(0)
 
   const sections = page.getByRole('group', { name: 'Contenido', exact: true })

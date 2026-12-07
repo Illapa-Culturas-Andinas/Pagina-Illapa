@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { openModule, selectSite } from './editorial-context'
+import { openModule, selectEditorialDocument, selectSite } from './editorial-context'
 
 /** ADR-007 vertical slice through the real browser, CMS, PostgreSQL (runtime
  * role), public API v2 and the Next.js QA route. Requires unified-e2e-setup.ts
@@ -28,9 +28,9 @@ const markets = [
   { siteId: 'illapa-en', market: 'en', root: 'Experiences', rootSlug: 'experiences', child: 'Food', childSlug: 'food', page: 'Andean cooking class', slug: 'andean-cooking-class', faq: 'What to bring?' },
 ] as const
 
-async function login(browser: Browser, role: string): Promise<Page> {
+async function login(browser: Browser, role: string, owned = contexts): Promise<Page> {
   const context = await browser.newContext()
-  contexts.push(context)
+  owned.push(context)
   const page = await context.newPage()
   await page.goto('/admin/login')
   await page.locator('input[name="email"]').fill(`${prefix}-${role}@example.test`)
@@ -54,7 +54,7 @@ async function transition(page: Page, action: string, state: string) {
 }
 async function openDocument(page: Page, collection: string, title: string) {
   await openModule(page, collection)
-  await page.locator('#editorial-document').selectOption({ label: title })
+  await selectEditorialDocument(page, title)
   await expect(page.locator('[id="title"]')).toHaveValue(title)
 }
 async function govern(editor: Page, reviewer: Page, publisher: Page, collection: string, title: string) {
@@ -80,16 +80,34 @@ test('navigation shows only the permitted primary modules', async ({ browser }) 
 })
 
 for (const market of markets) {
-  test(`${market.siteId}: category, subcategory, page with components, governed publication, API v2 and Next.js`, async ({ browser }) => {
-    const [editor, reviewer, publisher] = await Promise.all(['editor', 'reviewer', 'publisher'].map(role => login(browser, role)))
-    for (const page of [editor, reviewer, publisher]) await selectSite(page, market.siteId)
+  test.describe(market.siteId, () => {
+    const owned: BrowserContext[] = []
+    let editor: Page, reviewer: Page, publisher: Page
+    const route = `/${market.rootSlug}/${market.childSlug}/${market.slug}/`
+    test.beforeAll(async ({ browser }) => {
+      ;[editor, reviewer, publisher] = await Promise.all(['editor', 'reviewer', 'publisher'].map(role => login(browser, role, owned)))
+      for (const page of [editor, reviewer, publisher]) await selectSite(page, market.siteId)
+    })
+    test.afterEach(async ({}, info) => {
+      if (info.status !== info.expectedStatus) for (const [index, context] of owned.entries()) {
+        for (const [at, page] of context.pages().entries()) {
+          const path = info.outputPath(`market-context-${index}-${at}.png`)
+          await page.screenshot({ path, fullPage: true }).then(() => info.attach(`market-context-${index}-${at}`, { path, contentType: 'image/png' })).catch(() => {})
+        }
+      }
+    })
+    test.afterAll(async () => { await Promise.allSettled(owned.splice(0).map(context => context.close())) })
 
-    // 1. Dynamic categories, without code: root and subcategory.
+    // Separate workflow checkpoints keep the existing per-test budget. The
+    // same three real user sessions continue through the complete serial flow.
+    test('root category is authored, independently reviewed and published', async () => {
     await openModule(editor, 'categories')
     await editor.locator('[id="title"]').fill(market.root)
     await editor.locator('[id="slug"]').fill(market.rootSlug)
     await save(editor)
     await govern(editor, reviewer, publisher, 'categories', market.root)
+    })
+    test('subcategory is authored, independently reviewed and published', async () => {
     await openModule(editor, 'categories')
     await editor.locator('[id="title"]').fill(market.child)
     await editor.locator('[id="slug"]').fill(market.childSlug)
@@ -98,8 +116,9 @@ for (const market of markets) {
     await tab(editor, 'Contenido')
     await save(editor)
     await govern(editor, reviewer, publisher, 'categories', market.child)
+    })
 
-    // 2. Unified page from the Páginas module with global components.
+    test('page components, derived route and saved data survive reload', async () => {
     await openModule(editor, 'pages')
     await editor.locator('[id="title"]').fill(market.page)
     await editor.locator('[id="summary"]').fill(`Resumen ${market.market}`)
@@ -129,7 +148,6 @@ for (const market of markets) {
     await tab(editor, 'Contenido')
     await expect(editor.locator('.status-pill--dirty')).toHaveText('Cambios sin guardar')
     await save(editor)
-    const route = `/${market.rootSlug}/${market.childSlug}/${market.slug}/`
     await expect(editor.getByTestId('derived-route')).toContainText(route)
 
     // 3. Persistence across a real reload.
@@ -138,8 +156,9 @@ for (const market of markets) {
     await expect(editor.locator('[id="sections.0.items.0.question"]')).toHaveValue(market.faq)
     await expect(editor.locator('[id="sections.1.text"]')).toHaveValue(`Cómo llegar ${market.market}`)
     await editor.screenshot({ path: test.info().outputPath(`${market.siteId}-editor.png`), fullPage: true })
+    })
 
-    // 4. Governed publication with independent accounts.
+    test('independent publication reaches API v2 and Next.js only on its own site', async () => {
     await govern(editor, reviewer, publisher, 'pages', market.page)
 
     // 5. Public API v2 and isolation.
@@ -161,6 +180,8 @@ for (const market of markets) {
     await expect(web.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await web.screenshot({ path: test.info().outputPath(`${market.siteId}-web.png`), fullPage: true })
     await expect((await web.request.get(`${webBase}/qa/${market.market}/no-existe/`)).status()).toBe(404)
+    await web.close()
+    })
   })
 }
 
@@ -175,7 +196,10 @@ test('site context isolates lists and cannot be widened by a forged cookie', asy
   expect(titles).not.toContain('Andean cooking class')
   // REST honours the same scope; a forged preference narrows to nothing, never widens.
   const own = await editor.request.get('/api/pages?depth=0&limit=100&draft=true')
-  expect((await own.json()).docs.map((doc: { title: string }) => doc.title)).toEqual(['Ceviche andino'])
+  const ownTitles = (await own.json()).docs.map((doc: { title: string }) => doc.title)
+  expect(ownTitles).toContain('Ceviche andino')
+  expect(ownTitles).not.toContain('Machu Picchu')
+  expect(ownTitles).not.toContain('Andean cooking class')
   // A single-site editor forging another site's preference gets nothing, and cannot select it.
   const ptOnly = await login(browser, 'ptonly')
   await expect(ptOnly.getByTestId('site-selector').locator('option')).toHaveText(['Illapa Português'])

@@ -37,15 +37,54 @@ export async function selectSite(page: Page, siteId: string) {
 /** Opens the module that owns `collection` on the active site. */
 export async function openModule(page: Page, collection: string) {
   const target = moduleFor(collection)
-  await page.goto(`/admin/editorial?modulo=${target}`)
-  await expect(page.getByRole('heading', { level: 1, name: moduleTitle[target], exact: true })).toBeVisible()
-  const type = page.locator('#editorial-type')
-  if (!['pages', 'site-settings'].includes(collection)) {
-    await expect(type).toBeVisible()
-    await expect(type.locator('option[value="' + collection + '"]')).toHaveCount(1)
-    await type.selectOption(collection)
-    await expect(type).toHaveValue(collection)
+  await waitForAdminShell(page)
+  const siteId = await page.locator('[data-testid="site-selector"]:visible').first().inputValue()
+  const [response] = await Promise.all([
+    page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return response.request().method() === 'GET' && url.pathname === '/api/editorial/workspace' &&
+        url.searchParams.get('siteId') === siteId && url.searchParams.get('collection') === collection && !url.searchParams.has('id')
+    }),
+    (async () => {
+      await page.goto(`/admin/editorial?modulo=${target}`)
+      await expect(page.getByRole('heading', { level: 1, name: moduleTitle[target], exact: true })).toBeVisible()
+      const type = page.locator('#editorial-type')
+      if (!['pages', 'site-settings'].includes(collection)) {
+        await expect(type).toBeVisible()
+        await expect(type.locator('option[value="' + collection + '"]')).toHaveCount(1)
+        await type.selectOption(collection)
+        await expect(type).toHaveValue(collection)
+      }
+    })(),
+  ])
+  expect(response.status(), 'the selected site and module must load successfully').toBe(200)
+  await expect(page.getByTestId('editorial-workspace')).toHaveAttribute('data-site-id', siteId)
+  await expect(page.getByTestId('editorial-workspace')).toHaveAttribute('data-ready', 'true')
+}
+
+/** A heading is already visible while the selected version is still loading.
+ * Wait for that exact user-selected document response, then its applied state. */
+export async function selectEditorialDocument(page: Page, title: string) {
+  const selector = page.locator('#editorial-document')
+  const option = selector.locator('option').filter({ hasText: new RegExp('^' + title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') })
+  await expect(option).toHaveCount(1)
+  const id = await option.getAttribute('value')
+  const workspace = page.getByTestId('editorial-workspace')
+  const siteId = await workspace.getAttribute('data-site-id')
+  const collection = await workspace.getAttribute('data-collection')
+  if (await selector.inputValue() !== id) {
+    const [response] = await Promise.all([
+      page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return response.request().method() === 'GET' && url.pathname === '/api/editorial/workspace' &&
+          url.searchParams.get('siteId') === siteId && url.searchParams.get('collection') === collection && url.searchParams.get('id') === id
+      }),
+      selector.selectOption({ label: title }),
+    ])
+    expect(response.status(), 'the selected document must load successfully').toBe(200)
   }
+  await expect(workspace).toHaveAttribute('data-document-id', id!)
+  await expect(workspace).toHaveAttribute('data-ready', 'true')
 }
 
 /** Active site + module in one step, as the specs previously did with the in-page site select. */

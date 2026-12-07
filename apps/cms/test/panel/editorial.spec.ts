@@ -74,7 +74,7 @@ test('editor, independent reviewer and publisher create, relate and move a deriv
     await editor.locator('[id="seo.description"]').fill('Development content, not approved for sale')
     await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
     await section(editor, 'Contenido')
-    await editor.locator('[id="pageKind"]').selectOption('commercial-hub')
+    await editor.locator('#page-profile').selectOption('commercial-hub')
     await section(editor, 'SEO y relaciones')
     await editor.locator('[id="tours"]').selectOption({ label: 'Tours: Development fixture tours' })
     await section(editor, 'SEO y relaciones')
@@ -361,7 +361,7 @@ test('home requires root in the panel while different sites own independent root
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
   await openModule(page, 'pages')
-  await expect(page.locator('[id="pageKind"]')).toBeVisible()
+  await expect(page.locator('#page-profile')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Guardar borrador', exact: true })).toBeEnabled()
   // Reuse this site's fixture if a local rerun already reserved its root.
   const existing = page.getByLabel('Documento', { exact: true }).locator('option').filter({ hasText: 'Sandbox home fixture' })
@@ -370,7 +370,7 @@ test('home requires root in the panel while different sites own independent root
     await expect(page.locator('[id="title"]')).toHaveValue('Sandbox home fixture')
   }
   await page.locator('[id="title"]').fill('Sandbox home fixture')
-  await page.locator('[id="pageKind"]').selectOption('home')
+  await page.locator('#page-profile').selectOption('home')
   await expect(page.locator('#pathname')).toHaveCount(0)
   await page.locator('#slug').fill('sandbox-home')
   const category = page.locator('#primaryCategory')
@@ -392,7 +392,7 @@ test('required selection stays a draft until completed, independently reviewed a
     for (const [field, value] of Object.entries({ title, summary: 'Required selection fixture', body: 'Original fixture', slug: `required-selection-${suffix}`, 'seo.title': title, 'seo.description': 'Development fixture' })) { await fieldSection(editor, field); await editor.locator(`[id="${field}"]`).fill(value) }
     await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
     await section(editor, 'Contenido')
-    await editor.locator('[id="pageKind"]').selectOption('commercial-hub')
+    await editor.locator('#page-profile').selectOption('commercial-hub')
     await editor.getByRole('button', { name: 'Añadir Contenido relacionado', exact: true }).click()
     await editor.locator('[id="sections.0.heading"]').fill('Required items')
     await editor.locator('[id="sections.0.items"]').selectOption([])
@@ -519,7 +519,7 @@ test('workspace enforces image vs PDF selection, exposes safe labels, and suppor
     })) { await fieldSection(editor, field); await editor.locator(`[id="${field}"]`).fill(value) }
     await editor.locator('[id="seo.indexIntent"]').selectOption('noindex')
     await section(editor, 'Contenido')
-    await editor.locator('[id="pageKind"]').selectOption('library')
+    await editor.locator('#page-profile').selectOption('library')
 
     const sections = editor.getByRole('group', { name: 'Contenido', exact: true })
     await sections.getByRole('button', { name: 'Añadir Imagen', exact: true }).click()

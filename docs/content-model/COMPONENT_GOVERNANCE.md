@@ -8,6 +8,8 @@ Las restricciones del catálogo se aplican a la composición efectiva: Portada c
 
 Las rutas editoriales heredadas de v1 conservan su contrato de bloques: tipos históricos Institucional, Hub comercial y Biblioteca con ruta explícita, sin slug/categoría principal y sin perfil especializado. Esta compatibilidad no se aplica a las páginas unificadas, cuya ruta deriva de sus categorías y slug.
 
+La compatibilidad incluye clientes v1 que todavía crean esa forma explícita: conservarla evita romper su contrato. No concede permisos adicionales ni cambia el flujo principal del CMS, que crea páginas con slug y ruta derivada y aplica las restricciones de su perfil. La excepción depende de esa forma completa, no de una propiedad `profile` aportada por el llamante.
+
 Para usar una imagen externa:
 
 1. En ajustes del sitio, indicar dominios públicos exactos en **Dominios de imágenes externas**, uno por línea, y publicar esa revisión mediante la política de ajustes. Un borrador no concede dominios.

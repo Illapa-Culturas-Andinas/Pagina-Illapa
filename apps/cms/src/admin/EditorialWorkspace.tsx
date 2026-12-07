@@ -508,7 +508,8 @@ export function EditorialWorkspace() {
   const siteStates: Record<string, string> = { draft: 'borrador', active: 'activo', archived: 'archivado' }
   const stateLabel = resource ? stateLabels[resource.state] ?? resource.state : 'Nuevo'
 
-  return <main className="editorial-workspace">
+  return <main className="editorial-workspace" data-testid="editorial-workspace" data-ready={String(!loading)}
+    data-site-id={siteId} data-document-id={id} data-collection={collection}>
     <header className="editorial-header">
       <div><p className="editorial-eyebrow">{editorialModule.eyebrow}</p><h1>{editorialModule.title}</h1><p>{siteId ? `Sitio activo: ${siteName}. ` : ''}Una pieza, una ruta canónica por sitio.</p></div>
       <div className="editorial-header-actions">

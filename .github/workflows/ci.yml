@@ -74,7 +74,9 @@ jobs:
           pnpm --filter @illapa/cms generate:types
           pnpm --filter @illapa/cms generate:importmap
           pnpm openapi:generate
-          git diff --exit-code -- apps/cms/src/payload-types.ts 'apps/cms/src/app/(payload)/admin/importMap.js' packages/contracts/public-v1.openapi.json packages/contracts/public-v1.client.ts packages/contracts/public-v2.openapi.json packages/contracts/public-v2.client.ts
+          pnpm --filter @illapa/cms exec payload migrate:create ci_schema_snapshot_check --skip-empty < /dev/null
+          git diff --exit-code -- apps/cms/src/payload-types.ts 'apps/cms/src/app/(payload)/admin/importMap.js' apps/cms/src/migrations packages/contracts/public-v1.openapi.json packages/contracts/public-v1.client.ts packages/contracts/public-v2.openapi.json packages/contracts/public-v2.client.ts
+          test -z "$(git ls-files --others --exclude-standard -- apps/cms/src/migrations)"
       - name: Validate OpenAPI 3.1 and generated client
         run: |
           pnpm openapi:validate
