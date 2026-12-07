@@ -32,7 +32,15 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_cms
+      # HTTP and application suites always use the restricted runtime role.
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@localhost:5432/illapa_cms
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_cms
+      CMS_TEST_OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_cms
+      # The ops rehearsal creates/drops databases; this connection never serves HTTP.
+      CMS_TEST_OBSERVER_DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_cms
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
       ILLAPA_ATTESTATION_KEY_ID: ci-1
@@ -52,6 +60,15 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+            psql -U illapa -d illapa_cms -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
       - name: Committed generated artifacts are current
         run: |
           pnpm --filter @illapa/cms generate:types
@@ -81,10 +98,7 @@ jobs:
           pnpm --filter @illapa/cms start > /tmp/illapa-docs.log 2>&1 &
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-docs.log' EXIT
-          for attempt in $(seq 1 30); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api-docs; then break; fi
-            sleep 1
-          done
+          bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api-docs)" = 401
           curl -fsS -u fixture:fixture-password http://127.0.0.1:3001/api-docs | grep -F 'supportedSubmitMethods:[]'
           curl -fsS -u fixture:fixture-password http://127.0.0.1:3001/api-docs/openapi.json | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(JSON.parse(s).openapi!=='3.1.0')process.exit(1)})"
@@ -92,26 +106,21 @@ jobs:
           curl -fsS -u fixture:fixture-password http://127.0.0.1:3001/api-docs/assets/swagger-ui-bundle.js -o /dev/null
       - name: CMS migration and integration tests
         run: |
-          pnpm --filter @illapa/cms db:preflight
-          pnpm --filter @illapa/cms migrate
           pnpm --filter @illapa/cms start > /tmp/illapa-cms.log 2>&1 &
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-cms.log' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api/sites; then break; fi
-            sleep 2
-          done
+          bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
           NODE_ENV=production CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-cms.log pnpm --filter @illapa/cms test:integration
 
       - name: Disposable rollback and backup recovery
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
-        run: bash .github/scripts/cms-recovery.sh
+        run: DATABASE_URL="$OWNER_DATABASE_URL" bash .github/scripts/cms-recovery.sh
 
       - name: Backup, restore and refusal rehearsal
         env:
           ILLAPA_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: node --test tools/ops/rehearsal.test.mjs
+        run: DATABASE_URL="$CMS_TEST_OBSERVER_DATABASE_URL" node --test tools/ops/rehearsal.test.mjs
 
   content-integration:
     runs-on: ubuntu-24.04
@@ -132,7 +141,13 @@ jobs:
           --health-retries 10
     env:
       ILLAPA_MEDIA_DIR: /tmp/illapa-ter11-content-fixture
-      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
+      # HTTP and application suites always use the restricted runtime role.
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
+      CMS_TEST_OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_ter10_test
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
       ILLAPA_ATTESTATION_KEY_ID: ci-1
@@ -149,25 +164,30 @@ jobs:
           node-version: "24.22.1"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+            psql -U illapa -d illapa_ter10_test -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
       - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
-      - run: pnpm --filter @illapa/cms migrate
       - run: pnpm --filter @illapa/cms build
       - name: Real models, PostgreSQL routing races and editorial browser journey
         run: |
           pnpm --filter @illapa/cms start > /tmp/illapa-content.log 2>&1 &
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-content.log' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api/pages; then break; fi
-            sleep 2
-          done
+          bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
           NODE_ENV=production pnpm --filter @illapa/cms test:content
           NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/site-settings.integration.ts
           pnpm --filter @illapa/cms test:panel
       - name: Recover populated route history and rehearse disposable down/up
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
-        run: bash .github/scripts/content-recovery.sh
+        run: DATABASE_URL="$OWNER_DATABASE_URL" bash .github/scripts/content-recovery.sh
       - name: Restore governed media volume with cloned PostgreSQL and verify private GET HEAD
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
@@ -239,7 +259,7 @@ jobs:
           pnpm --filter @illapa/cms start > /tmp/illapa-navigation.log 2>&1 &
           CMS_PID=$!
           trap 'kill "$CMS_PID" 2>/dev/null || true; cat /tmp/illapa-navigation.log' EXIT
-          curl --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 "$CMS_TEST_REST_URL/api/sites" -o /dev/null
+          bash .github/scripts/wait-cms.sh "$CMS_TEST_REST_URL"
           pnpm --filter @illapa/web exec node --test tests/market-route.integration.mjs
 
   declarative-integration:
@@ -299,10 +319,7 @@ jobs:
           pnpm --filter @illapa/cms start > /tmp/illapa-declarative.log 2>&1 &
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-declarative.log' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api/sites; then break; fi
-            sleep 2
-          done
+          bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
           # Suites run as illapa_app like the server; only fixture tampering (disabling a
           # trigger) uses the owner, on its own connection (CMS_TEST_OWNER_DATABASE_URL).
           NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms test:declarative
@@ -322,10 +339,7 @@ jobs:
           pnpm --filter @illapa/cms exec next start --hostname 127.0.0.1 --port 3002 > /tmp/illapa-authorization.log 2>&1 &
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-authorization.log' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null "$CMS_TEST_REST_URL/api/sites"; then break; fi
-            sleep 2
-          done
+          bash .github/scripts/wait-cms.sh "$CMS_TEST_REST_URL"
           NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$owner" pnpm --filter @illapa/cms test:authorization
       - name: Authority migration down/up, legacy account and membership writes, and restored workflows
         env:
@@ -351,7 +365,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      # HTTP and application suites always use the restricted runtime role.
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      CMS_TEST_OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
       ILLAPA_ATTESTATION_KEY_ID: ci-1
@@ -367,11 +387,18 @@ jobs:
           node-version: "24.22.1"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Migrate the production schema on a clean database
-        run: pnpm --filter @illapa/cms migrate
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+            psql -U illapa -d illapa_editorial_test -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
       - name: Install integration-only schema and build real REST server
         run: |
-          PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
+          DATABASE_URL="$OWNER_DATABASE_URL" PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
           # Only this disposable checkout selects the fixture for Next's alias.
           # Production config and production build remain covered by verify.
           node --input-type=module -e "import fs from 'node:fs'; const p='apps/cms/tsconfig.json'; const c=JSON.parse(fs.readFileSync(p)); c.compilerOptions.paths['@payload-config']=['./test/editorial.config.ts']; fs.writeFileSync(p, JSON.stringify(c,null,2));"
@@ -381,17 +408,14 @@ jobs:
           pnpm --filter @illapa/cms start > /tmp/illapa-editorial.log 2>&1 &
           CMS_PID=$!
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-editorial.log' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api/travel-resources; then break; fi
-            sleep 2
-          done
+          bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
           NODE_ENV=production PAYLOAD_CONFIG_PATH=test/editorial.config.ts CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-editorial.log pnpm --filter @illapa/cms test:editorial
           pnpm --filter @illapa/cms exec playwright install --with-deps chromium
           TRAVEL_PROOF_PANEL=1 CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec playwright test travel-resources.spec.ts
       - name: Recover actual editorial versions, grants and immutable audit
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
-        run: bash .github/scripts/editorial-recovery.sh
+        run: DATABASE_URL="$OWNER_DATABASE_URL" bash .github/scripts/editorial-recovery.sh
 
   composed-policy-integration:
     runs-on: ubuntu-24.04
@@ -411,7 +435,13 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://illapa:ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      # HTTP and application suites always use the restricted runtime role.
+      DATABASE_URL: postgresql://illapa_app:app_ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      CMS_TEST_OWNER_DATABASE_URL: postgresql://illapa_owner:owner_ci_only_not_a_real_secret@localhost:5432/illapa_editorial_test
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
       # TER-34 application attestation (CI-only, not a real secret). Runtime-role jobs install it in the database.
       ILLAPA_ATTESTATION_KEY_ID: ci-1
@@ -426,8 +456,16 @@ jobs:
           node-version: "24.22.1"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @illapa/cms migrate
-      - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
+      - name: Provision owner, runtime and read-only roles
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+            psql -U illapa -d illapa_editorial_test -v ON_ERROR_STOP=1 -f - < infrastructure/database/roles.sql
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
+      - run: DATABASE_URL="$OWNER_DATABASE_URL" PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/setup-editorial.ts
       - run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/combined.integration.ts
       - name: Active administrative site narrows scope (ADR-007)
         run: PAYLOAD_CONFIG_PATH=test/editorial.config.ts pnpm --filter @illapa/cms exec payload run test/active-site.integration.ts
@@ -450,10 +488,8 @@ jobs:
           CMS_TEST_PUBLIC_TRAVEL_RESOURCES=0 pnpm --filter @illapa/cms exec next start --port 3002 > /tmp/illapa-private-fixture.log 2>&1 &
           PRIVATE_PID=$!
           trap 'kill $CMS_PID $PRIVATE_PID 2>/dev/null || true; cat /tmp/illapa-public-fixture.log /tmp/illapa-private-fixture.log' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -fsS -o /dev/null "$CMS_TEST_REST_URL/robots.txt" && curl -fsS -o /dev/null "$CMS_TEST_PRIVATE_REST_URL/robots.txt"; then break; fi
-            sleep 2
-          done
+          bash .github/scripts/wait-cms.sh "$CMS_TEST_REST_URL"
+          bash .github/scripts/wait-cms.sh "$CMS_TEST_PRIVATE_REST_URL"
           NODE_ENV=production pnpm --filter @illapa/cms exec payload run test/travel-resources-public.integration.ts
 
   unified-pages-e2e:
@@ -533,10 +569,8 @@ jobs:
           NODE_ENV=production pnpm --filter @illapa/cms start > /tmp/illapa-unified-cms.log 2>&1 &
           (cd apps/web && NODE_ENV=production npx next start --hostname 127.0.0.1 --port 3000 > /tmp/illapa-unified-web.log 2>&1 &)
           trap 'cat /tmp/illapa-unified-cms.log; cat /tmp/illapa-unified-web.log' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -s -o /dev/null http://127.0.0.1:3001/api/sites && curl -s -o /dev/null http://127.0.0.1:3000/qa/es/; then break; fi
-            sleep 2
-          done
+          bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/qa/es/ -o /dev/null
           pnpm --filter @illapa/cms exec playwright test active-site.spec.ts unified-pages.spec.ts authorization.spec.ts templates.spec.ts profiles.spec.ts definition-copy.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()

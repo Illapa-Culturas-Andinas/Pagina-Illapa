@@ -29,10 +29,10 @@ pnpm --filter @illapa/cms exec payload run test/ter40-seed.ts
 pnpm --filter @illapa/cms build
 pnpm --filter @illapa/cms exec next start --hostname 127.0.0.1 --port 31641 > /tmp/illapa-settings-cms.log 2>&1 &
 cms_pid=$!
-curl --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 "$CMS_TEST_REST_URL/robots.txt" -o /dev/null
+bash .github/scripts/wait-cms.sh "$CMS_TEST_REST_URL"
 pnpm --filter @illapa/cms exec payload run test/ter40-settings.integration.ts
 pnpm --filter @illapa/web build
 pnpm --filter @illapa/web exec next start --hostname 127.0.0.1 --port 31642 > /tmp/illapa-settings-web.log 2>&1 &
 web_pid=$!
-curl --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 "$TER40_WEB_URL/robots.txt" -o /dev/null
+curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 "$TER40_WEB_URL/robots.txt" -o /dev/null
 pnpm --filter @illapa/cms exec playwright test ter40-settings.spec.ts

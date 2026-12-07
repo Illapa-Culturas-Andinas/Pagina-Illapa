@@ -85,7 +85,9 @@ export async function installFixture(payload: Payload): Promise<void> {
   CREATE INDEX "_travel_resources_v_blocks_prose_path_idx" ON "_travel_resources_v_blocks_prose" USING btree ("_path");
   CREATE TABLE "travel_resources_blocks_governed_image" (
     "_order" integer NOT NULL, "_parent_id" integer NOT NULL, "_path" text NOT NULL,
-    "id" varchar PRIMARY KEY NOT NULL, "heading" varchar, "image_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL, "heading" varchar, "image_id" integer,
+    "source" enum_component_image_source, "external_url" varchar,
+    "alt" varchar, "license" varchar, "credit" varchar,
     "block_name" varchar,
     CONSTRAINT "travel_resources_governed_image_parent_fk" FOREIGN KEY ("_parent_id") REFERENCES "travel_resources"("id") ON DELETE cascade,
     CONSTRAINT "travel_resources_governed_image_media_fk" FOREIGN KEY ("image_id") REFERENCES "media"("id")
@@ -94,7 +96,9 @@ export async function installFixture(payload: Payload): Promise<void> {
   CREATE INDEX "travel_resources_governed_image_media_idx" ON "travel_resources_blocks_governed_image"("image_id");
   CREATE TABLE "_travel_resources_v_blocks_governed_image" (
     "_order" integer NOT NULL, "_parent_id" integer NOT NULL, "_path" text NOT NULL,
-    "id" serial PRIMARY KEY NOT NULL, "heading" varchar, "image_id" integer NOT NULL,
+    "id" serial PRIMARY KEY NOT NULL, "heading" varchar, "image_id" integer,
+    "source" enum_component_image_source, "external_url" varchar,
+    "alt" varchar, "license" varchar, "credit" varchar,
     "_uuid" varchar, "block_name" varchar,
     CONSTRAINT "travel_resources_v_governed_image_parent_fk" FOREIGN KEY ("_parent_id") REFERENCES "_travel_resources_v"("id") ON DELETE cascade,
     CONSTRAINT "travel_resources_v_governed_image_media_fk" FOREIGN KEY ("image_id") REFERENCES "media"("id")

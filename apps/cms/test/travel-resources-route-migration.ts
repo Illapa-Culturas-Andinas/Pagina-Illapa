@@ -1,9 +1,7 @@
-import { sql } from '@payloadcms/db-postgres'
-import type { Payload } from 'payload'
+// DDL belongs to the explicitly separate schema-owner fixture connection.
+type DB = { query: (text: string) => Promise<unknown> }
 
-type DB = Payload['db']['drizzle']
-
-const guard = sql`
+const guard = `
   DO $$ BEGIN
     IF current_database() <> 'illapa_editorial_test' OR to_regclass('travel_resources') IS NULL THEN
       RAISE EXCEPTION 'Public route migration requires the disposable editorial fixture';
@@ -12,7 +10,7 @@ const guard = sql`
 `
 
 export async function up(db: DB) {
-  await db.execute(sql`
+  await db.query(`
     ${guard}
     ALTER TABLE route_claims DROP CONSTRAINT route_claims_collection_check,
       ADD CONSTRAINT route_claims_collection_check
@@ -38,7 +36,7 @@ export async function up(db: DB) {
 export async function down(db: DB) {
   // PostgreSQL validates the restored CHECK against existing rows. Refuse
   // rollback while the new route policy still owns any route evidence.
-  await db.execute(sql`
+  await db.query(`
     ${guard}
     LOCK TABLE route_claims, travel_resources, _travel_resources_v IN ACCESS EXCLUSIVE MODE;
     DO $$ BEGIN

@@ -60,13 +60,9 @@ DATABASE_URL="$base_url/illapa_ter10_recovered" \
 ILLAPA_MEDIA_DIR="$scratch/recovered-media" \
 NODE_ENV=production pnpm --filter @illapa/cms start > "$scratch/recovered-cms.log" 2>&1 &
 cms_pid="$!"
-ready=0
-for attempt in $(seq 1 45); do
-  code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/admin || true)"
-  if test "$code" = 200 || test "$code" = 302 || test "$code" = 307 || test "$code" = 308; then ready=1; break; fi
-  sleep 2
-done
-if test "$ready" != 1; then echo "Recovered CMS unavailable"; tail -40 "$scratch/recovered-cms.log"; exit 1; fi
+if ! bash .github/scripts/wait-cms.sh http://127.0.0.1:3001; then
+  echo "Recovered CMS unavailable"; tail -40 "$scratch/recovered-cms.log"; exit 1
+fi
 
 ILLAPA_RECOVERED_PUBLISHED_REVISION="$published" \
 ILLAPA_RECOVERED_WITHDRAWN_REVISION="$withdrawn" \
