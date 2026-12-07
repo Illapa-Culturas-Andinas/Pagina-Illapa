@@ -70,13 +70,19 @@ async function policyIssues(db: DB, site: number) {
   for (const collection of legacyCollections) {
     const { rows: [policies] } = await db.execute<{ source: Row | null; target: Row | null }>(sql`SELECT
       (SELECT jsonb_build_object('reviewers', p.reviewers, 'independentPublisher', p.independent_publisher,
-        'extraReviewerRole', p.extra_reviewer_role, 'reviewOnly', p.review_only, 'allowDirect', p.allow_direct)
+        'extraReviewerRole', p.extra_reviewer_role, 'reviewOnly', p.review_only, 'allowDirect', false)
         FROM editorial_policies p WHERE p.id = illapa_current_policy(s.site_id, ${collection}, NULL)) AS source,
       (SELECT jsonb_build_object('reviewers', p.reviewers, 'independentPublisher', p.independent_publisher,
-        'extraReviewerRole', p.extra_reviewer_role, 'reviewOnly', p.review_only, 'allowDirect', p.allow_direct)
+        'extraReviewerRole', p.extra_reviewer_role, 'reviewOnly', p.review_only,
+        'allowDirect', illapa_direct_policy(${site}, 'pages', ${legacyProfile[collection]}) IS NOT NULL)
         FROM editorial_policies p WHERE p.id = illapa_current_policy(s.site_id, 'pages', ${legacyProfile[collection]})) AS target
       FROM sites s WHERE s.id = ${site}`)
-    if (policies?.source && JSON.stringify(policies.source) !== JSON.stringify(policies.target)) {
+    // No policy row is the governed default, not an absence of requirements.
+    // Compare the effective rules (including direct publication for THIS profile).
+    const effective = (policy: Row | null | undefined) => ({ reviewers: policy?.reviewers ?? 1,
+      independentPublisher: policy?.independentPublisher ?? false, extraReviewerRole: policy?.extraReviewerRole ?? null,
+      reviewOnly: policy?.reviewOnly ?? false, allowDirect: policy?.allowDirect ?? false })
+    if (JSON.stringify(effective(policies?.source)) !== JSON.stringify(effective(policies?.target))) {
       issues.push(`${collection} -> pages/${legacyProfile[collection]}: governance differs; configure an equivalent profile policy before cutover (source=${JSON.stringify(policies.source)}, target=${JSON.stringify(policies.target)})`)
     }
   }
