@@ -7,11 +7,8 @@ test "${CI:-}" = true
 test "${DATABASE_URL##*/}" = illapa_cms
 pg() { docker exec "$POSTGRES_SERVICE_ID" "$@"; }
 base_url="${DATABASE_URL%/*}"
-snapshot() {
-  # Ignore pg_dump's random restriction key; do not print credential hashes.
-  pg pg_dump -U illapa -d "$1" --data-only --inserts --no-owner --no-privileges |
-    sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d' ' -f1
-}
+source .github/scripts/database-data-hash.sh
+snapshot() { database_data_hash "$1"; }
 
 pg pg_dump -U illapa -d illapa_cms -Fc -f /tmp/ter8-before.dump
 before="$(snapshot illapa_cms)"
