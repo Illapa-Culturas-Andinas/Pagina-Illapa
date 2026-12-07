@@ -23,7 +23,7 @@ test('copying all declarative fields replaces one coherent form without duplicat
     { key: 'since', label: 'Desde', type: 'date', required: false, isPublic: true },
     { key: 'level', label: 'Nivel', type: 'select', required: false, options: 'easy\nhard', isPublic: true },
   ]
-  const sourceResponse = await request.post('/api/declarative-definitions', { headers, data: { site, key: 'copy-fields', version: 1, label: 'Ficha original', attributes } })
+  const sourceResponse = await request.post('/api/declarative-definitions?depth=0', { headers, data: { site, key: 'copy-fields', version: 1, label: 'Ficha original', attributes } })
   expect(sourceResponse.status()).toBe(201)
   const source = (await sourceResponse.json()).doc
   await page.goto('/admin/login')
@@ -45,8 +45,14 @@ test('copying all declarative fields replaces one coherent form without duplicat
   }
   for (let replacement = 0; replacement < 3; replacement++) {
     const button = page.getByRole('button', { name: replacement ? 'Reemplazar campos con los de v1' : 'Copiar campos de v1', exact: true })
+    const reconstructed = page.waitForResponse(response => response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/admin/collections/declarative-definitions/create' &&
+      /"renderAllFields"\s*:\s*true/.test(response.request().postData() ?? ''))
     await button.click()
-    await expect(button).toHaveAttribute('aria-busy', 'false')
+    expect((await reconstructed).ok()).toBe(true)
+    const replaced = page.getByRole('button', { name: 'Reemplazar campos con los de v1', exact: true })
+    await expect(replaced).toHaveAttribute('aria-busy', 'false')
+    await expect(replaced).toBeEnabled()
     await expect(page.locator('#field-label')).toHaveValue('Etiqueta editada sin guardar')
     for (const [index, attribute] of attributes.entries()) {
       await reveal(page, index)

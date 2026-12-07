@@ -116,9 +116,9 @@ test('administrator defines a version with the six field types', async ({ browse
     for (const [index, [key, label, type]] of fields.entries()) {
       await page.getByRole('button', { name: 'Añadir Campo', exact: true }).click()
       await expandRows(page)
-      // Server-evaluated conditions rebuild the form state per change; under load a
-      // new row can shimmer well past the default action timeout before it mounts.
-      await row(index, 'key').waitFor({ state: 'visible', timeout: 60000 })
+      // Reveal the lazy row and wait for its supported form-state update within
+      // the normal action budget; a stalled reconstruction is a product failure.
+      await row(index, 'key').waitFor({ state: 'visible' })
       await row(index, 'key').fill(key)
       await row(index, 'label').fill(label)
       await row(index, 'type').selectOption(type)
@@ -263,14 +263,14 @@ test('a new version is copied, never silently renumbered, and adopted explicitly
     await expect(adminPage.locator('#declarative-definition-version')).toHaveValue('2')
     await adminPage.getByRole('button', { name: 'Copiar campos de v1', exact: true }).click()
     await expandRows(adminPage)
-    await adminPage.locator('#field-attributes__5__key').waitFor({ state: 'visible', timeout: 60000 })
+    await adminPage.locator('#field-attributes__5__key').waitFor({ state: 'visible' })
     await expect(adminPage.locator('#field-label')).toHaveValue(typeLabel)
     await expect(adminPage.locator('#field-attributes__5__options')).toHaveValue('easy\nhard')
     await expect(adminPage.locator('#field-attributes__2__max')).toHaveValue('30')
     // Replacing again must not duplicate rows.
     await adminPage.getByRole('button', { name: 'Reemplazar campos con los de v1', exact: true }).click()
     await expandRows(adminPage)
-    await adminPage.locator('#field-attributes__5__key').waitFor({ state: 'visible', timeout: 60000 })
+    await adminPage.locator('#field-attributes__5__key').waitFor({ state: 'visible' })
     await expect(adminPage.locator('#field-attributes__5__key')).toHaveValue('level')
     await expect(adminPage.locator('#field-attributes__6__key')).toHaveCount(0)
     await adminPage.locator('#field-attributes__1__key').fill('summary')
@@ -287,7 +287,7 @@ test('a new version is copied, never silently renumbered, and adopted explicitly
     await expect(adminPage.locator('#declarative-definition-version')).toHaveValue('3')
     await adminPage.getByRole('button', { name: 'Copiar campos de v2', exact: true }).click()
     await expandRows(adminPage)
-    await adminPage.locator('#field-attributes__5__key').waitFor({ state: 'visible', timeout: 60000 })
+    await adminPage.locator('#field-attributes__5__key').waitFor({ state: 'visible' })
     await expect(adminPage.locator('#field-attributes__5__key')).toHaveValue('level')
     const attributes = second.attributes.map(item => Object.fromEntries(Object.entries(item).filter(([name]) => name !== 'id')))
     await created(definitions, { site: a, key: 'guide', version: 3, label: typeLabel, attributes })
