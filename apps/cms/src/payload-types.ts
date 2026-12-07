@@ -971,6 +971,7 @@ export interface Page {
         | {
             level: '2' | '3' | '4' | '5' | '6';
             text: string;
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -996,6 +997,7 @@ export interface Page {
               };
               [k: string]: unknown;
             };
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1011,6 +1013,7 @@ export interface Page {
               answer: string;
               id?: string | null;
             }[];
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1022,7 +1025,13 @@ export interface Page {
           }
         | {
             heading: string;
-            image: number | Media;
+            source?: ('media' | 'external') | null;
+            image?: (number | null) | Media;
+            externalUrl?: string | null;
+            alt?: string | null;
+            license?: string | null;
+            credit?: string | null;
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1035,6 +1044,7 @@ export interface Page {
         | {
             url: string;
             title: string;
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1051,6 +1061,7 @@ export interface Page {
               caption?: string | null;
               id?: string | null;
             }[];
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1066,6 +1077,7 @@ export interface Page {
               text: string;
               id?: string | null;
             }[];
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1083,6 +1095,7 @@ export interface Page {
               url?: string | null;
               id?: string | null;
             }[];
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1099,6 +1112,7 @@ export interface Page {
               description: string;
               id?: string | null;
             }[];
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1121,6 +1135,7 @@ export interface Page {
               }[];
               id?: string | null;
             }[];
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1155,6 +1170,7 @@ export interface Page {
                   relationTo: 'pages';
                   value: number | Page;
                 };
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1188,6 +1204,7 @@ export interface Page {
                   value: number | Page;
                 }
             )[];
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1201,6 +1218,7 @@ export interface Page {
             heading: string;
             text?: string | null;
             image: number | Media;
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1227,6 +1245,7 @@ export interface Page {
               };
               [k: string]: unknown;
             };
+            schemaVersion?: number | null;
             instanceId?: string | null;
             slot?: string | null;
             placement?: string | null;
@@ -1425,6 +1444,10 @@ export interface SiteSetting {
   id: number;
   site: number | Site;
   title: string;
+  /**
+   * Un dominio público exacto por línea, sin https:// ni comodines. Solo la configuración publicada autoriza imágenes externas.
+   */
+  externalImageHosts?: string | null;
   tagline?: string | null;
   logo?: (number | null) | Media;
   favicon?: (number | null) | Media;
@@ -2313,6 +2336,7 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               level?: T;
               text?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2325,6 +2349,7 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               body?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2343,6 +2368,7 @@ export interface PagesSelect<T extends boolean = true> {
                     answer?: T;
                     id?: T;
                   };
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2355,7 +2381,13 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              source?: T;
               image?: T;
+              externalUrl?: T;
+              alt?: T;
+              license?: T;
+              credit?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2369,6 +2401,7 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2388,6 +2421,7 @@ export interface PagesSelect<T extends boolean = true> {
                     caption?: T;
                     id?: T;
                   };
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2406,6 +2440,7 @@ export interface PagesSelect<T extends boolean = true> {
                     text?: T;
                     id?: T;
                   };
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2426,6 +2461,7 @@ export interface PagesSelect<T extends boolean = true> {
                     url?: T;
                     id?: T;
                   };
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2445,6 +2481,7 @@ export interface PagesSelect<T extends boolean = true> {
                     description?: T;
                     id?: T;
                   };
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2474,6 +2511,7 @@ export interface PagesSelect<T extends boolean = true> {
                         };
                     id?: T;
                   };
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2489,6 +2527,7 @@ export interface PagesSelect<T extends boolean = true> {
               text?: T;
               label?: T;
               target?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2502,6 +2541,7 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               heading?: T;
               items?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2516,6 +2556,7 @@ export interface PagesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               image?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2529,6 +2570,7 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               heading?: T;
               body?: T;
+              schemaVersion?: T;
               instanceId?: T;
               slot?: T;
               placement?: T;
@@ -2600,6 +2642,7 @@ export interface TagsSelect<T extends boolean = true> {
 export interface SiteSettingsSelect<T extends boolean = true> {
   site?: T;
   title?: T;
+  externalImageHosts?: T;
   tagline?: T;
   logo?: T;
   favicon?: T;

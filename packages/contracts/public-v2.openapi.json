@@ -2241,6 +2241,9 @@
               "origin": {
                 "const": "template"
               },
+              "schemaVersion": {
+                "const": 1
+              },
               "slotId": {
                 "type": "string",
                 "maxLength": 64,
@@ -2264,6 +2267,9 @@
               },
               "origin": {
                 "const": "local"
+              },
+              "schemaVersion": {
+                "const": 1
               }
             },
             "additionalProperties": false
@@ -2417,6 +2423,43 @@
           }
         },
         "additionalProperties": false
+      },
+      "ExternalImage": {
+        "type": "object",
+        "required": [
+          "source",
+          "url",
+          "alt",
+          "license",
+          "credit"
+        ],
+        "properties": {
+          "source": {
+            "const": "external"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^https://"
+          },
+          "alt": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "license": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "credit": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "description": "Exact host authorized by the current published site settings. Page approval binds URL, alt, license and credit. The CMS never fetches this URL."
       },
       "PublicImage": {
         "type": "object",
@@ -2585,7 +2628,14 @@
             "maxLength": 20000
           },
           "image": {
-            "$ref": "#/components/schemas/PublicImage"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicImage"
+              },
+              {
+                "$ref": "#/components/schemas/ExternalImage"
+              }
+            ]
           },
           "instance": {
             "$ref": "#/components/schemas/ComponentInstance"

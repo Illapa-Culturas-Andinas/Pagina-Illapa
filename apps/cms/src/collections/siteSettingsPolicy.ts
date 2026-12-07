@@ -1,4 +1,4 @@
-import { validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
+import { externalImageHosts, validateExternalLink } from '../../../../packages/contracts/components-v1.ts'
 import { navigationItems, navigationSubItems } from '../../../../packages/contracts/public-catalog-v1.ts'
 import { contactEmailPattern, contactPhonePattern, footerColumnLimit, footerLinkLimit, socialNetworks, whatsappPattern } from '../../../../packages/contracts/public-settings-v2.ts'
 
@@ -6,7 +6,7 @@ type Row = Record<string, unknown>
 const record = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value)
 const present = (value: unknown) => value != null && value !== ''
 
-export const settingsV2Fields = ['favicon', 'brandTone', 'headerMode', 'contactWhatsapp', 'contactAddress', 'socialLinks', 'footerColumns']
+export const settingsV2Fields = ['favicon', 'brandTone', 'headerMode', 'contactWhatsapp', 'contactAddress', 'socialLinks', 'footerColumns', 'externalImageHosts']
 
 export function settingsLinkKind(row: Row) {
   return row.linkKind ?? 'page'
@@ -30,6 +30,7 @@ export function settingsWriteData(data: Row) {
 }
 
 export function settingsIssues(data: Row, complete: boolean, fail: (path: string) => never, previous?: Row) {
+  try { externalImageHosts(data.externalImageHosts) } catch { fail('externalImageHosts requiere dominios públicos exactos, uno por línea') }
   function rows(value: unknown, max: number, path: string) {
     if (value == null) return []
     if (!Array.isArray(value) || value.length > max || !value.every(record)) fail(path)

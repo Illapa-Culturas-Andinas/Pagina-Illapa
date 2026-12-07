@@ -89,7 +89,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (!snapshot || String(versions.docs[0]?.parent) !== owner.document_id || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
     !verifiesFingerprint(snapshot, fields, owner.site_id, owner) || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
   const data = snapshot as unknown as Record<string, unknown>
-  if (v2?.prepare) await v2.prepare(ctx, owner.site_id, data)
+  await v2?.prepare?.(ctx, Number(owner.site_id), data)
   const sections = v2 ? v2.sections(data) : (projection ?? extension)?.sections?.(data) ?? []
   // Derive page references from the verified revision and effective composition.
   // Historical ledgers omitted retired slots on re-publication; restoring them

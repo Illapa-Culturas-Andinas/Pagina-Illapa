@@ -11,7 +11,7 @@ export const proseBlock = () => ({ slug: 'prose', labels: { singular: 'Texto con
 export const selectionBlock = () => ({ slug: 'selection', labels: { singular: 'Contenido relacionado', plural: 'Contenidos relacionados' }, fields: [text('heading', true),
   contentReference('items', true)] })
 
-const blockImage = (): Field => ({ name: 'image', type: 'relationship', relationTo: 'media', required: true,
+const blockImage = (required = true): Field => ({ name: 'image', type: 'relationship', relationTo: 'media', required,
   custom: { illapaMediaKind: 'image' }, filterOptions: ({ data }) => ({ site: { equals: data?.site } }) })
 const supportingText = (): Field => ({ name: 'text', label: 'Texto de apoyo', type: 'textarea' })
 const labelled = (name: string, label: string, required = false, maxLength: number = componentLimits.shortText): Field => ({ name, label, type: 'text', required, maxLength })
@@ -20,7 +20,14 @@ const area = (name: string, label: string, required = false): Field => ({ name, 
 /** Reusable private image block; reference policy is enforced in the shared workflow. */
 export const governedImageBlock = (): Block => ({ slug: 'governed-image',
   labels: { singular: 'Imagen', plural: 'Imágenes' },
-  fields: [text('heading', true), blockImage()] })
+  fields: [text('heading', true),
+    { name: 'source', label: 'Origen de la imagen', type: 'select', enumName: 'enum_component_image_source', options: [{ value: 'media', label: 'Biblioteca del sitio' }, { value: 'external', label: 'URL externa autorizada' }] },
+    blockImage(false),
+    labelled('externalUrl', 'URL https de la imagen', false, 2000),
+    labelled('alt', 'Texto alternativo de la imagen externa', false, 500),
+    labelled('license', 'Licencia de la imagen externa', false, 500),
+    labelled('credit', 'Crédito de la imagen externa', false, 500),
+  ] })
 
 export const heroBlock = (): Block => ({ slug: 'hero', labels: { singular: 'Portada', plural: 'Portadas' },
   fields: [text('heading', true), supportingText(), blockImage()] })
@@ -96,6 +103,7 @@ export const permittedBlocks = {
  * flexible template and its visibility on this page. The server owns their
  * meaning (editorial/composition); hidden data is kept, never published. */
 export const instanceFields = (): Field[] => [
+  { name: 'schemaVersion', label: 'Versión del esquema', type: 'number', min: 1, max: 1, admin: { readOnly: true } },
   { name: 'instanceId', label: 'Identificador de la instancia', type: 'text', maxLength: 36, admin: { readOnly: true } },
   { name: 'slot', label: 'Componente de la plantilla', type: 'text', maxLength: 36 },
   { name: 'placement', label: 'Posición del componente local', type: 'text', maxLength: 6 },
