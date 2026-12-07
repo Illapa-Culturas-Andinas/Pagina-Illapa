@@ -154,7 +154,9 @@ async function nativeVersions(payload: Payload, req: PayloadRequest | undefined,
 
 async function settle<T>(read: () => Promise<T>): Promise<string> {
   try { return digest(await read()) } catch (error) {
-    if (error instanceof PublicReadError) return `status:${error.status}`
+    // A withdrawn or absent representation can legitimately remain absent.
+    // Integrity/deadline failures are never evidence of equivalent content.
+    if (error instanceof PublicReadError && error.status === 404) return 'status:404'
     throw error
   }
 }
