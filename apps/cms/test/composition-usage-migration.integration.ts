@@ -44,11 +44,8 @@ try {
     await db.execute(sql`UPDATE template_page_links SET usage='{"instances":[]}'::jsonb WHERE page_id=${links[0].page_id} AND slot=${links[0].slot}`)
     await assert.rejects(up({ db, req, payload } as never), error => {
       let cause: unknown = error
-      while (cause instanceof Error) {
-        if (cause.message.includes('Composition usage must match')) return true
-        cause = 'cause' in cause ? cause.cause : undefined
-      }
-      return false
+      while (cause instanceof Error && 'cause' in cause && cause.cause instanceof Error) cause = cause.cause
+      return cause instanceof Error && cause.message.includes('Composition usage must match')
     })
     throw rollback
   }), error => error === rollback)
