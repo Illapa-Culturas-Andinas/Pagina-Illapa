@@ -52,6 +52,7 @@ type RouteRow = { collection: string; document_id: string; pathname: string; ver
 type Sections = ReturnType<NonNullable<PublicExtensionProjection['sections']>>
 /** ADR-007 §2.8: public contract v2 replaces only the projection of unified pages. */
 export type V2Variant = {
+  prepare?: (ctx: PublicContext, site: number, data: Record<string, unknown>) => Promise<void>
   sections: (data: Record<string, unknown>) => Sections
   build: (data: Record<string, unknown>, input: { siteId: string; pathname: string; breadcrumbs: { pathname: string; title: string }[]; sections: Sections
     context: { rich: (value: unknown) => RichNode; resolve: (value: unknown, fallback?: PublicCollection) => PublicLink | null; image: (use: RouteImageUse, mediaId: string | null, alt?: unknown) => PublicImage } }) => unknown
@@ -82,6 +83,7 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (!snapshot || String(versions.docs[0]?.parent) !== owner.document_id || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
     !verifiesFingerprint(snapshot, fields, owner.site_id, owner) || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
   const data = snapshot as unknown as Record<string, unknown>
+  await v2?.prepare?.(ctx, Number(owner.site_id), data)
   const sections = v2 ? v2.sections(data) : (projection ?? extension)?.sections?.(data) ?? []
   const ownerMedia = requiredMedia(data, sections)
   const media = await snapshotMedia(ctx, owner.site_id, ownerMedia.ids)

@@ -6,6 +6,7 @@
  *   200 PublicPageV2 · 400/404/503 { error: { code, message } }
  */
 import { imageVariants, type PublicImage, type RichNode } from './public-content-v1.ts'
+import { validateExternalLink } from './components-v1.ts'
 
 export type { PublicImage, RichNode } from './public-content-v1.ts'
 
@@ -20,7 +21,7 @@ export type PublicComponentV2 =
   | { type: 'heading'; level: 2 | 3 | 4 | 5 | 6; text: string }
   | { type: 'rich-text'; body: RichNode }
   | { type: 'faq'; items: { question: string; answer: string }[] }
-  | { type: 'image'; heading?: string; image: PublicImage }
+  | { type: 'image'; heading?: string; image: PublicImage | ExternalPublicImageV2 }
   | { type: 'video'; provider: 'youtube' | 'vimeo'; videoId: string; title: string }
   | { type: 'gallery'; heading?: string; items: { image: PublicImage; caption?: string }[] }
   | { type: 'list'; style: 'bullet' | 'number'; items: string[] }
@@ -36,7 +37,8 @@ export type PublicComponentV2 =
  * `origin: 'local'` belongs to the page only (free page or local extension).
  * Absent on the introduction projected from the page body. Hidden instances
  * are never part of the response. */
-export type PublicComponentInstanceV2 = { id: string; origin: 'template' | 'local'; slotId?: string }
+export type PublicComponentInstanceV2 = { id: string; origin: 'template' | 'local'; slotId?: string; schemaVersion?: number }
+export type ExternalPublicImageV2 = { source: 'external'; url: string; alt: string; license: string; credit: string }
 
 /** TER-46/47 (additive): traceability of the composition actually served: the
  * approved page revision and, for a linked page, the template publication whose
@@ -71,6 +73,11 @@ const list = <T>(value: unknown, max: number, item: (entry: unknown) => boolean)
 const link = (value: unknown) => isRecord(value) && keys(value, ['pathname', 'title']) && path(value.pathname) && str(value.title, 500)
 const image = (value: unknown) => isRecord(value) && keys(value, ['title', 'alt', 'urls']) && str(value.title) && str(value.alt) &&
   isRecord(value.urls) && imageVariants.every(variant => str((value.urls as Record<string, unknown>)[variant], 2000) && ((value.urls as Record<string, string>)[variant]).startsWith('/'))
+const externalImage = (value: unknown) => {
+  if (!isRecord(value) || !keys(value, ['source', 'url', 'alt', 'license', 'credit']) || value.source !== 'external' ||
+    ![value.alt, value.license, value.credit].every(item => str(item, 500) && item.trim().length > 0)) return false
+  try { return validateExternalLink(value.url) === value.url } catch { return false }
+}
 const rich = (value: unknown, depth = 0): boolean => depth < 30 && isRecord(value) && str(value.type, 40) &&
   (value.children === undefined || list(value.children, 1000, child => rich(child, depth + 1)))
 const https = (value: unknown) => str(value, 2000) && value.startsWith('https://')
@@ -79,7 +86,7 @@ const components: Record<PublicComponentV2['type'], (value: Record<string, unkno
   heading: v => [2, 3, 4, 5, 6].includes(v.level as number) && str(v.text, 500),
   'rich-text': v => rich(v.body),
   faq: v => list(v.items, 30, item => isRecord(item) && str(item.question, 500) && str(item.answer, 4000)),
-  image: v => opt(v.heading) && image(v.image),
+  image: v => opt(v.heading) && (image(v.image) || externalImage(v.image)),
   video: v => (v.provider === 'youtube' || v.provider === 'vimeo') && str(v.videoId, 20) && /^[A-Za-z0-9_-]+$/.test(v.videoId as string) && str(v.title, 500),
   gallery: v => opt(v.heading) && list(v.items, 24, item => isRecord(item) && image(item.image) && opt(item.caption)),
   list: v => (v.style === 'bullet' || v.style === 'number') && list(v.items, 50, item => str(item, 1000)),
@@ -94,7 +101,8 @@ const components: Record<PublicComponentV2['type'], (value: Record<string, unkno
 }
 
 const stableId = (value: unknown) => str(value, 64) && /^[A-Za-z0-9_-]+$/.test(value)
-const instance = (value: unknown) => value === undefined || isRecord(value) && keys(value, ['id', 'origin', 'slotId']) && stableId(value.id) &&
+const instance = (value: unknown) => value === undefined || isRecord(value) && keys(value, ['id', 'origin', 'slotId', 'schemaVersion']) && stableId(value.id) &&
+  (value.schemaVersion === undefined || value.schemaVersion === 1) &&
   (value.origin === 'template' ? stableId(value.slotId) : value.origin === 'local' && value.slotId === undefined)
 const composition = (value: unknown) => value === undefined || isRecord(value) && keys(value, ['page', 'template']) &&
   isRecord(value.page) && keys(value.page, ['id', 'version']) && str(value.page.id, 32) && /^[1-9]\d*$/.test(value.page.id as string) &&

@@ -25,4 +25,9 @@ cms exec payload run test/unified-e2e-setup.ts
 cms exec payload run test/ter46-e2e-setup.ts
 cms exec payload run test/templates.integration.ts
 cms exec payload run test/template-reactivation.integration.ts
+cms exec payload run test/component-governance.integration.ts
+oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHERE datname=current_database()')"
+pg psql -U illapa -d "$clone" -v ON_ERROR_STOP=1 -c "COMMENT ON DATABASE \"$clone\" IS '{\"purpose\":\"illapa-disposable\",\"databaseOid\":$oid,\"expiresAt\":$(date -u -d '+1 hour' +%s)}'"
+DATABASE_URL="$owner" NODE_ENV=test ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE="$clone" \
+  cms exec payload run test/component-governance-migration.integration.ts
 echo 'TER-46/47: templates integration and reactivation suites passed as illapa_app'

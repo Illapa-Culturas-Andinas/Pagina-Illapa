@@ -56,6 +56,38 @@ export const restrictedComponents: Partial<Record<ComponentType, readonly string
   itinerary: ['tour', 'experience', 'generic'],
 }
 
+export function componentTypeForBlock(type: unknown): ComponentType | null {
+  const value = type === 'governed-image' ? 'image' : type === 'selection' ? 'related-content' : type
+  return typeof value === 'string' && (componentTypes as readonly string[]).includes(value) ? value as ComponentType : null
+}
+export function componentProfile(data: Record<string, unknown>): string {
+  // Frozen v1 editorial routes keep their original block contract. They are
+  // distinguishable from unified pages by their legacy kind and explicit route,
+  // without category/slug derivation or a specialized profile.
+  if ((data.profile == null || data.profile === 'generic') && !data.slug && data.primaryCategory == null &&
+    typeof data.pathname === 'string' && ['institutional', 'commercial-hub', 'library'].includes(String(data.pageKind))) return 'legacy-v1'
+  return data.pageKind === 'home' || data.pageKind === 'category-landing' ? data.pageKind
+    : typeof data.profile === 'string' && data.profile ? data.profile : 'generic'
+}
+export function componentAllowed(type: unknown, profile: string): boolean {
+  if (profile === 'legacy-v1') return true
+  const component = componentTypeForBlock(type)
+  return !component || !restrictedComponents[component] || restrictedComponents[component]!.includes(profile)
+}
+
+/** Configuration is a closed list of exact public hostnames, never URL patterns. */
+export function externalImageHosts(value: unknown): string[] {
+  if (value == null || value === '') return []
+  if (typeof value !== 'string' || value.length > 2000) throw new ComponentPolicyError('url-not-allowed', 'Indique como máximo 32 dominios de imágenes externas.')
+  const hosts = value.split(/\r?\n/).map(host => host.trim().toLowerCase()).filter(Boolean)
+  if (hosts.length > 32 || new Set(hosts).size !== hosts.length) throw new ComponentPolicyError('url-not-allowed', 'No repita dominios ni supere 32 entradas.')
+  for (const host of hosts) {
+    if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) || host.includes('..')) throw new ComponentPolicyError('url-host', 'Indique un dominio exacto por línea, sin protocolo, ruta ni comodines.')
+    validateExternalImage(`https://${host}/`, [host])
+  }
+  return hosts
+}
+
 export function acceptsVersion(type: ComponentType, version: unknown): boolean {
   return Number.isInteger(version) && (version as number) >= 1 && (version as number) <= componentSchemaVersions[type]
 }

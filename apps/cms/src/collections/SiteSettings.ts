@@ -35,6 +35,8 @@ const options = (values: readonly (keyof typeof optionLabels)[]) =>
 
 export const settingsFields = (): Field[] => [
   { name: 'title', label: 'Nombre de marca', type: 'text', required: true },
+  { name: 'externalImageHosts', label: 'Dominios de imágenes externas', type: 'textarea', maxLength: 2000,
+    admin: { description: 'Un dominio público exacto por línea, sin https:// ni comodines. Solo la configuración publicada autoriza imágenes externas.' } },
   { name: 'tagline', label: 'Lema', type: 'text' },
   image('logo', 'Logotipo'),
   image('favicon', 'Icono del sitio (favicon)'),
