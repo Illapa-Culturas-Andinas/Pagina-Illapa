@@ -8,6 +8,10 @@ type State = { active: string | null; sites: Site[] }
 const languages: Record<string, string> = { en: 'inglés', es: 'español', pt: 'portugués' }
 /** Dispatched before switching; an editor with unsaved changes cancels it. */
 const siteChangeEvent = 'illapa:before-site-change'
+// The header mounts this selector more than once. Without a shared guard every
+// instance auto-selects on a null active site and the last POST wins, so the
+// first site of each response ordering races and reloads interrupt each other.
+let autoSelecting = false
 
 async function call(method: 'GET' | 'POST', body?: unknown): Promise<State & { site?: Site }> {
   const response = await fetch('/api/editorial/active-site', { method, credentials: 'same-origin', cache: 'no-store',
@@ -45,7 +49,10 @@ export function SiteSelector() {
       if (!alive) return
       setState(result)
       // Every session works inside one site: select the first accessible one.
-      if (!result.active && result.sites.length) void select(result.sites[0].siteId, true)
+      if (!result.active && result.sites.length && !autoSelecting) {
+        autoSelecting = true
+        void select(result.sites[0].siteId, true)
+      }
     }).catch(reason => { if (alive) setError((reason as Error).message) })
     return () => { alive = false }
   }, [])
