@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 
 import { StructuredEditor } from './StructuredEditor'
@@ -8,6 +8,10 @@ import { DraftDiagnosticsPanel } from './DraftDiagnostics'
 import { PageComposition } from './templates/PageComposition'
 import { ProfileSection, type PanelProfile } from './ProfileSection'
 import { snapshot } from './draftState'
+import { editorialHref, editorialModuleModels, parseEditorialLocation, type EditorialLocation, type EditorialModule } from './navigation/editorialUrl'
+import { useRecordTitle } from './navigation/NavigationProvider'
+import { UnsavedChangesDialog } from './navigation/UnsavedChangesDialog'
+import { useUnsavedChangesGuard } from './navigation/useUnsavedChangesGuard'
 import { componentAllowed, componentProfile } from '../../../../packages/contracts/components-v1'
 import { pageProfiles } from '../collections/content/fields'
 import { editorialModelCapability, pageCapabilities, type SiteCapability } from '../access/capabilities'
@@ -40,16 +44,15 @@ type Field = {
 type Site = { site_id: string; name: string; roleNames: string[]; capabilities: SiteCapability[]; status: string }
 type Resource = { document_id: string; version_id: string; state: string; published_pathname?: string; direct_allowed?: boolean }
 type Selection = { siteId: string; collection: string; id: string; page: number }
-/** ADR-007 §2.1: the editorial modules shown by the navigation. */
-const modules: Record<string, { title: string; eyebrow: string; models: string[] }> = {
-  paginas: { title: 'Páginas', eyebrow: 'CONTENIDO / PÁGINAS', models: ['pages'] },
-  categorias: { title: 'Categorías', eyebrow: 'CONTENIDO / CATEGORÍAS Y ETIQUETAS', models: ['categories', 'tags'] },
-  heredado: { title: 'Contenido heredado', eyebrow: 'CONFIGURACIÓN / CONTENIDO HEREDADO', models: ['tours', 'destinations', 'experiences', 'articles'] },
-  ajustes: { title: 'Ajustes del sitio', eyebrow: 'CONFIGURACIÓN / SITIO ACTIVO', models: ['site-settings'] },
+/** ADR-007 §2.1: the editorial modules shown by the navigation. The URL contract
+ * and the models of each module live in `navigation/editorialUrl.ts` (TER-43). */
+const modules: Record<EditorialModule, { title: string; eyebrow: string; models: readonly string[] }> = {
+  paginas: { title: 'Páginas', eyebrow: 'CONTENIDO / PÁGINAS', models: editorialModuleModels.paginas },
+  categorias: { title: 'Categorías', eyebrow: 'CONTENIDO / CATEGORÍAS Y ETIQUETAS', models: editorialModuleModels.categorias },
+  heredado: { title: 'Contenido heredado', eyebrow: 'CONFIGURACIÓN / CONTENIDO HEREDADO', models: editorialModuleModels.heredado },
+  ajustes: { title: 'Ajustes del sitio', eyebrow: 'CONFIGURACIÓN / SITIO ACTIVO', models: editorialModuleModels.ajustes },
 }
 type ActiveSite = { active: string | null; sites: { siteId: string; name: string }[] }
-/** Cancelable event dispatched by the header site selector before switching. */
-export const siteChangeEvent = 'illapa:before-site-change'
 const key = (value: Selection) => [value.siteId, value.collection, value.id, value.page].join('|')
 const query = (value: Selection) => new URLSearchParams({ ...(value.siteId ? { siteId: value.siteId, collection: value.collection } : {}), page: String(value.page), ...(value.id ? { id: value.id } : {}) })
 
@@ -335,11 +338,17 @@ async function request(url: string, body?: unknown, signal?: AbortSignal) {
 }
 
 export function EditorialWorkspace() {
+  // TER-43: the URL is the source of the navigable state (module, collection,
+  // record, creation view, page and list filters); the active site is not.
   const params = useSearchParams()
-  const moduleKey = Object.hasOwn(modules, params.get('modulo') ?? '') ? params.get('modulo')! : 'paginas'
+  const location = useMemo(() => parseEditorialLocation(new URLSearchParams(params.toString())), [params])
+  const moduleKey = location.modulo
   const editorialModule = modules[moduleKey]
+  const urlCollection = location.coleccion ?? editorialModule.models[0], urlId = location.id ?? '', urlPage = location.pagina
+  const locationRef = useRef<EditorialLocation>(location)
+  useEffect(() => { locationRef.current = location }, [location])
   const [workspace, setWorkspace] = useState<Workspace>({ sites: [] })
-  const [selected, setSelected] = useState<Selection>({ siteId: '', collection: editorialModule.models[0], id: '', page: 1 })
+  const [selected, setSelected] = useState<Selection>({ siteId: '', collection: urlCollection, id: urlId, page: urlPage })
   const [activeSite, setActiveSite] = useState<ActiveSite | null>(null)
   const { siteId, collection, id, page } = selected
   const [content, setContent] = useState<Data>({}), [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false)
@@ -348,7 +357,6 @@ export function EditorialWorkspace() {
   const [saved, setSaved] = useState(snapshot({})), [loadedKey, setLoadedKey] = useState('')
   const [generation, setGeneration] = useState(0)
   const [pending, setPending] = useState<null | (() => void)>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
   const operation = useRef(false), sequence = useRef(0), choiceSequence = useRef(0)
   const selectionRef = useRef(selected)
   const acknowledged = useRef<{ selection: Selection; version: string } | null>(null)
@@ -364,7 +372,11 @@ export function EditorialWorkspace() {
     return site.capabilities.includes(pageCapabilities[action]) ||
       action !== 'publish-direct' && Boolean(modelCapability) && site.capabilities.includes(modelCapability as SiteCapability)
   }
-  const editor = can(id ? 'edit' : 'create')
+  // A record of another site or without access is never edited as if it were new.
+  const missing = Boolean(id) && !loading && Boolean(siteId) && !workspace.documents?.some(doc => String(doc.id) === id)
+  const editor = can(id ? 'edit' : 'create') && !missing
+  const savedTitle = workspace.documents?.find(doc => String(doc.id) === id)?.title
+  useRecordTitle(!loading && typeof savedTitle === 'string' ? savedTitle : null)
   const updateContent = (next: Data) => { local.current = next; setContent(next) }
   const apply = useCallback((next: Workspace, value: Selection) => {
     const doc = next.documents?.find(doc => String(doc.id) === value.id)
@@ -372,19 +384,32 @@ export function EditorialWorkspace() {
     local.current = data; baseline.current = snapshot(data)
     setWorkspace(next); setContent(data); setSaved(snapshot(data)); setLoadedKey(key(value)); setGeneration(previous => previous + 1)
   }, [])
-  const navigate = (next: Selection) => {
+  /** Canonical editorial URL of a selection; filters and settings section are kept. */
+  const hrefFor = useCallback((value: Selection, vista: 'nuevo' | null) => editorialHref({ ...locationRef.current,
+    coleccion: value.collection !== modules[locationRef.current.modulo].models[0] ? value.collection : null,
+    id: value.id || null, vista: value.id ? null : vista, pagina: value.page }), [])
+  const navigate = useCallback((next: Selection, url?: { vista: 'nuevo' | null; replace?: boolean }) => {
     if (next.siteId !== selectionRef.current.siteId) {
       setWorkspace(previous => ({ sites: previous.sites, models: previous.models }))
       local.current = {}; baseline.current = snapshot({})
       setContent({}); setSaved(snapshot({})); setChoiceQuery('')
     }
     sequence.current++; choiceSequence.current++; selectionRef.current = next; acknowledged.current = null; setSelected(next); setNotice(''); setPathCheck('')
-  }
-  const protect = (action: () => void) => {
-    if (operation.current) return
-    if (snapshot(local.current) !== baseline.current) setPending(() => action)
-    else action()
-  }
+    // Native history entries keep the router in sync without a server render.
+    if (url) window.history[url.replace ? 'replaceState' : 'pushState'](null, '', hrefFor(next, url.vista))
+  }, [hrefFor])
+  const guard = useUnsavedChangesGuard({
+    isDirty: () => snapshot(local.current) !== baseline.current,
+    isBusy: () => operation.current,
+    onBlocked: proceed => setPending(() => proceed),
+  })
+  const protect = guard.request
+  useEffect(() => {
+    // Back/forward and links reach this point only after the unsaved-changes guard.
+    const current = selectionRef.current
+    if (current.collection === urlCollection && current.id === urlId && current.page === urlPage) return
+    navigate({ ...current, collection: urlCollection, id: urlId, page: urlPage })
+  }, [urlCollection, urlId, urlPage, navigate])
   useEffect(() => {
     if (loadedKey === desiredKey) return
     const controller = new AbortController(), token = ++sequence.current
@@ -397,44 +422,11 @@ export function EditorialWorkspace() {
     const controller = new AbortController()
     request('/api/editorial/active-site', undefined, controller.signal).then((result: ActiveSite) => {
       setActiveSite(result)
-      if (result.active && result.active !== selectionRef.current.siteId) navigate({ ...selectionRef.current, siteId: result.active, id: '', page: 1 })
+      // The record in the URL is kept: a reload reopens it on the active site.
+      if (result.active && result.active !== selectionRef.current.siteId) navigate({ ...selectionRef.current, siteId: result.active })
     }).catch(error => { if (!controller.signal.aborted) setError(error.message) })
     return () => { controller.abort() }
-  }, [])
-  useEffect(() => {
-    // The header selector asks before switching; an edition in progress blocks it.
-    const guard = (event: Event) => { if (snapshot(local.current) !== baseline.current || operation.current) event.preventDefault() }
-    window.addEventListener(siteChangeEvent, guard)
-    return () => { window.removeEventListener(siteChangeEvent, guard) }
-  }, [])
-  useEffect(() => {
-    if (pending) dialog.current?.showModal()
-    else dialog.current?.close()
-  }, [pending])
-  useEffect(() => {
-    const unload = (event: BeforeUnloadEvent) => {
-      if (snapshot(local.current) !== baseline.current || operation.current) { event.preventDefault(); event.returnValue = '' }
-    }
-    const click = (event: MouseEvent) => {
-      const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
-      if (!(anchor instanceof HTMLAnchorElement) || anchor.target === '_blank' || anchor.hasAttribute('download') || anchor.getAttribute('href')?.startsWith('#') || anchor.href === location.href) return
-      if (snapshot(local.current) !== baseline.current || operation.current) {
-        event.preventDefault(); event.stopImmediatePropagation()
-        if (!operation.current) setPending(() => () => { baseline.current = snapshot(local.current); window.location.assign(anchor.href) })
-      }
-    }
-    // A sentinel keeps Back/Forward on this editor until the user decides.
-    const sentinel = { ...history.state, editorialGuard: true }
-    history.pushState(sentinel, '', location.href)
-    const pop = () => {
-      if (snapshot(local.current) !== baseline.current || operation.current) {
-        history.pushState(sentinel, '', location.href)
-        if (!operation.current) setPending(() => () => { baseline.current = snapshot(local.current); window.removeEventListener('popstate', pop); history.go(-2) })
-      } else { window.removeEventListener('popstate', pop); history.back() }
-    }
-    window.addEventListener('beforeunload', unload); document.addEventListener('click', click, true); window.addEventListener('popstate', pop)
-    return () => { window.removeEventListener('beforeunload', unload); document.removeEventListener('click', click, true); window.removeEventListener('popstate', pop) }
-  }, [])
+  }, [navigate])
   useEffect(() => {
     if (!siteId || !content.pathname) return
     let active = true
@@ -459,11 +451,13 @@ export function EditorialWorkspace() {
       const effectiveAction = action === 'create' && ack ? 'edit' : action
       const result = await request(`/api/${collection}/editorial`, { action: effectiveAction, ...(effectiveAction === 'create' ? { siteId, content: local.current } : { id: ack?.selection.id ?? id, expectedVersion: ack?.version ?? resource?.version_id, ...(effectiveAction === 'edit' ? { content: local.current } : {}) }) })
       // Retain acknowledged identity/version even if the following read fails.
-      const nextSelection = { ...selected, id: result.id, page: 1 }
+      const nextSelection = { ...selected, id: String(result.id), page: 1 }
       acknowledged.current = { selection: nextSelection, version: result.version }
       const next = await request('/api/editorial/workspace?' + query(nextSelection))
       if (token !== sequence.current) return false
       apply(next, nextSelection); selectionRef.current = nextSelection; acknowledged.current = null; setSelected(nextSelection)
+      // A created draft gets its record address; the creation view is not kept in history.
+      window.history.replaceState(null, '', hrefFor(nextSelection, null))
       setNotice(`Operación completada: ${result.state}. Versión ${result.version}.`)
       return true
     } catch (error) { setError((error as Error).message + ' Sus cambios permanecen en el formulario. Puede reintentar o recargar deliberadamente la versión guardada.'); return false }
@@ -530,6 +524,7 @@ export function EditorialWorkspace() {
         estado anterior {workspace.migration.legacy_state}. {String(workspace.migration.provenance.reason ?? 'Consulte la evidencia histórica conservada.')}
       </p>}
     {loading && <p className="editorial-muted" role="status">Cargando la versión del servidor…</p>}
+    {missing && <p className="editorial-message editorial-message--error" role="alert" data-testid="editorial-missing">El registro solicitado no existe en el sitio activo o su cuenta no tiene acceso a él. Vuelva al listado para continuar.</p>}
     <nav className="editorial-tabs" aria-label="Secciones editoriales">
       {([['content', 'Contenido'], ['seo', 'SEO y relaciones'], ['publication', 'Publicación']] as const).map(([value, name]) =>
         <button key={value} type="button" aria-pressed={section === value} disabled={!siteId} onClick={() => setSection(value)}>{name}</button>)}
@@ -591,9 +586,9 @@ export function EditorialWorkspace() {
           <p className="editorial-active-site"><span>Sitio activo</span><strong>{siteId ? `${siteName}${site ? ` (${siteStates[site.status] ?? site.status})` : ''}` : 'Ninguno'}</strong><small>Se cambia desde el selector de la cabecera.</small></p>
           {!loading && !workspace.sites.length && <p className="editorial-hint">No tiene permisos editoriales vigentes en ningún sitio.</p>}
           {siteId && <>
-            {moduleModels.length > 1 && <><label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 })) }}>{moduleModels.map(model => <option key={model.slug} value={model.slug}>{labels[model.slug] ?? model.label}</option>)}</select></>}
-            <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
-            {(workspace.totalPages ?? 1) > 1 && <div className="editorial-pagination"><button type="button" disabled={page <= 1 || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page - 1 }))}>Anterior</button><span>Página {page}</span><button type="button" disabled={page >= (workspace.totalPages ?? 1) || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page + 1 }))}>Siguiente</button></div>}
+            {moduleModels.length > 1 && <><label htmlFor="editorial-type">Tipo de contenido</label><select id="editorial-type" disabled={busy} value={collection} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, collection: value, id: '', page: 1 }, { vista: null })) }}>{moduleModels.map(model => <option key={model.slug} value={model.slug}>{labels[model.slug] ?? model.label}</option>)}</select></>}
+            <label htmlFor="editorial-document">Documento</label><select id="editorial-document" disabled={busy} value={id} onChange={event => { const value = event.target.value; protect(() => navigate({ ...selected, id: value }, { vista: value ? null : 'nuevo' })) }}><option value="">Nuevo borrador</option>{workspace.documents?.map(doc => <option key={String(doc.id)} value={String(doc.id)}>{String(doc.title || '#' + doc.id)}</option>)}</select>
+            {(workspace.totalPages ?? 1) > 1 && <div className="editorial-pagination"><button type="button" disabled={page <= 1 || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page - 1 }, { vista: null }))}>Anterior</button><span>Página {page}</span><button type="button" disabled={page >= (workspace.totalPages ?? 1) || busy} onClick={() => protect(() => navigate({ ...selected, id: '', page: page + 1 }, { vista: null }))}>Siguiente</button></div>}
             <dl className="document-meta"><div><dt>Estado</dt><dd>{stateLabel}</dd></div><div><dt>Versión</dt><dd>{resource?.version_id ?? 'Sin guardar'}</dd></div><div><dt>Ruta publicada</dt><dd>{resource?.published_pathname ?? 'Ninguna'}</dd></div><div><dt>Roles</dt><dd>{site?.roleNames.join(', ')}</dd></div></dl>
           </>}
         </section>
@@ -603,11 +598,8 @@ export function EditorialWorkspace() {
         </div>}
       </aside>
     </div>
-    <dialog ref={dialog} aria-labelledby="unsaved-title" onCancel={event => { event.preventDefault(); setPending(null) }}>
-      <h2 id="unsaved-title">Cambios sin guardar</h2><p>Puede guardar el borrador, continuar editando o descartar estos cambios.</p>
-      <div className="editorial-dialog-actions"><button type="button" className="editorial-button" disabled={busy} onClick={() => setPending(null)}>Continuar editando</button>
-      <button type="button" className="editorial-button editorial-button--primary" disabled={busy || !editor || loading} onClick={async () => { const next = pending; if (await run(id ? 'edit' : 'create')) { setPending(null); next?.() } }}>Guardar y continuar</button>
-      <button type="button" className="editorial-button" disabled={busy} onClick={() => { const next = pending; setPending(null); next?.() }}>Descartar y continuar</button></div>
-    </dialog>
+    <UnsavedChangesDialog open={pending !== null} busy={busy} saveDisabled={!editor || loading} onStay={() => setPending(null)}
+      onSave={async () => { const next = pending; if (await run(id ? 'edit' : 'create')) { setPending(null); next?.() } }}
+      onDiscard={() => { const next = pending; setPending(null); next?.() }} />
   </main>
 }
