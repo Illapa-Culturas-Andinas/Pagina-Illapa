@@ -6,6 +6,7 @@ import config from '../src/payload.config'
 import { editorialCommand } from '../src/editorial/workflow'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { requireGlobalCapability } from '../src/access/permissions'
+import { auditPageSize, readAccessAudit, readEffectivePermissions } from '../src/admin/users/authorityRead'
 import { accountManagementCompatible } from '../src/access/separationOfDuties'
 import { additionalReviewCapability, capabilityCatalog, editorialModelCapability, pageCapabilities } from '../src/access/capabilities'
 import { transitionCapability } from '../src/declarative/lifecycle'
@@ -462,6 +463,82 @@ try {
   const recoveryAudit = (await accountEvents(editor.id)).rows.at(-1)
   assert.equal(recoveryAudit?.after_data.credentials_changed, true)
   assert.equal(recoveryAudit?.actor_id, editor.id)
+
+  // Escenario F: comparar la consulta del panel con el cálculo de PostgreSQL
+  // y los controles de entrada vigentes en REST y Local API.
+  const accountWithTwoSites = await account('two-sites')
+  const noAuthority = await account('no-authority')
+  const siteReview = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: accountWithTwoSites.id, site: es.id, role: 'reviewer' } })
+  const sitePublish = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
+    data: { user: accountWithTwoSites.id, site: en.id, role: 'publisher' } })
+  const templateReview = await payload.create({ collection: 'authorization-roles', user: admin, overrideAccess: false,
+    data: { name: realm + ' revisión global', scope: 'global', capabilities: ['templates.review'] } })
+  const templateGrant = await payload.create({ collection: 'global-grants', user: admin, overrideAccess: false,
+    data: { user: accountWithTwoSites.id, role: templateReview.id } })
+  const auditReq = await createLocalReq({ user: admin }, payload)
+  const delegatedAuditReq = await createLocalReq({ user: delegate }, payload)
+  const twoSiteReq = await createLocalReq({ user: accountWithTwoSites }, payload)
+  const anonymousReq = await createLocalReq({}, payload)
+  const noAuthorityReq = await createLocalReq({ user: noAuthority }, payload)
+  const permissions = (user: TypedUser, siteId: string) => readEffectivePermissions(auditReq, user.email, siteId)
+  const esPermissions = await permissions(accountWithTwoSites, es.siteId)
+  const enPermissions = await permissions(accountWithTwoSites, en.siteId)
+  assert.deepEqual(esPermissions?.global_permissions, [{ capability: 'templates.review',
+    sources: [{ kind: 'grant', id: templateGrant.id, name: templateReview.name }] }])
+  assert.ok(esPermissions?.site_permissions.some(permission => permission.capability === 'pages.approve' &&
+    permission.sources.some(source => source.kind === 'membership' && source.id === siteReview.id)))
+  assert.ok(!esPermissions?.site_permissions.some(permission => permission.capability === 'pages.publish'))
+  assert.ok(enPermissions?.site_permissions.some(permission => permission.capability === 'pages.publish' &&
+    permission.sources.some(source => source.kind === 'membership' && source.id === sitePublish.id)))
+  assert.ok(!enPermissions?.site_permissions.some(permission => permission.capability === 'pages.approve'))
+  assert.deepEqual((await permissions(noAuthority, es.siteId))?.global_permissions, [])
+  assert.deepEqual((await permissions(noAuthority, es.siteId))?.site_permissions, [])
+  assert.deepEqual((await permissions(reviewer, en.siteId))?.site_permissions, [])
+  assert.deepEqual((await permissions(reviewer, es.siteId))?.global_permissions, [])
+  assert.deepEqual((await permissions(participant, es.siteId))?.site_permissions, []) // revoked above
+  assert.ok((await permissions(admin, es.siteId))?.site_permissions.every(permission =>
+    permission.sources.some(source => source.kind === 'administrator')))
+  assert.ok((await permissions(admin, es.siteId))?.global_permissions.length)
+  await requireGlobalCapability(twoSiteReq, 'templates.review')
+  await assert.rejects(requireGlobalCapability(twoSiteReq, 'templates.publish'), forbidden)
+  await assert.rejects(requireGlobalCapability(twoSiteReq, 'templates.manage'), forbidden)
+
+  const authenticated = await login(accountWithTwoSites.email)
+  for (const site of [es, en]) assert.equal((await request('/api/editorial/workspace?siteId=' + site.siteId, authenticated)).status, 200)
+  assert.equal((await request('/api/editorial/workspace?siteId=' + pt.siteId, authenticated)).status, 403)
+  for (const forbiddenToken of [authenticated, undefined]) {
+    const response = await request('/api/global-grants', forbiddenToken)
+    assert.ok([401, 403].includes(response.status))
+  }
+  for (const disallowed of [twoSiteReq, noAuthorityReq]) {
+    assert.equal(await readEffectivePermissions(disallowed, admin.email, es.siteId), undefined)
+    assert.deepEqual((await readAccessAudit(disallowed, null, null, false)).events, [])
+  }
+  await assert.rejects(readEffectivePermissions(anonymousReq, admin.email, es.siteId), forbidden)
+  await assert.rejects(readAccessAudit(anonymousReq, null, null, false), forbidden)
+
+  const targetAudit = await readAccessAudit(delegatedAuditReq, accountWithTwoSites.id, null, false)
+  assert.equal(targetAudit.events.length, 4)
+  assert.ok(targetAudit.events.every(event => event.actor_email === admin.email && event.target_email === accountWithTwoSites.email))
+  assert.ok(targetAudit.events.some(event => event.record_id === String(siteReview.id) && event.site_name === es.name && event.role_name === 'Revisor'))
+  assert.ok(targetAudit.events.some(event => event.record_id === String(templateGrant.id) && event.role_name === templateReview.name && event.entity === 'global_grants'))
+  const firstPage = await readAccessAudit(auditReq, null, null, false)
+  assert.equal(firstPage.events.length, auditPageSize)
+  assert.equal(firstPage.older, true)
+  const secondPage = await readAccessAudit(auditReq, null, firstPage.events.at(-1)!.id, false)
+  assert.equal(secondPage.newer, true)
+  assert.ok(secondPage.events.every(event => !firstPage.events.some(first => first.id === event.id)))
+  const returnPage = await readAccessAudit(auditReq, null, secondPage.events[0].id, true)
+  assert.deepEqual(returnPage.events.map(event => event.id), firstPage.events.map(event => event.id))
+  await payload.delete({ collection: 'global-grants', id: templateGrant.id, user: admin, overrideAccess: false })
+  assert.deepEqual((await permissions(accountWithTwoSites, es.siteId))?.global_permissions, [])
+  assert.ok((await readAccessAudit(auditReq, accountWithTwoSites.id, null, false)).events.some(event =>
+    event.record_id === String(templateGrant.id) && event.entity === 'global_grants' && event.operation === 'DELETE'))
+  const sqlEvidence = await payload.db.pool.query<{ mutable: boolean }>(`SELECT
+    has_table_privilege(current_user, 'authorization_events', 'INSERT, UPDATE, DELETE, TRUNCATE') AS mutable`)
+  assert.equal(sqlEvidence.rows[0].mutable, false)
+  console.log('Escenario F: orígenes y auditoría paginada, revocación y ámbitos de sitio y plantilla verificados')
   console.log('TER-45/44: REST, Local API and PostgreSQL as illapa_app; grants, revocation, both publication modes and password recovery')
 } finally {
   await payload.destroy()

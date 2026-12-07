@@ -38,7 +38,7 @@ Las pruebas de integración requieren bases desechables vacías y servidor REST 
 
 ## Administración de cuentas y permisos por sitio
 
-1. En **Usuarios → Todos los usuarios** se buscan cuentas por correo. Solo un administrador global puede crear cuentas. El desbloqueo usa el menú de la cuenta y la recuperación se solicita desde el inicio de sesión mediante el correo registrado.
+1. En **Usuarios → Todos los usuarios** se buscan cuentas por correo. Solo un administrador global puede crear cuentas. El desbloqueo se realiza en la ficha de la cuenta y la recuperación se solicita desde el inicio de sesión mediante el correo registrado.
 2. En **Roles y permisos** se elige un ámbito y se seleccionan capacidades del catálogo. Cambiar un rol modifica las capacidades de todas sus asignaciones.
 3. En **Accesos por sitio** se vinculan cuenta, sitio y rol. Se puede guardar un rol distinto en una membresía existente o eliminarla para revocar el acceso. Una cuenta puede tener roles distintos en varios sitios. El administrador global puede trabajar en los sitios sin asignarse membresías.
 4. En **Permisos globales** se asignan roles globales a otras cuentas. Administrar, revisar y publicar plantillas requieren capacidades independientes. Para cambiar una concesión se revoca y se crea otra. La siguiente petición comprueba la autoridad vigente de cualquier sesión abierta.
