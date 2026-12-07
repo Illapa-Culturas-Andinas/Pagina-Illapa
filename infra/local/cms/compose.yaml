@@ -17,13 +17,15 @@ services:
       - cms_pgdata:/var/lib/postgresql/data
       - ../../../infrastructure/database/roles.sql:/docker-entrypoint-initdb.d/10-illapa-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U illapa -d illapa_cms"]
+      # The temporary initdb server listens only on a Unix socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U illapa -d illapa_cms"]
       interval: 5s
       timeout: 3s
       retries: 18
     networks: [backend]
 
   cms:
+    image: ${COMPOSE_PROJECT_NAME:-illapa-cms-local}-cms:local
     build:
       context: ../../..
       dockerfile: infra/local/cms/Dockerfile.dev
@@ -44,11 +46,11 @@ services:
       CMS_API_DOCS_ENABLED: ${CMS_API_DOCS_ENABLED:-false}
       CMS_API_DOCS_BASIC_USER: ${CMS_API_DOCS_BASIC_USER:-}
       CMS_API_DOCS_BASIC_PASSWORD: ${CMS_API_DOCS_BASIC_PASSWORD:-}
-      # TER-13 public read allowlist (comma-separated site ids). Empty: valid /public/v1 requests answer 503.
+      # TER-13 public read allowlist (comma-separated site ids). Empty keeps v1 and v2 closed.
       PUBLIC_READ_SITE_IDS: ${PUBLIC_READ_SITE_IDS:-}
       ILLAPA_MEDIA_DIR: /var/lib/illapa/media
     ports:
-      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:${CMS_HOST_PORT:-3001}:3001"
     volumes:
       # Edit CMS sources on Windows and hot-reload them inside the container.
       - ../../..:/workspace
