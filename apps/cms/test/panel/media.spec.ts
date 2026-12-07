@@ -1,5 +1,11 @@
 import { test, expect, type Browser } from '@playwright/test'
-import { selectSite } from './editorial-context'
+import { selectSite, waitForAdminShell } from './editorial-context'
+
+async function reloadMediaPanel(page: import('@playwright/test').Page) {
+  await page.reload()
+  await waitForAdminShell(page)
+  await expect(page.getByRole('combobox', { name: 'Sitio', exact: true })).toHaveValue('ter10-en')
+}
 
 async function mediaPanel(browser: Browser, role: string) {
   const page = await browser.newPage()
@@ -10,7 +16,8 @@ async function mediaPanel(browser: Browser, role: string) {
   await page.waitForURL('**/admin')
   await selectSite(page, 'ter10-en')
   await page.goto('/admin/medios')
-  await page.getByRole('combobox', {name:'Sitio',exact:true}).selectOption('ter10-en')
+  await waitForAdminShell(page)
+  await expect(page.getByRole('combobox', {name:'Sitio',exact:true})).toHaveValue('ter10-en')
   return page
 }
 
@@ -35,8 +42,7 @@ test('publicación de un documento por tres operadores en el panel', async ({bro
   const reviewer = await mediaPanel(browser,'reviewer')
   await section(reviewer).getByRole('button',{name:'Devolver'}).click()
   await expect(reviewer.getByRole('main').getByRole('status')).toContainText('returned')
-  await editor.reload()
-  await editor.getByRole('combobox',{name:'Sitio',exact:true}).selectOption('ter10-en')
+  await reloadMediaPanel(editor)
   await section(editor).getByRole('button',{name:'Corregir con una nueva revisión'}).click()
   await expect(editor.getByLabel('Título en el idioma del sitio')).toHaveValue(title)
   title += ' corregido'
@@ -45,8 +51,7 @@ test('publicación de un documento por tres operadores en el panel', async ({bro
   await editor.getByRole('button',{name:'Crear borrador'}).click()
   await section(editor).getByRole('button',{name:'Enviar a revisión'}).click()
   await expect(editor.getByRole('main').getByRole('status')).toContainText('in-review')
-  await reviewer.reload()
-  await reviewer.getByRole('combobox',{name:'Sitio',exact:true}).selectOption('ter10-en')
+  await reloadMediaPanel(reviewer)
   await section(reviewer).getByRole('button',{name:'Aprobar'}).click()
   await expect(reviewer.getByRole('main').getByRole('status')).toContainText('approved')
   const publisher = await mediaPanel(browser,'publisher')
@@ -63,8 +68,7 @@ test('publicación de un documento por tres operadores en el panel', async ({bro
   await section(publisher).getByRole('button',{name:'Retirar publicación'}).click()
   await expect(publisher.getByRole('main').getByRole('status')).toContainText('withdrawn')
   expect((await publisher.request.head(url)).status()).toBe(404)
-  await publisher.reload()
-  await publisher.getByRole('combobox',{name:'Sitio',exact:true}).selectOption('ter10-en')
+  await reloadMediaPanel(publisher)
   await expect(section(publisher)).toContainText('Retirado: Permiso finalizado')
   await expect(section(publisher).getByRole('button',{name:'Retirar publicación'})).toHaveCount(0)
   await Promise.all([editor.close(), reviewer.close(), publisher.close()])
