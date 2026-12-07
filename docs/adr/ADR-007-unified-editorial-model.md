@@ -51,6 +51,8 @@ La navegación principal contiene **Usuarios**, **Categorías**, **Páginas** y 
 
 Ocultar una colección de la navegación no se considera control de seguridad: la autorización sigue en `access`, hooks, comando editorial, roles PostgreSQL y guardias de base de datos.
 
+**Actualización TER-43 (07-12-2026, corrección funcional, pendiente de revisión independiente y aceptación):** la navegación plana se sustituye por módulos desplegables con submódulos (Usuarios, Categorías, Páginas, Plantillas, Componentes y, como acceso secundario, Configuración), derivados de un árbol tipado único con breadcrumbs, regreso contextual y estado en la URL. La agrupación anterior de Configuración se reorganiza por responsabilidad (sitios y mercados, ajustes del sitio por sección, medios, políticas con sus delegaciones, tipos declarativos con registros y exposiciones, contenido heredado como acceso técnico); la consulta de permisos y la auditoría pasan a Usuarios. Contrato y comportamiento: [ADMIN_NAVIGATION](../content-model/ADMIN_NAVIGATION.md).
+
 ### 2.2 Sitio administrativo activo
 
 Se distinguen explícitamente `siteId` (identidad estable), `market`, `primaryLocale` (idioma del contenido del sitio) y `adminLocale` (idioma de la interfaz, fijo en español).
@@ -63,7 +65,7 @@ Se distinguen explícitamente `siteId` (identidad estable), `market`, `primaryLo
 - La cookie **solo estrecha** el alcance: `readSite` pasa a devolver `membresías ∩ {sitio activo}`. Una cookie manipulada hacia un sitio sin membresía produce un conjunto vacío, nunca más acceso. El comando editorial vuelve a comprobar la membresía en la transacción (comportamiento actual).
 - Las creaciones toman el sitio activo como `siteId` por defecto; el servidor rechaza cualquier `siteId` fuera de las membresías.
 - El espacio editorial deriva su sitio del sitio activo del servidor y deja de mantener una selección propia. Antes de guardar o recargar compara ambos: si otra pestaña cambió el sitio activo, conserva el borrador local y pide confirmación, en lugar de guardar en un sitio y recargar desde otro. Los manejadores `GET/POST /api/editorial/active-site` (`editorial/activeSite.ts`) se registran en la misma entrega que el selector de cabecera (`admin/SiteSelector.tsx`) y esta sincronización (`admin/EditorialWorkspace.tsx`): el espacio editorial toma su sitio del contexto del servidor, no mantiene una selección propia y vuelve a comprobar el sitio activo antes de cada guardado o transición; si otra pestaña lo cambió, bloquea la operación y conserva el borrador local.
-- Al cambiar de sitio, el editor con cambios sin guardar muestra una confirmación (guardar / descartar / cancelar) antes de recargar el contexto.
+- Al cambiar de sitio, el editor con cambios sin guardar muestra una confirmación (guardar / descartar / cancelar) antes de recargar el contexto. Con un registro o una creación abiertos en un módulo del sitio, el contexto nuevo abre el listado de ese módulo, no el registro del sitio anterior (TER-43); los módulos globales conservan su dirección.
 - El selector actualiza también el locale de Payload a `primaryLocale` para que los textos localizados de medios se muestren en el idioma del sitio. La localización de Payload se mantiene porque `media.title`/`media.alt` son localizados y las tablas `_v` contienen `published_locale`; retirarla exigiría una migración sin beneficio funcional.
 
 ### 2.3 Categorías dinámicas y jerárquicas
