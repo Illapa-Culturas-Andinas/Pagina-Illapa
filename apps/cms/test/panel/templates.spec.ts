@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { openModule, selectSite } from './editorial-context'
+import { openModule, selectEditorialDocument, selectSite } from './editorial-context'
 
 /** TER-46/47 acceptance scenarios 4–8 in a real browser: CMS panel (runtime
  * role illapa_app), public API v2 and the Next.js QA route. Requires
@@ -59,7 +59,7 @@ async function transition(page: Page, action: string, state: string) {
 }
 async function openDocument(page: Page, title: string) {
   await openModule(page, 'pages')
-  await page.locator('#editorial-document').selectOption({ label: title })
+  await selectEditorialDocument(page, title)
   await expect(page.locator('[id="title"]')).toHaveValue(title)
 }
 async function govern(editor: Page, reviewer: Page, publisher: Page, title: string) {

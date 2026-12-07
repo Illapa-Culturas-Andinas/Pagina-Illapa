@@ -191,8 +191,10 @@ try {
   await parity('neutral version 1 evidence', '/b-secundaria/', 200)
   await algorithm(visible.id, 'illapa-content/1')
   await parity('version 1 evidence of a revision with composition values', pathname, 503)
-  await algorithm(visible.id, 'illapa-content/9')
-  await parity('incompatible algorithm', pathname, 503)
+  await assert.rejects(algorithm(visible.id, 'illapa-content/9'),
+    (error: unknown) => !!error && typeof error === 'object' && 'code' in error && error.code === '23514',
+    'PostgreSQL refuses an unsupported algorithm before it can become published evidence')
+  await parity('rejected unsupported algorithm preserves the prior incompatible version 1 evidence', pathname, 503)
   for (const id of [secondary, visible.id]) await algorithm(id, 'illapa-content/2')
   await parity('valid version 2 evidence', pathname, 200)
   process.env.PUBLIC_READ_SITE_IDS = ' '
