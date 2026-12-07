@@ -37,6 +37,7 @@ import { ExposureDefinitionField as ExposureDefinitionField_a8847ed7e95aec80efb4
 import { IllapaNav as IllapaNav_35b240dedc0867cb4293a3ffe93ea301 } from '../../../admin/IllapaNav'
 import { SiteSelector as SiteSelector_fec34b476e16653bf317402fe65dff64 } from '../../../admin/SiteSelector'
 import { ModuleLinks as ModuleLinks_038fd4774fd45bedd99213775aeb91b4 } from '../../../admin/ModuleLinks'
+import { ActiveSiteProvider as ActiveSiteProvider_72a1bb10bd1415bf10d99f7b862f76b6 } from '../../../admin/ActiveSiteProvider'
 import { MediaView as MediaView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { EditorialView as EditorialView_8479265ddf735811df773cc71b5f9877 } from '../../../admin/EditorialView'
 import { UsersView as UsersView_d97db42a1a509cb27d46421c557b6051 } from '../../../admin/users/UsersView'
@@ -86,6 +87,7 @@ export const importMap = {
   "/admin/IllapaNav#IllapaNav": IllapaNav_35b240dedc0867cb4293a3ffe93ea301,
   "/admin/SiteSelector#SiteSelector": SiteSelector_fec34b476e16653bf317402fe65dff64,
   "/admin/ModuleLinks#ModuleLinks": ModuleLinks_038fd4774fd45bedd99213775aeb91b4,
+  "/admin/ActiveSiteProvider#ActiveSiteProvider": ActiveSiteProvider_72a1bb10bd1415bf10d99f7b862f76b6,
   "/admin/EditorialView#MediaView": MediaView_8479265ddf735811df773cc71b5f9877,
   "/admin/EditorialView#EditorialView": EditorialView_8479265ddf735811df773cc71b5f9877,
   "/admin/users/UsersView#UsersView": UsersView_d97db42a1a509cb27d46421c557b6051,

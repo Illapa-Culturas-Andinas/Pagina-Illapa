@@ -90,7 +90,7 @@ export async function getActiveSite(req: PayloadRequest) {
   const sites = await accessibleSites(req)
   const key = activeSiteKey(req.headers.get('cookie'))
   const active = sites.find(site => site.siteId === key) ?? null
-  return Response.json({ active: active?.siteId ?? null, sites }, { headers: { 'Cache-Control': 'no-store' } })
+  return Response.json({ actor: String(req.user!.id), active: active?.siteId ?? null, sites }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 /** POST { siteId }: select a site the identity can access. */
@@ -99,10 +99,19 @@ export async function setActiveSite(req: PayloadRequest) {
   const { secure } = requireBrowserOrigin(req.headers.get('origin'), req.headers.get('host'))
   const body: unknown = await req.json?.().catch(() => null)
   const siteId = body && typeof body === 'object' ? Reflect.get(body, 'siteId') : undefined
-  if (!body || typeof body !== 'object' || Object.keys(body).some(key => key !== 'siteId') || !isSiteKey(siteId)) {
+  if (!body || typeof body !== 'object' || Object.keys(body).some(key => !['siteId', 'onlyIfUnset', 'expectedActor'].includes(key)) || !isSiteKey(siteId) ||
+    Reflect.has(body, 'onlyIfUnset') && typeof Reflect.get(body, 'onlyIfUnset') !== 'boolean') {
     throw new APIError('Indique un sitio válido.', 400)
   }
-  const site = (await accessibleSites(req)).find(candidate => candidate.siteId === siteId)
+  if (Reflect.has(body, 'expectedActor') && Reflect.get(body, 'expectedActor') !== String(req.user!.id)) {
+    throw new APIError('La sesión cambió. Actualice el panel para continuar.', 409)
+  }
+  const sites = await accessibleSites(req)
+  const current = sites.find(candidate => candidate.siteId === activeSiteKey(req.headers.get('cookie')))
+  if (Reflect.get(body, 'onlyIfUnset') === true && current) {
+    return Response.json({ actor: String(req.user!.id), active: current.siteId, site: current, sites }, { headers: { 'Cache-Control': 'no-store' } })
+  }
+  const site = sites.find(candidate => candidate.siteId === siteId)
   if (!site) throw new APIError('No tiene acceso a ese sitio.', 403)
-  return Response.json({ active: site.siteId, site }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': activeSiteCookieHeader(site.siteId, secure) } })
+  return Response.json({ actor: String(req.user!.id), active: site.siteId, site, sites }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': activeSiteCookieHeader(site.siteId, secure) } })
 }

@@ -41,6 +41,7 @@ export function createCMSConfig(): Config { return {
       Nav: '/admin/IllapaNav#IllapaNav',
       beforeNavLinks: ['/admin/ModuleLinks#ModuleLinks'],
       actions: ['/admin/SiteSelector#SiteSelector'],
+      providers: ['/admin/ActiveSiteProvider#ActiveSiteProvider'],
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' },
         personas: { Component: '/admin/users/UsersView#UsersView', path: '/personas' },
         configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' },
