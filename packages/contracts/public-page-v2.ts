@@ -76,7 +76,7 @@ const list = <T>(value: unknown, max: number, item: (entry: unknown) => boolean)
 const link = (value: unknown) => isRecord(value) && keys(value, ['pathname', 'title']) && path(value.pathname) && str(value.title, 500)
 const image = (value: unknown) => isRecord(value) && keys(value, ['title', 'alt', 'urls']) && str(value.title) && str(value.alt) &&
   isRecord(value.urls) && imageVariants.every(variant => str((value.urls as Record<string, unknown>)[variant], 2000) && ((value.urls as Record<string, string>)[variant]).startsWith('/'))
-const externalImage = (value: unknown) => {
+export const isExternalPublicImageV2 = (value: unknown): value is ExternalPublicImageV2 => {
   if (!isRecord(value) || !keys(value, ['source', 'url', 'alt', 'license', 'credit']) || value.source !== 'external' ||
     ![value.alt, value.license, value.credit].every(item => str(item, 500) && item.trim().length > 0)) return false
   try { return validateExternalLink(value.url) === value.url } catch { return false }
@@ -89,7 +89,7 @@ const components: Record<PublicComponentV2['type'], (value: Record<string, unkno
   heading: v => [2, 3, 4, 5, 6].includes(v.level as number) && str(v.text, 500),
   'rich-text': v => rich(v.body),
   faq: v => list(v.items, 30, item => isRecord(item) && str(item.question, 500) && str(item.answer, 4000)),
-  image: v => opt(v.heading) && (image(v.image) || externalImage(v.image)),
+  image: v => opt(v.heading) && (image(v.image) || isExternalPublicImageV2(v.image)),
   video: v => (v.provider === 'youtube' || v.provider === 'vimeo') && str(v.videoId, 20) && /^[A-Za-z0-9_-]+$/.test(v.videoId as string) && str(v.title, 500),
   gallery: v => opt(v.heading) && list(v.items, 24, item => isRecord(item) && image(item.image) && opt(item.caption)),
   list: v => (v.style === 'bullet' || v.style === 'number') && list(v.items, 50, item => str(item, 1000)),
