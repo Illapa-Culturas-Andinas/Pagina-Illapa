@@ -177,6 +177,15 @@ try {
     const state = load()
     const { a, b } = state.sites
     const admin = { ...(await payload.find({ collection: 'users', overrideAccess: true, depth: 0, where: { role: { equals: 'administrator' } }, limit: 1 })).docs[0], collection: 'users' as const }
+    // No explicit legacy row still requires one independent review and no direct
+    // publication. A broader page policy must not silently replace that default.
+    await payload.create({ collection: 'editorial-policies', user: admin, overrideAccess: false,
+      data: { siteKey: b, model: 'pages', revision: 1, reviewers: 1, allowDirect: true, directProfiles: ['tour'] } })
+    assert.ok((await planLegacyMigration(payload, b)).issues.some(issue => issue.includes('tours -> pages/tour')))
+    await assert.rejects(applyLegacyMigration(payload, b), /governance differs/)
+    assert.equal((await payload.db.pool.query('SELECT count(*)::int AS n FROM legacy_site_freeze f JOIN sites s ON s.id=f.site_id WHERE s.site_id=$1', [b])).rows[0].n, 0)
+    await payload.create({ collection: 'editorial-policies', user: admin, overrideAccess: false,
+      data: { siteKey: b, model: 'pages', revision: 2, reviewers: 1 } })
     const policy = (model: 'tours' | 'pages', revision: number, reviewers: number) => payload.create({ collection: 'editorial-policies', user: admin, overrideAccess: false,
       data: { siteKey: a, model, revision, reviewers } })
     await policy('tours', 1, 2)
