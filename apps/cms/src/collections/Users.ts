@@ -61,7 +61,13 @@ export const Users: CollectionConfig = {
   slug: 'users',
   labels: { singular: 'Usuario', plural: 'Usuarios' },
   auth: { useSessions: true, maxLoginAttempts: 5, lockTime },
-  admin: { useAsTitle: 'email' },
+  disableDuplicate: true,
+  admin: {
+    useAsTitle: 'email',
+    listSearchableFields: ['email'],
+    defaultColumns: ['email', 'role', 'createdAt'],
+    description: 'Solo un administrador global puede crear cuentas. La recuperación se solicita desde el inicio de sesión. Cambiar el correo o el rol de sistema revoca las sesiones anteriores.',
+  },
   access: {
     admin: canAccessAdmin,
     read,
@@ -172,7 +178,9 @@ export const Users: CollectionConfig = {
     }],
   },
   fields: [
-    { name: 'role', label: 'Rol', type: 'select', required: true, defaultValue: 'member', options: [{ label: 'Miembro', value: 'member' }, { label: 'Administrador', value: 'administrator' }],
+    { name: 'accountAccess', type: 'ui', admin: { components: { Field: '/admin/users/AccountAccess#AccountAccess' } } },
+    { name: 'role', label: 'Rol de sistema', type: 'select', required: true, defaultValue: 'member', options: [{ label: 'Miembro', value: 'member' }, { label: 'Administrador global', value: 'administrator' }],
+      admin: { description: 'El administrador global opera en todos los sitios habilitados sin membresías. Los accesos de los miembros se asignan por sitio o mediante concesiones globales.' },
       access: { create: isAdministrator, update: isAdministrator },
     },
   ],

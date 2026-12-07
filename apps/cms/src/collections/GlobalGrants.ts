@@ -7,11 +7,12 @@ const manage = globalAccess('memberships.manage')
 
 export const GlobalGrants: CollectionConfig = {
   slug: 'global-grants',
-  labels: { singular: 'Concesión global', plural: 'Concesiones globales' },
+  labels: { singular: 'Concesión global', plural: 'Permisos globales' },
   graphQL: false,
   lockDocuments: false,
   disableDuplicate: true,
-  admin: { defaultColumns: ['user', 'role', 'createdAt'] },
+  admin: { defaultColumns: ['user', 'role', 'createdAt'],
+    description: 'Una concesión habilita las capacidades del rol en todo el CMS. Administrar, revisar y publicar plantillas son permisos independientes. Para cambiar la concesión, revóquela y cree otra con el rol correspondiente.' },
   access: { read: manage, create: manage, update: () => false, delete: manage },
   hooks: {
     beforeChange: [async ({ req, data, operation }) => {
@@ -26,8 +27,9 @@ export const GlobalGrants: CollectionConfig = {
     }],
   },
   fields: [
-    { name: 'user', label: 'Persona', type: 'relationship', relationTo: 'users', required: true, index: true, admin: { allowCreate: false } },
+    { name: 'user', label: 'Cuenta', type: 'relationship', relationTo: 'users', required: true, index: true, admin: { allowCreate: false } },
     { name: 'role', label: 'Rol global', type: 'relationship', relationTo: 'authorization-roles', required: true, index: true,
-      filterOptions: { scope: { equals: 'global' } }, admin: { allowCreate: false } },
+      filterOptions: { scope: { equals: 'global' } }, admin: { allowCreate: false,
+        description: 'Se requiere poseer cada capacidad del rol que se concede. La concesión a la propia cuenta está prohibida.' } },
   ],
 }

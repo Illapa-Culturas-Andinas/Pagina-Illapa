@@ -154,11 +154,16 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * Solo un administrador global puede crear cuentas. La recuperación se solicita desde el inicio de sesión. Cambiar el correo o el rol de sistema revoca las sesiones anteriores.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: number;
+  /**
+   * El administrador global opera en todos los sitios habilitados sin membresías. Los accesos de los miembros se asignan por sitio o mediante concesiones globales.
+   */
   role: 'member' | 'administrator';
   updatedAt: string;
   createdAt: string;
@@ -202,6 +207,8 @@ export interface Media {
   createdAt: string;
 }
 /**
+ * Identifique cada sitio por su clave estable, idioma principal, mercado y estado.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sites".
  */
@@ -226,7 +233,7 @@ export interface Site {
   createdAt: string;
 }
 /**
- * Abra una membresía y guarde el nuevo rol para actualizarla en una sola operación.
+ * Una membresía asigna un rol a una cuenta en un sitio. Cambie el rol guardando la membresía o elimínela para revocar ese acceso.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-memberships".
@@ -235,12 +242,17 @@ export interface SiteMembership {
   id: number;
   user?: (number | null) | User;
   site?: (number | null) | Site;
+  /**
+   * Las capacidades de este rol se conceden únicamente en el sitio seleccionado.
+   */
   authorizationRole?: (number | null) | AuthorizationRole;
   role?: ('editor' | 'reviewer' | 'publisher') | null;
   updatedAt: string;
   createdAt: string;
 }
 /**
+ * Un rol reúne las capacidades que se conceden desde Accesos por sitio o Permisos globales. Si cambia el rol, el cambio se aplica a todas sus asignaciones.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "authorization-roles".
  */
@@ -248,6 +260,9 @@ export interface AuthorizationRole {
   id: number;
   name: string;
   description?: string | null;
+  /**
+   * El ámbito se fija al crear el rol. Define dónde se pueden conceder sus capacidades.
+   */
   scope: 'site' | 'global';
   capabilities:
     | {
@@ -262,17 +277,24 @@ export interface AuthorizationRole {
   createdAt: string;
 }
 /**
+ * Una concesión habilita las capacidades del rol en todo el CMS. Administrar, revisar y publicar plantillas son permisos independientes. Para cambiar la concesión, revóquela y cree otra con el rol correspondiente.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "global-grants".
  */
 export interface GlobalGrant {
   id: number;
   user: number | User;
+  /**
+   * Se requiere poseer cada capacidad del rol que se concede. La concesión a la propia cuenta está prohibida.
+   */
   role: number | AuthorizationRole;
   updatedAt: string;
   createdAt: string;
 }
 /**
+ * Las políticas definen la revisión y publicación futuras por sitio, tipo de contenido y, para páginas, perfil. Cada cambio se registra como una versión nueva.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "editorial-policies".
  */
@@ -313,6 +335,8 @@ export interface EditorialPolicy {
   createdAt: string;
 }
 /**
+ * Registre una decisión de delegación o revocación de políticas en un solo sitio. Las decisiones previas permanecen en el historial.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "policy-delegations".
  */
