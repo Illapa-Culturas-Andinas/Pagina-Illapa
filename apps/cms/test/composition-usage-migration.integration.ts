@@ -24,6 +24,7 @@ try {
     const baseline = (await db.execute(evidence)).rows
     const security = sql`SELECT proowner,proacl,prosecdef,proconfig FROM pg_proc WHERE oid='public.illapa_page_version_usage(text)'::regprocedure`
     const acl = (await db.execute(security)).rows
+    assert.deepEqual(acl[0].proconfig, ['search_path=pg_catalog, public, pg_temp'], 'temporary relations cannot shadow trusted catalog or public relations')
     const guards = sql`SELECT tgname,tgenabled FROM pg_trigger WHERE tgrelid='public.template_page_links'::regclass ORDER BY tgname`
     const triggers = (await db.execute(guards)).rows
     const versions = sql`SELECT id,md5(row_to_json(v)::text) AS hash FROM _pages_v v ORDER BY id`
