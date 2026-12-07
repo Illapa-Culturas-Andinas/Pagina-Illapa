@@ -148,8 +148,10 @@ export function validateContent(fields: Field[], content: Record<string, unknown
   }
   // Public route projection may add a root, the current route and up to 20
   // ancestors to the published relations. Keep the total below its 200-row bound.
-  // Only effective references are published (saveReferences), so only they count.
-  if (complete && refs.filter(ref => ref.collection !== 'media' && !ref.retained).length > 178) {
+  // Every linkable reference counts, retained ones too: the published index holds
+  // them all (saveReferences, R2-2), because a template publication can make a
+  // retained component effective again without republishing the page.
+  if (complete && refs.filter(ref => ref.collection !== 'media' && ref.collection !== 'templates').length > 178) {
     fail('demasiadas referencias publicables (máximo 178)')
   }
   if (complete && record(content.cta) && Object.values(content.cta).some(value => typeof value === 'string' && value.trim())) {
@@ -213,8 +215,21 @@ export async function authorizeReferences(req: PayloadRequest, refs: Reference[]
 }
 
 /** Ledger of the revision `version` written or published in this transaction.
- * The draft slot keeps every editorial reference; the published slot only the
- * references of the effective composition (A3), the ones the public read uses. */
+ * Both slots keep EVERY editorial reference of the revision, retained ones
+ * included (R2-2): which components are effective is decided at read time by
+ * the latest template publication (resolveComposition), so a restored slot, a
+ * recovered anchor or fixed → flexible must find its links without republishing
+ * the page. The index is a lookup, never an exposure list; its consumers filter
+ * explicitly:
+ *   - public/v1.ts and v2.ts resolve a link only when the projection of an
+ *     effective component asks for it (hidden or inactive components are never
+ *     projected), and only to published routes of the same active site;
+ *   - listings, categories, terms, related hubs and route stability filter by
+ *     top-level field paths (primaryCategory, categories, tags, parent, the
+ *     relationship named like its collection); component references are always
+ *     `sections.…` paths and never match them;
+ *   - "in use" checks (term parent, workspace inbound list) see retained links
+ *     too, which is the conservative answer: they can become effective again. */
 export async function saveReferences(req: PayloadRequest, refs: Reference[], collection: string, id: string, slot: 'draft' | 'published', version: string) {
   const db = await transactionDB(req)
   await db.execute(sql`DELETE FROM content_links WHERE collection = ${collection} AND document_id = ${id} AND slot = ${slot}`)
@@ -228,6 +243,6 @@ export async function saveReferences(req: PayloadRequest, refs: Reference[], col
     if (!site) throw new APIError('Editorial resource unavailable', 403)
     await saveTemplateLink(db as unknown as DB, id, slot, Number(site.site_id), version, linked ? linked.composition.template : null, linked?.composition.sections)
   }
-  for (const ref of refs) if (ref.collection !== 'media' && ref.collection !== 'templates' && !(slot === 'published' && ref.retained)) await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
+  for (const ref of refs) if (ref.collection !== 'media' && ref.collection !== 'templates') await db.execute(sql`INSERT INTO content_links (collection, document_id, slot, target_collection, target_id, field_path)
     VALUES (${collection}, ${id}, ${slot}, ${ref.collection}, ${ref.id}, ${ref.path}) ON CONFLICT DO NOTHING`)
 }

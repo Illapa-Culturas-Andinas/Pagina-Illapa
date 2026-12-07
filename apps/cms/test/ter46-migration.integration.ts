@@ -7,9 +7,13 @@
  *     composition/instance fields, and whose v1 output is unchanged; no template,
  *     ledger row or promotion was invented.
  *   TER46_PHASE=rehearsal  (as the schema owner, ILLAPA_ALLOW_DESTRUCTIVE_DOWN
- *     and the OID-bound disposable marker) down of both migrations and up again
- *     inside one transaction that is rolled back: approved evidence is identical
- *     at every step and the composition schema disappears and comes back.
+ *     and the OID-bound disposable marker) down of TER-46/47 AND of every
+ *     migration registered after them, in reverse order, then up again in order,
+ *     inside one transaction that is rolled back. The dependents are taken from
+ *     the migration index (src/migrations/index.ts), so migrations added later
+ *     (capability matrix, review capability, other units) are rehearsed too.
+ *     Approved evidence is identical at every step; the composition schema, the
+ *     template capability guards and the runtime ACL disappear and come back.
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -19,8 +23,7 @@ import config from '../src/payload.config'
 import { fingerprint, fingerprintAlgorithm, verifiesFingerprint } from '../src/editorial/fingerprint'
 import { readPublicPageV2 } from '../src/public/v2'
 import { readPublicContent } from '../src/public/v1'
-import * as ter46 from '../src/migrations/20261205_232030_ter46_templates'
-import * as ter47 from '../src/migrations/20261205_233000_ter47_promotions'
+import { migrations } from '../src/migrations'
 
 type Baseline = { revisions: { collection: string; document_id: string; version_id: string; content_hash: string }[]
   pages: { siteId: string; pathname: string; v2: { components: Record<string, unknown>[] } & Record<string, unknown>; v1: unknown }[] }
@@ -72,25 +75,52 @@ try {
   } else {
     assert.equal(process.env.ILLAPA_ALLOW_DESTRUCTIVE_DOWN, 'disposable-only')
     const req = await createLocalReq({}, payload)
+    const first = migrations.findIndex(item => item.name === '20261205_232030_ter46_templates')
+    assert.ok(first >= 0 && migrations[first + 1]?.name === '20261205_233000_ter47_promotions', 'TER-46/47 registered in order')
+    const chain = migrations.slice(first)
+    const applied = new Set((await payload.db.pool.query<{ name: string }>('SELECT name FROM payload_migrations')).rows.map(row => row.name))
+    assert.deepEqual(chain.filter(item => !applied.has(item.name)).map(item => item.name), [], 'the whole chain is applied before the rehearsal')
     const rollback = new Error('End disposable rehearsal')
     await assert.rejects(payload.db.drizzle.transaction(async db => {
       const evidence = sql`SELECT collection, document_id, version_id, content_hash FROM editorial_revisions ORDER BY collection, document_id, version_id`
       const before = (await db.execute(evidence)).rows
       const scalar = async (query: ReturnType<typeof sql>) => Object.values((await db.execute<Record<string, unknown>>(query)).rows[0])[0]
-      await ter47.down({ db, req, payload })
-      await ter46.down({ db, req, payload })
+      // Guards and ACL the chain installs (template evidence, capability matrix, review capability).
+      const guards = () => scalar(sql`SELECT count(*)::integer FROM pg_trigger WHERE tgname = 'illapa_template_capability' AND NOT tgisinternal`)
+      const runtimeACL = () => scalar(sql`SELECT CASE WHEN to_regclass('public.template_publications') IS NULL THEN NULL ELSE jsonb_build_object(
+        'publicationsUpdate', has_table_privilege('illapa_app', 'template_publications', 'UPDATE'),
+        'publicationsDelete', has_table_privilege('illapa_app', 'template_publications', 'DELETE'),
+        'promotionsDelete', has_table_privilege('illapa_app', 'template_promotions', 'DELETE'),
+        'revisionsUpdate', has_table_privilege('illapa_app', 'template_revisions', 'UPDATE'),
+        'eventsDelete', has_table_privilege('illapa_app', 'template_events', 'DELETE'),
+        'resourcesDelete', has_table_privilege('illapa_app', 'template_resources', 'DELETE'),
+        'eventsSequence', has_sequence_privilege('illapa_app', pg_get_serial_sequence('template_events', 'id'), 'USAGE'),
+        'publicationsInsert', has_table_privilege('illapa_app', 'template_publications', 'INSERT')) END`)
+      const reviewMapping = () => scalar(sql`SELECT CASE WHEN to_regprocedure('public.illapa_template_capability_for(text)') IS NULL THEN NULL
+        ELSE illapa_template_capability_for('approve') END`)
+      const installed = { guards: await guards(), acl: await runtimeACL(), approve: await reviewMapping(),
+        review: await scalar(sql`SELECT count(*)::integer FROM authorization_capability_catalog WHERE capability = 'templates.review'`) }
+      assert.deepEqual(installed, { guards: 2, approve: 'templates.review', review: 1, acl: { publicationsUpdate: false, publicationsDelete: false, promotionsDelete: false,
+        revisionsUpdate: false, eventsDelete: false, resourcesDelete: false, eventsSequence: false, publicationsInsert: true } }, 'guards and ACL before the rehearsal')
+      for (const item of [...chain].reverse()) await item.down({ db, req, payload } as never)
       assert.equal(await scalar(sql`SELECT to_regclass('public.template_publications') IS NULL AND to_regclass('public.templates') IS NULL`), true)
       assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name LIKE '%pages%' AND column_name IN ('instance_id', 'slot', 'placement', 'anchor', 'hidden', 'template_id', 'version_template_id')`), 0)
       assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name = 'editorial_revisions' AND column_name = 'fingerprint_algorithm'`), 0)
+      assert.deepEqual({ guards: await guards(), acl: await runtimeACL(), approve: await reviewMapping() }, { guards: 0, acl: null, approve: null }, 'down removes the guards')
       assert.deepEqual((await db.execute(evidence)).rows, before, 'down keeps every approved revision')
-      await ter46.up({ db, req, payload })
-      await ter47.up({ db, req, payload })
+      for (const item of chain) await item.up({ db, req, payload } as never)
       assert.equal(await scalar(sql`SELECT count(*)::integer FROM information_schema.columns WHERE table_name LIKE '%pages%blocks%' AND column_name = 'hidden'`), 28)
       assert.deepEqual((await db.execute(evidence)).rows, before, 'up keeps every approved revision')
+      assert.deepEqual({ guards: await guards(), acl: await runtimeACL(), approve: await reviewMapping(),
+        review: await scalar(sql`SELECT count(*)::integer FROM authorization_capability_catalog WHERE capability = 'templates.review'`) }, installed,
+        'up restores the capability guards and the runtime ACL')
+      // The privilege matrix can be re-applied without re-granting template evidence.
+      await db.execute(sql`SELECT illapa_apply_privileges()`)
+      assert.deepEqual(await runtimeACL(), installed.acl, 'illapa_apply_privileges() keeps the revocations')
       assert.equal(await scalar(sql`SELECT count(*)::integer FROM editorial_revisions WHERE fingerprint_algorithm <> 'illapa-content/1'`), 0, 'existing revisions read as version 1')
       throw rollback
     }), error => error === rollback)
-    console.log('TER-46/47 down/up rehearsal on the populated clone passed (rolled back)')
+    console.log(`TER-46/47 down/up rehearsal on the populated clone passed (rolled back): ${chain.map(item => item.name).join(', ')}`)
   }
 } finally {
   await payload.destroy()

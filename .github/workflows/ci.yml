@@ -497,6 +497,7 @@ jobs:
       ILLAPA_QA_PAGES: "true"
       NEXT_PUBLIC_SITE_READY: "false"
       UNIFIED_E2E: "1"
+      TER46_E2E: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -519,6 +520,8 @@ jobs:
       - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
       - name: Seed three market sites and synthetic accounts (as illapa_app)
         run: pnpm --filter @illapa/cms exec payload run test/unified-e2e-setup.ts
+      - name: Seed global templates and independent template reviewers (as illapa_app)
+        run: pnpm --filter @illapa/cms exec payload run test/ter46-e2e-setup.ts
       - run: pnpm --filter @illapa/cms build
       - run: pnpm --filter @illapa/web build
       - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
@@ -531,7 +534,7 @@ jobs:
             if curl -s -o /dev/null http://127.0.0.1:3001/api/sites && curl -s -o /dev/null http://127.0.0.1:3000/qa/es/; then break; fi
             sleep 2
           done
-          pnpm --filter @illapa/cms exec playwright test unified-pages.spec.ts authorization.spec.ts
+          pnpm --filter @illapa/cms exec playwright test unified-pages.spec.ts authorization.spec.ts templates.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -539,6 +542,53 @@ jobs:
           path: |
             apps/cms/playwright-report
             apps/cms/test-results
+
+  templates-integration:
+    # TER-46/47: real workflow, reactivation, populated migration and rollback.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: illapa_templates_test
+          POSTGRES_USER: illapa
+          POSTGRES_PASSWORD: ci_only_not_a_real_secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U illapa -d illapa_templates_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ILLAPA_DB_OWNER_PASSWORD: owner_ci_only_not_a_real_secret
+      ILLAPA_DB_APP_PASSWORD: app_ci_only_not_a_real_secret
+      ILLAPA_DB_READONLY_PASSWORD: readonly_ci_only_not_a_real_secret
+      PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
+      ILLAPA_ATTESTATION_KEY_ID: ci-1
+      ILLAPA_ATTESTATION_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+      PUBLIC_READ_SITE_IDS: illapa-en,illapa-es,illapa-pt
+      ILLAPA_MEDIA_DIR: /tmp/illapa-templates-media
+      ILLAPA_E2E_PASSWORD: ci-only-e2e-password-not-a-secret
+      ILLAPA_E2E_EMAIL_PREFIX: e2e
+      POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Template workflows, restored references and unavailable media (as illapa_app)
+        run: bash .github/scripts/templates-integration.sh
+      - name: Populated pre-template migration and complete dependent down/up chain
+        run: bash .github/scripts/ter46-migration.sh
 
   public-read-budget:
     # TER-34: deterministic SQL budgets and snapshot behaviour. Latency is not gated

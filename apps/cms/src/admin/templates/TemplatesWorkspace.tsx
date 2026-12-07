@@ -14,7 +14,8 @@ type PageRef = { pageId: string; siteId: string; title: string; revision: 'draft
 type Impact = { hash: string; fromVersion: number | null; fromMode: string | null; toMode: string; pages: PageRef[]; sites: { siteId: string; name: string; pages: number }[]
   added: { slotId: string; label: string; type: string }[]; removed: { slotId: string; label: string; type: string; pages: PageRef[] }[]; reordered: boolean
   adopted: { page: PageRef; slotId: string }[]; anchorConflicts: { page: PageRef; hidden: boolean }[]; fixedLocals: { page: PageRef; hidden: boolean }[]
-  incompatible: { page: PageRef; slotId: string; expected: string; found: string }[] }
+  incompatible: { page: PageRef; slotId: string; expected: string; found: string }[]
+  unavailableMedia: { page: PageRef; instance: string; slotId: string | null; media: string[] }[] }
 type Selected = { id: number; revision: number; state: string; author: number; origin: string; title: string; description: string | null; structure: Structure
   impact: Impact | null; impactError: string | null; pending: { slotId: string; preparedBy: number }[]
   events: { id: number; revision: number; actor: string; actor_id: number; action: string; mode: string | null; occurred_at: string }[]
@@ -22,7 +23,11 @@ type Selected = { id: number; revision: number; state: string; author: number; o
   promotions: { slot_id: string; source_page: string; source_site: string; source_instance: string; revision: number }[]
   restorable: Slot[] }
 type ListItem = { id: number; title: string; mode: string; revision: number; state: string; published_version: number | null; pages: number }
-type Workspace = { actor: number; templates: ListItem[]; more: boolean; slotTypes: { value: string; label: string }[]; selected?: Selected }
+/** What the server lets this person do (R2-4): reading needs any template
+ * capability; editing, reviewing and publishing are separate. The server
+ * decides every command again; this only hides what would be refused. */
+type Can = { manage: boolean; review: boolean; publish: boolean; direct: boolean }
+type Workspace = { actor: number; can: Can; templates: ListItem[]; more: boolean; slotTypes: { value: string; label: string }[]; selected?: Selected }
 type PageItem = { id: number; title: string; template_id: number | null }
 type Sources = { sites: { site_id: string; name: string; status: string }[]; pages?: PageItem[]; more?: boolean; selectedPage?: PageItem
   page?: { id: string; title: string; template: number | null; components: { index: number; instanceId: string | null; type: string; label: string; slot: string | null; hidden: boolean; summary: string }[] } }
@@ -141,14 +146,16 @@ export function TemplatesWorkspace() {
 
   const state = selected?.state
   const pending = selected?.pending ?? []
-  const canPublish = selected && selected.impact && reviewed && !dirty && !busy && state !== 'published' && selected.impact.incompatible.length === 0
+  const can: Can = workspace?.can ?? { manage: false, review: false, publish: false, direct: false }
+  const readOnly = !can.manage
+  const canPublish = selected && selected.impact && reviewed && !dirty && !busy && state !== 'published' && selected.impact.incompatible.length === 0 && selected.impact.unavailableMedia.length === 0
   return <main className="editorial-workspace templates-workspace">
     <header className="editorial-header">
       <div><p className="editorial-eyebrow">CONTENIDO / PLANTILLAS</p><h1>Plantillas globales</h1>
         <p>Estructuras compartidas por todos los sitios. Las páginas vinculadas aplican la última versión publicada al leerse; cada página conserva sus propios datos.</p></div>
       <div className="editorial-header-actions">
-        <button type="button" className="editorial-button" disabled={busy} onClick={() => select(null)}>Nueva plantilla</button>
-        <button type="button" className="editorial-button editorial-button--primary" disabled={busy || !form || !dirty && !!selected} onClick={() => void save()}>Guardar borrador de plantilla</button>
+        {can.manage && <button type="button" className="editorial-button" disabled={busy} onClick={() => select(null)}>Nueva plantilla</button>}
+        {can.manage && <button type="button" className="editorial-button editorial-button--primary" disabled={busy || !form || !dirty && !!selected} onClick={() => void save()}>Guardar borrador de plantilla</button>}
       </div>
     </header>
     {error && <p className="editorial-message editorial-message--error" role="alert">{error}{!busy && <> <button type="button" onClick={() => void load(selectedId)}>Volver a cargar la plantilla</button></>}</p>}
@@ -161,8 +168,10 @@ export function TemplatesWorkspace() {
     </div>}
     <div className="editorial-layout">
       <div className="editorial-main">
-        {form && <section className="editorial-card" aria-labelledby="template-structure-title">
+        {readOnly && <p className="editorial-hint" data-testid="template-read-only">Consulta de revisión y publicación: puede leer la estructura, el impacto y el historial; la edición requiere la gestión de plantillas.</p>}
+        {form && (selected || can.manage) && <section className="editorial-card" aria-labelledby="template-structure-title">
           <h2 id="template-structure-title">{selected ? 'Estructura del borrador' : 'Nueva plantilla'}</h2>
+          <fieldset className="template-structure-fields" disabled={readOnly}>
           <div className="editorial-field"><label htmlFor="template-title">Título *</label>
             <input id="template-title" value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></div>
           <div className="editorial-field"><label htmlFor="template-description">Descripción</label>
@@ -196,26 +205,27 @@ export function TemplatesWorkspace() {
               <ul>{selected.restorable.filter(slot => !form.structure.slots.some(item => item.slotId === slot.slotId)).map(slot => <li key={slot.slotId}>
                 {slot.label} ({typeLabel(slot.type)}){slot.source ? ' · incorporado desde una página' : ''} <button type="button" disabled={busy} onClick={() => setSlots([...form.structure.slots, slot])}>Restaurar «{slot.label}»</button></li>)}</ul></div>}
           </fieldset>
+          </fieldset>
         </section>}
         {selected && <section className="editorial-card editorial-publication" aria-labelledby="template-flow-title">
           <p className="editorial-eyebrow">FLUJO DE LA PLANTILLA</p><h2 id="template-flow-title">Revisión y publicación</h2>
           <p className="editorial-card-description">Una persona distinta de la autora aprueba cada revisión. La publicación directa queda registrada como tal. Los borradores nunca afectan a las páginas públicas.</p>
           {dirty && <p className="editorial-hint">Guarde el borrador antes de una acción del flujo.</p>}
           <div className="editorial-actions" aria-label="Acciones de la plantilla">
-            {['draft', 'rejected'].includes(state ?? '') && <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('submit', 'Enviada a revisión.')}>Enviar plantilla a revisión</button>}
-            {state === 'in-review' && <><button className="editorial-button editorial-button--primary" disabled={busy || dirty} onClick={() => void transition('approve', 'Revisión aprobada.')}>Aprobar revisión de plantilla</button>
+            {can.manage && ['draft', 'rejected'].includes(state ?? '') && <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('submit', 'Enviada a revisión.')}>Enviar plantilla a revisión</button>}
+            {can.review && state === 'in-review' && <><button className="editorial-button editorial-button--primary" disabled={busy || dirty} onClick={() => void transition('approve', 'Revisión aprobada.')}>Aprobar revisión de plantilla</button>
               <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('reject', 'Revisión rechazada.')}>Rechazar revisión de plantilla</button></>}
-            {['in-review', 'approved', 'rejected'].includes(state ?? '') && <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('return', 'Devuelta a borrador.')}>Devolver plantilla a borrador</button>}
+            {can.review && ['in-review', 'approved', 'rejected'].includes(state ?? '') && <button className="editorial-button" disabled={busy || dirty} onClick={() => void transition('return', 'Devuelta a borrador.')}>Devolver plantilla a borrador</button>}
           </div>
           {selected.impact ? <ImpactPanel impact={selected.impact} typeLabel={typeLabel} />
             : <p className="field-warning" role="alert">No se pudo evaluar el impacto: {selected.impactError ?? 'error desconocido'}. La publicación queda bloqueada; el resto del editor y el historial siguen disponibles.{' '}
               <button type="button" disabled={busy} onClick={() => void load(selected.id)}>Volver a evaluar el impacto</button></p>}
-          {state !== 'published' && selected.impact && <>
+          {can.publish && state !== 'published' && selected.impact && <>
             <label className="impact-confirmation" htmlFor="impact-reviewed"><input id="impact-reviewed" type="checkbox" checked={reviewed} onChange={event => setReviewed(event.target.checked)} /> He revisado el impacto en páginas y sitios</label>
             {pending.length > 0 && <p className="editorial-hint" data-testid="pending-promotions">Esta revisión incorpora {pending.length === 1 ? 'un componente promovido' : `${pending.length} componentes promovidos`} desde páginas: requiere revisión y aprobación independiente (de alguien que no preparó la incorporación); no admite publicación directa.</p>}
             <div className="editorial-actions">
               {state === 'approved' && <button className="editorial-button editorial-button--primary" disabled={!canPublish} onClick={() => void transition('publish', 'Plantilla publicada.', { impactHash: selected.impact!.hash })}>Publicar revisión aprobada</button>}
-              {pending.length === 0 && <button className="editorial-button" disabled={!canPublish} onClick={() => { if (window.confirm('La publicación directa omite la revisión independiente y queda registrada como directa. ¿Continuar?')) void transition('publish', 'Plantilla publicada directamente.', { impactHash: selected.impact!.hash, direct: true }) }}>Publicar directamente (administración global)</button>}
+              {can.direct && pending.length === 0 && <button className="editorial-button" disabled={!canPublish} onClick={() => { if (window.confirm('La publicación directa omite la revisión independiente y queda registrada como directa. ¿Continuar?')) void transition('publish', 'Plantilla publicada directamente.', { impactHash: selected.impact!.hash, direct: true }) }}>Publicar directamente (administración global)</button>}
             </div>
           </>}
         </section>}
@@ -224,7 +234,7 @@ export function TemplatesWorkspace() {
           <h3>Versiones publicadas</h3>
           {selected.publications.length ? <ol className="template-publications">{[...selected.publications].reverse().map(item => <li key={item.version}>
             Versión {item.version} (revisión {item.revision}) · {item.mode === 'direct' ? 'publicación directa' : `aprobada por usuario #${item.approver}`} · publicada por usuario #{item.publisher} · {item.publishedAt} · {item.structure.slots.length} componentes, {modeLabel(item.structure.mode).toLowerCase()}
-            {' '}<button type="button" disabled={busy || dirty} onClick={() => void transition('restore', `Estructura de la versión ${item.version} restaurada en un borrador nuevo.`, { version: item.version })}>Restaurar estructura de la versión {item.version}</button>
+            {can.manage && <>{' '}<button type="button" disabled={busy || dirty} onClick={() => void transition('restore', `Estructura de la versión ${item.version} restaurada en un borrador nuevo.`, { version: item.version })}>Restaurar estructura de la versión {item.version}</button></>}
           </li>)}</ol> : <p>Sin publicaciones.</p>}
           <h3>Decisiones</h3>
           <ul>{selected.events.map(item => <li key={item.id}>{item.occurred_at}: {actionLabels[item.action] ?? item.action}{item.mode ? ` (${item.mode === 'direct' ? 'directa' : 'aprobada'})` : ''} · revisión {item.revision} · {item.actor}</li>)}</ul>
@@ -246,8 +256,8 @@ export function TemplatesWorkspace() {
           {templates.error && <p className="field-warning" role="alert">{templates.error} <button type="button" onClick={templates.retry}>Reintentar la lista de plantillas</button></p>}
           <ul className="template-list">{templates.list?.items.map(item => <li key={item.id}>{item.title}: {modeLabel(item.mode)}, {item.pages} páginas vinculadas</li>)}</ul>
         </section>
-        <DeriveCard busy={busy} run={run} initialSite={params.get('derivar') ? params.get('sitio') : null} initialPage={params.get('derivar') ? params.get('pagina') : null} />
-        <PromoteCard busy={busy} run={run} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />
+        {can.manage && <DeriveCard busy={busy} run={run} initialSite={params.get('derivar') ? params.get('sitio') : null} initialPage={params.get('derivar') ? params.get('pagina') : null} />}
+        {can.manage && <PromoteCard busy={busy} run={run} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />}
       </aside>
     </div>
   </main>
@@ -265,6 +275,8 @@ function ImpactPanel({ impact, typeLabel }: { impact: Impact; typeLabel: (type: 
     {impact.anchorConflicts.length > 0 && <p role="note">Componentes locales cuyo componente de referencia desaparece (conflicto que la página deberá resolver; no se publican mientras tanto): {impact.anchorConflicts.map(item => pageText(item.page)).join('; ')}.</p>}
     {impact.fixedLocals.length > 0 && <p role="note">Componentes locales que una plantilla fija no publica: {impact.fixedLocals.map(item => pageText(item.page)).join('; ')}.</p>}
     {impact.incompatible.length > 0 && <p className="field-warning" role="alert">Publicación bloqueada: componentes visibles que dejarían de mostrarse: {impact.incompatible.map(item => `${pageText(item.page)}: ${item.found} → ${item.expected}`).join('; ')}.</p>}
+    {impact.unavailableMedia.length > 0 && <div className="field-warning" role="alert" data-testid="impact-unavailable-media"><p>Publicación bloqueada: estos componentes volverían a mostrarse con medios retirados o no publicados y la página dejaría de estar disponible. Corrija cada página (otro medio o el componente oculto), publíquela y vuelva a evaluar el impacto:</p>
+      <ul>{impact.unavailableMedia.map(item => <li key={`${item.page.pageId}-${item.instance}`}>Sitio {item.page.siteId} · página «{item.page.title}» (#{item.page.pageId}, publicada) · medios {item.media.map(value => `#${value}`).join(', ')}</li>)}</ul></div>}
     {impact.pages.length > 0 && <details><summary>Páginas vinculadas</summary><ul>{impact.pages.map(page => <li key={`${page.pageId}-${page.revision}`}>{pageText(page)}</li>)}</ul></details>}
   </section>
 }

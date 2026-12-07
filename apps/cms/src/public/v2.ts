@@ -85,6 +85,16 @@ const components: Readonly<Record<string, ComponentProjection>> = {
   },
 }
 
+/** Governed media a component needs to be served: the same table the
+ * projection and its media requirement use (v1.ts requiredMedia → 404 when one
+ * is missing). The template impact (editorial/composition/impactMedia.ts) uses
+ * it for components that a template publication makes effective again (R2-1). */
+export const componentHasImages = (type: unknown) => typeof type === 'string' && Object.hasOwn(components, type) && !!components[type].imageIds
+export function componentImageIds(row: Row): (string | null)[] {
+  const block = typeof row.blockType === 'string' && Object.hasOwn(components, row.blockType) ? components[row.blockType] : undefined
+  return block?.imageIds?.(row) ?? []
+}
+
 /** TER-46/47 · Effective components of a unified page: the latest publication
  * of its linked template combined with this approved revision (or, for a free
  * page, its own visible instances in stored order). Hidden instances, retired
