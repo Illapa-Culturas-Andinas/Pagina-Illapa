@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { openModule, selectEditorialDocument, selectSite } from './editorial-context'
+import { editorialSection as tab, openModule, openNewEditorial, selectEditorialDocument, selectSite } from './editorial-context'
 
 /** TER-46/47 acceptance scenarios 4–8 in a real browser: CMS panel (runtime
  * role illapa_app), public API v2 and the Next.js QA route. Requires
@@ -46,7 +46,6 @@ async function login(browser: Browser, role: string): Promise<Page> {
   if (['editor', 'reviewer', 'publisher'].includes(role)) await expect(page.getByTestId('site-selector')).toHaveValue(/^illapa-/, { timeout: 30000 })
   return page
 }
-const tab = (page: Page, name: 'Contenido' | 'SEO y relaciones' | 'Publicación') => page.getByRole('button', { name, exact: true }).click()
 async function save(page: Page) {
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(page.getByText(/Operación completada: draft/)).toBeVisible({ timeout: 30000 })
@@ -61,6 +60,7 @@ async function openDocument(page: Page, title: string) {
   await openModule(page, 'pages')
   await selectEditorialDocument(page, title)
   await expect(page.locator('[id="title"]')).toHaveValue(title)
+  await tab(page, 'Composición y componentes')
 }
 async function govern(editor: Page, reviewer: Page, publisher: Page, title: string) {
   await transition(editor, 'Enviar a revisión', 'in-review')
@@ -78,7 +78,7 @@ async function basics(page: Page, title: string, slug: string, market: string) {
   await page.locator('[id="seo.title"]').fill(`${title} | QA`)
   await page.locator('[id="seo.description"]').fill(`Descripción ${market}`)
   await page.locator('[id="seo.indexIntent"]').selectOption('noindex')
-  await tab(page, 'Contenido')
+  await tab(page, 'Composición y componentes')
 }
 async function v2(page: Page, siteId: string, slug: string): Promise<Dto> {
   const response = await page.request.get(`/public/v2/page?siteId=${siteId}&pathname=${encodeURIComponent(`/${slug}/`)}`)
@@ -146,7 +146,7 @@ test('4–5: one template, pages of three sites with their own FAQ and itinerary
   // Scenario 4: same schema and renderer, different quantities per market.
   for (const market of markets) {
     for (const page of [editor, reviewer, publisher]) await selectSite(page, market.siteId)
-    await openModule(editor, 'pages')
+    await openNewEditorial(editor, 'pages')
     await basics(editor, market.title, market.slug, market.market)
     await chooseOption(editor, '#template', templateTitle)
     for (const label of ['Introducción', 'Preguntas frecuentes', 'Itinerario']) await editor.getByRole('button', { name: `Activar ${label}`, exact: true }).click()
@@ -307,7 +307,7 @@ test('8: free page → global template → approved and published → used by an
   const [admin, admin2, editor, reviewer, publisher] = await Promise.all(['admin', 'admin2', 'editor', 'reviewer', 'publisher'].map(role => login(browser, role)))
   const freeTitle = `Libre en ${stamp}`, derivedTitle = `Derivada ${stamp}`, reuseTitle = `Reuso pt ${stamp}`
   for (const page of [editor, reviewer, publisher]) await selectSite(page, 'illapa-en')
-  await openModule(editor, 'pages')
+  await openNewEditorial(editor, 'pages')
   await basics(editor, freeTitle, `libre-${stamp}`, 'en')
   await editor.getByRole('button', { name: 'Añadir Encabezado', exact: true }).click()
   await editor.locator('[id="sections.0.text"]').fill('Free heading EN')
@@ -331,7 +331,7 @@ test('8: free page → global template → approved and published → used by an
   await reviewTemplate(admin, admin2, derivedTitle)
 
   for (const page of [editor, reviewer, publisher]) await selectSite(page, 'illapa-pt')
-  await openModule(editor, 'pages')
+  await openNewEditorial(editor, 'pages')
   await basics(editor, reuseTitle, `reuso-${stamp}`, 'pt')
   await chooseOption(editor, '#template', derivedTitle)
   await editor.getByRole('button', { name: 'Activar Encabezado 1', exact: true }).click()

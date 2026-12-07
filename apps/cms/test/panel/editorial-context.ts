@@ -10,6 +10,14 @@ export const moduleFor = (collection: string) =>
       : collection === 'site-settings' ? 'ajustes' : 'heredado'
 
 export const moduleTitle: Record<string, string> = { paginas: 'Páginas', categorias: 'Categorías', heredado: 'Contenido heredado', ajustes: 'Ajustes del sitio' }
+const listed = (collection: string) => ['pages', 'categories', 'tags'].includes(collection)
+const createLabel: Record<string, string> = { pages: 'Crear página', categories: 'Crear categoría raíz', tags: 'Crear etiqueta' }
+
+export async function editorialSection(page: Page, name: string) {
+  const workspace = page.getByTestId('editorial-workspace')
+  const title = name === 'Contenido' && listed(await workspace.getAttribute('data-collection') ?? '') ? 'Información general' : name
+  await workspace.getByRole('navigation', { name: 'Secciones editoriales' }).getByRole('button', { name: title, exact: true }).click()
+}
 
 /** Waits for the admin shell to finish loading and hydrate after login. Clicks and
  * navigations issued before hydration are silently lost or aborted by the shell. */
@@ -46,10 +54,10 @@ export async function openModule(page: Page, collection: string) {
         url.searchParams.get('siteId') === siteId && url.searchParams.get('collection') === collection && !url.searchParams.has('id')
     }),
     (async () => {
-      await page.goto(`/admin/editorial?modulo=${target}`)
+      await page.goto(`/admin/editorial?modulo=${target}${collection === 'tags' ? '&coleccion=tags' : ''}`)
       await expect(page.getByRole('heading', { level: 1, name: moduleTitle[target], exact: true })).toBeVisible()
       const type = page.locator('#editorial-type')
-      if (!['pages', 'site-settings'].includes(collection)) {
+      if (target === 'heredado' && collection !== 'tours') {
         await expect(type).toBeVisible()
         await expect(type.locator('option[value="' + collection + '"]')).toHaveCount(1)
         await type.selectOption(collection)
@@ -62,16 +70,50 @@ export async function openModule(page: Page, collection: string) {
   await expect(page.getByTestId('editorial-workspace')).toHaveAttribute('data-ready', 'true')
 }
 
+/** Opens the creation form through the module's authorized action. */
+export async function openNewEditorial(page: Page, collection: string) {
+  await openModule(page, collection)
+  if (!listed(collection)) return
+  const workspace = page.getByTestId('editorial-workspace')
+  await workspace.getByRole('link', { name: createLabel[collection], exact: true }).click()
+  await expect(workspace).toHaveAttribute('data-view', 'record')
+  await expect(workspace).toHaveAttribute('data-ready', 'true')
+}
+
 /** A heading is already visible while the selected version is still loading.
  * Wait for that exact user-selected document response, then its applied state. */
 export async function selectEditorialDocument(page: Page, title: string) {
+  const workspace = page.getByTestId('editorial-workspace')
+  const siteId = await workspace.getAttribute('data-site-id')
+  const collection = await workspace.getAttribute('data-collection')
+  if (collection && listed(collection)) {
+    if (collection === 'pages') {
+      await page.getByRole('searchbox', { name: 'Buscar páginas' }).fill(title)
+      await page.getByRole('button', { name: 'Buscar', exact: true }).click()
+    } else {
+      await page.getByRole('searchbox', { name: collection === 'tags' ? 'Buscar etiquetas' : 'Buscar categorías' }).fill(title)
+      await page.getByRole('button', { name: 'Buscar', exact: true }).click()
+    }
+    const link = workspace.getByRole('link', { name: title, exact: true })
+    await expect(link).toHaveCount(1)
+    const id = new URL((await link.getAttribute('href'))!, 'http://localhost').searchParams.get('id')
+    const [response] = await Promise.all([
+      page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return response.request().method() === 'GET' && url.pathname === '/api/editorial/workspace' &&
+          url.searchParams.get('siteId') === siteId && url.searchParams.get('collection') === collection && url.searchParams.get('id') === id
+      }),
+      link.click(),
+    ])
+    expect(response.status(), 'the selected document must load successfully').toBe(200)
+    await expect(workspace).toHaveAttribute('data-document-id', id!)
+    await expect(workspace).toHaveAttribute('data-ready', 'true')
+    return
+  }
   const selector = page.locator('#editorial-document')
   const option = selector.locator('option').filter({ hasText: new RegExp('^' + title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') })
   await expect(option).toHaveCount(1)
   const id = await option.getAttribute('value')
-  const workspace = page.getByTestId('editorial-workspace')
-  const siteId = await workspace.getAttribute('data-site-id')
-  const collection = await workspace.getAttribute('data-collection')
   if (await selector.inputValue() !== id) {
     const [response] = await Promise.all([
       page.waitForResponse(response => {

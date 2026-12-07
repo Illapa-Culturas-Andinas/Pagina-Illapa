@@ -46,9 +46,9 @@ Un registro se reconoce por el segmento de la colección de Payload (`/admin/col
 
 ### 2.1 Estado del espacio editorial en la URL
 
-`navigation/editorialUrl.ts` define y sanea los parámetros de `/admin/editorial`: `modulo`, `coleccion`, `vista=nuevo`, `id`, `pagina`, `estado`, `q` y `seccion`. Recargar, abrir una dirección directa o usar atrás y adelante reabre el mismo registro; un borrador creado recibe su dirección de registro con `replaceState`. El sitio activo no forma parte de la URL: es una preferencia de servidor que solo estrecha el alcance. Un registro que no pertenece al sitio activo, o al que la cuenta no tiene acceso, se muestra como no disponible y nunca se edita como borrador nuevo.
+`navigation/editorialUrl.ts` define y sanea los parámetros de `/admin/editorial`. `modulo`, `coleccion`, `vista=nuevo` e `id` seleccionan la vista. `pagina`, `estado`, `q`, `categoria` y `modalidad` conservan la búsqueda y los filtros al volver de una página. `padre` propone la categoría padre al crear desde el árbol. `seccion` identifica un destino de Ajustes. Recargar, abrir una dirección directa o usar atrás y adelante recupera el registro. Al guardar un borrador nuevo, `replaceState` actualiza su dirección. El sitio activo es una preferencia de servidor que estrecha el alcance. Un registro ajeno al sitio activo o inaccesible se muestra como no disponible.
 
-**Pendiente (unidades posteriores):** los listados reales con filtros (`estado`, `q`, `pagina`), las secciones de ajustes (`seccion`), las vistas `vista=*` de Plantillas y el catálogo de Componentes. Los parámetros ya se aceptan, conservan y documentan; hoy el listado de Páginas y Categorías sigue mostrando el formulario existente.
+Categorías abre un árbol de términos del sitio activo, con búsqueda por nombre o slug. Etiquetas usa el acceso del mismo módulo. Páginas abre un listado paginado por el servidor y distingue el estado de trabajo de la publicación vigente. El editor abre por separado la información general, la composición, los datos especializados cuando corresponden, SEO y relaciones, publicación e historial. Las secciones de Ajustes, las vistas de Plantillas y el catálogo de Componentes corresponden a unidades posteriores.
 
 ## 3. Comportamiento
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { openEditorial } from './editorial-context'
+import { editorialSection as tab, openEditorial, openModule, openNewEditorial, selectEditorialDocument } from './editorial-context'
 
 async function login(page: Page, role = 'editor') {
   await page.goto('/admin/login')
@@ -11,9 +11,8 @@ async function login(page: Page, role = 'editor') {
 }
 
 async function openDocument(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
-  await page.getByLabel('Documento', { exact: true }).selectOption({ label: title })
-  await page.getByRole('button', { name: 'Recargar versión guardada', exact: true }).click()
+  await openModule(page, 'pages')
+  await selectEditorialDocument(page, title)
   await expect(page.locator('[id="title"]')).toHaveValue(title)
 }
 
@@ -22,6 +21,7 @@ const diagnostics = (page: Page) => page.getByRole('region', { name: 'Diagnósti
 test('saved diagnostics are textual, accessible and inert, preserve semantic order and handle request failures', async ({ page }) => {
   await login(page)
   await openDocument(page, 'TER-43 draft diagnostics fixture')
+  await tab(page, 'Publicación')
   const panel = diagnostics(page)
   const results = panel.getByTestId('draft-diagnostics-results')
   await expect(results).toBeVisible()
@@ -55,17 +55,19 @@ test('saved diagnostics are textual, accessible and inert, preserve semantic ord
 
 test('block creation focus and semantic reordering persist while diagnostics stay on the saved version', async ({ page }) => {
   await login(page)
+  await openNewEditorial(page, 'pages')
   const suffix = Date.now().toString(36)
   const title = 'TER-43 panel diagnostics ' + suffix
   for (const [field, value] of Object.entries({
     title, summary: 'Disposable editorial diagnostics', body: 'Editor introduction', slug: `ter43-panel-${suffix}`,
     'seo.title': title, 'seo.description': 'Development only',
-  })) { await page.getByRole('button', { name: field.startsWith('seo.') ? 'SEO y relaciones' : 'Contenido', exact: true }).click(); await page.locator(`[id="${field}"]`).fill(value) }
+  })) { await tab(page, field.startsWith('seo.') ? 'SEO y relaciones' : 'Contenido'); await page.locator(`[id="${field}"]`).fill(value) }
   await page.locator('[id="seo.indexIntent"]').selectOption('noindex')
-  await page.getByRole('button', { name: 'Contenido', exact: true }).click()
+  await tab(page, 'Contenido')
   await page.locator('#page-profile').selectOption('library')
   await expect(diagnostics(page)).toHaveCount(0)
 
+  await tab(page, 'Composición y componentes')
   const sections = page.getByRole('group', { name: 'Contenido', exact: true })
   await sections.getByRole('button', { name: 'Añadir Texto con encabezado (v1)', exact: true }).click()
   await expect(sections.getByRole('group', { name: '1 Texto con encabezado (v1)', exact: true })).toBeFocused()
@@ -79,6 +81,8 @@ test('block creation focus and semantic reordering persist while diagnostics sta
   const savedResponse = page.waitForResponse(response => response.url().endsWith('/api/pages/editorial') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   const saved = await (await savedResponse).json()
+  await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
+  await tab(page, 'Publicación')
   const panel = diagnostics(page)
   await expect(panel.getByTestId('draft-diagnostics-results')).toBeVisible()
   await expect(panel).toContainText('No se detectaron problemas')
@@ -88,11 +92,15 @@ test('block creation focus and semantic reordering persist while diagnostics sta
   await expect(panel.locator('script, img, canvas, iframe')).toHaveCount(0)
   expect(await page.evaluate(() => Reflect.get(window, '__ter43'))).toBeUndefined()
 
+  await tab(page, 'Composición y componentes')
   await page.locator('[id="sections.0.heading"]').fill('Heading saved after reorder')
+  await tab(page, 'Publicación')
   await expect(panel).toContainText('Hay cambios sin guardar')
   await expect(panel).not.toContainText('Heading saved after reorder')
+  await tab(page, 'Composición y componentes')
   await sections.getByRole('button', { name: 'Subir 2 Contenido relacionado', exact: true }).click()
   await expect(sections.getByRole('button', { name: 'Bajar 1 Contenido relacionado', exact: true })).toBeFocused()
+  await tab(page, 'Publicación')
   await expect(panel).toContainText('No se detectaron problemas')
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
   await expect(panel.getByTestId('draft-diagnostics-results')).toBeVisible()

@@ -4,12 +4,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNod
 import { resolveComposition, type Issue } from '../../editorial/composition/resolve'
 import { slotTypeLabel, type TemplateStructure } from '../../editorial/composition/model'
 import { componentAllowed, componentProfile } from '../../../../../packages/contracts/components-v1'
+import { ComponentCard, type ComponentVisibility } from '../composition/ComponentCard'
+import { ComponentInsertion } from '../composition/ComponentInsertion'
+import { instanceName, keepKey, rowKey } from '../composition/keys'
 
 /** TER-46/47 · Composition of a page inside the editorial workspace: linked
  * template, inherited components with their per-page data and visibility,
  * local components anchored to stable slots, conflicts and the effective
- * order. Order and visibility are editorial data of the revision; the public
- * read applies them. No canvas, drag and drop or visual preview. */
+ * order. Every component is a card (ComponentCard) with its position, type,
+ * name, origin, visibility and restrictions; components are added only through
+ * ComponentInsertion. Order and visibility are editorial data of the revision;
+ * the public read applies them. No canvas, drag and drop or visual preview. */
 
 type Data = Record<string, unknown>
 type FieldMeta = { name: string; type: string; label?: string; fields?: FieldMeta[] }
@@ -27,16 +32,6 @@ const issueLabels: Record<Issue['kind'], string> = {
   'duplicate-source': 'La plantilla repite el origen de este componente; se muestra una sola vez.',
 }
 const text = (value: unknown) => typeof value === 'string' && value !== '' ? value : null
-
-/** Stable keys: the instance identity, or a client key for a component not yet
- * saved (carried over when its data is edited), so reordering keeps the state
- * and focus of each card. Keyed by the row object; never sent to the server. */
-const clientKeys = new WeakMap<object, string>()
-let clientKeyCount = 0
-const rowKey = (row: Data) => text(row.instanceId) ?? clientKeys.get(row) ?? (() => {
-  const key = `nuevo-${++clientKeyCount}`; clientKeys.set(row, key); return key
-})()
-const keepKey = (from: Data | undefined, to: Data) => { const key = from && clientKeys.get(from); if (key) clientKeys.set(to, key) }
 
 async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal })
@@ -90,9 +85,13 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
   const linkedLoaded = linkedState && linkedState.id === templateId ? linkedState : null
   const linked = linkedLoaded?.template ?? null
 
-  const [addType, setAddType] = useState(blocks[0]?.slug ?? '')
-  const [addPosition, setAddPosition] = useState('end')
   const [announcement, setAnnouncement] = useState('')
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
+  const toggle = (key: string) => setCollapsed(current => {
+    const next = new Set(current)
+    if (!next.delete(key)) next.add(key)
+    return next
+  })
   const structure = useMemo<TemplateStructure | null>(() => linked ? { mode: linked.mode, slots: linked.slots.map(slot => ({ ...slot, type: slot.type as never })) } : null, [linked])
   const resolution = useMemo(() => resolveComposition({ pageId: pageId || null, sections: rows,
     template: linked && structure ? { id: linked.id, version: linked.version, structure } : null }), [rows, linked, structure, pageId])
@@ -148,14 +147,30 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
     if (!window.confirm(`¿Eliminar los datos de ${what} de esta página? Para conservarlos sin publicarlos, use «Oculto en esta página».`)) return
     setRows(rows.filter((_, at) => at !== index), `${what} eliminado.`)
   }
+  const effectivePosition = (index: number) => {
+    const at = resolution.entries.findIndex(entry => entry.index === index)
+    return at < 0 ? 'sin publicar' : `${at + 1} de ${resolution.entries.length}`
+  }
+  const profile = componentProfile(data)
   const promoteHref = (row: Data) => `/admin/plantillas?promover=1&sitio=${encodeURIComponent(siteId)}&pagina=${encodeURIComponent(pageId)}&instancia=${encodeURIComponent(String(row.instanceId ?? ''))}`
 
   const localCard = (index: number) => {
     const row = rows[index], block = blockOf(row.blockType), key = rowKey(row)
     const label = `Componente local ${index + 1}: ${block?.label ?? String(row.blockType)}`
     const group = groupOf(index), position = group.findIndex(item => item.at === index)
-    return <fieldset key={key} className="composition-local" data-instance-id={String(row.instanceId ?? '')} data-origin="local">
-      <legend>{label}</legend>
+    const restrictions = [
+      ...(componentAllowed(String(row.blockType ?? ''), profile) ? [] : ['El perfil de la página no admite este tipo de componente.']),
+      'Anclado a la estructura de la plantilla: se publica en la posición elegida.',
+    ]
+    return <ComponentCard key={key} heading={label} typeLabel={block?.label ?? String(row.blockType)} name={instanceName(row)}
+      position={effectivePosition(index)} origin="local" visibility={row.hidden === true ? 'hidden' : 'visible'} restrictions={restrictions}
+      instanceId={String(row.instanceId ?? '')} expanded={!collapsed.has(key)} onToggle={() => toggle(key)} className="composition-local"
+      actions={<div className="row-actions" role="group" aria-label={`Acciones de ${label}`}>
+        <button type="button" data-move-key={key} data-direction="-1" disabled={readOnly || position <= 0} onClick={() => moveLocal(index, -1)}>Subir {label}</button>
+        <button type="button" data-move-key={key} data-direction="1" disabled={readOnly || position < 0 || position >= group.length - 1} onClick={() => moveLocal(index, 1)}>Bajar {label}</button>
+        <button type="button" disabled={readOnly} onClick={() => remove(index, label)}>Quitar {label}</button>
+        {templateAuthority && text(row.instanceId) && pageId && <a className="editorial-button" href={promoteHref(row)}>Incorporar a plantilla global</a>}
+      </div>}>
       {renderFields(editable(block), row, next => setRow(index, next), `sections.${index}.`)}
       {structure?.mode === 'flexible' && <div className="editorial-field">
         <label htmlFor={`sections.${index}.position`}>Posición de {label}</label>
@@ -164,13 +179,7 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
           {!positionOptions.some(option => option.value === placementOf(row)) && <option value={placementOf(row)}>Referencia retirada (conflicto)</option>}
         </select>
       </div>}
-      <div className="row-actions" role="group" aria-label={`Acciones de ${label}`}>
-        <button type="button" data-move-key={key} data-direction="-1" disabled={readOnly || position <= 0} onClick={() => moveLocal(index, -1)}>Subir {label}</button>
-        <button type="button" data-move-key={key} data-direction="1" disabled={readOnly || position < 0 || position >= group.length - 1} onClick={() => moveLocal(index, 1)}>Bajar {label}</button>
-        <button type="button" disabled={readOnly} onClick={() => remove(index, label)}>Quitar {label}</button>
-        {templateAuthority && text(row.instanceId) && pageId && <a className="editorial-button" href={promoteHref(row)}>Incorporar a plantilla global</a>}
-      </div>
-    </fieldset>
+    </ComponentCard>
   }
 
   const slotCard = (slot: CatalogSlot) => {
@@ -178,17 +187,23 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
     const index = view?.index
     const row = index === undefined ? undefined : rows[index]
     const block = blockOf(slot.type)
+    const visibility: ComponentVisibility = view?.state === 'visible' ? 'visible' : view?.state === 'hidden' ? 'hidden' : view?.state === 'mismatch' ? 'conflict' : 'empty'
     const state = view?.state === 'visible' ? 'Visible' : view?.state === 'hidden' ? 'Oculto en esta página' : view?.state === 'mismatch' ? 'Tipo incompatible' : 'Sin contenido (no se publica)'
-    return <fieldset key={slot.slotId} className="composition-slot" data-slot-id={slot.slotId} data-origin="template">
-      <legend>{slot.label} · {slotTypeLabel(slot.type)} (plantilla)</legend>
+    const restrictions = [`Tipo y posición definidos por la plantilla${linked ? ` «${linked.title}»` : ''}; los datos pertenecen solo a esta página.`,
+      ...(componentAllowed(slot.type, profile) ? [] : ['El perfil de la página no admite este tipo de componente.'])]
+    const key = `slot:${slot.slotId}`
+    return <ComponentCard key={slot.slotId} heading={`${slot.label} · ${slotTypeLabel(slot.type)} (plantilla)`} typeLabel={slotTypeLabel(slot.type)}
+      name={slot.label} position={index === undefined ? 'sin publicar' : effectivePosition(index)} origin="template" originDetail={linked?.title}
+      visibility={visibility} restrictions={restrictions} slotId={slot.slotId} instanceId={row ? String(row.instanceId ?? '') : undefined}
+      expanded={!collapsed.has(key)} onToggle={() => toggle(key)} className="composition-slot"
+      actions={row && index !== undefined ? <div className="row-actions" role="group" aria-label={`Acciones de ${slot.label}`}>
+        <button type="button" disabled={readOnly} onClick={() => remove(index, `«${slot.label}»`)}>Quitar contenido de {slot.label}</button>
+      </div> : undefined}>
       <p className="field-hint" data-testid={`slot-state-${slot.slotId}`}>Estado: {state}</p>
-      {row && index !== undefined ? <>
-        {renderFields(editable(block), row, next => setRow(index, next), `sections.${index}.`)}
-        <div className="row-actions" role="group" aria-label={`Acciones de ${slot.label}`}>
-          <button type="button" disabled={readOnly} onClick={() => remove(index, `«${slot.label}»`)}>Quitar contenido de {slot.label}</button>
-        </div>
-      </> : <button type="button" disabled={readOnly || !block || !componentAllowed(slot.type, componentProfile(data))} onClick={() => setRows([...rows, { blockType: slot.type, slot: slot.slotId, hidden: false }], `«${slot.label}» activado: complete su contenido.`)}>Activar {slot.label}</button>}
-    </fieldset>
+      {row && index !== undefined
+        ? renderFields(editable(block), row, next => setRow(index, next), `sections.${index}.`)
+        : <button type="button" disabled={readOnly || !block || !componentAllowed(slot.type, profile)} onClick={() => setRows([...rows, { blockType: slot.type, slot: slot.slotId, hidden: false }], `«${slot.label}» activado: complete su contenido.`)}>Activar {slot.label}</button>}
+    </ComponentCard>
   }
 
   // Locals of a position: not filling a slot (explicitly or by provenance) and
@@ -231,21 +246,12 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
         </React.Fragment>)}
         {structure?.mode === 'flexible' && localsAt('end')}
       </div>
-      {linked.mode === 'flexible' && <fieldset className="composition-add">
-        <legend>Añadir componente local</legend>
-        <label htmlFor="composition-add-type">Tipo</label>
-        <select id="composition-add-type" disabled={readOnly} value={addType} onChange={event => setAddType(event.target.value)}>
-          {blocks.filter(block => block.slug !== 'prose' && componentAllowed(block.slug, componentProfile(data))).map(block => <option key={block.slug} value={block.slug}>{block.label}</option>)}
-        </select>
-        <label htmlFor="composition-add-position">Posición</label>
-        <select id="composition-add-position" disabled={readOnly} value={addPosition} onChange={event => setAddPosition(event.target.value)}>
-          {positionOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-        <button type="button" disabled={readOnly || !addType || !componentAllowed(addType, componentProfile(data))} onClick={() => {
-          const [placement, anchor] = addPosition.split(':')
-          setRows([...rows, { blockType: addType, placement, anchor: anchor || null, hidden: false }], 'Componente local añadido.')
-        }}>Añadir componente local</button>
-      </fieldset>}
+      {linked.mode === 'flexible' && <ComponentInsertion id="composition-add" readOnly={readOnly} positions={positionOptions}
+        types={blocks.filter(block => block.slug !== 'prose' && componentAllowed(block.slug, profile))}
+        onAdd={(type, position) => {
+          const [placement, anchor] = (position ?? 'end').split(':')
+          setRows([...rows, { blockType: type, placement, anchor: anchor || null, hidden: false }], 'Componente local añadido.')
+        }} />}
     </>}
     {templateId && inactive.length > 0 && <section aria-labelledby="composition-issues" className="composition-issues">
       <h3 id="composition-issues">Conflictos y datos conservados</h3>
