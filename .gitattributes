@@ -1,0 +1,2 @@
+# Shell entrypoints must execute identically in Linux CI and Windows checkouts.
+*.sh text eol=lf
