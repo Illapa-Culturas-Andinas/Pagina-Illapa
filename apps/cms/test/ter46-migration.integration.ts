@@ -96,8 +96,12 @@ try {
         'resourcesDelete', has_table_privilege('illapa_app', 'template_resources', 'DELETE'),
         'eventsSequence', has_sequence_privilege('illapa_app', pg_get_serial_sequence('template_events', 'id'), 'USAGE'),
         'publicationsInsert', has_table_privilege('illapa_app', 'template_publications', 'INSERT')) END`)
-      const reviewMapping = () => scalar(sql`SELECT CASE WHEN to_regprocedure('public.illapa_template_capability_for(text)') IS NULL THEN NULL
-        ELSE illapa_template_capability_for('approve') END`)
+      const reviewMapping = async () => {
+        // PostgreSQL resolves function names when parsing a statement, even in
+        // a CASE branch that would not execute after down removed the function.
+        if (!await scalar(sql`SELECT to_regprocedure('public.illapa_template_capability_for(text)') IS NOT NULL`)) return null
+        return scalar(sql`SELECT illapa_template_capability_for('approve')`)
+      }
       const installed = { guards: await guards(), acl: await runtimeACL(), approve: await reviewMapping(),
         review: await scalar(sql`SELECT count(*)::integer FROM authorization_capability_catalog WHERE capability = 'templates.review'`) }
       assert.deepEqual(installed, { guards: 2, approve: 'templates.review', review: 1, acl: { publicationsUpdate: false, publicationsDelete: false, promotionsDelete: false,
