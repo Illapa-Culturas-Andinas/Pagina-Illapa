@@ -6,7 +6,9 @@ async function main(): Promise<void> {
   const payload = await getPayload({ config })
   try {
     const result = await payload.db.pool.query<{ table_name: string }>(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name",
+      // information_schema hides tables owned by another role without grants.
+      // A migration owner must still detect that pre-existing data and stop.
+      "SELECT c.relname AS table_name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') ORDER BY c.relname",
     )
     const tables = result.rows.map(row => row.table_name)
     if (tables.filter(name => name !== 'payload_migrations').length === 0) {
