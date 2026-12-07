@@ -168,3 +168,38 @@ html[data-theme='dark'] :focus-visible { outline: 2px solid #a19dff; outline-off
 .illapa-site-selector select { min-width: 13rem; max-width: 18rem; }
 /* Payload fades the end of the header actions; keep the selector clear of that gradient. */
 .illapa-site-selector { margin-right: calc(var(--base) * 3.5); }
+
+/* TER-43: hierarchical module navigation (module toggles and indented submodules). */
+/* A collapsed module hides its submodules from layout and assistive technology. */
+.illapa-modules [hidden] { display: none !important; }
+.illapa-modules__toggle { display: flex; align-items: center; width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.illapa-modules__toggle:hover { background: #1b1b24; color: #fff; }
+.illapa-modules__toggle[aria-current='true'] { color: var(--illapa-text); font-weight: 600; }
+.illapa-modules__title { flex: 1 1 auto; }
+.illapa-modules__chevron::before { content: ''; display: inline-block; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
+.illapa-modules__toggle[aria-expanded='true'] .illapa-modules__chevron::before { transform: rotate(45deg); }
+.illapa-modules .illapa-modules__entries { margin: 2px 0 8px 17px; padding-left: 10px; border-left: 1px solid var(--illapa-border); }
+.illapa-modules .illapa-modules__children { margin: 0 0 4px 12px; }
+.illapa-modules__entries .nav__link::before { display: none; }
+.illapa-modules__entries .nav__link { padding: 6px 10px !important; font-size: .92em; }
+.illapa-modules__link[data-within] { color: var(--illapa-text); }
+.illapa-modules__toggle:focus-visible, .illapa-modules__link:focus-visible { outline: 2px solid #a19dff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .illapa-modules__chevron::before { transition: none; } }
+
+/* TER-43: one breadcrumb trail and the contextual back link replace Payload's step navigation. */
+.app-header__step-nav-wrapper { display: none; }
+.app-header__actions-wrapper { flex: 1 1 auto; min-width: 0; }
+.app-header__actions { flex: 1 1 auto; max-width: none !important; min-width: 0; }
+.app-header__actions > div:has(> .illapa-context-bar) { order: -1; flex: 1 1 auto; min-width: 0; }
+.illapa-context-bar { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.illapa-context-bar__back { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--illapa-border); border-radius: 7px; color: var(--illapa-text); text-decoration: none; }
+.illapa-context-bar__back:hover { background: #1b1b24; }
+.illapa-context-bar__back:focus-visible, .illapa-breadcrumbs a:focus-visible { outline: 2px solid #a19dff; outline-offset: 2px; }
+.illapa-breadcrumbs { min-width: 0; overflow-x: auto; }
+.illapa-breadcrumbs ol { display: flex; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.illapa-breadcrumbs li { flex: 0 0 auto; }
+.illapa-breadcrumbs li + li::before { content: '/'; margin-right: 6px; color: var(--illapa-muted); }
+.illapa-breadcrumbs a { color: var(--illapa-muted); text-decoration: none; }
+.illapa-breadcrumbs a:hover { color: var(--illapa-text); text-decoration: underline; }
+.illapa-breadcrumbs li[aria-current='page'] { flex: 0 1 auto; min-width: 0; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; color: var(--illapa-text); font-weight: 600; }
+@media (max-width: 768px) { .illapa-context-bar__back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
