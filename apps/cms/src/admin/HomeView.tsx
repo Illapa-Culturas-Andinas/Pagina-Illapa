@@ -1,12 +1,13 @@
 import type { AdminViewServerProps } from 'payload'
-import { modulesFor } from './ModuleLinks'
+import { visibleNavigation } from './navigation/authority'
+import { ModuleIndex } from './navigation/ModuleIndex'
+import { visibleTree } from './navigation/tree'
 
 export async function HomeView({ initPageResult: { req } }: AdminViewServerProps) {
-  const modules = await modulesFor(req)
+  const modules = visibleTree(await visibleNavigation({ payload: req.payload, user: req.user, req }))
   return <main className="illapa-settings">
     <header><h1>Inicio</h1></header>
-    <nav aria-label="Módulos" className="illapa-settings__group">
-      <ul>{modules.map(entry => <li key={entry.href}><a href={entry.href}>{entry.title}</a></li>)}</ul>
-    </nav>
+    {modules.length ? <nav aria-label="Módulos">{modules.map(module => <ModuleIndex key={module.key} module={module} />)}</nav>
+      : <p role="status">Su cuenta no tiene módulos administrativos asignados. Solicite acceso a un administrador global.</p>}
   </main>
 }

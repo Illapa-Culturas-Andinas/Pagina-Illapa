@@ -38,13 +38,18 @@ export function createCMSConfig(): Config { return {
     avatar: 'default',
     importMap: { baseDir: dirname },
     components: {
-      // ADR-007 §2.1–2.2: module navigation, Configuración and the active site selector.
+      // ADR-007 §2.1–2.2 · TER-43: hierarchical module navigation, breadcrumbs and
+      // contextual back (one typed tree, admin/navigation), and the active site selector.
       Nav: '/admin/IllapaNav#IllapaNav',
       beforeNavLinks: ['/admin/ModuleLinks#ModuleLinks'],
-      actions: ['/admin/SiteSelector#SiteSelector'],
-      providers: ['/admin/ActiveSiteProvider#ActiveSiteProvider'],
+      actions: ['/admin/navigation/NavigationContextBar#NavigationContextBar', '/admin/SiteSelector#SiteSelector'],
+      providers: ['/admin/ActiveSiteProvider#ActiveSiteProvider', '/admin/navigation/NavigationProvider#NavigationProvider'],
       views: { media: { Component: '/admin/EditorialView#MediaView', path: '/medios' }, editorial: { Component: '/admin/EditorialView#EditorialView', path: '/editorial' },
-        personas: { Component: '/admin/users/UsersView#UsersView', path: '/personas' },
+        // Usuarios: the permissions query and the access audit have their own routes.
+        personasConsulta: { Component: '/admin/users/PermissionsQueryView#PermissionsQueryView', path: '/personas/consulta', exact: true },
+        personasAuditoria: { Component: '/admin/users/AccessAuditView#AccessAuditView', path: '/personas/auditoria', exact: true },
+        personas: { Component: '/admin/users/UsersView#UsersView', path: '/personas', exact: true },
+        componentes: { Component: '/admin/ComponentsView#ComponentsView', path: '/componentes', exact: true },
         configuracion: { Component: '/admin/SettingsView#SettingsView', path: '/configuracion' },
         // TER-46/47: global templates module (authority is decided in the endpoints).
         plantillas: { Component: '/admin/templates/TemplatesView#TemplatesView', path: '/plantillas' },
