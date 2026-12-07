@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createLocalReq, getPayload, type CollectionSlug } from 'payload'
 import config from './editorial.config'
-import { ownerFixture } from './owner-fixture'
+import { fixtureOwnerPool, ownerFixture } from './owner-fixture'
 import { editorialCommand, fingerprint } from '../src/editorial/workflow'
 import { PublicReadError, readConfiguredPublicContent, readPublicContent } from '../src/public/v1'
 import { down, up } from './travel-resources-route-migration'
@@ -14,6 +14,7 @@ const privateRest = process.env.CMS_TEST_PRIVATE_REST_URL
 assert.ok(rest && privateRest)
 const payload = await getPayload({ config })
 const pool = payload.db.pool
+const fixtureOwner = fixtureOwnerPool(payload)
 const slug = 'travel-resources' as CollectionSlug
 const path = '/travel-resources/'
 const siteId = 'combined-first'
@@ -28,11 +29,12 @@ try {
   const constraint = async () => (await pool.query(`SELECT pg_get_constraintdef(oid) AS definition
     FROM pg_constraint WHERE conrelid='route_claims'::regclass AND conname='route_claims_collection_check'`)).rows[0].definition
   assert.doesNotMatch(await constraint(), /travel-resources/)
-  await up(payload.db.drizzle)
+  await up(fixtureOwner)
   assert.match(await constraint(), /travel-resources/)
-  await down(payload.db.drizzle)
+  await down(fixtureOwner)
   assert.doesNotMatch(await constraint(), /travel-resources/)
-  await up(payload.db.drizzle)
+  await up(fixtureOwner)
+  await fixtureOwner.query('SELECT illapa_apply_privileges()')
 
   // The composed policy test seeds these disposable principals and taxonomy.
   const user = async (role: string) => {
@@ -59,12 +61,12 @@ try {
   await publish('tags', { id: String(tag), version: tagVersion })
 
   // TER-34: reviewed media rows are fabricated as the schema owner (ownerFixture).
-  const media = async (site: number, variant: 'original' | 'document') => Number(await ownerFixture(pool, async client => (await client.query(`INSERT INTO media
+  const media = async (site: number, variant: 'original' | 'document') => Number(await ownerFixture(fixtureOwner, async client => (await client.query(`INSERT INTO media
     (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
     VALUES ($1,'Fixture','Test','Fixture evidence',$2,'published',$3,$4::jsonb) RETURNING id`,
   [site, randomUUID(), editor.id, JSON.stringify({ [variant]: 'fixture-private-object' })])).rows[0].id))
   const image = await media(first, 'original')
-  await pool.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en','Current image','Current alt')", [image])
+  await fixtureOwner.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en','Current image','Current alt')", [image])
   const pdf = await media(first, 'document')
   const foreignImage = await media(second, 'original')
   const text = { type: 'text', version: 1, text: 'Fixture prose', format: 0, detail: 0, mode: 'normal', style: '' }
@@ -135,15 +137,15 @@ try {
   await publish(slug, unsupported)
   await assert.rejects(() => readConfiguredPublicContent(payload, siteId, unsupportedPath), status(503))
   assert.equal((await http(siteId, unsupportedPath)).status, 503)
-  await assert.rejects(() => down(payload.db.drizzle), (error: unknown) =>
-    error instanceof Error && error.cause instanceof Error &&
-      error.cause.message === 'Public travel resource route evidence prevents rollback')
+  await assert.rejects(() => down(fixtureOwner), (error: unknown) =>
+    error instanceof Error && error.message === 'Public travel resource route evidence prevents rollback')
   assert.match(await constraint(), /travel-resources/)
 
-  await ownerFixture(pool, client => client.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)', [image, publisher.id, 'Fixture withdrawal']))
+  await ownerFixture(fixtureOwner, client => client.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)', [image, publisher.id, 'Fixture withdrawal']))
   await assert.rejects(() => read(), status(404))
   assert.equal((await http()).status, 404)
   console.log('Public travel resources fixture passed REST, Local API and PostgreSQL assertions')
 } finally {
+  if (fixtureOwner !== pool) await fixtureOwner.end()
   await payload.destroy()
 }

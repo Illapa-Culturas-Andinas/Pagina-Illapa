@@ -4,14 +4,21 @@ set -euo pipefail
 test "${CI:-}" = true
 test "${DATABASE_URL##*/}" = illapa_ter10_test
 pg() { docker exec "$POSTGRES_SERVICE_ID" "$@"; }
+# Restores run as the schema owner; reapply the authoritative role matrix.
+restore_roles() {
+  docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+    psql -U illapa -d "$1" -v ON_ERROR_STOP=1 -q -f - < infrastructure/database/roles.sql
+  DATABASE_URL="${DATABASE_URL%/*}/$1" pnpm --filter @illapa/cms attestation:key
+}
 source .github/scripts/database-data-hash.sh
 snapshot() { database_data_hash "$1"; }
 base_url="${DATABASE_URL%/*}"
 before="$(snapshot illapa_ter10_test)"
 pg pg_dump -U illapa -d illapa_ter10_test -Fc -f /tmp/ter10.dump
 clone="illapa_disposable_$(openssl rand -hex 16)"
-pg createdb -U illapa "$clone"
-pg pg_restore -U illapa -d "$clone" --exit-on-error --no-owner --no-privileges /tmp/ter10.dump
+pg createdb -U illapa -O illapa_owner "$clone"
+pg pg_restore -U illapa --role=illapa_owner -d "$clone" --exit-on-error --no-owner --no-privileges /tmp/ter10.dump
+restore_roles "$clone"
 test "$(snapshot "$clone")" = "$before"
 clone_oid="$(pg psql -U illapa -d "$clone" -Atc 'SELECT oid FROM pg_database WHERE datname=current_database()')"
 expires_at="$(date -u -d '+1 hour' +%s)"
@@ -49,8 +56,9 @@ test "$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM route_claims')"
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_definitions') IS NOT NULL")" = t
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_events') IS NOT NULL")" = t
 test "$(pg psql -U illapa -d "$clone" -Atc "SELECT to_regclass('public.declarative_exposures') IS NOT NULL")" = t
-pg createdb -U illapa illapa_ter10_recovered
-pg pg_restore -U illapa -d illapa_ter10_recovered --exit-on-error --no-owner --no-privileges /tmp/ter10.dump
+pg createdb -U illapa -O illapa_owner illapa_ter10_recovered
+pg pg_restore -U illapa --role=illapa_owner -d illapa_ter10_recovered --exit-on-error --no-owner --no-privileges /tmp/ter10.dump
+restore_roles illapa_ter10_recovered
 test "$(snapshot illapa_ter10_recovered)" = "$before"
 test "$(pg psql -U illapa -d illapa_ter10_recovered -Atc 'SELECT count(*) > 0 FROM route_events')" = t
 if pg psql -U illapa -d illapa_ter10_recovered -v ON_ERROR_STOP=1 -c 'UPDATE route_events SET actor_id=0'; then

@@ -6,7 +6,7 @@ import { createLocalReq, getPayload, type CollectionSlug } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import config from './editorial.config'
 import { editorialCommand } from '../src/editorial/workflow'
-import { ownerFixture } from './owner-fixture'
+import { fixtureOwnerPool, ownerFixture } from './owner-fixture'
 import { GET as listing } from '../src/app/public/v1/listing/route'
 import { GET as settings } from '../src/app/public/v1/settings/route'
 import { publicSnapshot, publicReadBudgetMs } from '../src/public/snapshot'
@@ -17,6 +17,7 @@ assert.equal(new URL(process.env.DATABASE_URL || '').pathname, '/illapa_editoria
 const siteId = 'combined-first'
 process.env.PUBLIC_READ_SITE_IDS = siteId + ',combined-second'
 const payload = await getPayload({ config })
+const fixtureOwner = fixtureOwnerPool(payload)
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
 const validateListing = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicListingV1' })
 const validateSettings = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicSettingsV1' })
@@ -42,11 +43,11 @@ try {
   }
   const category = await current('categories')
   // TER-34: reviewed media rows are fabricated as the schema owner (ownerFixture).
-  const { rows: [asset] } = await ownerFixture(payload.db.pool, client => client.query(`INSERT INTO media
+  const { rows: [asset] } = await ownerFixture(fixtureOwner, client => client.query(`INSERT INTO media
     (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
     SELECT $1,'Fixture','Test','Test evidence',$2,'published',id,'{"original":"private-fixture-key"}'::jsonb
     FROM users WHERE email='combined-editor@example.test' RETURNING id,author_id`, [site, randomUUID()]))
-  await payload.db.pool.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en','Fixture','Fixture')", [asset.id])
+  await fixtureOwner.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en','Fixture','Fixture')", [asset.id])
   const page = await draft('pages', { categories: [Number(category.id)],
     sections: [{ blockType: 'governed-image', heading: 'Fixture', image: asset.id }] })
   for (const [role, action] of [['editor', 'submit'], ['reviewer', 'approve'], ['publisher', 'publish']]) {
@@ -106,18 +107,23 @@ try {
     assert.equal((await get(listing, '&model=pages')).status, 503)
     assert.equal((await get(settings, '')).status, 503)
   } finally { await setNativeTitle('Published page') }
-  await ownerFixture(payload.db.pool, client => client.query("INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,'Fixture')", [asset.id, asset.author_id]))
+  await ownerFixture(fixtureOwner, client => client.query("INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,'Fixture')", [asset.id, asset.author_id]))
   const afterWithdrawal = await (await get(listing, '&model=pages&limit=1')).json()
   assert.equal(validateListing(afterWithdrawal), true, ajv.errorsText(validateListing.errors))
   assert.deepEqual(afterWithdrawal.items, [{ pathname: '/zz-following/', title: 'Following page', summary: 'Development fixture' }])
   assert.equal(afterWithdrawal.nextPage, null)
   assert.deepEqual((await (await get(listing, '&model=pages&limit=1&page=2')).json()).items, [])
   assert.deepEqual((await (await get(settings, '')).json()).mainNavigation, [])
-  await payload.db.pool.query("UPDATE sites SET status='archived' WHERE id=$1", [site])
+  const { docs: [administrator] } = await payload.find({ collection: 'users',
+    where: { email: { equals: 'combined-admin@example.test' } } })
+  assert.ok(administrator)
+  const setSiteStatus = (status: 'active' | 'archived') => payload.update({ collection: 'sites', id: site,
+    user: { ...administrator, collection: 'users' }, overrideAccess: false, data: { status } })
+  await setSiteStatus('archived')
   try {
     assert.equal((await get(listing, '&model=categories')).status, 404)
     assert.equal((await get(settings, '')).status, 404)
-  } finally { await payload.db.pool.query("UPDATE sites SET status='active' WHERE id=$1", [site]) }
+  } finally { await setSiteStatus('active') }
   const started = Date.now()
   const timedOut = await publicResponse(() => publicSnapshot(payload, async ({ db, checkBudget }) => {
     for (let step = 0; step < 3; step++) {
@@ -138,4 +144,7 @@ try {
   assert.equal(open.rows[0].total, 0, 'a stalled public read must not retain its transaction')
   assert.equal((await get(settings, '')).status, 200)
   console.log('Public listing and settings route handlers passed on PostgreSQL')
-} finally { await payload.destroy() }
+} finally {
+  if (fixtureOwner !== payload.db.pool) await fixtureOwner.end()
+  await payload.destroy()
+}
