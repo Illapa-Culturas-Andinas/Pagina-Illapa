@@ -39,6 +39,8 @@ try {
   assert.equal(migrated, 2, 'both migrations applied')
   if (phase === 'read') {
     assert.equal(fingerprintAlgorithm, 'illapa-content/2')
+    assert.equal((await payload.db.pool.query("SELECT has_function_privilege(current_user,'public.illapa_page_version_usage(text)','EXECUTE') AS allowed")).rows[0].allowed, false,
+      'the runtime cannot directly read the privileged native-version projection')
     for (const revision of baseline.revisions) {
       const fields = payload.collections[revision.collection as 'pages'].config.custom?.illapaEditorial?.contentFields
       const native = await payload.findVersions({ collection: revision.collection as 'pages', where: { id: { equals: revision.version_id } }, overrideAccess: true, depth: 0, limit: 1 })
@@ -47,11 +49,6 @@ try {
       // The migration added NULL/false composition columns to every stored block.
       if (Array.isArray(version.sections)) for (const row of version.sections as Record<string, unknown>[]) {
         assert.equal(row.instanceId ?? null, null); assert.equal(row.slot ?? null, null); assert.equal(row.hidden, false)
-      }
-      if (revision.collection === 'pages') {
-        const projection = (await payload.db.pool.query('SELECT illapa_page_version_usage($1) AS usage', [revision.version_id])).rows[0].usage
-        assert.deepEqual(projection, pageUsage(version.sections), 'historical NULL schema versions normalize identically in SQL and composition')
-        for (const item of projection.instances) assert.equal(item.schemaVersion, 1)
       }
       assert.equal(version.template ?? null, null)
       const evidence = (await payload.db.pool.query('SELECT site_id, content_hash, fingerprint_algorithm FROM editorial_revisions WHERE collection = $1 AND document_id = $2 AND version_id = $3',
@@ -83,6 +80,12 @@ try {
     console.log(`TER-46 populated migration: ${baseline.revisions.length} approved digests verify, ${baseline.pages.length} pages unchanged (v2 additive, v1 identical)`)
   } else {
     assert.equal(process.env.ILLAPA_ALLOW_DESTRUCTIVE_DOWN, 'disposable-only')
+    for (const revision of baseline.revisions.filter(row => row.collection === 'pages')) {
+      const native = await payload.findVersions({ collection: 'pages', where: { id: { equals: revision.version_id } }, depth: 0, limit: 1 })
+      const projection = (await payload.db.pool.query('SELECT illapa_page_version_usage($1) AS usage', [revision.version_id])).rows[0].usage
+      assert.deepEqual(projection, pageUsage(native.docs[0].version.sections), 'historical NULL schema versions normalize identically in SQL and composition')
+      for (const item of projection.instances) assert.equal(item.schemaVersion, 1)
+    }
     const req = await createLocalReq({}, payload)
     const first = migrations.findIndex(item => item.name === '20261205_232030_ter46_templates')
     assert.ok(first >= 0 && migrations[first + 1]?.name === '20261205_233000_ter47_promotions', 'TER-46/47 registered in order')
