@@ -10,6 +10,7 @@ import { activeSite } from './evidence'
 import { readClaimedTerm, readClaimedTerms, termClaims } from './term'
 import { visibleRoute } from './settings'
 import { availableWindow } from './window'
+import { formerIdentities } from './legacy-compat'
 import { isPublicListingV1, type TermModel } from './catalog-contract'
 
 type ListingQuery = ReturnType<typeof parseListingQuery>
@@ -46,6 +47,7 @@ async function availableRoutes(ctx: PublicContext, site: number, model: ContentM
   }
   const projection = getPublicProjection(model)
   if (!projection) throw new PublicReadError(503)
+  await formerIdentities(ctx, rows.filter(row => row.collection === 'pages').map(row => row.document_id))
   const candidates = rows.flatMap(row => {
     const native = byVersion.get(`${row.collection}:${row.version_id}`)
     const snapshot = native?.version

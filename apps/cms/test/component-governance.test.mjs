@@ -21,9 +21,14 @@ test('E: profile rules apply only to effective composition and preserve old appr
   assert.equal(componentAllowed('hero', 'generic'), false)
   assert.equal(componentAllowed('hero', 'home'), true)
   assert.equal(componentAllowed('itinerary', 'article'), false)
-  assert.equal(componentProfile({ profile: 'tour' }), 'tour')
-  assert.equal(componentProfile({ profile: 'generic', pageKind: 'commercial-hub', pathname: '/old/' }), 'legacy-v1')
-  assert.equal(componentProfile({ profile: 'generic', pageKind: 'institutional', pathname: '/new/', slug: 'new' }), 'generic')
+  assert.equal(componentProfile({ pageKind: 'tour' }), 'tour')
+  assert.equal(componentProfile({ pageKind: 'commercial-hub', pathname: '/old/' }), 'legacy-v1')
+  assert.equal(componentProfile({ pageKind: 'institutional', pathname: '/new/', slug: 'new' }), 'institutional')
+  for (const pageKind of ['destination', 'article', 'declarative', 'institutional']) {
+    const profile = componentProfile({ pageKind, slug: 'unified', profile: 'tour' })
+    assert.equal(profile, pageKind, 'only the persisted pageKind determines the profile')
+    assert.throws(() => validateComponents([{ blockType: 'itinerary', schemaVersion: 1, stages: [] }], false, { profile }))
+  }
   const row = { blockType: 'hero', image: 1, schemaVersion: 1 }
   assert.throws(() => validateComponents([row], false, { profile: 'generic' }))
   assert.doesNotThrow(() => validateComponents([row], false, { profile: 'generic', effective: new Set() }))

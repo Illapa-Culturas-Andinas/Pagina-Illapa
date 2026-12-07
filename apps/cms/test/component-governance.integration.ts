@@ -30,6 +30,11 @@ try {
   const external = { blockType: 'governed-image', heading: 'Montaña', source: 'external', externalUrl: 'https://images.example.org/photo.jpg', alt: 'Nevado de prueba', license: 'CC BY 4.0', credit: 'Autora de prueba' }
   const content = { title: `Política ${stamp}`, summary: 'Imagen externa gobernada', slug: `external-${stamp}`, body: rich('Introducción'),
     seo: { title: 'Imagen externa', description: 'Prueba de derechos', indexIntent: 'noindex' }, sections: [external] }
+  for (const pageKind of ['destination', 'article', 'institutional']) {
+    await assert.rejects(command(editor, 'pages', { action: 'create', siteId: 'illapa-es', content: { ...content,
+      slug: `${content.slug}-${pageKind}`, pageKind, sections: [{ blockType: 'itinerary', stages: [] }] } }),
+    (error: unknown) => error instanceof APIError && error.message.includes('perfil'))
+  }
   assert.equal(await status(command(editor, 'pages', { action: 'create', siteId: 'illapa-es', content })), 400, 'no published host policy')
   let settings = await command(admin, 'site-settings', { action: 'create', siteId: 'illapa-es', content: { title: `Política de medios ${stamp}`, externalImageHosts: 'images.example.org' } })
   assert.equal(await status(command(editor, 'pages', { action: 'create', siteId: 'illapa-es', content })), 400, 'draft settings cannot grant a host')
