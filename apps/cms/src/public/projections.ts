@@ -133,7 +133,7 @@ export function pageSections(data: Row): { block: BlockProjection; row: Row }[] 
   return sections.map(row => {
     // ADR-007 §2.8: v1 is frozen. Components of the v2 catalog are valid content
     // that v1 cannot represent: the page is unavailable through v1, not corrupt.
-    if (record(row) && typeof row.blockType === 'string' && v2OnlyBlocks.includes(row.blockType)) throw new PublicReadError(404)
+    if (record(row) && (row.blockType === 'governed-image' && row.source === 'external' || typeof row.blockType === 'string' && v2OnlyBlocks.includes(row.blockType))) throw new PublicReadError(404)
     if (!record(row) || typeof row.blockType !== 'string' || !Object.hasOwn(blocks, row.blockType)) throw new PublicReadError(503)
     return { block: blocks[row.blockType as PageBlockType], row }
   })

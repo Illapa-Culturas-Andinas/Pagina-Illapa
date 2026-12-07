@@ -1,7 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError } from 'payload'
 import type { lockAuthority } from './authority.ts'
-import { validateComponents } from './components.ts'
 import { categoryChain, categoryPathname, maxCategoryDepth, normalizeSegment, pagePathname, RouteDerivationError, type CategoryNode } from '../routing/derive.ts'
 
 /** ADR-007 §2.3–2.5 inside the existing editorial command and transaction.
@@ -115,7 +114,7 @@ export function derivesRoute(data: unknown): boolean {
 /** Submit ('draft') and publish ('published'): complete components and a route
  * that still follows from the category data the transition relies on. */
 export async function assertPageRoute(db: DB, site: number, content: Record<string, unknown>, mode: RouteMode) {
-  validateComponents(content.sections, true)
+  // The workflow validates the effective component policy in its transaction.
   if (!derivesRoute(content)) return
   if (await derivePageRoute(db, site, { ...content }, mode) !== content.pathname) {
     throw new APIError(mode === 'draft'

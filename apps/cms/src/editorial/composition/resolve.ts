@@ -1,4 +1,4 @@
-import { acceptsSlotVersion, isSlotType, isStableId, slotSchemaVersion, type TemplateSlot, type TemplateStructure } from './model.ts'
+import { acceptsSlotVersion, isSlotType, isStableId, type TemplateSlot, type TemplateStructure } from './model.ts'
 
 /** TER-46/47 · Effective composition of a page. Pure and deterministic: the
  * same template publication and page revision always give the same order.
@@ -61,7 +61,7 @@ export function instanceKey(row: InstanceRow, index: number): string {
  * it does not carry one (every saved instance is valid for the catalog). */
 export function instanceSchemaVersion(row: InstanceRow): number {
   if (Number.isInteger(row.schemaVersion)) return row.schemaVersion as number
-  return isSlotType(row.blockType) ? slotSchemaVersion(row.blockType) : 0
+  return isSlotType(row.blockType) || row.blockType === 'prose' ? 1 : 0
 }
 
 /** The one compatibility rule of a slot and the instance that fills it. */

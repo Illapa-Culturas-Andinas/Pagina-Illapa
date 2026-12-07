@@ -286,6 +286,10 @@ async function publish(context: Context, template: number, resource: Resource, c
       impact.incompatible.slice(0, 20).map(item => `${item.page.siteId} #${item.page.pageId} (${item.page.revision}): ${item.found} → ${item.expected}`).join('; '), 409)
   }
   // R2-1: a restored slot, a recovered anchor or fixed → flexible must not take a working page down.
+  if (impact.policyConflicts.length) {
+    throw new APIError('Publicación bloqueada por la política de componentes de páginas vinculadas: ' +
+      impact.policyConflicts.slice(0, 20).map(item => `${item.page.siteId} #${item.page.pageId}: ${item.message}`).join('; '), 409)
+  }
   if (impact.unavailableMedia.length) {
     throw new APIError('Publicación bloqueada: componentes que volverían a mostrarse usan medios retirados o no publicados; corrija esas páginas (otro medio u ocultar el componente) y vuelva a publicarlas: ' +
       impact.unavailableMedia.slice(0, 20).map(item => `${item.page.siteId} #${item.page.pageId} (medios ${item.media.join(', ')})`).join('; '), 409)

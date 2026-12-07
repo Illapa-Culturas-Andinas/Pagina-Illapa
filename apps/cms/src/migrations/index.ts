@@ -33,6 +33,7 @@ import * as migration_20261206_010000_mvp_template_capabilities from './20261206
 import * as migration_20261208_000000_templates_review from './20261208_000000_templates_review';
 
 import * as migration_20261206_020000_ter45_separation_of_duties from './20261206_020000_ter45_separation_of_duties';
+import * as migration_20261209_010000_component_governance from './20261209_010000_component_governance';
 
 export const migrations = [
   {
@@ -179,5 +180,10 @@ export const migrations = [
     up: migration_20261208_000000_templates_review.up,
     down: migration_20261208_000000_templates_review.down,
     name: '20261208_000000_templates_review',
+  },
+  {
+    up: migration_20261209_010000_component_governance.up,
+    down: migration_20261209_010000_component_governance.down,
+    name: '20261209_010000_component_governance',
   },
 ];
