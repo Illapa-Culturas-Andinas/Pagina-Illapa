@@ -124,7 +124,7 @@ const builtin = (key: BuiltinProfileId, label: string, description: string, fiel
   ({ key, pageKind: key, label, description, version: 1, route, fields, definition: null })
 
 export const builtinProfiles: Readonly<Record<BuiltinProfileId, ProfileDefinition>> = {
-  generic: builtin('generic', 'Página genérica', 'Página compuesta solo con componentes; perfil por defecto de una categoría nueva.'),
+  generic: builtin('generic', 'Página genérica', 'Perfil predeterminado de páginas compuestas con componentes.'),
   home: builtin('home', 'Portada', 'Portada del sitio; su ruta es siempre /.', [], 'home'),
   institutional: builtin('institutional', 'Institucional', 'Página institucional sin datos especializados.'),
   'commercial-hub': builtin('commercial-hub', 'Hub comercial', 'Página de agrupación comercial.'),

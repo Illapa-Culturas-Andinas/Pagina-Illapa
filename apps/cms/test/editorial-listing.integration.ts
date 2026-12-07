@@ -120,6 +120,10 @@ try {
   assert.equal(first.list.rows.length, pageListSize)
   assert.equal(second.list.rows.length, 3)
   assert.equal(new Set([...first.list.rows, ...second.list.rows].map(row => row.id)).size, pageListSize + 3, 'pages do not overlap')
+  const pastLast = await pages({ pagina: '3' })
+  assert.deepEqual(pastLast.list.rows, [])
+  assert.equal(pastLast.list.total, first.list.total)
+  assert.equal(pastLast.list.totalPages, 2)
 
   // 4. Categories: working tree with parents, order, publication and dependencies.
   const terms = (await read(editor, { siteId: es.siteId, collection: 'categories' })) as { terms: { rows: TermListRow[]; truncated: boolean } }
@@ -132,6 +136,8 @@ try {
   assert.equal(childRow.published, false)
   assert.equal(childRow.state, 'draft')
   assert.equal(childRow.sortOrder, 2)
+  const searched = await read(editor, { siteId: es.siteId, collection: 'categories', q: childRow.slug! }) as { terms: { rows: TermListRow[] } }
+  assert.deepEqual(new Set(searched.terms.rows.map(row => row.id)), new Set([root.id, child.id]), 'taxonomy search preserves ancestor categories')
   assert.deepEqual((await read(editor, { siteId: es.siteId, collection: 'tags' }) as { terms: { rows: unknown[] } }).terms.rows, [])
 
   // 5. Authorization and site scope: never wider than the membership.
