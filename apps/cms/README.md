@@ -1,5 +1,15 @@
 # @illapa/cms — Payload central de Illapa
 
+## Candidata vigente del MVP
+
+La candidata es `agent/illapa-cms-restructure`, PR #29; no está fusionada en `main`. El contrato vigente está en [MVP-SPEC](../../docs/content-model/MVP-SPEC.md) y el [manual editorial](../../docs/content-model/EDITORIAL_MANUAL.md). La navegación ofrece Usuarios, Categorías, Páginas, Plantillas y Configuración secundaria. Páginas reúne los perfiles especializados y declarativos; las colecciones comerciales anteriores se conservan para compatibilidad y migración, sin ser el flujo principal.
+
+Los roles se configuran mediante capacidades conocidas por el servidor. El administrador global no necesita membresías editoriales. Solo él crea cuentas; las credenciales las cambia su titular o un administrador global. Las plantillas tienen capacidades globales separadas de los permisos de sitio. La publicación directa requiere autoridad y política explícitas; la supervisada conserva decisiones independientes.
+
+El sitio activo es una cookie del navegador que solo estrecha acceso, no una preferencia de base de datos por usuario. El CMS HTTP exige `illapa_app`; migraciones y trabajos operativos explícitos usan `illapa_owner`. v1 conserva compatibilidad y v2 expone composición efectiva, perfiles públicos y configuración mediante OpenAPI y cliente generado. La aceptación y el CI se verifican sobre el HEAD final, sin inferir aprobación a partir de esta documentación.
+
+Las secciones siguientes conservan contexto histórico de entregas anteriores; donde difieran, prevalecen el contrato vigente y ADR-007/008/009.
+
 TER-13 proyecta el bloque `governed-image` de Pages con título, alt y URLs de variantes WebP. `GET/HEAD /public/v1/image` revalida el snapshot aprobado y el medio vigente en cada solicitud. El PDF continúa privado. Consulte el [contrato público](../../docs/content-model/TER-13-PUBLIC-V1.md) antes de consumirlo.
 
 Payload 3.93.0 + Next.js 16.3.3 + PostgreSQL 17. Node 24.22.1 y pnpm 11.28.11.

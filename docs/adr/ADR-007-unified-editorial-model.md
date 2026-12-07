@@ -1,6 +1,6 @@
 # ADR-007 — Modelo editorial unificado: Usuarios, Categorías, Páginas y Plantillas
 
-Estado: **propuesto** (pendiente de aprobación del responsable técnico). Revisión del 7 de diciembre de 2026 (TER-37, TER-38, TER-42): las «Decisiones vigentes» siguientes prevalecen sobre el texto original donde lo contradicen; §2.3, §2.4, §2.8 y §4 describen lo implementado. Sustituye, una vez aprobado, la decisión de ADR-003 que establecía Tours, Destinations, Experiences y Articles como módulos editoriales independientes. ADR-003 (registro de rutas derivado de versiones), ADR-004 (datos declarativos) y ADR-006 (políticas editoriales) se conservan en todo lo no contradicho aquí.
+Estado: **decisión funcional vigente** por el mandato del responsable técnico del 5–6 de diciembre de 2026 y [MVP-SPEC](../content-model/MVP-SPEC.md). La aceptación técnica exige evidencia sobre el HEAD final y no se acredita por este estado. Las «Decisiones vigentes» siguientes prevalecen sobre el inventario de origen. Sustituye la organización por colecciones comerciales independientes; ADR-003 (rutas), ADR-004 (datos declarativos) y ADR-006 (políticas) se conservan donde no contradicen el mandato, ADR-008 y ADR-009.
 
 Base verificada: rama `agent/illapa-cms-restructure` sobre `afd1fc7` (PR #28). Payload 3.93.0, Next.js 16.3.3, React 19.2.6, PostgreSQL con `push: false`.
 
@@ -21,7 +21,7 @@ El contrato v2 aditivo `2.3.0` proyecta `profile` (clave, tipo, versión y datos
 
 La aceptación humana del CMS identificó que la administración expone colecciones técnicas, que la clasificación comercial (Tours, Destinos, Experiencias, Artículos) está fijada en código como colecciones independientes y que no existe un flujo editorial dinámico: crear una clasificación nueva exige código, migración y despliegue.
 
-### 1.1 Modelo actual (inventario resumido)
+### 1.1 Inventario de origen, anterior al MVP
 
 | Elemento | Implementación actual | Observación |
 |---|---|---|
@@ -42,7 +42,7 @@ El inventario detallado por colección, dependencia, prueba y documento se adjun
 
 ### 2.1 Módulos administrativos
 
-La navegación principal contiene **Usuarios**, **Categorías**, **Páginas** y **Plantillas** (§0.1), filtrados por permisos efectivos. Se sustituye la navegación de Payload por un componente `admin.components.Nav` propio (mecanismo nativo de extensión, sin manipulación del DOM). Bajo los tres módulos aparece un único acceso **Configuración** (vista `admin.components.views`), visible solo si el usuario tiene al menos una función secundaria, que agrupa por contexto:
+La navegación principal contiene **Usuarios**, **Categorías**, **Páginas** y **Plantillas** (§0.1), filtrados por permisos efectivos. Usa `admin.components.Nav`, una extensión soportada de Payload. **Configuración** es un acceso secundario disponible cuando el usuario tiene funciones que puede administrar, agrupadas por contexto:
 
 - *Sitio activo*: ajustes del sitio, marca, navegación, SEO del sitio, políticas de medios externos.
 - *Personas y permisos* (administración): sitios, membresías, políticas editoriales, delegaciones.
@@ -55,10 +55,11 @@ Ocultar una colección de la navegación no se considera control de seguridad: l
 
 Se distinguen explícitamente `siteId` (identidad estable), `market`, `primaryLocale` (idioma del contenido del sitio) y `adminLocale` (idioma de la interfaz, fijo en español).
 
-- Un componente de cabecera (`admin.components.actions`, junto al perfil) lista **solo** los sitios no archivados con membresía vigente. La gestión global de sitios (rol `administrator`) y la selección editorial son permisos distintos: un administrador sin membresía gestiona sitios y membresías desde Configuración, pero no tiene sitios seleccionables ni acceso editorial hasta que se le concede una membresía.
+- La cabecera lista sitios no archivados con autoridad efectiva. El administrador global accede a todos ellos sin membresía; los demás usuarios dependen de sus capacidades y membresías vigentes (ADR-008).
 - Seleccionar un sitio (`POST`) exige cabecera `Origin` presente y del mismo host (incluido el puerto); `http` solo se admite en hosts de bucle local. Sin un origen público configurado, el servidor no puede conocer el esquema de la conexión del navegador detrás de un proxy; el `Origin` lo fija el navegador y no es falsificable por scripts de otras páginas, por lo que `Secure` se fija cuando ese origen es `https`. Cuando exista la variable de origen público del despliegue (TER-29), la comparación pasará a ser contra ese valor completo.
 - Una cookie que designa un sitio archivado produce un alcance vacío, igual que una que designa un sitio sin membresía.
 - El cambio se solicita a `POST /api/editorial/active-site`, que valida sesión, mismo origen, membresía y estado del sitio, y responde con una cookie `illapa-active-site` (`HttpOnly`, `SameSite=Strict`, `Secure` fuera de local, valor = `siteId`).
+- La cookie es una preferencia del navegador de 30 días, no una fila por usuario. `ActiveSiteProvider` comparte los selectores y cancela solicitudes al cambiar la identidad. Web Locks coordina las pestañas; la selección automática conserva una selección ya vigente. Sin esa API, la selección es explícita. Un formulario con cambios permanece intacto hasta confirmar el cambio de contexto.
 - La cookie **solo estrecha** el alcance: `readSite` pasa a devolver `membresías ∩ {sitio activo}`. Una cookie manipulada hacia un sitio sin membresía produce un conjunto vacío, nunca más acceso. El comando editorial vuelve a comprobar la membresía en la transacción (comportamiento actual).
 - Las creaciones toman el sitio activo como `siteId` por defecto; el servidor rechaza cualquier `siteId` fuera de las membresías.
 - El espacio editorial deriva su sitio del sitio activo del servidor y deja de mantener una selección propia. Antes de guardar o recargar compara ambos: si otra pestaña cambió el sitio activo, conserva el borrador local y pide confirmación, en lugar de guardar en un sitio y recargar desde otro. Los manejadores `GET/POST /api/editorial/active-site` (`editorial/activeSite.ts`) se registran en la misma entrega que el selector de cabecera (`admin/SiteSelector.tsx`) y esta sincronización (`admin/EditorialWorkspace.tsx`): el espacio editorial toma su sitio del contexto del servidor, no mantiene una selección propia y vuelve a comprobar el sitio activo antes de cada guardado o transición; si otra pestaña lo cambió, bloquea la operación y conserva el borrador local.

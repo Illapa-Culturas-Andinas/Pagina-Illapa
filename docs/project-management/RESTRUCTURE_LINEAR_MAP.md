@@ -1,6 +1,6 @@
-# Mapa de ajustes propuestos en Linear — reestructuración ADR-007
+# Trazabilidad de Linear — MVP definitivo del CMS
 
-Estado: propuesta. No existe acceso a Linear desde el entorno de ejecución; ninguna tarea se ha creado, modificado ni cerrado. Cada fila indica el ajuste que el responsable del proyecto debe aplicar manualmente si aprueba ADR-007. No se proponen tareas nuevas: el trabajo se reparte entre las existentes.
+El mandato del responsable técnico del 5–6 de diciembre de 2026 y [MVP-SPEC](../content-model/MVP-SPEC.md) son el criterio vigente. Las filas conservan la trazabilidad con tareas existentes y no acreditan aprobación ni cierre. Este entorno no dispone de acceso a Linear: no creó tareas duplicadas ni modificó estados.
 
 | Tarea | Ámbito actual | Criterio obsoleto o afectado | Ajuste propuesto |
 |---|---|---|---|
@@ -17,5 +17,5 @@ Estado: propuesta. No existe acceso a Linear desde el entorno de ejecución; nin
 | TER-40 | Configuración de sitios | Ajustes dispersos en la navegación | Agrupar bajo Configuración › Sitio activo; añadir lista de hosts de imágenes externas permitidos |
 | TER-41 | Documentación | Documentos describen el modelo por colección | Actualizar EDITORIAL_MODELS, PAGE_BLOCKS, manual editorial, runbooks de migración; retirar duplicados tras verificar referencias |
 | TER-42 | Esquemas declarativos | Sin cambios de responsabilidad | Aclarar que los datos declarativos no sustituyen a los perfiles de contenido; ubicación bajo Configuración › Contenido de apoyo |
-| TER-43 | Experiencia editorial estructurada | Espacio editorial por tipo de colección | Editor de páginas con catálogo de componentes, protección de cambios sin guardar y recuperación ante errores de red; navegación de tres módulos |
+| TER-43 | Experiencia editorial estructurada | Espacio editorial por tipo de colección | Editor de páginas, catálogo de componentes, protección de cambios y recuperación ante errores; cuatro módulos y Configuración secundaria |
 | TER-44 | Políticas editoriales | Política seleccionada por colección | Selección por (sitio, colección, perfil); migración de políticas existentes al perfil equivalente |
