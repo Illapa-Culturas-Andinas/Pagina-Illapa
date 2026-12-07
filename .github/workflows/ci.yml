@@ -74,7 +74,7 @@ jobs:
           pnpm --filter @illapa/cms generate:types
           pnpm --filter @illapa/cms generate:importmap
           pnpm openapi:generate
-          git diff --exit-code -- apps/cms/src/payload-types.ts 'apps/cms/src/app/(payload)/admin/importMap.js' packages/contracts/public-v1.openapi.json packages/contracts/public-v1.client.ts packages/contracts/public-v2.openapi.json
+          git diff --exit-code -- apps/cms/src/payload-types.ts 'apps/cms/src/app/(payload)/admin/importMap.js' packages/contracts/public-v1.openapi.json packages/contracts/public-v1.client.ts packages/contracts/public-v2.openapi.json packages/contracts/public-v2.client.ts
       - name: Validate OpenAPI 3.1 and generated client
         run: |
           pnpm openapi:validate

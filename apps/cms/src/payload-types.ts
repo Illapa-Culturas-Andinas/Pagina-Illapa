@@ -1445,7 +1445,7 @@ export interface SiteSetting {
   site: number | Site;
   title: string;
   /**
-   * Un dominio público exacto por línea, sin https:// ni comodines. Solo la configuración publicada autoriza imágenes externas.
+   * Un dominio público exacto por línea, sin https:// ni comodines. Solo la configuración publicada autoriza imágenes externas. Antes de retirar un dominio, cambie o retire sus imágenes en las páginas publicadas: publicar la retirada bloquea inmediatamente esas páginas y sus listados hasta corregirlas.
    */
   externalImageHosts?: string | null;
   tagline?: string | null;
