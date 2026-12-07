@@ -32,6 +32,8 @@ import * as migration_20261206_002754_ter40_site_config from './20261206_002754_
 import * as migration_20261206_010000_mvp_template_capabilities from './20261206_010000_mvp_template_capabilities';
 import * as migration_20261208_000000_templates_review from './20261208_000000_templates_review';
 
+import * as migration_20261206_020000_ter45_separation_of_duties from './20261206_020000_ter45_separation_of_duties';
+
 export const migrations = [
   {
     up: migration_20261117_175051.up,
@@ -167,6 +169,11 @@ export const migrations = [
     up: migration_20261206_010000_mvp_template_capabilities.up,
     down: migration_20261206_010000_mvp_template_capabilities.down,
     name: '20261206_010000_mvp_template_capabilities',
+  },
+  {
+    up: migration_20261206_020000_ter45_separation_of_duties.up,
+    down: migration_20261206_020000_ter45_separation_of_duties.down,
+    name: '20261206_020000_ter45_separation_of_duties',
   },
   {
     up: migration_20261208_000000_templates_review.up,

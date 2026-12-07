@@ -326,8 +326,8 @@ jobs:
             if curl -s -o /dev/null "$CMS_TEST_REST_URL/api/sites"; then break; fi
             sleep 2
           done
-          NODE_ENV=production pnpm --filter @illapa/cms test:authorization
-      - name: Identity and authority migrations down/up and authorization migration test (disposable clone; the down phase only checks that the runtime role can still insert)
+          NODE_ENV=production CMS_TEST_OWNER_DATABASE_URL="$owner" pnpm --filter @illapa/cms test:authorization
+      - name: Authority migration down/up, legacy account and membership writes, and restored workflows
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
           CI: "true"
