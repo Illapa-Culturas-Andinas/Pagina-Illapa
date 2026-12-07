@@ -99,6 +99,7 @@ try {
   // 2. Every specialised profile, end to end.
   const destinationParent = await create({ ...base('Perú', 'peru'), pageKind: 'destination', profileData: { geographicDescription: 'País andino' } })
   await publish('pages', destinationParent)
+  let destinationChild: { id: string; version: string } | undefined
   for (const [kind, slug, data] of [
     ['destination', 'cusco', { geographicDescription: 'Valle andino', parent: Number(destinationParent.id) }],
     ['experience', 'ceramica', { activityIdentity: 'TALLER-1' }],
@@ -107,8 +108,14 @@ try {
   ] as const) {
     const page = await create({ ...base(kind, slug), pageKind: kind, profileData: data })
     assert.equal((await publish('pages', page)).state, 'published', kind)
+    if (kind === 'destination') destinationChild = page
   }
+  assert.ok(destinationChild)
+  const childReview = await call(editor, 'pages', step('edit', destinationChild, { summary: 'Resumen geográfico actualizado' }))
+  await call(editor, 'pages', step('submit', childReview))
   const savedParent = await call(editor, 'pages', step('edit', destinationParent, { pageKind: 'generic', profileData: null }))
+  await call(reviewer, 'pages', step('approve', childReview))
+  await call(publisher, 'pages', step('publish', childReview))
   const beforeParentPublication = await readPublicPageV2(payload, site.siteId, '/cusco/')
   assert.deepEqual(beforeParentPublication.profile?.data.parent, { pathname: '/peru/', title: 'Perú' }, 'a parent draft cannot change a published geographic reference')
   await publish('pages', savedParent)
