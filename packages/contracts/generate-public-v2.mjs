@@ -58,12 +58,13 @@ const page = object(['schemaVersion', 'kind', 'siteId', 'pathname', 'title', 'su
       breadcrumbs: array(ref('PublicLinkV2'), 10),
       components: array(ref('PublicComponentV2'), 100, { description: 'Effective order decided by the CMS; renderers must not reorder, filter or merge.' }),
       composition: ref('Composition'),
+      profile: ref('PublicProfileV2'),
     })
 const navigation = navigationOpenAPI({ array, object, ref, reply, siteId, page })
 
 const document = {
   openapi: '3.1.0',
-  info: { title: 'Illapa CMS public read API v2', version: '2.2.0',
+  info: { title: 'Illapa CMS public read API v2', version: '2.3.0',
     description: 'ADR-007 §2.8: additive contracts for unified pages and published site settings. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability. 2.1.0 (TER-46/47, ADR-009): components arrive in the effective order decided by the CMS (latest publication of the linked global template combined with the approved page revision); each names its instance and origin, and `composition` traces the page revision and template publication used. Hidden instances are never part of the response.' },
   servers: [{ url: '/' }],
   security: [],
@@ -92,6 +93,15 @@ const document = {
   components: { schemas: {
     ...settingsOpenAPI({ array, object, ref }),
     PublicPageV2: page,
+    PublicProfileV2: object(['key', 'kind', 'version', 'data'], {
+      key: { type: 'string', maxLength: 61, pattern: '^(?:[a-z][a-z-]*|declarative:[a-z][a-z0-9-]*)$' },
+      kind: { enum: ['generic', 'home', 'institutional', 'commercial-hub', 'library', 'tour', 'destination', 'experience', 'article', 'category-landing', 'declarative'] },
+      version: { type: 'integer', minimum: 1 },
+      data: { type: 'object', maxProperties: 40, additionalProperties: { oneOf: [ref('ProfileScalar'), ref('RichNode'), ref('PublicLinkV2'), ref('ProfileRow'), array(ref('ProfileRow'), 100)] },
+        description: 'Explicit projection of the selected profile. Declarative data includes only isPublic attributes. Tour productIdentity and CTA commercialReference/verificationEvidence are private and never emitted.' },
+    }),
+    ProfileScalar: { oneOf: [text(50000), { type: 'integer' }, { type: 'boolean' }] },
+    ProfileRow: { type: 'object', maxProperties: 40, additionalProperties: { oneOf: [ref('ProfileScalar'), ref('RichNode'), ref('PublicLinkV2')] } },
     ...navigation.schemas,
     ComponentInstance: { description: 'Instance a component comes from. Absent on the introduction projected from the page body.', oneOf: [
       object(['id', 'origin', 'slotId'], { id: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' }, origin: { const: 'template' },

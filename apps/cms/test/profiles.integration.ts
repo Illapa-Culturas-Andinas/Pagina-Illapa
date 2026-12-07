@@ -86,15 +86,21 @@ try {
   assert.ok(verifiesFingerprint(published.version, fields, site.id, evidence), 'profile data is part of the approved digest')
   assert.notEqual(fingerprint({ ...published.version, profileData: { ...(published.version.profileData as object), durationDays: 5 } }, fields, site.id), evidence.content_hash)
   assert.equal(await status(readPublicContent(payload, site.siteId, '/camino-inca/')), 404, 'v1 does not represent a new profile')
-  assert.equal((await readPublicPageV2(payload, site.siteId, '/camino-inca/') as { pathname: string }).pathname, '/camino-inca/')
+  const publicTour = await readPublicPageV2(payload, site.siteId, '/camino-inca/')
+  assert.equal(publicTour.pathname, '/camino-inca/')
+  assert.equal(publicTour.profile?.data.durationDays, 4)
+  assert.equal(publicTour.profile?.version, 1)
+  assert.equal(Object.hasOwn(publicTour.profile?.data ?? {}, 'productIdentity'), false)
   // Published product identities are unique per site in PostgreSQL as well.
   // (as for Tours, the index also covers the row Payload writes when the page is created).
   assert.equal(await status(create({ ...base('Camino Inca bis', 'camino-inca-bis'), pageKind: 'tour', profileData: tourData('INCA-4D') })), 400)
   assert.equal((await payload.db.pool.query("SELECT count(*)::int AS n FROM pages WHERE site_id = $1 AND profile_data->>'productIdentity' = 'INCA-4D'", [site.id])).rows[0].n, 1)
 
   // 2. Every specialised profile, end to end.
+  const destinationParent = await create({ ...base('Perú', 'peru'), pageKind: 'destination', profileData: { geographicDescription: 'País andino' } })
+  await publish('pages', destinationParent)
   for (const [kind, slug, data] of [
-    ['destination', 'cusco', { geographicDescription: 'Valle andino', parent: Number(tour.id) }],
+    ['destination', 'cusco', { geographicDescription: 'Valle andino', parent: Number(destinationParent.id) }],
     ['experience', 'ceramica', { activityIdentity: 'TALLER-1' }],
     ['article', 'guia-cusco', { primaryTopic: 'Cusco', searchIntent: 'informativa', authorName: 'Redacción', editorialKind: 'guide',
       sources: [{ label: 'Fuente', url: 'https://example.org/fuente', consultedAt: '2026-11-01' }], reviewedAt: '2026-11-02' }],
@@ -172,6 +178,8 @@ try {
   const suggested = await create({ ...base('Puno', 'puno'), primaryCategory: Number(destinos.id), profileData: { geographicDescription: 'Altiplano' } })
   assert.equal((await version(suggested.id)).version.pageKind, 'destination', 'the category suggests the profile of a new page')
   assert.equal((await version(suggested.id)).version.pathname, '/destinos/puno/')
+  assert.equal(await status(create({ ...base('Destino inválido', 'destino-invalido'), pageKind: 'destination',
+    profileData: { geographicDescription: 'x', parent: Number(tour.id) } })), 400, 'geographic parent cannot be a tour')
   const landing = await create({ ...base('Destinos', 'landing'), pageKind: 'category-landing', primaryCategory: Number(destinos.id) })
   assert.equal((await version(landing.id)).version.pathname, '/destinos/', 'a category landing page takes the category route')
   assert.equal(await status(create({ ...base('Otra', 'otra'), pageKind: 'category-landing', primaryCategory: Number(destinos.id) })), 409, 'one landing page per category')

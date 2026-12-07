@@ -8,7 +8,7 @@ import { declarativeProfileKey, type ProfileDefinition, type ScalarField } from 
 export type DeclarativeDefinitionRow = { id: number; key: string; version: number; label: string }
 
 export function declarativeField(attribute: Attribute): ScalarField {
-  const common = { key: attribute.key, label: attribute.label, required: attribute.required }
+  const common = { key: attribute.key, label: attribute.label, required: attribute.required, public: attribute.isPublic }
   switch (attribute.type) {
     case 'text': return { ...common, kind: 'text', maxLength: attribute.maxLength ?? limits.textDefault, singleLine: true }
     case 'textarea': return { ...common, kind: 'textarea', maxLength: attribute.maxLength ?? limits.textareaDefault }

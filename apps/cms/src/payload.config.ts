@@ -24,11 +24,13 @@ import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collec
 import { DeclarativeExposures } from './declarative/exposure'
 import { attestIdentityWrites } from './operations/identityAttestation'
 import { Templates } from './collections/templates'
+import { assertRuntimeDatabaseRole } from './operations/runtimeDatabaseRole'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export function createCMSConfig(): Config { return {
   debug: false,
+  onInit: assertRuntimeDatabaseRole,
   i18n: { fallbackLanguage: 'es', supportedLanguages: { es }, translations: { es: { general: { locale: 'Idioma del contenido' } } } },
   logger: { options: safeLoggerOptions },
   admin: {

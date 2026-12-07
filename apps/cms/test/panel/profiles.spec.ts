@@ -12,6 +12,16 @@ const password = process.env.ILLAPA_E2E_PASSWORD ?? ''
 const prefix = process.env.ILLAPA_E2E_EMAIL_PREFIX ?? 'e2e'
 const title = 'Camino Inca en cuatro días'
 
+async function openPages(page: Page) {
+  // The heading may precede the workspace response. Await the real page-data
+  // request before asserting the profile controls; no sleeps or retries.
+  const loaded = page.waitForResponse(response => response.request().method() === 'GET' &&
+    response.url().includes('/api/editorial/workspace?') && new URL(response.url()).searchParams.get('collection') === 'pages')
+  await openModule(page, 'pages')
+  expect((await loaded).ok()).toBe(true)
+  await expect(page.locator('#page-profile')).toBeEnabled()
+}
+
 async function login(browser: Browser, role: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage()
   await page.goto('/admin/login')
@@ -31,7 +41,7 @@ async function save(page: Page) {
 test('a tour is created, validated and edited from Páginas with its specialised data', async ({ browser }) => {
   const editor = await login(browser, 'editor')
   await selectSite(editor, 'illapa-es')
-  await openModule(editor, 'pages')
+  await openPages(editor)
   const profile = editor.getByTestId('profile-section')
   await expect(profile).toContainText('La categoría clasifica y ordena')
   await editor.locator('#page-profile').selectOption({ label: 'Tour' })
@@ -81,7 +91,7 @@ test('a tour is created, validated and edited from Páginas with its specialised
 
   // Persistence across a real reload, then submission succeeds.
   await editor.reload()
-  await openModule(editor, 'pages')
+  await openPages(editor)
   await editor.locator('#editorial-document').selectOption({ label: title })
   await expect(editor.locator('#page-profile')).toHaveValue('tour')
   await expect(editor.locator('[id="profileData.productIdentity"]')).toHaveValue('INCA-4D')
@@ -97,7 +107,7 @@ test('a tour is created, validated and edited from Páginas with its specialised
 test('changing the profile empties the specialised data and a generic page has none', async ({ browser }) => {
   const editor = await login(browser, 'editor')
   await selectSite(editor, 'illapa-es')
-  await openModule(editor, 'pages')
+  await openPages(editor)
   await editor.locator('#page-profile').selectOption({ label: 'Artículo' })
   await expect(editor.locator('[id="profileData.authorName"]')).toBeVisible()
   await editor.locator('[id="profileData.authorName"]').fill('Redacción')

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa CMS public read API v2",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "description": "ADR-007 §2.8: additive contracts for unified pages and published site settings. v1 stays frozen. The page projection reuses the v1 core: route claim, attested event, exact native version, fingerprint, site lifecycle and media/link availability. 2.1.0 (TER-46/47, ADR-009): components arrive in the effective order decided by the CMS (latest publication of the linked global template combined with the approved page revision); each names its instance and origin, and `composition` traces the page revision and template publication used. Hidden instances are never part of the response."
   },
   "servers": [
@@ -1742,9 +1742,107 @@
           },
           "composition": {
             "$ref": "#/components/schemas/Composition"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/PublicProfileV2"
           }
         },
         "additionalProperties": false
+      },
+      "PublicProfileV2": {
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "version",
+          "data"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 61,
+            "pattern": "^(?:[a-z][a-z-]*|declarative:[a-z][a-z0-9-]*)$"
+          },
+          "kind": {
+            "enum": [
+              "generic",
+              "home",
+              "institutional",
+              "commercial-hub",
+              "library",
+              "tour",
+              "destination",
+              "experience",
+              "article",
+              "category-landing",
+              "declarative"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "data": {
+            "type": "object",
+            "maxProperties": 40,
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ProfileScalar"
+                },
+                {
+                  "$ref": "#/components/schemas/RichNode"
+                },
+                {
+                  "$ref": "#/components/schemas/PublicLinkV2"
+                },
+                {
+                  "$ref": "#/components/schemas/ProfileRow"
+                },
+                {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "$ref": "#/components/schemas/ProfileRow"
+                  }
+                }
+              ]
+            },
+            "description": "Explicit projection of the selected profile. Declarative data includes only isPublic attributes. Tour productIdentity and CTA commercialReference/verificationEvidence are private and never emitted."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProfileScalar": {
+        "oneOf": [
+          {
+            "type": "string",
+            "maxLength": 50000
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "ProfileRow": {
+        "type": "object",
+        "maxProperties": 40,
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/ProfileScalar"
+            },
+            {
+              "$ref": "#/components/schemas/RichNode"
+            },
+            {
+              "$ref": "#/components/schemas/PublicLinkV2"
+            }
+          ]
+        }
       },
       "PublicRouteV2": {
         "oneOf": [
@@ -1840,6 +1938,9 @@
               "$ref": "#/components/schemas/PublicComponentV2"
             },
             "description": "Effective order decided by the CMS; renderers must not reorder, filter or merge."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/PublicProfileV2"
           },
           "listing": {
             "type": "object",

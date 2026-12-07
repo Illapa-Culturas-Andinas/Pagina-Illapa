@@ -206,8 +206,8 @@ export async function projectSettingsV2(ctx: PublicContext, siteId: string, { na
   return result
 }
 
-export function readSettings(payload: Payload, siteId: string) {
-  return publicSnapshot(payload, ctx => projectSettings(ctx, siteId))
+export function readSettings(payload: Payload, siteId: string, context?: PublicContext) {
+  return publicSnapshot(payload, ctx => projectSettings(ctx, siteId), context)
 }
 
 export function readSettingsV2(payload: Payload, siteId: string) {
