@@ -33,6 +33,10 @@ import * as migration_20261206_010000_mvp_template_capabilities from './20261206
 import * as migration_20261208_000000_templates_review from './20261208_000000_templates_review';
 
 import * as migration_20261206_020000_ter45_separation_of_duties from './20261206_020000_ter45_separation_of_duties';
+import * as migration_20261207_010000_profiles from './20261207_010000_profiles';
+import * as migration_20261207_010100_profile_identity from './20261207_010100_profile_identity';
+import * as migration_20261207_020000_legacy_content_map from './20261207_020000_legacy_content_map';
+import * as migration_20261207_030000_legacy_cutover from './20261207_030000_legacy_cutover';
 
 export const migrations = [
   {
@@ -174,6 +178,26 @@ export const migrations = [
     up: migration_20261206_020000_ter45_separation_of_duties.up,
     down: migration_20261206_020000_ter45_separation_of_duties.down,
     name: '20261206_020000_ter45_separation_of_duties',
+  },
+  {
+    up: migration_20261207_010000_profiles.up,
+    down: migration_20261207_010000_profiles.down,
+    name: '20261207_010000_profiles',
+  },
+  {
+    up: migration_20261207_010100_profile_identity.up,
+    down: migration_20261207_010100_profile_identity.down,
+    name: '20261207_010100_profile_identity',
+  },
+  {
+    up: migration_20261207_020000_legacy_content_map.up,
+    down: migration_20261207_020000_legacy_content_map.down,
+    name: '20261207_020000_legacy_content_map',
+  },
+  {
+    up: migration_20261207_030000_legacy_cutover.up,
+    down: migration_20261207_030000_legacy_cutover.down,
+    name: '20261207_030000_legacy_cutover',
   },
   {
     up: migration_20261208_000000_templates_review.up,

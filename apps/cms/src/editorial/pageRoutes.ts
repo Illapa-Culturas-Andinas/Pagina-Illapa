@@ -3,6 +3,7 @@ import { APIError } from 'payload'
 import type { lockAuthority } from './authority.ts'
 import { validateComponents } from './components.ts'
 import { categoryChain, categoryPathname, maxCategoryDepth, normalizeSegment, pagePathname, RouteDerivationError, type CategoryNode } from '../routing/derive.ts'
+import { isBuiltinProfile, isPageKind, type BuiltinProfileId } from '../profiles/model.ts'
 
 /** ADR-007 §2.3–2.5 inside the existing editorial command and transaction.
  * Category slugs come from taxonomy_slug_claims and the hierarchy from
@@ -62,8 +63,11 @@ export async function derivePageRoute(db: DB, site: number, content: Record<stri
     content.slug = slug
     const primary = positiveId(content.primaryCategory)
     if (content.primaryCategory != null && !primary) throw new APIError('Categoría principal no válida.', 400)
-    const pathname = pagePathname({ profile: 'generic', slug, primaryCategory: primary }, categories)
+    const profile = isPageKind(content.pageKind) ? content.pageKind : 'generic'
+    const pathname = pagePathname({ profile, slug, primaryCategory: primary }, categories)
     for (const node of categories.values()) {
+      // A category landing page occupies exactly the route of its own category.
+      if (profile === 'category-landing' && node.id === primary) continue
       let categoryPath: string
       try { categoryPath = categoryPathname(node.id, categories) } catch { continue }
       if (categoryPath === pathname) throw new APIError(`La ruta ${pathname} pertenece a una categoría de este sitio. Cambie el slug de la página.`, 409)
@@ -148,11 +152,52 @@ export async function assertCategoryPathsFree(db: DB, site: number, id: string |
   const paths = [...categories.values()].flatMap(node => {
     try {
       const chain = categoryChain(node.id, categories)
-      return chain.some(entry => entry.id === key) ? [categoryPathname(node.id, categories)] : []
+      return chain.some(entry => entry.id === key) ? [{ path: categoryPathname(node.id, categories), category: node.id }] : []
     } catch { return [] }
   })
   if (!paths.length) return
-  const taken = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims
-    WHERE site_id = ${site} AND pathname IN (${sql.join(paths.map(path => sql`${path}`), sql`, `)}) LIMIT 1`)
+  // The landing page of a category (its current or published revision) may hold
+  // that category's own route; any other owner blocks it.
+  const taken = await db.execute<{ pathname: string }>(sql`SELECT c.pathname FROM route_claims c
+    JOIN (VALUES ${sql.join(paths.map(({ path, category }) => sql`(${path}, ${category})`), sql`, `)}) AS t(pathname, category) ON t.pathname = c.pathname
+    WHERE c.site_id = ${site} AND NOT (c.collection = 'pages' AND EXISTS (
+      SELECT 1 FROM _pages_v v WHERE v.parent_id::text = c.document_id AND v.version_site_id = ${site}
+        AND v.version_page_kind::text = 'category-landing' AND v.version_primary_category_id::text = t.category
+        AND (v.id::text = (SELECT version_id FROM editorial_resources r WHERE r.collection = 'pages' AND r.document_id = c.document_id)
+          OR v.id::text = (SELECT e.version_id FROM route_events e WHERE e.site_id = c.site_id AND e.collection = 'pages'
+            AND e.document_id = c.document_id ORDER BY e.id DESC LIMIT 1))))
+    LIMIT 1`)
   if (taken.rows[0]) throw new APIError(`La ruta ${taken.rows[0].pathname} ya pertenece a una página de este sitio. Elija otro slug para la categoría.`, 409)
+}
+
+/** Profile a category suggests for pages created in it (draft value). */
+export async function categoryDefaultProfile(db: DB, site: number, category: unknown): Promise<BuiltinProfileId | null> {
+  const id = positiveId(category)
+  if (!id) return null
+  const { rows: [row] } = await db.execute<{ profile: string | null }>(sql`SELECT v.version_default_profile::text AS profile
+    FROM _categories_v v JOIN editorial_resources r ON r.collection = 'categories' AND r.document_id = v.parent_id::text AND r.version_id = v.id::text
+    WHERE v.parent_id = ${Number(id)} AND v.version_site_id = ${site}`)
+  return isBuiltinProfile(row?.profile) ? row.profile : null
+}
+
+/** ADR-007 §2.3–2.5: a category names as landing page only a page of its site
+ * whose profile is `category-landing` and whose primary category is that
+ * category; at publication, the published revision of that page. */
+export async function assertLandingPage(db: DB, site: number, category: string | null, landing: unknown, mode: RouteMode) {
+  if (landing == null) return
+  const page = positiveId(landing)
+  if (!page) throw new APIError('Página de aterrizaje no válida.', 400)
+  if (!category) throw new APIError('Guarde la categoría antes de asignarle una página de aterrizaje.', 400)
+  const version = mode === 'draft'
+    ? sql`(SELECT version_id FROM editorial_resources WHERE collection = 'pages' AND document_id = ${page})`
+    : sql`(SELECT e.version_id FROM route_events e JOIN route_claims c ON c.site_id = e.site_id AND c.collection = e.collection
+        AND c.document_id = e.document_id AND c.pathname = e.pathname AND c.state = 'published'
+        WHERE e.site_id = ${site} AND e.collection = 'pages' AND e.document_id = ${page} ORDER BY e.id DESC LIMIT 1)`
+  const { rows } = await db.execute(sql`SELECT 1 FROM _pages_v v WHERE v.parent_id = ${Number(page)} AND v.version_site_id = ${site}
+    AND v.id::text = ${version} AND v.version_page_kind::text = 'category-landing' AND v.version_primary_category_id::text = ${category}`)
+  if (!rows.length) {
+    throw new APIError(mode === 'draft'
+      ? 'La página de aterrizaje debe tener el perfil «Página de categoría» y esta categoría como categoría principal.'
+      : 'Publique primero la página de aterrizaje con el perfil «Página de categoría» y esta categoría como categoría principal.', mode === 'draft' ? 400 : 409)
+  }
 }

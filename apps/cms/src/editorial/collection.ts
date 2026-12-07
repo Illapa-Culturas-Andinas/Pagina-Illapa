@@ -39,7 +39,10 @@ export function editorialCollection({ slug, fields, workspace = { label: slug },
     categories: { singular: 'Categoría', plural: 'Categorías' }, tags: { singular: 'Etiqueta', plural: 'Etiquetas' }, 'site-settings': { singular: 'Ajustes del sitio', plural: 'Ajustes de los sitios' } }
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
-    if (!['text', 'textarea', 'checkbox', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
+    // A json field is admitted only as profile data, which the workflow validates
+    // against its profile definition (profiles/validate.ts), never as free JSON.
+    if (field.type === 'json' && field.custom?.illapaProfileData !== true) throw new Error('Unsupported editorial field')
+    if (!['text', 'textarea', 'checkbox', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group', 'json'].includes(field.type)) throw new Error('Unsupported editorial field')
     if ('fields' in field) field.fields.forEach(check)
     if (field.type === 'blocks') field.blocks.forEach(block => block.fields.forEach(check))
   }

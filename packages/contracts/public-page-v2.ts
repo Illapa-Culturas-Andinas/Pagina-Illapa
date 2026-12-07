@@ -6,6 +6,7 @@
  *   200 PublicPageV2 · 400/404/503 { error: { code, message } }
  */
 import { imageVariants, type PublicImage, type RichNode } from './public-content-v1.ts'
+import { isPublicProfileV2, type PublicProfileV2 } from './public-profile-v2.ts'
 
 export type { PublicImage, RichNode } from './public-content-v1.ts'
 
@@ -59,6 +60,8 @@ export type PublicPageV2 = {
   components: (PublicComponentV2 & { instance?: PublicComponentInstanceV2 })[]
   /** Always sent by the CMS since TER-46; optional for consumers of older responses. */
   composition?: PublicCompositionV2
+  /** Always emitted by current CMS; additive for older v2 consumers. */
+  profile?: PublicProfileV2
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
@@ -112,5 +115,6 @@ export function isPublicPageV2(value: unknown): value is PublicPageV2 {
   return isRecord(value) && value.schemaVersion === 2 && value.kind === 'page' && str(value.siteId, 64) && path(value.pathname) &&
     str(value.title, 500) && str(value.summary, 4000) && isRecord(value.seo) &&
     str(value.seo.title, 500) && str(value.seo.description, 4000) && (value.seo.indexIntent === 'index' || value.seo.indexIntent === 'noindex') &&
-    list(value.breadcrumbs, 10, link) && list(value.components, publicComponentsLimit, isPublicComponentV2) && composition(value.composition)
+    list(value.breadcrumbs, 10, link) && list(value.components, publicComponentsLimit, isPublicComponentV2) && composition(value.composition) &&
+    (value.profile === undefined || isPublicProfileV2(value.profile))
 }
