@@ -348,7 +348,10 @@ test('acknowledged save followed by failed refresh retains changes and retries w
   await expect(page.getByLabel('Estado del documento').getByText('Cambios sin guardar', { exact: true })).toBeVisible()
   const menu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
   if (await menu.isVisible()) await menu.click()
-  await page.getByRole('link', { name: 'Categorías', exact: true }).click()
+  // TER-43: Categorías is an expandable module; its listing link is guarded.
+  const modules = page.getByRole('navigation', { name: 'Módulos principales' })
+  await modules.getByRole('button', { name: 'Categorías', exact: true }).click()
+  await modules.getByRole('link', { name: 'Todas las categorías', exact: true }).click()
   await page.getByRole('button', { name: 'Guardar y continuar', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Categorías', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).not.toBeVisible()
