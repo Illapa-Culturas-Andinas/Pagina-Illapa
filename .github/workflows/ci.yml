@@ -564,13 +564,15 @@ jobs:
       - run: pnpm --filter @illapa/cms build
       - run: pnpm --filter @illapa/web build
       - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
-      - name: Vertical slice end to end (browser, CMS, API v2, Next.js)
+      - name: CMS MVP journeys (browser, CMS, API v2, Next.js integration)
         run: |
           NODE_ENV=production pnpm --filter @illapa/cms start > /tmp/illapa-unified-cms.log 2>&1 &
           (cd apps/web && NODE_ENV=production npx next start --hostname 127.0.0.1 --port 3000 > /tmp/illapa-unified-web.log 2>&1 &)
           trap 'cat /tmp/illapa-unified-cms.log; cat /tmp/illapa-unified-web.log' EXIT
           bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
-          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/qa/es/ -o /dev/null
+          # Browser journeys publish their own pages; the initial QA route is
+          # correctly 404 until then. Check web startup without requiring data.
+          curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/robots.txt -o /dev/null
           pnpm --filter @illapa/cms exec playwright test active-site.spec.ts unified-pages.spec.ts authorization.spec.ts templates.spec.ts profiles.spec.ts definition-copy.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
