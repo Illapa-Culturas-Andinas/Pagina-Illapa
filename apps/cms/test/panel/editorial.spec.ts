@@ -212,7 +212,10 @@ test('unsaved article and itinerary survive cancelled selection, reload, save fa
   await page.getByLabel('Documento', { exact: true }).selectOption({ label: 'Development fixture tours' })
   await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
   await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
-  await page.goBack()
+  // TER-43: the guard cancels the traversal (Navigation API) instead of
+  // inserting history sentinels; bound Playwright's wait for a navigation that
+  // must not happen and assert the dialog and the intact content.
+  await page.goBack({ timeout: 2000 }).catch(error => expect(error.message).toMatch(/Timeout|ERR_ABORTED|interrupted/))
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
   await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
@@ -230,7 +233,10 @@ test('unsaved article and itinerary survive cancelled selection, reload, save fa
   // Panel navigation links use the same decision.
   const menu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
   if (await menu.isVisible()) await menu.click()
-  await page.getByRole('link', { name: 'Páginas', exact: true }).click()
+  // TER-43: Páginas is an expandable module; its submodule link is guarded.
+  const modules = page.getByRole('navigation', { name: 'Módulos principales' })
+  await modules.getByRole('button', { name: 'Páginas', exact: true }).click()
+  await modules.getByRole('link', { name: 'Todas las páginas', exact: true }).click()
   await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
   await expect(page.locator('[id="itinerary.0.description"]')).toHaveText('Unsubmitted itinerary changes')
   const close = page.getByRole('button', { name: 'Cerrar Menú', exact: true }); if (await close.isVisible()) await close.click()

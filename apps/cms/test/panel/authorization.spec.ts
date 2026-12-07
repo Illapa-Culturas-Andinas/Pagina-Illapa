@@ -56,8 +56,9 @@ test('administrador sin membresías publica la revisión guardada en un sitio', 
   await login(page)
   const modules = page.getByRole('navigation', { name: 'Módulos principales' })
   const templateResponse = await page.request.get('/api/templates')
-  await expect(modules.getByRole('link')).toHaveText(templateResponse.ok() ?
-    ['Usuarios', 'Categorías', 'Páginas', 'Plantillas', 'Configuración'] : ['Usuarios', 'Categorías', 'Páginas', 'Configuración'])
+  // TER-43: modules are expandable groups (buttons); submodules are links.
+  await expect(modules.getByRole('button')).toHaveText(templateResponse.ok() ?
+    ['Usuarios', 'Categorías', 'Páginas', 'Plantillas', 'Componentes', 'Configuración'] : ['Usuarios', 'Categorías', 'Páginas', 'Componentes', 'Configuración'])
   for (const site of sites) {
     await selectSite(page, site.siteId)
     await expect(page.getByTestId('site-selector-meta')).toContainText(site.siteId)
@@ -123,10 +124,12 @@ test('los cambios de membresía actualizan los permisos y la revocación los ret
     const saved = page.waitForResponse(response => response.url().includes('/api/site-memberships/') && response.request().method() === 'PATCH')
     await page.getByRole('button', { name: 'Guardar', exact: true }).click()
     expect((await saved).status()).toBe(200)
-    await page.goto('/admin/personas')
+    // TER-43: the access audit and the permissions query have their own routes.
+    await page.goto('/admin/personas/auditoria')
     const audit = page.getByRole('region', { name: 'Cambios recientes de acceso' })
     await expect(audit.getByText(new RegExp(`Alta de cuenta #${accountId} ·`))).toBeVisible()
     await expect(audit.getByText(new RegExp(`Cambio de cuenta #${accountId} \\(rol de sistema\\)`))).toHaveCount(2)
+    await page.goto('/admin/personas/consulta')
     await page.getByLabel('Correo de la persona').fill(email)
     await page.getByLabel('Sitio', { exact: true }).selectOption(sites[1].siteId)
     await page.getByRole('button', { name: 'Consultar permisos' }).click()
