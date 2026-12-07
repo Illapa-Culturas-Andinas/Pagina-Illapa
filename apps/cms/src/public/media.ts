@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
-import { PublicReadError, publicImageURL, type ImageTarget } from './query'
+import { PublicReadError, publicImageURL, type ImageTarget } from './query.ts'
 import type { PublicContext } from './snapshot'
-import { imageVariants, type PublicImage } from './contract'
+import { imageVariants, type PublicImage } from './contract.ts'
 
 export type MediaRow = { id: number; kind: string; title: string; alt: string }
 

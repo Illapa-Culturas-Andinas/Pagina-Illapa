@@ -23,13 +23,18 @@ test('profile projection is explicit and omits commercial identity and verificat
 })
 test('a declarative profile exposes only its public fields at its pinned schema version', async () => {
   let query = 0
-  const db = { execute: async () => ({ rows: ++query === 1 ? [{ id: 12, key: 'ficha', version: 3, label: 'Ficha' }] : [
+  let enabled = true
+  const db = { execute: async () => ({ rows: ++query === 1 ? [{ id: 12, key: 'ficha', version: 3, label: 'Ficha' }] : query === 3 ? enabled ? [{ id: 12 }] : [] : [
     { key: 'public', label: 'Visible', type: 'text', required: true, maxLength: '40', min: null, max: null, options: null, isPublic: true },
     { key: 'private', label: 'Privado', type: 'text', required: false, maxLength: '40', min: null, max: null, options: null, isPublic: false },
   ] }) }
   const data = { pageKind: 'declarative', profileDefinition: 12, profileVersion: 3, profileData: { public: 'visible', private: 'secret' } }
-  await preparePublicProfile({ db }, 1, data)
+  const ctx = { db, checkBudget: async () => {} }
+  await preparePublicProfile(ctx, 1, data)
   assert.deepEqual(projectPublicProfile(data, context), { key: 'declarative:ficha', kind: 'declarative', version: 3, data: { public: 'visible' } })
   query = 0
-  await assert.rejects(preparePublicProfile({ db }, 1, { ...data, profileVersion: 2 }), error => error.status === 503)
+  await assert.rejects(preparePublicProfile(ctx, 1, { ...data, profileVersion: 2 }), error => error.status === 503)
+  query = 0; enabled = false
+  await preparePublicProfile(ctx, 1, data)
+  assert.equal(projectPublicProfile(data, context), undefined, 'disabled or absent exposure removes the whole declarative envelope')
 })
