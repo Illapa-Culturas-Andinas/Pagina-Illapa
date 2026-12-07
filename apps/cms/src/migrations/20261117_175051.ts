@@ -4,8 +4,8 @@ import { assertDisposableDown } from '../operations/disposableDatabase'
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   // Fail before DDL on an untracked dev/bootstrap schema. Never erase or adopt it implicitly.
   await db.execute(sql`DO $$ BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public'
-      AND table_type = 'BASE TABLE' AND table_name <> 'payload_migrations') THEN
+    IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname = 'public'
+      AND c.relkind IN ('r','p') AND c.relname <> 'payload_migrations') THEN
       RAISE EXCEPTION 'Existing schema: stop and follow docs/runbooks/POSTGRESQL.md; no destructive reset';
     END IF;
   END $$;`)
