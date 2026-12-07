@@ -13,6 +13,7 @@
  */
 
 type Common = {
+  public?: boolean
   key: string
   label: string
   required: boolean
@@ -84,7 +85,7 @@ const options = (values: readonly [string, string][]): SelectOption[] => values.
  * collections, with the same keys, so their content and public v1 projection
  * move to pages without renaming (ADR-007 M2). */
 const tourFields: readonly ProfileField[] = [
-  text('productIdentity', 'Identidad de producto', true, 'Identificador comercial estable; no cambia después de crearse.'),
+  { ...text('productIdentity', 'Identidad de producto', true, 'Identificador comercial estable; no cambia después de crearse.'), public: false },
   { kind: 'integer', key: 'durationDays', label: 'Duración (días)', required: true, min: 1, max: 365 },
   { kind: 'list', key: 'itinerary', label: 'Itinerario', required: false, maxRows: 100, fields: [
     { kind: 'integer', key: 'stage', label: 'Etapa', required: true, min: 1, max: 2147483647 },
@@ -98,7 +99,8 @@ const tourFields: readonly ProfileField[] = [
     text('question', 'Pregunta', true), area('answer', 'Respuesta', true)] },
   { kind: 'group', key: 'cta', label: 'Llamada a la acción comercial', required: false, allOrNothing: true,
     description: 'Opcional. Si se completa un dato, los tres son obligatorios; solo el texto visible se publica.',
-    fields: [text('label', 'Texto visible'), text('commercialReference', 'Referencia comercial'), text('verificationEvidence', 'Evidencia verificada')] },
+    fields: [text('label', 'Texto visible'), { ...text('commercialReference', 'Referencia comercial'), public: false },
+      { ...text('verificationEvidence', 'Evidencia verificada'), public: false }] },
 ]
 
 const destinationFields: readonly ProfileField[] = [

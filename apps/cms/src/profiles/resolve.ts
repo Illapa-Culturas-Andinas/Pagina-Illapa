@@ -40,6 +40,16 @@ export async function resolvePageProfile(db: DB, site: number, content: Record<s
   if (!isPageKind(kind)) throw new APIError('Perfil de contenido no válido.', 400)
   if (kind !== 'declarative') {
     if (content.profileDefinition != null) throw new APIError('Solo un perfil declarativo indica una definición declarativa.', 400)
+    if (kind === 'destination' && content.profileData && typeof content.profileData === 'object' && 'parent' in content.profileData) {
+      const parent = positiveId(content.profileData.parent)
+      if (parent !== null) {
+        const target = (await db.execute(sql`SELECT 1 FROM editorial_resources r JOIN _pages_v v
+          ON v.parent_id::text = r.document_id AND v.id::text = r.version_id
+          WHERE r.collection = 'pages' AND r.site_id = ${site} AND r.document_id = ${String(parent)}
+            AND v.version_page_kind::text = 'destination'`)).rows[0]
+        if (!target) throw new APIError('El destino relacionado debe ser una página Destino del mismo sitio.', 400)
+      }
+    }
     return builtinProfiles[kind]
   }
   const id = positiveId(content.profileDefinition)

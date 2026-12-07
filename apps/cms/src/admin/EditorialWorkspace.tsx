@@ -13,9 +13,10 @@ import { editorialModelCapability, pageCapabilities, type SiteCapability } from 
 
 type Data = Record<string, unknown>
 type MediaKind = 'image' | 'document'
-type Choice = { id: number; title: string; label?: string; description?: string; kind?: MediaKind; state?: string }
+type Choice = { id: number; title: string; label?: string; description?: string; kind?: MediaKind; state?: string; pageKind?: string }
 type BlockMeta = { slug: string; label: string; description?: string; fields: Field[] }
 type Field = {
+  pageProfile?: string
   settingsLinkPart?: 'kind' | 'target' | 'external'
   name: string
   type: string
@@ -51,7 +52,7 @@ export const siteChangeEvent = 'illapa:before-site-change'
 const key = (value: Selection) => [value.siteId, value.collection, value.id, value.page].join('|')
 const query = (value: Selection) => new URLSearchParams({ ...(value.siteId ? { siteId: value.siteId, collection: value.collection } : {}), page: String(value.page), ...(value.id ? { id: value.id } : {}) })
 
-type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[]; templateAuthority?: boolean
+type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: Resource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[]; migration?: { legacy_collection: string; legacy_id: string; legacy_state: string; legacy_version: string; provenance: Data } | null; templateAuthority?: boolean
   profiles?: PanelProfile<Field>[]; categoryProfiles?: Record<string, string> }
 /** Profile fields of Páginas are edited in ProfileSection, not as generic fields. */
 const profileFieldNames = ['pageKind', 'profileDefinition', 'profileVersion', 'profileData']
@@ -221,6 +222,7 @@ function Fields({ fields, data, update, choices, readOnly, collection, prefix = 
       const decode = (rawKey: string) => { const [relationTo, docId] = rawKey.split(':'); return poly ? { relationTo, value: Number(docId) } : Number(docId) }
       const selected = field.hasMany ? (Array.isArray(value) ? value.map(encode) : []) : value ? encode(value) : ''
       const available = types.flatMap(type => (choices?.[type] ?? []).flatMap(doc => {
+        if (type === 'pages' && field.pageProfile && doc.pageKind !== field.pageProfile) return []
         if (type === 'media') {
           if (requiredMediaKind && doc.kind && doc.kind !== requiredMediaKind) return []
           if (requireApprovedMedia && doc.state && !['approved', 'published'].includes(doc.state)) return []
@@ -517,6 +519,10 @@ export function EditorialWorkspace() {
     </div>
     {error && <p className="editorial-message editorial-message--error" role="alert">{error}</p>}
     {notice && <p className="editorial-message" role="status">{notice}</p>}
+      {workspace.migration && <p className="editorial-message" data-testid="migration-provenance">
+        Procedencia: {workspace.migration.legacy_collection} #{workspace.migration.legacy_id}, versión {workspace.migration.legacy_version},
+        estado anterior {workspace.migration.legacy_state}. {String(workspace.migration.provenance.reason ?? 'Consulte la evidencia histórica conservada.')}
+      </p>}
     {loading && <p className="editorial-muted" role="status">Cargando la versión del servidor…</p>}
     <nav className="editorial-tabs" aria-label="Secciones editoriales">
       {([['content', 'Contenido'], ['seo', 'SEO y relaciones'], ['publication', 'Publicación']] as const).map(([value, name]) =>

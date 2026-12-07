@@ -10,6 +10,8 @@ import { imageGeneration } from './image-generation'
 import { publicImage, type MediaRow } from './media'
 import { compatKey, formerIdentities, type FormerIdentity } from './legacy-compat'
 import { legacyView } from '../migration/legacy/map'
+import { validateContent } from '../editorial/content'
+import { resolvePageProfile } from '../profiles/resolve'
 import { isPublicContentV1, relatedLinks, type PublicContentV1, publicCollections, type PublicCollection, type PublicImage, type PublicLink, type RichNode } from './contract'
 export { PublicReadError, parsePublicQuery } from './query'
 export type { PublicContentV1, PublicLink, RichNode } from './contract'
@@ -24,8 +26,8 @@ export function publicationFields(payload: Payload, collection: CollectionSlug):
 }
 
 /** One MVCC generation covers route ownership, exact native version and links. */
-export async function readPublicContent(payload: Payload, siteId: string, pathname: string): Promise<PublicContentV1> {
-  return publicSnapshot(payload, ctx => projectRoute(ctx, siteId, pathname)) as Promise<PublicContentV1>
+export async function readPublicContent(payload: Payload, siteId: string, pathname: string, context?: PublicContext): Promise<PublicContentV1> {
+  return publicSnapshot(payload, ctx => projectRoute(ctx, siteId, pathname), context) as Promise<PublicContentV1>
 }
 
 export function readConfiguredPublicContent(payload: Payload, siteId: string, pathname: string) {
@@ -54,6 +56,7 @@ type RouteRow = { collection: string; document_id: string; pathname: string; ver
 type Sections = ReturnType<NonNullable<PublicExtensionProjection['sections']>>
 /** ADR-007 §2.8: public contract v2 replaces only the projection of unified pages. */
 export type V2Variant = {
+  prepare?: (ctx: PublicContext, site: number, data: Record<string, unknown>) => Promise<void>
   sections: (data: Record<string, unknown>) => Sections
   build: (data: Record<string, unknown>, input: { siteId: string; pathname: string; breadcrumbs: { pathname: string; title: string }[]; sections: Sections
     context: { rich: (value: unknown) => RichNode; resolve: (value: unknown, fallback?: PublicCollection) => PublicLink | null; image: (use: RouteImageUse, mediaId: string | null, alt?: unknown) => PublicImage } }) => unknown
@@ -86,7 +89,27 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   if (!snapshot || String(versions.docs[0]?.parent) !== owner.document_id || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
     !verifiesFingerprint(snapshot, fields, owner.site_id, owner) || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
   const data = snapshot as unknown as Record<string, unknown>
+  if (v2?.prepare) await v2.prepare(ctx, owner.site_id, data)
   const sections = v2 ? v2.sections(data) : (projection ?? extension)?.sections?.(data) ?? []
+  // Derive page references from the verified revision and effective composition.
+  // Historical ledgers omitted retired slots on re-publication; restoring them
+  // must recover their links without rewriting the approved revision or ledger.
+  let pageReferences: { collection: string; id: string }[] | null = null
+  if (collection === 'pages') {
+    try {
+      const schema = payload.collections.pages.config.fields.filter(field => 'name' in field && fields.includes(field.name))
+      const profile = await resolvePageProfile(db, owner.site_id, data)
+      const effective = new Set(sections.map(section => Array.isArray(data.sections) ? data.sections.indexOf(section.row) : -1))
+      pageReferences = validateContent(schema, Object.fromEntries(fields.map(field => [field, data[field]])), false, effective, undefined, profile)
+        .filter(ref => ref.collection !== 'media' && ref.collection !== 'templates' && !ref.retained)
+      if (pageReferences.length > 178) throw new PublicReadError(503)
+    } catch { throw new PublicReadError(503) }
+  }
+  const referenceSource = pageReferences === null ? sql`SELECT target_collection, target_id FROM content_links
+    WHERE collection=${owner.collection} AND document_id=${owner.document_id} AND slot='published'`
+    : pageReferences.length ? sql`SELECT column1::text AS target_collection, column2::text AS target_id FROM
+      (VALUES ${sql.join(pageReferences.map(ref => sql`(${ref.collection}, ${ref.id})`), sql`,`)}) refs`
+      : sql`SELECT NULL::text AS target_collection, NULL::text AS target_id WHERE false`
   const ownerMedia = requiredMedia(data, sections)
   const media = await snapshotMedia(ctx, owner.site_id, ownerMedia.ids)
   if (!hasRequiredMedia(ownerMedia, media)) throw new PublicReadError(404)
@@ -98,22 +121,22 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   // event and revision lookups then run only for those candidates.
   const prefixes = [...new Set(Array.from({ length: Math.min(pathname.length, 240) }, (_, at) => pathname.slice(0, at + 1))
     .filter(prefix => /^[\x21-\x7e]+$/.test(prefix)))]
-  const rows = await db.execute<RouteRow>(sql`
+  const rows = await db.execute<RouteRow>(sql`WITH snapshot_refs AS (${referenceSource})
     SELECT c.collection,c.document_id,c.pathname,e.version_id,r.content_hash,r.fingerprint_algorithm
     FROM (SELECT site_id,collection,document_id,pathname FROM route_claims
         WHERE site_id=${owner.site_id} AND state='published' AND pathname IN (${sql.join(prefixes.map(prefix => sql`${prefix}`), sql`,`)})
       UNION
-      SELECT c.site_id,c.collection,c.document_id,c.pathname FROM content_links l
+      SELECT c.site_id,c.collection,c.document_id,c.pathname FROM snapshot_refs l
         JOIN route_claims c ON c.collection=l.target_collection AND c.document_id=l.target_id
         WHERE c.site_id=${owner.site_id} AND c.state='published'
-        AND l.collection=${owner.collection} AND l.document_id=${owner.document_id} AND l.slot='published'
-      ${v2 ? sql`` : sql`UNION
-      -- v1 compatibility: a reference to a former document follows its transferred route.
-      SELECT c.site_id,c.collection,c.document_id,c.pathname FROM content_links l
+      UNION
+      -- Existing snapshots retain their references: both contracts follow the
+      -- verified same-site map to the replacement page without rewriting them.
+      SELECT c.site_id,c.collection,c.document_id,c.pathname FROM snapshot_refs l
         JOIN legacy_content_map m ON m.legacy_collection=l.target_collection AND m.legacy_id=l.target_id AND m.state='transferred'
-        JOIN route_claims c ON c.collection='pages' AND c.document_id=m.page_id
+        JOIN route_claims c ON c.collection='pages' AND c.document_id=m.page_id AND c.site_id=m.site_id
         WHERE c.site_id=${owner.site_id} AND c.state='published'
-        AND l.collection=${owner.collection} AND l.document_id=${owner.document_id} AND l.slot='published'`}) c
+        ) c
     JOIN sites s ON s.id=c.site_id
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection
       AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
@@ -126,6 +149,10 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const formers: Map<string, FormerIdentity> = v2 ? new Map() : await formerIdentities(ctx,
     [owner.document_id, ...rows.rows.filter(row => row.collection === 'pages').map(row => row.document_id)])
   const keyOf = (type: string, target: string) => compatKey(formers, type, target)
+  const aliases = v2 ? new Map((await db.execute<{ legacy_collection: string; legacy_id: string; page_id: string }>(sql`
+    SELECT legacy_collection, legacy_id, page_id FROM legacy_content_map WHERE site_id = ${owner.site_id} AND state = 'transferred'
+      AND page_id IN (${sql.join(rows.rows.filter(row => row.collection === 'pages').map(row => sql`${row.document_id}`).concat(sql`NULL`), sql`,`)})`
+  )).rows.map(row => [`${row.legacy_collection}:${row.legacy_id}`, row.page_id])) : new Map<string, string>()
   // A migrated destination keeps its parent as a page reference in its profile data.
   const parentPath = ownerFormer ? 'profileData.parent' : 'parent'
   const parentOf = (snapshot: object) => ownerFormer ? id(Reflect.get(Reflect.get(snapshot, 'profileData') ?? {}, 'parent')) : id(Reflect.get(snapshot, 'parent'))
@@ -199,8 +226,10 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const resolve = (value: unknown, fallback?: PublicCollection): PublicLink | null => {
     const relation = record(value) && 'relationTo' in value ? value : null
     const collection = relation?.relationTo ?? fallback, target = id(relation?.value ?? value)
-    // v2 serves unified pages only, so it links nothing else (legacy targets become plain text).
-    if (v2 && collection !== 'pages') return null
+    if (v2 && collection !== 'pages') {
+      const page = target ? aliases.get(`${collection}:${target}`) : null
+      return page ? links.get(`pages:${page}`) ?? null : null
+    }
     return getPublicProjection(collection) && target ? links.get(keyOf(String(collection), target)) ?? null : null
   }
   const rich = (value: unknown): RichNode => {
@@ -281,6 +310,8 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
       if (!event) throw new PublicReadError(503)
       const version = await snapshotVersions(ctx, collection, [event.version_id])
       const ancestor = version.docs[0]?.version
+      if (ownerFormer && (Reflect.get(ancestor ?? {}, 'pageKind') !== 'destination' ||
+        (await formerIdentities(ctx, [parent])).get(parent)?.collection !== 'destinations')) break
       if (!ancestor || String(version.docs[0]?.parent) !== parent || !verifiesFingerprint(ancestor, fields, owner.site_id, event) ||
         Reflect.get(ancestor, 'pathname') !== claim.pathname || typeof Reflect.get(ancestor, 'title') !== 'string') throw new PublicReadError(503)
       const link: PublicLink = { collection: publicCollection, pathname: claim.pathname, title: Reflect.get(ancestor, 'title') as string }

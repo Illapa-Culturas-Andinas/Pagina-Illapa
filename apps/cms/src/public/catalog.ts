@@ -96,7 +96,7 @@ function ownedBy(model: ContentModel) {
     : sql`(c.collection=${model} OR c.collection='pages' AND ${transferred} AND m.legacy_collection=${model}))`
 }
 
-export function readListing(payload: Payload, query: ListingQuery) {
+export function readListing(payload: Payload, query: ListingQuery, context?: PublicContext) {
   return publicSnapshot(payload, async ctx => {
     const { siteId, model, page, limit } = query
     const { id: site } = await activeSite(ctx, siteId)
@@ -141,5 +141,5 @@ export function readListing(payload: Payload, query: ListingQuery) {
       nextPage: more && page < 100 ? page + 1 : null, truncated: more && page === 100, items }
     if (!isPublicListingV1(result)) throw new PublicReadError(503)
     return result
-  })
+  }, context)
 }

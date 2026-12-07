@@ -35,16 +35,17 @@ import { applyLegacyMigration, planLegacyMigration, reconcile, rollbackLegacyMig
 import * as profiles from '../src/migrations/20261207_010000_profiles'
 import * as identity from '../src/migrations/20261207_010100_profile_identity'
 import * as legacyMap from '../src/migrations/20261207_020000_legacy_content_map'
+import * as cutover from '../src/migrations/20261207_030000_legacy_cutover'
 
 type State = { realm: string; sites: { a: string; b: string }; routes: Record<string, string[]>; v1: Record<string, unknown>
   revisions: { collection: string; document_id: string; version_id: string; content_hash: string }[]; pageIds?: Record<string, string[]>; tourA?: string; tourPathA?: string }
 const phase = process.env.LEGACY_PHASE ?? ''
 const statePath = process.env.LEGACY_STATE ?? ''
-assert.ok(['seed', 'schema', 'apply', 'runtime', 'rollback', 'final'].includes(phase), 'LEGACY_PHASE')
+assert.ok(['seed', 'schema', 'apply', 'runtime', 'rollback', 'final', 'copied-publish', 'copied-rollback'].includes(phase), 'LEGACY_PHASE')
 assert.ok(statePath, 'LEGACY_STATE')
 const database = new URL(process.env.DATABASE_URL ?? '')
 assert.match(database.pathname, /^\/illapa_disposable_[a-f0-9]{32}$/, 'disposable database required')
-assert.equal(database.username, ['schema', 'apply', 'rollback'].includes(phase) ? 'illapa_owner' : 'illapa_app')
+assert.equal(database.username, ['schema', 'apply', 'rollback', 'copied-rollback'].includes(phase) ? 'illapa_owner' : 'illapa_app')
 const payload = await getPayload({ config })
 const load = (): State => JSON.parse(readFileSync(statePath, 'utf8'))
 const save = (state: State) => writeFileSync(statePath, JSON.stringify(state, null, 2))
@@ -119,6 +120,12 @@ try {
       tour = await publish('tours', tour)
       await call(editor, 'tours', step('edit', tour, { title: 'Camino Inca (borrador)' }))
       const experience = await create('experiences', { ...common('Cerámica', '/experiencias/ceramica/'), activityIdentity: 'TALLER-1', tours: [Number(tour.id)] }); await publish('experiences', experience)
+      for (const sourceState of ['in-review', 'approved', 'rejected']) {
+        const pending = await create('experiences', { ...common(`Estado ${sourceState}`, `/experiencias/${sourceState}/`), activityIdentity: `STATE-${sourceState}` })
+        await call(editor, 'experiences', step('submit', pending))
+        if (sourceState === 'approved') await call(reviewer, 'experiences', step('approve', pending))
+        if (sourceState === 'rejected') await call(reviewer, 'experiences', step('reject', pending))
+      }
       const article = await create('articles', { ...common('Guía de Cusco', '/blog/guia-cusco/'), primaryTopic: 'Cusco', searchIntent: 'informativa', authorName: 'Redacción',
         editorialKind: 'guide', sources: [{ label: 'Fuente', url: 'https://example.org/fuente', consultedAt: '2026-11-01T00:00:00.000Z' }], reviewedAt: '2026-11-02T00:00:00.000Z',
         tours: [Number(tour.id)], destinations: [Number(cusco.id)], contextualLinks: [{ label: 'Tour', target: { relationTo: 'tours', value: Number(tour.id) } }] })
@@ -148,10 +155,10 @@ try {
       try { await step({ db: payload.db.sessions![id!].db as typeof payload.db.drizzle, payload, req: local }); await payload.db.commitTransaction(id!) }
       catch (error) { await payload.db.rollbackTransaction(id!); throw error }
     }
-    for (const step of [legacyMap.down, identity.down, profiles.down]) await each(step as never)
+    for (const step of [cutover.down, legacyMap.down, identity.down, profiles.down]) await each(step as never)
     assert.equal((await payload.db.pool.query("SELECT to_regclass('legacy_content_map') AS t")).rows[0].t, null)
     assert.deepEqual(await evidenceRows(), state.revisions, 'evidence unchanged after down')
-    for (const step of [profiles.up, identity.up, legacyMap.up]) await each(step as never)
+    for (const step of [profiles.up, identity.up, legacyMap.up, cutover.up]) await each(step as never)
     assert.deepEqual(await evidenceRows(), state.revisions, 'evidence unchanged after up')
     // Every recorded revision still verifies with the new (absent) profile fields.
     for (const row of state.revisions) {
@@ -169,9 +176,20 @@ try {
   if (phase === 'apply') {
     const state = load()
     const { a, b } = state.sites
+    const admin = { ...(await payload.find({ collection: 'users', overrideAccess: true, depth: 0, where: { role: { equals: 'administrator' } }, limit: 1 })).docs[0], collection: 'users' as const }
+    const policy = (model: 'tours' | 'pages', revision: number, reviewers: number) => payload.create({ collection: 'editorial-policies', user: admin, overrideAccess: false,
+      data: { siteKey: a, model, revision, reviewers } })
+    await policy('tours', 1, 2)
+    await policy('pages', 1, 1)
+    assert.ok((await planLegacyMigration(payload, a)).issues.some(issue => issue.includes('governance differs')))
+    await assert.rejects(applyLegacyMigration(payload, a), /governance differs/)
+    assert.equal((await payload.db.pool.query('SELECT count(*)::int AS n FROM legacy_site_freeze f JOIN sites s ON s.id=f.site_id WHERE s.site_id=$1', [a])).rows[0].n, 0, 'policy preflight refuses before freezing')
+    // Explicit administrator decision restores matching scope, recorded as a
+    // new policy revision; historical policies and approvals remain untouched.
+    await policy('tours', 2, 1)
     const plan = await planLegacyMigration(payload, a)
     assert.deepEqual(plan.issues, [])
-    assert.deepEqual(plan.documents, { tours: 2, destinations: 2, experiences: 1, articles: 1 })
+    assert.deepEqual(plan.documents, { tours: 2, destinations: 2, experiences: 4, articles: 1 })
     assert.equal(plan.published, 5)
     const claimsOf = async (siteId: string) => (await payload.db.pool.query(`SELECT c.pathname, c.collection, c.document_id, c.state FROM route_claims c JOIN sites s ON s.id = c.site_id
       WHERE s.site_id = $1 ORDER BY c.pathname`, [siteId])).rows
@@ -183,10 +201,17 @@ try {
     assert.equal((await payload.db.pool.query('SELECT count(*)::int AS n FROM legacy_content_map m JOIN sites s ON s.id = m.site_id WHERE s.site_id = $1', [a])).rows[0].n, 0)
     assert.equal((await payload.db.pool.query("SELECT count(*)::int AS n FROM legacy_migration_runs r JOIN sites s ON s.id = r.site_id WHERE s.site_id = $1 AND phase = 'failed'", [a])).rows[0].n, 1)
     assert.equal((await payload.db.pool.query('SELECT count(*)::int AS n FROM legacy_site_freeze f JOIN sites s ON s.id = f.site_id WHERE s.site_id = $1', [a])).rows[0].n, 1, 'the site stays frozen until a successful run')
+    const originalRun = (await payload.db.pool.query('SELECT run_id FROM legacy_site_freeze f JOIN sites s ON s.id=f.site_id WHERE s.site_id=$1', [a])).rows[0].run_id
+    await assert.rejects(applyLegacyMigration(payload, a, { beforeReconcile: async () => {
+      assert.deepEqual(await claimsOf(a), before, 'other connections cannot see tentative route cutover')
+      throw new Error('simulated interruption after copy before verification')
+    } }), /simulated interruption after copy/)
+    assert.deepEqual(await claimsOf(a), before, 'post-copy interruption leaves original route owners')
     // Recovery: the same command again.
     const report = await applyLegacyMigration(payload, a)
+    assert.equal(report.runId, originalRun, 'resume retains the original durable baseline and run identity')
     assert.equal(report.phase, 'verified', JSON.stringify(report.reconciliation))
-    assert.deepEqual([report.copied, report.transferred, report.skipped], [6, 5, 0])
+    assert.deepEqual([report.copied, report.transferred, report.skipped], [9, 5, 0])
     assert.equal(report.reconciliation?.v1.routes, 6, 'five former documents and one native page')
     assert.equal(report.reconciliation?.v1.identical, 6)
     const after = await claimsOf(a)
@@ -202,12 +227,21 @@ try {
     assert.ok(transfers.every(row => row.same))
     const map = (await payload.db.pool.query(`SELECT m.legacy_collection, m.legacy_id, m.page_id, m.state, m.legacy_state, m.page_draft_version FROM legacy_content_map m JOIN sites s ON s.id = m.site_id
       WHERE s.site_id = $1 ORDER BY 1, 2`, [a])).rows
-    assert.equal(map.length, 6)
-    assert.equal(map.filter(row => row.state === 'copied').length, 1, 'the draft-only tour is copied, not transferred')
-    assert.equal(map.filter(row => row.page_draft_version).length, 2, 'newer legacy drafts become page drafts')
+    assert.equal(map.length, 9)
+    assert.equal(map.filter(row => row.state === 'copied').length, 4, 'unpublished states are copied with retained provenance')
+    assert.equal(map.filter(row => row.page_draft_version).length, 5, 'transformed working revisions retain their own original evidence')
+    const decisions = (await payload.db.pool.query(`SELECT provenance FROM legacy_content_map m JOIN sites s ON s.id=m.site_id WHERE s.site_id=$1`, [a])).rows
+    for (const sourceState of ['in-review', 'approved', 'rejected']) {
+      const decision = decisions.find(row => row.provenance.sourceState === sourceState)?.provenance
+      assert.ok(decision?.sourceEvents.length)
+      assert.equal(decision.decision, 'new-working-revision-required')
+      assert.match(decision.reason, /fingerprint changed/)
+    }
+    assert.equal((await payload.db.pool.query(`SELECT count(*)::int AS n FROM route_events e JOIN sites s ON s.id=e.site_id
+      WHERE s.site_id=$1 AND publication_mode='transfer' AND reviewer_id IS NULL AND transfer_source_event IS NOT NULL AND transfer_run IS NOT NULL`, [a])).rows[0].n, 5)
     // Idempotent: nothing is copied twice.
     const again = await applyLegacyMigration(payload, a)
-    assert.deepEqual([again.phase, again.copied, again.skipped], ['verified', 0, 6])
+    assert.deepEqual([again.phase, again.copied, again.skipped], ['verified', 0, 9])
     assert.equal((await reconcile(payload, a)).ok, true)
     const reportB = await applyLegacyMigration(payload, b)
     assert.equal(reportB.phase, 'verified', JSON.stringify(reportB.reconciliation))
@@ -249,9 +283,9 @@ try {
   if (phase === 'rollback') {
     const state = load()
     const { a, b } = state.sites
-    await assert.rejects(rollbackLegacyMigration(payload, a), /republished after the migration/)
+    await assert.rejects(rollbackLegacyMigration(payload, a), /advanced editorially after migration|republished after the migration/)
     const rolled = await rollbackLegacyMigration(payload, b)
-    assert.deepEqual([rolled.phase, rolled.transferred, rolled.copied], ['rolled-back', 5, 6])
+    assert.deepEqual([rolled.phase, rolled.transferred, rolled.copied], ['rolled-back', 5, 9])
     const claims = (await payload.db.pool.query(`SELECT c.collection FROM route_claims c JOIN sites s ON s.id = c.site_id WHERE s.site_id = $1 AND c.state = 'published' AND c.pathname <> '/nosotros/'`, [b])).rows
     assert.ok(claims.every(row => row.collection !== 'pages'), 'routes back with their former owners')
     for (const pathname of state.routes[b]) assert.deepEqual(await v1Of(b, pathname), state.v1[b + pathname], `v1 ${b}${pathname} identical after rollback`)
@@ -266,6 +300,24 @@ try {
     const state = load()
     for (const pathname of state.routes[state.sites.b]) assert.deepEqual(await v1Of(state.sites.b, pathname), state.v1[state.sites.b + pathname], `v1 ${pathname} identical after rollback and re-apply`)
     console.log('legacy final: v1 identical after rollback and re-apply')
+  }
+  if (phase === 'copied-publish') {
+    const state = load()
+    const { editor, publish } = await caller(state.realm)
+    const row = (await payload.db.pool.query(`SELECT m.page_id, r.version_id FROM legacy_content_map m
+      JOIN sites s ON s.id=m.site_id JOIN editorial_resources r ON r.collection='pages' AND r.document_id=m.page_id
+      WHERE s.site_id=$1 AND m.state='copied' AND m.legacy_collection='tours' LIMIT 1`, [state.sites.b])).rows[0]
+    assert.ok(row)
+    await publish('pages', { id: row.page_id, version: row.version_id })
+    assert.ok(editor.id)
+    assert.equal((await readPublicPageV2(payload, state.sites.b, '/tours/salkantay/')).profile?.data.durationDays, 5)
+  }
+  if (phase === 'copied-rollback') {
+    const state = load()
+    const before = (await payload.db.pool.query(`SELECT c.* FROM route_claims c JOIN sites s ON s.id=c.site_id WHERE s.site_id=$1 ORDER BY pathname`, [state.sites.b])).rows
+    await assert.rejects(rollbackLegacyMigration(payload, state.sites.b), /advanced editorially after migration/)
+    assert.deepEqual((await payload.db.pool.query(`SELECT c.* FROM route_claims c JOIN sites s ON s.id=c.site_id WHERE s.site_id=$1 ORDER BY pathname`, [state.sites.b])).rows, before)
+    assert.equal((await readPublicPageV2(payload, state.sites.b, '/tours/salkantay/')).profile?.data.durationDays, 5, 'refused rollback preserves newly published copied page')
   }
 } finally {
   await payload.destroy()

@@ -24,7 +24,7 @@ function scalarField(field: ScalarField): ClientField {
     case 'date': return { ...common, type: 'date' }
     case 'select': return { ...common, type: 'select', options: field.options.map(option => ({ ...option })) }
     case 'rich': return { ...common, type: 'richText' }
-    case 'page': return { ...common, type: 'relationship', relationTo: 'pages', hasMany: false }
+    case 'page': return { ...common, type: 'relationship', relationTo: 'pages', hasMany: false, pageProfile: 'destination' }
   }
 }
 

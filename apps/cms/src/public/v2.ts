@@ -9,6 +9,7 @@ import { PublicReadError } from './query.ts'
 import { publicSnapshot } from './snapshot.ts'
 import { projectRoute, type V2Variant } from './v1.ts'
 import type { PublicImage, PublicLink, RichNode } from './contract.ts'
+import { preparePublicProfile, projectPublicProfile } from './profile'
 
 /** ADR-007 §2.8: public page contract v2. It reuses the v1 core (route claim,
  * attested event, exact native version, fingerprint, site lifecycle, media and
@@ -111,6 +112,7 @@ export function componentSections(data: Row) {
 type Section = ReturnType<typeof componentSections>[number]
 
 export const pageV2Variant: V2Variant = {
+  prepare: preparePublicProfile,
   sections: componentSections,
   build: (data, { siteId, pathname, breadcrumbs, sections, context }) => {
     const seo = record(data.seo) ? data.seo : {}
@@ -128,6 +130,7 @@ export const pageV2Variant: V2Variant = {
       seo: { title: requiredString(seo.title), description: requiredString(seo.description), indexIntent: seo.indexIntent === 'index' ? 'index' : 'noindex' },
       breadcrumbs: breadcrumbs.map(({ pathname: path, title }) => ({ pathname: path, title })),
       components: [...intro, ...projected] as PublicPageV2['components'],
+      profile: projectPublicProfile(data, context),
       composition: { page: { id: composition.page, version: composition.version },
         template: composition.template ? { id: composition.template.id, version: composition.template.version, mode: composition.template.structure.mode } : null },
     }
