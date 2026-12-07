@@ -24,13 +24,12 @@ import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collec
 import { DeclarativeExposures } from './declarative/exposure'
 import { attestIdentityWrites } from './operations/identityAttestation'
 import { Templates } from './collections/templates'
-import { assertRuntimeDatabaseRole } from './operations/runtimeDatabaseRole'
+import { enforceRuntimeDatabaseRole } from './operations/runtimeDatabaseRole'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export function createCMSConfig(): Config { return {
   debug: false,
-  onInit: assertRuntimeDatabaseRole,
   i18n: { fallbackLanguage: 'es', supportedLanguages: { es }, translations: { es: { general: { locale: 'Idioma del contenido' } } } },
   logger: { options: safeLoggerOptions },
   admin: {
@@ -82,13 +81,13 @@ export function createCMSConfig(): Config { return {
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   // TER-34: identity and authority writes carry the application attestation.
-  db: attestIdentityWrites(postgresAdapter({
+  db: attestIdentityWrites(enforceRuntimeDatabaseRole(postgresAdapter({
     push: false,
     pool: {
       connectionString: process.env.DATABASE_URL || '',
       connectionTimeoutMillis: 3000,
     },
-  })),
+  }))),
   sharp,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),

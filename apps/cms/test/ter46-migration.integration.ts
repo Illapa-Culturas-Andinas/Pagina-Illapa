@@ -64,7 +64,9 @@ try {
       assert.equal(now.composition.template, null, 'existing pages stay free pages')
       for (const component of now.components.slice(1)) assert.equal((component.instance as { origin: string }).origin, 'local')
       const without = <T extends Record<string, unknown>>(value: T, key: string) => Object.fromEntries(Object.entries(value).filter(([name]) => name !== key))
-      const stripped = { ...without(now, 'composition'), components: now.components.map(component => without(component, 'instance')) }
+      const expectedKind = (page.v1 as { pageKind?: string } | null)?.pageKind ?? 'generic'
+      assert.deepEqual(now.profile, { key: expectedKind, kind: expectedKind, version: 1, data: {} }, 'D adds only the exact empty built-in profile of the historical page')
+      const stripped = { ...without(without(now, 'composition'), 'profile'), components: now.components.map(component => without(component, 'instance')) }
       assert.deepEqual(stripped, page.v2, `public v2 of ${page.siteId}${page.pathname} unchanged apart from additive fields`)
       if (page.v1) assert.deepEqual(await readPublicContent(payload, page.siteId, page.pathname), page.v1, `public v1 of ${page.siteId}${page.pathname} unchanged`)
     }

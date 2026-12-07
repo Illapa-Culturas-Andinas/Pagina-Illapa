@@ -18,20 +18,33 @@ export type FormerIdentity = {
   legacyHash: string | null
 }
 
+// Both hits and misses belong to one MVCC read attempt. In particular, a v1
+// listing must not query the former identity twice for each projected page.
+const formerCache = new WeakMap<object, Map<string, FormerIdentity | null>>()
+
 /** Former identities of the given pages, read in the public snapshot. */
 export async function formerIdentities(ctx: Pick<PublicContext, 'db' | 'checkBudget'>, pages: readonly string[]): Promise<Map<string, FormerIdentity>> {
   const ids = [...new Set(pages)].filter(id => /^[1-9][0-9]*$/.test(id))
   const formers = new Map<string, FormerIdentity>()
   if (!ids.length) return formers
+  let cached = formerCache.get(ctx)
+  if (!cached) { cached = new Map(); formerCache.set(ctx, cached) }
+  for (const id of ids) { const value = cached.get(id); if (value) formers.set(id, value) }
+  const missing = ids.filter(id => !cached.has(id))
+  if (!missing.length) return formers
   await ctx.checkBudget()
   const { rows } = await ctx.db.execute<{ page_id: string; legacy_collection: string; legacy_id: string; page_version: string | null
     legacy_published_version: string | null; legacy_content_hash: string | null }>(sql`
     SELECT page_id, legacy_collection, legacy_id, page_version, legacy_published_version, legacy_content_hash
-    FROM legacy_content_map WHERE state = 'transferred' AND page_id IN (${sql.join(ids.map(id => sql`${id}`), sql`,`)})`)
+    FROM legacy_content_map WHERE state = 'transferred' AND page_id IN (${sql.join(missing.map(id => sql`${id}`), sql`,`)})`)
   for (const row of rows) {
     if (!isLegacyCollection(row.legacy_collection)) continue
     formers.set(row.page_id, { collection: row.legacy_collection, id: row.legacy_id, pageVersion: row.page_version,
       legacyVersion: row.legacy_published_version, legacyHash: row.legacy_content_hash })
+  }
+  for (const id of missing) {
+    if (cached.size >= 512) cached.delete(cached.keys().next().value!)
+    cached.set(id, formers.get(id) ?? null)
   }
   return formers
 }

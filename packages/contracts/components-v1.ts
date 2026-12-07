@@ -64,10 +64,9 @@ export function componentProfile(data: Record<string, unknown>): string {
   // Frozen v1 editorial routes keep their original block contract. They are
   // distinguishable from unified pages by their legacy kind and explicit route,
   // without category/slug derivation or a specialized profile.
-  if ((data.profile == null || data.profile === 'generic') && !data.slug && data.primaryCategory == null &&
+  if (data.profileDefinition == null && data.profileData == null && !data.slug && data.primaryCategory == null &&
     typeof data.pathname === 'string' && ['institutional', 'commercial-hub', 'library'].includes(String(data.pageKind))) return 'legacy-v1'
-  return data.pageKind === 'home' || data.pageKind === 'category-landing' ? data.pageKind
-    : typeof data.profile === 'string' && data.profile ? data.profile : 'generic'
+  return typeof data.pageKind === 'string' && data.pageKind ? data.pageKind : 'generic'
 }
 export function componentAllowed(type: unknown, profile: string): boolean {
   if (profile === 'legacy-v1') return true
