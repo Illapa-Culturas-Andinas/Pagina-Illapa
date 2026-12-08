@@ -1,106 +1,139 @@
-# Illapa CMS — Docker Desktop local (TER-36)
+# Instalación limpia del CMS en Docker Desktop (TER-36)
 
-**Scope:** Payload CMS + PostgreSQL only. This runs **no** `apps/web` or `apps/api` process and does not touch WordPress, DNS or production. The developer image includes monorepo workspace files to resolve pnpm symlinks, but only the CMS service starts. **Do not run this Compose file on a public server.**
+El proyecto ejecuta Payload CMS y PostgreSQL para uso local en Windows. Requiere Docker Desktop con WSL2, contenedores Linux y Compose con soporte de `!reset` (2.24.4 o posterior). La imagen usa Node 24.22.1 y pnpm 11.28.11, e instala las dependencias del lockfile en Linux. PostgreSQL usa la línea 17. El CMS escucha en loopback del host y PostgreSQL solo en la red privada de Compose.
+
+For a uniquely identified clean-install/acceptance environment, use the [strict disposable runbook](../../../docs/runbooks/CLEAN_INSTALL.md). It does not reuse the local project, volume names or port 3001 and does not run fixtures or test seeds.
 
 **Requirements:** Windows 10/11 with WSL2, Docker Desktop with Linux containers and Compose v2, enough free disk/RAM for Next.js and PostgreSQL. Image versions: Node `24.22.1-bookworm-slim`, pnpm `11.28.11`, PostgreSQL `17-alpine`; the workspace `pnpm-lock.yaml` pins Payload `3.93.0` / Next.js `16.3.3`. No need to install local PostgreSQL, pnpm or Node for this workflow.
 
-## PowerShell — first run (from repository root)
+## 1. Reservar un proyecto y generar secretos
+
+Abra PowerShell 5.1 o 7 desde la raíz del checkout del SHA que va a probar. Use un nombre de proyecto y puerto exclusivos. El siguiente ejemplo usa el puerto 3001. Si está ocupado, elija un puerto libre asignado a esta instalación.
 
 ```powershell
-Copy-Item infra/local/cms/example.env infra/local/cms/.env
-# Generate random printable hex credentials without showing them in shell history.
-# Compatible with Windows PowerShell 5.1 and PowerShell 7.
+$project = 'illapa-cms-acceptance-local'
+$cmsPort = 3001
+$privateDir = Join-Path $env:LOCALAPPDATA "illapa-cms/$project"
+$envFile = Join-Path $privateDir 'cms.env'
+$compose = @('-p', $project, '--env-file', $envFile, '-f', 'infra/local/cms/compose.yaml')
+
+if (-not (Test-Path infra/local/cms/compose.yaml)) { throw 'Abra PowerShell en la raíz del repo' }
+docker compose version
+docker info --format '{{.OSType}}'
+if ($LASTEXITCODE -ne 0) { throw 'Inicie Docker Desktop' }
+if (Get-NetTCPConnection -LocalPort $cmsPort -State Listen -ErrorAction SilentlyContinue) {
+  throw "El puerto $cmsPort ya está ocupado"
+}
+$containers = docker ps -aq --filter "label=com.docker.compose.project=$project"
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo inventariar el proyecto' }
+$volumes = docker volume ls -q --filter "label=com.docker.compose.project=$project"
+if ($LASTEXITCODE -ne 0 -or $containers -or $volumes -or (Test-Path -LiteralPath $envFile)) {
+  throw 'Elija un proyecto nuevo. Para continuar uno existente, conserve su archivo y volúmenes.'
+}
+$overrides = Get-ChildItem Env: | Where-Object Name -Match '^(COMPOSE_|POSTGRES_PASSWORD$|PAYLOAD_SECRET$|ILLAPA_DB_|ILLAPA_ATTESTATION_|CMS_HOST_PORT$|PUBLIC_READ_SITE_IDS$|CMS_API_DOCS_)'
+if ($overrides) { throw 'Use una sesión PowerShell sin variables que sobrescriban el archivo local' }
+
+New-Item -ItemType Directory -Path $privateDir -Force | Out-Null
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-function New-Hex([int]$size) { $bytes = New-Object byte[] $size; $rng.GetBytes($bytes); ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant() }
-@("POSTGRES_PASSWORD=$(New-Hex 24)", "PAYLOAD_SECRET=$(New-Hex 48)",
-  "ILLAPA_DB_OWNER_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_APP_PASSWORD=$(New-Hex 24)", "ILLAPA_DB_READONLY_PASSWORD=$(New-Hex 24)",
-  "ILLAPA_ATTESTATION_KEY_ID=local-$(New-Hex 4)", "ILLAPA_ATTESTATION_KEY=$(New-Hex 32)") |
-  Set-Content infra/local/cms/.env -Encoding ascii
-$rng.Dispose()
-
-$compose = @("--env-file", "infra/local/cms/.env", "-f", "infra/local/cms/compose.yaml")
-docker compose @compose config --quiet
-docker compose @compose build cms
-docker compose @compose up -d postgres
-# Schema owner (illapa_owner) runs preflight, migrations and installs the attestation
-# key; the cms service only has illapa_app.
-docker compose @compose --profile ops run --rm migrate pnpm --filter @illapa/cms db:preflight
-docker compose @compose --profile ops run --rm migrate
-docker compose @compose up -d cms
-docker compose @compose ps
-```
-
-Open **http://localhost:3001/admin**. TER-10 registers Tours, Articles, Pages, Destinations and Experiences. Open the menu → **Espacio editorial** for site-scoped drafting, route proposals, review and publication. A separate administrator must explicitly grant editor/reviewer/publisher memberships; global administrators have no implicit editorial roles. See [the editorial manual](../../../docs/content-model/EDITORIAL_MODELS.md). Publication remains private; TER-13/29 own public delivery and SEO.
-
-**Public read allowlist (TER-13).** A valid `/public/v1` request answers 503 while `PUBLIC_READ_SITE_IDS` is empty, and 404 for a site outside a configured list. To let a local `apps/web` read the market homes, add `PUBLIC_READ_SITE_IDS=illapa-en,illapa-es,illapa-pt` to `infra/local/cms/.env` and recreate the service (`docker compose @compose up -d cms`). It is not a secret; it never activates domains, indexing or redirects.
-
-### Provision the first administrator (one time only)
-
-The CLI must run against an already migrated, empty Users table. Do **not** keep administrator credentials in `.env` or Compose. Use a trusted PowerShell terminal:
-
-```powershell
-$env:ILLAPA_ADMIN_EMAIL = Read-Host "Administrator email"
-$secure = Read-Host "Initial admin password (20+ chars)" -AsSecureString
-$env:ILLAPA_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+function New-Hex([int]$size) {
+  $bytes = New-Object byte[] $size
+  $rng.GetBytes($bytes)
+  [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+}
 try {
-  docker compose @compose run --rm -e ILLAPA_ADMIN_EMAIL -e ILLAPA_ADMIN_PASSWORD cms pnpm --filter @illapa/cms admin:provision
+  @(
+    "POSTGRES_PASSWORD=$(New-Hex 24)"
+    "PAYLOAD_SECRET=$(New-Hex 48)"
+    "ILLAPA_DB_OWNER_PASSWORD=$(New-Hex 24)"
+    "ILLAPA_DB_APP_PASSWORD=$(New-Hex 24)"
+    "ILLAPA_DB_READONLY_PASSWORD=$(New-Hex 24)"
+    "ILLAPA_ATTESTATION_KEY_ID=local-$(New-Hex 4)"
+    "ILLAPA_ATTESTATION_KEY=$(New-Hex 32)"
+    "CMS_HOST_PORT=$cmsPort"
+    "PUBLIC_READ_SITE_IDS="
+  ) | Set-Content -LiteralPath $envFile -Encoding ascii
 } finally {
-  Remove-Item Env:ILLAPA_ADMIN_EMAIL,Env:ILLAPA_ADMIN_PASSWORD -ErrorAction SilentlyContinue
-  Remove-Variable secure -ErrorAction SilentlyContinue
+  $rng.Dispose()
 }
 ```
 
-Never paste the password into a tracked file or command-line argument. The CLI will reject an existing Users table according to TER-8. Protect local admin sessions and keep Docker bound to `127.0.0.1`.
+Guarde el archivo fuera del repositorio, bajo el perfil del operador. Conserve una copia en el gestor de secretos autorizado. Quien controle el host Docker puede inspeccionar el entorno de los contenedores. Use `docker compose config --quiet` para validar sin imprimir credenciales.
 
-### PostgreSQL roles (TER-34)
-
-The first start of an empty `cms_pgdata` volume runs `infrastructure/database/roles.sql`: `illapa_owner` owns the schema and runs migrations (`migrate` service, profile `ops`), `illapa_app` is the only credential of the `cms` service (no DDL, no trigger bypass) and `illapa_readonly` serves backups. `POSTGRES_PASSWORD` remains the container superuser, used only for administration. See [database roles](../../../docs/security/DATABASE_ROLES.md).
-
-**Existing volume created before TER-34** (initdb scripts do not run again): stop `cms`, take a backup, add the three `ILLAPA_DB_*_PASSWORD` values to `.env`, then:
+## 2. Aplicar el esquema y la clave
 
 ```powershell
-docker compose @compose stop cms
-docker compose @compose up -d --force-recreate postgres
-Get-Content infrastructure/database/roles.sql -Raw | docker compose @compose exec -T postgres sh -c 'psql -U illapa -d illapa_cms -v ON_ERROR_STOP=1 -f -'
+docker compose @compose config --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Compose inválido' }
+docker compose @compose build cms
+if ($LASTEXITCODE -ne 0) { throw 'Falló la construcción del CMS' }
+docker compose @compose up -d --wait postgres
+if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL no está listo' }
+docker compose @compose --profile ops run --rm migrate pnpm --filter @illapa/cms db:preflight
+if ($LASTEXITCODE -ne 0) { throw 'Preflight fallido. Conserve el volumen para diagnóstico.' }
 docker compose @compose --profile ops run --rm migrate
-docker compose @compose up -d cms
+if ($LASTEXITCODE -ne 0) { throw 'Falló la migración o la instalación de la clave de atestación' }
 ```
 
-Rotation: change one `ILLAPA_DB_*_PASSWORD`, recreate `postgres` so it receives it, run the same `roles.sql` command and recreate `cms` (or `migrate`). Changing `.env` alone never changes a password stored in the volume.
+El primer arranque de PostgreSQL crea `illapa_cms` y ejecuta [roles.sql](../../../infrastructure/database/roles.sql). El servicio temporal `migrate` usa `illapa_owner` para aplicar el esquema y luego ejecuta `attestation:key`. Puede repetirse con el mismo SHA y archivo de secretos. Las migraciones ya aplicadas se conservan y se vuelve a comprobar la instalación de la misma clave. El runtime usa `illapa_app`, sin propiedad ni DDL. Los respaldos usan `illapa_readonly`.
 
-**Application attestation (TER-34).** The CMS signs every editorial, media, route and exposure decision, and every transaction that writes accounts, sessions, memberships, delegations or policies, with `ILLAPA_ATTESTATION_KEY`; PostgreSQL verifies it with the copy the `migrate` service installs (`attestation:key`) and refuses those writes made with the runtime credential alone. Without the key the CMS answers 503 to those commands, including sign-in. Rotation: set a new `ILLAPA_ATTESTATION_KEY_ID` and `ILLAPA_ATTESTATION_KEY`, run `migrate` (installs it), recreate `cms`, then retire the old id with the current pair still set: `docker compose @compose --profile ops run --rm -e ILLAPA_ATTESTATION_RETIRE_KEY_ID=<old id> migrate pnpm --filter @illapa/cms attestation:key` (`payload run` drops command-line arguments). After restoring a backup into the volume, run `migrate` again: backups never contain the key.
+## 3. Aprovisionar el administrador y arrancar el CMS
 
-## Daily workflow
+Use la cuenta del operador autorizado y una contraseña aleatoria, exclusiva, de al menos 20 caracteres, guardada en su gestor de contraseñas.
 
 ```powershell
-$compose = @("--env-file", "infra/local/cms/.env", "-f", "infra/local/cms/compose.yaml")
-docker compose @compose up -d
+$env:ILLAPA_ADMIN_EMAIL = Read-Host 'Correo del administrador inicial'
+$secure = Read-Host 'Contraseña inicial (mínimo 20 caracteres)' -AsSecureString
+try {
+  $env:ILLAPA_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', $secure).Password
+  docker compose @compose run --rm -T -e ILLAPA_ADMIN_EMAIL -e ILLAPA_ADMIN_PASSWORD cms pnpm --filter @illapa/cms admin:provision
+  if ($LASTEXITCODE -ne 0) { throw 'Aprovisionamiento rechazado. Consulte el diagnóstico seguro del CLI.' }
+} finally {
+  Remove-Item Env:ILLAPA_ADMIN_EMAIL, Env:ILLAPA_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+  $secure.Dispose()
+}
+docker compose @compose up -d --wait --wait-timeout 300 cms
+if ($LASTEXITCODE -ne 0) { throw 'El CMS no está listo' }
 docker compose @compose ps
-docker compose @compose logs -f --tail=60 cms
-# When finished:
-docker compose @compose down
 ```
 
-`docker compose down` **preserves named volumes**. Do not use `down -v` or `volume prune`: those operations may permanently remove PostgreSQL data and uploaded media. Take backups before destructive local changes or credential rotation. Never use `migrate:down` as a rollback mechanism.
+El CLI ejecuta el alta con `illapa_app` y atestación, bajo un bloqueo PostgreSQL. Si ya existe un usuario, el comando devuelve error y conserva cuentas, credenciales y auditoría. El CMS impide crear el administrador mediante registro público. El Compose local carece de un adaptador de entrega de correo y Payload puede escribir el correo de recuperación en la consola. Mantenga el restablecimiento fuera de este procedimiento y trate los logs locales como datos restringidos. Ante pérdida de acceso, preserve la instalación y siga el procedimiento de recuperación de cuentas autorizado.
 
-## Diagnostics and storage
+## 4. Verificar y registrar la instalación
 
-- CMS: `http://127.0.0.1:3001/admin`; REST: `http://127.0.0.1:3001/api/sites` (access restricted). A 401/403 is expected for restricted endpoints.
-- Swagger is disabled by default. To enable it only on localhost, add `CMS_API_DOCS_ENABLED=true`, `CMS_API_DOCS_BASIC_USER=<local-user>` and `CMS_API_DOCS_BASIC_PASSWORD=<random-local-password>` to the ignored `infra/local/cms/.env`, then recreate only `cms` with `docker compose @compose up -d --force-recreate cms`. Verify `/api-docs` gives 401 without credentials and that authenticated `/api-docs`, `/api-docs/openapi.json`, and both `/api-docs/assets/*` files load. Swagger is documentary; Try it out is disabled. Do not paste the Compose-rendered configuration into logs because it contains secrets.
-- Database is reachable **only by containers** at `postgres:5432`; no host port is exposed.
-- `docker compose @compose logs postgres`, `docker compose @compose logs cms`, `docker compose @compose ps`.
-- If packages or the lockfile change: `docker compose @compose build --no-cache cms` and recreate the CMS container. Never run `pnpm install` on the Windows-mounted tree for Linux native dependencies.
-- If changes to `apps/cms` do not hot reload under Docker Desktop: verify WSL2 bind mount/file sharing, move your repo into WSL2 for better filesystem performance, or temporarily rebuild.
-- `cms_pgdata` persists PostgreSQL; `governed_media` persists private media outside the served tree. Existing `cms_media` volumes must be inventoried and backed up before migration. `cms_pnpm_store` preserves the Linux pnpm store at the same absolute path used during image build; `cms_root_modules` / `cms_app_modules` hold Linux node_modules, and `cms_next` holds generated Next files. `ERR_PNPM_UNEXPECTED_STORE` is treated as a failure, not as a harmless warning.
-- If port 3001 is already in use, stop the conflicting service; do not expose CMS on `0.0.0.0` without an explicit security design.
-- Changing `POSTGRES_PASSWORD` in .env **does not** rotate an existing PostgreSQL user password in the persisted volume. Use a controlled DB credential-rotation procedure instead.
+1. Abra `http://127.0.0.1:<puerto>/admin` con el puerto reservado. Inicie sesión y verifique que puede acceder al panel como administrador global. El selector de sitio puede estar vacío.
+2. Ejecute las consultas de verificación antes de que el operador ingrese contenido. El archivo SQL usa una transacción de solo lectura y devuelve recuentos, roles e identificadores internos. El fallo de una comprobación produce un código de salida distinto de cero.
+3. Detenga ambos servicios y vuelva a iniciarlos cuando quiera comprobar la persistencia. Verifique el mismo identificador de administrador, recuento de migraciones y evento de alta. Inicie sesión de nuevo.
 
-## Verification / limitations
+```powershell
+function Test-CleanCms {
+  Get-Content -Raw infra/local/cms/verify-clean.sql |
+    docker compose @compose exec -T postgres sh -c 'PGPASSWORD="$ILLAPA_DB_APP_PASSWORD" psql -X -h 127.0.0.1 -U illapa_app -d illapa_cms -v ON_ERROR_STOP=1 -f -'
+  if ($LASTEXITCODE -ne 0) { throw 'Falló la verificación de instalación limpia' }
+}
+git rev-parse HEAD
+docker compose @compose ps -a
+docker volume ls --filter "label=com.docker.compose.project=$project"
+Test-CleanCms
+docker compose @compose stop cms postgres
+if ($LASTEXITCODE -ne 0) { throw 'Falló la detención de servicios' }
+docker compose @compose up -d --wait --wait-timeout 300 cms
+if ($LASTEXITCODE -ne 0) { throw 'Falló el reinicio' }
+Test-CleanCms
+```
 
-**Windows evidence, 26 November 2026, commit `0d0ac5e`** (Docker Desktop 29.8.0, Linux containers, separate Compose project and disposable volumes): `config`, image build, PostgreSQL health, `db:preflight` on an empty database, 14 migrations, CMS start, `/admin` 200, anonymous `/api/sites` 403, `down` without `-v`, restart with the same 14 migrations recorded, and `/admin` 200 again. Provisioning an administrator, editorial use through this stack, hot reload and backup/restore were not exercised in that run.
+La base `illapa_cms` de cada proyecto vive en `<proyecto>_cms_pgdata`. Los archivos privados de Medios se guardan en `<proyecto>_governed_media`. Los volúmenes `cms_pnpm_store`, `cms_root_modules`, `cms_app_modules` y `cms_next` se usan para dependencias Linux y archivos generados. Registre SHA, nombre del proyecto, puerto, contenedores, nombres de los volúmenes y resultado, sin incluir credenciales, cookies o tokens.
 
-Running the development server in this stack rewrites the tracked `apps/cms/next-env.d.ts` through the bind mount. Discard that change (`git restore apps/cms/next-env.d.ts`) before committing.
+La instalación contiene el catálogo de capacidades, los tres presets de rol de sitio y el usuario administrador con su evento real de alta. Las definiciones de componentes y perfiles vienen del código. Se inicia sin sitios, membresías, concesiones, roles personalizados, categorías, páginas, plantillas, medios o ajustes comerciales. Con la allowlist vacía, una solicitud pública válida de v1/v2 devuelve 503. El workflow Docker incluye la verificación de instalación. La aceptación funcional requiere una instancia limpia basada en el SHA final integrado.
 
-CI runs `docker compose config`, image build with `--frozen-lockfile`, PostgreSQL health, `db:preflight`, `migrate` and an HTTP smoke check of `/admin`; a second start checks that PostgreSQL data persists. This is **local dev-only**, not a production Docker release. A paired database and private media volume backup is required for recovery; see `docs/content-model/MEDIA.md`. Public content APIs and deployment hardening remain separate tasks.
+### Crear un sitio de manera explícita
 
-The Compose stack is intentionally independent of Royer's `apps/web` work. Coordinate only over documented `siteId` and future published-content contracts; never import CMS internals directly into the public frontend.
+En el panel, abra **Configuración → Sitios y mercados → Crear nuevo** con la cuenta administradora (o con `sites.manage`). Defina el identificador inmutable `siteId` en minúsculas, el nombre administrativo, el mercado y el idioma principal. Guarde en **Borrador** con la lista de dominios vacía. Para operar sobre ese sitio, selecciónelo en el encabezado y cree el contenido y los accesos requeridos. La activación de exposición pública y cualquier configuración SEO productiva siguen su autorización específica.
+
+## Uso, diagnóstico y recuperación
+
+- Reanude el mismo proyecto con las variables del paso 1, el mismo archivo externo de secretos y `docker compose @compose up -d --wait --wait-timeout 300 cms`. Use `docker compose @compose stop cms postgres` para detenerlo conservando los volúmenes. `down -v`, `volume prune` y los comandos de reset pueden destruir datos.
+- Consulte `docker compose @compose ps -a` y `docker compose @compose logs --tail 60 cms postgres` localmente. Revise los logs antes de compartirlos. Si cambia el lockfile, reconstruya con `docker compose @compose build cms` y recree el servicio. Revise los cambios en `apps/cms/next-env.d.ts` que pueda generar el modo de desarrollo antes de hacer commit.
+- Swagger está deshabilitado por defecto. Para una sesión local de documentación, configure `CMS_API_DOCS_ENABLED=true`, `CMS_API_DOCS_BASIC_USER` y `CMS_API_DOCS_BASIC_PASSWORD` en el archivo externo de secretos y recree `cms`. Compruebe que `/api-docs` responde 401 sin credenciales antes de usar la ruta autenticada.
+- Ante un fallo durante el alta, verifique si se creó una cuenta antes de reintentar. Si falla el acceso tras la instalación, confirme el proyecto y la clave instalada. Ejecute el preflight antes de `migrate` y reinstale la clave de atestación tras restaurar un respaldo. Los cambios en contraseñas del archivo externo no actualizan los roles de un volumen existente. Para actualizar una instalación anterior a la separación de roles o rotar credenciales, siga [Roles PostgreSQL](../../../docs/security/DATABASE_ROLES.md).
+- Antes de actualizar una instalación con datos, detenga las escrituras y conserve un respaldo consistente de PostgreSQL y Medios. Ensaye el preflight, las migraciones y la restauración en un clon aislado. El [runbook TER-33](../../../docs/runbooks/TER33-BACKUP-RECOVERY.md) verifica el respaldo, la restauración y sus evidencias. Tras restaurar, instale la clave de atestación correspondiente con el propietario y arranque con el rol runtime. Para la transición de registros comerciales anteriores use el [runbook de migración editorial](../../../docs/runbooks/LEGACY_CONTENT_MIGRATION.md).
+- Mantenga fixtures, seeds, Playwright y ensayos de rollback en proyectos, bases y volúmenes desechables distintos. Reserve la instalación de aceptación al operador y detenga los escritores automáticos antes de entregarla. El [runbook PostgreSQL](../../../docs/runbooks/POSTGRESQL.md) describe los controles de `down` para clones.
