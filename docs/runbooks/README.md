@@ -1,5 +1,7 @@
 # Runbooks
 
+[Instalación limpia del CMS en Windows con Docker Desktop](../../infra/local/cms/README.md).
+
 [PostgreSQL 17: preflight, transición no destructiva, respaldo y recuperación](POSTGRESQL.md).
 
 [CMS clean install y aceptación desechable](CLEAN_INSTALL.md).
