@@ -23,6 +23,19 @@ permissions:
   contents: read
 
 jobs:
+  clean-install-safeguards:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+      # The Node suite also invokes the mocked Docker tests on Windows.
+      # No Docker daemon or credentials are needed by this job.
+      - name: Verify clean-install safeguards
+        run: node --test infra/local/cms/clean-install.test.mjs
+
   cms-docker-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -41,7 +54,7 @@ jobs:
           docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml build cms
       - name: Start PostgreSQL and migrate via real CMS CLI
         run: |
-          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d postgres
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d --wait postgres
           set -o pipefail
           docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml --profile ops run --rm migrate pnpm --filter @illapa/cms db:preflight 2>&1 | tee /tmp/cms-preflight.log
           # TER-34: migrations and the attestation key as illapa_owner; the cms service only has illapa_app.
@@ -49,6 +62,13 @@ jobs:
           if grep -q 'ERR_PNPM_UNEXPECTED_STORE' /tmp/cms-preflight.log /tmp/cms-migrate.log; then
             echo 'ERROR: pnpm store location mismatched between build and runtime'; exit 1
           fi
+      - name: Provision the initial administrator without fixtures
+        run: |
+          export ILLAPA_ADMIN_EMAIL=initial-admin@example.test
+          ILLAPA_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export ILLAPA_ADMIN_PASSWORD
+          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml run --rm -T \
+            -e ILLAPA_ADMIN_EMAIL -e ILLAPA_ADMIN_PASSWORD cms pnpm --filter @illapa/cms admin:provision
       - name: Start CMS and verify private admin route
         run: |
           docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d cms
@@ -62,10 +82,20 @@ jobs:
           done
           docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml ps
           exit 1
-      - name: Prove database survives CMS restart
+      - name: Verify a clean installation survives container recreation
         run: |
-          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml restart cms
-          docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml exec -T postgres psql -U illapa -d illapa_cms -Atc "SELECT COUNT(*) > 0 FROM pg_tables WHERE schemaname='public' AND tablename='sites'" | grep -x t
+          set -o pipefail
+          compose=(docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml)
+          verify_clean() {
+            "${compose[@]}" exec -T postgres sh -c \
+              'PGPASSWORD="$ILLAPA_DB_APP_PASSWORD" psql -X -h 127.0.0.1 -U illapa_app -d illapa_cms -v ON_ERROR_STOP=1 -f -' \
+              < infra/local/cms/verify-clean.sql
+          }
+          verify_clean | tee /tmp/cms-clean-before.log
+          "${compose[@]}" stop cms postgres
+          "${compose[@]}" up -d --force-recreate --wait --wait-timeout 300 cms
+          verify_clean | tee /tmp/cms-clean-after.log
+          diff -u /tmp/cms-clean-before.log /tmp/cms-clean-after.log
       - name: Inspect failures
         if: failure()
         run: |
