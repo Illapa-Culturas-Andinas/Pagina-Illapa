@@ -23,6 +23,19 @@ permissions:
   contents: read
 
 jobs:
+  clean-install-safeguards:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+      # The Node suite also invokes the mocked Docker tests on Windows.
+      # No Docker daemon or credentials are needed by this job.
+      - name: Verify clean-install safeguards
+        run: node --test infra/local/cms/clean-install.test.mjs
+
   cms-docker-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 30
