@@ -46,13 +46,19 @@ export async function requireTemplateAuthority(req: PayloadRequest, action: Temp
 /** Read-only endpoints. With an action (sources for promotion: `promote`) the
  * same decision as the command; without one, any template capability (R2-4).
  * Re-read from the database without taking the write lock. */
-export async function readTemplateAuthority(req: PayloadRequest, action?: TemplateAction): Promise<number> {
+export function readTemplateAuthority(req: PayloadRequest, action?: TemplateAction): Promise<number> {
+  return withTemplateReadAuthority(req, (_db, actor) => Promise.resolve(actor), action)
+}
+
+export async function withTemplateReadAuthority<T>(req: PayloadRequest,
+  read: (db: Awaited<ReturnType<typeof transactionDB>>, actor: number) => Promise<T>, action?: TemplateAction): Promise<T> {
   await preauthenticate(req)
-  const actor = requireEditorialIdentity(req)
-  const allowed = await readAuthority(req, async db => action ? holds(db, actor, action)
-    : (await abilities(db as unknown as Reader, actor)).slice(0, templateCapabilities.length).some(Boolean))
-  if (!allowed) throw new APIError('Se requiere autoridad global sobre plantillas', 403)
-  return actor
+  return readAuthority(req, async (db, actor) => {
+    const allowed = action ? await holds(db, actor, action)
+      : (await abilities(db as unknown as Reader, actor)).some(Boolean)
+    if (!allowed) throw new APIError('Se requiere autoridad global sobre plantillas', 403)
+    return read(db, actor)
+  })
 }
 
 type Reader = { execute: (query: ReturnType<typeof sql>) => Promise<{ rows: Array<Record<string, unknown>> }> }

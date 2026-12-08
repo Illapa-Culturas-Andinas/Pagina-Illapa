@@ -53,11 +53,14 @@ export function templateWorkspace(req: PayloadRequest) {
     const can = await templateAbilities(req, actor)
     const pool = req.payload.db.pool
     const { pattern, offset } = listQuery(req)
+    const review = params(req).get('vista') === 'revision'
+    if (review && !can.review && !can.publish) throw new APIError('Sin autoridad para revisar o publicar plantillas', 403)
     const list = page((await pool.query(`SELECT t.id, t.title, t.mode::text AS mode, r.revision, r.state, r.author_id,
       (SELECT max(version) FROM template_publications p WHERE p.template_id = t.id) AS published_version,
       (SELECT count(DISTINCT page_id)::integer FROM template_page_links l WHERE l.template_id = t.id) AS pages
       FROM templates t JOIN template_resources r ON r.template_id = t.id
-      WHERE ($1::text IS NULL OR t.title ILIKE $1) ORDER BY t.title, t.id LIMIT $2 OFFSET $3`, [pattern, pageSize + 1, offset])).rows)
+      WHERE ($1::text IS NULL OR t.title ILIKE $1) AND (NOT $4::boolean OR r.state IN ('in-review', 'approved'))
+      ORDER BY t.title, t.id LIMIT $2 OFFSET $3`, [pattern, pageSize + 1, offset, review])).rows)
     const base = { actor, can, templates: list.rows, more: list.more, offset, modes: templateModes,
       slotTypes: templateSlotTypes.map(value => ({ value, label: slotTypeLabel(value) })) }
     const id = positive(params(req).get('id'))

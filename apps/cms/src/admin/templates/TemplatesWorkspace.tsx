@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { slotTypeLabel, templateLimits, templateSlotTypes } from '../../editorial/composition/model'
+import { ComponentInsertion } from '../composition/ComponentInsertion'
 import { useRecordTitle } from '../navigation/NavigationProvider'
 import { UnsavedChangesDialog } from '../navigation/UnsavedChangesDialog'
 import { useUnsavedChangesGuard } from '../navigation/useUnsavedChangesGuard'
@@ -31,7 +33,7 @@ type ListItem = { id: number; title: string; mode: string; revision: number; sta
  * capability; editing, reviewing and publishing are separate. The server
  * decides every command again; this only hides what would be refused. */
 type Can = { manage: boolean; review: boolean; publish: boolean; direct: boolean }
-type Workspace = { actor: number; can: Can; templates: ListItem[]; more: boolean; slotTypes: { value: string; label: string }[]; selected?: Selected }
+type Workspace = { actor: number; can: Can; templates: ListItem[]; more: boolean; selected?: Selected }
 type PageItem = { id: number; title: string; template_id: number | null }
 type Sources = { sites: { site_id: string; name: string; status: string }[]; pages?: PageItem[]; more?: boolean; selectedPage?: PageItem
   page?: { id: string; title: string; template: number | null; components: { index: number; instanceId: string | null; type: string; label: string; slot: string | null; hidden: boolean; summary: string }[] } }
@@ -41,9 +43,10 @@ const stateLabels: Record<string, string> = { draft: 'Borrador', 'in-review': 'E
 const actionLabels: Record<string, string> = { create: 'Creación', edit: 'Edición', restore: 'Restauración', derive: 'Derivación desde página', promote: 'Incorporación de componente local',
   submit: 'Envío a revisión', approve: 'Aprobación', reject: 'Rechazo', return: 'Devolución a borrador', publish: 'Publicación' }
 const modeLabel = (mode: string) => mode === 'fixed' ? 'Fija' : 'Flexible'
+const slotChoices = templateSlotTypes.map(slug => ({ slug, label: slotTypeLabel(slug) }))
 
-async function request<T>(url: string, body?: unknown): Promise<T> {
-  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) })
+async function request<T>(url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal, ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.errors?.[0]?.message ?? 'No se pudo completar la operación.')
   return data as T
@@ -66,12 +69,12 @@ const comparable = (value: Form | null) => JSON.stringify(value && { ...value, s
   slots: value.structure.slots.map(({ clientKey: _key, ...slot }) => { void _key; return slot }) } })
 
 /** Searchable, paginated list of templates (workspace list endpoint). */
-function useTemplateList(reloadKey: number) {
+function useTemplateList(reloadKey: number, review = false) {
   const [search, setSearch] = useState('')
   const [list, setList] = useState<{ items: ListItem[]; more: boolean } | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const url = useCallback((offset: number) => `/api/templates/workspace?q=${encodeURIComponent(search)}&offset=${offset}`, [search])
+  const url = useCallback((offset: number) => `/api/templates/workspace?q=${encodeURIComponent(search)}&offset=${offset}${review ? '&vista=revision' : ''}`, [search, review])
   useEffect(() => {
     let live = true
     const timer = setTimeout(() => request<Workspace>(url(0)).then(next => { if (live) { setList({ items: next.templates, more: next.more }); setError('') } },
@@ -85,6 +88,9 @@ function useTemplateList(reloadKey: number) {
 
 export function TemplatesWorkspace() {
   const params = useSearchParams()
+  const vista = params.get('vista')
+  const review = vista === 'revision'
+  const deriving = vista === 'desde-pagina' || params.has('derivar')
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   // TER-43: the open template is part of the URL (?id=N): reload, direct links
   // and back/forward reopen it. `vista` is kept for the module's submodules.
@@ -92,36 +98,48 @@ export function TemplatesWorkspace() {
   const selectedId = idParam && /^\d{1,18}$/.test(idParam) ? Number(idParam) : null
   const [form, setForm] = useState<Form | null>(null)
   const [baseline, setBaseline] = useState('')
-  const [addType, setAddType] = useState('heading')
   const [reviewed, setReviewed] = useState(false)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [denied, setDenied] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const templates = useTemplateList(reloadKey)
-  const dirty = form !== null && comparable(form) !== baseline
+  const templates = useTemplateList(reloadKey, review)
+  const ready = workspace !== null && (workspace.selected?.id ?? null) === selectedId
+  const dirty = ready && form !== null && comparable(form) !== baseline
   const [leaving, setLeaving] = useState<null | (() => void)>(null)
   const guard = useUnsavedChangesGuard({ isDirty: () => dirty, isBusy: () => busy, onBlocked: proceed => setLeaving(() => proceed) })
-  const address = (id: number | null) => {
+  const address = (id: number | null, nextView: string | null) => {
     const url = new URL(window.location.href)
     if (id) url.searchParams.set('id', String(id)); else url.searchParams.delete('id')
+    if (nextView) url.searchParams.set('vista', nextView); else url.searchParams.delete('vista')
+    for (const key of ['derivar', 'promover', 'sitio', 'pagina', 'instancia']) url.searchParams.delete(key)
     return url
   }
 
-  const load = useCallback((id: number | null) => request<Workspace>('/api/templates/workspace' + (id ? `?id=${id}` : '')).then(next => {
-    setWorkspace(next); setDenied(false); setReviewed(false)
-    const value = next.selected ? { title: next.selected.title, description: next.selected.description ?? '', structure: next.selected.structure }
-      : { title: '', description: '', structure: { mode: 'flexible' as const, slots: [] } }
-    setForm(value); setBaseline(comparable(value)); setError('')
-  }, (reason: Error) => {
-    if (/autoridad global/i.test(reason.message)) setDenied(true)
-    setError(reason.message)
-  }), [])
-  useEffect(() => { void load(selectedId) }, [selectedId, load])
+  const activeLoad = useRef<AbortController | null>(null)
+  const load = useCallback((id: number | null) => {
+    activeLoad.current?.abort()
+    const controller = new AbortController()
+    activeLoad.current = controller
+    return request<Workspace>('/api/templates/workspace' + (id ? `?id=${id}` : ''), undefined, controller.signal).then(next => {
+      if (controller.signal.aborted) return
+      setWorkspace(next); setDenied(false); setReviewed(false)
+      const value = next.selected ? { title: next.selected.title, description: next.selected.description ?? '', structure: next.selected.structure }
+        : { title: '', description: '', structure: { mode: 'flexible' as const, slots: [] } }
+      setForm(value); setBaseline(comparable(value)); setError('')
+    }, (reason: Error) => {
+      if (controller.signal.aborted) return
+      setDenied(/autoridad global/i.test(reason.message)); setError(reason.message)
+    })
+  }, [])
+  useEffect(() => {
+    void load(selectedId)
+    return () => activeLoad.current?.abort()
+  }, [selectedId, load])
 
-  const selected = workspace?.selected
+  const selected = ready ? workspace?.selected : undefined
   useRecordTitle(selected?.title)
-  const select = (id: number | null) => guard.request(() => {
+  const select = (id: number | null, nextView = id ? (review ? 'revision' : null) : 'nuevo') => guard.request(() => {
     setNotice('')
-    if (id !== selectedId) window.history.pushState(null, '', address(id))
+    if (id !== selectedId || nextView !== vista || deriving) window.history.pushState(null, '', address(id, nextView))
     else void load(id)
   })
   const run = async (body: Record<string, unknown>, done: string) => {
@@ -134,7 +152,7 @@ export function TemplatesWorkspace() {
         : result.resumed ? ' El componente vuelve con su misma identidad en un borrador nuevo; revise el impacto antes de publicar.' : ''
       setNotice(`${done}${outcome} Estado: ${stateLabels[result.state] ?? result.state}. Revisión ${result.revision}${result.version ? `, versión publicada ${result.version}` : ''}.`)
       setReloadKey(value => value + 1)
-      if (id !== selectedId) window.history.replaceState(null, '', address(id))
+      if (id !== selectedId) window.history.replaceState(null, '', address(id, review ? 'revision' : null))
       else await load(id)
       return result
     } catch (reason) { setError((reason as Error).message + ' Los cambios del formulario se conservan.') } finally { setBusy(false) }
@@ -152,7 +170,7 @@ export function TemplatesWorkspace() {
     setSlots(slots); setNotice(`«${slots[target].label}» movido a la posición ${target + 1} de ${slots.length}.`)
     focusMoved(slotKey(slots[target]), direction)
   }
-  const typeLabel = (type: string) => workspace?.slotTypes.find(item => item.value === type)?.label ?? type
+  const typeLabel = slotTypeLabel
 
   if (denied) return <main className="editorial-workspace"><header className="editorial-header"><div><p className="editorial-eyebrow">CONTENIDO / PLANTILLAS</p><h1>Plantillas globales</h1></div></header>
     <p className="editorial-message editorial-message--error" role="alert">Sin autoridad global sobre plantillas. Las plantillas publicadas se eligen desde cada página.</p></main>
@@ -161,6 +179,9 @@ export function TemplatesWorkspace() {
   const pending = selected?.pending ?? []
   const can: Can = workspace?.can ?? { manage: false, review: false, publish: false, direct: false }
   const readOnly = !can.manage
+  const canSeeView = workspace !== null && (!deriving && vista !== 'nuevo' || can.manage) && (!review || can.review || can.publish)
+  const showList = canSeeView && !deriving && vista !== 'nuevo'
+  const showStructure = canSeeView && !deriving && (selected || !review && can.manage)
   const canPublish = selected && selected.impact && reviewed && !dirty && !busy && state !== 'published' && selected.impact.incompatible.length === 0 && selected.impact.unavailableMedia.length === 0 && selected.impact.policyConflicts.length === 0
   return <main className="editorial-workspace templates-workspace">
     <header className="editorial-header">
@@ -168,12 +189,36 @@ export function TemplatesWorkspace() {
         <p>Estructuras compartidas por todos los sitios. Las páginas vinculadas aplican la última versión publicada al leerse; cada página conserva sus propios datos.</p></div>
       <div className="editorial-header-actions">
         {can.manage && <button type="button" className="editorial-button" disabled={busy} onClick={() => select(null)}>Nueva plantilla</button>}
-        {can.manage && <button type="button" className="editorial-button editorial-button--primary" disabled={busy || !form || !dirty && !!selected} onClick={() => void save()}>Guardar borrador de plantilla</button>}
+        {can.manage && <button type="button" className="editorial-button" disabled={busy} onClick={() => select(null, 'desde-pagina')}>Crear desde página</button>}
+        {can.manage && showStructure && <button type="button" className="editorial-button editorial-button--primary" disabled={busy || !ready || !form?.title.trim() || !dirty && !!selected} onClick={() => void save()}>Guardar borrador de plantilla</button>}
       </div>
     </header>
     {error && <p className="editorial-message editorial-message--error" role="alert">{error}{!busy && <> <button type="button" onClick={() => void load(selectedId)}>Volver a cargar la plantilla</button></>}</p>}
     {notice && <p className="editorial-message" role="status">{notice}</p>}
-    {selected && <div className="editorial-status" aria-label="Estado de la plantilla">
+    {!ready && !error && <p role="status">Cargando plantillas…</p>}
+    {ready && !canSeeView && <p role="alert">No tiene acceso a esta vista de plantillas.</p>}
+    {showList && <section className="editorial-card" aria-labelledby="template-list-title">
+      <h2 id="template-list-title">{review ? 'Plantillas pendientes de decisión' : 'Todas las plantillas'}</h2>
+      <label htmlFor="template-search">Buscar plantilla</label>
+      <input id="template-search" type="search" value={templates.search} onChange={event => templates.setSearch(event.target.value)} />
+      <label htmlFor="template-select">Plantilla</label>
+      <select id="template-select" disabled={busy} value={selectedId ?? ''} onChange={event => select(event.target.value ? Number(event.target.value) : null, review ? 'revision' : null)}>
+        <option value="">Seleccionar plantilla</option>
+        {templates.list?.items.map(item => <option key={item.id} value={item.id}>{item.title} · {stateLabels[item.state] ?? item.state}{item.published_version ? ` · v${item.published_version}` : ''}</option>)}
+        {selected && !templates.list?.items.some(item => item.id === selected.id) && <option value={selected.id}>{selected.title} · {stateLabels[selected.state] ?? selected.state}</option>}
+      </select>
+      {templates.error && <p className="field-warning" role="alert">{templates.error} <button type="button" onClick={templates.retry}>Reintentar la lista de plantillas</button></p>}
+      {templates.list && (templates.list.items.length ? <table>
+        <thead><tr><th scope="col">Plantilla</th><th scope="col">Estado de trabajo</th><th scope="col">Publicación vigente</th><th scope="col">Páginas vinculadas</th></tr></thead>
+        <tbody>{templates.list.items.map(item => <tr key={item.id}>
+          <th scope="row"><button type="button" disabled={busy} onClick={() => select(item.id)}>{item.title}</button></th>
+          <td>{stateLabels[item.state] ?? item.state} · revisión {item.revision}</td>
+          <td>{item.published_version ? `Versión ${item.published_version}` : 'Sin publicar'}</td><td>{item.pages}</td>
+        </tr>)}</tbody>
+      </table> : <p>No se encontraron plantillas.</p>)}
+      {templates.list?.more && <button type="button" onClick={() => void templates.more()}>Mostrar más plantillas</button>}
+    </section>}
+    {showStructure && selected && <div className="editorial-status" aria-label="Estado de la plantilla">
       <span className="status-pill">Estado: {stateLabels[selected.state] ?? selected.state}</span>
       <span className="status-pill">Revisión: {selected.revision}</span>
       <span className="status-pill">Versión publicada: {selected.publications.at(-1)?.version ?? 'ninguna'}</span>
@@ -181,8 +226,10 @@ export function TemplatesWorkspace() {
     </div>}
     <div className="editorial-layout">
       <div className="editorial-main">
-        {readOnly && <p className="editorial-hint" data-testid="template-read-only">Consulta de revisión y publicación: puede leer la estructura, el impacto y el historial; la edición requiere la gestión de plantillas.</p>}
-        {form && (selected || can.manage) && <section className="editorial-card" aria-labelledby="template-structure-title">
+        {deriving && can.manage && <DeriveCard key={`${params.get('sitio')}:${params.get('pagina')}`} busy={busy} run={run}
+          initialSite={params.get('sitio')} initialPage={params.get('pagina')} />}
+        {showStructure && readOnly && <p className="editorial-hint" data-testid="template-read-only">Consulta de revisión y publicación: puede leer la estructura, el impacto y el historial; la edición requiere la gestión de plantillas.</p>}
+        {ready && form && showStructure && <section className="editorial-card" aria-labelledby="template-structure-title">
           <h2 id="template-structure-title">{selected ? 'Estructura del borrador' : 'Nueva plantilla'}</h2>
           <fieldset className="template-structure-fields" disabled={readOnly}>
           <div className="editorial-field"><label htmlFor="template-title">Título *</label>
@@ -209,18 +256,20 @@ export function TemplatesWorkspace() {
                 </div>
               </fieldset>
             </li>)}</ol>
-            <label htmlFor="template-add-type">Tipo de componente</label>
-            <select id="template-add-type" value={addType} onChange={event => setAddType(event.target.value)}>
-              {workspace?.slotTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
-            </select>
-            <button type="button" disabled={busy} onClick={() => { setSlots([...form.structure.slots, { type: addType, label: typeLabel(addType), clientKey: `nuevo-${++clientKeys}` }]); setNotice(`${typeLabel(addType)} añadido al final del borrador.`) }}>Añadir componente a la plantilla</button>
+            <ComponentInsertion id="template-add" types={slotChoices} readOnly={busy || readOnly || form.structure.slots.length >= templateLimits.slots}
+              legend="Componentes disponibles" action={{ label: 'Añadir componente a la plantilla', typeLabel: 'Tipo de componente' }}
+              onAdd={type => {
+                const label = typeLabel(type)
+                setSlots([...form.structure.slots, { type, label, clientKey: `nuevo-${++clientKeys}` }])
+                setNotice(`${label} añadido al final del borrador.`)
+              }} />
             {selected && selected.restorable.length > 0 && <div className="template-restorable"><p>Componentes retirados que pueden restaurarse con su identidad y sus datos:</p>
               <ul>{selected.restorable.filter(slot => !form.structure.slots.some(item => item.slotId === slot.slotId)).map(slot => <li key={slot.slotId}>
                 {slot.label} ({typeLabel(slot.type)}){slot.source ? ' · incorporado desde una página' : ''} <button type="button" disabled={busy} onClick={() => setSlots([...form.structure.slots, slot])}>Restaurar «{slot.label}»</button></li>)}</ul></div>}
           </fieldset>
           </fieldset>
         </section>}
-        {selected && <section className="editorial-card editorial-publication" aria-labelledby="template-flow-title">
+        {showStructure && selected && <section className="editorial-card editorial-publication" aria-labelledby="template-flow-title">
           <p className="editorial-eyebrow">FLUJO DE LA PLANTILLA</p><h2 id="template-flow-title">Revisión y publicación</h2>
           <p className="editorial-card-description">Una persona distinta de la autora aprueba cada revisión. La publicación directa queda registrada como tal. Los borradores nunca afectan a las páginas públicas.</p>
           {dirty && <p className="editorial-hint">Guarde el borrador antes de una acción del flujo.</p>}
@@ -242,7 +291,7 @@ export function TemplatesWorkspace() {
             </div>
           </>}
         </section>}
-        {selected && <section className="editorial-card" aria-labelledby="template-history-title">
+        {showStructure && selected && <section className="editorial-card" aria-labelledby="template-history-title">
           <h2 id="template-history-title">Historial</h2>
           <h3>Versiones publicadas</h3>
           {selected.publications.length ? <ol className="template-publications">{[...selected.publications].reverse().map(item => <li key={item.version}>
@@ -255,23 +304,10 @@ export function TemplatesWorkspace() {
             <ul>{selected.promotions.map(item => <li key={item.slot_id}>Componente <code>{item.slot_id}</code> desde la página #{item.source_page} ({item.source_site}), revisión {item.revision}{pending.some(pend => pend.slotId === item.slot_id) ? ' · pendiente de publicación aprobada' : ''}</li>)}</ul></>}
         </section>}
       </div>
-      <aside className="editorial-aside">
-        <section className="editorial-card"><h2>Plantillas</h2>
-          <label htmlFor="template-search">Buscar plantilla</label>
-          <input id="template-search" type="search" value={templates.search} onChange={event => templates.setSearch(event.target.value)} />
-          <label htmlFor="template-select">Plantilla</label>
-          <select id="template-select" disabled={busy} value={selectedId ?? ''} onChange={event => select(event.target.value ? Number(event.target.value) : null)}>
-            <option value="">Nueva plantilla</option>
-            {templates.list?.items.map(item => <option key={item.id} value={item.id}>{item.title} · {stateLabels[item.state] ?? item.state}{item.published_version ? ` · v${item.published_version}` : ''}</option>)}
-            {selected && !templates.list?.items.some(item => item.id === selected.id) && <option value={selected.id}>{selected.title} · {stateLabels[selected.state] ?? selected.state}</option>}
-          </select>
-          {templates.list?.more && <button type="button" onClick={() => void templates.more()}>Mostrar más plantillas</button>}
-          {templates.error && <p className="field-warning" role="alert">{templates.error} <button type="button" onClick={templates.retry}>Reintentar la lista de plantillas</button></p>}
-          <ul className="template-list">{templates.list?.items.map(item => <li key={item.id}>{item.title}: {modeLabel(item.mode)}, {item.pages} páginas vinculadas</li>)}</ul>
-        </section>
-        {can.manage && <DeriveCard busy={busy} run={run} initialSite={params.get('derivar') ? params.get('sitio') : null} initialPage={params.get('derivar') ? params.get('pagina') : null} />}
-        {can.manage && <PromoteCard busy={busy} run={run} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />}
-      </aside>
+      {can.manage && !vista && !deriving && <aside className="editorial-aside">
+        <DeriveCard busy={busy} run={run} initialSite={null} initialPage={null} />
+        <PromoteCard busy={busy} run={run} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />
+      </aside>}
     </div>
     <UnsavedChangesDialog open={leaving !== null} busy={busy} onStay={() => setLeaving(null)}
       onDiscard={() => { const next = leaving; setLeaving(null); next?.() }} />
