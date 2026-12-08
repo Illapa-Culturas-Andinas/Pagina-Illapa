@@ -166,12 +166,16 @@ export function EditorialWorkspace() {
   useEffect(() => {
     const controller = new AbortController()
     request('/api/editorial/active-site', undefined, controller.signal).then((result: ActiveSite) => {
+      if (controller.signal.aborted) return
       setActiveSite(result)
       // The record in the URL is kept: a reload reopens it on the active site.
-      if (result.active && result.active !== selectionRef.current.siteId) navigate({ ...selectionRef.current, siteId: result.active })
+      const active = result.active
+      if (active && active !== selectionRef.current.siteId) protect(() => {
+        if (!controller.signal.aborted) navigate({ ...selectionRef.current, siteId: active })
+      })
     }).catch(error => { if (!controller.signal.aborted) setError(error.message) })
     return () => { controller.abort() }
-  }, [navigate])
+  }, [navigate, protect])
   useEffect(() => {
     if (!siteId || !content.pathname || collection === 'pages') return
     let active = true
