@@ -1,4 +1,4 @@
-import { componentLimits, componentSchemaVersions, componentLabels, type ComponentType } from '../../../../../packages/contracts/components-v1.ts'
+import { acceptsVersion, componentLimits, componentSchemaVersions, componentLabels, type ComponentType } from '../../../../../packages/contracts/components-v1.ts'
 
 /** TER-46/47 · Linked global templates: pure model shared by the server, the
  * public projection and the admin client. No Payload, database or network import.
@@ -29,7 +29,7 @@ export const slotSchemaVersion = (type: TemplateSlotType) => componentSchemaVers
 export const slotTypeLabel = (type: string) => isSlotType(type) ? componentLabels[blockComponent[type]] : type === 'prose' ? 'Texto con encabezado (v1)' : type
 /** Instances of an older schema version stay valid while the catalog accepts them. */
 export const acceptsSlotVersion = (type: TemplateSlotType, version: unknown) =>
-  Number.isInteger(version) && (version as number) >= 1 && (version as number) <= slotSchemaVersion(type)
+  acceptsVersion(blockComponent[type], version)
 
 export type TemplateSlot = {
   slotId: string

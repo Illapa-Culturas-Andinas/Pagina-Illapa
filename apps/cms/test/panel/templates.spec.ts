@@ -199,6 +199,15 @@ test('4–5: one template, pages of three sites with their own FAQ and itinerary
     expect(after.composition.page).toEqual(before[market.siteId].composition.page)
     expect(after.components.find(component => component.type === 'faq')).toEqual(before[market.siteId].components[2])
   }
+
+  await admin.goto('/admin/componentes?vista=uso&tipo=faq')
+  await expect(admin.getByRole('heading', { name: 'Páginas con Preguntas frecuentes' })).toBeVisible()
+  for (const { siteId } of markets) {
+    const site = admin.getByRole('row').filter({ hasText: `(${siteId})` })
+    await expect(site.getByRole('cell')).toHaveText([/^[1-9]\d*$/, /^[1-9]\d*$/])
+  }
+  const dependency = admin.getByRole('row').filter({ has: admin.getByRole('link', { name: templateTitle, exact: true }) })
+  await expect(dependency.getByRole('cell')).toHaveText(['1', '1 (v2)'])
 })
 
 test('6–7: local component, promotion without duplication, hidden inherited and local instances', async ({ browser }) => {
