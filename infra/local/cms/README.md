@@ -2,6 +2,8 @@
 
 **Scope:** Payload CMS + PostgreSQL only. This runs **no** `apps/web` or `apps/api` process and does not touch WordPress, DNS or production. The developer image includes monorepo workspace files to resolve pnpm symlinks, but only the CMS service starts. **Do not run this Compose file on a public server.**
 
+For a uniquely identified clean-install/acceptance environment, use the [strict disposable runbook](../../../docs/runbooks/CLEAN_INSTALL.md). It does not reuse the local project, volume names or port 3001 and does not run fixtures or test seeds.
+
 **Requirements:** Windows 10/11 with WSL2, Docker Desktop with Linux containers and Compose v2, enough free disk/RAM for Next.js and PostgreSQL. Image versions: Node `24.22.1-bookworm-slim`, pnpm `11.28.11`, PostgreSQL `17-alpine`; the workspace `pnpm-lock.yaml` pins Payload `3.93.0` / Next.js `16.3.3`. No need to install local PostgreSQL, pnpm or Node for this workflow.
 
 ## PowerShell — first run (from repository root)
