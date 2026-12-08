@@ -75,6 +75,18 @@ Antes de publicar una plantilla revise su impacto. Una restauración con depende
 
 ## 8. Configuración independiente de cada sitio
 
-En **Configuración**, abra los ajustes del sitio activo. Puede editar nombre y lema, logotipo, favicon, contenido de cabecera y pie, menús y submenús, datos de contacto, WhatsApp, redes y SEO. Los enlaces de navegación pueden apuntar a páginas o categorías del sitio, o a direcciones externas HTTPS admitidas. Estos datos se guardan y publican con su propio historial y política editorial; un borrador no cambia el sitio público ni los otros idiomas.
+En **Configuración**, abra el apartado que necesita y elija el **Documento** del sitio activo. Entrar en un apartado no crea datos automáticamente; para iniciar los ajustes elija **Nuevo borrador** y complete el nombre de marca en **Identidad del sitio**.
+
+- **Identidad del sitio**: nombre, lema, logotipo, favicon, tono de marca y dominios de imágenes externas.
+- **Menús y navegación**: navegación principal y del pie, incluidos submenús. Sus destinos pueden ser páginas o categorías publicadas del sitio, o direcciones externas HTTPS admitidas.
+- **Encabezado y pie**: contenido de la cabecera y columnas de enlaces del pie.
+- **Contacto y redes**: contacto, correo, teléfono, WhatsApp, dirección y perfiles sociales.
+- **SEO**: título, descripción e intención de indexación; no activa indexación pública.
+
+Los botones de sección del formulario conservan todos los cambios del borrador y actualizan la dirección. **Guardar borrador** guarda el documento completo, incluidos los campos de las otras secciones. Puede recargar la dirección guardada o usar atrás y adelante; las salidas con cambios pendientes están protegidas. El selector de cabecera cambia el sitio y vuelve a cargar solo su configuración autorizada. Los datos del sitio anterior no se copian al nuevo.
+
+En Identidad, Menús y Encabezado y pie, **Buscar contenidos relacionados** amplía las opciones de medios y destinos por título sin perder los cambios del formulario; solo devuelve opciones autorizadas del sitio activo.
+
+**Publicación** e **Historial y dependencias** mantienen accesibles las decisiones y versiones del mismo documento. Los ajustes se guardan y publican con su propia política editorial; un borrador no cambia el sitio público ni los otros mercados. Medios, políticas, delegaciones, definiciones, registros y exposiciones declarativas conservan sus accesos y permisos desde Configuración.
 
 En **Dominios de imágenes externas** indique un dominio público exacto por línea, sin protocolo ni comodines. Antes de retirar uno, cambie o retire sus imágenes de las páginas publicadas. Publicar la retirada revoca inmediatamente el permiso: las páginas que aún lo usan y sus listados dejan de estar disponibles hasta corregirlas o publicar de nuevo una autorización. La restauración de una plantilla tampoco puede reactivar esas imágenes mientras el dominio no esté autorizado.
