@@ -21,8 +21,9 @@ const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+
 
 export const Sites: CollectionConfig = {
   slug: 'sites',
-  labels: { singular: 'Sitio', plural: 'Sitios' },
-  admin: { useAsTitle: 'name' },
+  labels: { singular: 'Sitio', plural: 'Sitios y mercados' },
+  admin: { useAsTitle: 'name', defaultColumns: ['name', 'siteId', 'primaryLocale', 'market', 'status'],
+    description: 'Identifique cada sitio por su clave estable, idioma principal, mercado y estado.' },
   access: {
     read: async ({ req }) => await hasGlobalCapability(req, 'sites.manage') ||
       await hasGlobalCapability(req, 'memberships.manage') || await hasGlobalCapability(req, 'audit.read'),

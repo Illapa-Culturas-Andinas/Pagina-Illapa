@@ -14,8 +14,8 @@ No existe un segundo router: las direcciones son rutas de Payload y Next.js; el 
 
 | Módulo | Submódulo | Dirección | Visible con |
 |---|---|---|---|
-| Usuarios (portada `/admin/personas`) | Todos los usuarios | `/admin/collections/users` | `users.manage` |
-| | Roles y permisos | `/admin/collections/authorization-roles` | `roles.manage` |
+| Usuarios (portada `/admin/personas`) | Todos los usuarios | `/admin/collections/users` | `users.manage`, `memberships.manage` o `audit.read` |
+| | Roles y permisos | `/admin/collections/authorization-roles` | `roles.manage`, `memberships.manage` o `audit.read` |
 | | Accesos por sitio | `/admin/collections/site-memberships` | `memberships.manage` |
 | | Permisos globales | `/admin/collections/global-grants` | `memberships.manage` |
 | | Consultar permisos | `/admin/personas/consulta` | `audit.read` |

@@ -38,20 +38,11 @@ Las pruebas de integración requieren bases desechables vacías y servidor REST 
 
 ## Administración de cuentas y permisos por sitio
 
-1. Inicia sesión en `/admin/login` con una cuenta administradora. Abre **Users** en `/admin/collections/users`, pulsa **Create New**, introduce correo y contraseña, selecciona **member** en **Role** y guarda con **Save**.
-2. Abre **Site Memberships** en `/admin/collections/site-memberships` y pulsa **Create New**. En **User** selecciona el correo de la persona, en **Site** el sitio y en **Role** el permiso editorial. Pulsa **Save**. Cada registro concede un rol en un solo sitio.
-3. Para que la misma persona edite en un sitio y revise en otro, crea dos registros con el mismo usuario, cada uno con su sitio y rol. En **Espacio editorial** selecciona el sitio para ver las acciones disponibles.
-4. Para revocar un permiso, abre la lista **Site Memberships**, identifica la fila por usuario, sitio y rol, y marca su casilla de selección. Pulsa **Delete** en las acciones de la lista y confirma la eliminación. Selecciona solo la fila del permiso que deseas revocar. Para cambiar un rol, revoca el anterior y crea el nuevo. La siguiente petición comprueba los permisos vigentes, incluso si la sesión ya estaba abierta.
-
-| Permiso efectivo | Alcance | Acciones |
-| --- | --- | --- |
-| member sin membresía | Cuenta propia | Consultar y actualizar su perfil. Sin acceso editorial. |
-| administrator | Global | Administrar cuentas, sitios y membresías de terceros. Requiere una concesión editorial explícita de otro administrador para trabajar en un sitio. |
-| editor | Sitio concedido | Crear y editar borradores, enviar a revisión. |
-| reviewer | Sitio concedido | Revisar versiones y aprobarlas conforme a las reglas de independencia. |
-| publisher | Sitio concedido | Publicar versiones con aprobación vigente. |
-
-Los roles de varios registros se acumulan dentro de su sitio. Los permisos editoriales no habilitan la administración de cuentas o membresías ni la modificación de código o esquemas.
+1. En **Usuarios → Todos los usuarios** se buscan cuentas por correo. Solo un administrador global puede crear cuentas. El desbloqueo se realiza en la ficha de la cuenta y la recuperación se solicita desde el inicio de sesión mediante el correo registrado.
+2. En **Roles y permisos** se elige un ámbito y se seleccionan capacidades del catálogo. Cambiar un rol modifica las capacidades de todas sus asignaciones.
+3. En **Accesos por sitio** se vinculan cuenta, sitio y rol. Se puede guardar un rol distinto en una membresía existente o eliminarla para revocar el acceso. Una cuenta puede tener roles distintos en varios sitios. El administrador global puede trabajar en los sitios sin asignarse membresías.
+4. En **Permisos globales** se asignan roles globales a otras cuentas. Administrar, revisar y publicar plantillas requieren capacidades independientes. Para cambiar una concesión se revoca y se crea otra. La siguiente petición comprueba la autoridad vigente de cualquier sesión abierta.
+5. **Consultar permisos** muestra capacidades efectivas y el origen de cada una. **Auditoría de accesos** muestra el historial paginado de cuentas, roles y asignaciones. Ambas vistas requieren el permiso global de auditoría. Desde el detalle de una cuenta se puede abrir el historial y acceder a las asignaciones según autorización.
 
 ## Candidato CMS (rama de integracion, sin despliegue)
 

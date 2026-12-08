@@ -147,9 +147,9 @@ test('la visibilidad se calcula sobre un único objeto de autoridad y deniega po
   const reviewer = authorityOf({ site: ['pages.read', 'pages.review', 'pages.approve'] })
   assert.equal(visibleKeys(reviewer).has('paginas.crear'), false)
   assert.equal(visibleKeys(reviewer).has('categorias.crear'), false)
-  // Capacidades globales separadas: auditoría sin gestión de cuentas.
+  // Auditoría puede consultar las cuentas y los roles, pero no administrar sus asignaciones.
   assert.deepEqual(authorityTitles(authorityOf({ global: ['audit.read'] })), [
-    { Usuarios: ['Consultar permisos', 'Auditoría de accesos'] },
+    { Usuarios: ['Todos los usuarios', 'Roles y permisos', 'Consultar permisos', 'Auditoría de accesos'] },
   ])
   // Autoridad global de plantillas sin capacidades de sitio: Plantillas y Componentes.
   assert.deepEqual(authorityTitles(authorityOf({ global: ['templates.review'] })), [

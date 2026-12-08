@@ -128,8 +128,8 @@ test('los cambios de membresía actualizan los permisos y la revocación los ret
     // TER-43: the access audit and the permissions query have their own routes.
     await page.goto('/admin/personas/auditoria')
     const audit = page.getByRole('region', { name: 'Cambios recientes de acceso' })
-    await expect(audit.getByText(new RegExp(`Alta de cuenta #${accountId} ·`))).toBeVisible()
-    await expect(audit.getByText(new RegExp(`Cambio de cuenta #${accountId} \\(rol de sistema\\)`))).toHaveCount(2)
+    await expect(audit.getByRole('listitem').filter({ hasText: `Alta de cuenta #${accountId}` })).toContainText(email)
+    await expect(audit.getByRole('listitem').filter({ hasText: `Cambio de cuenta #${accountId} (rol de sistema)` })).toHaveCount(2)
     await page.goto('/admin/personas/consulta')
     await page.getByLabel('Correo de la persona').fill(email)
     await page.getByLabel('Sitio', { exact: true }).selectOption(sites[1].siteId)

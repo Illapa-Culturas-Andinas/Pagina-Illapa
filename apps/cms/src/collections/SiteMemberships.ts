@@ -8,11 +8,11 @@ const manage = globalAccess('memberships.manage')
 
 export const SiteMemberships: CollectionConfig = {
   slug: 'site-memberships',
-  labels: { singular: 'Membresía del sitio', plural: 'Membresías de sitios' },
+  labels: { singular: 'Acceso por sitio', plural: 'Accesos por sitio' },
   lockDocuments: false,
   disableDuplicate: true,
-  admin: { defaultColumns: ['user', 'site', 'authorizationRole'],
-    description: 'Abra una membresía y guarde el nuevo rol para actualizarla en una sola operación.' },
+  admin: { defaultColumns: ['user', 'site', 'authorizationRole', 'updatedAt'],
+    description: 'Una membresía asigna un rol a una cuenta en un sitio. Cambie el rol guardando la membresía o elimínela para revocar ese acceso.' },
   access: { read: manage, create: manage, update: manage, delete: manage },
   hooks: {
     beforeChange: [async ({ req, data, originalDoc, operation }) => {
@@ -40,12 +40,14 @@ export const SiteMemberships: CollectionConfig = {
     }],
   },
   fields: [
-    { name: 'user', label: 'Persona', type: 'relationship', relationTo: 'users', required: true, index: true,
+    { name: 'membershipContext', type: 'ui', admin: { components: { Field: '/admin/users/MembershipContext#MembershipContext' } } },
+    { name: 'user', label: 'Cuenta', type: 'relationship', relationTo: 'users', required: true, index: true,
       admin: { condition: (_data, siblingData) => !siblingData.id, allowCreate: false } },
     { name: 'site', label: 'Sitio', type: 'relationship', relationTo: 'sites', required: true, index: true,
       admin: { condition: (_data, siblingData) => !siblingData.id, allowCreate: false } },
     { name: 'authorizationRole', label: 'Rol del sitio', type: 'relationship', relationTo: 'authorization-roles',
-      filterOptions: { scope: { equals: 'site' } }, index: true, admin: { allowCreate: false } },
+      filterOptions: { scope: { equals: 'site' } }, index: true,
+      admin: { allowCreate: false, description: 'Las capacidades de este rol se conceden únicamente en el sitio seleccionado.' } },
     { name: 'role', type: 'select', options: ['editor', 'reviewer', 'publisher'], admin: { hidden: true } },
   ],
 }

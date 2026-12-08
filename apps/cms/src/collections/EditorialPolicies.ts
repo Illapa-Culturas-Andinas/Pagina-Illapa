@@ -32,7 +32,7 @@ async function siteStatus(db: Awaited<ReturnType<typeof lockAuthority>>, siteKey
   return site.status
 }
 const siteField: Field = { name: 'siteKey', type: 'text', required: true, label: 'Identificador del sitio' }
-const actorField: Field = { name: 'actor', type: 'number', admin: { readOnly: true } }
+const actorField: Field = { name: 'actor', label: 'Actor', type: 'number', admin: { readOnly: true } }
 
 async function delegatedSites(req: PayloadRequest): Promise<string[]> {
   return (await siteScope(req, 'policies.manage', true)).map(site => site.site_id)
@@ -50,7 +50,8 @@ const read: Access = async ({ req }) => {
 
 export const PolicyDelegations: CollectionConfig = {
   slug: 'policy-delegations', labels: { singular: 'Delegación de políticas', plural: 'Delegaciones de políticas' }, disableDuplicate: true, graphQL: false,
-  admin: { defaultColumns: ['siteKey', 'user', 'decision', 'actor', 'createdAt'] },
+  admin: { defaultColumns: ['siteKey', 'user', 'decision', 'actor', 'createdAt'],
+    description: 'Registre una decisión de delegación o revocación de políticas en un solo sitio. Las decisiones previas permanecen en el historial.' },
   access: { read: isAdministrator, create: isAdministrator, update: deny, delete: deny },
   hooks: {
     beforeOperation: [guard(['user', 'decision', 'siteKey'])],
@@ -65,13 +66,15 @@ export const PolicyDelegations: CollectionConfig = {
       return { ...data, actor: actor.id }
     }],
   },
-  fields: [siteField, { name: 'user', type: 'relationship', relationTo: 'users', required: true },
-    { name: 'decision', type: 'select', required: true, options: ['grant', 'revoke'] }, actorField],
+  fields: [siteField, { name: 'user', label: 'Cuenta', type: 'relationship', relationTo: 'users', required: true },
+    { name: 'decision', label: 'Decisión', type: 'select', required: true,
+      options: [{ label: 'Delegar', value: 'grant' }, { label: 'Revocar', value: 'revoke' }] }, actorField],
 }
 
 export const EditorialPolicies: CollectionConfig = {
   slug: 'editorial-policies', labels: { singular: 'Política editorial', plural: 'Políticas editoriales' }, disableDuplicate: true, graphQL: false,
-  admin: { defaultColumns: ['siteKey', 'model', 'profile', 'revision', 'reviewers', 'actor'] },
+  admin: { defaultColumns: ['siteKey', 'model', 'profile', 'revision', 'reviewers', 'actor'],
+    description: 'Las políticas definen la revisión y publicación futuras por sitio, tipo de contenido y, para páginas, perfil. Cada cambio se registra como una versión nueva.' },
   access: { read, create: async ({ req }) => (await delegatedSites(req)).length > 0,
     update: deny, delete: deny },
   // Uniqueness of (siteKey, model, profile, revision), NULL profile included, is a
@@ -94,16 +97,22 @@ export const EditorialPolicies: CollectionConfig = {
       return { ...data, profile, actor: actor.id }
     }],
   },
-  fields: [siteField, { name: 'model', type: 'select', required: true, options: [...editorialTypes, 'site-settings', 'declarative-entries'] },
+  fields: [siteField, { name: 'model', label: 'Tipo de contenido', type: 'select', required: true, options: [
+    ...editorialTypes.map(value => ({ value, label: ({ tours: 'Tours', destinations: 'Destinos', experiences: 'Experiencias',
+      articles: 'Artículos', pages: 'Páginas', categories: 'Categorías', tags: 'Etiquetas' })[value] })),
+    { label: 'Ajustes del sitio', value: 'site-settings' }, { label: 'Registros declarativos', value: 'declarative-entries' },
+  ] },
     // ADR-006/007: a page profile may have its own policy; without one the policy
     // of Páginas applies. Values: a built-in profile or `declarative:<clave>`.
     { name: 'profile', type: 'text', label: 'Perfil de página (opcional)',
       admin: { condition: data => data.model === 'pages', description: 'Vacío: política de todas las páginas. Ejemplos: tour, article, declarative:ficha-tecnica.' },
       validate: (value: unknown, { siblingData }: { siblingData: unknown }) => value == null || value === '' ||
         (siblingData as { model?: unknown }).model === 'pages' && isProfileKey(value) || 'Indique un perfil de página válido.' },
-    { name: 'revision', type: 'number', required: true, min: 1, validate: integer(2147483647) },
-    { name: 'reviewers', type: 'number', required: true, min: 1, max: 8, defaultValue: 1, validate: integer(8) },
-    { name: 'extraReviewerRole', type: 'select', options: ['editor', 'publisher'], label: 'Capacidad adicional para aprobar' },
+    { name: 'revision', label: 'Número de versión', type: 'number', required: true, min: 1, validate: integer(2147483647) },
+    { name: 'reviewers', label: 'Aprobaciones requeridas', type: 'number', required: true, min: 1, max: 8, defaultValue: 1, validate: integer(8) },
+    { name: 'extraReviewerRole', type: 'select', label: 'Capacidad adicional para aprobar', options: [
+      { label: 'Editar borradores', value: 'editor' }, { label: 'Publicar versiones aprobadas', value: 'publisher' },
+    ] },
     { name: 'reviewOnly', type: 'checkbox', defaultValue: false, label: 'Impedir publicación de esta ronda' },
     { name: 'allowDirect', type: 'checkbox', defaultValue: false, label: 'Permitir publicación directa',
       admin: { condition: data => data.model === 'pages' },
