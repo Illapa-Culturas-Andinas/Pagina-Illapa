@@ -1,6 +1,6 @@
 # Illapa Culturas Andinas — plataforma digital
 
-> `main` contiene el CMS integrado hasta el rediseño inicial del espacio editorial. La candidata del MVP, `agent/illapa-cms-restructure` ([PR #29](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/29)), se revisa sobre la rama de estabilización del [PR #28](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/28). Ambos PR están en borrador al documentar este corte. La aceptación técnica se realiza sobre el SHA final integrado.
+> `main` incorpora la estabilización del [PR #28](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/28), fusionado en `40b3cb18b276d5e63aeeccfdddf9e39711399853`. La candidata del MVP, `agent/illapa-cms-restructure` ([PR #29](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/29)), continúa en borrador con base en `main`. La aceptación funcional y técnica se realiza sobre el SHA final publicado; no hay despliegue de producción autorizado.
 
 Este repositorio es **solo de Illapa**, independiente de TERANDES.
 
