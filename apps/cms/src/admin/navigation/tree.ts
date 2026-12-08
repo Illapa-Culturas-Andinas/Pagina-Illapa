@@ -88,8 +88,8 @@ export const navigationTree: readonly NavModule[] = [
   {
     key: 'usuarios', title: 'Usuarios', landing: '/admin/personas',
     entries: [
-      collection('users', { key: 'usuarios.todos', title: 'Todos los usuarios', scope: 'global', visible: globally('users.manage') }),
-      collection('authorization-roles', { key: 'usuarios.roles', title: 'Roles y permisos', scope: 'global', visible: globally('roles.manage') }),
+      collection('users', { key: 'usuarios.todos', title: 'Todos los usuarios', scope: 'global', visible: globally('users.manage', 'memberships.manage', 'audit.read') }),
+      collection('authorization-roles', { key: 'usuarios.roles', title: 'Roles y permisos', scope: 'global', visible: globally('roles.manage', 'memberships.manage', 'audit.read') }),
       collection('site-memberships', { key: 'usuarios.accesos', title: 'Accesos por sitio', scope: 'global', visible: globally('memberships.manage') }),
       collection('global-grants', { key: 'usuarios.globales', title: 'Permisos globales', scope: 'global', visible: globally('memberships.manage') }),
       view('/admin/personas/consulta', null, { key: 'usuarios.consulta', title: 'Consultar permisos', scope: 'global', visible: globally('audit.read') }),

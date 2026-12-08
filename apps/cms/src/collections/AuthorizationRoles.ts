@@ -1,6 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, ValidationError, type CollectionConfig } from 'payload'
-import { validCapabilities } from '../access/capabilities'
+import { scopeLabels, validCapabilities } from '../access/capabilities'
 import { globalAccess, hasGlobalCapability, writeAuthority } from '../access/permissions'
 import { assertSameOrigin } from '../editorial/workspace'
 import { attestAuthorityActor } from '../operations/identityAttestation'
@@ -9,11 +9,12 @@ const manage = globalAccess('roles.manage')
 
 export const AuthorizationRoles: CollectionConfig = {
   slug: 'authorization-roles',
-  labels: { singular: 'Rol configurable', plural: 'Roles y capacidades' },
+  labels: { singular: 'Rol configurable', plural: 'Roles y permisos' },
   graphQL: false,
   lockDocuments: false,
   disableDuplicate: true,
-  admin: { useAsTitle: 'name', defaultColumns: ['name', 'scope', 'description'] },
+  admin: { useAsTitle: 'name', defaultColumns: ['name', 'scope', 'description'],
+    description: 'Un rol reúne las capacidades que se conceden desde Accesos por sitio o Permisos globales. Si cambia el rol, el cambio se aplica a todas sus asignaciones.' },
   access: {
     read: async ({ req }) => await hasGlobalCapability(req, 'roles.manage') ||
       await hasGlobalCapability(req, 'memberships.manage') || await hasGlobalCapability(req, 'audit.read'),
@@ -44,7 +45,8 @@ export const AuthorizationRoles: CollectionConfig = {
     { name: 'name', label: 'Nombre', type: 'text', required: true, maxLength: 120 },
     { name: 'description', label: 'Descripción', type: 'textarea' },
     { name: 'scope', label: 'Ámbito', type: 'select', required: true,
-      options: [{ label: 'Por sitio', value: 'site' }, { label: 'Global', value: 'global' }] },
+      options: [{ label: scopeLabels.site, value: 'site' }, { label: scopeLabels.global, value: 'global' }],
+      admin: { description: 'El ámbito se fija al crear el rol. Define dónde se pueden conceder sus capacidades.' } },
     { name: 'capabilities', label: 'Capacidades', type: 'json', required: true, defaultValue: [],
       admin: { components: { Field: '/admin/users/CapabilityCheckboxes#CapabilityCheckboxes' } },
       validate: (value, { siblingData }) => validCapabilities(value, (siblingData as { scope?: unknown }).scope) || 'Seleccione capacidades del ámbito del rol.' },
