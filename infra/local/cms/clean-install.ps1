@@ -81,6 +81,9 @@ function Test-PortUnused([int]$port) {
 }
 
 function Set-ComposeEnvironment([string]$project, [string]$database, [int]$port) {
+  if ($port -lt 55720 -or $port -gt 55999) {
+    throw "Choose a port in the disposable range 55720-55999"
+  }
   $suffix = $project.Substring("illapa-clean-".Length)
   $env:ILLAPA_CLEAN_PROJECT = $project
   $env:ILLAPA_CLEAN_DATABASE = $database
@@ -91,6 +94,11 @@ function Set-ComposeEnvironment([string]$project, [string]$database, [int]$port)
   $env:ILLAPA_CLEAN_APP_MODULES_VOLUME = "illapa_clean_${suffix}_app_modules"
   $env:ILLAPA_CLEAN_NEXT_VOLUME = "illapa_clean_${suffix}_next"
   $env:ILLAPA_CLEAN_MEDIA_VOLUME = "illapa_clean_${suffix}_media"
+}
+
+# Only setup creates credentials. Inventory, verification and cleanup never
+# create or rotate credentials on an existing installation.
+function Set-ComposeSecrets {
   $env:ILLAPA_CLEAN_SECRET_POSTGRES_PASSWORD = New-Hex 24
   $env:ILLAPA_CLEAN_SECRET_DB_OWNER_PASSWORD = New-Hex 24
   $env:ILLAPA_CLEAN_SECRET_DB_APP_PASSWORD = New-Hex 24
@@ -390,13 +398,7 @@ if ($Action -eq "setup") {
     Write-Output "RUNNING_SETUP=true"
 
     Set-ComposeEnvironment $Project $Database $HostPort
-    $env:ILLAPA_CLEAN_SECRET_POSTGRES_PASSWORD = New-Hex 24
-    $env:ILLAPA_CLEAN_SECRET_DB_OWNER_PASSWORD = New-Hex 24
-    $env:ILLAPA_CLEAN_SECRET_DB_APP_PASSWORD = New-Hex 24
-    $env:ILLAPA_CLEAN_SECRET_DB_READONLY_PASSWORD = New-Hex 24
-    $env:ILLAPA_CLEAN_SECRET_PAYLOAD = New-Hex 48
-    $env:ILLAPA_CLEAN_SECRET_ATTESTATION_ID = "clean-" + (New-Hex 4)
-    $env:ILLAPA_CLEAN_SECRET_ATTESTATION = New-Hex 32
+    Set-ComposeSecrets
 
     $args = Compose-Args $Project
     Invoke-Compose (@($args) + @("config","--quiet"))
@@ -481,8 +483,11 @@ if ($Action -eq "setup") {
   } finally { Clear-ComposeSecretEnvironment }
 } elseif ($Action -eq "status") {
   if (-not $Project) { throw "status requires Project" }
-  Assert-SafeIdentity $Project "illapa_clean_aaaaaaaaaaaa"
-  Set-ComposeEnvironment $Project "illapa_clean_aaaaaaaaaaaa" ($(if ($HostPort) { $HostPort } else { 55720 }))
+  # Without -Database this value is only Compose interpolation for `ps`;
+  # status does not open a database connection.
+  $databaseForCompose = if ($Database) { $Database } else { "illapa_clean_aaaaaaaaaaaa" }
+  Assert-SafeIdentity $Project $databaseForCompose
+  Set-ComposeEnvironment $Project $databaseForCompose ($(if ($HostPort) { $HostPort } else { 55720 }))
   try {
     $null = Get-ProjectRecord $Project
     $args = Compose-Args $Project

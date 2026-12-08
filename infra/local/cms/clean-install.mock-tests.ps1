@@ -60,6 +60,8 @@ function Invoke-ExpectedFailure([string]$action, [string]$db = $database) {
 }
 
 function global:docker {
+  Assert-True ([string]::IsNullOrEmpty($env:ILLAPA_CLEAN_SECRET_PAYLOAD)) 'Inventory or verification generated a Payload credential'
+  Assert-True ([string]::IsNullOrEmpty($env:ILLAPA_CLEAN_SECRET_DB_APP_PASSWORD)) 'Inventory or verification generated a database credential'
   $dockerArgs = @($args)
   if ($dockerArgs.Count -ge 2 -and $dockerArgs[0] -eq '--context') {
     $dockerArgs = @($dockerArgs | Select-Object -Skip 2)
@@ -195,6 +197,18 @@ try {
   $global:MockSqlOutput = @('users=1','administrators=1','sites=3','sites=0')
   Invoke-ExpectedFailure 'verify'
   Assert-True (@($global:MockCalls | Where-Object { $_ -match '^compose .* psql ' }).Count -eq 1) 'Duplicate-count check did not reach the verification query'
+
+  Reset-Mock
+  $invalidIdentityFailed = $false
+  try { & $cleanInstall -Action status -Project $project -Database 'production' | Out-Null } catch { $invalidIdentityFailed = $true }
+  Assert-True $invalidIdentityFailed 'Status ignored an explicitly invalid database identity'
+  Assert-True (@($global:MockCalls | Where-Object { $_ -match '^compose ' }).Count -eq 0) 'Invalid status identity reached Compose'
+
+  Reset-Mock
+  $unsafePortFailed = $false
+  try { & $cleanInstall -Action cleanup -Project $project -Database $database -HostPort 3001 | Out-Null } catch { $unsafePortFailed = $true }
+  Assert-True $unsafePortFailed 'Cleanup accepted a port outside the disposable range'
+  Assert-True (@($global:MockCalls | Where-Object { $_ -match '^(stop|rm|network rm|volume rm) ' }).Count -eq 0) 'Unsafe cleanup port caused a resource mutation'
 
   Write-Output 'PowerShell mocked Docker safeguards passed'
 } finally {
