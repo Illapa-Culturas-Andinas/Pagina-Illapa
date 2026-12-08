@@ -18,6 +18,7 @@ import { TermListing } from './editorial/TermListing'
 import { ParentField } from './editorial/ParentField'
 import { PublicationPanel, type EditorialAction, type EditorialResource } from './editorial/PublicationPanel'
 import { HistoryPanel } from './editorial/HistoryPanel'
+import { SettingsEditor } from './editorial/SettingsEditor'
 import { editorialModelCapability, pageCapabilities, type SiteCapability } from '../access/capabilities'
 import type { TermListRow } from '../editorial/listing'
 
@@ -324,7 +325,21 @@ export function EditorialWorkspace() {
     </div>
   </>
 
-  // Previous layout, kept for Contenido heredado and Ajustes del sitio.
+  const settingsEditor = <SettingsEditor key={`${siteId}|${id}|${location.seccion}`} section={location.seccion ?? 'identidad'}
+    fields={allFields} data={content} update={updateContent} choices={workspace.choices} readOnly={readOnly} busy={busy || loading} generation={generation}
+    onSection={seccion => {
+      // The same complete draft stays mounted in this workspace; switching its
+      // field view never fetches or replaces it and needs no discard decision.
+      window.history.pushState(null, '', editorialHref({ ...location, seccion }))
+    }} onSave={() => void run(id ? 'edit' : 'create')}
+    relatedSearch={<>
+      <label htmlFor="editorial-choices">Buscar relaciones por título</label><input id="editorial-choices" value={choiceQuery} onChange={event => setChoiceQuery(event.target.value)} />
+      <button type="button" className="editorial-button" disabled={busy || loading} onClick={() => void searchChoices()}>Buscar contenidos relacionados</button>
+    </>}
+    publication={<PublicationPanel resource={resource} dirty={dirty} loading={loading} busy={busy} can={action => can(action)} siteActive={site?.status === 'active'} run={action => void run(action)} />}
+    history={<HistoryPanel history={workspace.history} routes={workspace.routes} inbound={workspace.inbound} />} />
+
+  // Previous layout, kept for Contenido heredado.
   const derivedRoute = pages
   const mainFields = allFields.filter(field => !isSeo(field) && !isRelation(field) && !(derivedRoute && field.name === 'pathname'))
   const legacyEditor = <>
@@ -363,7 +378,7 @@ export function EditorialWorkspace() {
         <dl className="document-meta"><div><dt>Estado</dt><dd>{stateLabel}</dd></div><div><dt>Versión</dt><dd>{resource?.version_id ?? 'Sin guardar'}</dd></div><div><dt>Ruta publicada</dt><dd>{resource?.published_pathname ?? 'Ninguna'}</dd></div><div><dt>Roles</dt><dd>{site?.roleNames.join(', ')}</dd></div></dl>
       </>}
     </section>
-    {siteId && <div className="editorial-card editorial-activity">
+    {siteId && moduleKey !== 'ajustes' && <div className="editorial-card editorial-activity">
       <details><summary>Enlaces potencialmente afectados <span>{workspace.inbound?.length ?? 0}</span></summary><ul>{workspace.inbound?.map((link, at) => <li key={at}>{String(link.collection)} #{String(link.document_id)} · {String(link.slot)} · {String(link.field_path)}</li>)}</ul></details>
       <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {event.publication_mode === 'direct' ? 'Publicación directa' : event.publication_mode === 'reviewed' ? 'Publicación revisada' : String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}{event.next_slug ? ` · Slug: ${event.previous_slug ?? '—'} → ${event.next_slug}` : ''}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)}{event.content_hash ? ` · SHA-256 ${event.content_hash}` : ''} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
     </div>}
@@ -408,7 +423,7 @@ export function EditorialWorkspace() {
         ? <PageListing siteId={siteId} location={location} canCreate={canCreateHere} canEdit={canEditHere} onLoaded={onListLoaded} />
         : <TermListing siteId={siteId} collection={termCollection} location={location} canCreate={canCreateHere} onLoaded={onListLoaded} />)
         : sectioned ? !loading && !missing && workspace.fields && <div className="editorial-main">{sectionedEditor}</div>
-          : <div className="editorial-layout"><div className="editorial-main">{legacyEditor}</div>{legacyAside}</div>}
+          : <div className="editorial-layout"><div className="editorial-main">{moduleKey === 'ajustes' ? !loading && !missing && workspace.fields && settingsEditor : legacyEditor}</div>{legacyAside}</div>}
     <UnsavedChangesDialog open={pending !== null} busy={busy} saveDisabled={!editor || loading} onStay={() => setPending(null)}
       onSave={async () => { const next = pending; if (await run(id ? 'edit' : 'create')) { setPending(null); next?.() } }}
       onDiscard={() => { const next = pending; setPending(null); next?.() }} />
