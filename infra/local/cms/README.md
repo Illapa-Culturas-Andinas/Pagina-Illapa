@@ -32,6 +32,8 @@ docker compose @compose ps
 
 Open **http://localhost:3001/admin**. TER-10 registers Tours, Articles, Pages, Destinations and Experiences. Open the menu → **Espacio editorial** for site-scoped drafting, route proposals, review and publication. A separate administrator must explicitly grant editor/reviewer/publisher memberships; global administrators have no implicit editorial roles. See [the editorial manual](../../../docs/content-model/EDITORIAL_MODELS.md). Publication remains private; TER-13/29 own public delivery and SEO.
 
+**Public read allowlist (TER-13).** A valid `/public/v1` request answers 503 while `PUBLIC_READ_SITE_IDS` is empty, and 404 for a site outside a configured list. To let a local `apps/web` read the market homes, add `PUBLIC_READ_SITE_IDS=illapa-en,illapa-es,illapa-pt` to `infra/local/cms/.env` and recreate the service (`docker compose @compose up -d cms`). It is not a secret; it never activates domains, indexing or redirects.
+
 ### Provision the first administrator (one time only)
 
 The CLI must run against an already migrated, empty Users table. Do **not** keep administrator credentials in `.env` or Compose. Use a trusted PowerShell terminal:
