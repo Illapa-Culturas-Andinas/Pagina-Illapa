@@ -1,5 +1,5 @@
 ﻿import { test, expect } from '@playwright/test'
-import { openEditorial, openModule, selectSite } from './editorial-context'
+import { openEditorial, openModule, openNewEditorial, selectSite } from './editorial-context'
 
 test('disposable travel resources are visible to site members in the native collection panel', async ({ page }) => {
   test.skip(process.env.TRAVEL_PROOF_PANEL !== '1', 'Requires the editorial integration fixture')
@@ -54,6 +54,7 @@ test('registered fixture completes a governed editorial journey in the workspace
   const suffix = Date.now().toString(36), title = 'Workspace travel ' + suffix
   try {
     await login(editor, 'editor@example.test', 'illapa-lifecycle')
+    await openNewEditorial(editor, 'categories')
     const categoryTitle = 'Workspace category ' + suffix
     await editor.locator('[id="title"]').fill(categoryTitle)
     await editor.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
