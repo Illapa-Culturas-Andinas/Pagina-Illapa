@@ -6,11 +6,11 @@
  %LOCALAPPDATA%\Illapa\acceptance\<project> protected with Windows DPAPI (current user only) and an
  ACL restricted to the current user, and reloaded for every later command. Nothing secret is printed,
  passed as a process argument or written to Git. The image is built from the exact checked-out SHA.
- Actions: init | adopt | up | stop | recreate-cms | status | backup | restore-check
+ Actions: init | adopt | upgrade | up | stop | recreate-cms | status | backup | restore-check
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('init','adopt','up','stop','recreate-cms','status','backup','restore-check')][string]$Action,
+  [Parameter(Mandatory=$true)][ValidateSet('init','adopt','upgrade','up','stop','recreate-cms','status','backup','restore-check')][string]$Action,
   [Parameter(Mandatory=$true)][ValidatePattern('^illapa-clean-[a-z0-9][a-z0-9-]{7,63}$')][string]$Project,
   [ValidatePattern('^illapa_clean_[a-z0-9]{12,32}$')][string]$Database,
   [ValidateRange(55720,55999)][int]$HostPort,
@@ -157,6 +157,24 @@ try {
       $sha = Image-Revision
       @{ project = $Project; database = $Database; port = $HostPort; sha = $(if ($sha) { $sha } else { 'unknown' }); adminEmail = 'unknown'; imageId = (Image-Id) } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $custody 'identity.json') -Encoding ascii
       Write-Output "ADOPTED=$Project (secrets stored with DPAPI; image revision label: $(if ($sha) { $sha } else { 'none - built before labels existed' }))"
+    }
+    'upgrade' {
+      # New code, same data: builds the image from the exact checked-out SHA and recreates only the CMS container.
+      # PostgreSQL, volumes, secrets and users are untouched. A backup is taken first.
+      $id = Get-Identity
+      Push-Location (Join-Path $PSScriptRoot '..\..\..')
+      try { $dirty = (& git status --porcelain); $sha = (& git rev-parse HEAD).Trim() } finally { Pop-Location }
+      if ($dirty) { throw 'The working tree is not clean: the image must be built from an exact published SHA' }
+      $env:ILLAPA_GIT_SHA = $sha
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Action backup -Project $Project | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw 'The pre-upgrade backup failed; nothing was changed' }
+      $id.sha = $sha; Set-Environment $id; Load-Secrets
+      Compose @('build', 'cms')
+      $id.imageId = Image-Id
+      $id | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $custody 'identity.json') -Encoding ascii
+      Compose @('up', '-d', '--force-recreate', '--no-deps', 'cms'); Wait-Admin $id.port
+      if ((Image-Revision) -ne $sha) { throw 'Image revision label does not match the checked-out SHA' }
+      Write-Output "UPGRADED=$Project SHA=$sha"
     }
     'up' { $id = Get-Identity; Assert-PinnedImage $id; Set-Environment $id; Load-Secrets; Compose @('up', '-d'); Wait-Admin $id.port; Write-Output "UP http://127.0.0.1:$($id.port)/admin" }
     'stop' { $id = Get-Identity; Set-Environment $id; Compose @('stop'); Write-Output 'STOPPED' }
