@@ -3,7 +3,7 @@
 import { useAuth } from '@payloadcms/ui'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { listingAfterSiteChange } from './navigation/tree'
-import { busyMessage, discardPrompt, leaveDecision, leaveState } from './navigation/leaveDecision'
+import { allowUnload, busyMessage, discardPrompt, leaveDecision, leaveState } from './navigation/leaveDecision'
 
 export type Site = { siteId: string; name: string; market: string; primaryLocale: string; status: string; roles: string[] }
 type Selection = { actor: string; active: string | null; sites: Site[] }
@@ -62,6 +62,7 @@ function AuthenticatedSiteProvider({ actor, notice, announce, retry, children }:
     const reload = () => {
       if (reloading || signal.aborted) return
       reloading = true
+      allowUnload() // reload() is only reached once the discard was authorised (or nothing was at risk)
       const target = listingAfterSiteChange(new URL(window.location.href))
       if (target === window.location.pathname + window.location.search) window.location.reload()
       else window.location.assign(target)
