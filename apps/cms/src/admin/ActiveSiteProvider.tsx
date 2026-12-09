@@ -3,17 +3,24 @@
 import { useAuth } from '@payloadcms/ui'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { listingAfterSiteChange } from './navigation/tree'
-import { siteChangeEvent } from './navigation/useUnsavedChangesGuard'
+import { busyMessage, discardPrompt, leaveDecision } from './navigation/leaveDecision'
 
 export type Site = { siteId: string; name: string; market: string; primaryLocale: string; status: string; roles: string[] }
 type Selection = { actor: string; active: string | null; sites: Site[] }
-type Context = { state: Selection | null; busy: boolean; error: string; stale: boolean; retry: () => void; select: (siteId: string) => void; refresh: () => void }
+type StaleCause = 'other-tab' | 'in-flight' | null
+type Context = { state: Selection | null; busy: boolean; error: string; notice: string; stale: boolean; staleCause: StaleCause; retry: () => void; select: (siteId: string) => void; refresh: () => void }
 const ActiveSiteContext = createContext<Context | null>(null)
 const channelName = 'illapa-active-site'
 
-function mayLeave(confirm: boolean) {
-  const clean = window.dispatchEvent(new Event(siteChangeEvent, { cancelable: true }))
-  return clean || confirm && window.confirm('Hay cambios sin guardar en el formulario. Si cambia de sitio se descartarán. ¿Desea cambiar de sitio igualmente?')
+/** Salida del documento actual según CLEAN / DIRTY / BUSY (ver leaveDecision).
+ * BUSY nunca se confirma: la escritura debe concluir primero. DIRTY exige una
+ * decisión explícita sólo cuando la persona inició la acción (`confirm`). */
+type Gate = 'allow' | 'busy' | 'declined'
+function gate(confirm: boolean): Gate {
+  const decision = leaveDecision()
+  if (decision === 'BUSY') return 'busy'
+  if (decision === 'DIRTY') return confirm && window.confirm(discardPrompt) ? 'allow' : 'declined'
+  return 'allow'
 }
 
 /** One owner for every header instance, scoped to the authenticated identity.
@@ -25,16 +32,19 @@ export function ActiveSiteProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const actor = user ? `${user.id}` : null
   const [attempt, setAttempt] = useState(0)
-  return <AuthenticatedSiteProvider key={`${actor ?? 'anonymous'}:${attempt}`} actor={actor} retry={() => {
-    if (mayLeave(true)) setAttempt(value => value + 1)
+  const [notice, setNotice] = useState('')
+  return <AuthenticatedSiteProvider key={`${actor ?? 'anonymous'}:${attempt}`} actor={actor} notice={notice} announce={setNotice} retry={() => {
+    const verdict = gate(true)
+    if (verdict === 'busy') setNotice(busyMessage)
+    else if (verdict === 'allow') { setNotice(''); setAttempt(value => value + 1) }
   }}>{children}</AuthenticatedSiteProvider>
 }
 
-function AuthenticatedSiteProvider({ actor, retry, children }: { actor: string | null; retry: () => void; children: ReactNode }) {
+function AuthenticatedSiteProvider({ actor, notice, announce, retry, children }: { actor: string | null; notice: string; announce: (text: string) => void; retry: () => void; children: ReactNode }) {
   const [state, setState] = useState<Selection | null>(null)
   const [busy, setBusy] = useState(Boolean(actor))
   const [error, setError] = useState('')
-  const [stale, setStale] = useState(false)
+  const [staleCause, setStaleCause] = useState<StaleCause>(null)
   const actions = useRef<{ select: (site: string) => void; refresh: () => void }>({ select: () => {}, refresh: () => {} })
 
   useEffect(() => {
@@ -71,7 +81,7 @@ function AuthenticatedSiteProvider({ actor, retry, children }: { actor: string |
     const run = (work: () => Promise<void>) => {
       if (signal.aborted || reloading) return
       if (pending) { queued = work; return }
-      setBusy(true); setError('')
+      setBusy(true); setError(''); announce('')
       pending = work().catch(reason => { if (!signal.aborted) setError((reason as Error).message) })
         .finally(() => {
           pending = null
@@ -83,24 +93,39 @@ function AuthenticatedSiteProvider({ actor, retry, children }: { actor: string |
         })
     }
     const notify = () => channel?.postMessage({ changed: true })
+    /** Único punto de reconciliación del sitio activo. Si abandonar el documento
+     * no es seguro (DIRTY sin decisión, o BUSY), se conserva el formulario, el
+     * contexto queda marcado como desactualizado y no se recarga en silencio.
+     * La decisión se vuelve a evaluar aquí, después de las operaciones asíncronas. */
+    const reconcile = (next: Selection, cause: Exclude<StaleCause, null>, confirmed = false): boolean => {
+      const decision = leaveDecision()
+      if (decision === 'CLEAN' || decision === 'DIRTY' && confirmed) { update(next); reload(); return true }
+      setStaleCause(cause)
+      announce(decision === 'BUSY' ? 'El sitio activo cambió mientras había un guardado en curso. Espere a que termine; el formulario conserva el sitio anterior y no se guardará contra el sitio nuevo.' : '')
+      return false
+    }
     const check = async () => {
       const next = await call()
-      if (current && current.active !== next.active) {
-        // Preserve a dirty form if another tab changes the shared cookie.
-        // Server-side scope rejects writes against its former site.
-        setStale(true)
-        if (mayLeave(false)) reload()
-      } else update(next)
+      if (current && current.active !== next.active) reconcile(next, 'other-tab')
+      else update(next)
     }
     actions.current = {
       select: siteId => {
-        if (!current || pending || reloading || !mayLeave(true)) return
+        if (!current || pending || reloading) return
+        const verdict = gate(true)
+        if (verdict === 'busy') { announce(busyMessage); return }
+        if (verdict === 'declined') return
+        announce('')
         run(() => locked(async () => {
           const next = await call({ siteId })
-          update(next); notify(); reload()
+          notify(); reconcile(next, 'in-flight', true)
         }))
       },
-      refresh: () => { if (mayLeave(true)) reload() },
+      refresh: () => {
+        const verdict = gate(true)
+        if (verdict === 'busy') announce(busyMessage)
+        else if (verdict === 'allow') reload()
+      },
     }
     run(async () => {
       const initial = await call()
@@ -108,14 +133,15 @@ function AuthenticatedSiteProvider({ actor, retry, children }: { actor: string |
       if (initial.active || !initial.sites.length || !navigator.locks) return
       await locked(async () => {
         const latest = await call()
+        // Otra pestaña eligió sitio mientras esperábamos el Web Lock.
         if (latest.active || !latest.sites.length) {
-          update(latest)
-          if (latest.active !== initial.active) reload()
+          if (latest.active !== initial.active) reconcile(latest, 'other-tab')
+          else update(latest)
           return
         }
-        if (!mayLeave(false)) return
+        if (leaveDecision() !== 'CLEAN') return
         const selected = await call({ siteId: latest.sites[0].siteId, onlyIfUnset: true })
-        update(selected); notify(); reload()
+        notify(); reconcile(selected, 'in-flight')
       })
     })
     const onFocus = () => run(check)
@@ -125,9 +151,9 @@ function AuthenticatedSiteProvider({ actor, retry, children }: { actor: string |
       controller.abort(); channel?.close(); window.removeEventListener('focus', onFocus)
       actions.current = { select: () => {}, refresh: () => {} }
     }
-  }, [actor])
+  }, [actor, announce])
 
-  return <ActiveSiteContext.Provider value={{ state, busy, error, stale, retry,
+  return <ActiveSiteContext.Provider value={{ state, busy, error, notice, stale: staleCause !== null, staleCause, retry,
     select: siteId => actions.current.select(siteId), refresh: () => actions.current.refresh() }}>{children}</ActiveSiteContext.Provider>
 }
 

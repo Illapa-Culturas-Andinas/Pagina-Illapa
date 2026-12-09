@@ -91,9 +91,11 @@ async function chooseOption(page: Page, select: string, text: string) {
   await page.locator(select).selectOption(value!)
 }
 
-async function openTemplates(page: Page, title?: string) {
-  await page.goto('/admin/plantillas')
+async function openTemplates(page: Page, title?: string, creation = false) {
+  // M1: `/admin/plantillas` is the listing; the empty form needs the explicit creation view.
+  await page.goto(creation ? '/admin/plantillas?vista=nuevo' : '/admin/plantillas')
   await expect(page.getByRole('heading', { level: 1, name: 'Plantillas globales' })).toBeVisible()
+  if (creation) await expect(page.locator('#template-title')).toBeVisible()
   if (!title) return
   const value = await page.locator('#template-select option', { hasText: title }).first().getAttribute('value')
   await page.locator('#template-select').selectOption(value!)
@@ -129,7 +131,7 @@ test('4–5: one template, pages of three sites with their own FAQ and itinerary
   expect((await admin.request.post('/api/templates', { data: { title: 'x', mode: 'fixed' } })).status()).toBe(403)
 
   // Scenario 5: create the template in the CMS from catalog components.
-  await openTemplates(admin)
+  await openTemplates(admin, undefined, true)
   await admin.locator('#template-title').fill(templateTitle)
   await admin.locator('#template-mode').selectOption('flexible')
   for (const [type, label] of [['rich-text', 'Introducción'], ['faq', 'Preguntas frecuentes'], ['itinerary', 'Itinerario']]) {
