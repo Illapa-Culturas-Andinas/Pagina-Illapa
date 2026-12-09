@@ -29,7 +29,7 @@ function Initialize-LocalDockerContext {
     throw "Docker returned an invalid context name"
   }
 
-  $endpointOutput = & docker context inspect --format '{{(index .Endpoints "docker").Host}}' $context 2>&1
+  $endpointOutput = & docker context inspect --format '{{.Endpoints.docker.Host}}' $context 2>&1
   if ($LASTEXITCODE -ne 0) { throw "Could not resolve the Docker context endpoint: $endpointOutput" }
   $endpoint = (@($endpointOutput) -join "`n").Trim()
   if ($endpoint -notmatch '^npipe:/{2,4}\./pipe/[A-Za-z0-9_.-]+$') {
