@@ -47,6 +47,7 @@ function Save-Protected([string]$dir, [string]$name, [string]$plain) {
 }
 function Read-Protected([string]$dir, [string]$name) {
   $path = Join-Path $dir "$name.dpapi"
+  Assert-NoReparsePath $path
   if (-not (Test-Path -LiteralPath $path)) { throw "Missing custody item '$name' in '$dir'. This instance cannot be recreated without it." }
   $secure = ConvertTo-SecureString ((Get-Content -LiteralPath $path -Raw).Trim())
   [Net.NetworkCredential]::new('', $secure).Password
@@ -228,7 +229,11 @@ function Do-Forward($id, $next, $journal) {
       Set-Phase $custody $journal 'recreated'
     }
     if ($journal.phase -eq 'recreated') {
+      # Always re-verified, also when resuming: success is never declared for a CMS that is not answering on the candidate image.
+      Wait-Admin $id.port
+      if ((Container-Image "$Project-cms-1") -ne $candidateId) { throw 'The running CMS container does not use the candidate image' }
       if (-not $next.migrations -or @($next.migrations).Count -eq 0) { $next.migrations = Get-Applied $id }
+      Assert-SchemaMatches $next.migrations (Get-ExpectedMigrations $repoRoot)
       Write-Json (Join-Path $custody 'identity.json') $next            # atomic; the journal is closed only after this succeeds
       Set-Phase $custody $journal 'committed'
     }
@@ -253,7 +258,10 @@ function Do-Reconcile {
   if (-not (Test-SchemaMayHaveChanged $journal.phase)) { Load-Secrets $custody; Write-Output (Do-RollbackImage $id $journal $previousEnv); return }
   if (-not $Resume) { throw "The upgrade reached '$($journal.phase)': the schema may have changed, so the previous image is not started. Re-run with -Resume to continue forward." }
   $next = [pscustomobject]@{ project = $id.project; database = $id.database; port = $id.port; sha = $journal.toSha; adminEmail = $id.adminEmail; imageTag = $journal.candidateTag; imageId = $journal.candidateImageId; migrations = @() }
-  if ($journal.phase -eq 'migrating') { $journal.phase = 'backed-up' }      # re-enter at the first unfinished step; steps are idempotent
+  # The migration list that must be applied comes from THIS checkout: it has to be the candidate's SHA, not whatever is checked out now.
+  $head = Assert-CleanCheckout
+  if ($head -ne $journal.toSha) { throw "The checkout is at $head but the interrupted upgrade targets $($journal.toSha); check out that SHA before resuming" }
+  # Phase stays as recorded ('migrating' is re-entered by Do-Forward, which is idempotent): a failure here can never turn into an image rollback.
   Do-Forward $id $next $journal
 }
 function Do-RestoreCheck {
@@ -280,42 +288,75 @@ function Do-RestoreInstance {
   # Functional recovery drill: a NEW instance (own identity, own volumes) from a backup, with login and reads checked.
   if (-not $NewProject -or -not $NewDatabase -or -not $NewHostPort) { throw 'restore-instance requires -NewProject, -NewDatabase and -NewHostPort' }
   if ($NewProject -eq $Project) { throw 'The recovered instance must be a different project' }
-  $src = Get-Identity; $backup = Resolve-Backup
+  $src = Get-Identity; $backup = Resolve-Backup; $manifestSha = [string]$backup.Manifest.sha
   $newCustody = Join-Path $custodyRoot $NewProject
   if (Test-Path -LiteralPath $newCustody) { throw "Custody for '$NewProject' already exists; refusing to overwrite it" }
   if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--filter', "label=com.docker.compose.project=$NewProject")).Out | Where-Object { $_ }).Count) { throw "Containers already use '$NewProject'" }
-  $srcTag = if ($src.PSObject.Properties.Name -contains 'imageTag' -and $src.imageTag) { [string]$src.imageTag } else { "$Project-cms:latest" }
-  $newTag = Get-ImageTag $NewProject ([string]$src.sha)
-  Protect-Custody $newCustody
-  foreach ($n in 'postgres_password', 'database_owner_password', 'database_app_password', 'database_readonly_password') { Save-Protected $newCustody $n (New-Hex 24) }
-  foreach ($n in 'payload_secret', 'attestation_key_id', 'attestation_key') { Save-Protected $newCustody $n (Read-Protected $custody $n) }   # the data is bound to these
-  $adminPassword = Read-Protected $custody 'admin_password'; Save-Protected $newCustody 'admin_password' $adminPassword
-  Invoke-Docker -Arguments @('tag', $srcTag, $newTag) | Out-Null
-  $new = [pscustomobject]@{ project = $NewProject; database = $NewDatabase; port = $NewHostPort; sha = [string]$src.sha; adminEmail = $src.adminEmail; imageTag = $newTag
-    imageId = (Image-IdOf $newTag); migrations = @($backup.Manifest.migrations) }
-  Write-Json (Join-Path $newCustody 'identity.json') $new
-  $script:Project = $NewProject; Set-Environment $new; Load-Secrets $newCustody
-  $run = New-Hex 4
-  Invoke-Compose -Arguments @('up', '-d', 'postgres') | Out-Null
-  $db = "$NewProject-postgres-1"; Wait-Postgres $db $NewDatabase
-  Invoke-Docker -Arguments @('cp', $backup.Dump, "${db}:/tmp/restore.dump") | Out-Null
-  Invoke-Docker -Arguments @('exec', $db, 'pg_restore', '-U', 'illapa', '-d', $NewDatabase, '--exit-on-error', '/tmp/restore.dump') | Out-Null
-  Invoke-Docker -Arguments @('exec', $db, 'rm', '-f', '/tmp/restore.dump') -AllowFail | Out-Null
-  $files = Restore-MediaIntoVolume $backup $env:ILLAPA_CLEAN_MEDIA_VOLUME $run   # the new instance's own media volume, hashed
-  Invoke-Compose -Arguments @('up', '-d', '--no-deps', 'cms') | Out-Null; Wait-Admin $NewHostPort
-  $base = "http://127.0.0.1:$NewHostPort"
-  $login = Invoke-RestMethod -Method Post -Uri "$base/api/users/login" -ContentType 'application/json' -Body (@{ email = [string]$src.adminEmail; password = $adminPassword } | ConvertTo-Json) -SessionVariable web
-  if (-not $login.token) { throw 'FUNCTIONAL_RECOVERY_FAILED: login with the original credentials did not succeed' }
-  $sites = Invoke-RestMethod -Uri "$base/api/sites?limit=1" -WebSession $web -Headers @{ authorization = "JWT $($login.token)" }
-  if ([int]$sites.totalDocs -ne [int]$backup.Manifest.sites) { throw "FUNCTIONAL_RECOVERY_FAILED: the API sees $($sites.totalDocs) sites, expected $($backup.Manifest.sites)" }
-  $editorial = [int](Psql $db $NewDatabase 'SELECT count(*) FROM editorial_resources')
-  if ($editorial -ne [int]$backup.Manifest.editorial) { throw 'FUNCTIONAL_RECOVERY_FAILED: editorial content count differs' }
-  Remove-Variable adminPassword
-  Write-Output "FUNCTIONAL_RECOVERY=ok URL=$base/admin LOGIN=ok API_SITES=$($sites.totalDocs) EDITORIAL=$editorial MEDIA_FILES=$files"
+  # Nothing pre-existing may be written to: every volume of the new project must be absent.
+  $suffix = $NewProject.Substring('illapa-clean-'.Length)
+  foreach ($kind in 'pg', 'pnpm', 'root_modules', 'app_modules', 'next', 'media') {
+    if ((Invoke-Docker -Arguments @('volume', 'inspect', "illapa_clean_${suffix}_$kind") -AllowFail).Exit -eq 0) { throw "Volume 'illapa_clean_${suffix}_$kind' already exists; refusing to restore into it" }
+  }
+  # The code must be the one the backup was taken with, not whatever the source runs today.
+  $srcTag = $null
+  if ($manifestSha -match '^[0-9a-f]{40}$' -and (Image-IdOf (Get-ImageTag $Project $manifestSha))) { $srcTag = Get-ImageTag $Project $manifestSha }
+  elseif ($manifestSha -eq [string]$src.sha -and $src.PSObject.Properties.Name -contains 'imageTag' -and $src.imageTag) { $srcTag = [string]$src.imageTag }
+  if (-not $srcTag) { throw "The image for the backup's SHA ($manifestSha) is not available locally; refusing to open the data with different code" }
+  $newTag = Get-ImageTag $NewProject $manifestSha
+  $email = if ($AdminEmail) { $AdminEmail } else { [string]$src.adminEmail }
+  $password = $env:ILLAPA_RECOVERY_ADMIN_PASSWORD
+  if (-not $password -and (Test-Path -LiteralPath (Join-Path $custody 'admin_password.dpapi'))) { $password = Read-Protected $custody 'admin_password' }
+  $created = $false; $previousProject = $script:Project
+  try {
+    Protect-Custody $newCustody; $created = $true
+    foreach ($n in 'postgres_password', 'database_owner_password', 'database_app_password', 'database_readonly_password') { Save-Protected $newCustody $n (New-Hex 24) }
+    foreach ($n in 'payload_secret', 'attestation_key_id', 'attestation_key') { Save-Protected $newCustody $n (Read-Protected $custody $n) }   # the data is bound to these
+    Invoke-Docker -Arguments @('tag', $srcTag, $newTag) | Out-Null
+    $new = [pscustomobject]@{ project = $NewProject; database = $NewDatabase; port = $NewHostPort; sha = $manifestSha; adminEmail = $email; imageTag = $newTag
+      imageId = (Image-IdOf $newTag); migrations = @($backup.Manifest.migrations) }
+    $script:Project = $NewProject; Set-Environment $new; Load-Secrets $newCustody
+    $run = New-Hex 4
+    Invoke-Compose -Arguments @('up', '-d', 'postgres') | Out-Null
+    $db = "$NewProject-postgres-1"; Wait-Postgres $db $NewDatabase
+    Invoke-Docker -Arguments @('cp', $backup.Dump, "${db}:/tmp/restore.dump") | Out-Null
+    Invoke-Docker -Arguments @('exec', $db, 'pg_restore', '-U', 'illapa', '-d', $NewDatabase, '--exit-on-error', '/tmp/restore.dump') | Out-Null
+    Invoke-Docker -Arguments @('exec', $db, 'rm', '-f', '/tmp/restore.dump') -AllowFail | Out-Null
+    $files = Restore-MediaIntoVolume $backup $env:ILLAPA_CLEAN_MEDIA_VOLUME $run   # the new instance's own media volume, hashed
+    Invoke-Compose -Arguments @('up', '-d', '--no-deps', 'cms') | Out-Null; Wait-Admin $NewHostPort
+    $editorial = [int](Psql $db $NewDatabase 'SELECT count(*) FROM editorial_resources')
+    if ($editorial -ne [int]$backup.Manifest.editorial) { throw 'RECOVERY_FAILED: editorial content count differs' }
+    $base = "http://127.0.0.1:$NewHostPort"
+    $verdict = 'DATA_RECOVERED_LOGIN_NOT_VERIFIED (no credentials: set ILLAPA_RECOVERY_ADMIN_PASSWORD and pass -AdminEmail to verify a login)'
+    $apiSites = 'n/a'
+    if ($password -and $email -and $email -ne 'unknown') {
+      $login = Invoke-RestMethod -Method Post -Uri "$base/api/users/login" -ContentType 'application/json' -Body (@{ email = $email; password = $password } | ConvertTo-Json) -SessionVariable web
+      if (-not $login.token) { throw 'FUNCTIONAL_RECOVERY_FAILED: login did not succeed' }
+      $sites = Invoke-RestMethod -Uri "$base/api/sites?limit=1" -WebSession $web -Headers @{ authorization = "JWT $($login.token)" }
+      if ([int]$sites.totalDocs -ne [int]$backup.Manifest.sites) { throw "FUNCTIONAL_RECOVERY_FAILED: the API sees $($sites.totalDocs) sites, expected $($backup.Manifest.sites)" }
+      $apiSites = $sites.totalDocs; $verdict = 'FUNCTIONAL_RECOVERY=ok LOGIN=ok'
+    }
+    Write-Json (Join-Path $newCustody 'identity.json') $new      # recorded only after everything was verified
+    Write-Output "$verdict URL=$base/admin API_SITES=$apiSites EDITORIAL=$editorial MEDIA_FILES=$files"
+  } catch {
+    $failure = $_.Exception.Message
+    if ($created) {
+      # Everything here was created by this run (the project, its volumes and its custody were verified absent before).
+      try { $script:Project = $NewProject; Invoke-Compose -Arguments @('down', '-v', '--remove-orphans') -AllowFail | Out-Null } catch { }
+      Remove-Item -LiteralPath $newCustody -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    throw "restore-instance failed and its own new resources were removed: $failure"
+  } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue }
 }
 
+$operationLock = $null
 try {
   Assert-LocalDocker
+  # One mutating operation per project at a time (an exclusive lock file in the custody).
+  if ($Action -in 'upgrade', 'reconcile', 'up', 'stop', 'recreate-cms', 'backup', 'restore-check', 'restore-instance', 'forget-credentials') {
+    Assert-NoReparsePath $custody
+    if (-not (Test-Path -LiteralPath $custody)) { throw "There is no custody for '$Project'" }
+    $operationLock = Enter-Operation $custody
+  }
   switch ($Action) {
     'init' {
       if (-not $Database -or -not $HostPort -or -not $AdminEmail) { throw 'init requires -Database, -HostPort and -AdminEmail' }
@@ -349,9 +390,14 @@ try {
     'adopt' {
       # Brings an existing installation under custody. Never overwrites an existing custody without -Force.
       if (-not $Database -or -not $HostPort) { throw 'adopt requires -Database and -HostPort' }
-      if ((Test-Path -LiteralPath (Join-Path $custody 'identity.json')) -and -not $Force) { throw "Custody for '$Project' already exists. Refusing to overwrite it; use -Force only if you know the running installation is the right one." }
-      $owners = (Invoke-Docker -Arguments @('inspect', '--format', '{{index .Config.Labels "com.docker.compose.project"}}', "$Project-cms-1", "$Project-postgres-1")).Out | Where-Object { $_ -and $_ -ne $Project }
-      if ($owners) { throw "The running containers do not belong to compose project '$Project'; refusing to adopt" }
+      # Any custody directory (even a partial one) counts as existing: it may hold secrets that cannot be regenerated.
+      if ((Test-Path -LiteralPath $custody) -and -not $Force) { throw "Custody for '$Project' already exists. Refusing to overwrite it; use -Force only if you know the running installation is the right one." }
+      foreach ($container in "$Project-cms-1", "$Project-postgres-1") {
+        # No quoted template keys: Windows PowerShell 5.1 strips inner quotes from native arguments.
+        $labels = (Docker-Text @('inspect', '--format', '{{json .Config.Labels}}', $container)) | ConvertFrom-Json
+        $owner = if ($labels.PSObject.Properties.Name -contains 'com.docker.compose.project') { $labels.'com.docker.compose.project' } else { '' }
+        if ($owner -ne $Project) { throw "Container '$container' does not belong to compose project '$Project'; refusing to adopt" }
+      }
       $dbName = ((Docker-Text @('inspect', '--format', '{{range .Config.Env}}{{println .}}{{end}}', "$Project-cms-1")) -split "`n" | Where-Object { $_ -like 'ILLAPA_CLEAN_DATABASE=*' }) -replace '^ILLAPA_CLEAN_DATABASE=', ''
       if ($dbName -ne $Database) { throw "The installation uses database '$dbName', not '$Database'" }
       Protect-Custody $custody
@@ -396,7 +442,11 @@ try {
       }
       Write-Output "PUBLISHED_PORTS=$((Invoke-Docker -Arguments @('ps', '--filter', "label=com.docker.compose.project=$Project", '--format', '{{.Names}} {{.Ports}}')).Out -join '; ')"
     }
-    'backup' { $id = Get-Identity; Load-Secrets $custody; $b = Invoke-Backup $id -Quiesce; Write-Output "BACKUP=$($b.Dump) MEDIA=$($b.Media) USERS=$($b.Manifest.users) SITES=$($b.Manifest.sites) EDITORIAL=$($b.Manifest.editorial) MEDIA_FILES=$($b.Manifest.mediaFiles)" }
+    'backup' {
+      # A pending upgrade means the CMS/image/schema may not match the record: a copy now could capture a half-state and
+      # would be preferred over the pre-upgrade one.
+      if (Get-Journal $custody) { throw 'An upgrade is in progress or was interrupted: run -Action reconcile before taking a backup' }
+      $id = Get-Identity; Load-Secrets $custody; $b = Invoke-Backup $id -Quiesce; Write-Output "BACKUP=$($b.Dump) MEDIA=$($b.Media) USERS=$($b.Manifest.users) SITES=$($b.Manifest.sites) EDITORIAL=$($b.Manifest.editorial) MEDIA_FILES=$($b.Manifest.mediaFiles)" }
     'restore-check' { Do-RestoreCheck }
     'restore-instance' { Do-RestoreInstance }
     'forget-credentials' {
@@ -404,5 +454,5 @@ try {
       if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force; Write-Output 'The plain-text credentials file was deleted. Change the password at first login; recovery drills use the DPAPI item.' } else { Write-Output 'No credentials file present.' }
     }
   }
-} finally { Clear-Secrets }
+} finally { Clear-Secrets; if ($operationLock) { $operationLock.Dispose() } }
 

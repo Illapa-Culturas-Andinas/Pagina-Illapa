@@ -117,11 +117,20 @@ function Assert-InsideCustody([string]$custody, [string]$path) {
 
 # ---------- Custody records: atomic writes ----------
 function Write-Json([string]$path, $value) {
+  Assert-NoReparsePath $path
   $temp = "$path.tmp"
   $value | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $temp -Encoding ascii
-  Move-Item -LiteralPath $temp -Destination $path -Force
+  # File.Replace keeps the destination intact if anything fails; Move-Item -Force may delete it first.
+  if (Test-Path -LiteralPath $path) { [IO.File]::Replace($temp, $path, [NullString]::Value) } else { [IO.File]::Move($temp, $path) }
 }
-function Read-Json([string]$path) { Get-Content -LiteralPath $path -Raw | ConvertFrom-Json }
+function Read-Json([string]$path) { Assert-NoReparsePath $path; Get-Content -LiteralPath $path -Raw | ConvertFrom-Json }
+
+# One mutating operation per project at a time: an exclusive handle on a lock file in the custody.
+function Enter-Operation([string]$custody) {
+  $path = Join-Path $custody 'operation.lock'
+  try { [IO.File]::Open($path, 'OpenOrCreate', 'ReadWrite', 'None') }
+  catch { throw "Another acceptance operation is running for this project (could not take '$path')" }
+}
 
 # ---------- Migrations: the schema must match the candidate ----------
 function Get-ExpectedMigrations([string]$checkout) {
