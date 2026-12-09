@@ -6,13 +6,38 @@ Tres modos, con identidades, bases y puertos separados:
 |---|---|---|---|
 | Desarrollo | `infra/local/cms/compose.yaml` | locales de desarrollo | programar |
 | QA desechable | `infra/local/cms/clean-install.ps1` | solo en el proceso; se pierden al terminar | verificar una instalación vacía |
-| Aceptación humana persistente | `infra/local/cms/acceptance.ps1` | custodia local (abajo) | revisión funcional del responsable técnico |
+| Aceptación humana persistente | `infra/local/cms/acceptance.ps1` (+ `acceptance.lib.ps1`) | custodia local (abajo) | revisión funcional del responsable técnico |
 
 ## Custodia de secretos (modo 3)
 
-`%LOCALAPPDATA%\Illapa\acceptance\<proyecto>\` contiene cada secreto en un archivo `*.dpapi` (Windows DPAPI, ligado al usuario de Windows) con una ACL que solo concede acceso a ese usuario. Nunca están en Git, en argumentos de procesos ni en los registros. Cada comando carga los secretos en el entorno del proceso, ejecuta Compose y los borra. `admin-credentials.txt` (mismo ACL) es el único lugar donde se lee la contraseña inicial del administrador; el script no la imprime. Las claves de atestación y los roles `illapa_owner`/`illapa_app` persisten con la base: la clave es estable.
+`%LOCALAPPDATA%\Illapa\acceptance\<proyecto>\`:
 
-Se mantiene: PostgreSQL sin puerto publicado, CMS solo en `127.0.0.1`, volúmenes con nombre, `PUBLIC_READ_SITE_IDS` vacío, sin correo, rol propietario separado del de ejecución, imagen construida desde el SHA exacto (`org.opencontainers.image.revision`; `init` se niega con un árbol sucio). No usa gestores de secretos externos.
+- Cada secreto persistente es un archivo `*.dpapi` (Windows DPAPI, ligado al usuario de Windows). Nunca están en Git, en argumentos de procesos ni en los registros; cada comando los carga en el entorno del proceso, ejecuta Compose y los borra.
+- La carpeta y todo su contenido tienen una ACL con **una única entrada** explícita (control total del usuario actual). La herramienta rechaza **junctions, enlaces simbólicos y cualquier punto de reanálisis** en la ruta, en sus ancestros y dentro de la custodia, antes de modificar nada; nunca recorre ni cambia ubicaciones fuera de ella.
+- **`admin-credentials.txt` NO está cifrado**: es texto plano protegido solo por esa ACL, existe para entregar la contraseña inicial y no se imprime nunca. Procedimiento: lea el archivo, inicie sesión, **cambie la contraseña desde el panel** y ejecute `-Action forget-credentials` para borrar la copia. (La instancia no pierde nada: las pruebas de recuperación usan el elemento DPAPI `admin_password`, que deja de ser válido en cuanto se cambia la contraseña; en ese caso `restore-instance` fallará el login y debe documentarse como esperado.)
+- `adopt` nunca sobrescribe una custodia existente (requiere `-Force`), comprueba que los contenedores pertenezcan al proyecto Compose y que la base coincida.
+
+Se mantiene: PostgreSQL sin puerto publicado, CMS solo en `127.0.0.1`, volúmenes con nombre, `PUBLIC_READ_SITE_IDS` vacío, sin correo, rol propietario separado del de ejecución, clave de atestación estable. No usa gestores de secretos externos. Antes de cualquier comando se exige un contexto Docker local (canalización con nombre) y se fija para toda la ejecución.
+
+## Imágenes, migraciones y transiciones (O1, O4)
+
+- Una imagen por SHA: `<proyecto>-cms:<sha12>`, etiquetada con `org.opencontainers.image.revision`. `acceptance.override.yaml` hace que `cms`, `migrate` y `provision` usen **la misma** etiqueta: el migrador no puede ser una imagen anterior.
+- `upgrade` (desde un checkout limpio en el SHA publicado) sigue un diario de fases (`upgrade-journal.json`, escritura atómica):
+  `planned → built → quiesced → backed-up → migrating → migrated → recreated → committed`.
+  1. Valida que el contenedor en ejecución use exactamente la imagen registrada y conserva la anterior bajo `…:prev-<id>`.
+  2. Construye el candidato, verifica etiqueta e ID.
+  3. **Detiene el CMS** (suspende escrituras), hace una copia consistente y solo entonces migra.
+  4. Tras migrar comprueba que el esquema contiene todas las migraciones del checkout; recrea el CMS, comprueba que el contenedor ejecuta el ID candidato y **solo entonces** escribe `identity.json` (SHA, imagen, migraciones) de forma atómica.
+- **Rollback de imagen** y **recuperación de esquema** son cosas distintas. Un fallo *antes* de `migrating` deja PostgreSQL intacto: se restaura la imagen anterior y se **comprueba** (`ROLLED_BACK_IMAGE_ONLY`; si no se puede comprobar, `ROLLBACK_UNVERIFIED`). Un fallo desde `migrating` puede haber cambiado el esquema: **no se arranca la imagen anterior**; el CMS queda detenido (`BLOCKED_SCHEMA_MAY_HAVE_CHANGED`) y las opciones son `-Action reconcile -Resume` (hacia delante, idempotente) o `restore-instance` desde la copia previa en una instancia nueva.
+- `up`, `recreate-cms` y `status` leen el diario: con un upgrade sin cerrar piden `reconcile`. Si el ID registrado no es el de la etiqueta se niegan a arrancar.
+- Los compatibles-hacia-atrás de una migración no se asumen: arrancar una imagen anterior sobre un esquema nuevo solo ocurre por decisión humana explícita.
+
+## Copias y recuperación (O2)
+
+- `backup` detiene el CMS durante la captura (y lo reinicia), exige PostgreSQL listo y el volumen de medios existente, vuelca la base, archiva los medios (montaje de solo lectura), calcula el hash de cada archivo y escribe un **manifiesto al final** (proyecto, SHA, hashes, recuentos, migraciones). Sin manifiesto la copia está incompleta y se ignora. Con el CMS en marcha y sin detenerlo se rechaza salvo `-AllowLive`.
+- `restore-check`: solo acepta copias de la carpeta de custodia (sin puntos de reanálisis), valida el manifiesto (proyecto y campos) y todos los hashes, restaura la base en un PostgreSQL **sin red** con `pg_restore --exit-on-error`, compara recuentos y lista de migraciones, extrae los medios en un **volumen aislado** y recalcula el hash de cada archivo. Todos los recursos auxiliares llevan etiquetas de propiedad y de ejecución; solo se elimina lo que las lleva.
+- `restore-instance -NewProject … -NewDatabase … -NewHostPort …`: recuperación funcional en una **instancia nueva** (identidad, volúmenes y contraseñas de base propios; mismas claves de atestación y de Payload porque los datos están ligados a ellas): restaura la base y los medios, arranca el CMS con la imagen del SHA, inicia sesión con las credenciales originales, lee sitios por la API y compara el contenido editorial.
+- Todos los comandos de Docker, copia, consulta y restauración comprueban su código de salida (`Invoke-Docker`); una espera agotada es un error.
 
 ## Comandos (PowerShell de Windows, desde `infra/local/cms`)
 
@@ -21,12 +46,20 @@ Se mantiene: PostgreSQL sin puerto publicado, CMS solo en `127.0.0.1`, volúmene
 .\acceptance.ps1 -Action init -Project illapa-clean-<nombre> -Database illapa_clean_<12+alfanum> -HostPort 55730 -AdminEmail <correo>
 # Después, desde cualquier sesión nueva:
 .\acceptance.ps1 -Action up|stop|status|recreate-cms|backup|restore-check -Project illapa-clean-<nombre>
+.\acceptance.ps1 -Action upgrade   -Project illapa-clean-<nombre>      # checkout limpio en el SHA nuevo
+.\acceptance.ps1 -Action reconcile [-Resume] -Project illapa-clean-<nombre>
+.\acceptance.ps1 -Action restore-instance -Project <origen> -NewProject <destino> -NewDatabase <base> -NewHostPort <puerto>
+.\acceptance.ps1 -Action forget-credentials -Project illapa-clean-<nombre>
 # Instalación anterior sin custodia (copia sus secretos desde sus contenedores en marcha)
 .\acceptance.ps1 -Action adopt -Project <proyecto> -Database <base> -HostPort <puerto>
 ```
 
-`backup` guarda el volcado de PostgreSQL y un archivo del volumen de medios (montado en solo lectura), con un manifiesto de hashes y recuentos. `upgrade` construye la imagen desde el SHA exacto de la copia de trabajo (que debe estar limpia), hace antes un `backup` y recrea solo el contenedor CMS: base, volúmenes, secretos y usuarios no se tocan. `restore-check` solo acepta respaldos de la carpeta de custodia, verifica los hashes, restaura con `pg_restore --exit-on-error` en un PostgreSQL desechable aparte (sin red, sin contraseña por argumentos), comprueba que los recuentos coincidan con el manifiesto y lista el archivo de medios; no toca la instancia. Antes de cualquier comando, el script exige un contexto Docker local (canalización con nombre) para que los secretos no lleguen a un demonio remoto, y `up`/`recreate-cms` se niegan a arrancar si la imagen local no es la registrada para la instancia. `cleanup` no existe: borrar una instancia de aceptación es una decisión humana explícita.
+No existe `cleanup`: borrar una instancia de aceptación es una decisión humana explícita.
+
+## Pruebas
+
+`infra/local/cms/acceptance.tests/acceptance.tests.ps1` (job `acceptance-tool-tests` de CI, Windows PowerShell 5.1, sin Docker): parte 1 prueba la biblioteca (comando Docker fallido, propiedad de recursos, junctions, ACL, esquema, fases); parte 2 ejecuta la herramienta real contra un `docker` simulado que registra cada llamada: build fallido, migrador/etiqueta distintos, migración fallida y recuperación hacia delante, fallo al escribir la identidad, rollback verificado y no verificable, `pg_dump`/`docker cp`/`pg_restore` fallidos, PostgreSQL que no responde, volumen de medios ausente, manifiesto manipulado, recursos ajenos, contexto Docker remoto y custodia tras una junction. Las recuperaciones reales (`restore-check`, `restore-instance`, `upgrade` con Docker) se ejecutan a mano sobre instancias desechables, nunca sobre la humana.
 
 ## Alcance de lo comprobado
 
-Reinicio de contenedores, recreación del contenedor CMS, arranque desde una sesión nueva de PowerShell sin variables heredadas y persistencia de datos. No se ha ejecutado un reinicio completo de Windows.
+Reinicio de contenedores, recreación del contenedor CMS, arranque desde una sesión nueva de PowerShell sin variables heredadas, reinicios del motor de Docker y persistencia de datos. No se ha ejecutado un reinicio completo de Windows.

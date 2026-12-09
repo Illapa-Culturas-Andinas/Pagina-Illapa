@@ -411,7 +411,7 @@ function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: bo
     <input id="derive-title-input" value={title} onChange={event => setTitle(event.target.value)} />
     <label htmlFor="derive-mode">Modalidad</label>
     <select id="derive-mode" value={mode} onChange={event => setMode(event.target.value)}><option value="flexible">Flexible</option><option value="fixed">Fija</option></select>
-    <button type="button" className="editorial-button" disabled={busy || !free || !title.trim()} onClick={() => void run({ action: 'derive', siteId, pageId, title, mode }, 'Plantilla creada en borrador a partir de la estructura de la página.').then(result => { if (result) { setTitle(''); setPageId('') } })}>Crear plantilla en borrador</button>
+    <button type="button" className="editorial-button" disabled={busy || !free || !title.trim()} onClick={() => void run({ action: 'derive', siteId, pageId, title, mode }, 'Plantilla creada en borrador a partir de la estructura de la página.').then(result => { if (result) { setTitle(''); setPageId(initialPage ?? ''); setSiteId(initialSite ?? ''); setMode('flexible') } })}>Crear plantilla en borrador</button>
     </fieldset>
   </section>
 }
@@ -472,7 +472,7 @@ function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: 
     <label htmlFor="promote-label">Nombre del componente en la plantilla</label>
     <input id="promote-label" value={label} onChange={event => setLabel(event.target.value)} />
     <button type="button" className="editorial-button" disabled={busy || !instanceId || !structure} onClick={() => void run({ action: 'promote', id: target, expectedRevision: structure!.revision, siteId, pageId, instanceId, placement,
-      ...(anchor ? { anchor } : {}), ...(label.trim() ? { label } : {}) }, 'Incorporación preparada en un borrador de la plantilla.').then(result => { if (result) { setLabel(''); setInstanceId('') } })}>Preparar incorporación</button>
+      ...(anchor ? { anchor } : {}), ...(label.trim() ? { label } : {}) }, 'Incorporación preparada en un borrador de la plantilla.').then(result => { if (result) { setLabel(''); setTarget(''); setPosition('end'); setInstanceId(initial?.instance ?? ''); setSiteId(initial?.site ?? ''); setPageId(initial?.page ?? '') } })}>Preparar incorporación</button>
     </fieldset>
   </section>
 }
