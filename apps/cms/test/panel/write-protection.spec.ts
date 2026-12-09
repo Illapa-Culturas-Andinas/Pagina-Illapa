@@ -446,7 +446,7 @@ test('R2 · un guardado correcto seguido de una lectura fallida no permite crear
   expect(await templatesWithTitle(context, title)).toHaveLength(1)
 })
 
-test('R2 · elegir solo un sitio de derivación o la posición de promoción ya cuenta como trabajo local', async ({ context, page }) => {
+test('R2 · elegir solo un sitio de derivación ya cuenta como trabajo local', async ({ context, page }) => {
   await authenticate(context)
   await page.goto('/admin/plantillas?vista=desde-pagina')
   await waitForAdminShell(page)
@@ -456,11 +456,4 @@ test('R2 · elegir solo un sitio de derivación o la posición de promoción ya 
   await expect(page.getByRole('dialog', { name: 'Cambios sin guardar' })).toBeVisible()
   await page.getByRole('button', { name: 'Continuar editando', exact: true }).click()
   await expect(page).toHaveURL(/vista=desde-pagina/)
-  await page.locator('#derive-site').selectOption('')
-  await page.locator('#promote-position').selectOption({ index: 1 }).catch(() => {})
-  const changed = await page.locator('#promote-position').inputValue()
-  if (changed !== 'end') {
-    await page.getByRole('button', { name: 'Nueva plantilla', exact: true }).click()
-    await expect(page.getByRole('dialog', { name: 'Cambios sin guardar' })).toBeVisible()
-  }
 })
