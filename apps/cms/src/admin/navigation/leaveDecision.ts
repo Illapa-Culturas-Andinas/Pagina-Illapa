@@ -15,24 +15,30 @@ export type LeaveDecision = 'CLEAN' | 'DIRTY' | 'BUSY'
 /** Evento de consulta (no cancelable) que los espacios de trabajo responden. */
 export const siteChangeEvent = 'illapa:before-site-change'
 
-type Probe = { report: (decision: LeaveDecision) => void }
+type Probe = { report: (decision: LeaveDecision, token?: string) => void }
 const severity: Record<LeaveDecision, number> = { CLEAN: 0, DIRTY: 1, BUSY: 2 }
 
 export function worst(left: LeaveDecision, right: LeaveDecision): LeaveDecision {
   return severity[right] > severity[left] ? right : left
 }
 
+/** Estado de salida con una huella de los cambios locales: el consentimiento de
+ * descarte se vincula a esa huella, no a un booleano. */
+export type LeaveState = { decision: LeaveDecision; token: string }
+
 /** Consulta síncrona al conjunto de guardias montados. */
-export function leaveDecision(): LeaveDecision {
+export function leaveState(): LeaveState {
   let decision: LeaveDecision = 'CLEAN'
-  const detail: Probe = { report: next => { decision = worst(decision, next) } }
+  const tokens: string[] = []
+  const detail: Probe = { report: (next, token) => { decision = worst(decision, next); if (token !== undefined) tokens.push(token) } }
   window.dispatchEvent(new CustomEvent<Probe>(siteChangeEvent, { detail }))
-  return decision
+  return { decision, token: tokens.join('') }
 }
+export function leaveDecision(): LeaveDecision { return leaveState().decision }
 
 /** Respuesta de un guardia a la consulta. */
-export function reportLeaveDecision(event: Event, decision: LeaveDecision) {
-  ;(event as CustomEvent<Probe>).detail?.report(decision)
+export function reportLeaveDecision(event: Event, decision: LeaveDecision, token?: string) {
+  ;(event as CustomEvent<Probe>).detail?.report(decision, token)
 }
 
 export const busyMessage = 'Hay un guardado en curso. Espere a que termine antes de cambiar de sitio o salir de este formulario.'

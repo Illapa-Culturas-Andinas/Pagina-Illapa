@@ -3,7 +3,7 @@
 import { useAuth } from '@payloadcms/ui'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { listingAfterSiteChange } from './navigation/tree'
-import { busyMessage, discardPrompt, leaveDecision } from './navigation/leaveDecision'
+import { busyMessage, discardPrompt, leaveDecision, leaveState } from './navigation/leaveDecision'
 
 export type Site = { siteId: string; name: string; market: string; primaryLocale: string; status: string; roles: string[] }
 type Selection = { actor: string; active: string | null; sites: Site[] }
@@ -97,11 +97,13 @@ function AuthenticatedSiteProvider({ actor, notice, announce, retry, children }:
      * no es seguro (DIRTY sin decisión, o BUSY), se conserva el formulario, el
      * contexto queda marcado como desactualizado y no se recarga en silencio.
      * La decisión se vuelve a evaluar aquí, después de las operaciones asíncronas. */
-    const reconcile = (next: Selection, cause: Exclude<StaleCause, null>, confirmed = false): boolean => {
-      const decision = leaveDecision()
-      if (decision === 'CLEAN' || decision === 'DIRTY' && confirmed) { update(next); reload(); return true }
+    const reconcile = (next: Selection, cause: Exclude<StaleCause, null>, consent: string | null = null): boolean => {
+      const { decision, token } = leaveState()
+      // A discard is authorised for the exact changes the person was asked about, not for later edits.
+      if (decision === 'CLEAN' || decision === 'DIRTY' && consent !== null && consent === token) { update(next); reload(); return true }
       setStaleCause(cause)
-      announce(decision === 'BUSY' ? 'El sitio activo cambió mientras había un guardado en curso. Espere a que termine; el formulario conserva el sitio anterior y no se guardará contra el sitio nuevo.' : '')
+      announce(decision === 'BUSY' ? 'El sitio activo cambió mientras había un guardado en curso. Espere a que termine; el formulario conserva el sitio anterior y no se guardará contra el sitio nuevo.'
+        : decision === 'DIRTY' && consent !== null ? 'El sitio activo cambió, pero el formulario recibió cambios después de su confirmación. Se conservan; actualice el contexto para decidir de nuevo.' : '')
       return false
     }
     const check = async () => {
@@ -112,19 +114,20 @@ function AuthenticatedSiteProvider({ actor, notice, announce, retry, children }:
     actions.current = {
       select: siteId => {
         if (!current || pending || reloading) return
-        // Only a discard the person was actually asked about counts as confirmed.
-        const confirmed = leaveDecision() === 'DIRTY'
+        // The consent is bound to the exact local changes the person was asked about.
+        const asked = leaveState()
         const verdict = gate(true)
         if (verdict === 'busy') { announce(busyMessage); return }
         if (verdict === 'declined') return
+        const consent = asked.decision === 'DIRTY' ? asked.token : null
         announce('')
         run(() => locked(async () => {
           // The Web Lock may have been waited on: the decision made at click time is stale.
-          const now = leaveDecision()
-          if (now === 'BUSY') { announce(busyMessage); return }
-          if (now === 'DIRTY' && !confirmed) { announce('Hay cambios sin guardar en el formulario. No se cambió de sitio; vuelva a intentarlo para decidir.'); return }
+          const now = leaveState()
+          if (now.decision === 'BUSY') { announce(busyMessage); return }
+          if (now.decision === 'DIRTY' && now.token !== consent) { announce('Hay cambios sin guardar en el formulario que no se habían confirmado. No se cambió de sitio; vuelva a intentarlo para decidir.'); return }
           const next = await call({ siteId })
-          notify(); reconcile(next, 'in-flight', confirmed)
+          notify(); reconcile(next, 'in-flight', consent)
         }))
       },
       refresh: () => {

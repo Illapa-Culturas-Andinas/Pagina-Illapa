@@ -101,6 +101,8 @@ export function TemplatesWorkspace() {
   const idParam = params.get('id')
   const selectedId = idParam && /^\d{1,18}$/.test(idParam) ? Number(idParam) : null
   const [form, setForm] = useState<Form | null>(null)
+  const formRef = useRef<Form | null>(null)
+  useEffect(() => { formRef.current = form })
   const [baseline, setBaseline] = useState('')
   const [reviewed, setReviewed] = useState(false)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [denied, setDenied] = useState(false)
@@ -111,9 +113,9 @@ export function TemplatesWorkspace() {
   const [leaving, setLeaving] = useState<null | (() => void)>(null)
   const operation = useRef(false)
   // Derivation and promotion forms keep their own state; the guard must see it too.
-  const cards = useRef(new Set<string>())
-  const markCard = useCallback((id: string, on: boolean) => { if (on) cards.current.add(id); else cards.current.delete(id) }, [])
-  const guard = useUnsavedChangesGuard({ isDirty: () => dirty || cards.current.size > 0, isBusy: () => busy || operation.current, onBlocked: proceed => setLeaving(() => proceed) })
+  const cards = useRef(new Map<string, string>())
+  const markCard = useCallback((id: string, token: string | null) => { if (token) cards.current.set(id, token); else cards.current.delete(id) }, [])
+  const guard = useUnsavedChangesGuard({ isDirty: () => dirty || cards.current.size > 0, isBusy: () => busy || operation.current, token: () => comparable(formRef.current) + [...cards.current].join('|'), onBlocked: proceed => setLeaving(() => proceed) })
   const address = (id: number | null, nextView: string | null) => {
     const url = new URL(window.location.href)
     if (id) url.searchParams.set('id', String(id)); else url.searchParams.delete('id')
@@ -252,7 +254,7 @@ export function TemplatesWorkspace() {
         {showStructure && readOnly && <p className="editorial-hint" data-testid="template-read-only">Consulta de revisión y publicación: puede leer la estructura, el impacto y el historial; la edición requiere la gestión de plantillas.</p>}
         {ready && form && showStructure && <section className="editorial-card" aria-labelledby="template-structure-title">
           <h2 id="template-structure-title">{selected ? 'Estructura del borrador' : 'Nueva plantilla'}</h2>
-          <fieldset className="template-structure-fields" disabled={readOnly}>
+          <fieldset className="template-structure-fields" disabled={readOnly || busy}>
           <div className="editorial-field"><label htmlFor="template-title">Título *</label>
             <input id="template-title" value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></div>
           <div className="editorial-field"><label htmlFor="template-description">Descripción</label>
@@ -380,13 +382,14 @@ function SourcesError({ error, retry, what }: { error: string; retry: () => void
   return error ? <p className="field-warning" role="alert">{error} <button type="button" onClick={retry}>Reintentar la carga de {what}</button></p> : null
 }
 
-function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: boolean; onDirty: (id: string, on: boolean) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; initialSite: string | null; initialPage: string | null }) {
+function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: boolean; onDirty: (id: string, token: string | null) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; initialSite: string | null; initialPage: string | null }) {
   const [siteId, setSiteId] = useState(initialSite ?? ''), [pageId, setPageId] = useState(initialPage ?? '')
   const [title, setTitle] = useState(''), [mode, setMode] = useState('flexible')
-  useEffect(() => { onDirty('derive', Boolean(title.trim())); return () => onDirty('derive', false) }, [title, onDirty])
+  useEffect(() => { onDirty('derive', title.trim() ? `derive:${siteId}:${pageId}:${title}:${mode}` : null); return () => onDirty('derive', null) }, [title, siteId, pageId, mode, onDirty])
   const { sources, pages, error, retry, search, setSearch, more } = useSources(siteId, pageId, true)
   const free = sources?.page && sources.page.template == null
   return <section className="editorial-card" aria-labelledby="derive-title">
+    <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <h2 id="derive-title">Crear plantilla desde una página libre</h2>
     <p className="field-description">Reutiliza la estructura (tipos y orden), nunca los datos de la página. La plantilla nace en borrador y sigue el flujo de aprobación.</p>
     <label htmlFor="derive-site">Sitio</label>
@@ -405,14 +408,15 @@ function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: bo
     <label htmlFor="derive-mode">Modalidad</label>
     <select id="derive-mode" value={mode} onChange={event => setMode(event.target.value)}><option value="flexible">Flexible</option><option value="fixed">Fija</option></select>
     <button type="button" className="editorial-button" disabled={busy || !free || !title.trim()} onClick={() => void run({ action: 'derive', siteId, pageId, title, mode }, 'Plantilla creada en borrador a partir de la estructura de la página.')}>Crear plantilla en borrador</button>
+    </fieldset>
   </section>
 }
 
-function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: (id: string, on: boolean) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>
+function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: (id: string, token: string | null) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>
   initial: { site: string | null; page: string | null; instance: string | null } | null }) {
   const [siteId, setSiteId] = useState(initial?.site ?? ''), [pageId, setPageId] = useState(initial?.page ?? ''), [instanceId, setInstanceId] = useState(initial?.instance ?? '')
   const [target, setTarget] = useState(''), [position, setPosition] = useState('end'), [label, setLabel] = useState('')
-  useEffect(() => { onDirty('promote', Boolean(label.trim())); return () => onDirty('promote', false) }, [label, onDirty])
+  useEffect(() => { onDirty('promote', label.trim() ? `promote:${siteId}:${pageId}:${instanceId}:${target}:${label}` : null); return () => onDirty('promote', null) }, [label, siteId, pageId, instanceId, target, onDirty])
   const [loaded, setLoaded] = useState<{ target: string; revision: number; slots: Slot[] } | null>(null)
   const [targetError, setTargetError] = useState(''), [targetAttempt, setTargetAttempt] = useState(0)
   const targets = useTemplateList(0)
@@ -430,6 +434,7 @@ function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: 
   }, [target, targetAttempt])
   const [placement, anchor] = position.split(':')
   return <section className="editorial-card" aria-labelledby="promote-title">
+    <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <h2 id="promote-title">Incorporar componente local a una plantilla</h2>
     <p className="field-description">Prepara un borrador de la plantilla con un componente nuevo. Tras revisarlo, aprobarlo otra persona y publicarlo, la página de origen conserva su contenido en ese componente (sin duplicarlo) y las demás páginas lo reciben oculto y vacío. Si el componente ya se había incorporado, vuelve con su misma identidad.</p>
     <label htmlFor="promote-site">Sitio</label>
@@ -463,5 +468,6 @@ function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: 
     <input id="promote-label" value={label} onChange={event => setLabel(event.target.value)} />
     <button type="button" className="editorial-button" disabled={busy || !instanceId || !structure} onClick={() => void run({ action: 'promote', id: target, expectedRevision: structure!.revision, siteId, pageId, instanceId, placement,
       ...(anchor ? { anchor } : {}), ...(label.trim() ? { label } : {}) }, 'Incorporación preparada en un borrador de la plantilla.')}>Preparar incorporación</button>
+    </fieldset>
   </section>
 }

@@ -112,3 +112,30 @@ for (const mode of ['native', 'fallback'] as const) {
     })
   })
 }
+
+test.describe('historial · direcciones repetidas (respaldo sin Navigation API)', () => {
+  test('adelante hacia una dirección repetida se restaura en la entrada correcta', async ({ context }) => {
+    const page = await open(context, 'fallback')
+    await page.getByRole('button', { name: 'Crear desde página', exact: true }).click()
+    await expect(page.locator('#derive-site')).toBeVisible() // entrada 1: derivación
+    await page.getByRole('button', { name: 'Nueva plantilla', exact: true }).click()
+    await expect(page.locator('#template-title')).toBeVisible() // entrada 2: nueva
+    await page.getByRole('button', { name: 'Crear desde página', exact: true }).click()
+    await expect(page.locator('#derive-site')).toBeVisible() // entrada 3: derivación otra vez (misma dirección que la 1)
+    await back(page)
+    await sameEntry(page, /vista=nuevo/)
+    await page.locator('#template-title').fill(`Repetida ${stamp}`)
+    const entries = await length(page)
+    await forward(page) // bloqueado: la entrada de destino repite la dirección de otra entrada
+    await expect(dialog(page)).toBeVisible()
+    await dialog(page).getByRole('button', { name: 'Continuar editando', exact: true }).click()
+    await sameEntry(page, /vista=nuevo/)
+    await expect(page.locator('#template-title')).toHaveValue(`Repetida ${stamp}`)
+    expect(await length(page)).toBe(entries)
+    await forward(page)
+    await expect(dialog(page)).toBeVisible()
+    await dialog(page).getByRole('button', { name: 'Descartar y continuar', exact: true }).click()
+    await sameEntry(page, /vista=desde-pagina/)
+    await expect(page.locator('#derive-site')).toBeVisible()
+  })
+})

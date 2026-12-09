@@ -318,3 +318,130 @@ test('H2 · el formulario de derivación también cuenta como trabajo local dura
   await expect(field).toHaveValue(`Derivada local ${stamp}`)
   expect(await sentinel(page)).toBe('alive')
 })
+
+/** R1: the consent to discard belongs to the exact changes the person was asked about. */
+async function confirmedDiscard(context: BrowserContext, page: Page) {
+  await authenticate(context)
+  await page.goto('/admin')
+  await selectSite(page, 'illapa-es')
+  await openNewEditorial(page, 'pages')
+  const field = page.locator('[id="title"]')
+  await field.fill(`Confirmado ${stamp}`)
+  await arm(page)
+  const switches: unknown[] = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/editorial/active-site' && request.postDataJSON()?.siteId) switches.push(request.postDataJSON())
+  })
+  const dialogs: string[] = []
+  page.once('dialog', dialog => { dialogs.push(dialog.message()); void dialog.accept() }) // the person confirms the discard
+  return { field, switches, dialogs }
+}
+
+test('R1 · cambios añadidos tras confirmar el descarte, durante la espera del Web Lock, no se pierden', async ({ context, page }) => {
+  const { field, switches, dialogs } = await confirmedDiscard(context, page)
+  const lock = await holdSiteLock(context)
+  await selector(page).selectOption('illapa-en')
+  await lock.waiting()
+  expect(dialogs).toHaveLength(1)
+  await field.fill(`Confirmado ${stamp} y además esto`)
+  await lock.release()
+  await expect(header(page).getByTestId('site-notice')).toContainText('no se habían confirmado')
+  expect(switches, 'no se envió la selección').toHaveLength(0)
+  expect(await sentinel(page)).toBe('alive')
+  await expect(field).toHaveValue(`Confirmado ${stamp} y además esto`)
+  await expect(selector(page)).toHaveValue('illapa-es')
+})
+
+test('R1 · cambios añadidos tras confirmar, con la respuesta HTTP retenida, no se pierden en la recarga', async ({ context, page }) => {
+  const { field, switches, dialogs } = await confirmedDiscard(context, page)
+  const held = deferred(), release = deferred()
+  await page.route('**/api/editorial/active-site', async route => {
+    if (route.request().method() !== 'POST' || route.request().postDataJSON()?.siteId !== 'illapa-en') return route.continue()
+    const response = await route.fetch()
+    held.resolve(); await release.promise
+    await route.fulfill({ response })
+  })
+  await selector(page).selectOption('illapa-en')
+  await held.promise
+  expect(dialogs).toHaveLength(1)
+  expect(switches).toHaveLength(1)
+  await field.fill(`Confirmado ${stamp} y además esto`)
+  release.resolve()
+  await expect(header(page).getByTestId('site-stale')).toHaveAttribute('data-cause', 'in-flight')
+  await expect(header(page).getByTestId('site-notice')).toContainText('después de su confirmación')
+  expect(await sentinel(page), 'no hubo recarga').toBe('alive')
+  await expect(field).toHaveValue(`Confirmado ${stamp} y además esto`)
+})
+
+/** R2: templates are not editable while their own write is in flight. */
+async function newTemplate(context: BrowserContext, page: Page, title: string) {
+  await authenticate(context)
+  await page.goto('/admin/plantillas')
+  await waitForAdminShell(page)
+  await page.getByRole('button', { name: 'Nueva plantilla', exact: true }).click() // an in-app history entry to go back to
+  await page.locator('#template-title').fill(title)
+  await page.locator('#template-add-type').selectOption('faq')
+  await page.getByRole('button', { name: 'Añadir componente a la plantilla', exact: true }).click()
+  await page.locator('#template-slot-1-label').fill('Dudas')
+}
+async function templatesWithTitle(context: BrowserContext, title: string) {
+  const response = await context.request.get(`/api/templates/workspace?q=${encodeURIComponent(title)}&offset=0`)
+  expect(response.status()).toBe(200)
+  return ((await response.json()).templates as { id: number; title: string; revision: number }[]).filter(item => item.title === title)
+}
+
+test('R2 · durante el guardado de una plantilla los campos no se editan, la navegación está protegida y el resultado es único y coherente', async ({ context, page }) => {
+  const title = `Plantilla retenida ${stamp}`
+  await newTemplate(context, page, title)
+  const commands: unknown[] = []
+  const held = deferred(), release = deferred()
+  let committed: { id: number; revision: number } | null = null
+  await page.route('**/api/templates/command', async route => {
+    commands.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    committed = await response.json(); held.resolve()
+    await release.promise
+    await route.fulfill({ response })
+  })
+  const formUrl = page.url()
+  await page.getByRole('button', { name: 'Guardar borrador de plantilla', exact: true }).click()
+  await held.promise
+  for (const id of ['#template-title', '#template-description', '#template-mode', '#template-slot-1-label', '#template-add-type']) await expect(page.locator(id)).toBeDisabled()
+  await page.getByRole('link', { name: 'Todas las plantillas', exact: true }).first().click({ force: true }).catch(() => {})
+  await selector(page).selectOption('illapa-en')
+  await expect(header(page).getByTestId('site-notice')).toContainText('guardado en curso')
+  await expect(page).toHaveURL(formUrl)
+  await page.goBack({ timeout: 2000 }).catch(error => expect(error.message).toMatch(/Timeout|ERR_ABORTED|interrupted/))
+  await expect(page).toHaveURL(formUrl)
+  release.resolve()
+  await expect(page.getByRole('status').filter({ hasText: 'Estado: Borrador' })).toBeVisible()
+  const result = committed!
+  await expect(page).toHaveURL(new RegExp(`[?&]id=${result.id}(&|$)`))
+  await expect(page.getByText(`Revisión: ${result.revision}`, { exact: true })).toBeVisible()
+  await expect(page.locator('#template-title')).toBeEnabled()
+  await expect(page.locator('#template-slot-1-label')).toBeEnabled()
+  expect(commands).toHaveLength(1)
+  expect((await templatesWithTitle(context, title)).map(item => [String(item.id), Number(item.revision)])).toEqual([[String(result.id), Number(result.revision)]])
+})
+
+test('R2 · un guardado correcto seguido de una lectura fallida no permite crear de nuevo', async ({ context, page }) => {
+  const title = `Plantilla lectura ${stamp}`
+  await newTemplate(context, page, title)
+  const commands: unknown[] = []
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/api/templates/command')) commands.push(1) })
+  let failing = true
+  await page.route(/\/api\/templates\/workspace\?id=\d+$/, async route => {
+    if (failing) await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Lectura simulada fallida' }] }) })
+    else await route.continue()
+  })
+  await page.getByRole('button', { name: 'Guardar borrador de plantilla', exact: true }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Lectura simulada fallida' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar borrador de plantilla', exact: true }), 'sin formulario no se puede volver a crear').toHaveCount(0)
+  expect(commands, 'un único guardado enviado').toHaveLength(1)
+  failing = false
+  await page.getByRole('button', { name: 'Volver a cargar la plantilla', exact: true }).click()
+  await expect(page.locator('#template-title')).toHaveValue(title)
+  await expect(page.getByRole('status').filter({ hasText: 'Estado: Borrador' })).toBeVisible()
+  expect(commands).toHaveLength(1)
+  expect(await templatesWithTitle(context, title)).toHaveLength(1)
+})

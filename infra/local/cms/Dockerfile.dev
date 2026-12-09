@@ -2,6 +2,10 @@
 # The whole monorepo is the build context so pnpm workspace links remain valid.
 FROM node:24.22.1-bookworm-slim
 
+# Exact source revision this image was built from (set by acceptance.ps1; "unknown" otherwise).
+ARG ILLAPA_GIT_SHA=unknown
+LABEL org.opencontainers.image.revision=$ILLAPA_GIT_SHA
+
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NEXT_TELEMETRY_DISABLED=1
 WORKDIR /workspace
