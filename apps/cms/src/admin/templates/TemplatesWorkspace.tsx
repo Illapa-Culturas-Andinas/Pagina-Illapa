@@ -110,7 +110,10 @@ export function TemplatesWorkspace() {
   const dirty = ready && form !== null && comparable(form) !== baseline
   const [leaving, setLeaving] = useState<null | (() => void)>(null)
   const operation = useRef(false)
-  const guard = useUnsavedChangesGuard({ isDirty: () => dirty, isBusy: () => busy || operation.current, onBlocked: proceed => setLeaving(() => proceed) })
+  // Derivation and promotion forms keep their own state; the guard must see it too.
+  const cards = useRef(new Set<string>())
+  const markCard = useCallback((id: string, on: boolean) => { if (on) cards.current.add(id); else cards.current.delete(id) }, [])
+  const guard = useUnsavedChangesGuard({ isDirty: () => dirty || cards.current.size > 0, isBusy: () => busy || operation.current, onBlocked: proceed => setLeaving(() => proceed) })
   const address = (id: number | null, nextView: string | null) => {
     const url = new URL(window.location.href)
     if (id) url.searchParams.set('id', String(id)); else url.searchParams.delete('id')
@@ -244,7 +247,7 @@ export function TemplatesWorkspace() {
     </div>}
     <div className="editorial-layout">
       <div className="editorial-main">
-        {deriving && can.manage && <DeriveCard key={`${params.get('sitio')}:${params.get('pagina')}`} busy={busy} run={run}
+        {deriving && can.manage && <DeriveCard key={`${params.get('sitio')}:${params.get('pagina')}`} busy={busy} run={run} onDirty={markCard}
           initialSite={params.get('sitio')} initialPage={params.get('pagina')} />}
         {showStructure && readOnly && <p className="editorial-hint" data-testid="template-read-only">Consulta de revisión y publicación: puede leer la estructura, el impacto y el historial; la edición requiere la gestión de plantillas.</p>}
         {ready && form && showStructure && <section className="editorial-card" aria-labelledby="template-structure-title">
@@ -322,9 +325,8 @@ export function TemplatesWorkspace() {
             <ul>{selected.promotions.map(item => <li key={item.slot_id}>Componente <code>{item.slot_id}</code> desde la página #{item.source_page} ({item.source_site}), revisión {item.revision}{pending.some(pend => pend.slotId === item.slot_id) ? ' · pendiente de publicación aprobada' : ''}</li>)}</ul></>}
         </section>}
       </div>
-      {can.manage && !vista && !deriving && <aside className="editorial-aside">
-        <DeriveCard busy={busy} run={run} initialSite={null} initialPage={null} />
-        <PromoteCard busy={busy} run={run} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />
+      {can.manage && (deriving || params.get('promover')) && <aside className="editorial-aside">
+        <PromoteCard busy={busy} run={run} onDirty={markCard} initial={params.get('promover') ? { site: params.get('sitio'), page: params.get('pagina'), instance: params.get('instancia') } : null} />
       </aside>}
     </div>
     <UnsavedChangesDialog open={leaving !== null} busy={busy} onStay={() => setLeaving(null)}
@@ -378,9 +380,10 @@ function SourcesError({ error, retry, what }: { error: string; retry: () => void
   return error ? <p className="field-warning" role="alert">{error} <button type="button" onClick={retry}>Reintentar la carga de {what}</button></p> : null
 }
 
-function DeriveCard({ busy, run, initialSite, initialPage }: { busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; initialSite: string | null; initialPage: string | null }) {
+function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: boolean; onDirty: (id: string, on: boolean) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; initialSite: string | null; initialPage: string | null }) {
   const [siteId, setSiteId] = useState(initialSite ?? ''), [pageId, setPageId] = useState(initialPage ?? '')
   const [title, setTitle] = useState(''), [mode, setMode] = useState('flexible')
+  useEffect(() => { onDirty('derive', Boolean(title.trim())); return () => onDirty('derive', false) }, [title, onDirty])
   const { sources, pages, error, retry, search, setSearch, more } = useSources(siteId, pageId, true)
   const free = sources?.page && sources.page.template == null
   return <section className="editorial-card" aria-labelledby="derive-title">
@@ -405,10 +408,11 @@ function DeriveCard({ busy, run, initialSite, initialPage }: { busy: boolean; ru
   </section>
 }
 
-function PromoteCard({ busy, run, initial }: { busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<unknown>
+function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: (id: string, on: boolean) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>
   initial: { site: string | null; page: string | null; instance: string | null } | null }) {
   const [siteId, setSiteId] = useState(initial?.site ?? ''), [pageId, setPageId] = useState(initial?.page ?? ''), [instanceId, setInstanceId] = useState(initial?.instance ?? '')
   const [target, setTarget] = useState(''), [position, setPosition] = useState('end'), [label, setLabel] = useState('')
+  useEffect(() => { onDirty('promote', Boolean(label.trim())); return () => onDirty('promote', false) }, [label, onDirty])
   const [loaded, setLoaded] = useState<{ target: string; revision: number; slots: Slot[] } | null>(null)
   const [targetError, setTargetError] = useState(''), [targetAttempt, setTargetAttempt] = useState(0)
   const targets = useTemplateList(0)

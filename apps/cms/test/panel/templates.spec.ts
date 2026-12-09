@@ -236,7 +236,8 @@ test('6–7: local component, promotion without duplication, hidden inherited an
   expect(await others()).toEqual(othersBefore)
 
   // Promotion from the templates module.
-  await openTemplates(admin)
+  await admin.goto('/admin/plantillas?vista=desde-pagina') // M1: derivation and promotion live here, not in the listing
+  await expect(admin.locator('#promote-site')).toBeVisible()
   await admin.locator('#promote-site').selectOption(es.siteId)
   await admin.locator('#promote-page').selectOption({ label: es.title })
   await admin.locator('#promote-instance').selectOption(instance.id)
@@ -329,7 +330,8 @@ test('8: free page → global template → approved and published → used by an
   await save(editor)
   await govern(editor, reviewer, publisher, freeTitle)
 
-  await openTemplates(admin)
+  await admin.goto('/admin/plantillas?vista=desde-pagina')
+  await expect(admin.locator('#derive-site')).toBeVisible()
   await admin.locator('#derive-site').selectOption('illapa-en')
   await admin.locator('#derive-page').selectOption({ label: freeTitle })
   await admin.locator('#derive-title-input').fill(derivedTitle)

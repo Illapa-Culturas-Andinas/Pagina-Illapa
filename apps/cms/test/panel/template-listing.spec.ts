@@ -31,6 +31,7 @@ async function expectListingOnly() {
   await expect(listing()).toBeVisible()
   await expect(newForm()).toHaveCount(0)
   await expect(page.locator('#template-title')).toHaveCount(0)
+  await expect(page.locator('#derive-site, #promote-site'), 'ni derivación ni promoción en el listado').toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Guardar borrador de plantilla', exact: true })).toHaveCount(0)
 }
 

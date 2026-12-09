@@ -257,3 +257,64 @@ test('H1 · una escritura que empieza mientras se cambia de sitio impide la reca
   expect(await pagesWithTitle(context, 'illapa-en', title)).toHaveLength(0)
   expect(await sentinel(page)).toBe('alive')
 })
+
+/** Review of 4874b9b: a selection queued on the Web Lock decided at click time. */
+async function queuedSelection(context: BrowserContext, page: Page) {
+  await authenticate(context)
+  await page.goto('/admin')
+  await selectSite(page, 'illapa-es')
+  await openNewEditorial(page, 'pages')
+  const switches: unknown[] = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/editorial/active-site' && request.postDataJSON()?.siteId) switches.push(request.postDataJSON())
+  })
+  const lock = await holdSiteLock(context)
+  await selector(page).selectOption('illapa-en') // clean at click time; queued behind the lock
+  await lock.waiting()
+  return { lock, switches }
+}
+
+test('H1 · una selección en cola en el Web Lock no cambia de sitio si mientras tanto empieza un guardado', async ({ context, page }) => {
+  const title = `Cola con guardado ${stamp}`
+  const { lock, switches } = await queuedSelection(context, page)
+  const held = deferred(), release = deferred()
+  await page.route('**/api/pages/editorial', async route => { held.resolve(); await release.promise; await route.continue() })
+  await page.locator('[id="title"]').fill(title)
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click()
+  await held.promise
+  await lock.release()
+  await expect(header(page).getByTestId('site-notice')).toContainText('guardado en curso')
+  expect(switches, 'la selección no llegó a enviarse').toHaveLength(0)
+  await expect(selector(page)).toHaveValue('illapa-es')
+  release.resolve()
+  await expect(page.getByText(/Operación completada: draft/)).toBeVisible()
+  expect(await pagesWithTitle(context, 'illapa-es', title)).toHaveLength(1)
+})
+
+test('H2 · una selección en cola no autoriza descartar cambios escritos después del clic', async ({ context, page }) => {
+  const { lock, switches } = await queuedSelection(context, page)
+  await arm(page)
+  await page.locator('[id="title"]').fill(`Cambios posteriores ${stamp}`)
+  await lock.release()
+  await expect(header(page).getByTestId('site-notice')).toContainText('cambios sin guardar')
+  expect(switches).toHaveLength(0)
+  expect(await sentinel(page)).toBe('alive')
+  await expect(page.locator('[id="title"]')).toHaveValue(`Cambios posteriores ${stamp}`)
+  await expect(selector(page)).toHaveValue('illapa-es')
+})
+
+test('H2 · el formulario de derivación también cuenta como trabajo local durante la reconciliación', async ({ context, page }) => {
+  await authenticate(context)
+  const lock = await holdSiteLock(context)
+  await page.goto('/admin/plantillas?vista=desde-pagina')
+  const field = page.locator('#derive-title-input')
+  await expect(field).toBeVisible()
+  await field.fill(`Derivada local ${stamp}`)
+  await arm(page)
+  await lock.waiting()
+  await activate(context, 'illapa-es')
+  await lock.release()
+  await expect(header(page).getByTestId('site-stale')).toHaveAttribute('data-cause', 'other-tab')
+  await expect(field).toHaveValue(`Derivada local ${stamp}`)
+  expect(await sentinel(page)).toBe('alive')
+})
