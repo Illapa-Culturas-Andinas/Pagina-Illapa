@@ -1,4 +1,4 @@
-﻿# Targeted tests for acceptance.ps1 / acceptance.lib.ps1 (Windows PowerShell 5.1, no Docker needed).
+# Targeted tests for acceptance.ps1 / acceptance.lib.ps1 (Windows PowerShell 5.1, no Docker needed).
 # Part 1 exercises the library with a mocked Docker hook and real temporary directories (junctions, ACLs).
 # Part 2 runs the real tool against a fake `docker` executable that logs every call and answers from rules,
 # to drive failure paths: failed Docker commands, PostgreSQL unavailable, wrong migrator image, foreign resources,
@@ -279,6 +279,71 @@ try {
     New-Instance; & $std @(@{ match = '^context inspect'; exit = 0; out = @('tcp://203.0.113.5:2376') })
     $r = Run-Tool @('-Action', 'up'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'not a local Windows named-pipe') $r.Text
     Assert-True ((Index-Of (Calls) 'compose') -eq -1) 'no compose call was made'
+  }
+  # ---- Round 3: findings of the final independent review ----
+  function New-Journal([string]$phase) {
+    Write-Json (Join-Path $custody 'upgrade-journal.json') ([pscustomobject]@{ phase = $phase; fromSha = 'f' * 40; toSha = $sha; previousTag = "$projName-cms:prev-aaaaaaaaaaaa"; previousImageId = $OLD
+      candidateTag = "$projName-cms:$sha12"; candidateImageId = $NEW; backup = 'x'; startedAt = 'x' })
+  }
+  Check 'a resume from "migrating" that fails early is blocked, never turned into an image rollback' {
+    New-Instance; & $std @(@{ match = "^image inspect --format \{\{\.Id\}\} .*-cms:$sha12$"; exit = 1; out = @('no such image') }); New-Journal 'migrating'
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'BLOCKED_SCHEMA_MAY_HAVE_CHANGED' -and $r.Text -notmatch 'ROLLED_BACK') $r.Text
+    Assert-True ((Index-Of (Calls) 'up -d --no-deps cms') -eq -1) 'the previous image must not be started'
+    Assert-True ((Read-Json (Join-Path $custody 'upgrade-journal.json')).phase -eq 'migrating') 'the journal still says migrating'
+  }
+  Check 'a resume from "recreated" re-verifies the running image instead of declaring success' {
+    New-Instance; & $std @(); New-Journal 'recreated'      # the fake CMS still reports the OLD image
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'does not use the candidate image' -and $r.Text -notmatch 'UPGRADED=') $r.Text
+    Assert-True ((Identity).sha -eq ('f' * 40)) 'the identity was not written'
+  }
+  Check 'a resume refuses a checkout that is not the upgrade target' {
+    New-Instance; & $std @(); Write-Json (Join-Path $custody 'upgrade-journal.json') ([pscustomobject]@{ phase = 'migrating'; fromSha = 'f' * 40; toSha = ('1' * 40); previousTag = 'x'; previousImageId = $OLD
+      candidateTag = "$projName-cms:111111111111"; candidateImageId = $NEW; backup = 'x'; startedAt = 'x' })
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'targets') $r.Text
+  }
+  Check 'a JSON record survives a failed replacement (the old content is never lost)' {
+    $f = Join-Path $work 'keep.json'; Write-Json $f ([pscustomobject]@{ v = 1 })
+    $lockedTemp = [IO.File]::Open("$f.tmp", 'OpenOrCreate', 'ReadWrite', 'None')
+    try { Assert-Throws { Write-Json $f ([pscustomobject]@{ v = 2 }) } '.' } finally { $lockedTemp.Dispose(); Remove-Item "$f.tmp" -ErrorAction SilentlyContinue }
+    Assert-True ((Read-Json $f).v -eq 1) 'the destination still holds the previous record'
+  }
+  Check 'a backup is refused while an upgrade is unfinished' {
+    New-Instance; & $std @(); New-Journal 'recreated'
+    $r = Run-Tool @('-Action', 'backup'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'reconcile') $r.Text
+    Assert-True ((Index-Of (Calls) 'pg_dump') -eq -1) 'nothing was captured'
+  }
+  Check 'two operations on the same project cannot run at once' {
+    New-Instance; & $std @()
+    $held = [IO.File]::Open((Join-Path $custody 'operation.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    try { $r = Run-Tool @('-Action', 'status') ; $r2 = Run-Tool @('-Action', 'backup') } finally { $held.Dispose() }
+    Assert-True ($r2.Exit -ne 0 -and $r2.Text -match 'Another acceptance operation') $r2.Text
+  }
+  Check 'restore-instance refuses to write into a pre-existing volume of the new project' {
+    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
+    & $std @(@{ match = '^volume inspect illapa_clean_fakeproj2_pg$'; exit = 0; out = @('{}') })
+    $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj2', '-NewDatabase', 'illapa_clean_fakeproj0002', '-NewHostPort', '55792')
+    Assert-True ($r.Exit -ne 0 -and $r.Text -match 'already exists; refusing to restore into it') $r.Text
+    Assert-True (-not (Test-Path (Join-Path $localAppData 'Illapa\acceptance\illapa-clean-fakeproj2'))) 'no custody was created'
+  }
+  Check 'restore-instance refuses to open a backup with code that is not the one it was taken with' {
+    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
+    $dump = @(Get-ChildItem (Join-Path $custody 'backups') -Filter *.dump)[-1]
+    $m = Read-Json "$($dump.FullName).json"; $m.sha = ('2' * 40); Write-Json "$($dump.FullName).json" $m
+    & $std @(@{ match = '^volume inspect illapa_clean_fakeproj3_'; exit = 1; out = @('no such volume') }, @{ match = "^image inspect --format \{\{\.Id\}\} $projName-cms:222222222222$"; exit = 1; out = @('no such image') })
+    $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj3', '-NewDatabase', 'illapa_clean_fakeproj0003', '-NewHostPort', '55793')
+    Assert-True ($r.Exit -ne 0 -and $r.Text -match "backup's SHA") $r.Text
+  }
+  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
+    New-Instance; Remove-Item $custody -Recurse -Force
+    & $std @(@{ match = '^inspect --format \{\{json \.Config\.Labels\}\} '; exit = 0; out = @('{"com.docker.compose.project":"illapa-clean-fakeproj1"}') },
+             @{ match = 'range \.Config\.Env'; exit = 0; out = @("ILLAPA_CLEAN_DATABASE=$database") })
+    $r = Run-Tool @('-Action', 'adopt', '-Database', $database, '-HostPort', "$port")
+    Assert-True ($r.Text -match 'Could not read') "adopt should pass the ownership checks and stop at the missing secrets: $($r.Text)"
+    Assert-True (-not (Calls | Where-Object { $_ -match 'index \.Config' })) 'no quoted template key may be sent'
+  }
+  Check 'adopt refuses a partial custody directory' {
+    New-Instance; Remove-Item (Join-Path $custody 'identity.json') -Force; & $std @()
+    $r = Run-Tool @('-Action', 'adopt', '-Database', $database, '-HostPort', "$port"); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'already exists') $r.Text
   }
   $listener.Stop()
 } finally {
