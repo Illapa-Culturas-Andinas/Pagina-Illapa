@@ -20,7 +20,7 @@ for (const role of ['admin', 'editor']) {
     }
     await page.locator('#field-siteKey').fill('ter10-sandbox')
     await page.locator('#field-model input').fill('articles')
-    await page.getByRole('option', { name: 'articles', exact: true }).click()
+    await page.getByRole('option', { name: 'Artículos', exact: true }).click()
     await page.locator('#field-revision').fill('1')
     await page.locator('#field-reviewers').fill('2')
     await save.click()
