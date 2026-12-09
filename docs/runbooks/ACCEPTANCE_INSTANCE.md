@@ -25,7 +25,7 @@ Se mantiene: PostgreSQL sin puerto publicado, CMS solo en `127.0.0.1`, volúmene
 .\acceptance.ps1 -Action adopt -Project <proyecto> -Database <base> -HostPort <puerto>
 ```
 
-`restore-check` restaura el último respaldo en un PostgreSQL desechable aparte y cuenta usuarios, sitios y migraciones; no toca la instancia. `cleanup` no existe: borrar una instancia de aceptación es una decisión humana explícita.
+`backup` guarda el volcado de PostgreSQL y un archivo del volumen de medios (montado en solo lectura), con un manifiesto de hashes y recuentos. `restore-check` solo acepta respaldos de la carpeta de custodia, verifica los hashes, restaura con `pg_restore --exit-on-error` en un PostgreSQL desechable aparte (sin red, sin contraseña por argumentos), comprueba que los recuentos coincidan con el manifiesto y lista el archivo de medios; no toca la instancia. Antes de cualquier comando, el script exige un contexto Docker local (canalización con nombre) para que los secretos no lleguen a un demonio remoto, y `up`/`recreate-cms` se niegan a arrancar si la imagen local no es la registrada para la instancia. `cleanup` no existe: borrar una instancia de aceptación es una decisión humana explícita.
 
 ## Alcance de lo comprobado
 

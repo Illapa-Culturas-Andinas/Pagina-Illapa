@@ -43,3 +43,8 @@ export function reportLeaveDecision(event: Event, decision: LeaveDecision, token
 
 export const busyMessage = 'Hay un guardado en curso. Espere a que termine antes de cambiar de sitio o salir de este formulario.'
 export const discardPrompt = 'Hay cambios sin guardar en el formulario. Si cambia de sitio se descartarán. ¿Desea cambiar de sitio igualmente?'
+
+let unloadAllowed = false
+/** The person already decided (or nothing was at risk): our own reload must not raise the native prompt. */
+export function allowUnload() { unloadAllowed = true }
+export function isUnloadAllowed() { return unloadAllowed }

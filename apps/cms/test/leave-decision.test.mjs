@@ -63,6 +63,7 @@ test('con claves de entrada las direcciones repetidas no son ambiguas', () => {
 test('una entrada desconocida se interpreta como un paso atrás', () => {
   const model = new HistoryModel('/b')
   assert.equal(model.settle('/before'), -1)
+  assert.equal(model.index - model.previous, -1, 'the guard derives the traversal from the indexes')
   assert.deepEqual([model.index, model.entries.map(entry => entry.href)], [0, ['/before', '/b']])
   const inner = new HistoryModel('/a'); inner.push('/b')
   assert.equal(inner.settle('/unknown'), -1)

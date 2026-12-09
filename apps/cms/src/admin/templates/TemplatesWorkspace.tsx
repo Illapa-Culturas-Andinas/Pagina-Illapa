@@ -174,7 +174,10 @@ export function TemplatesWorkspace() {
         : result.resumed ? ' El componente vuelve con su misma identidad en un borrador nuevo; revise el impacto antes de publicar.' : ''
       setNotice(`${done}${outcome} Estado: ${stateLabels[result.state] ?? result.state}. Revisión ${result.revision}${result.version ? `, versión publicada ${result.version}` : ''}.`)
       setReloadKey(value => value + 1)
-      if (id !== selectedId) window.history.replaceState(null, '', address(id, review ? 'revision' : null))
+      // Leaving this view would discard the other card's pending input: keep the person here and say so.
+      const others = [...cards.current.keys()].filter(key => key !== String(body.action))
+      if (others.length && id !== selectedId) setNotice(previous => `${previous} La otra tarjeta conserva sus datos; abra la plantilla #${id} desde el listado cuando termine.`)
+      else if (id !== selectedId) window.history.replaceState(null, '', address(id, review ? 'revision' : null))
       else await load(id)
       return result
     } catch (reason) { setError((reason as Error).message + ' Los cambios del formulario se conservan.') } finally { operation.current = false; setBusy(false) }
@@ -385,7 +388,8 @@ function SourcesError({ error, retry, what }: { error: string; retry: () => void
 function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: boolean; onDirty: (id: string, token: string | null) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; initialSite: string | null; initialPage: string | null }) {
   const [siteId, setSiteId] = useState(initialSite ?? ''), [pageId, setPageId] = useState(initialPage ?? '')
   const [title, setTitle] = useState(''), [mode, setMode] = useState('flexible')
-  useEffect(() => { onDirty('derive', title.trim() ? `derive:${siteId}:${pageId}:${title}:${mode}` : null); return () => onDirty('derive', null) }, [title, siteId, pageId, mode, onDirty])
+  const deriveDirty = Boolean(title.trim() || pageId || (siteId && siteId !== (initialSite ?? '')) || mode !== 'flexible')
+  useEffect(() => { onDirty('derive', deriveDirty ? `derive:${siteId}:${pageId}:${title}:${mode}` : null); return () => onDirty('derive', null) }, [deriveDirty, title, siteId, pageId, mode, onDirty])
   const { sources, pages, error, retry, search, setSearch, more } = useSources(siteId, pageId, true)
   const free = sources?.page && sources.page.template == null
   return <section className="editorial-card" aria-labelledby="derive-title">
@@ -416,7 +420,8 @@ function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: 
   initial: { site: string | null; page: string | null; instance: string | null } | null }) {
   const [siteId, setSiteId] = useState(initial?.site ?? ''), [pageId, setPageId] = useState(initial?.page ?? ''), [instanceId, setInstanceId] = useState(initial?.instance ?? '')
   const [target, setTarget] = useState(''), [position, setPosition] = useState('end'), [label, setLabel] = useState('')
-  useEffect(() => { onDirty('promote', label.trim() ? `promote:${siteId}:${pageId}:${instanceId}:${target}:${label}` : null); return () => onDirty('promote', null) }, [label, siteId, pageId, instanceId, target, onDirty])
+  const promoteDirty = Boolean(label.trim() || target || position !== 'end' || (instanceId && instanceId !== (initial?.instance ?? '')) || (siteId && siteId !== (initial?.site ?? '')) || (pageId && pageId !== (initial?.page ?? '')))
+  useEffect(() => { onDirty('promote', promoteDirty ? `promote:${siteId}:${pageId}:${instanceId}:${target}:${position}:${label}` : null); return () => onDirty('promote', null) }, [promoteDirty, siteId, pageId, instanceId, target, position, label, onDirty])
   const [loaded, setLoaded] = useState<{ target: string; revision: number; slots: Slot[] } | null>(null)
   const [targetError, setTargetError] = useState(''), [targetAttempt, setTargetAttempt] = useState(0)
   const targets = useTemplateList(0)

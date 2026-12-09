@@ -28,6 +28,15 @@ $secretNames = @{
 }
 $volumeKinds = @{ PG = 'pg'; PNPM = 'pnpm'; ROOT_MODULES = 'root_modules'; APP_MODULES = 'app_modules'; NEXT = 'next'; MEDIA = 'media' }
 
+function Assert-LocalDocker {
+  foreach ($name in @('DOCKER_CONTEXT', 'DOCKER_HOST', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH')) {
+    if (-not [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) { throw "Unset Docker endpoint override '$name': secrets must never reach a non-local daemon" }
+  }
+  $context = ((& docker context show 2>&1) -join '').Trim()
+  if ($LASTEXITCODE -ne 0 -or $context -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]*$') { throw 'Could not resolve the local Docker context' }
+  $endpoint = ((& docker context inspect --format '{{.Endpoints.docker.Host}}' $context 2>&1) -join '').Trim()
+  if ($endpoint -notmatch '^npipe:/{2,4}\./pipe/[A-Za-z0-9_.-]+$') { throw "Docker context '$context' is not a local Windows named-pipe endpoint; refusing to load secrets" }
+}
 function New-Hex([int]$size) {
   $bytes = [byte[]]::new($size); $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
   try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
@@ -35,7 +44,10 @@ function New-Hex([int]$size) {
 }
 function Protect-Custody {
   New-Item -ItemType Directory -Force -Path $custody | Out-Null
-  & icacls $custody /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" | Out-Null
+  # Drop every explicit entry first (a pre-existing directory may carry other identities), then inheritance, then grant only this user.
+  & icacls $custody /reset /T /C | Out-Null
+  & icacls $custody /inheritance:r | Out-Null
+  & icacls $custody /grant:r "$($env:USERNAME):(OI)(CI)F" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not restrict the custody directory to the current user' }
 }
 function Save-Protected([string]$name, [string]$plain) {
@@ -87,9 +99,15 @@ function Image-Revision {
   $labels = (& docker image inspect "$Project-cms:latest" --format '{{json .Config.Labels}}') | ConvertFrom-Json
   $v = $labels.'org.opencontainers.image.revision'; if ($v) { "$v".Trim() } else { '' }
 }
+function Image-Id { ((& docker image inspect "$Project-cms:latest" --format '{{.Id}}' 2>$null) -join '').Trim() }
+function Assert-PinnedImage($id) {
+  if (-not $id.imageId) { Write-Warning 'No image ID is recorded for this instance (adopted before pinning); the image cannot be verified.'; return }
+  if ((Image-Id) -ne $id.imageId) { throw "The local image '$Project-cms:latest' is not the one recorded for this instance (SHA $($id.sha)); refusing to start different code" }
+}
 function Psql($id, [string]$sql) { (& docker exec "$Project-postgres-1" psql -U illapa -d $id.database -Atc $sql).Trim() }
 
 try {
+  Assert-LocalDocker
   switch ($Action) {
     'init' {
       if (-not $Database) { throw 'init requires -Database' }
@@ -109,7 +127,12 @@ try {
       # The only place the first-login password is readable: a user-only file, never printed.
       Set-Content -LiteralPath (Join-Path $custody 'admin-credentials.txt') -Value "email=$AdminEmail`r`npassword=$adminPassword" -Encoding ascii
       $id = Get-Identity; Set-Environment $id; Load-Secrets
-      Compose @('config', '--quiet'); Compose @('build', 'cms'); Compose @('up', '-d', 'postgres'); Wait-Postgres $id
+      Compose @('config', '--quiet'); Compose @('build', 'cms')
+      $record = Get-Content -LiteralPath (Join-Path $custody 'identity.json') -Raw | ConvertFrom-Json
+      $record | Add-Member -NotePropertyName imageId -NotePropertyValue (Image-Id) -Force
+      $record | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $custody 'identity.json') -Encoding ascii
+      $id = Get-Identity
+      Compose @('up', '-d', 'postgres'); Wait-Postgres $id
       if ([int](Psql $id "SELECT count(*) FROM pg_tables WHERE schemaname='public'") -ne 0) { throw 'Target database is not empty' }
       Compose @('--profile', 'ops', 'run', '--rm', 'migrate')
       $env:ILLAPA_CLEAN_SECRET_ADMIN_EMAIL = $AdminEmail; $env:ILLAPA_CLEAN_SECRET_ADMIN_PASSWORD = $adminPassword
@@ -132,12 +155,12 @@ try {
         Save-Protected $name (($value -join '').Trim())
       }
       $sha = Image-Revision
-      @{ project = $Project; database = $Database; port = $HostPort; sha = $(if ($sha) { $sha } else { 'unknown' }); adminEmail = 'unknown' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $custody 'identity.json') -Encoding ascii
+      @{ project = $Project; database = $Database; port = $HostPort; sha = $(if ($sha) { $sha } else { 'unknown' }); adminEmail = 'unknown'; imageId = (Image-Id) } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $custody 'identity.json') -Encoding ascii
       Write-Output "ADOPTED=$Project (secrets stored with DPAPI; image revision label: $(if ($sha) { $sha } else { 'none - built before labels existed' }))"
     }
-    'up' { $id = Get-Identity; Set-Environment $id; Load-Secrets; Compose @('up', '-d'); Wait-Admin $id.port; Write-Output "UP http://127.0.0.1:$($id.port)/admin" }
+    'up' { $id = Get-Identity; Assert-PinnedImage $id; Set-Environment $id; Load-Secrets; Compose @('up', '-d'); Wait-Admin $id.port; Write-Output "UP http://127.0.0.1:$($id.port)/admin" }
     'stop' { $id = Get-Identity; Set-Environment $id; Compose @('stop'); Write-Output 'STOPPED' }
-    'recreate-cms' { $id = Get-Identity; Set-Environment $id; Load-Secrets; Compose @('up', '-d', '--force-recreate', '--no-deps', 'cms'); Wait-Admin $id.port; Write-Output 'CMS_RECREATED' }
+    'recreate-cms' { $id = Get-Identity; Assert-PinnedImage $id; Set-Environment $id; Load-Secrets; Compose @('up', '-d', '--force-recreate', '--no-deps', 'cms'); Wait-Admin $id.port; Write-Output 'CMS_RECREATED' }
     'status' {
       $id = Get-Identity; Set-Environment $id
       Compose @('ps', '-a')
@@ -148,27 +171,54 @@ try {
     'backup' {
       $id = Get-Identity; Set-Environment $id
       $dir = Join-Path $custody 'backups'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
-      $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'; $file = Join-Path $dir "$stamp.dump"
-      & docker exec "$Project-postgres-1" pg_dump -U illapa -d $id.database -Fc -f /tmp/backup.dump; if ($LASTEXITCODE -ne 0) { throw 'pg_dump failed' }
-      & docker cp "$Project-postgres-1:/tmp/backup.dump" $file | Out-Null; & docker exec "$Project-postgres-1" rm -f /tmp/backup.dump
-      Write-Output "BACKUP=$file USERS=$(Psql $id 'SELECT count(*) FROM users') SITES=$(Psql $id 'SELECT count(*) FROM sites')"
+      $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'; $file = Join-Path $dir "$stamp.dump"; $media = Join-Path $dir "$stamp.media.tgz"
+      $tmp = "illapa-backup-$(New-Hex 4)"
+      & docker exec "$Project-postgres-1" pg_dump -U illapa -d $id.database -Fc -f "/tmp/$tmp.dump"; if ($LASTEXITCODE -ne 0) { throw 'pg_dump failed' }
+      try {
+        & docker cp "$Project-postgres-1:/tmp/$tmp.dump" $file | Out-Null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -eq 0) { throw 'The database dump could not be copied out of the container' }
+      } finally { & docker exec "$Project-postgres-1" rm -f "/tmp/$tmp.dump" | Out-Null }
+      # The media volume holds the files the database only references: archive it too (read-only mount).
+      $holder = "$tmp-media"
+      & docker run --name $holder -v "$($env:ILLAPA_CLEAN_MEDIA_VOLUME):/m:ro" postgres:17-alpine sh -c 'tar czf /tmp/media.tgz -C /m . && find /m -type f | wc -l > /tmp/media.count'
+      try {
+        if ($LASTEXITCODE -ne 0) { throw 'The media volume could not be archived' }
+        & docker cp "${holder}:/tmp/media.tgz" $media | Out-Null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $media)) { throw 'The media archive could not be copied out' }
+        $count = ((& docker cp "${holder}:/tmp/media.count" - 2>$null) | Out-String) -replace '[^\d]', ''
+      } finally { & docker rm -f $holder | Out-Null }
+      $manifest = @{ database = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash; media = (Get-FileHash -LiteralPath $media -Algorithm SHA256).Hash
+        users = (Psql $id 'SELECT count(*) FROM users'); sites = (Psql $id 'SELECT count(*) FROM sites') }
+      $manifest | ConvertTo-Json | Set-Content -LiteralPath "$file.json" -Encoding ascii
+      Write-Output "BACKUP=$file MEDIA=$media USERS=$($manifest.users) SITES=$($manifest.sites)"
     }
     'restore-check' {
-      # Restores a backup into a separate, throwaway PostgreSQL container; never touches the instance.
+      # Restores a backup into a separate, throwaway PostgreSQL container with no network; never touches the instance.
       $id = Get-Identity
-      if (-not $BackupFile) { $BackupFile = (Get-ChildItem (Join-Path $custody 'backups') -Filter *.dump | Sort-Object Name | Select-Object -Last 1).FullName }
-      $name = "$Project-restorecheck"; $pw = New-Hex 12
+      $backups = [IO.Path]::GetFullPath((Join-Path $custody 'backups')) + [IO.Path]::DirectorySeparatorChar
+      if (-not $BackupFile) { $BackupFile = (Get-ChildItem $backups -Filter *.dump | Sort-Object Name | Select-Object -Last 1).FullName }
+      $BackupFile = [IO.Path]::GetFullPath($BackupFile)
+      if (-not $BackupFile.StartsWith($backups, [StringComparison]::OrdinalIgnoreCase)) { throw 'Only backups taken by this tool (inside the custody backups folder) can be restored' }
+      $manifest = Get-Content -LiteralPath "$BackupFile.json" -Raw | ConvertFrom-Json
+      if ((Get-FileHash -LiteralPath $BackupFile -Algorithm SHA256).Hash -ne $manifest.database) { throw 'The database dump does not match its recorded hash' }
+      $mediaFile = $BackupFile -replace '\.dump$', '.media.tgz'
+      if ((Get-FileHash -LiteralPath $mediaFile -Algorithm SHA256).Hash -ne $manifest.media) { throw 'The media archive does not match its recorded hash' }
+      $name = "$Project-restorecheck"
       & docker rm -f $name 2>$null | Out-Null
-      & docker run -d --name $name -e POSTGRES_PASSWORD=$pw -e POSTGRES_DB=restorecheck postgres:17-alpine | Out-Null
+      & docker run -d --name $name --network none -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=restorecheck postgres:17-alpine | Out-Null
       try {
         for ($i = 0; $i -lt 30; $i++) { & docker exec $name pg_isready -U postgres 2>$null | Out-Null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 2 }
         Start-Sleep 3
         & docker cp $BackupFile "${name}:/tmp/restore.dump" | Out-Null
-        & docker exec $name pg_restore -U postgres -d restorecheck --no-owner --no-privileges /tmp/restore.dump 2>&1 | Out-Null
+        & docker cp $mediaFile "${name}:/tmp/media.tgz" | Out-Null
+        $log = & docker exec $name pg_restore -U postgres -d restorecheck --no-owner --no-privileges --exit-on-error /tmp/restore.dump 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "pg_restore failed: $(($log | Select-Object -First 3) -join ' ')" }
+        $mediaFiles = (& docker exec $name sh -c 'tar tzf /tmp/media.tgz | grep -vc "/$"').Trim()
         $users = (& docker exec $name psql -U postgres -d restorecheck -Atc 'SELECT count(*) FROM users').Trim()
         $sites = (& docker exec $name psql -U postgres -d restorecheck -Atc 'SELECT count(*) FROM sites').Trim()
         $migrations = (& docker exec $name psql -U postgres -d restorecheck -Atc 'SELECT count(*) FROM payload_migrations').Trim()
-        Write-Output "RESTORED_USERS=$users RESTORED_SITES=$sites MIGRATIONS=$migrations FROM=$BackupFile"
+        if ($users -ne [string]$manifest.users -or $sites -ne [string]$manifest.sites) { throw "Restored counts ($users users, $sites sites) differ from the backup manifest" }
+        Write-Output "RESTORED_USERS=$users RESTORED_SITES=$sites MIGRATIONS=$migrations MEDIA_FILES=$mediaFiles HASHES=verified FROM=$BackupFile"
       } finally { & docker rm -f $name | Out-Null }
     }
   }

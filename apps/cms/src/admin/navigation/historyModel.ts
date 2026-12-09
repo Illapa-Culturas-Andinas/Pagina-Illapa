@@ -39,7 +39,8 @@ export class HistoryModel {
     }
     if (this.entries[this.index].href === href && this.entries[this.index].key === null) return 0
     // Entrada no registrada: un paso atrás.
-    if (this.index === 0) this.entries.unshift({ href, key }); else { this.index -= 1; this.entries[this.index] = { href, key } }
+    // At the first registered entry the new one goes in front: the previous position shifts by one.
+    if (this.index === 0) { this.entries.unshift({ href, key }); this.previous = 1 } else { this.index -= 1; this.entries[this.index] = { href, key } }
     return -1
   }
 }

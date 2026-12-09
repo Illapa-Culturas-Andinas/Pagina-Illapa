@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
-import { reportLeaveDecision, siteChangeEvent, type LeaveDecision } from './leaveDecision'
+import { isUnloadAllowed, reportLeaveDecision, siteChangeEvent, type LeaveDecision } from './leaveDecision'
 import { sharedHistoryModel } from './historyModel'
 
 export { siteChangeEvent } from './leaveDecision'
@@ -59,7 +59,7 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions) {
     const ask = (proceed: () => void) => { if (!busy()) latest.current.onBlocked(proceed) }
 
     const unload = (event: BeforeUnloadEvent) => {
-      if (blocked()) { event.preventDefault(); event.returnValue = '' }
+      if (!isUnloadAllowed() && blocked()) { event.preventDefault(); event.returnValue = '' }
     }
     const site = (event: Event) => reportLeaveDecision(event, decision(), latest.current.token?.())
     const click = (event: MouseEvent) => {
