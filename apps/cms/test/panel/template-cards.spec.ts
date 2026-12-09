@@ -65,7 +65,12 @@ async function fillPromote(target: string) {
 }
 const saveDerive = () => page.getByRole('button', { name: 'Crear plantilla en borrador', exact: true }).click()
 const savePromote = () => page.getByRole('button', { name: 'Preparar incorporación', exact: true }).click()
+async function openSidebar() {
+  const menu = page.getByRole('button', { name: 'Abrir Menú', exact: true })
+  if (await menu.isVisible()) await menu.click()
+}
 async function leaveCleanly() {
+  await openSidebar()
   const modules = page.getByRole('navigation', { name: 'Módulos principales' })
   const group = modules.getByRole('button', { name: 'Plantillas', exact: true })
   if (await group.getAttribute('aria-expanded') !== 'true') await group.click()
@@ -111,6 +116,7 @@ test('una operación fallida conserva sus cambios y la salida los protege', asyn
   await saveDerive()
   await expect(page.getByRole('alert').filter({ hasText: 'Fallo simulado' })).toBeVisible()
   await expect(derive().title).toHaveValue(title)
+  await openSidebar()
   const modules = page.getByRole('navigation', { name: 'Módulos principales' })
   const group = modules.getByRole('button', { name: 'Plantillas', exact: true })
   if (await group.getAttribute('aria-expanded') !== 'true') await group.click()
