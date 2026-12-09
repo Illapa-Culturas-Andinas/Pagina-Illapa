@@ -138,7 +138,11 @@ test('the author of a version cannot expose it; an independent administrator can
     const page = await panel(browser, actor, '/admin/collections/declarative-exposures/create')
     const option = page.locator('#declarative-exposure-definition option', { hasText: `${key} · v1 · públicos: headline` })
     await expect(option).toHaveCount(1)
-    await page.locator('#declarative-exposure-definition').selectOption({ label: (await option.textContent()) ?? '' })
+    // The site's label arrives independently of the definitions; its prefix can
+    // change while the immutable version id remains the same.
+    await expect(option).toHaveAttribute('value', String(definition))
+    await page.locator('#declarative-exposure-definition').selectOption(String(definition))
+    await expect(page.locator('#declarative-exposure-definition')).toHaveValue(String(definition))
     await page.locator('#field-decision input').fill('Habilitar')
     await page.getByRole('option', { name: 'Habilitar lectura pública', exact: true }).click()
     await page.locator('#field-reason').fill(reason)
