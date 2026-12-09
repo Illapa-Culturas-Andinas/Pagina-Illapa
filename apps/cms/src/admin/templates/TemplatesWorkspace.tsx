@@ -64,6 +64,10 @@ function focusMoved(key: string, direction: number) {
 }
 
 type Form = { title: string; description: string; structure: Structure }
+/** The form as the server saved it (an empty one while nothing is selected). */
+const savedForm = (next: Workspace): Form => next.selected
+  ? { title: next.selected.title, description: next.selected.description ?? '', structure: next.selected.structure }
+  : { title: '', description: '', structure: { mode: 'flexible', slots: [] } }
 /** Form value without client-only keys, to compare with the loaded revision. */
 const comparable = (value: Form | null) => JSON.stringify(value && { ...value, structure: { ...value.structure,
   slots: value.structure.slots.map(({ clientKey: _key, ...slot }) => { void _key; return slot }) } })
@@ -105,7 +109,8 @@ export function TemplatesWorkspace() {
   const ready = workspace !== null && (workspace.selected?.id ?? null) === selectedId
   const dirty = ready && form !== null && comparable(form) !== baseline
   const [leaving, setLeaving] = useState<null | (() => void)>(null)
-  const guard = useUnsavedChangesGuard({ isDirty: () => dirty, isBusy: () => busy, onBlocked: proceed => setLeaving(() => proceed) })
+  const operation = useRef(false)
+  const guard = useUnsavedChangesGuard({ isDirty: () => dirty, isBusy: () => busy || operation.current, onBlocked: proceed => setLeaving(() => proceed) })
   const address = (id: number | null, nextView: string | null) => {
     const url = new URL(window.location.href)
     if (id) url.searchParams.set('id', String(id)); else url.searchParams.delete('id')
@@ -122,8 +127,7 @@ export function TemplatesWorkspace() {
     return request<Workspace>('/api/templates/workspace' + (id ? `?id=${id}` : ''), undefined, controller.signal).then(next => {
       if (controller.signal.aborted) return
       setWorkspace(next); setDenied(false); setReviewed(false)
-      const value = next.selected ? { title: next.selected.title, description: next.selected.description ?? '', structure: next.selected.structure }
-        : { title: '', description: '', structure: { mode: 'flexible' as const, slots: [] } }
+      const value = savedForm(next)
       setForm(value); setBaseline(comparable(value)); setError('')
     }, (reason: Error) => {
       if (controller.signal.aborted) return
@@ -134,6 +138,19 @@ export function TemplatesWorkspace() {
     void load(selectedId)
     return () => activeLoad.current?.abort()
   }, [selectedId, load])
+  // A change of view (listing, creation, derivation, review) starts from the saved
+  // state: what the person discarded to get here must not reappear. No request is
+  // made, so nothing typed afterwards can be overwritten by a late response.
+  const latestWorkspace = useRef(workspace)
+  useEffect(() => { latestWorkspace.current = workspace })
+  const firstView = useRef(true)
+  useEffect(() => {
+    if (firstView.current) { firstView.current = false; return }
+    const current = latestWorkspace.current
+    if (!current) return
+    const value = savedForm(current)
+    setForm(value); setBaseline(comparable(value))
+  }, [vista])
 
   const selected = ready ? workspace?.selected : undefined
   useRecordTitle(selected?.title)
@@ -143,8 +160,8 @@ export function TemplatesWorkspace() {
     else void load(id)
   })
   const run = async (body: Record<string, unknown>, done: string) => {
-    if (busy) return
-    setBusy(true); setError(''); setNotice('')
+    if (busy || operation.current) return
+    operation.current = true; setBusy(true); setError(''); setNotice('')
     try {
       const result = await request<CommandResult>('/api/templates/command', body)
       const id = Number(result.id)
@@ -155,7 +172,7 @@ export function TemplatesWorkspace() {
       if (id !== selectedId) window.history.replaceState(null, '', address(id, review ? 'revision' : null))
       else await load(id)
       return result
-    } catch (reason) { setError((reason as Error).message + ' Los cambios del formulario se conservan.') } finally { setBusy(false) }
+    } catch (reason) { setError((reason as Error).message + ' Los cambios del formulario se conservan.') } finally { operation.current = false; setBusy(false) }
   }
   const save = () => form && run(selected
     ? { action: 'edit', id: selected.id, expectedRevision: selected.revision, content: { title: form.title, description: form.description || null, mode: form.structure.mode, slots: form.structure.slots.map(slot => slot.slotId ? { slotId: slot.slotId, label: slot.label } : { type: slot.type, label: slot.label }) } }
@@ -181,7 +198,8 @@ export function TemplatesWorkspace() {
   const readOnly = !can.manage
   const canSeeView = workspace !== null && (!deriving && vista !== 'nuevo' || can.manage) && (!review || can.review || can.publish)
   const showList = canSeeView && !deriving && vista !== 'nuevo'
-  const showStructure = canSeeView && !deriving && (selected || !review && can.manage)
+  // `/admin/plantillas` es sólo el listado: el formulario vacío exige la vista explícita `nuevo`.
+  const showStructure = canSeeView && !deriving && Boolean(selected || vista === 'nuevo' && can.manage)
   const canPublish = selected && selected.impact && reviewed && !dirty && !busy && state !== 'published' && selected.impact.incompatible.length === 0 && selected.impact.unavailableMedia.length === 0 && selected.impact.policyConflicts.length === 0
   return <main className="editorial-workspace templates-workspace">
     <header className="editorial-header">

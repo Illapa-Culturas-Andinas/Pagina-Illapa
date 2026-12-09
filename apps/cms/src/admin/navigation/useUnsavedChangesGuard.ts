@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useRef } from 'react'
-import { useLocationKey } from './NavigationProvider'
+import { reportLeaveDecision, siteChangeEvent, type LeaveDecision } from './leaveDecision'
+import { sharedHistoryModel } from './historyModel'
 
-/** Evento cancelable que la cabecera emite antes de cambiar el sitio activo. */
-export const siteChangeEvent = 'illapa:before-site-change'
+export { siteChangeEvent } from './leaveDecision'
 
 export type UnsavedChangesGuardOptions = {
   /** Hay cambios locales no confirmados por el servidor. */
@@ -24,20 +24,24 @@ type NavigationLike = EventTarget & { traverseTo: (key: string) => { finished: P
  * contextual), atrás y adelante del navegador, recarga o cierre y cambio de
  * sitio activo.
  *
+ * Estado: CLEAN (sin trabajo local), DIRTY (cambios sin guardar: decisión
+ * explícita) o BUSY (escritura en curso: la salida se bloquea y no se ofrece
+ * confirmar). El mismo estado responde a la consulta de cambio de sitio.
+ *
  * Atrás/adelante: donde el navegador ofrece la Navigation API con recorridos
  * cancelables, el recorrido se cancela antes de cambiar la URL y, si la persona
- * descarta, se repite hacia la misma entrada. En otro caso se intercepta
- * `popstate` en captura (antes que el router), se restaura la dirección
- * anterior y, si la persona descarta, se navega por completo al destino. Nunca
- * se insertan entradas centinela en el historial.
+ * descarta, se repite hacia la misma entrada. En otro caso `popstate` no es
+ * cancelable y el navegador ya recorrió la entrada: se intercepta en captura
+ * (antes que el router), se vuelve a la entrada del formulario con
+ * `history.go` y, si la persona descarta o guarda, se repite el mismo
+ * recorrido. No hay `pushState` ni entradas centinela, de modo que nunca se
+ * descartan entradas posteriores. El desplazamiento se deduce de un modelo de
+ * las entradas visitadas (`historyModel.ts`).
  */
 export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions) {
   const latest = useRef(options)
   useEffect(() => { latest.current = options })
   const bypass = useRef(false)
-  const location = useLocationKey()
-  const current = useRef('')
-  useEffect(() => { current.current = window.location.href }, [location])
 
   const request = useCallback((action: () => void) => {
     if (latest.current.isBusy?.()) return
@@ -47,14 +51,15 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions) {
 
   useEffect(() => {
     const busy = () => Boolean(latest.current.isBusy?.())
-    const blocked = () => !bypass.current && (latest.current.isDirty() || busy())
+    const decision = (): LeaveDecision => bypass.current ? 'CLEAN' : busy() ? 'BUSY' : latest.current.isDirty() ? 'DIRTY' : 'CLEAN'
+    const blocked = () => decision() !== 'CLEAN'
     const leave = (go: () => void) => { bypass.current = true; go() }
     const ask = (proceed: () => void) => { if (!busy()) latest.current.onBlocked(proceed) }
 
     const unload = (event: BeforeUnloadEvent) => {
       if (blocked()) { event.preventDefault(); event.returnValue = '' }
     }
-    const site = (event: Event) => { if (blocked()) event.preventDefault() }
+    const site = (event: Event) => reportLeaveDecision(event, decision())
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
@@ -74,17 +79,30 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions) {
       event.preventDefault()
       const key = traverse.destination.key
       ask(() => leave(() => {
-        void navigation?.traverseTo(key).finished.catch(() => {}).finally(() => { bypass.current = false })
+        // `finished` puede resolverse antes que `popstate`: el recorrido autorizado
+        // se consume en `popstate`; sólo un recorrido fallido libera el permiso aquí.
+        void navigation?.traverseTo(key).finished.catch(() => { bypass.current = false })
       }))
     }
+
+    // Respaldo sin recorridos cancelables: modelo de las entradas visitadas.
+    const model = sharedHistoryModel()
+    let restoring = false
     const pop = (event: PopStateEvent) => {
+      // Retorno propio a la entrada del formulario: el router ya está en ella.
+      if (restoring) { restoring = false; event.stopImmediatePropagation(); return }
+      // Recorrido autorizado (o ya decidido): sigue su curso hacia el router.
+      if (bypass.current) { bypass.current = false; return }
       if (!blocked()) return
-      // Recorrido no cancelable: se impide que el router muestre otra vista y se
-      // restaura la dirección del formulario; descartar navega por completo.
+      // Recorrido no cancelable: el router no debe mostrar otra vista. El modelo
+      // ya registró el recorrido; se vuelve a la entrada del formulario con
+      // `history.go` (sin pushState, sin descartar entradas posteriores).
       event.stopImmediatePropagation()
-      const target = window.location.href
-      window.history.pushState(window.history.state, '', current.current)
-      ask(() => leave(() => window.location.assign(target)))
+      const delta = model.index - model.previous
+      if (delta === 0) return
+      restoring = true; window.history.go(-delta)
+      // Descartar o guardar repiten el mismo recorrido; continuar editando no hace nada más.
+      if (!busy()) ask(() => leave(() => window.history.go(delta)))
     }
     window.addEventListener('beforeunload', unload)
     window.addEventListener(siteChangeEvent, site)

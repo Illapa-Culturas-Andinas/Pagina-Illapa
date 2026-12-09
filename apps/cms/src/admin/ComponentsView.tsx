@@ -85,6 +85,7 @@ async function Usage({ req, type, page }: { req: PayloadRequest; type: Component
       </form>
       <h2>Páginas con {componentLabels[type]}</h2>
       <p>Cada columna cuenta páginas con al menos una instancia guardada, incluso si está oculta. Una página puede figurar en ambas columnas.</p>
+      <p>La revisión de trabajo es la vigente de cada página (puede ser un borrador); la versión publicada vigente es la que el sitio sirve hoy. Retirar el componente en un borrador posterior no cambia la publicación hasta publicar de nuevo.</p>
       {usage.sites.length ? <table>
         <thead><tr><th scope="col">Sitio</th><th scope="col">Revisión de trabajo</th><th scope="col">Versión publicada vigente</th></tr></thead>
         <tbody>{usage.sites.map(site => <tr key={site.site_id}><th scope="row">{site.name} ({site.site_id})</th><td>{site.working}</td><td>{site.published}</td></tr>)}</tbody>
