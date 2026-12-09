@@ -131,6 +131,7 @@ export function EditorialWorkspace() {
   const guard = useUnsavedChangesGuard({
     isDirty: () => !listing && snapshot(local.current) !== baseline.current,
     isBusy: () => operation.current,
+    token: () => snapshot(local.current),
     onBlocked: proceed => setPending(() => proceed),
   })
   const protect = guard.request

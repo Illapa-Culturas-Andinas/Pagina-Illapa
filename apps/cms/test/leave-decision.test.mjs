@@ -36,7 +36,7 @@ test('la consulta agrega a todos los guardias montados y no es cancelable', () =
 test('el modelo de historial deduce dirección y desplazamiento sin pushState', () => {
   const model = new HistoryModel('/a')
   model.push('/b'); model.push('/c')
-  assert.deepEqual([model.index, model.entries], [2, ['/a', '/b', '/c']])
+  assert.deepEqual([model.index, model.entries.map(entry => entry.href)], [2, ['/a', '/b', '/c']])
   assert.equal(model.settle('/b'), -1)
   assert.equal(model.previous, 2)
   assert.equal(model.settle('/a'), -1)
@@ -44,18 +44,29 @@ test('el modelo de historial deduce dirección y desplazamiento sin pushState', 
   assert.equal(model.entries.length, 3, 'recorrer no añade ni descarta entradas')
   model.settle('/b')
   model.replace('/b2')
-  assert.deepEqual(model.entries, ['/a', '/b2', '/c'], 'replaceState sólo cambia la entrada actual')
+  assert.deepEqual(model.entries.map(entry => entry.href), ['/a', '/b2', '/c'], 'replaceState sólo cambia la entrada actual')
   model.push('/d')
-  assert.deepEqual(model.entries, ['/a', '/b2', '/d'], 'sólo un push descarta las entradas posteriores')
+  assert.deepEqual(model.entries.map(entry => entry.href), ['/a', '/b2', '/d'], 'sólo un push descarta las entradas posteriores')
+})
+
+test('con claves de entrada las direcciones repetidas no son ambiguas', () => {
+  const model = new HistoryModel('/derive', 'k0')
+  model.push('/new', 'k1'); model.push('/derive', 'k2')
+  assert.equal(model.settle('/new', 'k1'), -1)
+  assert.equal(model.settle('/derive', 'k2'), 1, 'hacia delante, aunque /derive también sea la primera entrada')
+  assert.equal(model.settle('/derive', 'k0'), -2)
+  assert.equal(model.settle('/derive', 'k2'), 2)
+  model.replace('/derive?x=1')
+  assert.equal(model.entries[2].key, 'k2', 'replace conserva la clave')
 })
 
 test('una entrada desconocida se interpreta como un paso atrás', () => {
   const model = new HistoryModel('/b')
   assert.equal(model.settle('/before'), -1)
-  assert.deepEqual([model.index, model.entries], [0, ['/before', '/b']])
+  assert.deepEqual([model.index, model.entries.map(entry => entry.href)], [0, ['/before', '/b']])
   const inner = new HistoryModel('/a'); inner.push('/b')
   assert.equal(inner.settle('/unknown'), -1)
-  assert.deepEqual([inner.index, inner.entries], [0, ['/unknown', '/b']])
+  assert.deepEqual([inner.index, inner.entries.map(entry => entry.href)], [0, ['/unknown', '/b']])
 })
 
 test('el filtro de componentes respeta orden y registro, ignora acentos y mayúsculas', () => {
@@ -75,9 +86,3 @@ test('el filtro de componentes respeta orden y registro, ignora acentos y mayús
   assert.equal(filterTypes(types, 'faq')[0], types[2], 'devuelve los mismos objetos del registro')
 })
 
-test('limitación conocida: direcciones repetidas son ambiguas y se resuelven hacia atrás', () => {
-  const model = new HistoryModel('/derive')
-  model.push('/new'); model.push('/derive')
-  model.settle('/new') // atrás, sin ambigüedad
-  assert.equal(model.settle('/derive'), -1, 'el recorrido real fue +1; sin Navigation API no es distinguible')
-})

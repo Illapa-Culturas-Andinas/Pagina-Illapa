@@ -34,6 +34,8 @@ services:
     build:
       context: ../../..
       dockerfile: infra/local/cms/Dockerfile.dev
+      args:
+        ILLAPA_GIT_SHA: ${ILLAPA_GIT_SHA:-unknown}
     restart: "no"
     depends_on:
       postgres:

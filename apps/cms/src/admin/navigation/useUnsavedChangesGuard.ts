@@ -11,6 +11,8 @@ export type UnsavedChangesGuardOptions = {
   isDirty: () => boolean
   /** Una escritura está en curso: se bloquea la salida sin ofrecer decisión. */
   isBusy?: () => boolean
+  /** Huella de los cambios locales actuales (vincula el consentimiento de descarte). */
+  token?: () => string
   /** Muestra la decisión (continuar, guardar o descartar); `proceed` completa la salida. */
   onBlocked: (proceed: () => void) => void
 }
@@ -59,7 +61,7 @@ export function useUnsavedChangesGuard(options: UnsavedChangesGuardOptions) {
     const unload = (event: BeforeUnloadEvent) => {
       if (blocked()) { event.preventDefault(); event.returnValue = '' }
     }
-    const site = (event: Event) => reportLeaveDecision(event, decision())
+    const site = (event: Event) => reportLeaveDecision(event, decision(), latest.current.token?.())
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
