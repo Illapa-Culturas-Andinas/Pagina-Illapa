@@ -112,13 +112,19 @@ function AuthenticatedSiteProvider({ actor, notice, announce, retry, children }:
     actions.current = {
       select: siteId => {
         if (!current || pending || reloading) return
+        // Only a discard the person was actually asked about counts as confirmed.
+        const confirmed = leaveDecision() === 'DIRTY'
         const verdict = gate(true)
         if (verdict === 'busy') { announce(busyMessage); return }
         if (verdict === 'declined') return
         announce('')
         run(() => locked(async () => {
+          // The Web Lock may have been waited on: the decision made at click time is stale.
+          const now = leaveDecision()
+          if (now === 'BUSY') { announce(busyMessage); return }
+          if (now === 'DIRTY' && !confirmed) { announce('Hay cambios sin guardar en el formulario. No se cambió de sitio; vuelva a intentarlo para decidir.'); return }
           const next = await call({ siteId })
-          notify(); reconcile(next, 'in-flight', true)
+          notify(); reconcile(next, 'in-flight', confirmed)
         }))
       },
       refresh: () => {

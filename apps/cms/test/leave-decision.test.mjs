@@ -74,3 +74,10 @@ test('el filtro de componentes respeta orden y registro, ignora acentos y mayús
   assert.deepEqual(filterTypes(types, 'zzz'), [])
   assert.equal(filterTypes(types, 'faq')[0], types[2], 'devuelve los mismos objetos del registro')
 })
+
+test('limitación conocida: direcciones repetidas son ambiguas y se resuelven hacia atrás', () => {
+  const model = new HistoryModel('/derive')
+  model.push('/new'); model.push('/derive')
+  model.settle('/new') // atrás, sin ambigüedad
+  assert.equal(model.settle('/derive'), -1, 'el recorrido real fue +1; sin Navigation API no es distinguible')
+})

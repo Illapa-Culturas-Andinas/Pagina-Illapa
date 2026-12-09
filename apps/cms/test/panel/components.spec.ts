@@ -10,6 +10,7 @@ test('un redactor de sitio consulta el catálogo y las versiones, con el uso glo
   await page.locator('input[name="password"]').fill(process.env.ILLAPA_E2E_PASSWORD ?? '')
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
+  await waitForAdminShell(page) // the first load auto-selects a site and reloads once; navigating meanwhile aborts
 
   await page.goto('/admin/componentes')
   await expect(page.getByRole('heading', { name: 'Catálogo global', exact: true })).toBeVisible()
@@ -110,6 +111,8 @@ test('administración global: uso y dependencias con recuentos de páginas y pla
     await publishPage('illapa-es', `Uso publicada ${stamp}`, `uso-publicada-${stamp}`, [heading('C')])
     const retired = await publishPage('illapa-es', `Uso retirada ${stamp}`, `uso-retirada-${stamp}`, [heading('D')])
     await post('/api/pages/editorial', { action: 'edit', id: retired.id, expectedVersion: retired.version, content: full(`Uso retirada ${stamp}`, `uso-retirada-${stamp}`, []) })
+    // P5: only a hidden instance; it still counts.
+    await post('/api/pages/editorial', { action: 'create', siteId: 'illapa-es', content: { title: `Uso oculta ${stamp}`, slug: `uso-oculta-${stamp}`, sections: [heading('F', true)] } })
     await activate('illapa-en')
     await post('/api/pages/editorial', { action: 'create', siteId: 'illapa-en', content: { title: `Uso en ${stamp}`, slug: `uso-en-${stamp}`, sections: [heading('E')] } })
 
@@ -130,7 +133,7 @@ test('administración global: uso y dependencias con recuentos de páginas y pla
 
     const after = await usage()
     // Páginas: columnas «revisión de trabajo» y «versión publicada vigente» por sitio.
-    expect(number(after.sites['illapa-es'], 0) - number(before.sites['illapa-es'], 0), 'es · trabajo: borrador + publicada (la retirada ya no lo contiene)').toBe(2)
+    expect(number(after.sites['illapa-es'], 0) - number(before.sites['illapa-es'], 0), 'es · trabajo: borrador, publicada y solo-oculta (la retirada ya no lo contiene)').toBe(3)
     expect(number(after.sites['illapa-es'], 1) - number(before.sites['illapa-es'], 1), 'es · publicadas: la publicada y la retirada del trabajo').toBe(2)
     expect(number(after.sites['illapa-en'], 0) - number(before.sites['illapa-en'], 0), 'en · trabajo').toBe(1)
     expect(number(after.sites['illapa-en'], 1) - number(before.sites['illapa-en'], 1), 'en · sin publicación').toBe(0)
