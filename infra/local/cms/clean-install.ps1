@@ -39,7 +39,11 @@ function Initialize-LocalDockerContext {
 }
 
 function Invoke-Docker([string[]]$Arguments) {
-  & docker --context $script:DockerContext @Arguments
+  # Windows PowerShell treats native stderr as ErrorRecord values. Compose
+  # writes normal build progress there; preserve its text and let callers
+  # decide success from the native exit code.
+  $ErrorActionPreference = "Continue"
+  & docker --context $script:DockerContext @Arguments 2>&1 | ForEach-Object { $_.ToString() }
 }
 
 function Test-ExpectedComposeFile([string]$path) {
