@@ -388,7 +388,7 @@ function SourcesError({ error, retry, what }: { error: string; retry: () => void
 function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: boolean; onDirty: (id: string, token: string | null) => void; run: (body: Record<string, unknown>, done: string) => Promise<unknown>; initialSite: string | null; initialPage: string | null }) {
   const [siteId, setSiteId] = useState(initialSite ?? ''), [pageId, setPageId] = useState(initialPage ?? '')
   const [title, setTitle] = useState(''), [mode, setMode] = useState('flexible')
-  const deriveDirty = Boolean(title.trim() || pageId || (siteId && siteId !== (initialSite ?? '')) || mode !== 'flexible')
+  const deriveDirty = Boolean(title.trim() || mode !== 'flexible' || siteId !== (initialSite ?? '') || pageId !== (initialPage ?? ''))
   useEffect(() => { onDirty('derive', deriveDirty ? `derive:${siteId}:${pageId}:${title}:${mode}` : null); return () => onDirty('derive', null) }, [deriveDirty, title, siteId, pageId, mode, onDirty])
   const { sources, pages, error, retry, search, setSearch, more } = useSources(siteId, pageId, true)
   const free = sources?.page && sources.page.template == null
@@ -411,7 +411,7 @@ function DeriveCard({ busy, run, onDirty, initialSite, initialPage }: { busy: bo
     <input id="derive-title-input" value={title} onChange={event => setTitle(event.target.value)} />
     <label htmlFor="derive-mode">Modalidad</label>
     <select id="derive-mode" value={mode} onChange={event => setMode(event.target.value)}><option value="flexible">Flexible</option><option value="fixed">Fija</option></select>
-    <button type="button" className="editorial-button" disabled={busy || !free || !title.trim()} onClick={() => void run({ action: 'derive', siteId, pageId, title, mode }, 'Plantilla creada en borrador a partir de la estructura de la página.')}>Crear plantilla en borrador</button>
+    <button type="button" className="editorial-button" disabled={busy || !free || !title.trim()} onClick={() => void run({ action: 'derive', siteId, pageId, title, mode }, 'Plantilla creada en borrador a partir de la estructura de la página.').then(result => { if (result) { setTitle(''); setPageId('') } })}>Crear plantilla en borrador</button>
     </fieldset>
   </section>
 }
@@ -420,7 +420,7 @@ function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: 
   initial: { site: string | null; page: string | null; instance: string | null } | null }) {
   const [siteId, setSiteId] = useState(initial?.site ?? ''), [pageId, setPageId] = useState(initial?.page ?? ''), [instanceId, setInstanceId] = useState(initial?.instance ?? '')
   const [target, setTarget] = useState(''), [position, setPosition] = useState('end'), [label, setLabel] = useState('')
-  const promoteDirty = Boolean(label.trim() || target || position !== 'end' || (instanceId && instanceId !== (initial?.instance ?? '')) || (siteId && siteId !== (initial?.site ?? '')) || (pageId && pageId !== (initial?.page ?? '')))
+  const promoteDirty = Boolean(label.trim() || target || position !== 'end' || instanceId !== (initial?.instance ?? '') || siteId !== (initial?.site ?? '') || pageId !== (initial?.page ?? ''))
   useEffect(() => { onDirty('promote', promoteDirty ? `promote:${siteId}:${pageId}:${instanceId}:${target}:${position}:${label}` : null); return () => onDirty('promote', null) }, [promoteDirty, siteId, pageId, instanceId, target, position, label, onDirty])
   const [loaded, setLoaded] = useState<{ target: string; revision: number; slots: Slot[] } | null>(null)
   const [targetError, setTargetError] = useState(''), [targetAttempt, setTargetAttempt] = useState(0)
@@ -472,7 +472,7 @@ function PromoteCard({ busy, run, onDirty, initial }: { busy: boolean; onDirty: 
     <label htmlFor="promote-label">Nombre del componente en la plantilla</label>
     <input id="promote-label" value={label} onChange={event => setLabel(event.target.value)} />
     <button type="button" className="editorial-button" disabled={busy || !instanceId || !structure} onClick={() => void run({ action: 'promote', id: target, expectedRevision: structure!.revision, siteId, pageId, instanceId, placement,
-      ...(anchor ? { anchor } : {}), ...(label.trim() ? { label } : {}) }, 'Incorporación preparada en un borrador de la plantilla.')}>Preparar incorporación</button>
+      ...(anchor ? { anchor } : {}), ...(label.trim() ? { label } : {}) }, 'Incorporación preparada en un borrador de la plantilla.').then(result => { if (result) { setLabel(''); setInstanceId('') } })}>Preparar incorporación</button>
     </fieldset>
   </section>
 }
