@@ -445,7 +445,9 @@ try {
              @{ match = "^image inspect --format \{\{json \.Config\.Labels\}\} $projName-cms:$tag12$"; exit = 0; out = @('{"org.opencontainers.image.revision":"' + ('f' * 40) + '"}') },
              @{ match = '^inspect --format \{\{json \.Config\.Labels\}\} illapa-clean-fakeproj7-'; exit = 0; out = @('{"com.docker.compose.project":"somebody-else"}') })
     $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj7', '-NewDatabase', 'illapa_clean_fakeproj0007', '-NewHostPort', '55797')
-    Assert-True ($r.Exit -ne 0) $r.Text
+    Assert-True ($r.Exit -ne 0 -and $r.Text -match 'restore failed') $r.Text
+    Assert-True ((Index-Of (Calls) 'pg_restore') -ge 0) 'the failure happened after resources existed, so the ownership inspection was reached'
+    Assert-True ((Index-Of (Calls) '^inspect --format \{\{json \.Config\.Labels\}\} illapa-clean-fakeproj7-') -ge 0) 'ownership was inspected'
     Assert-True (-not (Calls | Where-Object { $_ -match '^stop illapa-clean-fakeproj7-' })) 'a container labelled for another project is never stopped'
   }
   Check 'init refuses a custody root reached through a junction before it creates any folder' {
@@ -458,7 +460,23 @@ try {
       Assert-True (@(Get-ChildItem $elsewhere -Force).Count -eq 0) 'nothing was created behind the junction'
       Assert-True ((Index-Of (Calls) '^compose') -eq -1) 'no compose call was made'
     } finally { & cmd /c rmdir $acceptanceRoot | Out-Null; Move-Item $aside $acceptanceRoot }
-  }  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
+  }
+  Check 'restore-instance verifies the container identity before it sends any credential (order in the source)' {
+    $src = [IO.File]::ReadAllText((Join-Path $toolDir 'acceptance.ps1'))
+    $identity = $src.IndexOf('Assert-ContainerIdentity "$NewProject-cms-1"'); $post = $src.IndexOf('Invoke-RestMethod -Method Post -Uri "$base/api/users/login"')
+    $last = $src.LastIndexOf('Assert-ContainerIdentity "$NewProject-cms-1"')
+    Assert-True ($identity -ge 0 -and $post -gt $identity) 'the identity check precedes the first use of a credential'
+    Assert-True ($last -gt $identity -and $last -lt $post) 'and it is repeated immediately before the login request'
+  }
+  Check 'restore-instance releases its identity lock on an early failure' {
+    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
+    & $std @(@{ match = '^volume inspect illapa_clean_fakeproj8_'; exit = 1; out = @('Cannot connect to the Docker daemon') })
+    $r1 = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj8', '-NewDatabase', 'illapa_clean_fakeproj0008', '-NewHostPort', '55798')
+    Assert-True ($r1.Exit -ne 0) $r1.Text
+    $lock = Join-Path $localAppData 'Illapa\clean-install-locks\illapa-clean-fakeproj8.lock'
+    $h = [IO.File]::Open($lock, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None); $h.Dispose()   # fails if the failed run left the lock held
+  }
+  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
     New-Instance; Remove-Item $custody -Recurse -Force
     & $std @(@{ match = '^inspect --format \{\{json \.Config\.Labels\}\} '; exit = 0; out = @('{"com.docker.compose.project":"illapa-clean-fakeproj1"}') },
              @{ match = 'range \.Config\.Env'; exit = 0; out = @("ILLAPA_CLEAN_DATABASE=$database") })

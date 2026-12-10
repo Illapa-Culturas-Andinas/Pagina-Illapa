@@ -297,14 +297,17 @@ function Do-RestoreCheck {
   }
 }
 function Do-RestoreInstance {
+  $script:restoreLock = $null
+  try { Invoke-RestoreInstance } finally { if ($script:restoreLock) { $script:restoreLock.Dispose(); $script:restoreLock = $null } }   # released on EVERY exit path, early failures included
+}
+function Invoke-RestoreInstance {
   # Functional recovery drill: a NEW instance (own identity, own volumes) from a backup, with login and reads checked.
   if (-not $NewProject -or -not $NewDatabase -or -not $NewHostPort) { throw 'restore-instance requires -NewProject, -NewDatabase and -NewHostPort' }
   if ($NewProject -eq $Project) { throw 'The recovered instance must be a different project' }
-  $restoreLock = $null
   $src = Get-Identity; $backup = Resolve-Backup; $manifestSha = [string]$backup.Manifest.sha
   $newCustody = Join-Path $custodyRoot $NewProject
   if (Test-Path -LiteralPath $newCustody) { throw "Custody for '$NewProject' already exists; refusing to overwrite it" }
-  $restoreLock = Enter-IdentityLock $NewProject
+  $script:restoreLock = Enter-IdentityLock $NewProject
   Assert-NoProjectResources $NewProject
   # Nothing pre-existing may be written to: every volume of the new project must be absent.
   $suffix = $NewProject.Substring('illapa-clean-'.Length)
@@ -349,6 +352,7 @@ function Do-RestoreInstance {
     $verdict = 'DATA_RECOVERED_LOGIN_NOT_VERIFIED (no credentials: set ILLAPA_RECOVERY_ADMIN_PASSWORD and pass -AdminEmail to verify a login)'
     $apiSites = 'n/a'
     if ($password -and $email -and $email -ne 'unknown') {
+      Assert-ContainerIdentity "$NewProject-cms-1" $new.imageId $manifestSha $NewHostPort   # again, immediately before the credential is sent
       $login = Invoke-RestMethod -Method Post -Uri "$base/api/users/login" -ContentType 'application/json' -Body (@{ email = $email; password = $password } | ConvertTo-Json) -SessionVariable web
       if (-not $login.token) { throw 'FUNCTIONAL_RECOVERY_FAILED: login did not succeed' }
       $sites = Invoke-RestMethod -Uri "$base/api/sites?limit=1" -WebSession $web -Headers @{ authorization = "JWT $($login.token)" }
@@ -370,7 +374,7 @@ function Do-RestoreInstance {
         if ($owner -eq $NewProject -and (Invoke-Docker -Arguments @('stop', $container) -AllowFail).Exit -eq 0) { $stopped += $container } else { $kept += $container }
       }
     }
-    throw "restore-instance failed: $failure. Preserved for inspection (nothing was deleted): custody '$newCustody', volumes 'illapa_clean_$($NewProject.Substring('illapa-clean-'.Length))_*'. Stopped: $($stopped -join ', '). Still running or unverified: $($kept -join ', '). Remove them by hand only after you have looked."  } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue; if ($restoreLock) { $restoreLock.Dispose() } }
+    throw "restore-instance failed: $failure. Preserved for inspection (nothing was deleted): custody '$newCustody', volumes 'illapa_clean_$($NewProject.Substring('illapa-clean-'.Length))_*'. Stopped: $($stopped -join ', '). Still running or unverified: $($kept -join ', '). Remove them by hand only after you have looked."  } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue }
 }
 
 function Enter-IdentityLock([string]$project) {
