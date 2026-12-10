@@ -137,9 +137,25 @@ function Get-ExpectedMigrations([string]$checkout) {
   $dir = Join-Path $checkout 'apps\cms\src\migrations'
   @(Get-ChildItem -LiteralPath $dir -Filter '2*.ts' | ForEach-Object { $_.BaseName } | Sort-Object)
 }
+# Checks that every migration NAME the candidate ships is recorded as applied. It is not an audit of the schema itself.
 function Assert-SchemaMatches([string[]]$applied, [string[]]$expected) {
   $missing = @($expected | Where-Object { $applied -notcontains $_ })
-  if ($missing.Count) { throw "PostgreSQL schema is behind the candidate: $($missing.Count) migration(s) not applied (first: $($missing[0]))" }
+  if ($missing.Count) { throw "Expected migrations are not applied: $($missing.Count) missing (first: $($missing[0]))" }
+}
+# The restored CMS must be the container that answers on the port: running, the expected image ID, that image's revision label,
+# and the published 127.0.0.1 port. Checked BEFORE any credential is sent and before success is reported.
+function Assert-ContainerIdentity([string]$container, [string]$expectedImageId, [string]$expectedSha, [int]$hostPort) {
+  $r = Invoke-Docker -Arguments @('inspect', '--format', '{{.State.Running}}|{{.Image}}', $container) -AllowFail
+  if ($r.Exit -ne 0) { throw "Container '$container' cannot be inspected" }
+  $parts = (($r.Out -join '').Trim()) -split '\|'
+  if ($parts[0] -ne 'true') { throw "Container '$container' is not running" }
+  if ($parts[1] -ne $expectedImageId) { throw "Container '$container' does not run the expected image ($($parts[1]) instead of $expectedImageId)" }
+  $l = Invoke-Docker -Arguments @('image', 'inspect', '--format', '{{json .Config.Labels}}', $parts[1]) -AllowFail
+  $labels = if ($l.Exit -eq 0) { ($l.Out -join '') | ConvertFrom-Json } else { $null }
+  $revision = if ($labels -and $labels.PSObject.Properties.Name -contains 'org.opencontainers.image.revision') { $labels.'org.opencontainers.image.revision' } else { '' }
+  if ($revision -ne $expectedSha) { throw "The image of '$container' carries revision '$revision', expected '$expectedSha'" }
+  $p = Invoke-Docker -Arguments @('port', $container, '3001/tcp') -AllowFail
+  if ($p.Exit -ne 0 -or -not (@($p.Out) | Where-Object { "$_".Trim() -match "^127\.0\.0\.1:$hostPort$|-> 127\.0\.0\.1:$hostPort$" })) { throw "Container '$container' does not publish 127.0.0.1:$hostPort" }
 }
 
 # ---------- Upgrade journal and phases ----------

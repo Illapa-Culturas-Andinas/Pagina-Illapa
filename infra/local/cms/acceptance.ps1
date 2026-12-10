@@ -325,6 +325,7 @@ function Do-RestoreInstance {
   if (-not $password -and (Test-Path -LiteralPath (Join-Path $custody 'admin_password.dpapi'))) { $password = Read-Protected $custody 'admin_password' }
   $created = $false; $previousProject = $script:Project
   try {
+    Assert-NoReparsePath $newCustody   # every ancestor is checked BEFORE the folder is created
     New-Item -ItemType Directory -Path $newCustody -ErrorAction Stop | Out-Null; $created = $true   # exclusive reservation: it fails if anyone created it meanwhile
     Protect-Custody $newCustody
     foreach ($n in 'postgres_password', 'database_owner_password', 'database_app_password', 'database_readonly_password') { Save-Protected $newCustody $n (New-Hex 24) }
@@ -344,7 +345,7 @@ function Do-RestoreInstance {
     $editorial = [int](Psql $db $NewDatabase 'SELECT count(*) FROM editorial_resources')
     if ($editorial -ne [int]$backup.Manifest.editorial) { throw 'RECOVERY_FAILED: editorial content count differs' }
     $base = "http://127.0.0.1:$NewHostPort"
-    if (-not (Container-Running "$NewProject-cms-1")) { throw 'RECOVERY_FAILED: the restored CMS container is not running; no credentials are sent to whatever answers on that port' }
+    Assert-ContainerIdentity "$NewProject-cms-1" $new.imageId $manifestSha $NewHostPort   # no credential is sent to whatever else answers on that port
     $verdict = 'DATA_RECOVERED_LOGIN_NOT_VERIFIED (no credentials: set ILLAPA_RECOVERY_ADMIN_PASSWORD and pass -AdminEmail to verify a login)'
     $apiSites = 'n/a'
     if ($password -and $email -and $email -ne 'unknown') {
@@ -412,6 +413,7 @@ try {
       # file clean-install uses, plus an exclusive creation of the custody directory).
       $initLock = Enter-IdentityLock $Project
       Assert-InitPreflight $Project
+      Assert-NoReparsePath $custody   # every ancestor is checked BEFORE the folder is created
       New-Item -ItemType Directory -Path $custody -ErrorAction Stop | Out-Null
       Protect-Custody $custody
       foreach ($n in 'postgres_password', 'database_owner_password', 'database_app_password', 'database_readonly_password') { Save-Protected $custody $n (New-Hex 24) }
