@@ -378,12 +378,15 @@ try {
   }
   Check 'a resume from "recreated" restarts a stopped candidate instead of waiting for it' {
     New-Instance; & $std @(); New-Journal 'recreated'
-    $null = Run-Tool @('-Action', 'reconcile', '-Resume')
+    & $std @(@{ match = '^inspect --format \{\{\.Image\}\} .*-cms-1$'; exit = 0; out = @($NEW) })      # the restarted candidate runs the candidate image
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume')
     Assert-True ((Index-Of (Calls) 'up -d --no-deps cms') -ge 0) 'the candidate was started again'
+    Assert-True ($r.Exit -eq 0 -and $r.Text -match 'UPGRADED=') $r.Text
   }
   Check 'a resume from "committed" re-checks the schema against the database before reporting success' {
     New-Instance; & $std @(@{ match = '^inspect --format \{\{\.Image\}\} .*-cms-1$'; exit = 0; out = @($NEW) }, @{ match = 'payload_migrations'; exit = 0; out = @('20260101_000000_first') }); New-Journal 'committed'
-    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -notmatch 'UPGRADED=') $r.Text
+    Write-Json (Join-Path $custody 'identity.json') ([pscustomobject]@{ project = $projName; database = $database; port = $port; sha = $sha; adminEmail = 'a@example.test'; imageTag = "$projName-cms:$sha12"; imageId = $NEW; migrations = @('20260101_000000_first') })   # the record matches: only the schema check can fail
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'Schema|migration' -and $r.Text -notmatch 'UPGRADED=') $r.Text
   }
   Check 'a resume from "committed" refuses a custody record that does not match the running state, and accepts a matching one' {
     New-Instance; & $std @(@{ match = '^inspect --format \{\{\.Image\}\} .*-cms-1$'; exit = 0; out = @($NEW) }); New-Journal 'committed'      # identity still says the old image
@@ -405,7 +408,30 @@ try {
     Assert-True ($r.Exit -ne 0 -and $r.Text -match "Volume 'illapa_clean_fakeproj1_pg' already exists") $r.Text
     Assert-True (-not (Test-Path $custody)) 'no custody was created'
     Assert-True ((Index-Of (Calls) '^compose') -eq -1) 'no compose call was made'
-  }  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
+  }
+  Check 'a resume does not report success while the CMS container is not running' {
+    New-Instance; & $std @(@{ match = '^inspect --format \{\{\.State\.Running\}\} .*-cms-1$'; exit = 0; out = @('false') }, @{ match = '^inspect --format \{\{\.Image\}\} .*-cms-1$'; exit = 0; out = @($NEW) }); New-Journal 'recreated'
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'not running' -and $r.Text -notmatch 'UPGRADED=') $r.Text
+  }
+  Check 'init refuses a container with the identity name even without the Compose label' {
+    New-Instance; Remove-Item $custody -Recurse -Force; & $std @(@{ match = '^ps -a -q --no-trunc --filter name='; exit = 0; out = @(('a' * 64)) })
+    $r = Run-Tool @('-Action', 'init', '-Database', $database, '-HostPort', "$port", '-AdminEmail', 'a@example.test')
+    Assert-True ($r.Exit -ne 0 -and $r.Text -match 'already exists') $r.Text
+    Assert-True (-not (Test-Path $custody)) 'no custody was created'
+  }
+  Check 'a failed restore-instance does not stop a container whose project label is not its own' {
+    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
+    $tag12 = ('f' * 12)
+    & $std @(@{ match = 'pg_restore'; exit = 1; out = @('restore failed') },
+             @{ match = '^volume inspect illapa_clean_fakeproj7_'; exit = 1; out = @('Error response from daemon: no such volume') },
+             @{ match = "^image inspect --format \{\{\.Id\}\} $projName-cms:$tag12$"; exit = 0; out = @($OLD) },
+             @{ match = "^image inspect --format \{\{json \.Config\.Labels\}\} $projName-cms:$tag12$"; exit = 0; out = @('{"org.opencontainers.image.revision":"' + ('f' * 40) + '"}') },
+             @{ match = '^inspect --format \{\{json \.Config\.Labels\}\} illapa-clean-fakeproj7-'; exit = 0; out = @('{"com.docker.compose.project":"somebody-else"}') })
+    $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj7', '-NewDatabase', 'illapa_clean_fakeproj0007', '-NewHostPort', '55797')
+    Assert-True ($r.Exit -ne 0) $r.Text
+    Assert-True (-not (Calls | Where-Object { $_ -match '^stop illapa-clean-fakeproj7-' })) 'a container labelled for another project is never stopped'
+  }
+  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
     New-Instance; Remove-Item $custody -Recurse -Force
     & $std @(@{ match = '^inspect --format \{\{json \.Config\.Labels\}\} '; exit = 0; out = @('{"com.docker.compose.project":"illapa-clean-fakeproj1"}') },
              @{ match = 'range \.Config\.Env'; exit = 0; out = @("ILLAPA_CLEAN_DATABASE=$database") })
