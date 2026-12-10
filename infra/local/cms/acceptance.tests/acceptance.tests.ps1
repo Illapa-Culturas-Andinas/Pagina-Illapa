@@ -160,7 +160,7 @@ try {
     Assert-True ((Test-Path (Join-Path $custody 'upgrade-last.json')) -and -not (Test-Path (Join-Path $custody 'upgrade-journal.json'))) 'journal closed'
   }
   Check 'upgrade stops writes, then backs up, before touching the schema' {
-    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'upgrade')
+    New-Instance; & $std @(); $r = Run-Tool @('-Action', 'upgrade')
     $c = Calls; $stop = Index-Of $c 'stop cms'; $dump = Index-Of $c 'pg_dump'; $migrate = Index-Of $c 'run --rm migrate'
     Assert-True ($stop -ge 0 -and $dump -gt $stop -and $migrate -gt $dump) "quiesce, dump, migrate :: $($r.Text)"
   }
