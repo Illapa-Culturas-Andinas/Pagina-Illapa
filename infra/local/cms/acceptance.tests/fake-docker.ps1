@@ -1,4 +1,4 @@
-﻿# Test double for `docker`: logs every call and answers from a rules file plus a few stateful built-ins.
+# Test double for `docker`: logs every call and answers from a rules file plus a few stateful built-ins.
 # Rules: [{ match: <regex over the joined arguments>, exit: n, out: [..], once: true|false }], evaluated first.
 $all = @($args)
 if ($all.Count -ge 2 -and $all[0] -eq '--context') { $all = @($all | Select-Object -Skip 2) }   # the tool pins the context explicitly
@@ -23,7 +23,8 @@ function Labels-From($list) { $h = @{}; for ($i = 0; $i -lt $list.Count - 1; $i+
 if ($a[0] -eq 'compose' -and $line -match ' stop cms$') { Set-Content (Join-Path $state 'cms-stopped') '1'; exit 0 }
 if ($a[0] -eq 'compose' -and $line -match ' up .*cms') {
   Remove-Item (Join-Path $state 'cms-stopped') -ErrorAction SilentlyContinue
-  Set-Content (Join-Path $state 'cms-image') ($(if ($line -match 'force-recreate') { $env:FAKE_NEW_IMAGE } else { $env:FAKE_OLD_IMAGE }))   # a recreated container runs the image its tag points to
+  $imageFile = Join-Path $state 'cms-image'   # a recreated container runs the image its tag points to; a plain start keeps the container's image
+  if ($line -match 'force-recreate') { Set-Content $imageFile $env:FAKE_NEW_IMAGE } elseif (-not (Test-Path $imageFile)) { Set-Content $imageFile $env:FAKE_OLD_IMAGE }
   exit 0
 }
 if ($a[0] -eq 'inspect' -and $line -match '\{\{\.Image\}\} (\S+)$') { $f = Join-Path $state 'cms-image'; if (Test-Path $f) { (Get-Content $f -Raw).Trim() } else { $env:FAKE_OLD_IMAGE }; exit 0 }
