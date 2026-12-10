@@ -225,6 +225,7 @@ function Do-Forward($id, $next, $journal) {
     }
     if ($journal.phase -eq 'migrated') {
       Invoke-Compose -Arguments @('up', '-d', '--force-recreate', '--no-deps', 'cms') | Out-Null; Wait-Admin $id.port
+      if (-not (Container-Running "$Project-cms-1")) { throw 'The CMS container is not running' }
       if ((Container-Image "$Project-cms-1") -ne $candidateId) { throw 'The running CMS container does not use the candidate image' }
       Set-Phase $custody $journal 'recreated'
     }
@@ -233,6 +234,7 @@ function Do-Forward($id, $next, $journal) {
       # stopped, and success is never declared for a CMS that is not answering on the candidate image.
       Invoke-Compose -Arguments @('up', '-d', '--no-deps', 'cms') | Out-Null
       Wait-Admin $id.port
+      if (-not (Container-Running "$Project-cms-1")) { throw 'The CMS container is not running' }
       if ((Container-Image "$Project-cms-1") -ne $candidateId) { throw 'The running CMS container does not use the candidate image' }
       # Both phases re-check the schema against the database itself and the custody record against what actually runs.
       $applied = Get-Applied $id
@@ -298,16 +300,18 @@ function Do-RestoreInstance {
   # Functional recovery drill: a NEW instance (own identity, own volumes) from a backup, with login and reads checked.
   if (-not $NewProject -or -not $NewDatabase -or -not $NewHostPort) { throw 'restore-instance requires -NewProject, -NewDatabase and -NewHostPort' }
   if ($NewProject -eq $Project) { throw 'The recovered instance must be a different project' }
+  $restoreLock = $null
   $src = Get-Identity; $backup = Resolve-Backup; $manifestSha = [string]$backup.Manifest.sha
   $newCustody = Join-Path $custodyRoot $NewProject
   if (Test-Path -LiteralPath $newCustody) { throw "Custody for '$NewProject' already exists; refusing to overwrite it" }
-  if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--filter', "label=com.docker.compose.project=$NewProject")).Out | Where-Object { $_ }).Count) { throw "Containers already use '$NewProject'" }
+  $restoreLock = Enter-IdentityLock $NewProject
+  Assert-NoProjectResources $NewProject
   # Nothing pre-existing may be written to: every volume of the new project must be absent.
   $suffix = $NewProject.Substring('illapa-clean-'.Length)
   foreach ($kind in 'pg', 'pnpm', 'root_modules', 'app_modules', 'next', 'media') {
     $probe = Invoke-Docker -Arguments @('volume', 'inspect', "illapa_clean_${suffix}_$kind") -AllowFail
     if ($probe.Exit -eq 0) { throw "Volume 'illapa_clean_${suffix}_$kind' already exists; refusing to restore into it" }
-    if (($probe.Out -join ' ') -notmatch '(?i)no such volume') { throw "Could not tell whether volume 'illapa_clean_${suffix}_$kind' exists ($(($probe.Out | Select-Object -First 1))); refusing to continue" }
+    if (($probe.Out -join ' ') -notmatch '(?i)no such volume') { throw "Could not tell whether volume 'illapa_clean_${suffix}_$kind' exists ($(($probe.Out | Select-Object -First 1))); refusing to continue" }
   }
   # The code must be the one the backup was taken with, not whatever the source runs today.
   $srcTag = $null
@@ -340,6 +344,7 @@ function Do-RestoreInstance {
     $editorial = [int](Psql $db $NewDatabase 'SELECT count(*) FROM editorial_resources')
     if ($editorial -ne [int]$backup.Manifest.editorial) { throw 'RECOVERY_FAILED: editorial content count differs' }
     $base = "http://127.0.0.1:$NewHostPort"
+    if (-not (Container-Running "$NewProject-cms-1")) { throw 'RECOVERY_FAILED: the restored CMS container is not running; no credentials are sent to whatever answers on that port' }
     $verdict = 'DATA_RECOVERED_LOGIN_NOT_VERIFIED (no credentials: set ILLAPA_RECOVERY_ADMIN_PASSWORD and pass -AdminEmail to verify a login)'
     $apiSites = 'n/a'
     if ($password -and $email -and $email -ne 'unknown') {
@@ -364,7 +369,7 @@ function Do-RestoreInstance {
         if ($owner -eq $NewProject -and (Invoke-Docker -Arguments @('stop', $container) -AllowFail).Exit -eq 0) { $stopped += $container } else { $kept += $container }
       }
     }
-    throw "restore-instance failed: $failure. Preserved for inspection (nothing was deleted): custody '$newCustody', volumes 'illapa_clean_$($NewProject.Substring('illapa-clean-'.Length))_*'. Stopped: $($stopped -join ', '). Still running or unverified: $($kept -join ', '). Remove them by hand only after you have looked."  } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue }
+    throw "restore-instance failed: $failure. Preserved for inspection (nothing was deleted): custody '$newCustody', volumes 'illapa_clean_$($NewProject.Substring('illapa-clean-'.Length))_*'. Stopped: $($stopped -join ', '). Still running or unverified: $($kept -join ', '). Remove them by hand only after you have looked."  } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue; if ($restoreLock) { $restoreLock.Dispose() } }
 }
 
 function Enter-IdentityLock([string]$project) {
@@ -374,14 +379,19 @@ function Enter-IdentityLock([string]$project) {
   try { [IO.File]::Open((Join-Path $dir "$project.lock"), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
   catch { throw "Another operation already holds the identity lock for '$project'" }
 }
-function Assert-InitPreflight([string]$project) {
-  if (Test-Path -LiteralPath $custody) { throw "Custody for '$project' already exists (complete or partial); init never reuses it. Nothing was changed." }
+function Assert-NoProjectResources([string]$project) {
   if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--no-trunc', '--filter', "label=com.docker.compose.project=$project")).Out | Where-Object { $_ }).Count) { throw "Containers already use identity '$project'" }
+  # A container with the same NAME but without the Compose label would only fail at the last 'up', after secrets and PostgreSQL exist.
+  if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--no-trunc', '--filter', "name=^/$project-")).Out | Where-Object { $_ }).Count) { throw "A container named '$project-*' already exists" }
   if (@((Invoke-Docker -Arguments @('network', 'ls', '--quiet', '--no-trunc', '--filter', "label=com.docker.compose.project=$project")).Out | Where-Object { $_ }).Count) { throw "Networks already use identity '$project'" }
   if (@((Invoke-Docker -Arguments @('network', 'ls', '--format', '{{.Name}}')).Out) -contains "${project}_backend") { throw "Network name already exists for identity '$project'" }
   $suffix = $project.Substring('illapa-clean-'.Length)
   $volumes = @((Invoke-Docker -Arguments @('volume', 'ls', '--format', '{{.Name}}')).Out | ForEach-Object { "$_".Trim() })
   foreach ($kind in 'pg', 'pnpm', 'root_modules', 'app_modules', 'next', 'media') { if ($volumes -contains "illapa_clean_${suffix}_$kind") { throw "Volume 'illapa_clean_${suffix}_$kind' already exists for this identity" } }
+}
+function Assert-InitPreflight([string]$project) {
+  if (Test-Path -LiteralPath $custody) { throw "Custody for '$project' already exists (complete or partial); init never reuses it. Nothing was changed." }
+  Assert-NoProjectResources $project
 }
 
 $operationLock = $null; $initLock = $null
