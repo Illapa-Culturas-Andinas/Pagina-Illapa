@@ -53,7 +53,24 @@ try {
     Remove-Owned -Type container -Name 'illapa-rc-r1' -Kind 'restore-check' -Run 'r1'
     Assert-True ($script:calls | Where-Object { $_ -like 'rm -f -v illapa-rc-r1' }) 'docker rm was expected'
   }
-  $script:Docker = $null
+  Check 'the restored container identity is checked (running, image ID, revision label, published port) before credentials are sent' {
+    $img = 'sha256:' + ('c' * 64); $sha40 = 'e' * 40
+    function Mock([string]$running = 'true', [string]$imageId = $img, [string]$revision = $sha40, [string]$port = '127.0.0.1:55743', [int]$portExit = 0) {
+      $script:Docker = { param($a)
+        if ($a[0] -eq 'inspect') { return @{ Exit = 0; Out = @("$($script:m.running)|$($script:m.imageId)") } }
+        if ($a[0] -eq 'image') { return @{ Exit = 0; Out = @('{"org.opencontainers.image.revision":"' + $script:m.revision + '"}') } }
+        if ($a[0] -eq 'port') { return @{ Exit = $script:m.portExit; Out = @($script:m.port) } }
+        @{ Exit = 0; Out = @() } }
+      $script:m = @{ running = $running; imageId = $imageId; revision = $revision; port = $port; portExit = $portExit }
+    }
+    Mock; Assert-ContainerIdentity 'c' $img $sha40 55743
+    Mock 'false'; Assert-Throws { Assert-ContainerIdentity 'c' $img $sha40 55743 } 'not running'
+    Mock 'true' ('sha256:' + ('d' * 64)); Assert-Throws { Assert-ContainerIdentity 'c' $img $sha40 55743 } 'expected image'
+    Mock 'true' $img ('9' * 40); Assert-Throws { Assert-ContainerIdentity 'c' $img $sha40 55743 } 'revision'
+    Mock 'true' $img $sha40 '127.0.0.1:55999'; Assert-Throws { Assert-ContainerIdentity 'c' $img $sha40 55743 } 'does not publish'
+    Mock 'true' $img $sha40 '0.0.0.0:55743'; Assert-Throws { Assert-ContainerIdentity 'c' $img $sha40 55743 } 'does not publish'
+    $script:Docker = $null
+  }  $script:Docker = $null
 
   $real = Join-Path $work 'real'; $target = Join-Path $work 'target'
   New-Item -ItemType Directory -Force $real, $target | Out-Null
@@ -86,7 +103,7 @@ try {
     Assert-Throws { Assert-InsideCustody $custody (Join-Path $work 'elsewhere.txt') } 'outside the custody'
   }
   Check 'the schema must contain every migration of the candidate' {
-    Assert-Throws { Assert-SchemaMatches @('a') @('a', 'b') } 'behind the candidate'
+    Assert-Throws { Assert-SchemaMatches @('a') @('a', 'b') } 'Expected migrations are not applied'
     Assert-SchemaMatches @('a', 'b', 'c') @('a', 'b')
   }
   Check 'image rollback is only allowed before the migration phase' {
@@ -431,7 +448,17 @@ try {
     Assert-True ($r.Exit -ne 0) $r.Text
     Assert-True (-not (Calls | Where-Object { $_ -match '^stop illapa-clean-fakeproj7-' })) 'a container labelled for another project is never stopped'
   }
-  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
+  Check 'init refuses a custody root reached through a junction before it creates any folder' {
+    New-Instance; Remove-Item $custody -Recurse -Force
+    $acceptanceRoot = Join-Path $localAppData 'Illapa\acceptance'; $aside = Join-Path $work 'acceptance-aside'; $elsewhere = Join-Path $work 'elsewhere'
+    New-Item -ItemType Directory -Force $elsewhere | Out-Null; Move-Item $acceptanceRoot $aside; & cmd /c mklink /J $acceptanceRoot $elsewhere | Out-Null
+    try {
+      & $std @(); $r = Run-Tool @('-Action', 'init', '-Database', $database, '-HostPort', "$port", '-AdminEmail', 'a@example.test')
+      Assert-True ($r.Exit -ne 0 -and $r.Text -match 'reparse point') $r.Text
+      Assert-True (@(Get-ChildItem $elsewhere -Force).Count -eq 0) 'nothing was created behind the junction'
+      Assert-True ((Index-Of (Calls) '^compose') -eq -1) 'no compose call was made'
+    } finally { & cmd /c rmdir $acceptanceRoot | Out-Null; Move-Item $aside $acceptanceRoot }
+  }  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
     New-Instance; Remove-Item $custody -Recurse -Force
     & $std @(@{ match = '^inspect --format \{\{json \.Config\.Labels\}\} '; exit = 0; out = @('{"com.docker.compose.project":"illapa-clean-fakeproj1"}') },
              @{ match = 'range \.Config\.Env'; exit = 0; out = @("ILLAPA_CLEAN_DATABASE=$database") })
