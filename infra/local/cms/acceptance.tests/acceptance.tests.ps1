@@ -162,7 +162,7 @@ try {
   Check 'upgrade stops writes, then backs up, before touching the schema' {
     New-Instance; & $std @(); $null = Run-Tool @('-Action', 'upgrade')
     $c = Calls; $stop = Index-Of $c 'stop cms'; $dump = Index-Of $c 'pg_dump'; $migrate = Index-Of $c 'run --rm migrate'
-    Assert-True ($stop -ge 0 -and $dump -gt $stop -and $migrate -gt $dump) 'quiesce, dump, migrate'
+    Assert-True ($stop -ge 0 -and $dump -gt $stop -and $migrate -gt $dump) "quiesce, dump, migrate :: $($r.Text)"
   }
   Check 'a failed build rolls the image back (verified) and never reaches the migration' {
     New-Instance; & $std @(@{ match = 'build cms'; exit = 1; out = @('build error') })
@@ -260,13 +260,6 @@ try {
     Assert-True ($queries.Count -ge 1) 'the restored database was queried'
     Assert-True (-not ($queries | Where-Object { $_ -notmatch 'psql -U postgres ' })) 'every query uses -U postgres'
   }
-  Check 'restore-check queries its throwaway PostgreSQL as that container superuser, never as the instance role' {
-    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup'); & $std @()
-    $null = Run-Tool @('-Action', 'restore-check')      # it may still fail later on the fake media; the queries must already be right
-    $queries = @(Calls | Where-Object { $_ -match 'psql .*-d restorecheck' })
-    Assert-True ($queries.Count -ge 1) 'the restored database was queried'
-    Assert-True (-not ($queries | Where-Object { $_ -notmatch 'psql -U postgres ' })) 'every query uses -U postgres'
-  }
   Check 'a manifest that does not match its files is refused' {
     New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
     $dump = @(Get-ChildItem (Join-Path $custody 'backups') -Filter *.dump)[-1]
@@ -347,7 +340,7 @@ try {
     $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj3', '-NewDatabase', 'illapa_clean_fakeproj0003', '-NewHostPort', '55793')
     Assert-True ($r.Exit -ne 0 -and $r.Text -match "backup's SHA") $r.Text
   }
-  Check 'a failed restore-instance removes only what it created, by name, and never runs compose down' {
+  Check 'a failed restore-instance preserves volumes, custody and evidence; it only stops verified containers' {
     New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
     $tag12 = ('f' * 12)
     & $std @(@{ match = 'pg_restore'; exit = 1; out = @('restore failed') },
@@ -359,9 +352,10 @@ try {
     Assert-True ($r.Exit -ne 0 -and $r.Text -match 'pg_restore|restore failed') $r.Text
     $c = Calls
     Assert-True (-not ($c | Where-Object { $_ -match ' down ' })) 'compose down must never be used for cleanup'
-    Assert-True ($c | Where-Object { $_ -eq 'volume rm -f illapa_clean_fakeproj4_pg' }) 'the new project volume was removed by name'
-    Assert-True (-not ($c | Where-Object { $_ -match 'volume rm .*fakeproj1' })) 'the source volumes are never touched'
-    Assert-True (-not (Test-Path (Join-Path $localAppData 'Illapa\acceptance\illapa-clean-fakeproj4'))) 'the new custody was removed after a complete cleanup'
+    Assert-True (-not ($c | Where-Object { $_ -match '^(volume rm|volume prune|system prune|rm ) ?' })) 'nothing persistent or removable is deleted automatically'
+    Assert-True ($c | Where-Object { $_ -match '^stop illapa-clean-fakeproj4-' }) 'only verified containers of that project are stopped'
+    Assert-True (Test-Path (Join-Path $localAppData 'Illapa\acceptance\illapa-clean-fakeproj4')) 'the custody of the failed attempt is kept as evidence'
+    Assert-True ($r.Text -match 'nothing was deleted') $r.Text
   }
   Check 'restore-instance refuses a tagged image whose revision label is another SHA' {
     New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
@@ -387,47 +381,31 @@ try {
     $null = Run-Tool @('-Action', 'reconcile', '-Resume')
     Assert-True ((Index-Of (Calls) 'up -d --no-deps cms') -ge 0) 'the candidate was started again'
   }
-  Check 'a failed restore-instance removes only what it created, by name, and never runs compose down' {
-    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
-    $tag12 = ('f' * 12)
-    & $std @(@{ match = 'pg_restore'; exit = 1; out = @('restore failed') },
-             @{ match = '^volume inspect illapa_clean_fakeproj4_'; exit = 1; out = @('Error response from daemon: get illapa_clean_fakeproj4_pg: no such volume') },
-             @{ match = "^image inspect --format \{\{\.Id\}\} $projName-cms:$tag12$"; exit = 0; out = @($OLD) },
-             @{ match = "^image inspect --format \{\{json \.Config\.Labels\}\} $projName-cms:$tag12$"; exit = 0; out = @('{"org.opencontainers.image.revision":"' + ('f' * 40) + '"}') },
-             @{ match = '^inspect --format \{\{json \.Config\.Labels\}\} illapa-clean-fakeproj4-'; exit = 0; out = @('{"com.docker.compose.project":"illapa-clean-fakeproj4"}') })
-    $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj4', '-NewDatabase', 'illapa_clean_fakeproj0004', '-NewHostPort', '55794')
-    Assert-True ($r.Exit -ne 0 -and $r.Text -match 'pg_restore|restore failed') $r.Text
-    $c = Calls
-    Assert-True (-not ($c | Where-Object { $_ -match ' down ' })) 'compose down must never be used for cleanup'
-    Assert-True ($c | Where-Object { $_ -eq 'volume rm -f illapa_clean_fakeproj4_pg' }) 'the new project volume was removed by name'
-    Assert-True (-not ($c | Where-Object { $_ -match 'volume rm .*fakeproj1' })) 'the source volumes are never touched'
-    Assert-True (-not (Test-Path (Join-Path $localAppData 'Illapa\acceptance\illapa-clean-fakeproj4'))) 'the new custody was removed after a complete cleanup'
+  Check 'a resume from "committed" re-checks the schema against the database before reporting success' {
+    New-Instance; & $std @(@{ match = '^inspect --format \{\{\.Image\}\} .*-cms-1$'; exit = 0; out = @($NEW) }, @{ match = 'payload_migrations'; exit = 0; out = @('20260101_000000_first') }); New-Journal 'committed'
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -notmatch 'UPGRADED=') $r.Text
   }
-  Check 'restore-instance refuses a tagged image whose revision label is another SHA' {
-    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
-    $tag12 = ('f' * 12)
-    & $std @(@{ match = '^volume inspect illapa_clean_fakeproj5_'; exit = 1; out = @('no such volume') },
-             @{ match = "^image inspect --format \{\{\.Id\}\} $projName-cms:$tag12$"; exit = 0; out = @($OLD) },
-             @{ match = "^image inspect --format \{\{json \.Config\.Labels\}\} $projName-cms:$tag12$"; exit = 0; out = @('{"org.opencontainers.image.revision":"' + ('9' * 40) + '"}') })
-    $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj5', '-NewDatabase', 'illapa_clean_fakeproj0005', '-NewHostPort', '55795')
-    Assert-True ($r.Exit -ne 0 -and $r.Text -match 'carries the backup') $r.Text
+  Check 'a resume from "committed" refuses a custody record that does not match the running state, and accepts a matching one' {
+    New-Instance; & $std @(@{ match = '^inspect --format \{\{\.Image\}\} .*-cms-1$'; exit = 0; out = @($NEW) }); New-Journal 'committed'      # identity still says the old image
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'custody record does not match' -and $r.Text -notmatch 'UPGRADED=') $r.Text
+    New-Instance; & $std @(@{ match = '^inspect --format \{\{\.Image\}\} .*-cms-1$'; exit = 0; out = @($NEW) }); New-Journal 'committed'
+    Write-Json (Join-Path $custody 'identity.json') ([pscustomobject]@{ project = $projName; database = $database; port = $port; sha = $sha; adminEmail = 'a@example.test'; imageTag = "$projName-cms:$sha12"; imageId = $NEW; migrations = @('20260101_000000_first', '20260102_000000_second') })
+    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -eq 0 -and $r.Text -match 'UPGRADED=') $r.Text
   }
-  Check 'an unreadable volume probe is not mistaken for absence' {
-    New-Instance; & $std @(); $null = Run-Tool @('-Action', 'backup')
-    & $std @(@{ match = '^volume inspect illapa_clean_fakeproj6_'; exit = 1; out = @('Cannot connect to the Docker daemon') })
-    $r = Run-Tool @('-Action', 'restore-instance', '-NewProject', 'illapa-clean-fakeproj6', '-NewDatabase', 'illapa_clean_fakeproj0006', '-NewHostPort', '55796')
-    Assert-True ($r.Exit -ne 0 -and $r.Text -match 'Could not tell whether volume') $r.Text
+  Check 'init refuses a partial custody before any secret exists or any container starts' {
+    New-Instance; Remove-Item (Join-Path $custody 'identity.json') -Force; & $std @(); $before = @(Get-ChildItem $custody).Count
+    $r = Run-Tool @('-Action', 'init', '-Database', $database, '-HostPort', "$port", '-AdminEmail', 'a@example.test')
+    Assert-True ($r.Exit -ne 0 -and $r.Text -match 'already exists') $r.Text
+    Assert-True (@(Get-ChildItem $custody).Count -eq $before) 'no secret was added'
+    Assert-True ((Index-Of (Calls) '^compose') -eq -1) 'no compose call was made'
   }
-  Check 'a resume from "committed" still verifies the candidate before reporting success' {
-    New-Instance; & $std @(); New-Journal 'committed'      # the fake CMS reports the OLD image
-    $r = Run-Tool @('-Action', 'reconcile', '-Resume'); Assert-True ($r.Exit -ne 0 -and $r.Text -match 'does not use the candidate image' -and $r.Text -notmatch 'UPGRADED=') $r.Text
-  }
-  Check 'a resume from "recreated" restarts a stopped candidate instead of waiting for it' {
-    New-Instance; & $std @(); New-Journal 'recreated'
-    $null = Run-Tool @('-Action', 'reconcile', '-Resume')
-    Assert-True ((Index-Of (Calls) 'up -d --no-deps cms') -ge 0) 'the candidate was started again'
-  }
-  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
+  Check 'init refuses a pre-existing named volume of the identity and creates no custody' {
+    New-Instance; Remove-Item $custody -Recurse -Force; & $std @(@{ match = '^volume ls --format'; exit = 0; out = @('illapa_clean_fakeproj1_pg') })
+    $r = Run-Tool @('-Action', 'init', '-Database', $database, '-HostPort', "$port", '-AdminEmail', 'a@example.test')
+    Assert-True ($r.Exit -ne 0 -and $r.Text -match "Volume 'illapa_clean_fakeproj1_pg' already exists") $r.Text
+    Assert-True (-not (Test-Path $custody)) 'no custody was created'
+    Assert-True ((Index-Of (Calls) '^compose') -eq -1) 'no compose call was made'
+  }  Check 'adopt validates ownership with an unquoted template and never reaches a quoted key' {
     New-Instance; Remove-Item $custody -Recurse -Force
     & $std @(@{ match = '^inspect --format \{\{json \.Config\.Labels\}\} '; exit = 0; out = @('{"com.docker.compose.project":"illapa-clean-fakeproj1"}') },
              @{ match = 'range \.Config\.Env'; exit = 0; out = @("ILLAPA_CLEAN_DATABASE=$database") })
