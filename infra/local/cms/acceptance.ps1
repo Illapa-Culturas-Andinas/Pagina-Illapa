@@ -70,7 +70,7 @@ function Clear-Secrets {
   foreach ($e in $secretNames.Keys) { Remove-Item "Env:$e" -ErrorAction SilentlyContinue }
   Remove-Item Env:ILLAPA_CLEAN_SECRET_ADMIN_EMAIL, Env:ILLAPA_CLEAN_SECRET_ADMIN_PASSWORD -ErrorAction SilentlyContinue
 }
-function Psql([string]$container, [string]$database, [string]$sql) { Docker-Text @('exec', $container, 'psql', '-U', 'illapa', '-d', $database, '-Atc', $sql) }
+function Psql([string]$container, [string]$database, [string]$sql, [string]$user = 'illapa') { Docker-Text @('exec', $container, 'psql', '-U', $user, '-d', $database, '-Atc', $sql) }
 function Get-Applied($id) { @((Psql "$Project-postgres-1" $id.database 'SELECT name FROM payload_migrations ORDER BY name') -split "`n" | Where-Object { $_ }) }
 function Image-IdOf([string]$ref) { $r = Invoke-Docker -Arguments @('image', 'inspect', '--format', '{{.Id}}', $ref) -AllowFail; if ($r.Exit -eq 0) { ($r.Out -join '').Trim() } else { '' } }
 function Image-Sha([string]$ref) {
@@ -228,14 +228,18 @@ function Do-Forward($id, $next, $journal) {
       if ((Container-Image "$Project-cms-1") -ne $candidateId) { throw 'The running CMS container does not use the candidate image' }
       Set-Phase $custody $journal 'recreated'
     }
-    if ($journal.phase -eq 'recreated') {
-      # Always re-verified, also when resuming: success is never declared for a CMS that is not answering on the candidate image.
+    if ($journal.phase -in @('recreated', 'committed')) {
+      # Always re-verified, also when resuming and also when only the archiving step was left: the candidate is (re)started if it
+      # stopped, and success is never declared for a CMS that is not answering on the candidate image.
+      Invoke-Compose -Arguments @('up', '-d', '--no-deps', 'cms') | Out-Null
       Wait-Admin $id.port
       if ((Container-Image "$Project-cms-1") -ne $candidateId) { throw 'The running CMS container does not use the candidate image' }
-      if (-not $next.migrations -or @($next.migrations).Count -eq 0) { $next.migrations = Get-Applied $id }
-      Assert-SchemaMatches $next.migrations (Get-ExpectedMigrations $repoRoot)
-      Write-Json (Join-Path $custody 'identity.json') $next            # atomic; the journal is closed only after this succeeds
-      Set-Phase $custody $journal 'committed'
+      if ($journal.phase -eq 'recreated') {
+        if (-not $next.migrations -or @($next.migrations).Count -eq 0) { $next.migrations = Get-Applied $id }
+        Assert-SchemaMatches $next.migrations (Get-ExpectedMigrations $repoRoot)
+        Write-Json (Join-Path $custody 'identity.json') $next            # atomic; the journal is closed only after this succeeds
+        Set-Phase $custody $journal 'committed'
+      }
     }
     Move-Item -LiteralPath (Join-Path $custody 'upgrade-journal.json') -Destination (Join-Path $custody 'upgrade-last.json') -Force
     Write-Output "UPGRADED=$Project SHA=$($next.sha) IMAGE=$($next.imageTag)"
@@ -273,9 +277,9 @@ function Do-RestoreCheck {
     Invoke-Docker -Arguments @('cp', $backup.Dump, "${name}:/tmp/restore.dump") | Out-Null
     Invoke-Docker -Arguments @('exec', $name, 'pg_restore', '-U', 'postgres', '-d', 'restorecheck', '--no-owner', '--no-privileges', '--exit-on-error', '/tmp/restore.dump') | Out-Null
     $m = $backup.Manifest
-    $counts = @{ users = [int](Psql $name 'restorecheck' 'SELECT count(*) FROM users'); sites = [int](Psql $name 'restorecheck' 'SELECT count(*) FROM sites'); editorial = [int](Psql $name 'restorecheck' 'SELECT count(*) FROM editorial_resources') }
+    $counts = @{ users = [int](Psql $name 'restorecheck' 'SELECT count(*) FROM users' 'postgres'); sites = [int](Psql $name 'restorecheck' 'SELECT count(*) FROM sites' 'postgres'); editorial = [int](Psql $name 'restorecheck' 'SELECT count(*) FROM editorial_resources' 'postgres') }
     foreach ($k in 'users', 'sites', 'editorial') { if ($counts[$k] -ne [int]$m.$k) { throw "Restored $k ($($counts[$k])) differs from the manifest ($($m.$k))" } }
-    $applied = @((Psql $name 'restorecheck' 'SELECT name FROM payload_migrations ORDER BY name') -split "`n" | Where-Object { $_ })
+    $applied = @((Psql $name 'restorecheck' 'SELECT name FROM payload_migrations ORDER BY name' 'postgres') -split "`n" | Where-Object { $_ })
     if (Compare-Object @($m.migrations) $applied) { throw 'The restored migration list differs from the manifest' }
     $files = Restore-MediaIntoVolume $backup $volume $run
     Write-Output "RESTORE_CHECK=ok USERS=$($counts.users) SITES=$($counts.sites) EDITORIAL=$($counts.editorial) MIGRATIONS=$($applied.Count) MEDIA_FILES_RESTORED_AND_HASHED=$files FROM=$($backup.Dump)"
@@ -293,22 +297,27 @@ function Do-RestoreInstance {
   if (Test-Path -LiteralPath $newCustody) { throw "Custody for '$NewProject' already exists; refusing to overwrite it" }
   if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--filter', "label=com.docker.compose.project=$NewProject")).Out | Where-Object { $_ }).Count) { throw "Containers already use '$NewProject'" }
   # Nothing pre-existing may be written to: every volume of the new project must be absent.
-  $suffix = $NewProject.Substring('illapa-clean-'.Length)
+  $suffix = $NewProject.Substring('illapa-clean-'.Length); $freshVolumes = @()
   foreach ($kind in 'pg', 'pnpm', 'root_modules', 'app_modules', 'next', 'media') {
-    if ((Invoke-Docker -Arguments @('volume', 'inspect', "illapa_clean_${suffix}_$kind") -AllowFail).Exit -eq 0) { throw "Volume 'illapa_clean_${suffix}_$kind' already exists; refusing to restore into it" }
+    $probe = Invoke-Docker -Arguments @('volume', 'inspect', "illapa_clean_${suffix}_$kind") -AllowFail
+    if ($probe.Exit -eq 0) { throw "Volume 'illapa_clean_${suffix}_$kind' already exists; refusing to restore into it" }
+    if (($probe.Out -join ' ') -notmatch '(?i)no such volume') { throw "Could not tell whether volume 'illapa_clean_${suffix}_$kind' exists ($(($probe.Out | Select-Object -First 1))); refusing to continue" }
+    $freshVolumes += "illapa_clean_${suffix}_$kind"
   }
   # The code must be the one the backup was taken with, not whatever the source runs today.
   $srcTag = $null
-  if ($manifestSha -match '^[0-9a-f]{40}$' -and (Image-IdOf (Get-ImageTag $Project $manifestSha))) { $srcTag = Get-ImageTag $Project $manifestSha }
-  elseif ($manifestSha -eq [string]$src.sha -and $src.PSObject.Properties.Name -contains 'imageTag' -and $src.imageTag) { $srcTag = [string]$src.imageTag }
-  if (-not $srcTag) { throw "The image for the backup's SHA ($manifestSha) is not available locally; refusing to open the data with different code" }
+  if ($manifestSha -match '^[0-9a-f]{40}$' -and (Image-IdOf (Get-ImageTag $Project $manifestSha)) -and (Image-Sha (Get-ImageTag $Project $manifestSha)) -eq $manifestSha) { $srcTag = Get-ImageTag $Project $manifestSha }
+  elseif ($manifestSha -eq [string]$src.sha -and $src.PSObject.Properties.Name -contains 'imageTag' -and $src.imageTag -and
+         (Image-IdOf ([string]$src.imageTag)) -eq [string]$src.imageId -and (Image-Sha ([string]$src.imageTag)) -eq $manifestSha) { $srcTag = [string]$src.imageTag }
+  if (-not $srcTag) { throw "No local image carries the backup's SHA ($manifestSha) as its revision label; refusing to open the data with different code" }
   $newTag = Get-ImageTag $NewProject $manifestSha
   $email = if ($AdminEmail) { $AdminEmail } else { [string]$src.adminEmail }
   $password = $env:ILLAPA_RECOVERY_ADMIN_PASSWORD
   if (-not $password -and (Test-Path -LiteralPath (Join-Path $custody 'admin_password.dpapi'))) { $password = Read-Protected $custody 'admin_password' }
   $created = $false; $previousProject = $script:Project
   try {
-    Protect-Custody $newCustody; $created = $true
+    New-Item -ItemType Directory -Path $newCustody -ErrorAction Stop | Out-Null; $created = $true   # exclusive reservation: it fails if anyone created it meanwhile
+    Protect-Custody $newCustody
     foreach ($n in 'postgres_password', 'database_owner_password', 'database_app_password', 'database_readonly_password') { Save-Protected $newCustody $n (New-Hex 24) }
     foreach ($n in 'payload_secret', 'attestation_key_id', 'attestation_key') { Save-Protected $newCustody $n (Read-Protected $custody $n) }   # the data is bound to these
     Invoke-Docker -Arguments @('tag', $srcTag, $newTag) | Out-Null
@@ -339,12 +348,21 @@ function Do-RestoreInstance {
     Write-Output "$verdict URL=$base/admin API_SITES=$apiSites EDITORIAL=$editorial MEDIA_FILES=$files"
   } catch {
     $failure = $_.Exception.Message
+    $leftovers = @()
     if ($created) {
-      # Everything here was created by this run (the project, its volumes and its custody were verified absent before).
-      try { $script:Project = $NewProject; Invoke-Compose -Arguments @('down', '-v', '--remove-orphans') -AllowFail | Out-Null } catch { }
-      Remove-Item -LiteralPath $newCustody -Recurse -Force -ErrorAction SilentlyContinue
+      # Only resources this run created, by explicit name: the project, its volumes and its custody were verified absent before.
+      foreach ($container in "$NewProject-cms-1", "$NewProject-postgres-1") {
+        $labels = (Invoke-Docker -Arguments @('inspect', '--format', '{{json .Config.Labels}}', $container) -AllowFail)
+        if ($labels.Exit -eq 0) {
+          $owner = (($labels.Out -join '') | ConvertFrom-Json).'com.docker.compose.project'
+          if ($owner -eq $NewProject) { if ((Invoke-Docker -Arguments @('rm', '-f', '-v', $container) -AllowFail).Exit -ne 0) { $leftovers += "container $container" } } else { $leftovers += "container $container (not ours)" }
+        }
+      }
+      foreach ($volume in $freshVolumes) { if ((Invoke-Docker -Arguments @('volume', 'rm', '-f', $volume) -AllowFail).Exit -ne 0) { $leftovers += "volume $volume" } }
+      if (-not $leftovers.Count) { Remove-Item -LiteralPath $newCustody -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    throw "restore-instance failed and its own new resources were removed: $failure"
+    if ($leftovers.Count) { throw "restore-instance failed: $failure. Cleanup was incomplete and the new custody was KEPT; remove by hand: $($leftovers -join ', ')" }
+    throw "restore-instance failed and the resources it created were removed: $failure"
   } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue }
 }
 
