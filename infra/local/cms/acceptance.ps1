@@ -234,11 +234,17 @@ function Do-Forward($id, $next, $journal) {
       Invoke-Compose -Arguments @('up', '-d', '--no-deps', 'cms') | Out-Null
       Wait-Admin $id.port
       if ((Container-Image "$Project-cms-1") -ne $candidateId) { throw 'The running CMS container does not use the candidate image' }
+      # Both phases re-check the schema against the database itself and the custody record against what actually runs.
+      $applied = Get-Applied $id
+      Assert-SchemaMatches $applied (Get-ExpectedMigrations $repoRoot)
+      $next.migrations = $applied
       if ($journal.phase -eq 'recreated') {
-        if (-not $next.migrations -or @($next.migrations).Count -eq 0) { $next.migrations = Get-Applied $id }
-        Assert-SchemaMatches $next.migrations (Get-ExpectedMigrations $repoRoot)
         Write-Json (Join-Path $custody 'identity.json') $next            # atomic; the journal is closed only after this succeeds
         Set-Phase $custody $journal 'committed'
+      }
+      $recorded = Get-Identity
+      if ([string]$recorded.sha -ne [string]$next.sha -or [string]$recorded.imageId -ne $candidateId -or [string]$recorded.imageTag -ne [string]$next.imageTag -or (Compare-Object @($recorded.migrations) @($applied))) {
+        throw "The custody record does not match the verified running state (sha/image/migrations); the journal was kept"
       }
     }
     Move-Item -LiteralPath (Join-Path $custody 'upgrade-journal.json') -Destination (Join-Path $custody 'upgrade-last.json') -Force
@@ -297,12 +303,11 @@ function Do-RestoreInstance {
   if (Test-Path -LiteralPath $newCustody) { throw "Custody for '$NewProject' already exists; refusing to overwrite it" }
   if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--filter', "label=com.docker.compose.project=$NewProject")).Out | Where-Object { $_ }).Count) { throw "Containers already use '$NewProject'" }
   # Nothing pre-existing may be written to: every volume of the new project must be absent.
-  $suffix = $NewProject.Substring('illapa-clean-'.Length); $freshVolumes = @()
+  $suffix = $NewProject.Substring('illapa-clean-'.Length)
   foreach ($kind in 'pg', 'pnpm', 'root_modules', 'app_modules', 'next', 'media') {
     $probe = Invoke-Docker -Arguments @('volume', 'inspect', "illapa_clean_${suffix}_$kind") -AllowFail
     if ($probe.Exit -eq 0) { throw "Volume 'illapa_clean_${suffix}_$kind' already exists; refusing to restore into it" }
-    if (($probe.Out -join ' ') -notmatch '(?i)no such volume') { throw "Could not tell whether volume 'illapa_clean_${suffix}_$kind' exists ($(($probe.Out | Select-Object -First 1))); refusing to continue" }
-    $freshVolumes += "illapa_clean_${suffix}_$kind"
+    if (($probe.Out -join ' ') -notmatch '(?i)no such volume') { throw "Could not tell whether volume 'illapa_clean_${suffix}_$kind' exists ($(($probe.Out | Select-Object -First 1))); refusing to continue" }
   }
   # The code must be the one the backup was taken with, not whatever the source runs today.
   $srcTag = $null
@@ -348,25 +353,38 @@ function Do-RestoreInstance {
     Write-Output "$verdict URL=$base/admin API_SITES=$apiSites EDITORIAL=$editorial MEDIA_FILES=$files"
   } catch {
     $failure = $_.Exception.Message
-    $leftovers = @()
+    # Failure policy: PRESERVE. Nothing persistent is deleted automatically (no volume, no custody, no data): the evidence of the
+    # failed attempt stays for inspection. Only containers whose compose-project label is verified as this run's are STOPPED.
+    $stopped = @(); $kept = @()
     if ($created) {
-      # Only resources this run created, by explicit name: the project, its volumes and its custody were verified absent before.
       foreach ($container in "$NewProject-cms-1", "$NewProject-postgres-1") {
         $labels = (Invoke-Docker -Arguments @('inspect', '--format', '{{json .Config.Labels}}', $container) -AllowFail)
-        if ($labels.Exit -eq 0) {
-          $owner = (($labels.Out -join '') | ConvertFrom-Json).'com.docker.compose.project'
-          if ($owner -eq $NewProject) { if ((Invoke-Docker -Arguments @('rm', '-f', '-v', $container) -AllowFail).Exit -ne 0) { $leftovers += "container $container" } } else { $leftovers += "container $container (not ours)" }
-        }
+        if ($labels.Exit -ne 0) { continue }
+        $owner = (($labels.Out -join '') | ConvertFrom-Json).'com.docker.compose.project'
+        if ($owner -eq $NewProject -and (Invoke-Docker -Arguments @('stop', $container) -AllowFail).Exit -eq 0) { $stopped += $container } else { $kept += $container }
       }
-      foreach ($volume in $freshVolumes) { if ((Invoke-Docker -Arguments @('volume', 'rm', '-f', $volume) -AllowFail).Exit -ne 0) { $leftovers += "volume $volume" } }
-      if (-not $leftovers.Count) { Remove-Item -LiteralPath $newCustody -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    if ($leftovers.Count) { throw "restore-instance failed: $failure. Cleanup was incomplete and the new custody was KEPT; remove by hand: $($leftovers -join ', ')" }
-    throw "restore-instance failed and the resources it created were removed: $failure"
-  } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue }
+    throw "restore-instance failed: $failure. Preserved for inspection (nothing was deleted): custody '$newCustody', volumes 'illapa_clean_$($NewProject.Substring('illapa-clean-'.Length))_*'. Stopped: $($stopped -join ', '). Still running or unverified: $($kept -join ', '). Remove them by hand only after you have looked."  } finally { $script:Project = $previousProject; Remove-Variable password -ErrorAction SilentlyContinue }
 }
 
-$operationLock = $null
+function Enter-IdentityLock([string]$project) {
+  # The lock file clean-install.ps1 uses for the same identity, so the two tools exclude each other.
+  $dir = Join-Path $env:LOCALAPPDATA 'Illapa\clean-install-locks'
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  try { [IO.File]::Open((Join-Path $dir "$project.lock"), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+  catch { throw "Another operation already holds the identity lock for '$project'" }
+}
+function Assert-InitPreflight([string]$project) {
+  if (Test-Path -LiteralPath $custody) { throw "Custody for '$project' already exists (complete or partial); init never reuses it. Nothing was changed." }
+  if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--no-trunc', '--filter', "label=com.docker.compose.project=$project")).Out | Where-Object { $_ }).Count) { throw "Containers already use identity '$project'" }
+  if (@((Invoke-Docker -Arguments @('network', 'ls', '--quiet', '--no-trunc', '--filter', "label=com.docker.compose.project=$project")).Out | Where-Object { $_ }).Count) { throw "Networks already use identity '$project'" }
+  if (@((Invoke-Docker -Arguments @('network', 'ls', '--format', '{{.Name}}')).Out) -contains "${project}_backend") { throw "Network name already exists for identity '$project'" }
+  $suffix = $project.Substring('illapa-clean-'.Length)
+  $volumes = @((Invoke-Docker -Arguments @('volume', 'ls', '--format', '{{.Name}}')).Out | ForEach-Object { "$_".Trim() })
+  foreach ($kind in 'pg', 'pnpm', 'root_modules', 'app_modules', 'next', 'media') { if ($volumes -contains "illapa_clean_${suffix}_$kind") { throw "Volume 'illapa_clean_${suffix}_$kind' already exists for this identity" } }
+}
+
+$operationLock = $null; $initLock = $null
 try {
   Assert-LocalDocker
   # One mutating operation per project at a time (an exclusive lock file in the custody).
@@ -378,9 +396,13 @@ try {
   switch ($Action) {
     'init' {
       if (-not $Database -or -not $HostPort -or -not $AdminEmail) { throw 'init requires -Database, -HostPort and -AdminEmail' }
-      if (Test-Path -LiteralPath (Join-Path $custody 'identity.json')) { throw "Instance '$Project' already has custody; use up/upgrade. Nothing was changed." }
-      if (@((Invoke-Docker -Arguments @('ps', '-a', '-q', '--filter', "label=com.docker.compose.project=$Project")).Out | Where-Object { $_ }).Count) { throw "Containers already use identity '$Project'" }
       $sha = Assert-CleanCheckout; $tag = Get-ImageTag $Project $sha
+      # Same identity rules as clean-install.ps1, checked BEFORE any secret exists or PostgreSQL starts: nothing pre-existing
+      # (custody, containers, network, named volumes) is ever reused, and the identity is reserved exclusively (the same lock
+      # file clean-install uses, plus an exclusive creation of the custody directory).
+      $initLock = Enter-IdentityLock $Project
+      Assert-InitPreflight $Project
+      New-Item -ItemType Directory -Path $custody -ErrorAction Stop | Out-Null
       Protect-Custody $custody
       foreach ($n in 'postgres_password', 'database_owner_password', 'database_app_password', 'database_readonly_password') { Save-Protected $custody $n (New-Hex 24) }
       Save-Protected $custody 'payload_secret' (New-Hex 48); Save-Protected $custody 'attestation_key_id' ('acceptance-' + (New-Hex 4)); Save-Protected $custody 'attestation_key' (New-Hex 32)
@@ -472,5 +494,5 @@ try {
       if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force; Write-Output 'The plain-text credentials file was deleted. Change the password at first login; recovery drills use the DPAPI item.' } else { Write-Output 'No credentials file present.' }
     }
   }
-} finally { Clear-Secrets; if ($operationLock) { $operationLock.Dispose() } }
+} finally { Clear-Secrets; if ($operationLock) { $operationLock.Dispose() }; if ($initLock) { $initLock.Dispose() } }
 
