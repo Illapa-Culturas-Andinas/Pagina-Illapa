@@ -45,7 +45,7 @@ Limitación: tres originales no se pudieron comparar después (dos estaban en us
 
 Sin comprar infraestructura ni transferir datos fuera sin autorización expresa.
 
-1. **Qué se copia (por instancia):** el volcado de PostgreSQL (`pg_dump` en formato custom), el archivo de medios con hash por fichero, el manifiesto (SHA del código, migraciones, recuentos, hashes) y `identity.json`. Lo produce `acceptance.ps1 -Action backup`, con el CMS detenido durante la copia.
+1. **Qué se copia (por instancia):** el volcado de PostgreSQL (`pg_dump` en formato custom), el archivo de medios con hash por fichero, el manifiesto (SHA del código, migraciones, recuentos, hashes), todo ello producido por `acceptance.ps1 -Action backup` con el CMS detenido durante la copia, y además `identity.json` de la carpeta de custodia (que `backup` no genera: se copia aparte).
 2. **Dónde:** además de la carpeta de custodia local, una segunda copia en un **disco o carpeta fuera del motor y del equipo** (disco externo cifrado o almacenamiento del responsable). La transferencia solo la inicia el responsable.
 3. **Claves.** Los datos están ligados a `payload_secret`, `attestation_key_id` y `attestation_key`; sin ellas una restauración no abre los registros atestados. Hoy están protegidas con DPAPI y por tanto **solo se descifran en ese equipo y usuario de Windows**: una copia que contenga solo los `.dpapi` es inservible si el equipo se pierde. Propuesta: exportar esos tres valores **una vez**, cifrados con una frase de paso elegida por el responsable (por ejemplo `age` o una bóveda de contraseñas), guardarlos en un lugar distinto del de los volcados y **probar su restauración**. La frase de paso nunca se guarda junto a los datos ni en Git.
 4. **Verificación:** `restore-check` (instancia desechable sin red, con hash de cada fichero de medios) tras cada copia, y `restore-instance` (recuperación funcional con login y lecturas) con periodicidad acordada.
@@ -66,6 +66,8 @@ Resultados:
 - Persistencia: `stop` y `up` de la instancia restaurada y repetición de las comprobaciones, sin diferencias.
 
 Reproducción: crear la instancia con `acceptance.ps1 -Action init`, poblarla, ejecutar `backup`, `restore-check` y `restore-instance`, y repetir la verificación contra el puerto de la instancia restaurada. El guion de verificación es de QA y no se incluye en el repositorio.
+
+**Riesgo residual del entorno local controlado (no aprobado para producción).** La comprobación de identidad del contenedor y el envío de la contraseña son dos operaciones distintas: si el contenedor desaparece y otro proceso del mismo equipo ocupa el puerto en esa ventana, ese proceso recibiría la contraseña. Se comprueba justo antes de enviarla para estrechar la ventana, pero no se elimina; igual que la carrera de reasignación de etiquetas de imagen. Aceptable solo en un equipo local de confianza, con credenciales de QA y aceptación.
 
 ## 4. Prueba intermitente `data-ready`
 
