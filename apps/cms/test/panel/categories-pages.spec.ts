@@ -476,14 +476,22 @@ test.describe('HU-01 · ver la página publicada desde el CMS', () => {
   })
 
   test('en un sitio sin URL del frontend, «Ver» está deshabilitado y explica por qué', async ({}, info) => {
+    // Una página publicada de PT: lo único que falta para verla es la web del sitio.
     const pt = await context.browser()!.newContext()
+    let ptId = ''
     try {
-      expect((await pt.request.post('/api/users/login', { data: { email: `${prefix}-editor@example.test`, password } })).status()).toBe(200)
+      expect((await pt.request.post('/api/users/login', { data: { email: `${prefix}-admin@example.test`, password } })).status()).toBe(200)
       expect((await pt.request.post('/api/editorial/active-site', { data: { siteId: 'illapa-pt' }, headers: { Origin: origin } })).status()).toBe(200)
-      const created = await pt.request.post('/api/pages/editorial', { headers: { Origin: origin }, data: { action: 'create', siteId: 'illapa-pt', content: { title: portuguese.title, slug: portuguese.slug } } })
+      const created = await pt.request.post('/api/pages/editorial', { headers: { Origin: origin }, data: { action: 'create', siteId: 'illapa-pt',
+        content: { title: portuguese.title, slug: portuguese.slug, summary: 'Resumo sintético', body: rich('Corpo sintético'), seo: { title: portuguese.title, description: 'Descrição sintética', indexIntent: 'noindex' } } } })
       expect(created.status(), await created.text()).toBe(200)
+      const draft = await created.json() as { id: string; version: string }
+      ptId = draft.id
+      const published = await pt.request.post('/api/pages/editorial', { headers: { Origin: origin }, data: { action: 'publish-direct', id: draft.id, expectedVersion: draft.version } })
+      expect(published.status(), await published.text()).toBe(200)
     } finally { await pt.close() }
     await listing('illapa-pt', `&q=${portuguese.slug}`)
+    await expect(row(portuguese.title)).toContainText('Publicada')
     const button = viewButton(portuguese.title)
     await expect(button).toBeVisible()
     await expect(button).toBeDisabled()
@@ -504,6 +512,12 @@ test.describe('HU-01 · ver la página publicada desde el CMS', () => {
     const shot = info.outputPath('hu01-ver-deshabilitado.png')
     await editor.screenshot({ path: shot })
     await info.attach('hu01-ver-deshabilitado', { path: shot, contentType: 'image/png' })
+    // En el editor no hay panel: en su lugar se explica el mismo motivo.
+    await listing('illapa-pt', `&id=${ptId}`)
+    await expect(editor.locator('[id="title"]')).toHaveValue(portuguese.title)
+    await expect(editor.getByTestId('published-panel-unavailable')).toContainText('no tiene registrada la URL de su web')
+    await expect(editor.getByTestId('published-panel')).toHaveCount(0)
+    await expect(editor.locator('iframe')).toHaveCount(0)
   })
 
   test('el editor muestra la página publicada junto al formulario y permite plegarla', async ({}, info) => {
