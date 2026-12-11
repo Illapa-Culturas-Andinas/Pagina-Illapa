@@ -16,6 +16,8 @@ La ruta de QA controlada (`/qa/<market>/<pathname>/`, p. ej. `/qa/es/destinos/cu
 
 La cabecera y el pie consumen `GET /public/v2/settings` sin caché persistente. Los prefijos de mercado conservan sus portadas y rutas técnicas y admiten destinos CMS de página y categoría. Los clics de navegación editorial solicitan nuevamente los datos publicados. Consulte [Configuración por sitio](../../docs/content-model/SITE_SETTINGS.md).
 
+`GET /api/identity/` (HU-00) declara qué sitios sirve este despliegue y la ruta base de cada uno, generado desde `src/sites/registry.ts` según `packages/contracts/frontend-identity-v1.ts`. Es público, sin caché y sin datos sensibles; el CMS lo consulta al registrar la «URL del frontend» de un sitio. Requiere la barra final (`trailingSlash`).
+
 Objetivo posterior: desplegar el mismo código de `apps/web` por mercado con releases/rollback independientes; cada sitio consumirá solamente contenido aprobado para su identidad `siteId` desde Payload.
 
 No está implementado aún el aislamiento por dominio ni la publicación de contenidos comerciales.

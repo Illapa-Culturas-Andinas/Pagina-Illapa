@@ -62,6 +62,8 @@ type AuditEvent = {
   id: string; actor_id: number | null; actor_email: string | null; entity: string; operation: string; occurred_at: Date
   record_id: string; target_id: number | null; target_email: string | null; site_name: string | null; site_id: number | null
   role_name: string | null; previous_role_name: string | null; account_changes: string[]
+  // HU-00: solo en los eventos de `sites` (cambio de la URL del frontend).
+  site_key: string | null; previous_frontend_url: string | null; frontend_url: string | null
 }
 
 export function readAccessAudit(req: PayloadRequest, account: number | null, cursor: string | null, newer: boolean) {
@@ -92,7 +94,10 @@ export function readAccessAudit(req: PayloadRequest, account: number | null, cur
           CASE WHEN e.before_data->>'email' IS DISTINCT FROM e.after_data->>'email' THEN 'correo' END,
           CASE WHEN e.after_data->>'credentials_changed' = 'true' THEN 'credenciales' END,
           CASE WHEN e.before_data->>'lock_until' IS DISTINCT FROM e.after_data->>'lock_until' THEN 'bloqueo' END
-        ], NULL) ELSE ARRAY[]::text[] END AS account_changes
+        ], NULL) ELSE ARRAY[]::text[] END AS account_changes,
+        CASE WHEN e.entity = 'sites' THEN e.snapshot->>'site_key' END AS site_key,
+        CASE WHEN e.entity = 'sites' THEN e.before_data->>'frontend_url' END AS previous_frontend_url,
+        CASE WHEN e.entity = 'sites' THEN e.after_data->>'frontend_url' END AS frontend_url
       FROM subjects e
       LEFT JOIN users operator ON operator.id = e.actor_id
       LEFT JOIN users person ON person.id = e.target_id

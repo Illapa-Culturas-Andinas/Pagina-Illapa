@@ -3,12 +3,10 @@ import Link from 'next/link'
 import type { AdminViewServerProps } from 'payload'
 import { hasGlobalCapability } from '../../access/permissions'
 import { requireSession } from '../navigation/requireSession'
+import { auditEntityLabel, frontendUrlChange } from './auditLabels'
 import { readAccessAudit } from './authorityRead'
 
 const path = '/admin/personas/auditoria'
-const entities: Record<string, string> = {
-  users: 'cuenta', authorization_roles: 'rol', site_memberships: 'membresía', global_grants: 'concesión global',
-}
 const dateFormat = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium' })
 
 function cursor(value: unknown) {
@@ -36,22 +34,24 @@ export async function AccessAuditView(props: AdminViewServerProps) {
   return <DefaultTemplate {...props} {...props.initPageResult}>
     <main className="illapa-settings">
       <header><h1>Auditoría de accesos</h1>
-        <p>Cambios registrados en cuentas, roles, accesos por sitio y permisos globales.</p></header>
+        <p>Cambios registrados en cuentas, roles, accesos por sitio, permisos globales y la web de cada sitio.</p></header>
       {data && <section className="illapa-settings__group" aria-labelledby="auditoria-accesos">
         <h2 id="auditoria-accesos">Cambios recientes de acceso</h2>
         {account && <p>Historial de la cuenta #{account}. <Link href={path}>Ver todos los cambios</Link></p>}
         {data.events.length ? <>
           <ul>{data.events.map(event => {
             const date = new Date(event.occurred_at)
+            const web = frontendUrlChange(event)
             return <li key={event.id}>
               <strong>{event.operation === 'INSERT' ? 'Alta' : event.operation === 'DELETE' ? 'Revocación' : 'Cambio'}</strong>
-              {' de '}<span>{entities[event.entity] ?? event.entity} #{event.record_id}</span>
+              {' de '}<span>{auditEntityLabel(event.entity)} #{event.record_id}</span>
               {event.account_changes.length > 0 && ` (${event.account_changes.join(', ')})`}
               <dl>
                 <dt>Actor</dt><dd>{event.actor_email ?? (event.actor_id ? `Cuenta #${event.actor_id}` : 'Operación de sistema')}</dd>
                 <dt>Fecha</dt><dd><time dateTime={date.toISOString()}>{dateFormat.format(date)} UTC</time></dd>
                 {event.target_id && <><dt>Cuenta afectada</dt><dd>{event.target_email ?? `Cuenta #${event.target_id}`}</dd></>}
-                {event.site_id && <><dt>Sitio</dt><dd>{event.site_name ?? `Sitio #${event.site_id}`}</dd></>}
+                {event.site_id && <><dt>Sitio</dt><dd>{event.site_name ?? event.site_key ?? `Sitio #${event.site_id}`}</dd></>}
+                {web && <><dt>URL anterior</dt><dd>{web.previous}</dd><dt>URL nueva</dt><dd>{web.next}</dd></>}
                 {event.previous_role_name && <><dt>Rol anterior</dt><dd>{event.previous_role_name}</dd></>}
                 {event.role_name && <><dt>Rol</dt><dd>{event.role_name}</dd></>}
               </dl>
