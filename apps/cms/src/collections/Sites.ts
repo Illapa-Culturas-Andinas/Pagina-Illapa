@@ -4,6 +4,7 @@ import type { CollectionConfig, PayloadRequest } from 'payload'
 import { globalAccess, hasGlobalCapability, requireGlobalCapability } from '../access/permissions.ts'
 import { transactionDB } from '../editorial/authority.ts'
 import { attest } from '../operations/attestation.ts'
+import { frontendUrlMaxLength, normalizeFrontendOrigin } from '../operations/frontendIdentity.ts'
 
 /** TER-34: activating a site exposes what is already published on it and
  * reverses an archival, so the database requires an application attestation
@@ -67,6 +68,16 @@ export const Sites: CollectionConfig = {
     { name: 'status', label: 'Estado del sitio', type: 'select', required: true, defaultValue: 'draft', options: [
       { label: 'Borrador', value: 'draft' }, { label: 'Activo', value: 'active' }, { label: 'Archivado', value: 'archived' },
     ] },
+    // HU-00 (RF-03): dónde está desplegada la web del sitio. Dato distinto de los
+    // dominios públicos de SEO. Solo el origen; la ruta base la declara el frontend.
+    { name: 'frontendUrl', label: 'URL del frontend', type: 'text', maxLength: frontendUrlMaxLength,
+      admin: { description: 'Origen donde está desplegada la web de este sitio, por ejemplo https://www.ejemplo.com o http://localhost:3000. Al guardar, el CMS comprueba que esa web responde y que declara servir este sitio. No configura dominios, DNS ni redirecciones.' },
+      validate: (value: unknown) => {
+        if (value === null || value === undefined || value === '') return true
+        const result = normalizeFrontendOrigin(value)
+        return result.ok || result.message
+      },
+    },
     { name: 'domains', label: 'Dominios previstos', type: 'array',
       admin: { description: 'Dato administrativo. No configura DNS, TLS ni redirecciones.' }, fields: [
       { name: 'hostname', label: 'Nombre de dominio', type: 'text', required: true,
