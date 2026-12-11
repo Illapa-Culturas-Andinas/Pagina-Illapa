@@ -48,6 +48,13 @@ services:
       CMS_API_DOCS_ENABLED: "false"
       PUBLIC_READ_SITE_IDS: ""
       ILLAPA_MEDIA_DIR: /var/lib/illapa/media
+      # HU-00: inside the container, localhost is not the host. Only for the frontend
+      # identity check of local addresses (localhost, 127.0.0.1, [::1]); the port is kept
+      # and the stored URL stays the one the browser uses.
+      ILLAPA_LOCAL_FRONTEND_HOST: ${ILLAPA_LOCAL_FRONTEND_HOST:-host.docker.internal}
+    # Docker Desktop resolves host.docker.internal by itself; host-gateway also covers Linux engines.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${ILLAPA_CLEAN_HOST_PORT:?}:3001"
     secrets:
