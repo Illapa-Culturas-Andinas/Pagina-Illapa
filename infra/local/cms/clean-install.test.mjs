@@ -18,6 +18,9 @@ test('disposable Compose isolates the source checkout and mounts loopback only',
   assert.match(compose, /environment: ILLAPA_CLEAN_SECRET_DB_APP_PASSWORD/)
   assert.match(compose, /\/run\/secrets\/database_app_password/)
   assert.match(compose, /pg_isready -h 127\.0\.0\.1/)
+  // HU-00: el CMS del contenedor alcanza un frontend local igual que en compose.yaml.
+  assert.match(compose, /^ {6}ILLAPA_LOCAL_FRONTEND_HOST: \${ILLAPA_LOCAL_FRONTEND_HOST:-host\.docker\.internal}$/m)
+  assert.match(compose, /^ {4}extra_hosts:\r?\n {6}- "host\.docker\.internal:host-gateway"$/m)
 })
 
 test('script validates inventories, project and volume ownership before cleanup', () => {
