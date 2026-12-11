@@ -141,6 +141,15 @@ Un sitio no se puede duplicar (el identificador es único y la URL se comprueba 
 
 El CMS de este Compose corre dentro de un contenedor, donde `localhost` no es este equipo. Guarde la URL que usa el navegador (`http://localhost:3000`): para la consulta, el servicio `cms` sustituye el host de las direcciones locales por `ILLAPA_LOCAL_FRONTEND_HOST` (por defecto `host.docker.internal`, declarado en `extra_hosts`) y conserva el puerto. El frontend debe escuchar en una interfaz alcanzable desde Docker (`pnpm --filter @illapa/web dev` lo hace). Con el CMS fuera de Docker no defina la variable. `clean-install.compose.yaml` (QA desechable y aceptación) la recibe igual, con el mismo valor por defecto y el mismo `extra_hosts`.
 
+### Ver la página publicada desde el CMS (HU-01)
+
+Al comprobar la web, el CMS guarda también la **Ruta base en el frontend** que esa web declara para el sitio (`/`, `/es/`, `/pt/`). Es un campo de solo lectura: nunca se toma del formulario, se vacía con la URL y queda en **Auditoría de accesos** junto a la URL (ruta base anterior y nueva). Con ella, el listado de **Páginas** ofrece **Ver** en cada página con versión publicada (un panel con la página servida por la web y el enlace **Abrir en pestaña nueva**) y el editor la muestra junto al formulario, plegable. La dirección la compone el servidor: URL del frontend + ruta base + ruta publicada.
+
+- **Sitios registrados antes de HU-01:** tienen URL pero no ruta base, y **Ver** aparece deshabilitado con ese motivo. Abra la ficha del sitio y guárdela con la misma URL: el CMS vuelve a comprobar la web y guarda la ruta base. Si la web no responde en ese momento, el guardado se rechaza con el motivo; los cambios que no envían la URL (API) no se comprueban.
+- **Ruta base desfasada:** el CMS no vigila la web. Si el frontend cambia la ruta base de un sitio, **Ver** apunta a la anterior hasta que se vacíe la URL del sitio y se vuelva a guardar.
+- **Web caída o que no admite marcos:** el CMS sigue funcionando; el recuadro muestra el error del navegador o queda en blanco, y el enlace a una pestaña nueva sigue disponible. Un marco no permite detectar el bloqueo: si el alojamiento de la web añade `X-Frame-Options` o `frame-ancestors`, deberá permitir el origen del CMS (pendiente de RF-21 y HU-04).
+- **Sin URL, sin ruta base, sin versión publicada o ruta reservada por la web:** **Ver** queda deshabilitado y explica por qué.
+
 ## Uso, diagnóstico y recuperación
 
 - Reanude el mismo proyecto con las variables del paso 1, el mismo archivo externo de secretos y `docker compose @compose up -d --wait --wait-timeout 300 cms`. Use `docker compose @compose stop cms postgres` para detenerlo conservando los volúmenes. `down -v`, `volume prune` y los comandos de reset pueden destruir datos.
