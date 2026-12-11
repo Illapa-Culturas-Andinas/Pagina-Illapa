@@ -319,6 +319,16 @@ try {
   // La transacción separada no deja el límite de espera en la conexión que devuelve al pool.
   assert.deepEqual((await payload.db.pool.query<{ lock_timeout: string }>('SHOW lock_timeout')).rows, [{ lock_timeout: '0' }])
 
+  // Un sitio no se duplica (su identificador es único e inmutable): la copia no
+  // arrastra la URL ni llega a la comprobación de la web.
+  const sitesBefore = (await payload.count({ collection: 'sites' })).totalDocs
+  const consultedByCopy = onlyEnglish.requests.length
+  await assert.rejects(payload.duplicate({ collection: 'sites', id: en.id, user: admin, overrideAccess: false, depth: 0 }),
+    (error: unknown) => error instanceof APIError && error.status === 400 && /cannot be duplicated/.test(error.message))
+  assert.equal((await payload.count({ collection: 'sites' })).totalDocs, sitesBefore)
+  assert.equal(onlyEnglish.requests.length, consultedByCopy)
+  assert.equal(payload.collections.sites.config.disableDuplicate, true)
+
   // Lo guardado no se puede alterar por fuera del CMS, ni su evento.
   await assert.rejects(payload.db.pool.query('UPDATE sites SET frontend_url = NULL WHERE id = $1', [es.id]), blocked)
   const last = (await events(es.id)).at(-1)!
