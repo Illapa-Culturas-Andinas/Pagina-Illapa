@@ -6,8 +6,10 @@
  * Solo datos sintéticos.
  */
 import assert from 'node:assert/strict'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { sql } from '@payloadcms/db-postgres'
-import { getPayload, type Payload, type TypedUser } from 'payload'
+import { APIError, ValidationError, getPayload, type Payload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { attestAuthorityActor } from '../src/operations/identityAttestation'
@@ -45,6 +47,27 @@ const events = async (site: number) => (await payload.db.pool.query<{
 }>(`SELECT id::text, actor_id, entity, operation, before_data, after_data FROM authorization_events
   WHERE entity = 'sites' AND COALESCE(after_data->>'id', before_data->>'id') = $1 ORDER BY id`, [String(site)])).rows
 
+// Webs de prueba en puertos libres de la interfaz local (http solo se admite ahí).
+const servers: Server[] = []
+type Handler = Parameters<typeof createServer>[1] & {}
+async function frontend(handler: Handler) {
+  const requests: string[] = []
+  const server = createServer((request, response) => {
+    requests.push(request.url ?? '')
+    void handler(request, response)
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  servers.push(server)
+  const close = () => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()) })
+  return { origin: 'http://127.0.0.1:' + (server.address() as AddressInfo).port, requests, close }
+}
+const identity = (siteIds: readonly string[]) => ({ kind: 'illapa-frontend', version: 1,
+  sites: siteIds.map(siteId => ({ siteId, basePath: siteId.endsWith('-en') ? '/' : `/${siteId.split('-').at(-1)}/` })) })
+const json = (value: unknown): Handler => (_request, response) => {
+  response.writeHead(200, { 'content-type': 'application/json' })
+  response.end(JSON.stringify(value))
+}
+
 type AuditRow = Awaited<ReturnType<typeof events>>[number]
 const plain = (event: AuditRow) => ({ actor_id: event.actor_id, entity: event.entity, operation: event.operation,
   before_data: event.before_data, after_data: event.after_data })
@@ -73,7 +96,7 @@ async function fixtures(payload: Payload) {
 
 try {
   assert.equal((await payload.db.pool.query<{ user: string }>('SELECT current_user AS "user"')).rows[0]?.user, 'illapa_app')
-  const { admin, member } = await fixtures(payload)
+  const { admin, member, sites } = await fixtures(payload)
 
   // ── Base de datos: columna opcional, actor atestiguado y auditoría inmutable ──
   const { rows: [column] } = await payload.db.pool.query(`SELECT is_nullable, data_type FROM information_schema.columns
@@ -141,6 +164,144 @@ try {
     VALUES ($1, 'sites', 'UPDATE', '{}')`, [admin.id]), blocked)
   assert.deepEqual(await events(raw.id), recorded)
   console.log('HU-00: columna opcional, actor atestiguado con sites.manage y auditoría inmutable en PostgreSQL: correcto')
+
+  // ── Ficha del sitio: la web se comprueba al guardar ──
+  const [en, es, pt] = sites
+  const save = (id: number, data: Record<string, unknown>, user: TypedUser | null = admin, overrideAccess = false) =>
+    payload.update({ collection: 'sites', id, data, user: user ?? undefined, overrideAccess, depth: 0 })
+  const storedUrl = async (id: number) => (await payload.db.pool.query<{ frontend_url: string | null }>(
+    'SELECT frontend_url FROM sites WHERE id = $1', [id])).rows[0]?.frontend_url
+  const rejected = (pattern: RegExp) => (error: unknown) => error instanceof ValidationError && error.status === 400 &&
+    error.data.errors.length === 1 && error.data.errors[0].path === 'frontendUrl' && pattern.test(error.data.errors[0].message)
+  const denied = (error: unknown) => error instanceof APIError && error.status === 403
+  // Estado inicial conocido aunque la base se reutilice: vaciar no consulta ninguna web.
+  for (const site of sites) if (await storedUrl(site.id)) await save(site.id, { frontendUrl: null })
+
+  const web = await frontend(json(identity(markets.map(([siteId]) => siteId))))
+  // Se guarda una URL válida para los tres sitios, que comparten un mismo frontend.
+  for (const site of sites) {
+    const before = (await events(site.id)).length
+    const saved = await save(site.id, { frontendUrl: ` ${web.origin.toUpperCase()}/ ` })
+    assert.equal(saved.frontendUrl, web.origin, 'se guarda el origen normalizado')
+    assert.equal(await storedUrl(site.id), web.origin)
+    const [event, ...extra] = (await events(site.id)).slice(before)
+    assert.deepEqual(extra, [])
+    assert.deepEqual(plain(event), { actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
+      before_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: null },
+      after_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: web.origin } })
+  }
+  assert.deepEqual(new Set(web.requests), new Set(['/api/identity/']))
+  assert.equal(web.requests.length, 3)
+
+  // Rechazos: la URL guardada y la auditoría no cambian.
+  const onlyEnglish = await frontend(json(identity(['illapa-en'])))
+  const foreign = await frontend((_request, response) => { response.writeHead(200, { 'content-type': 'text/html' }); response.end('<html>otra web</html>') })
+  const redirecting = await frontend((_request, response) => { response.writeHead(308, { location: web.origin + '/api/identity/' }); response.end() })
+  const down = await frontend(json(identity(['illapa-es'])))
+  await down.close()
+  const audited = (await events(es.id)).length
+  const consulted = web.requests.length
+  for (const [frontendUrl, message] of [
+    [down.origin, /no responde/],
+    [foreign.origin, /no es un frontend de Illapa/],
+    [redirecting.origin, /no es un frontend de Illapa/],
+    [onlyEnglish.origin, /no declara servir el sitio «illapa-es»/],
+    ['http://www.illapa.example', /https/],
+    [web.origin + '/es/', /solo el origen/],
+    ['https://usuario:clave@www.illapa.example', /solo el origen/],
+    ['https://192.168.1.10', /direcciones IP/],
+  ] as const) {
+    await assert.rejects(save(es.id, { frontendUrl }), rejected(message), frontendUrl)
+    await assert.rejects(save(es.id, { name: 'No debe guardarse', frontendUrl }), rejected(message), frontendUrl)
+  }
+  assert.equal(await storedUrl(es.id), web.origin)
+  assert.equal((await payload.findByID({ collection: 'sites', id: es.id, depth: 0 })).name, es.name)
+  assert.equal((await events(es.id)).length, audited)
+  assert.equal(web.requests.length, consulted, 'una redirección no se sigue')
+  // El mismo frontend sí sirve al sitio que declara.
+  assert.equal((await save(en.id, { frontendUrl: onlyEnglish.origin })).frontendUrl, onlyEnglish.origin)
+
+  // Sin sites.manage ni se guarda ni se consulta la web; tampoco sin sesión, aunque se omita el control de acceso.
+  const before = { web: web.requests.length, other: onlyEnglish.requests.length }
+  await assert.rejects(save(pt.id, { frontendUrl: onlyEnglish.origin }, member), denied)
+  await assert.rejects(save(pt.id, { frontendUrl: onlyEnglish.origin }, member, true), denied)
+  await assert.rejects(save(pt.id, { frontendUrl: onlyEnglish.origin }, null, true), (error: unknown) => error instanceof APIError && error.status === 400 && /comprobar la web/.test(error.message))
+  // Reenviar la misma URL sin sesión (provisión de confianza) no es un cambio.
+  assert.equal((await save(pt.id, { frontendUrl: web.origin + '/' }, null, true)).frontendUrl, web.origin)
+  await assert.rejects(save(pt.id, { frontendUrl: null }, member, true), denied)
+  await assert.rejects(save(pt.id, { frontendUrl: null }, null, true), denied)
+  assert.deepEqual({ web: web.requests.length, other: onlyEnglish.requests.length }, before)
+  assert.equal(await storedUrl(pt.id), web.origin)
+
+  // La edición masiva no cambia la URL: no hay una web que comprobar por cada sitio.
+  await assert.rejects(payload.update({ collection: 'sites', where: { siteId: { in: markets.map(([siteId]) => siteId) } },
+    data: { frontendUrl: web.origin }, user: admin, overrideAccess: false }), (error: unknown) => error instanceof APIError && error.status === 400 && /edición masiva/.test(error.message))
+
+  // Con la web caída se pueden editar otros datos (el formulario reenvía la misma URL) y vaciar la URL.
+  const temporary = await frontend(json(identity(['illapa-es'])))
+  await save(es.id, { frontendUrl: temporary.origin })
+  await temporary.close()
+  const eventsBefore = (await events(es.id)).length
+  assert.equal((await save(es.id, { name: 'Illapa ES (web caída)' })).name, 'Illapa ES (web caída)')
+  assert.equal((await save(es.id, { name: es.name, frontendUrl: temporary.origin + '/' })).frontendUrl, temporary.origin)
+  assert.equal((await events(es.id)).length, eventsBefore, 'sin cambio de URL no hay evento')
+  assert.equal((await save(es.id, { frontendUrl: '' })).frontendUrl, null)
+  assert.equal(await storedUrl(es.id), null)
+  assert.deepEqual(plain((await events(es.id)).at(-1)!), { actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
+    before_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: temporary.origin },
+    after_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: null } })
+
+  // El alta con URL se comprueba igual y queda auditada; si la web no declara el sitio, no se crea.
+  const fresh = `hu00-alta-${stamp}`
+  const declaring = await frontend(json(identity([fresh])))
+  const newSite = (frontendUrl: string, siteId = fresh) => payload.create({ collection: 'sites', user: admin, overrideAccess: false,
+    data: { siteId, name: 'HU-00 alta', primaryLocale: 'es', market: 'global', status: 'draft', frontendUrl } })
+  await assert.rejects(newSite(web.origin), rejected(/no declara servir/))
+  await assert.rejects(newSite(down.origin), rejected(/no responde/))
+  assert.equal((await payload.find({ collection: 'sites', where: { siteId: { equals: fresh } }, depth: 0 })).totalDocs, 0)
+  const created = await newSite(declaring.origin)
+  assert.equal(created.frontendUrl, declaring.origin)
+  assert.deepEqual((await events(created.id)).map(plain), [{ actor_id: admin.id, entity: 'sites', operation: 'INSERT', before_data: null,
+    after_data: { id: created.id, site_id: created.id, site_key: fresh, frontend_url: declaring.origin } }])
+
+  // La fila guard de autoridad no queda bloqueada mientras se consulta la web:
+  // otra sesión puede tomarla en exclusiva durante la petición al frontend.
+  const guard: { free?: boolean; error?: string } = {}
+  const probing = await frontend(async (request, response) => {
+    const client = await payload.db.pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query('SELECT id FROM illapa_authority_guard WHERE id = 1 FOR UPDATE NOWAIT')
+      guard.free = true
+    } catch (error) {
+      guard.free = false
+      guard.error = String(Reflect.get(error as object, 'code'))
+    } finally {
+      await client.query('ROLLBACK').catch(() => {})
+      client.release()
+    }
+    json(identity(['illapa-es']))(request, response)
+  })
+  assert.equal((await save(es.id, { frontendUrl: probing.origin })).frontendUrl, probing.origin)
+  assert.deepEqual(guard, { free: true }, 'la consulta a la web no debe retener illapa_authority_guard')
+  // Control: dentro de la transacción de la escritura la fila sí queda retenida hasta el final.
+  await transaction(async db => {
+    await db.execute(sql`UPDATE illapa_authority_guard SET revision = revision + 1 WHERE id = 1`)
+    const client = await payload.db.pool.connect()
+    try {
+      await assert.rejects(client.query('SELECT id FROM illapa_authority_guard WHERE id = 1 FOR UPDATE NOWAIT'),
+        (error: unknown) => Reflect.get(error as object, 'code') === '55P03')
+    } finally { client.release() }
+  })
+
+  // Lo guardado no se puede alterar por fuera del CMS, ni su evento.
+  await assert.rejects(payload.db.pool.query('UPDATE sites SET frontend_url = NULL WHERE id = $1', [es.id]), blocked)
+  const last = (await events(es.id)).at(-1)!
+  await assert.rejects(payload.db.pool.query('UPDATE authorization_events SET after_data = before_data WHERE id = $1', [last.id]), blocked)
+  await assert.rejects(payload.db.pool.query('DELETE FROM authorization_events WHERE id = $1', [last.id]), blocked)
+  assert.deepEqual((await events(es.id)).at(-1), last)
+  console.log('HU-00: URL guardada para illapa-en, illapa-es e illapa-pt; rechazos por web caída, respuesta ajena, siteId distinto y formato; sin bloqueo de autoridad durante la consulta: correcto')
 } finally {
+  await Promise.all(servers.map(server => new Promise(resolve => { server.closeAllConnections(); server.close(resolve) })))
   await payload.destroy()
 }
