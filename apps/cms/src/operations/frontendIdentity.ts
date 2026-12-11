@@ -6,7 +6,8 @@
  *
  * Reglas, todas del lado del servidor:
  * - Solo el origen (esquema, host y puerto): sin ruta, consulta, fragmento ni
- *   credenciales. La ruta base de cada sitio la declara el frontend.
+ *   credenciales. La ruta base de cada sitio la declara el frontend y la
+ *   comprobación la devuelve (HU-01) para guardarla junto a la URL.
  * - `http` solo para direcciones locales (`localhost`, `127.0.0.1`, `[::1]`);
  *   los dominios exigen `https`. Las demás IP literales se rechazan.
  * - Una sola petición GET con límite de tiempo y de tamaño, sin seguir
@@ -30,7 +31,9 @@ export const frontendUrlMaxLength = 300
 
 export type FrontendCheckReason = 'formato' | 'configuracion' | 'no-responde' | 'no-es-illapa' | 'otro-sitio'
 export type FrontendCheckFailure = { ok: false; reason: FrontendCheckReason; message: string }
-export type FrontendCheckResult = { ok: true; origin: string } | FrontendCheckFailure
+export type FrontendOriginResult = { ok: true; origin: string } | FrontendCheckFailure
+/** HU-01: `basePath` es la ruta bajo la que esa web declara servir el sitio (`/`, `/es/`). */
+export type FrontendCheckResult = { ok: true; origin: string; basePath: string } | FrontendCheckFailure
 
 type Options = {
   env?: Record<string, string | undefined>
@@ -48,7 +51,7 @@ const failure = (reason: FrontendCheckReason, message: string): FrontendCheckFai
 const format = (message: string) => failure('formato', message)
 
 /** El origen normalizado que se guarda, o el motivo por el que no se admite. */
-export function normalizeFrontendOrigin(value: unknown): FrontendCheckResult {
+export function normalizeFrontendOrigin(value: unknown): FrontendOriginResult {
   const general = 'Indique solo el origen de la web, por ejemplo https://www.ejemplo.com o http://localhost:3000.'
   if (typeof value !== 'string') return format(general)
   const input = value.trim()
@@ -104,7 +107,8 @@ async function readLimited(response: Response, limit: number): Promise<string | 
   return Buffer.concat(chunks).toString('utf8')
 }
 
-/** Comprueba que `value` es un origen admitido y que su web declara servir `siteId`. */
+/** Comprueba que `value` es un origen admitido y que su web declara servir `siteId`;
+ * devuelve el origen normalizado y la ruta base que la web declara para ese sitio. */
 export async function verifyFrontend(value: unknown, siteId: string, options: Options = {}): Promise<FrontendCheckResult> {
   const normalized = normalizeFrontendOrigin(value)
   if (!normalized.ok) return normalized
@@ -132,8 +136,9 @@ export async function verifyFrontend(value: unknown, siteId: string, options: Op
   let identity: unknown
   try { identity = JSON.parse(body) } catch { return foreign }
   if (!isFrontendIdentityV1(identity)) return foreign
-  if (!identity.sites.some(site => site.siteId === siteId)) {
+  const declared = identity.sites.find(site => site.siteId === siteId)
+  if (!declared) {
     return failure('otro-sitio', `Esa web es un frontend de Illapa, pero no declara servir el sitio «${siteId}».`)
   }
-  return { ok: true, origin: normalized.origin }
+  return { ok: true, origin: normalized.origin, basePath: declared.basePath }
 }

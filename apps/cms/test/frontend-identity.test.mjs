@@ -54,11 +54,14 @@ test('HU-00: solo se admite el origen, http únicamente en direcciones locales',
   }
 })
 
-test('HU-00: una web que declara el sitio devuelve el origen normalizado', async t => {
+test('HU-00, HU-01: una web que declara el sitio devuelve el origen normalizado y la ruta base de ese sitio', async t => {
   const web = await frontend(t, json(identity))
-  for (const siteId of ['illapa-en', 'illapa-es', 'illapa-pt']) {
-    assert.deepEqual(await verifyFrontend(web.origin + '/', siteId, { env }), { ok: true, origin: web.origin })
+  for (const [siteId, basePath] of [['illapa-en', '/'], ['illapa-es', '/es/'], ['illapa-pt', '/pt/']]) {
+    assert.deepEqual(await verifyFrontend(web.origin + '/', siteId, { env }), { ok: true, origin: web.origin, basePath })
   }
+  // Un despliegue por mercado declara su único sitio en la raíz.
+  const single = await frontend(t, json({ ...identity, sites: [{ siteId: 'illapa-es', basePath: '/' }] }))
+  assert.deepEqual(await verifyFrontend(single.origin, 'illapa-es', { env }), { ok: true, origin: single.origin, basePath: '/' })
   // Con la barra final: sin ella el frontend (trailingSlash) responde 308.
   assert.deepEqual(new Set(web.requests), new Set(['/api/identity/']))
 })
@@ -162,12 +165,12 @@ test('HU-00: ILLAPA_LOCAL_FRONTEND_HOST sustituye solo el host de direcciones lo
   }
   const docker = { ILLAPA_LOCAL_FRONTEND_HOST: 'host.docker.internal' }
   // Se guarda la URL que usa el navegador; el host alternativo es solo para la consulta.
-  assert.deepEqual(await verifyFrontend('http://localhost:3000', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'http://localhost:3000' })
-  assert.deepEqual(await verifyFrontend('http://127.0.0.1:4000/', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'http://127.0.0.1:4000' })
-  assert.deepEqual(await verifyFrontend('http://[::1]', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'http://[::1]' })
-  assert.deepEqual(await verifyFrontend('https://www.illapa.example', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'https://www.illapa.example' })
-  assert.deepEqual(await verifyFrontend('http://localhost:3000', 'illapa-es', { env: {}, fetch }), { ok: true, origin: 'http://localhost:3000' })
-  assert.deepEqual(await verifyFrontend('http://localhost:3000', 'illapa-es', { env: { ILLAPA_LOCAL_FRONTEND_HOST: '  ' }, fetch }), { ok: true, origin: 'http://localhost:3000' })
+  assert.deepEqual(await verifyFrontend('http://localhost:3000', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'http://localhost:3000', basePath: '/es/' })
+  assert.deepEqual(await verifyFrontend('http://127.0.0.1:4000/', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'http://127.0.0.1:4000', basePath: '/es/' })
+  assert.deepEqual(await verifyFrontend('http://[::1]', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'http://[::1]', basePath: '/es/' })
+  assert.deepEqual(await verifyFrontend('https://www.illapa.example', 'illapa-es', { env: docker, fetch }), { ok: true, origin: 'https://www.illapa.example', basePath: '/es/' })
+  assert.deepEqual(await verifyFrontend('http://localhost:3000', 'illapa-es', { env: {}, fetch }), { ok: true, origin: 'http://localhost:3000', basePath: '/es/' })
+  assert.deepEqual(await verifyFrontend('http://localhost:3000', 'illapa-es', { env: { ILLAPA_LOCAL_FRONTEND_HOST: '  ' }, fetch }), { ok: true, origin: 'http://localhost:3000', basePath: '/es/' })
   assert.deepEqual(seen, [
     'http://host.docker.internal:3000/api/identity/', 'http://host.docker.internal:4000/api/identity/',
     'http://host.docker.internal/api/identity/', 'https://www.illapa.example/api/identity/',
