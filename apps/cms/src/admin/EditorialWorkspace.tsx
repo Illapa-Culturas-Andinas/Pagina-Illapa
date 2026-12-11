@@ -18,6 +18,8 @@ import { TermListing } from './editorial/TermListing'
 import { ParentField } from './editorial/ParentField'
 import { PublicationPanel, type EditorialAction, type EditorialResource } from './editorial/PublicationPanel'
 import { HistoryPanel } from './editorial/HistoryPanel'
+import { PublishedPagePanel } from './editorial/PublishedPage'
+import { publishedReason, publishedSiteReason } from './editorial/publishedText'
 import { SettingsEditor } from './editorial/SettingsEditor'
 import { editorialModelCapability, pageCapabilities, type SiteCapability } from '../access/capabilities'
 import type { TermListRow } from '../editorial/listing'
@@ -42,7 +44,9 @@ const key = (value: Selection) => [value.siteId, value.collection, value.id, val
 const query = (value: Selection) => new URLSearchParams({ ...(value.siteId ? { siteId: value.siteId, collection: value.collection } : {}), page: String(value.page), ...(value.id ? { id: value.id } : {}) })
 
 type Workspace = { sites: Site[]; models?: { slug: string; label: string }[]; fields?: Field[]; documents?: Data[]; totalPages?: number; resources?: EditorialResource[]; choices?: Record<string, Choice[]>; history?: Data[]; routes?: Data[]; inbound?: Data[]; migration?: { legacy_collection: string; legacy_id: string; legacy_state: string; legacy_version: string; provenance: Data } | null; templateAuthority?: boolean
-  profiles?: PanelProfile<Field>[] }
+  profiles?: PanelProfile<Field>[]
+  /** HU-01: por qué no se puede ver ninguna página publicada del sitio (solo en Páginas). */
+  publishedUnavailable?: string | null }
 /** Profile fields of Páginas are edited by ProfileSelector/ProfileData, not as generic fields. */
 const profileFieldNames = ['pageKind', 'profileDefinition', 'profileVersion', 'profileData']
 /** Sections of the sectioned editor (Páginas, Categorías, Etiquetas). */
@@ -389,6 +393,13 @@ export function EditorialWorkspace() {
     </div>}
   </aside>
 
+  // HU-01 (RF-04): la versión publicada se ve junto al formulario. Solo hay panel
+  // si la página tiene publicación; sin URL se explica el motivo en su lugar.
+  const publishedPathname = pages && typeof resource?.published_pathname === 'string' ? resource.published_pathname : null
+  const publishedUrl = pages && typeof resource?.published_url === 'string' ? resource.published_url : null
+  const publishedTitle = typeof savedTitle === 'string' && savedTitle ? savedTitle : `Página #${id}`
+  const publishedMissing = publishedPathname ? publishedReason({ url: publishedUrl, pathname: publishedPathname, unavailable: workspace.publishedUnavailable }) : null
+
   const canCreateHere = listing && Boolean(site && site.status !== 'archived' && (site.capabilities.includes('pages.create') || moduleKey === 'categorias' && site.capabilities.includes('categories.manage')))
   const canEditHere = listing && Boolean(site && site.status !== 'archived' && site.capabilities.includes(pageCapabilities.edit))
   const termCollection = collection === 'tags' ? 'tags' : 'categories'
@@ -427,7 +438,14 @@ export function EditorialWorkspace() {
       : listing ? (moduleKey === 'paginas'
         ? <PageListing siteId={siteId} location={location} canCreate={canCreateHere} canEdit={canEditHere} onLoaded={onListLoaded} />
         : <TermListing siteId={siteId} collection={termCollection} location={location} canCreate={canCreateHere} onLoaded={onListLoaded} />)
-        : sectioned ? !loading && !missing && workspace.fields && <div className="editorial-main">{sectionedEditor}</div>
+        : sectioned ? !loading && !missing && workspace.fields && <>
+          {publishedMissing && <p className="editorial-hint" data-testid="published-panel-unavailable">La página publicada no se puede mostrar aquí: {
+            publishedMissing.scope === 'site' ? publishedSiteReason(workspace.publishedUnavailable) : 'la web del sitio no sirve páginas en esta ruta.'}</p>}
+          <div className={publishedUrl ? 'editorial-with-published' : undefined}>
+            <div className="editorial-main">{sectionedEditor}</div>
+            {publishedUrl && <PublishedPagePanel key={publishedUrl} title={publishedTitle} url={publishedUrl} />}
+          </div>
+        </>
           : <div className="editorial-layout"><div className="editorial-main">{moduleKey === 'ajustes' ? !loading && !missing && workspace.fields && settingsEditor : legacyEditor}</div>{legacyAside}</div>}
     <UnsavedChangesDialog open={pending !== null} busy={busy} saveDisabled={!editor || loading} onStay={() => setPending(null)}
       onSave={async () => { const next = pending; if (await run(id ? 'edit' : 'create')) { setPending(null); next?.() } }}

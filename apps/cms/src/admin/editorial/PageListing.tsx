@@ -1,20 +1,26 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { editorialHref, type EditorialLocation } from '../navigation/editorialUrl'
 import { parentChoices } from './categoryTree'
 import { followLink, formatDate, request, stateSummary } from './request'
+import { PublishedPageDialog, ViewPublishedButton, publishedSiteReasonId, type PublishedView } from './PublishedPage'
+import { publishedSiteReason } from './publishedText'
 import type { PageListRow } from '../../editorial/listing'
 
-type ListBody = { sites: unknown; list: { rows: PageListRow[]; total: number; page: number; pageSize: number; totalPages: number }; categories: { id: string; title: string | null; slug: string | null; parent: string | null }[] }
+type ListBody = { sites: unknown; list: { rows: PageListRow[]; total: number; page: number; pageSize: number; totalPages: number; publishedUnavailable?: string | null }; categories: { id: string; title: string | null; slug: string | null; parent: string | null }[] }
 
 /** Listing of the Páginas module (TER-37/43): the pages of the active site with
  * title, route, primary category, linked template or free mode, working state
  * (and the published version still in force), modification date and the
  * actions the account may use. Search, filters and page live in the URL, so
  * Borradores, En revisión and Publicadas are this same listing with a filter;
- * the server filters and paginates (`mode=list`). */
+ * the server filters and paginates (`mode=list`).
+ *
+ * HU-01 (RF-04): «Ver» abre en un panel la versión publicada de la fila, servida
+ * por la web del sitio (`publishedUrl` llega del servidor). Sin URL el botón
+ * queda deshabilitado y remite a su motivo. */
 export function PageListing({ siteId, location, canCreate, canEdit, onLoaded }: {
   siteId: string
   location: EditorialLocation
@@ -43,6 +49,12 @@ export function PageListing({ siteId, location, canCreate, canEdit, onLoaded }: 
   const hrefOf = (id: string) => editorialHref({ ...location, id, vista: null })
   const list = current?.list
   const filtered = Boolean(estado || q || categoria || modalidad)
+  // Página publicada abierta en el panel y el botón «Ver» que recupera el foco al cerrarlo.
+  const [viewing, setViewing] = useState<PublishedView | null>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const view = useCallback((next: PublishedView, button: HTMLButtonElement) => { trigger.current = button; setViewing(next) }, [])
+  const closeView = useCallback(() => { setViewing(null); trigger.current?.focus() }, [])
+  const siteReason = publishedSiteReason(list?.publishedUnavailable)
 
   return <section className="editorial-card page-listing" data-testid="page-listing" aria-labelledby="page-listing-title">
     <div className="term-listing__header">
@@ -86,6 +98,7 @@ export function PageListing({ siteId, location, canCreate, canEdit, onLoaded }: 
     {!current && !error && <p className="editorial-muted" role="status">Cargando páginas…</p>}
     {list && list.total === 0 && <p className="editorial-hint" role="status">{filtered ? 'Ninguna página coincide con la búsqueda o los filtros.' : 'Este sitio todavía no tiene páginas.'}{canCreate && !filtered ? ' Cree la primera con «Crear página».' : ''}</p>}
     {list && list.total > 0 && list.rows.length === 0 && <p className="editorial-hint" role="status">Esta página del listado ya no está disponible. <button type="button" onClick={() => go({ pagina: list.totalPages })}>Ir a la última página</button></p>}
+    {list && siteReason && list.rows.length > 0 && <p id={publishedSiteReasonId} className="editorial-hint" data-testid="published-unavailable">«Ver» no está disponible: {siteReason}</p>}
     {list && <>
       <div className="editorial-table-scroll"><table className="editorial-table" aria-label="Páginas del sitio">
         <thead><tr>{['Título', 'Ruta', 'Categoría principal', 'Plantilla', 'Estado', 'Modificada', 'Acciones'].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
@@ -99,7 +112,10 @@ export function PageListing({ siteId, location, canCreate, canEdit, onLoaded }: 
             <td>{row.template ? row.template.title ?? `Plantilla #${row.template.id}` : 'Libre'}</td>
             <td><span className="status-pill">{state.working}</span>{state.published && <small className="page-listing__published"> {state.published}</small>}</td>
             <td>{formatDate(row.updatedAt)}</td>
-            <td><a href={hrefOf(row.id)} onClick={followLink} aria-label={`${canEdit ? 'Editar' : 'Consultar'} ${title}`}>{canEdit ? 'Editar' : 'Consultar'}</a></td>
+            <td><div className="page-listing__actions">
+              <a href={hrefOf(row.id)} onClick={followLink} aria-label={`${canEdit ? 'Editar' : 'Consultar'} ${title}`}>{canEdit ? 'Editar' : 'Consultar'}</a>
+              <ViewPublishedButton id={row.id} title={title} url={row.publishedUrl} pathname={row.publishedPathname} unavailable={list.publishedUnavailable} onView={view} />
+            </div></td>
           </tr>
         })}</tbody>
       </table></div>
@@ -109,5 +125,6 @@ export function PageListing({ siteId, location, canCreate, canEdit, onLoaded }: 
         <button type="button" disabled={list.page >= list.totalPages} onClick={() => go({ pagina: list.page + 1 })}>Siguiente</button>
       </nav>}
     </>}
+    <PublishedPageDialog view={viewing} onClose={closeView} />
   </section>
 }
