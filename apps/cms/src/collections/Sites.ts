@@ -24,6 +24,8 @@ const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+
 export const Sites: CollectionConfig = {
   slug: 'sites',
   labels: { singular: 'Sitio', plural: 'Sitios y mercados' },
+  // El identificador es único e inmutable y la URL del frontend se comprueba por sitio: una copia no tiene sentido.
+  disableDuplicate: true,
   admin: { useAsTitle: 'name', defaultColumns: ['name', 'siteId', 'primaryLocale', 'market', 'status'],
     description: 'Identifique cada sitio por su clave estable, idioma principal, mercado y estado.' },
   access: {
