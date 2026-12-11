@@ -21,6 +21,8 @@ assert.equal(decodeURIComponent(database.username), 'illapa_app', 'se ejecuta co
 assert.match(database.pathname, /^\/illapa_(?:ter45_test|disposable_[a-f0-9]{32})$/, 'requiere una base desechable')
 
 const payload = await getPayload({ config })
+// Conexiones que Payload retiene desde el arranque (su vigilancia de reconexión): nunca vuelven al pool.
+const reservedConnections = payload.db.pool.totalCount - payload.db.pool.idleCount
 const password = 'hu00-disposable-password-20-plus'
 const stamp = Date.now().toString(36)
 // Drizzle envuelve el error de PostgreSQL en `cause`; el pool lo entrega tal cual.
@@ -426,7 +428,22 @@ try {
   }
   assert.equal(await storedUrl(es.id), probing.origin)
   // La transacción separada no deja el límite de espera en la conexión que devuelve al pool.
-  assert.deepEqual((await payload.db.pool.query<{ lock_timeout: string }>('SHOW lock_timeout')).rows, [{ lock_timeout: '0' }])
+  // `pool.query` tomaría una conexión cualquiera: se retienen a la vez todas las del pool
+  // (entrega primero las libres y no llega a abrir ninguna) y se consulta el ajuste en cada
+  // una. Que el límite estuvo vigente dentro de la transacción lo demuestra la espera acotada.
+  const pool = payload.db.pool
+  const busy = () => pool.totalCount - pool.idleCount
+  // Payload no espera al ROLLBACK de sus transacciones: esas conexiones vuelven al pool poco después.
+  for (let attempt = 0; attempt < 100 && busy() !== reservedConnections; attempt++) await new Promise(resolve => setTimeout(resolve, 50))
+  assert.equal(busy(), reservedConnections, 'todas las conexiones usadas por la prueba han vuelto al pool')
+  const open = pool.totalCount
+  assert.ok(pool.idleCount >= 1)
+  const held = await Promise.all(Array.from({ length: pool.idleCount }, () => pool.connect()))
+  try {
+    assert.equal(pool.totalCount, open, 'no se abrió ninguna conexión nueva: son las mismas que usó la escritura')
+    assert.deepEqual(await Promise.all(held.map(async client => (await client.query<{ lock_timeout: string }>('SHOW lock_timeout')).rows[0].lock_timeout)),
+      held.map(() => '0'))
+  } finally { for (const client of held) client.release() }
 
   // Un sitio no se duplica (su identificador es único e inmutable): la copia no
   // arrastra la URL ni llega a la comprobación de la web.
