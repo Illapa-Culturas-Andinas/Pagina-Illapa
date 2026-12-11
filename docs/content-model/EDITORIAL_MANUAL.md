@@ -59,7 +59,9 @@ En **Contenido**, los botones **Añadir …** incorporan componentes: Encabezado
 3. **Aprobar versión**: la realiza una persona con rol de revisión distinta de quien escribió la versión.
 4. **Publicar versión aprobada**: la realiza una persona con rol de publicación. Las categorías de la ruta deben estar publicadas.
 
-Si su autoridad y la política lo permiten, **Publicar directamente** publica el borrador guardado y registra ese modo. No crea aprobaciones ficticias. Roles y membresías pueden cambiarse desde Usuarios; los permisos se revalidan en cada operación.
+Si su autoridad y la política lo permiten, **Publicar directamente** publica el borrador guardado y registra ese modo. No crea aprobaciones ficticias. Para el rol Editor hacen falta dos cosas, que activa un administrador siguiendo [este procedimiento](../runbooks/EDITOR_DIRECT_PUBLICATION.md): la capacidad «Publicar páginas directamente» en el rol y una política de Páginas del sitio que permita la publicación directa. Si falta alguna, el botón no aparece.
+
+En **Historial y dependencias → Decisiones editoriales** cada decisión muestra la fecha, la acción (para una publicación, su modo: «Publicación directa» o «Publicación revisada»), el correo de quien la tomó y la versión. Si esa cuenta ya no existe se muestra su identificador (`usuario #…`). Roles y membresías pueden cambiarse desde Usuarios; los permisos se revalidan en cada operación.
 
 ## Plantillas y datos independientes
 
