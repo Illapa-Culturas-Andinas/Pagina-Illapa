@@ -136,7 +136,7 @@ try {
   await set('http://localhost:3000') // sin cambio: sin evento
   await set('https://www.illapa.example')
   await set(null)
-  const state = (frontend_url: string | null) => ({ id: raw.id, site_id: raw.id, site_key: scratch, frontend_url })
+  const state = (frontend_url: string | null, frontend_base_path: string | null = null) => ({ id: raw.id, site_id: raw.id, site_key: scratch, frontend_url, frontend_base_path })
   const recorded = await events(raw.id)
   assert.deepEqual(recorded.map(plain), [
     { actor_id: admin.id, entity: 'sites', operation: 'UPDATE', before_data: state(null), after_data: state('http://localhost:3000') },
@@ -150,7 +150,7 @@ try {
       VALUES (${scratch + '-c'}, 'HU-00 SQL', 'es', 'global', 'draft', 'http://127.0.0.1:3000', now(), now()) RETURNING id`)).rows[0].id
   }, true)
   assert.deepEqual((await events(inserted)).map(plain), [{ actor_id: admin.id, entity: 'sites', operation: 'INSERT', before_data: null,
-    after_data: { id: inserted, site_id: inserted, site_key: scratch + '-c', frontend_url: 'http://127.0.0.1:3000' } }])
+    after_data: { id: inserted, site_id: inserted, site_key: scratch + '-c', frontend_url: 'http://127.0.0.1:3000', frontend_base_path: null } }])
   // La base solo admite un origen, aunque lo escriba un actor atestiguado.
   for (const value of ['localhost:3000', 'http://localhost:3000/es/', 'https://a:b@www.illapa.example', 'https://www.illapa.example?a=1', 'ftp://www.illapa.example', 'https://' + 'a'.repeat(300) + '.example']) {
     await assert.rejects(transaction(async db => {
@@ -166,6 +166,49 @@ try {
     VALUES ($1, 'sites', 'UPDATE', '{}')`, [admin.id]), blocked)
   assert.deepEqual(await events(raw.id), recorded)
   console.log('HU-00: columna opcional, actor atestiguado con sites.manage y auditoría inmutable en PostgreSQL: correcto')
+
+  // ── HU-01 · Ruta base: columna opcional, solo con URL, con el patrón del contrato y auditada con la URL ──
+  const { rows: [baseColumn] } = await payload.db.pool.query(`SELECT is_nullable, data_type FROM information_schema.columns
+    WHERE table_name = 'sites' AND column_name = 'frontend_base_path'`)
+  assert.deepEqual(baseColumn, { is_nullable: 'YES', data_type: 'character varying' })
+  const { rows: [audit] } = await payload.db.pool.query<{ prosecdef: boolean; proconfig: string[] | null; executable: boolean }>(`SELECT prosecdef, proconfig,
+    has_function_privilege('illapa_app', oid, 'EXECUTE') AS executable FROM pg_proc WHERE proname = 'illapa_site_frontend_url_audit'`)
+  assert.deepEqual(audit, { prosecdef: true, proconfig: ['search_path=pg_catalog, public, pg_temp'], executable: false })
+  const setBoth = (url: string | null, basePath: string | null, actor: TypedUser = admin) => transaction(async db => {
+    await attestAuthorityActor(db, Number(actor.id))
+    await db.execute(sql`UPDATE sites SET frontend_url = ${url}, frontend_base_path = ${basePath} WHERE id = ${raw.id}`)
+  }, true)
+  const baseBefore = (await events(raw.id)).length
+  await setBoth('http://localhost:3000', '/es/')
+  await setBoth('http://localhost:3000', '/es/') // sin cambio: sin evento
+  await setBoth('http://localhost:3000', '/') // solo cambia la ruta base: también se audita
+  assert.deepEqual((await events(raw.id)).slice(baseBefore).map(plain), [
+    { actor_id: admin.id, entity: 'sites', operation: 'UPDATE', before_data: state(null), after_data: state('http://localhost:3000', '/es/') },
+    { actor_id: admin.id, entity: 'sites', operation: 'UPDATE', before_data: state('http://localhost:3000', '/es/'), after_data: state('http://localhost:3000', '/') },
+  ])
+  // La ruta base tampoco se cambia con la credencial de ejecución sola, ni con un actor sin el permiso.
+  await assert.rejects(payload.db.pool.query(`UPDATE sites SET frontend_base_path = '/pt/' WHERE id = $1`, [raw.id]), blocked)
+  await assert.rejects(setBoth('http://localhost:3000', '/pt/', member), blocked)
+  // Solo el patrón del contrato, y nunca una ruta base sin URL.
+  for (const value of ['es', '/es', 'es/', '/ES/', '//', '/es//', '/es/?a=1', '/../', 'https://www.illapa.example/', '/' + 'a'.repeat(240) + '/']) {
+    await assert.rejects(setBoth('http://localhost:3000', value), (error: unknown) => pgCode(error) === '23514', value)
+  }
+  await assert.rejects(setBoth(null, '/'), (error: unknown) => pgCode(error) === '23514')
+  await assert.rejects(set(null), (error: unknown) => pgCode(error) === '23514', 'vaciar la URL exige vaciar la ruta base')
+  await setBoth('http://localhost:3000', '/mercados/peru/')
+  await setBoth(null, null)
+  assert.deepEqual((await events(raw.id)).slice(baseBefore + 2).map(plain), [
+    { actor_id: admin.id, entity: 'sites', operation: 'UPDATE', before_data: state('http://localhost:3000', '/'), after_data: state('http://localhost:3000', '/mercados/peru/') },
+    { actor_id: admin.id, entity: 'sites', operation: 'UPDATE', before_data: state('http://localhost:3000', '/mercados/peru/'), after_data: state(null) },
+  ])
+  const insertedWithBase = await transaction(async db => {
+    await attestAuthorityActor(db, Number(admin.id))
+    return (await db.execute<{ id: number }>(sql`INSERT INTO sites (site_id, name, primary_locale, market, status, frontend_url, frontend_base_path, updated_at, created_at)
+      VALUES (${scratch + '-d'}, 'HU-01 SQL', 'es', 'global', 'draft', 'http://127.0.0.1:3000', '/es/', now(), now()) RETURNING id`)).rows[0].id
+  }, true)
+  assert.deepEqual((await events(insertedWithBase)).map(plain), [{ actor_id: admin.id, entity: 'sites', operation: 'INSERT', before_data: null,
+    after_data: { id: insertedWithBase, site_id: insertedWithBase, site_key: scratch + '-d', frontend_url: 'http://127.0.0.1:3000', frontend_base_path: '/es/' } }])
+  console.log('HU-01: ruta base opcional, solo con URL, con el patrón del contrato y auditada junto a la URL: correcto')
 
   // ── Ficha del sitio: la web se comprueba al guardar ──
   const [en, es, pt] = sites
@@ -189,8 +232,8 @@ try {
     const [event, ...extra] = (await events(site.id)).slice(before)
     assert.deepEqual(extra, [])
     assert.deepEqual(plain(event), { actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
-      before_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: null },
-      after_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: web.origin } })
+      before_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: null, frontend_base_path: null },
+      after_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: web.origin, frontend_base_path: null } })
   }
   assert.deepEqual(new Set(web.requests), new Set(['/api/identity/']))
   assert.equal(web.requests.length, 3)
@@ -250,8 +293,8 @@ try {
   assert.equal((await save(es.id, { frontendUrl: '' })).frontendUrl, null)
   assert.equal(await storedUrl(es.id), null)
   assert.deepEqual(plain((await events(es.id)).at(-1)!), { actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
-    before_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: temporary.origin },
-    after_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: null } })
+    before_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: temporary.origin, frontend_base_path: null },
+    after_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: null, frontend_base_path: null } })
 
   // El alta con URL se comprueba igual y queda auditada; si la web no declara el sitio, no se crea.
   const fresh = `hu00-alta-${stamp}`
@@ -264,7 +307,7 @@ try {
   const created = await newSite(declaring.origin)
   assert.equal(created.frontendUrl, declaring.origin)
   assert.deepEqual((await events(created.id)).map(plain), [{ actor_id: admin.id, entity: 'sites', operation: 'INSERT', before_data: null,
-    after_data: { id: created.id, site_id: created.id, site_key: fresh, frontend_url: declaring.origin } }])
+    after_data: { id: created.id, site_id: created.id, site_key: fresh, frontend_url: declaring.origin, frontend_base_path: null } }])
 
   // La fila guard de autoridad no queda bloqueada mientras se consulta la web:
   // otra sesión puede tomarla en exclusiva durante la petición al frontend.

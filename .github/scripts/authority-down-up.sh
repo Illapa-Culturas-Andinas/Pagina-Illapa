@@ -27,7 +27,8 @@ disposable() { ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_D
 disposable cms test:authorization-migration
 # Payload reverts a batch in descending migration-name order. Place the
 # dependent migrations together and keep each older authority stage separate.
-dependents=(20261210_010000_site_frontend_url 20261206_020000_ter45_separation_of_duties 20261206_010000_mvp_template_capabilities
+dependents=(20261211_175103_site_frontend_base_path 20261210_010000_site_frontend_url
+  20261206_020000_ter45_separation_of_duties 20261206_010000_mvp_template_capabilities
   20261206_002754_ter40_site_config 20261205_233000_ter47_promotions 20261205_232030_ter46_templates
   20261205_110200_ter45_user_authority 20261205_110100_ter44_capability_publication 20261205_110000_ter45_roles)
 for migration in "${dependents[@]}"; do
@@ -46,6 +47,11 @@ frontend_url() { q "SELECT (SELECT count(*) FROM information_schema.columns WHER
   + (SELECT count(*) FROM pg_constraint WHERE conname = 'illapa_site_frontend_url_origin')
   + (to_regprocedure('public.illapa_site_frontend_url_audit()') IS NOT NULL)::integer"; }
 test "$(frontend_url)" = 0
+# HU-01: the frontend base path (column, check and the audit function that also records it) is reverted too.
+frontend_base_path() { q "SELECT (SELECT count(*) FROM information_schema.columns WHERE table_name = 'sites' AND column_name = 'frontend_base_path')
+  + (SELECT count(*) FROM pg_constraint WHERE conname = 'illapa_site_frontend_base_path')
+  + (SELECT count(*) FROM pg_proc WHERE proname = 'illapa_site_frontend_url_audit' AND prosrc LIKE '%frontend_base_path%')"; }
+test "$(frontend_base_path)" = 0
 down
 test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '20261202_120000_identity_attestation'")" = 0
 test "$(q "SELECT to_regprocedure('public.illapa_identity_guard()') IS NULL AND to_regprocedure('public.illapa_apply_privileges()') IS NOT NULL")" = t
@@ -76,12 +82,13 @@ DATABASE_URL="$owner" cms migrate
 DATABASE_URL="$owner" cms attestation:key
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT')")" = f
 test "$(frontend_url)" = 4
+test "$(frontend_base_path)" = 3
 test "$(q "SELECT NOT has_function_privilege('illapa_app', 'illapa_site_frontend_url_audit()', 'EXECUTE')")" = t
 test "$(legacy_audit)" = "$legacy_event"
 test "$(q "SELECT NOT has_function_privilege('illapa_app', 'illapa_global_capabilities_before_separation(integer)', 'EXECUTE')
   AND NOT has_function_privilege('illapa_app', 'illapa_site_capabilities_before_separation(integer, integer)', 'EXECUTE')")" = t
 AUTHORITY_PHASE=up DATABASE_URL="$app" NODE_ENV=production cms exec payload run test/authority-down.integration.ts
-# HU-00: after the up, the frontend URL is attested, audited and immutable for the runtime role.
+# HU-00, HU-01: after the up, the frontend URL and base path are attested, audited and immutable for the runtime role.
 DATABASE_URL="$app" NODE_ENV=production cms test:site-frontend
 # Rotation through the real CLI: the retired id must end up retired, and only it.
 retired() { q "SELECT retired_at IS NOT NULL FROM illapa_vault.attestation_keys WHERE key_id = '$1'"; }

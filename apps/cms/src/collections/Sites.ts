@@ -4,6 +4,7 @@ import type { CollectionConfig, PayloadRequest } from 'payload'
 import { globalAccess, hasGlobalCapability, requireGlobalCapability } from '../access/permissions.ts'
 import { transactionDB } from '../editorial/authority.ts'
 import { attest } from '../operations/attestation.ts'
+import { frontendBasePathMaxLength } from '../../../../packages/contracts/frontend-identity-v1.ts'
 import { frontendUrlMaxLength, normalizeFrontendOrigin } from '../operations/frontendIdentity.ts'
 import { guardFrontendUrl, verifyFrontendUrl } from './sites/frontendUrl.ts'
 
@@ -84,6 +85,11 @@ export const Sites: CollectionConfig = {
         const result = normalizeFrontendOrigin(value)
         return result.ok || result.message
       },
+    },
+    // HU-01 (RF-04): la declara el frontend y el CMS la guarda al comprobar la web;
+    // `guardFrontendUrl` descarta cualquier valor que envíe el cliente.
+    { name: 'frontendBasePath', label: 'Ruta base en el frontend', type: 'text', maxLength: frontendBasePathMaxLength,
+      admin: { readOnly: true, description: 'Ruta bajo la que esa web sirve este sitio (por ejemplo / o /es/). La declara el frontend y se guarda al comprobar la URL; no se edita. Si está vacía y hay URL, vuelva a guardar la ficha para comprobar la web: hasta entonces no se puede ver la página publicada desde el CMS.' },
     },
     { name: 'domains', label: 'Dominios previstos', type: 'array',
       admin: { description: 'Dato administrativo. No configura DNS, TLS ni redirecciones.' }, fields: [
