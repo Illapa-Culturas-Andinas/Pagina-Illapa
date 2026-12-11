@@ -42,7 +42,7 @@ Las pruebas de integración requieren bases desechables vacías y servidor REST 
 2. En **Roles y permisos** se elige un ámbito y se seleccionan capacidades del catálogo. Cambiar un rol modifica las capacidades de todas sus asignaciones.
 3. En **Accesos por sitio** se vinculan cuenta, sitio y rol. Se puede guardar un rol distinto en una membresía existente o eliminarla para revocar el acceso. Una cuenta puede tener roles distintos en varios sitios. El administrador global puede trabajar en los sitios sin asignarse membresías.
 4. En **Permisos globales** se asignan roles globales a otras cuentas. Administrar, revisar y publicar plantillas requieren capacidades independientes. Para cambiar una concesión se revoca y se crea otra. La siguiente petición comprueba la autoridad vigente de cualquier sesión abierta.
-5. **Consultar permisos** muestra capacidades efectivas y el origen de cada una. **Auditoría de accesos** muestra el historial paginado de cuentas, roles y asignaciones, y los cambios de la URL del frontend de cada sitio (HU-00: actor, fecha, sitio, URL anterior y nueva). Ambas vistas requieren el permiso global de auditoría. Desde el detalle de una cuenta se puede abrir el historial y acceder a las asignaciones según autorización.
+5. **Consultar permisos** muestra capacidades efectivas y el origen de cada una. **Auditoría de accesos** muestra el historial paginado de cuentas, roles y asignaciones, y los cambios de la URL del frontend de cada sitio (HU-00 y HU-01: actor, fecha, sitio, URL y ruta base anteriores y nuevas). Ambas vistas requieren el permiso global de auditoría. Desde el detalle de una cuenta se puede abrir el historial y acceder a las asignaciones según autorización.
 
 ## Candidato CMS (rama de integracion, sin despliegue)
 

@@ -14,3 +14,12 @@ export function frontendUrlChange(event: UrlEvent): { previous: string; next: st
   if (event.entity !== 'sites') return null
   return { previous: event.previous_frontend_url ?? 'Sin URL', next: event.frontend_url ?? 'Sin URL' }
 }
+
+type BasePathEvent = { entity: string; previous_frontend_base_path?: string | null; frontend_base_path?: string | null }
+
+/** HU-01: ruta base anterior y nueva del mismo cambio; `null` en los demás
+ * eventos y en los de `sites` anteriores a HU-01, que no la registraban. */
+export function frontendBasePathChange(event: BasePathEvent): { previous: string; next: string } | null {
+  if (event.entity !== 'sites' || !event.previous_frontend_base_path && !event.frontend_base_path) return null
+  return { previous: event.previous_frontend_base_path || 'Sin ruta base', next: event.frontend_base_path || 'Sin ruta base' }
+}

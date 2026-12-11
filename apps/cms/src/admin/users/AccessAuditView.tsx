@@ -3,7 +3,7 @@ import Link from 'next/link'
 import type { AdminViewServerProps } from 'payload'
 import { hasGlobalCapability } from '../../access/permissions'
 import { requireSession } from '../navigation/requireSession'
-import { auditEntityLabel, frontendUrlChange } from './auditLabels'
+import { auditEntityLabel, frontendBasePathChange, frontendUrlChange } from './auditLabels'
 import { readAccessAudit } from './authorityRead'
 
 const path = '/admin/personas/auditoria'
@@ -42,6 +42,7 @@ export async function AccessAuditView(props: AdminViewServerProps) {
           <ul>{data.events.map(event => {
             const date = new Date(event.occurred_at)
             const web = frontendUrlChange(event)
+            const basePath = frontendBasePathChange(event)
             return <li key={event.id}>
               <strong>{event.operation === 'INSERT' ? 'Alta' : event.operation === 'DELETE' ? 'Revocación' : 'Cambio'}</strong>
               {' de '}<span>{auditEntityLabel(event.entity)} #{event.record_id}</span>
@@ -52,6 +53,7 @@ export async function AccessAuditView(props: AdminViewServerProps) {
                 {event.target_id && <><dt>Cuenta afectada</dt><dd>{event.target_email ?? `Cuenta #${event.target_id}`}</dd></>}
                 {event.site_id && <><dt>Sitio</dt><dd>{event.site_name ?? event.site_key ?? `Sitio #${event.site_id}`}</dd></>}
                 {web && <><dt>URL anterior</dt><dd>{web.previous}</dd><dt>URL nueva</dt><dd>{web.next}</dd></>}
+                {basePath && <><dt>Ruta base anterior</dt><dd>{basePath.previous}</dd><dt>Ruta base nueva</dt><dd>{basePath.next}</dd></>}
                 {event.previous_role_name && <><dt>Rol anterior</dt><dd>{event.previous_role_name}</dd></>}
                 {event.role_name && <><dt>Rol</dt><dd>{event.role_name}</dd></>}
               </dl>

@@ -64,6 +64,8 @@ type AuditEvent = {
   role_name: string | null; previous_role_name: string | null; account_changes: string[]
   // HU-00: solo en los eventos de `sites` (cambio de la URL del frontend).
   site_key: string | null; previous_frontend_url: string | null; frontend_url: string | null
+  // HU-01: ruta base del sitio en esa web, antes y después del mismo cambio.
+  previous_frontend_base_path: string | null; frontend_base_path: string | null
 }
 
 export function readAccessAudit(req: PayloadRequest, account: number | null, cursor: string | null, newer: boolean) {
@@ -97,7 +99,9 @@ export function readAccessAudit(req: PayloadRequest, account: number | null, cur
         ], NULL) ELSE ARRAY[]::text[] END AS account_changes,
         CASE WHEN e.entity = 'sites' THEN e.snapshot->>'site_key' END AS site_key,
         CASE WHEN e.entity = 'sites' THEN e.before_data->>'frontend_url' END AS previous_frontend_url,
-        CASE WHEN e.entity = 'sites' THEN e.after_data->>'frontend_url' END AS frontend_url
+        CASE WHEN e.entity = 'sites' THEN e.after_data->>'frontend_url' END AS frontend_url,
+        CASE WHEN e.entity = 'sites' THEN e.before_data->>'frontend_base_path' END AS previous_frontend_base_path,
+        CASE WHEN e.entity = 'sites' THEN e.after_data->>'frontend_base_path' END AS frontend_base_path
       FROM subjects e
       LEFT JOIN users operator ON operator.id = e.actor_id
       LEFT JOIN users person ON person.id = e.target_id

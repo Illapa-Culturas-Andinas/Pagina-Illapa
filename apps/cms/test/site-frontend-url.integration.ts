@@ -458,23 +458,33 @@ try {
     assert.ok(event, 'el cambio aparece en la auditoría')
     assert.ok(Math.abs(Date.now() - new Date(event.occurred_at).getTime()) < 10 * 60 * 1000, 'la fecha es la del cambio')
     return { actor_email: event.actor_email, operation: event.operation, record_id: event.record_id, site_id: event.site_id, site_name: event.site_name,
-      site_key: event.site_key, previous_frontend_url: event.previous_frontend_url, frontend_url: event.frontend_url, target_id: event.target_id }
+      site_key: event.site_key, previous_frontend_url: event.previous_frontend_url, frontend_url: event.frontend_url, target_id: event.target_id,
+      previous_frontend_base_path: event.previous_frontend_base_path, frontend_base_path: event.frontend_base_path }
   }
   assert.deepEqual(view(last.id), { actor_email: admin.email, operation: 'UPDATE', record_id: String(es.id), site_id: es.id, site_name: es.name,
-    site_key: 'illapa-es', previous_frontend_url: null, frontend_url: probing.origin, target_id: null })
+    site_key: 'illapa-es', previous_frontend_url: null, frontend_url: probing.origin, target_id: null,
+    previous_frontend_base_path: null, frontend_base_path: '/es/' })
   const [creation] = await events(created.id)
   assert.deepEqual(view(creation.id), { actor_email: admin.email, operation: 'INSERT', record_id: String(created.id), site_id: created.id, site_name: 'HU-00 alta',
-    site_key: fresh, previous_frontend_url: null, frontend_url: declaring.origin, target_id: null })
+    site_key: fresh, previous_frontend_url: null, frontend_url: declaring.origin, target_id: null,
+    previous_frontend_base_path: null, frontend_base_path: `/${stamp}/` })
   const [first] = (await events(pt.id)).slice(-1)
   assert.deepEqual(view(first.id), { actor_email: admin.email, operation: 'UPDATE', record_id: String(pt.id), site_id: pt.id, site_name: pt.name,
-    site_key: 'illapa-pt', previous_frontend_url: null, frontend_url: web.origin, target_id: null })
+    site_key: 'illapa-pt', previous_frontend_url: null, frontend_url: web.origin, target_id: null,
+    previous_frontend_base_path: null, frontend_base_path: '/pt/' })
+  // HU-01: la nueva comprobación de un sitio anterior muestra la misma URL y la ruta base que ganó.
+  const reverification = (await events(pt.id)).find(event => event.before_data?.frontend_url === web.origin && event.before_data?.frontend_base_path === null && event.after_data?.frontend_base_path === '/pt/')
+  assert.ok(reverification)
+  assert.deepEqual(view(reverification.id), { actor_email: admin.email, operation: 'UPDATE', record_id: String(pt.id), site_id: pt.id, site_name: pt.name,
+    site_key: 'illapa-pt', previous_frontend_url: web.origin, frontend_url: web.origin, target_id: null, previous_frontend_base_path: null, frontend_base_path: '/pt/' })
   // Los demás eventos no llevan URL; el historial de una cuenta no incluye cambios de sitios.
   const others = (await readAccessAudit(auditReq, null, null, false)).events.filter(event => event.entity !== 'sites')
-  assert.ok(others.length > 0 && others.every(event => event.frontend_url === null && event.previous_frontend_url === null && event.site_key === null))
+  assert.ok(others.length > 0 && others.every(event => event.frontend_url === null && event.previous_frontend_url === null && event.site_key === null &&
+    event.frontend_base_path === null && event.previous_frontend_base_path === null))
   assert.ok((await readAccessAudit(auditReq, Number(admin.id), null, false)).events.every(event => event.entity !== 'sites'))
   // Sin audit.read no se ve nada.
   assert.deepEqual((await readAccessAudit(await createLocalReq({ user: member }, payload), null, null, false)).events, [])
-  console.log('HU-00: el cambio aparece en la auditoría con actor, fecha, sitio, URL anterior y nueva: correcto')
+  console.log('HU-00, HU-01: el cambio aparece en la auditoría con actor, fecha, sitio, URL y ruta base anteriores y nuevas: correcto')
 } finally {
   await Promise.all(servers.map(server => new Promise(resolve => { server.closeAllConnections(); server.close(resolve) })))
   await payload.destroy()

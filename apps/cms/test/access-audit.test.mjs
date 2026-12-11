@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { auditEntityLabel, frontendUrlChange } from '../src/admin/users/auditLabels.ts'
+import { auditEntityLabel, frontendBasePathChange, frontendUrlChange } from '../src/admin/users/auditLabels.ts'
 
 test('HU-00: la auditoría nombra el cambio de la web del sitio y muestra la URL anterior y la nueva', () => {
   assert.equal(auditEntityLabel('sites'), 'web del sitio')
@@ -17,5 +17,18 @@ test('HU-00: la auditoría nombra el cambio de la web del sitio y muestra la URL
   for (const entity of ['users', 'authorization_roles', 'site_memberships', 'global_grants']) {
     assert.equal(frontendUrlChange(event(entity, null, null)), null)
     assert.equal(frontendUrlChange(event(entity, 'http://localhost:3000', 'x')), null)
+  }
+})
+
+test('HU-01: la auditoría muestra la ruta base anterior y la nueva del cambio de la web del sitio', () => {
+  const event = (entity, previous, next) => ({ entity, previous_frontend_base_path: previous, frontend_base_path: next })
+  assert.deepEqual(frontendBasePathChange(event('sites', null, '/es/')), { previous: 'Sin ruta base', next: '/es/' })
+  assert.deepEqual(frontendBasePathChange(event('sites', '/es/', '/')), { previous: '/es/', next: '/' })
+  assert.deepEqual(frontendBasePathChange(event('sites', '/', null)), { previous: '/', next: 'Sin ruta base' })
+  // Un evento anterior a HU-01 no llevaba ruta base: no se muestra una fila vacía.
+  assert.equal(frontendBasePathChange(event('sites', null, null)), null)
+  assert.equal(frontendBasePathChange(event('sites', undefined, undefined)), null)
+  for (const entity of ['users', 'authorization_roles', 'site_memberships', 'global_grants']) {
+    assert.equal(frontendBasePathChange(event(entity, '/', '/es/')), null)
   }
 })
