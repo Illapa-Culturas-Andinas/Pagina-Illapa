@@ -1,6 +1,7 @@
 import { APIError, type CollectionSlug, type Field, type PayloadRequest } from 'payload'
 import { isRetiredField, isTaxonomy } from '../collections/content/fields.ts'
 import { isTermCollection, listingSearch, listPages, listTerms, pageListQuery } from './listing.ts'
+import { frontendUnavailable, publishedPageUrl, readSiteFrontend } from './publishedUrl.ts'
 import { preauthenticate, requireEditorialIdentity } from './authority.ts'
 import { editorialUnavailable, requireEditorialCapability } from '../access/permissions.ts'
 import { normalizePathname } from '../routing/pathname.ts'
@@ -212,8 +213,8 @@ export async function workspace(req: PayloadRequest) {
   if (!model) throw new APIError('Editorial collection unavailable', 400)
   // Listings of the Pages and Categories modules: working versions of this site
   // only, one query per listing (editorial/listing.ts).
+  const query = <T>(text: string, values: unknown[]) => req.payload.db.pool.query(text, values) as unknown as Promise<{ rows: T[] }>
   if (params.get('mode') === 'list') {
-    const query = <T>(text: string, values: unknown[]) => req.payload.db.pool.query(text, values) as unknown as Promise<{ rows: T[] }>
     if (collection === 'pages') {
       const [pages, categories] = await Promise.all([listPages(query, site.id, pageListQuery(params)), listTerms(query, site.id, 'categories')])
       return Response.json({ sites, list: pages, categories: categories.rows.map(({ id, title, slug, parent }) => ({ id, title, slug, parent })) })
@@ -246,6 +247,13 @@ export async function workspace(req: PayloadRequest) {
     FROM editorial_resources r
     LEFT JOIN route_claims c ON c.site_id=r.site_id AND c.collection=r.collection AND c.document_id=r.document_id AND c.state='published'
     WHERE r.site_id=$1 AND r.collection=$2 AND r.document_id = ANY($3::text[])`, [site.id, collection, documents.docs.map(doc => String(doc.id)), user])
+  // HU-01 (RF-04): el editor de Páginas muestra la versión publicada junto al
+  // formulario; el servidor compone su URL en la web del sitio.
+  const frontend = collection === 'pages' ? await readSiteFrontend(query, site.id) : null
+  const published = frontend ? {
+    publishedUnavailable: frontendUnavailable(frontend),
+    resources: resources.rows.map(row => ({ ...row, published_url: publishedPageUrl(frontend, row.published_pathname as string | null) })),
+  } : { resources: resources.rows }
   const choices: Record<string, unknown> = { media: site.capabilities.includes('media.read') ? await mediaChoices(req, site.id, '', taxonomy) : [] }
   for (const model of models.filter(model => model.searchable)) {
     const type = model.slug
@@ -273,6 +281,6 @@ export async function workspace(req: PayloadRequest) {
     profiles: (await siteProfiles(req.payload.db.drizzle as unknown as Awaited<ReturnType<typeof lockAuthority>>, site.id,
       documents.docs.flatMap(doc => typeof Reflect.get(doc, 'profileDefinition') === 'number' ? [Reflect.get(doc, 'profileDefinition') as number] : []))).map(clientProfile),
   } : {}
-  return Response.json({ sites, models: catalog, documents: documents.docs.map(doc => project(doc as unknown as Record<string, unknown>)), totalDocuments: documents.totalDocs, totalPages: documents.totalPages, resources: resources.rows, choices,
+  return Response.json({ sites, models: catalog, documents: documents.docs.map(doc => project(doc as unknown as Record<string, unknown>)), totalDocuments: documents.totalDocs, totalPages: documents.totalPages, ...published, choices,
     fields: model.fields.map(clientField), history: history.rows, routes: routes.rows, inbound: inbound.rows, migration, templateAuthority: authority.rows.length > 0, ...profileContext })
 }

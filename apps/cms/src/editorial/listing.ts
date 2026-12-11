@@ -8,7 +8,14 @@
  * los accesibles, aplicó el sitio activo y exigió la capacidad de lectura del
  * modelo en ese sitio; aquí cada consulta queda acotada a ese `site_id`. No se
  * usa overrideAccess: el alcance es el mismo que la regla `readSite` de Payload.
+ *
+ * HU-01 (RF-04): cada página lleva `publishedUrl`, la dirección de su versión
+ * publicada en la web del sitio, y el listado el motivo por el que no la hay
+ * para ninguna (`publishedUnavailable`). Una consulta más por listado, no por
+ * página (editorial/publishedUrl.ts).
  */
+import { frontendUnavailable, publishedPageUrl, readSiteFrontend } from './publishedUrl.ts'
+
 type Query = <T>(text: string, values: unknown[]) => Promise<{ rows: T[] }>
 
 export const pageListSize = 20
@@ -26,6 +33,8 @@ export type PageListRow = {
   pathname: string | null
   state: string
   publishedPathname: string | null
+  /** HU-01: URL completa de la versión publicada en la web del sitio; `null` si no se puede ver. */
+  publishedUrl: string | null
   category: { id: string; title: string | null } | null
   template: { id: string; title: string | null } | null
   pageKind: string | null
@@ -73,7 +82,7 @@ export async function listPages(query: Query, site: number, filters: Required<Pa
   if (filters.categoria) { values.push(Number(filters.categoria)); where.push(`w.category_id = $${values.length}`) }
   if (filters.modalidad) where.push(filters.modalidad === 'libre' ? 'w.template_id IS NULL' : 'w.template_id IS NOT NULL')
   values.push(pageListSize, (filters.pagina - 1) * pageListSize)
-  const { rows } = await query<{ id: string | null; title: string | null; slug: string | null; pathname: string | null; state: string; published_pathname: string | null
+  const [frontend, { rows }] = await Promise.all([readSiteFrontend(query, site), query<{ id: string | null; title: string | null; slug: string | null; pathname: string | null; state: string; published_pathname: string | null
     category_id: number | null; category_title: string | null; template_id: number | null; template_title: string | null; page_kind: string | null; updated_at: Date | string; total: string }>(`
     WITH w AS (
       SELECT r.document_id AS id, r.state, v.version_title AS title, v.version_slug AS slug, v.version_pathname AS pathname,
@@ -95,16 +104,18 @@ export async function listPages(query: Query, site: number, filters: Required<Pa
     LEFT JOIN LATERAL (
       SELECT title FROM template_publications WHERE template_id = w.template_id ORDER BY version DESC LIMIT 1
     ) t ON true
-    ORDER BY w.updated_at DESC, w.id DESC`, values)
+    ORDER BY w.updated_at DESC, w.id DESC`, values)])
   const total = rows.length ? Number(rows[0].total) : 0
   return {
     rows: rows.filter(row => row.id !== null).map((row): PageListRow => ({
       id: String(row.id), title: row.title, slug: row.slug, pathname: row.pathname, state: row.state, publishedPathname: row.published_pathname,
+      publishedUrl: publishedPageUrl(frontend, row.published_pathname),
       category: row.category_id == null ? null : { id: String(row.category_id), title: row.category_title },
       template: row.template_id == null ? null : { id: String(row.template_id), title: row.template_title },
       pageKind: row.page_kind, updatedAt: new Date(row.updated_at).toISOString(),
     })),
     total, page: filters.pagina, pageSize: pageListSize, totalPages: Math.max(1, Math.ceil(total / pageListSize)),
+    publishedUnavailable: frontendUnavailable(frontend),
   }
 }
 
