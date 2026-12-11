@@ -4,13 +4,17 @@
  * descriptors the server projects (editorial/workspace.ts clientField) for any
  * registered model. Presentation only; the editorial command validates input.
  * The `sections` blocks of a page are shown as component cards (composition)
- * and every block list adds components through ComponentInsertion. */
+ * and every block list adds components through ComponentInsertion.
+ * HU-03: those cards are a sortable list (drag handle, Subir, Bajar and Mover
+ * al final); every move goes through `moveTo` and only changes the draft. */
 import React, { useEffect, useRef, useState } from 'react'
 
 import { StructuredEditor } from '../StructuredEditor'
 import { ComponentCard } from '../composition/ComponentCard'
 import { ComponentInsertion } from '../composition/ComponentInsertion'
 import { instanceName, keepKey, rowKey } from '../composition/keys'
+import { SortableComponent, SortableComponents } from '../composition/Sortable'
+import { moveRow } from '../../editorial/composition/reorder'
 import { componentAllowed, componentProfile } from '../../../../../packages/contracts/components-v1'
 import { pageProfiles } from '../../collections/content/fields'
 
@@ -72,11 +76,12 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
   const [version, setVersion] = useState(0)
   const [announcement, setAnnouncement] = useState('')
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
-  const pendingFocus = useRef<{ index: number; control: 'up' | 'down' | 'remove' | 'add' | 'row' } | null>(null)
+  type Control = 'up' | 'down' | 'end' | 'remove' | 'handle'
+  const pendingFocus = useRef<{ index: number; control: Control | 'add' | 'row' } | null>(null)
   const controlRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
   const rowRefs = useRef<Map<number, HTMLFieldSetElement>>(new Map())
   const addRef = useRef<HTMLButtonElement | null>(null)
-  const setControlRef = (index: number, control: 'up' | 'down' | 'remove') => (node: HTMLButtonElement | null) => {
+  const setControlRef = (index: number, control: Control) => (node: HTMLButtonElement | null) => {
     const refKey = `${index}:${control}`
     if (node) controlRefs.current.set(refKey, node)
     else controlRefs.current.delete(refKey)
@@ -95,19 +100,31 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
       return
     }
     if (target.control === 'row') {
-      rowRefs.current.get(target.index)?.focus()
+      // A component card belongs to the sortable list, which owns its element reference.
+      (rowRefs.current.get(target.index) ?? document.getElementById(`${id}.${target.index}.legend`)?.closest('fieldset'))?.focus()
       return
     }
-    const candidates: ('up' | 'down' | 'remove')[] = target.control === 'up'
+    // The activated control keeps the focus; if the move disabled it, the
+    // alternative movement control of the same row takes it.
+    const candidates: Control[] = target.control === 'up'
       ? ['up', 'down', 'remove']
       : target.control === 'down'
         ? ['down', 'up', 'remove']
-        : ['remove', 'up', 'down']
+        : target.control === 'end'
+          ? ['end', 'up', 'remove']
+          : target.control === 'handle'
+            ? ['handle', 'up', 'down']
+            : ['remove', 'up', 'down']
     for (const control of candidates) {
       const button = controlRefs.current.get(`${target.index}:${control}`)
       if (button && !button.disabled) { button.focus(); break }
     }
-  }, [version, rows.length])
+    // After a keyboard drag the library focuses the remounted card on the next
+    // frame; the handle of the moved component takes the focus back.
+    if (target.control !== 'handle') return
+    const frame = requestAnimationFrame(() => setTimeout(() => controlRefs.current.get(`${target.index}:handle`)?.focus({ preventScroll: true })))
+    return () => cancelAnimationFrame(frame)
+  }, [version, rows.length, id])
 
   const blockOf = (row: Data) => field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType) : undefined
   const rowLabel = (row: Data, index: number) => {
@@ -115,17 +132,18 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
     return blockMeta ? `${index + 1} ${blockMeta.label}` : `${index + 1} · ${baseLabel}`
   }
 
-  const moveRow = (index: number, direction: -1 | 1) => {
+  // One move for the buttons and for drag and drop: the row goes to `target`
+  // and the ones in between shift. It changes the draft only; nothing is saved.
+  const moveTo = (index: number, target: number, control: Control) => {
     if (readOnly) return
-    const target = index + direction
-    if (target < 0 || target >= rows.length) return
-    const next = [...rows]
-    ;[next[index], next[target]] = [next[target], next[index]]
-    pendingFocus.current = { index: target, control: direction === -1 ? 'up' : 'down' }
+    const next = moveRow(rows, index, target)
+    if (next === rows) return
+    pendingFocus.current = { index: target, control }
     setVersion(previous => previous + 1)
     setAnnouncement(`${rowLabel(rows[index], index)} movido a la posición ${target + 1} de ${rows.length}.`)
-    setRows(next)
+    setRows(next as Data[])
   }
+  const stays = (index: number, why: string) => setAnnouncement(`${why}: ${rowLabel(rows[index], index)} sigue en la posición ${index + 1} de ${rows.length}.`)
 
   const removeRow = (index: number) => {
     if (readOnly) return
@@ -153,13 +171,7 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
 
   const descId = field.description ? `${id}-description` : undefined
   const insertable = field.type === 'blocks' ? (field.blocks ?? []).filter(block => componentAllowed(block.slug, profile ?? 'generic')) : []
-  return <fieldset aria-describedby={descId} className={composition ? 'component-list' : undefined}><legend>{title}</legend>
-    {field.description && <p id={descId} className="field-description">{field.description}</p>}
-    {composition && rows.length > 1 && <div className="component-list__bulk" role="group" aria-label="Mostrar u ocultar los datos de todos los componentes">
-      <button type="button" onClick={() => setCollapsed(new Set())}>Expandir todos</button>
-      <button type="button" onClick={() => setCollapsed(new Set(rows.map(row => rowKey(row))))}>Contraer todos</button>
-    </div>}
-    {rows.map((row, index) => {
+  const cards = rows.map((row, index) => {
       const blockMeta = blockOf(row)
       const rowHeading = rowLabel(row, index)
       const legendId = `${id}.${index}.legend`
@@ -170,25 +182,42 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
         <Fields fields={field.type === 'blocks' ? blockMeta?.fields ?? [] : field.fields ?? []} data={row} choices={choices} readOnly={readOnly} collection={collection} prefix={`${id}.${index}.`} mediaKindHint={rowMediaKind} update={next => updateRow(index, next)} />
       </>
       const actions = <div className="row-actions" role="group" aria-label={`Controles de orden y eliminación para ${rowHeading}`}>
-        <button ref={setControlRef(index, 'up')} type="button" disabled={readOnly || index === 0} aria-label={`Subir ${rowHeading}`} aria-describedby={legendId} onClick={() => moveRow(index, -1)}>Subir {index + 1}</button>
-        <button ref={setControlRef(index, 'down')} type="button" disabled={readOnly || index === rows.length - 1} aria-label={`Bajar ${rowHeading}`} aria-describedby={legendId} onClick={() => moveRow(index, 1)}>Bajar {index + 1}</button>
+        <button ref={setControlRef(index, 'up')} type="button" disabled={readOnly || index === 0} aria-label={`Subir ${rowHeading}`} aria-describedby={legendId} onClick={() => moveTo(index, index - 1, 'up')}>Subir {index + 1}</button>
+        <button ref={setControlRef(index, 'down')} type="button" disabled={readOnly || index === rows.length - 1} aria-label={`Bajar ${rowHeading}`} aria-describedby={legendId} onClick={() => moveTo(index, index + 1, 'down')}>Bajar {index + 1}</button>
+        {composition && <button ref={setControlRef(index, 'end')} type="button" disabled={readOnly || index === rows.length - 1} aria-label={`Mover al final ${rowHeading}`} aria-describedby={legendId} onClick={() => moveTo(index, rows.length - 1, 'end')}>Mover al final {index + 1}</button>}
         <button ref={setControlRef(index, 'remove')} type="button" disabled={readOnly} aria-label={`Quitar ${rowHeading}`} aria-describedby={legendId} onClick={() => removeRow(index)}>Quitar {index + 1}</button>
       </div>
       if (composition) {
         const key = rowKey(row)
         const allowed = componentAllowed(String(row.blockType ?? ''), profile ?? 'generic')
-        return <ComponentCard key={`${version}-${key}`} ref={setRowRef(index)} heading={rowHeading} typeLabel={blockMeta?.label ?? String(row.blockType)}
-          name={instanceName(row)} position={`${index + 1} de ${rows.length}`} origin="local" visibility={row.hidden === true ? 'hidden' : 'visible'}
-          restrictions={allowed ? [] : ['El perfil de la página no admite este tipo de componente: no se puede enviar a revisión.']}
-          instanceId={typeof row.instanceId === 'string' ? row.instanceId : undefined} describedBy={blockDescId} legendId={legendId}
-          expanded={!collapsed.has(key)} onToggle={() => toggle(key)} actions={actions}>{body}</ComponentCard>
+        return <SortableComponent key={`${version}-${key}`} id={key} label={rowHeading} handleRef={setControlRef(index, 'handle')}>
+          {sortable => <ComponentCard ref={sortable.attach} heading={rowHeading} typeLabel={blockMeta?.label ?? String(row.blockType)}
+            name={instanceName(row)} position={`${index + 1} de ${rows.length}`} origin="local" visibility={row.hidden === true ? 'hidden' : 'visible'}
+            restrictions={allowed ? [] : ['El perfil de la página no admite este tipo de componente: no se puede enviar a revisión.']}
+            instanceId={typeof row.instanceId === 'string' ? row.instanceId : undefined} describedBy={blockDescId} legendId={legendId}
+            expanded={!collapsed.has(key)} onToggle={() => toggle(key)} actions={actions}
+            handle={sortable.handle} style={sortable.style} dragging={sortable.dragging}>{body}</ComponentCard>}
+        </SortableComponent>
       }
       return <fieldset key={`${version}-${index}`} tabIndex={-1} ref={setRowRef(index)} aria-describedby={blockDescId}>
         <legend id={legendId}>{rowHeading}</legend>
         {body}
         {actions}
       </fieldset>
-    })}
+  })
+  return <fieldset aria-describedby={descId} className={composition ? 'component-list' : undefined}><legend>{title}</legend>
+    {field.description && <p id={descId} className="field-description">{field.description}</p>}
+    {composition && rows.length > 1 && <div className="component-list__bulk" role="group" aria-label="Mostrar u ocultar los datos de todos los componentes">
+      <button type="button" onClick={() => setCollapsed(new Set())}>Expandir todos</button>
+      <button type="button" onClick={() => setCollapsed(new Set(rows.map(row => rowKey(row))))}>Contraer todos</button>
+    </div>}
+    {composition && rows.length > 1 && <p className="field-hint" data-testid="reorder-hint">Para cambiar el orden, arrastre un componente por su asa (⠿) o use Subir, Bajar y Mover al final. El orden se guarda con el borrador y es el que muestra la web al publicar.</p>}
+    {composition
+      ? <SortableComponents ids={rows.map(row => rowKey(row))} disabled={readOnly}
+        onPickUp={index => setAnnouncement(`${rowLabel(rows[index], index)} levantado, posición ${index + 1} de ${rows.length}. Suéltelo sobre otro componente para cambiar el orden.`)}
+        onMove={(from, to) => from === to ? stays(from, 'Soltado sin cambios') : moveTo(from, to, 'handle')}
+        onCancel={index => stays(index, 'Movimiento cancelado')}>{cards}</SortableComponents>
+      : cards}
     {field.type === 'blocks'
       ? <ComponentInsertion ref={addRef} id={id} types={insertable} readOnly={readOnly} onAdd={type => addRow({ blockType: type }, insertable.find(block => block.slug === type)?.label ?? type)} />
       : <button ref={addRef} type="button" disabled={readOnly} onClick={() => addRow(menuKind ? { [menuKind.name]: 'page' } : {}, baseLabel)}>Añadir {baseLabel}</button>}
