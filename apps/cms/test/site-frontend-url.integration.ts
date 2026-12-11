@@ -216,6 +216,9 @@ try {
     payload.update({ collection: 'sites', id, data, user: user ?? undefined, overrideAccess, depth: 0 })
   const storedUrl = async (id: number) => (await payload.db.pool.query<{ frontend_url: string | null }>(
     'SELECT frontend_url FROM sites WHERE id = $1', [id])).rows[0]?.frontend_url
+  const storedBase = async (id: number) => (await payload.db.pool.query<{ frontend_base_path: string | null }>(
+    'SELECT frontend_base_path FROM sites WHERE id = $1', [id])).rows[0]?.frontend_base_path
+  const basePaths: Record<string, string> = { 'illapa-en': '/', 'illapa-es': '/es/', 'illapa-pt': '/pt/' }
   const rejected = (pattern: RegExp) => (error: unknown) => error instanceof ValidationError && error.status === 400 &&
     error.data.errors.length === 1 && error.data.errors[0].path === 'frontendUrl' && pattern.test(error.data.errors[0].message)
   const denied = (error: unknown) => error instanceof APIError && error.status === 403
@@ -229,11 +232,14 @@ try {
     const saved = await save(site.id, { frontendUrl: ` ${web.origin.toUpperCase()}/ ` })
     assert.equal(saved.frontendUrl, web.origin, 'se guarda el origen normalizado')
     assert.equal(await storedUrl(site.id), web.origin)
+    // HU-01: la ruta base que la web declara para este sitio se guarda con la URL.
+    assert.equal(saved.frontendBasePath, basePaths[site.siteId])
+    assert.equal(await storedBase(site.id), basePaths[site.siteId])
     const [event, ...extra] = (await events(site.id)).slice(before)
     assert.deepEqual(extra, [])
     assert.deepEqual(plain(event), { actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
       before_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: null, frontend_base_path: null },
-      after_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: web.origin, frontend_base_path: null } })
+      after_data: { id: site.id, site_id: site.id, site_key: site.siteId, frontend_url: web.origin, frontend_base_path: basePaths[site.siteId] } })
   }
   assert.deepEqual(new Set(web.requests), new Set(['/api/identity/']))
   assert.equal(web.requests.length, 3)
@@ -260,11 +266,69 @@ try {
     await assert.rejects(save(es.id, { name: 'No debe guardarse', frontendUrl }), rejected(message), frontendUrl)
   }
   assert.equal(await storedUrl(es.id), web.origin)
+  assert.equal(await storedBase(es.id), '/es/')
   assert.equal((await payload.findByID({ collection: 'sites', id: es.id, depth: 0 })).name, es.name)
   assert.equal((await events(es.id)).length, audited)
   assert.equal(web.requests.length, consulted, 'una redirección no se sigue')
   // El mismo frontend sí sirve al sitio que declara.
   assert.equal((await save(en.id, { frontendUrl: onlyEnglish.origin })).frontendUrl, onlyEnglish.origin)
+
+  // HU-01 · La ruta base nunca se toma del cliente: ni sola, ni con la misma URL, ni con una URL nueva.
+  const baseEvents = (await events(pt.id)).length
+  const baseRequests = web.requests.length
+  assert.equal((await save(pt.id, { frontendBasePath: '/es/' })).frontendBasePath, '/pt/')
+  assert.equal((await save(pt.id, { frontendUrl: web.origin, frontendBasePath: '/es/' })).frontendBasePath, '/pt/')
+  assert.equal((await save(pt.id, { frontendBasePath: null })).frontendBasePath, '/pt/')
+  assert.equal(await storedBase(pt.id), '/pt/')
+  assert.equal((await events(pt.id)).length, baseEvents, 'sin cambio no hay evento')
+  assert.equal(web.requests.length, baseRequests, 'ni se consulta la web')
+  // Otro despliegue sirve el mismo sitio en la raíz: al cambiar la URL cambia la ruta base, la declarada por esa web.
+  const rooted = await frontend(json({ kind: 'illapa-frontend', version: 1, sites: [{ siteId: 'illapa-pt', basePath: '/' }] }))
+  const moved = await save(pt.id, { frontendUrl: rooted.origin, frontendBasePath: '/pt/' })
+  assert.deepEqual([moved.frontendUrl, moved.frontendBasePath], [rooted.origin, '/'])
+  assert.deepEqual(plain((await events(pt.id)).at(-1)!), { actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
+    before_data: { id: pt.id, site_id: pt.id, site_key: 'illapa-pt', frontend_url: web.origin, frontend_base_path: '/pt/' },
+    after_data: { id: pt.id, site_id: pt.id, site_key: 'illapa-pt', frontend_url: rooted.origin, frontend_base_path: '/' } })
+  await save(pt.id, { frontendUrl: web.origin })
+  assert.equal(await storedBase(pt.id), '/pt/')
+
+  // HU-01 · Un sitio registrado antes de este cambio tiene URL sin ruta base. Al
+  // guardar la misma URL se vuelve a comprobar la web y la ruta base queda guardada y auditada.
+  const forget = (id: number) => transaction(async db => {
+    await attestAuthorityActor(db, Number(admin.id))
+    await db.execute(sql`UPDATE sites SET frontend_base_path = NULL WHERE id = ${id}`)
+  }, true)
+  await forget(pt.id)
+  assert.equal(await storedBase(pt.id), null)
+  // Los demás datos se guardan sin comprobar nada mientras la URL no vaya en los datos.
+  const legacyRequests = web.requests.length
+  assert.equal((await save(pt.id, { name: 'Illapa PT (anterior a HU-01)' })).frontendBasePath ?? null, null)
+  assert.equal(web.requests.length, legacyRequests)
+  // Sin sesión (provisión de confianza) la misma URL sigue sin ser un cambio: no se comprueba ni se escribe ruta base.
+  assert.equal((await save(pt.id, { frontendUrl: web.origin, frontendBasePath: '/pt/' }, null, true)).frontendBasePath ?? null, null)
+  // Sin sites.manage no se consulta la web.
+  await assert.rejects(save(pt.id, { frontendUrl: web.origin }, member), denied)
+  assert.equal(web.requests.length, legacyRequests)
+  assert.equal(await storedBase(pt.id), null)
+  const legacyEvents = (await events(pt.id)).length
+  const reverified = await save(pt.id, { name: pt.name, frontendUrl: web.origin })
+  assert.deepEqual([reverified.frontendUrl, reverified.frontendBasePath], [web.origin, '/pt/'])
+  assert.equal(web.requests.length, legacyRequests + 1, 'la misma URL sin ruta base vuelve a comprobarse')
+  assert.deepEqual((await events(pt.id)).slice(legacyEvents).map(plain), [{ actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
+    before_data: { id: pt.id, site_id: pt.id, site_key: 'illapa-pt', frontend_url: web.origin, frontend_base_path: null },
+    after_data: { id: pt.id, site_id: pt.id, site_key: 'illapa-pt', frontend_url: web.origin, frontend_base_path: '/pt/' } }])
+  // Con la web caída, esa nueva comprobación falla con el motivo y no cambia nada; vaciar sigue siendo posible.
+  const gone = await frontend(json(identity(['illapa-pt'])))
+  await save(pt.id, { frontendUrl: gone.origin })
+  await forget(pt.id)
+  await gone.close()
+  await assert.rejects(save(pt.id, { frontendUrl: gone.origin }), rejected(/no responde/))
+  assert.deepEqual([await storedUrl(pt.id), await storedBase(pt.id)], [gone.origin, null])
+  const cleared = await save(pt.id, { frontendUrl: null })
+  assert.deepEqual([cleared.frontendUrl, cleared.frontendBasePath ?? null], [null, null])
+  await save(pt.id, { frontendUrl: web.origin })
+  assert.equal(await storedBase(pt.id), '/pt/')
+  console.log('HU-01: la ruta base se guarda con la URL, no se toma del cliente y los sitios anteriores se vuelven a comprobar: correcto')
 
   // Sin sites.manage ni se guarda ni se consulta la web; tampoco sin sesión, aunque se omita el control de acceso.
   const before = { web: web.requests.length, other: onlyEnglish.requests.length }
@@ -292,8 +356,9 @@ try {
   assert.equal((await events(es.id)).length, eventsBefore, 'sin cambio de URL no hay evento')
   assert.equal((await save(es.id, { frontendUrl: '' })).frontendUrl, null)
   assert.equal(await storedUrl(es.id), null)
+  assert.equal(await storedBase(es.id), null, 'al vaciar la URL se vacía la ruta base')
   assert.deepEqual(plain((await events(es.id)).at(-1)!), { actor_id: admin.id, entity: 'sites', operation: 'UPDATE',
-    before_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: temporary.origin, frontend_base_path: null },
+    before_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: temporary.origin, frontend_base_path: '/es/' },
     after_data: { id: es.id, site_id: es.id, site_key: 'illapa-es', frontend_url: null, frontend_base_path: null } })
 
   // El alta con URL se comprueba igual y queda auditada; si la web no declara el sitio, no se crea.
@@ -306,8 +371,9 @@ try {
   assert.equal((await payload.find({ collection: 'sites', where: { siteId: { equals: fresh } }, depth: 0 })).totalDocs, 0)
   const created = await newSite(declaring.origin)
   assert.equal(created.frontendUrl, declaring.origin)
+  assert.equal(created.frontendBasePath, `/${stamp}/`)
   assert.deepEqual((await events(created.id)).map(plain), [{ actor_id: admin.id, entity: 'sites', operation: 'INSERT', before_data: null,
-    after_data: { id: created.id, site_id: created.id, site_key: fresh, frontend_url: declaring.origin, frontend_base_path: null } }])
+    after_data: { id: created.id, site_id: created.id, site_key: fresh, frontend_url: declaring.origin, frontend_base_path: `/${stamp}/` } }])
 
   // La fila guard de autoridad no queda bloqueada mientras se consulta la web:
   // otra sesión puede tomarla en exclusiva durante la petición al frontend.
@@ -373,7 +439,11 @@ try {
   assert.equal(payload.collections.sites.config.disableDuplicate, true)
 
   // Lo guardado no se puede alterar por fuera del CMS, ni su evento.
-  await assert.rejects(payload.db.pool.query('UPDATE sites SET frontend_url = NULL WHERE id = $1', [es.id]), blocked)
+  // (HU-01: vaciar solo la URL choca antes con la restricción «sin URL no hay ruta base».)
+  await assert.rejects(payload.db.pool.query('UPDATE sites SET frontend_url = NULL WHERE id = $1', [es.id]), (error: unknown) => pgCode(error) === '23514')
+  await assert.rejects(payload.db.pool.query('UPDATE sites SET frontend_url = NULL, frontend_base_path = NULL WHERE id = $1', [es.id]), blocked)
+  await assert.rejects(payload.db.pool.query(`UPDATE sites SET frontend_base_path = '/' WHERE id = $1`, [es.id]), blocked)
+  assert.deepEqual([await storedUrl(es.id), await storedBase(es.id)], [probing.origin, '/es/'])
   const last = (await events(es.id)).at(-1)!
   await assert.rejects(payload.db.pool.query('UPDATE authorization_events SET after_data = before_data WHERE id = $1', [last.id]), blocked)
   await assert.rejects(payload.db.pool.query('DELETE FROM authorization_events WHERE id = $1', [last.id]), blocked)

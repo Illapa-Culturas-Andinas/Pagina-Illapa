@@ -76,7 +76,7 @@ test('HU-00: la URL del frontend solo cambia tras comprobar la web en la misma p
   const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('no debe consultarse ninguna web') })
   const noDatabase = user => ({ user, payload: { db: new Proxy({}, { get() { throw new Error('no debe usarse la base de datos') } }) } })
   const fieldMessage = pattern => error => pattern.test(error.data?.errors?.[0]?.message ?? '') && error.data.errors[0].path === 'frontendUrl' && error.status === 400
-  const stored = { siteId: 'illapa-es', frontendUrl: 'http://localhost:3000' }
+  const stored = { siteId: 'illapa-es', frontendUrl: 'http://localhost:3000', frontendBasePath: '/es/' }
   const field = Sites.fields.find(candidate => candidate.name === 'frontendUrl')
   assert.equal(field.label, 'URL del frontend')
   assert.equal(field.required, undefined)
@@ -91,9 +91,9 @@ test('HU-00: la URL del frontend solo cambia tras comprobar la web en la misma p
   // Sin la URL en los datos, o con el mismo origen, no se consulta ni la web ni la base.
   const other = { name: 'Otro nombre' }
   assert.equal(await guard({ operation: 'update', data: other, originalDoc: stored, req: noDatabase(admin) }), other)
-  assert.deepEqual(await guard({ operation: 'update', data: { frontendUrl: ' http://LOCALHOST:3000/ ' }, originalDoc: stored, req: noDatabase(admin) }), { frontendUrl: 'http://localhost:3000' })
-  assert.deepEqual(await guard({ operation: 'update', data: { frontendUrl: '' }, originalDoc: { siteId: 'illapa-es', frontendUrl: null }, req: noDatabase(admin) }), { frontendUrl: null })
-  assert.deepEqual(await guard({ operation: 'create', data: { siteId: 'illapa-es', frontendUrl: null }, req: noDatabase(null) }), { siteId: 'illapa-es', frontendUrl: null })
+  assert.deepEqual(await guard({ operation: 'update', data: { frontendUrl: ' http://LOCALHOST:3000/ ' }, originalDoc: stored, req: noDatabase(admin) }), { frontendUrl: 'http://localhost:3000', frontendBasePath: '/es/' })
+  assert.deepEqual(await guard({ operation: 'update', data: { frontendUrl: '' }, originalDoc: { siteId: 'illapa-es', frontendUrl: null }, req: noDatabase(admin) }), { frontendUrl: null, frontendBasePath: null })
+  assert.deepEqual(await guard({ operation: 'create', data: { siteId: 'illapa-es', frontendUrl: null }, req: noDatabase(null) }), { siteId: 'illapa-es', frontendUrl: null, frontendBasePath: null })
   for (const args of [{ data: other, id: 1 }, { id: 1 }, { data: { frontendUrl: undefined }, id: 1 }]) {
     assert.equal(await verify({ operation: 'update', args, req: noDatabase(admin) }), args)
   }
@@ -126,5 +126,40 @@ test('HU-00: la URL del frontend solo cambia tras comprobar la web en la misma p
   await assert.rejects(verify({ operation: 'update', args: { id: 1, data: { frontendUrl: 'http://localhost:3000' } }, req: req(member) }), error => error.status === 403)
   await assert.rejects(verify({ operation: 'create', args: { data: { siteId: 'illapa-es', frontendUrl: 'http://localhost:3000' } }, req: req(member) }), error => error.status === 403)
   await assert.rejects(guard({ operation: 'update', data: { frontendUrl: null }, originalDoc: stored, req: noDatabase(null) }), error => error.status === 403)
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('HU-01: la ruta base del frontend nunca se toma del cliente y un sitio sin ella vuelve a comprobarse', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('no debe consultarse ninguna web') })
+  const noDatabase = user => ({ user, payload: { db: new Proxy({}, { get() { throw new Error('no debe usarse la base de datos') } }) } })
+  const stored = { siteId: 'illapa-es', frontendUrl: 'http://localhost:3000', frontendBasePath: '/es/' }
+  const field = Sites.fields.find(candidate => candidate.name === 'frontendBasePath')
+  assert.equal(field.label, 'Ruta base en el frontend')
+  assert.equal(field.admin.readOnly, true)
+  assert.equal(field.required, undefined)
+  const [, guard] = Sites.hooks.beforeChange
+
+  // Sin URL en los datos, la ruta base enviada se descarta y se conserva la guardada.
+  assert.deepEqual(await guard({ operation: 'update', data: { name: 'Otro', frontendBasePath: '/pt/' }, originalDoc: stored, req: noDatabase(admin) }), { name: 'Otro' })
+  assert.deepEqual(await guard({ operation: 'create', data: { siteId: 'illapa-es', frontendBasePath: '/pt/' }, req: noDatabase(admin) }), { siteId: 'illapa-es' })
+  // Con la misma URL (el formulario reenvía todos los campos) vale la guardada, no la enviada.
+  for (const frontendBasePath of ['/pt/', '', null, undefined, 7]) {
+    assert.deepEqual(await guard({ operation: 'update', data: { frontendUrl: 'http://localhost:3000', frontendBasePath }, originalDoc: stored, req: noDatabase(admin) }),
+      { frontendUrl: 'http://localhost:3000', frontendBasePath: '/es/' })
+  }
+  // Sin URL no hay ruta base, se envíe lo que se envíe.
+  assert.deepEqual(await guard({ operation: 'create', data: { siteId: 'illapa-es', frontendUrl: '', frontendBasePath: '/pt/' }, req: noDatabase(null) }),
+    { siteId: 'illapa-es', frontendUrl: null, frontendBasePath: null })
+  assert.deepEqual(await guard({ operation: 'update', data: { frontendUrl: null, frontendBasePath: '/pt/' }, originalDoc: { siteId: 'illapa-es', frontendUrl: null, frontendBasePath: null }, req: noDatabase(admin) }),
+    { frontendUrl: null, frontendBasePath: null })
+  // Un sitio registrado antes de HU-01 (URL sin ruta base): sin una comprobación en esta petición
+  // la misma URL no escribe ninguna ruta base (la del cliente tampoco); la comprobación la exige `verifyFrontendUrl`.
+  for (const frontendBasePath of [undefined, null, '']) {
+    const legacy = { siteId: 'illapa-es', frontendUrl: 'http://localhost:3000', ...(frontendBasePath === undefined ? {} : { frontendBasePath }) }
+    assert.deepEqual(await guard({ operation: 'update', data: { name: 'Otro', frontendUrl: 'http://localhost:3000', frontendBasePath: '/es/' }, originalDoc: legacy, req: noDatabase(admin) }),
+      { name: 'Otro', frontendUrl: 'http://localhost:3000', frontendBasePath: null })
+    const other = { name: 'Otro nombre' }
+    assert.equal(await guard({ operation: 'update', data: other, originalDoc: legacy, req: noDatabase(admin) }), other)
+  }
   assert.equal(fetch.mock.callCount(), 0)
 })
