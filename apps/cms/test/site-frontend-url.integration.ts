@@ -14,6 +14,7 @@ import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { attestAuthorityActor } from '../src/operations/identityAttestation'
 import { readAccessAudit } from '../src/admin/users/authorityRead'
+import { lockAuthority } from '../src/editorial/authority'
 
 const database = new URL(process.env.DATABASE_URL ?? '')
 assert.equal(decodeURIComponent(database.username), 'illapa_app', 'se ejecuta con el rol de ejecución del CMS')
@@ -294,6 +295,29 @@ try {
         (error: unknown) => Reflect.get(error as object, 'code') === '55P03')
     } finally { client.release() }
   })
+
+  // Si la petición ya retiene la fila guard en su propia transacción, la lectura
+  // previa (otra transacción) no puede obtenerla: responde con un error acotado
+  // en lugar de esperarse a sí misma para siempre, y no consulta la web.
+  const holding = await createLocalReq({ user: admin }, payload)
+  const heldTransaction = await payload.db.beginTransaction()
+  assert.ok(heldTransaction != null)
+  holding.transactionID = heldTransaction
+  try {
+    await lockAuthority(holding)
+    const consultedBefore = web.requests.length
+    const started = Date.now()
+    await assert.rejects(payload.update({ collection: 'sites', id: es.id, data: { frontendUrl: web.origin }, req: holding, overrideAccess: false, depth: 0 }),
+      (error: unknown) => error instanceof APIError && error.status === 503 && /autorización está ocupada/.test(error.message))
+    const waited = Date.now() - started
+    assert.ok(waited >= 2000 && waited < 10000, `la espera queda acotada (${waited} ms)`)
+    assert.equal(web.requests.length, consultedBefore)
+  } finally {
+    await payload.db.rollbackTransaction(heldTransaction)
+  }
+  assert.equal(await storedUrl(es.id), probing.origin)
+  // La transacción separada no deja el límite de espera en la conexión que devuelve al pool.
+  assert.deepEqual((await payload.db.pool.query<{ lock_timeout: string }>('SHOW lock_timeout')).rows, [{ lock_timeout: '0' }])
 
   // Lo guardado no se puede alterar por fuera del CMS, ni su evento.
   await assert.rejects(payload.db.pool.query('UPDATE sites SET frontend_url = NULL WHERE id = $1', [es.id]), blocked)
