@@ -87,7 +87,7 @@ test('administrador sin membresías publica la revisión guardada en un sitio', 
   await saveDraft(page)
   await publishDirect(page)
   await tab(page, 'Historial y dependencias')
-  await expect(page.getByText(/Publicación directa · usuario/)).toBeVisible()
+  await expect(page.getByText('Publicación directa · ' + adminEmail + ' · versión')).toBeVisible()
   await expect(page.getByText(/SHA-256 [a-f0-9]{64}/)).toBeVisible()
 })
 

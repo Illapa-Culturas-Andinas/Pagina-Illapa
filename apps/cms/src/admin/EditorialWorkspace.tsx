@@ -12,7 +12,7 @@ import { useRecordTitle } from './navigation/NavigationProvider'
 import { UnsavedChangesDialog } from './navigation/UnsavedChangesDialog'
 import { useUnsavedChangesGuard } from './navigation/useUnsavedChangesGuard'
 import { Fields, label, labels, type Choice, type Data, type Field } from './editorial/fields'
-import { followLink, request, stateSummary } from './editorial/request'
+import { decisionSummary, followLink, request, stateSummary } from './editorial/request'
 import { PageListing } from './editorial/PageListing'
 import { TermListing } from './editorial/TermListing'
 import { ParentField } from './editorial/ParentField'
@@ -385,7 +385,7 @@ export function EditorialWorkspace() {
     </section>
     {siteId && moduleKey !== 'ajustes' && <div className="editorial-card editorial-activity">
       <details><summary>Enlaces potencialmente afectados <span>{workspace.inbound?.length ?? 0}</span></summary><ul>{workspace.inbound?.map((link, at) => <li key={at}>{String(link.collection)} #{String(link.document_id)} · {String(link.slot)} · {String(link.field_path)}</li>)}</ul></details>
-      <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {event.publication_mode === 'direct' ? 'Publicación directa' : event.publication_mode === 'reviewed' ? 'Publicación revisada' : String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}{event.next_slug ? ` · Slug: ${event.previous_slug ?? '—'} → ${event.next_slug}` : ''}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)}{event.content_hash ? ` · SHA-256 ${event.content_hash}` : ''} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
+      <details><summary>Historial de decisiones y rutas</summary><ul>{workspace.history?.map((event, at) => <li key={at}>{decisionSummary(event)}</li>)}</ul><ul>{workspace.routes?.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)}{event.content_hash ? ` · SHA-256 ${event.content_hash}` : ''} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></details>
     </div>}
   </aside>
 

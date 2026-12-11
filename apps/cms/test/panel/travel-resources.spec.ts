@@ -92,7 +92,9 @@ test('registered fixture completes a governed editorial journey in the workspace
     await publisher.getByRole('button', { name: /Publicar versi/ }).click()
     await expect(publisher.getByText(/completada: published/)).toBeVisible()
     await publisher.getByText('Historial de decisiones y rutas', { exact: true }).click()
-    await expect(publisher.getByText(/usuario #/).first()).toBeVisible()
+    // HU-05: el historial nombra a quien decidió por su correo, no por su identificador.
+    await expect(publisher.getByText(/Publicación revisada · publisher@example\.test · versión \d+/)).toBeVisible()
+    await expect(publisher.getByText(/usuario #/)).toHaveCount(0)
     await login(outsider, 'outsider@example.test', 'illapa-other')
     await expect(outsider.getByTestId('site-selector').locator('option[value="illapa-lifecycle"]')).toHaveCount(0)
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }

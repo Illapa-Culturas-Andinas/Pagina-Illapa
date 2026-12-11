@@ -34,3 +34,13 @@ export const formatDate = (value: string) => {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' })
 }
+
+/** HU-05 (RF-16, RF-17): una decisión editorial del historial: cuándo, qué
+ * (con el modo de publicación), quién y sobre qué versión. El servidor envía el
+ * correo de la cuenta; si ya no existe, queda su identificador. */
+export function decisionSummary(event: Record<string, unknown>): string {
+  const decision = event.publication_mode === 'direct' ? 'Publicación directa' : event.publication_mode === 'reviewed' ? 'Publicación revisada' : String(event.action)
+  const actor = typeof event.actor_email === 'string' && event.actor_email ? event.actor_email : `usuario #${String(event.actor_id)}`
+  const slug = event.next_slug ? ` · Slug: ${String(event.previous_slug ?? '—')} → ${String(event.next_slug)}` : ''
+  return `${formatDate(String(event.occurred_at))}: ${decision} · ${actor} · versión ${String(event.version_id)}${slug}`
+}
