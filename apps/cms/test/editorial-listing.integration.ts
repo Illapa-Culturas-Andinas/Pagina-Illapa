@@ -7,10 +7,17 @@
  * aislamiento por sitio y sitio activo, denegación sin capacidad y un número de
  * consultas constante (sin N+1). Bases desechables; contenido sintético.
  *
+ * HU-01 (RF-04): `publishedUrl` de cada página publicada (web del sitio + ruta
+ * base + ruta publicada) en el listado y en el recurso del editor, y el motivo
+ * cuando el sitio no tiene web registrada o le falta la ruta base.
+ *
  *   DATABASE_URL=<illapa_app>  payload run test/editorial-listing.integration.ts
  */
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, getPayload, type PayloadRequest, type TypedUser } from 'payload'
 import config from '../src/payload.config'
 import { editorialCommand } from '../src/editorial/workflow'
@@ -18,6 +25,7 @@ import { workspace } from '../src/editorial/workspace'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { activeSiteCookie } from '../src/editorial/activeSite'
 import { pageListSize, type PageListRow, type TermListRow } from '../src/editorial/listing'
+import { attestAuthorityActor } from '../src/operations/identityAttestation'
 
 const database = new URL(process.env.DATABASE_URL ?? '')
 assert.equal(database.username, 'illapa_app')
@@ -28,7 +36,7 @@ const realm = 'list-' + randomUUID().slice(0, 8)
 const password = 'disposable-listing-password-' + realm
 const rich = (text: string) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0, textFormat: 0, textStyle: '', children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] }] } })
 const status = async (promise: Promise<unknown>) => { try { await promise; return 200 } catch (error) { return error instanceof APIError ? error.status : 500 } }
-type PageList = { list: { rows: PageListRow[]; total: number; page: number; pageSize: number; totalPages: number }; categories: { id: string; title: string; parent: string | null }[] }
+type PageList = { list: { rows: PageListRow[]; total: number; page: number; pageSize: number; totalPages: number; publishedUnavailable: string | null }; categories: { id: string; title: string; parent: string | null }[] }
 
 try {
   assert.equal((await payload.db.pool.query('SELECT current_user AS u')).rows[0].u, 'illapa_app')
@@ -88,6 +96,9 @@ try {
   assert.equal(all.list.rows.find(row => row.id === review.id)!.state, 'in-review')
   assert.ok(!all.list.rows.some(row => row.id === ptPage.id), 'pages of another site are never listed')
   assert.deepEqual(all.categories.map(category => category.title).sort(), ['Destinos', 'Sur'])
+  // HU-01: sin web registrada no hay URL de ninguna página y el listado dice por qué.
+  assert.equal(all.list.publishedUnavailable, 'sin-url')
+  assert.ok(all.list.rows.every(row => row.publishedUrl === null))
 
   // 2. State filters, search, category and modality filters.
   assert.deepEqual((await pages({ estado: 'draft' })).list.rows.map(row => row.title), ['Puno', 'Arequipa'])
@@ -147,6 +158,76 @@ try {
   assert.equal((await read(editor, { siteId: es.siteId, collection: 'pages' }, `${activeSiteCookie}=${es.siteId}`) as PageList).list.total, pageListSize + 3)
   assert.equal(await status(read(editor, { siteId: es.siteId, collection: 'site-settings' })), 400, 'no listing for other models')
   assert.ok(draft.id)
+
+  // 6. HU-01 · URL de la página publicada: web del sitio, ruta base y ruta publicada.
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ kind: 'illapa-frontend', version: 1, sites: [{ siteId: es.siteId, basePath: '/es/' }, { siteId: pt.siteId, basePath: '/' }] }))
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const web = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+    const record = async (user: TypedUser, siteId: string, id: string) => {
+      const req = await createLocalReq({ user, req: { headers: new Headers({ host: '127.0.0.1:3001' }) } as Partial<PayloadRequest>,
+        urlSuffix: '/editorial/workspace?' + new URLSearchParams({ siteId, collection: 'pages', id }) }, payload)
+      const body = await (await workspace(req)).json() as { publishedUnavailable: string | null; resources: { document_id: string; published_pathname: string | null; published_url: string | null }[] }
+      return { publishedUnavailable: body.publishedUnavailable, resource: body.resources.find(row => row.document_id === id)! }
+    }
+    const closed = await record(editor, es.siteId, later.id)
+    assert.deepEqual([closed.publishedUnavailable, closed.resource.published_pathname, closed.resource.published_url], ['sin-url', '/destinos/puno/', null])
+    for (const site of [es, pt]) await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, depth: 0, data: { frontendUrl: web } })
+
+    // ES se sirve bajo /es/: solo la página publicada tiene URL, aunque su versión de trabajo sea un borrador posterior.
+    const listed = await pages({ q: 'puno' })
+    assert.equal(listed.list.publishedUnavailable, null)
+    assert.deepEqual(listed.list.rows.map(row => [row.title, row.state, row.publishedPathname, row.publishedUrl]), [['Puno', 'draft', '/destinos/puno/', web + '/es/destinos/puno/']])
+    const unpublished = (await pages({ estado: 'in-review' })).list
+    assert.equal(unpublished.publishedUnavailable, null)
+    assert.deepEqual(unpublished.rows.map(row => [row.title, row.publishedPathname, row.publishedUrl]), [['Colca', null, null]], 'sin publicación no hay URL')
+    assert.ok((await pages({ estado: 'published' })).list.rows.every(row => row.publishedUrl === web + '/es' + row.publishedPathname))
+    // El recurso del editor lleva la misma URL; una página sin publicar, ninguna.
+    const openPublished = await record(editor, es.siteId, later.id)
+    assert.equal(openPublished.publishedUnavailable, null)
+    assert.equal(openPublished.resource.published_url, web + '/es/destinos/puno/')
+    assert.equal((await record(editor, es.siteId, draft.id)).resource.published_url, null)
+    assert.equal(await status(record(other, es.siteId, later.id)), 403, 'la URL no se sirve a quien no puede leer el sitio')
+
+    // PT se sirve en la raíz de esa misma web: sin prefijo.
+    for (const [user, role] of [[reviewer, 'reviewer'], [publisher, 'publisher']] as const) {
+      await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: user.id, site: pt.id, role } })
+    }
+    const porto = await call(other, 'pages', { action: 'create', siteId: pt.siteId,
+      content: { title: 'Porto', slug: 'porto', summary: 'Resumo Porto', body: rich('Corpo Porto'), seo: { title: 'Porto', description: 'Descrição Porto', indexIntent: 'noindex' } } })
+    await call(other, 'pages', step('submit', porto)); await call(reviewer, 'pages', step('approve', porto)); await call(publisher, 'pages', step('publish', porto))
+    const ptList = (await read(other, { siteId: pt.siteId, collection: 'pages' }) as PageList).list
+    assert.equal(ptList.publishedUnavailable, null)
+    assert.deepEqual(ptList.rows.map(row => [row.title, row.publishedPathname, row.publishedUrl]).sort(), [['Lisboa', null, null], ['Porto', '/porto/', web + '/porto/']])
+    assert.equal((await record(other, pt.siteId, porto.id)).resource.published_url, web + '/porto/')
+
+    // El listado sigue emitiendo las mismas consultas con o sin web registrada.
+    assert.equal(await countQueries(() => pages()), manyQueries, 'la URL publicada no añade consultas por página')
+
+    // Un sitio registrado antes de HU-01 tiene URL sin ruta base: sin URL de página y con su propio motivo.
+    const id = await payload.db.beginTransaction()
+    assert.ok(id != null)
+    const db = payload.db.sessions?.[id]?.db as typeof payload.db.drizzle
+    await attestAuthorityActor(db, Number(admin.id))
+    await db.execute(sql`UPDATE sites SET frontend_base_path = NULL WHERE id = ${es.id}`)
+    await payload.db.commitTransaction(id)
+    const legacy = (await pages({ q: 'puno' })).list
+    assert.equal(legacy.publishedUnavailable, 'sin-ruta-base')
+    assert.deepEqual(legacy.rows.map(row => [row.publishedPathname, row.publishedUrl]), [['/destinos/puno/', null]])
+    const legacyRecord = await record(editor, es.siteId, later.id)
+    assert.deepEqual([legacyRecord.publishedUnavailable, legacyRecord.resource.published_url], ['sin-ruta-base', null])
+    // Sin URL (vaciada desde la ficha) vuelve el motivo inicial; el sitio PT conserva la suya.
+    await payload.update({ collection: 'sites', id: es.id, user: admin, overrideAccess: false, depth: 0, data: { frontendUrl: null } })
+    assert.equal((await pages({ q: 'puno' })).list.publishedUnavailable, 'sin-url')
+    assert.equal((await read(other, { siteId: pt.siteId, collection: 'pages', q: 'porto' }) as PageList).list.rows[0].publishedUrl, web + '/porto/')
+  } finally {
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+  }
+  console.log('HU-01: URL de la página publicada en el listado y en el editor (/ y /es/), sin publicación, sin URL y sin ruta base: correcto')
   console.log('Editorial listings: columns, working and published states, filters, server pagination, category tree, site scope and constant queries verified')
 } finally {
   await payload.destroy()
