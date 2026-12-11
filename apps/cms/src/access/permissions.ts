@@ -38,6 +38,15 @@ async function readUnderGuard<T>(req: PayloadRequest, actor: number, read: (db: 
   }
 }
 
+/** HU-00: una lectura de autoridad en su propia transacción breve aunque la
+ * petición ya tenga una abierta. Es una comprobación previa para trabajo lento
+ * (consultar una web) que no debe retener `illapa_authority_guard`: la decisión
+ * se revalida después dentro de la transacción de la escritura. No debe usarse
+ * desde una transacción que ya haya bloqueado la fila guard (se esperaría a sí misma). */
+export function readAuthorityDetached<T>(req: PayloadRequest, read: (db: AuthorityDB, id: number) => Promise<T>): Promise<T> {
+  return readUnderGuard(req, requireEditorialIdentity(req), read)
+}
+
 /** React scopes this memo to the current server render. Outside React, every
  * invocation runs the query, including Local API callers reusing a req object. */
 export function requestAuthorityRead<T>(read: (req: PayloadRequest, actor: number) => Promise<T>) {

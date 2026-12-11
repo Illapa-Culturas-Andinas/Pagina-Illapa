@@ -5,6 +5,7 @@ import { globalAccess, hasGlobalCapability, requireGlobalCapability } from '../a
 import { transactionDB } from '../editorial/authority.ts'
 import { attest } from '../operations/attestation.ts'
 import { frontendUrlMaxLength, normalizeFrontendOrigin } from '../operations/frontendIdentity.ts'
+import { guardFrontendUrl, verifyFrontendUrl } from './sites/frontendUrl.ts'
 
 /** TER-34: activating a site exposes what is already published on it and
  * reverses an archival, so the database requires an application attestation
@@ -33,6 +34,8 @@ export const Sites: CollectionConfig = {
     delete: globalAccess('sites.manage'),
   },
   hooks: {
+    // HU-00: la web se consulta antes de que la operación bloquee la autoridad.
+    beforeOperation: [verifyFrontendUrl],
     beforeChange: [async ({ data, operation, originalDoc, req }) => {
       if (req?.user) await requireGlobalCapability(req, 'sites.manage')
       if (operation === 'update' && data.siteId !== undefined && data.siteId !== originalDoc?.siteId) {
@@ -50,7 +53,9 @@ export const Sites: CollectionConfig = {
         }
       }
       return data
-    }],
+    },
+    // HU-00: va después, porque el hook anterior deja `illapa.actor` sin atestiguar.
+    guardFrontendUrl],
     beforeDelete: [async ({ req }) => { if (req.user) await requireGlobalCapability(req, 'sites.manage') }],
   },
   fields: [
