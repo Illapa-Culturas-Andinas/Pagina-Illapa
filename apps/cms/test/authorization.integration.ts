@@ -562,6 +562,15 @@ try {
       assert.match(routes[0].content_hash, /^[a-f0-9]{64}$/)
       assert.deepEqual(routes[0], { site_id: site.id, actor_id: directEditor.id, reviewer_id: null, version_id: page.version,
         publication_mode: 'direct', content_hash: routes[0].content_hash })
+      // El historial de la página lo muestra con el correo de quien publicó (RF-17).
+      const shown = await request(`/api/editorial/workspace?siteId=${site.siteId}&collection=pages&id=${page.id}`, directToken)
+      assert.equal(shown.status, 200)
+      const { history } = await shown.json() as { history: Record<string, unknown>[] }
+      assert.deepEqual(history.map(event => [event.action, event.publication_mode, event.actor_id, event.actor_email, event.version_id]), [
+        ['publish', 'direct', directEditor.id, directEditor.email, page.version],
+        ['create', null, directEditor.id, directEditor.email, page.version],
+      ])
+      assert.equal(new Date(String(history[0].occurred_at)).getTime(), new Date(decidedAt).getTime())
     }
 
     // Otro sitio, con el mismo rol y sin política directa, sigue en 403.
