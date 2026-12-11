@@ -49,6 +49,8 @@ Las políticas no se editan: cada cambio es una revisión nueva que **sustituye*
 
 Si un sitio tiene además una política **por perfil** (por ejemplo `tour`), esa prevalece sobre la general para las páginas de ese perfil y necesita su propia revisión con **Permitir publicación directa**.
 
+> **«Impedir publicación de esta ronda» anula la publicación directa.** Si la política vigente tiene marcada esa casilla (`reviewOnly`), la publicación directa no surte efecto aunque **Permitir publicación directa** esté marcado: la función `illapa_direct_policy` de la base de datos exige `allow_direct AND NOT review_only`. El servidor responde 403 y el botón no aparece. Antes de copiar el valor vigente, decida: si el sitio debe publicar directamente, cree la revisión con **Impedir publicación de esta ronda** desmarcado (esto también vuelve a permitir publicar por el flujo revisado, así que confírmelo con quien fijó esa restricción); si la restricción debe seguir, no active la publicación directa en ese sitio. Lo mismo vale para una política por perfil.
+
 ## 4. Comprobación
 
 1. **Usuarios → Consultar permisos**: con el correo de una persona editora y el sitio, debe aparecer **Publicar páginas directamente**.
@@ -60,6 +62,7 @@ Si un sitio tiene además una política **por perfil** (por ejemplo `tour`), esa
 ## 5. Reversión
 
 - **Un sitio**: cree otra revisión de su política de Páginas con **Permitir publicación directa** desmarcado, copiando el resto de valores. Deja de aplicarse de inmediato.
+  - Si el sitio tiene además una política **por perfil** con publicación directa, esa prevalece sobre la general para las páginas de ese perfil: la revisión de la política general no la cierra. Cree también una revisión de cada política por perfil con **Permitir publicación directa** desmarcado (`allowDirect=false`), copiando el resto de valores.
 - **Todos los sitios**: en **Usuarios → Roles y permisos → Editor**, desmarque **Publicar páginas directamente** y guarde.
 
 En ambos casos lo ya publicado sigue publicado y su evidencia se conserva; los permisos se revalidan en cada operación, sin cerrar sesiones.
