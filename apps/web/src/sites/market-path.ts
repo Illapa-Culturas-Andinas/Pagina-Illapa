@@ -1,11 +1,10 @@
-import { isSettingsPath } from '../../../../packages/contracts/public-settings-v2.ts'
+import { frontendPagePath } from '../../../../packages/contracts/frontend-identity-v1.ts'
 import type { MarketSite } from './types'
 
-const reserved = new Set(['admin', 'api', 'qa', 'public', '_next', '_vercel', 'robots.txt', 'sitemap.xml', 'favicon.ico'])
+/** Los otros dos sitios cuelgan de la raíz: el sitio en `/` no sirve sus rutas. */
+const nested = ['/es/', '/pt/']
 
+/** Ruta pública de una página del sitio; la regla es la del contrato (HU-01). */
 export function marketPath(site: MarketSite, pathname: string) {
-  if (!isSettingsPath(pathname)) return null
-  const first = pathname.split('/')[1]
-  if (reserved.has(first) || first.startsWith('sitemap') || site.legacyPrefix === '/' && (first === 'es' || first === 'pt')) return null
-  return site.legacyPrefix + pathname.slice(1)
+  return frontendPagePath(site.legacyPrefix, pathname, nested)
 }

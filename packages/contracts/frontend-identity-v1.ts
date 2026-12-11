@@ -7,7 +7,13 @@
  *
  * La validación es estricta: cualquier tipo, versión o campo desconocido se
  * rechaza, para que una respuesta ajena nunca pase por un frontend de Illapa.
+ *
+ * HU-01 (RF-04): `frontendPagePath` es la única regla que compone la ruta
+ * pública de una página (ruta base del sitio + ruta de la página). La usan el
+ * frontend para enlazar y el CMS para abrir la página publicada.
  */
+import { isSettingsPath } from './public-settings-v2.ts'
+
 export const frontendIdentityKind = 'illapa-frontend'
 export const frontendIdentityVersion = 1
 /** Con barra final: el frontend usa `trailingSlash` y sin ella responde 308. */
@@ -32,6 +38,27 @@ export interface FrontendIdentityV1 {
 const siteIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const basePathPattern = /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)*$/
 
+export const frontendBasePathMaxLength = 240
+export const isFrontendBasePath = (value: unknown): value is string => typeof value === 'string' &&
+  value.length <= frontendBasePathMaxLength && basePathPattern.test(value)
+
+/** Primeros segmentos que el frontend reserva para sí: ahí nunca hay una página del CMS. */
+const reservedSegments = new Set(['admin', 'api', 'qa', 'public', '_next', '_vercel', 'robots.txt', 'sitemap.xml', 'favicon.ico'])
+
+/** Ruta pública de la página `pathname` de un sitio servido bajo `basePath`.
+ *
+ * `null` si la ruta no es de una página (mal formada o reservada) o si el
+ * resultado cae bajo la ruta base de otro sitio del mismo frontend
+ * (`otherBasePaths`): la raíz `/` no sirve lo que cuelga de `/es/`. */
+export function frontendPagePath(basePath: unknown, pathname: unknown, otherBasePaths: readonly string[] = []): string | null {
+  if (!isFrontendBasePath(basePath) || !isSettingsPath(pathname)) return null
+  const first = (pathname as string).split('/')[1]
+  if (reservedSegments.has(first) || first.startsWith('sitemap')) return null
+  const path = basePath + (pathname as string).slice(1)
+  const shadowed = otherBasePaths.some(other => other !== basePath && other.startsWith(basePath) && path.startsWith(other))
+  return shadowed ? null : path
+}
+
 function hasExactly(value: object, keys: readonly string[]) {
   const own = Object.keys(value)
   return own.length === keys.length && keys.every(key => own.includes(key))
@@ -41,7 +68,7 @@ function isSite(value: unknown): value is FrontendIdentitySiteV1 {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !hasExactly(value, ['siteId', 'basePath'])) return false
   const { siteId, basePath } = value as Record<string, unknown>
   return typeof siteId === 'string' && siteId.length <= 64 && siteIdPattern.test(siteId) &&
-    typeof basePath === 'string' && basePath.length <= 240 && basePathPattern.test(basePath)
+    isFrontendBasePath(basePath)
 }
 
 export function isFrontendIdentityV1(value: unknown): value is FrontendIdentityV1 {
