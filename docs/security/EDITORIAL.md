@@ -17,7 +17,9 @@ Capacidades iniciales de los presets. Sus capacidades se pueden editar desde Usu
 | Publicar versión aprobada | No | No | Sí | Sí |
 | Crear/revocar membresías | No | No | No | Sí, de otro usuario |
 | Actualizar una membresía existente | No | No | No | Sí, de otra persona |
-| Publicar directamente | No | No | No | Sí, en sitios activos |
+| Publicar directamente | No (activable, ver abajo) | No | No | Sí, en sitios activos |
+
+El preset Editor no incluye de inicio `pages.publish.direct`. HU-05 (RF-16) lo activa por configuración, sin migración: un administrador añade la capacidad al rol y crea en cada sitio una revisión de la política de Páginas con publicación directa ([procedimiento](../runbooks/EDITOR_DIRECT_PUBLICATION.md)). Sin esa política del sitio la capacidad no tiene efecto. El historial de la página muestra el correo de quien publicó a cualquier persona que ya puede leer esa página.
 
 Estos permisos también están sujetos al ciclo de vida del sitio descrito abajo; tener una membresía no permite escribir en un sitio archivado ni publicar en un sitio draft.
 
