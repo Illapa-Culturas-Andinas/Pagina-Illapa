@@ -4,7 +4,7 @@ import React from 'react'
 
 import { stateSummary } from './request'
 
-export type EditorialResource = { document_id: string; version_id: string; state: string; published_pathname?: string | null; has_publication?: boolean; direct_allowed?: boolean }
+export type EditorialResource = { document_id: string; version_id: string; state: string; published_pathname?: string | null; published_url?: string | null; has_publication?: boolean; direct_allowed?: boolean }
 export type EditorialAction = 'submit' | 'return' | 'approve' | 'reject' | 'publish' | 'publish-direct'
 
 /** Review and publication of the working version: the actions shown follow the

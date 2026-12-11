@@ -7,7 +7,11 @@ import { selectSite, waitForAdminShell } from './editorial-context'
  * listados al entrar, árbol de categorías, rutas derivadas, ciclos, padres de
  * otro sitio, ausencia del perfil sugerido, composición de páginas libres y
  * vinculadas, persistencia tras abandonar, volver y recargar, API pública y una
- * página publicada con un borrador posterior. */
+ * página publicada con un borrador posterior.
+ *
+ * HU-01 (RF-04): «Ver» abre la página publicada, renderizada por la web del
+ * sitio, en un panel del CMS y junto al formulario del editor. Necesita la web
+ * en marcha (WEB_QA_URL): la URL del frontend solo se guarda tras comprobarla. */
 test.skip(process.env.UNIFIED_E2E !== '1', 'Requiere el fixture desechable unificado (UNIFIED_E2E=1)')
 test.describe.configure({ mode: 'serial' })
 
@@ -20,6 +24,10 @@ const child = { title: `Hija ${ref}`, slug: `hija-${ref}` }
 const free = { title: `Libre ${ref}`, slug: `libre-${ref}` }
 const linked = { title: `Vinculada ${ref}`, slug: `vinculada-${ref}` }
 const templateTitle = `Ficha ${ref}`
+const webBase = (process.env.WEB_QA_URL ?? '').replace(/\/$/, '')
+const english = { title: `English ${ref}`, slug: `english-${ref}` }
+const portuguese = { title: `Sem web ${ref}`, slug: `sem-web-${ref}` }
+const rich = (text: string) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children: [{ type: 'paragraph', version: 1, direction: null, format: '', indent: 0, textFormat: 0, textStyle: '', children: [{ type: 'text', version: 1, text, format: 0, detail: 0, mode: 'normal', style: '' }] }] } })
 let rootId = '', childId = '', freeId = ''
 
 let context: BrowserContext, page: Page
@@ -353,4 +361,194 @@ test('D · página vinculada a una plantilla publicada: componentes heredados y 
   await ready()
   const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: linked.title, exact: true }) })
   await expect(row).toContainText(templateTitle)
+})
+
+test.describe('HU-01 · ver la página publicada desde el CMS', () => {
+  test.skip(!webBase, 'Requiere la web del sitio en marcha (WEB_QA_URL)')
+  let editorContext: BrowserContext, editor: Page
+  const editorReady = async () => {
+    await waitForAdminShell(editor)
+    await expect(editor.getByTestId('editorial-workspace')).toHaveAttribute('data-ready', 'true')
+  }
+  const listing = async (siteId: string, query = '') => {
+    await editor.goto('/admin')
+    await selectSite(editor, siteId)
+    await editor.goto('/admin/editorial?modulo=paginas' + query)
+    await editorReady()
+  }
+  const row = (title: string) => editor.getByRole('row').filter({ has: editor.getByRole('link', { name: title, exact: true }) })
+  const viewButton = (title: string) => row(title).getByRole('button', { name: `Ver ${title} publicada`, exact: true })
+  const dialog = () => editor.getByRole('dialog')
+
+  test.beforeAll(async ({ browser }) => {
+    // El administrador registra la web de EN y ES (el CMS la comprueba al guardar); PT queda sin URL.
+    for (const [siteId, basePath] of [['illapa-en', '/'], ['illapa-es', '/es/']] as const) {
+      const found = await (await page.request.get(`/api/sites?where[siteId][equals]=${siteId}&depth=0`)).json() as { docs: { id: number }[] }
+      const saved = await page.request.patch(`/api/sites/${found.docs[0].id}`, { data: { frontendUrl: webBase + '/' }, headers: { Origin: origin } })
+      expect(saved.status(), await saved.text()).toBe(200)
+      expect((await saved.json()).doc).toMatchObject({ frontendUrl: webBase, frontendBasePath: basePath })
+    }
+    const pt = await (await page.request.get('/api/sites?where[siteId][equals]=illapa-pt&depth=0')).json() as { docs: { frontendUrl?: string | null }[] }
+    expect(pt.docs[0].frontendUrl ?? null, 'illapa-pt no tiene web registrada en este fixture').toBeNull()
+    editorContext = await browser.newContext()
+    expect((await editorContext.request.post('/api/users/login', { data: { email: `${prefix}-editor@example.test`, password } })).status()).toBe(200)
+    editor = await editorContext.newPage()
+  })
+  test.afterEach(async ({}, info) => {
+    if (info.status !== info.expectedStatus && editor) {
+      const path = info.outputPath('hu01-failure.png')
+      await editor.screenshot({ path, fullPage: true }).then(() => info.attach('failure', { path, contentType: 'image/png' })).catch(() => {})
+    }
+  })
+  test.afterAll(async () => { await editorContext?.close() })
+
+  test('«Ver» abre en un panel la página publicada de ES, con su enlace a una pestaña nueva, y devuelve el foco al cerrar', async ({}, info) => {
+    const title = `${free.title} (borrador)`
+    const url = `${webBase}/es/${root.slug}/${child.slug}/${free.slug}/`
+    await listing('illapa-es', '&estado=published')
+    // La fila muestra a la vez el estado de trabajo y el publicado.
+    await expect(row(title)).toContainText('Borrador')
+    await expect(row(title)).toContainText('Publicada')
+    await expect(dialog()).toHaveCount(0)
+    await viewButton(title).click()
+    const panel = editor.getByRole('dialog', { name: `Página publicada: ${title}`, exact: true })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Cerrar', exact: true }), 'el foco entra en el cierre').toBeFocused()
+    const frame = panel.locator('iframe')
+    await expect(frame).toHaveAttribute('src', url)
+    await expect(frame).toHaveAttribute('title', `Página publicada: ${title}`)
+    await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    await expect(frame).toHaveAttribute('loading', 'lazy')
+    const link = panel.getByRole('link', { name: 'Abrir en pestaña nueva', exact: true })
+    await expect(link).toHaveAttribute('href', url)
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    // La web responde en esa dirección y el marco muestra la versión publicada, no el borrador posterior.
+    expect((await editor.request.get(url)).status()).toBe(200)
+    await expect(panel.frameLocator('iframe').getByRole('heading', { level: 1 })).toHaveText(free.title)
+    const shot = info.outputPath('hu01-ver-panel.png')
+    await editor.screenshot({ path: shot })
+    await info.attach('hu01-ver-panel', { path: shot, contentType: 'image/png' })
+    // Esc cierra y el foco vuelve a «Ver»; «Cerrar» hace lo mismo.
+    await editor.keyboard.press('Escape')
+    await expect(dialog()).toHaveCount(0)
+    await expect(viewButton(title)).toBeFocused()
+    await editor.keyboard.press('Enter')
+    await expect(panel).toBeVisible()
+    await panel.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await expect(dialog()).toHaveCount(0)
+    await expect(viewButton(title)).toBeFocused()
+
+    // Una página sin versión publicada: «Ver» deshabilitado, alcanzable con el teclado y con su motivo.
+    await listing('illapa-es', `&q=${linked.slug}`)
+    const disabled = viewButton(linked.title)
+    await expect(disabled).toBeDisabled()
+    await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+    await expect(disabled).toHaveAccessibleDescription('Sin versión publicada')
+    await expect(row(linked.title)).toContainText('Sin versión publicada')
+    await expect(editor.getByTestId('published-unavailable')).toHaveCount(0)
+  })
+
+  test('EN se sirve en la raíz: «Ver» abre la página publicada sin prefijo', async () => {
+    // El administrador publica una página en EN por la vía autorizada.
+    const en = await context.browser()!.newContext()
+    try {
+      expect((await en.request.post('/api/users/login', { data: { email: `${prefix}-admin@example.test`, password } })).status()).toBe(200)
+      expect((await en.request.post('/api/editorial/active-site', { data: { siteId: 'illapa-en' }, headers: { Origin: origin } })).status()).toBe(200)
+      const created = await en.request.post('/api/pages/editorial', { headers: { Origin: origin }, data: { action: 'create', siteId: 'illapa-en',
+        content: { title: english.title, slug: english.slug, summary: 'Synthetic summary', body: rich('Synthetic body'), seo: { title: english.title, description: 'Synthetic description', indexIntent: 'noindex' } } } })
+      expect(created.status(), await created.text()).toBe(200)
+      const draft = await created.json() as { id: string; version: string }
+      const published = await en.request.post('/api/pages/editorial', { headers: { Origin: origin }, data: { action: 'publish-direct', id: draft.id, expectedVersion: draft.version } })
+      expect(published.status(), await published.text()).toBe(200)
+    } finally { await en.close() }
+    const url = `${webBase}/${english.slug}/`
+    await listing('illapa-en', `&q=${english.slug}`)
+    await viewButton(english.title).click()
+    const panel = editor.getByRole('dialog', { name: `Página publicada: ${english.title}`, exact: true })
+    await expect(panel.locator('iframe')).toHaveAttribute('src', url)
+    await expect(panel.locator('iframe')).toHaveAttribute('title', `Página publicada: ${english.title}`)
+    await expect(panel.getByRole('link', { name: 'Abrir en pestaña nueva', exact: true })).toHaveAttribute('href', url)
+    expect((await editor.request.get(url)).status()).toBe(200)
+    await expect(panel.frameLocator('iframe').getByRole('heading', { level: 1 })).toHaveText(english.title)
+    await editor.keyboard.press('Escape')
+    await expect(dialog()).toHaveCount(0)
+  })
+
+  test('en un sitio sin URL del frontend, «Ver» está deshabilitado y explica por qué', async ({}, info) => {
+    const pt = await context.browser()!.newContext()
+    try {
+      expect((await pt.request.post('/api/users/login', { data: { email: `${prefix}-editor@example.test`, password } })).status()).toBe(200)
+      expect((await pt.request.post('/api/editorial/active-site', { data: { siteId: 'illapa-pt' }, headers: { Origin: origin } })).status()).toBe(200)
+      const created = await pt.request.post('/api/pages/editorial', { headers: { Origin: origin }, data: { action: 'create', siteId: 'illapa-pt', content: { title: portuguese.title, slug: portuguese.slug } } })
+      expect(created.status(), await created.text()).toBe(200)
+    } finally { await pt.close() }
+    await listing('illapa-pt', `&q=${portuguese.slug}`)
+    const button = viewButton(portuguese.title)
+    await expect(button).toBeVisible()
+    await expect(button).toBeDisabled()
+    await expect(button).toHaveAttribute('aria-disabled', 'true')
+    await expect(button).toHaveAttribute('aria-describedby', 'published-unavailable')
+    const reason = editor.getByTestId('published-unavailable')
+    await expect(reason).toBeVisible()
+    await expect(reason).toContainText('no tiene registrada la URL de su web')
+    await expect(reason).toContainText('ficha del sitio')
+    await expect(button).toHaveAccessibleDescription(/no tiene registrada la URL de su web/)
+    // Sigue siendo alcanzable con el teclado, pero no abre nada.
+    await button.focus()
+    await expect(button).toBeFocused()
+    await editor.keyboard.press('Enter')
+    await button.dispatchEvent('click')
+    await expect(dialog()).toHaveCount(0)
+    await expect(editor.locator('iframe')).toHaveCount(0)
+    const shot = info.outputPath('hu01-ver-deshabilitado.png')
+    await editor.screenshot({ path: shot })
+    await info.attach('hu01-ver-deshabilitado', { path: shot, contentType: 'image/png' })
+  })
+
+  test('el editor muestra la página publicada junto al formulario y permite plegarla', async ({}, info) => {
+    const title = `${free.title} (borrador)`
+    const url = `${webBase}/es/${root.slug}/${child.slug}/${free.slug}/`
+    await editor.setViewportSize({ width: 1440, height: 900 })
+    await listing('illapa-es', `&id=${freeId}`)
+    await expect(editor.locator('[id="title"]')).toHaveValue(title)
+    const panel = editor.getByTestId('published-panel')
+    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('heading', { name: 'Página publicada', exact: true })).toBeVisible()
+    const frame = panel.locator('iframe')
+    await expect(frame).toHaveAttribute('src', url)
+    await expect(frame).toHaveAttribute('title', `Página publicada: ${title}`)
+    await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    const link = panel.getByRole('link', { name: 'Abrir en pestaña nueva', exact: true })
+    await expect(link).toHaveAttribute('href', url)
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    await expect(panel.frameLocator('iframe').getByRole('heading', { level: 1 }), 'se ve lo publicado, no el borrador').toHaveText(free.title)
+    // En pantallas anchas va al lado del formulario, no debajo.
+    const form = await editor.locator('#editorial-form').boundingBox(), side = await panel.boundingBox()
+    expect(side!.x).toBeGreaterThanOrEqual(form!.x + form!.width)
+    const shot = info.outputPath('hu01-editor-panel.png')
+    await editor.screenshot({ path: shot })
+    await info.attach('hu01-editor-panel', { path: shot, contentType: 'image/png' })
+    // Plegable; el enlace sigue disponible plegado.
+    const toggle = panel.getByRole('button', { name: 'Ocultar', exact: true })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await toggle.click()
+    await expect(frame).toBeHidden()
+    await expect(panel.getByRole('button', { name: 'Mostrar', exact: true })).toHaveAttribute('aria-expanded', 'false')
+    await expect(link).toBeVisible()
+    await panel.getByRole('button', { name: 'Mostrar', exact: true }).click()
+    await expect(frame).toBeVisible()
+    // En pantallas estrechas queda debajo del formulario.
+    await editor.setViewportSize({ width: 900, height: 900 })
+    const narrowForm = await editor.locator('#editorial-form').boundingBox(), below = await panel.boundingBox()
+    expect(below!.y).toBeGreaterThanOrEqual(narrowForm!.y + narrowForm!.height)
+    await editor.setViewportSize({ width: 1440, height: 900 })
+    // Una página sin versión publicada no tiene nada que mostrar.
+    await listing('illapa-es', `&q=${linked.slug}`)
+    await row(linked.title).getByRole('link', { name: linked.title, exact: true }).click()
+    await editorReady()
+    await expect(editor.locator('[id="title"]')).toHaveValue(linked.title)
+    await expect(editor.getByTestId('published-panel')).toHaveCount(0)
+    await expect(editor.locator('iframe')).toHaveCount(0)
+  })
 })
