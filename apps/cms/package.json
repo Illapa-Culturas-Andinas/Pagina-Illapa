@@ -17,6 +17,7 @@
     "test:declarative": "payload run test/declarative.integration.ts && payload run test/declarative-publication.integration.ts",
     "test:security": "payload run test/security.integration.ts",
     "test:authorization": "payload run test/authorization.integration.ts",
+    "test:site-frontend": "payload run test/site-frontend-url.integration.ts",
     "test:authorization-migration": "payload run test/authorization-migration.integration.ts",
     "test:route-migration": "payload run test/route-migration.integration.ts",
     "test:taxonomy-migration": "payload run test/taxonomy-migration.integration.ts",

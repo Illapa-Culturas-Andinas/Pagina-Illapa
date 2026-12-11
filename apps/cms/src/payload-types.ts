@@ -220,6 +220,10 @@ export interface Site {
   primaryLocale: 'en' | 'es' | 'pt';
   status: 'draft' | 'active' | 'archived';
   /**
+   * Origen donde está desplegada la web de este sitio, por ejemplo https://www.ejemplo.com o http://localhost:3000. Al guardar, el CMS comprueba que esa web responde y que declara servir este sitio. No configura dominios, DNS ni redirecciones.
+   */
+  frontendUrl?: string | null;
+  /**
    * Dato administrativo. No configura DNS, TLS ni redirecciones.
    */
   domains?:
@@ -1912,6 +1916,7 @@ export interface SitesSelect<T extends boolean = true> {
   market?: T;
   primaryLocale?: T;
   status?: T;
+  frontendUrl?: T;
   domains?:
     | T
     | {
