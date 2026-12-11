@@ -129,6 +129,14 @@ La instalación contiene el catálogo de capacidades, los tres presets de rol de
 
 En el panel, abra **Configuración → Sitios y mercados → Crear nuevo** con la cuenta administradora (o con `sites.manage`). Defina el identificador inmutable `siteId` en minúsculas, el nombre administrativo, el mercado y el idioma principal. Guarde en **Borrador** con la lista de dominios vacía. Para operar sobre ese sitio, selecciónelo en el encabezado y cree el contenido y los accesos requeridos. La activación de exposición pública y cualquier configuración SEO productiva siguen su autorización específica.
 
+### Registrar la web de un sitio (HU-00)
+
+En la ficha del sitio, **URL del frontend** guarda el origen donde está desplegada su web, por ejemplo `http://localhost:3000` o `https://www.ejemplo.com`: sin ruta, consulta ni credenciales. `http` solo se admite para `localhost`, `127.0.0.1` y `[::1]`; los dominios exigen `https` y las demás direcciones IP se rechazan. Es un dato distinto de **Dominios previstos**. Requiere `sites.manage`.
+
+Al guardar un cambio de esa URL, el CMS consulta `GET <origen>/api/identity/` (5 s como máximo, sin seguir redirecciones) y solo guarda si la web responde como frontend de Illapa y declara servir ese `siteId`. Los tres sitios actuales comparten un mismo frontend, que los declara en `/`, `/es/` y `/pt/`. Si la web está caída se pueden seguir editando los demás datos del sitio y vaciar la URL. Cada cambio queda en **Auditoría de accesos** con actor, fecha, sitio, URL anterior y nueva, y no se puede alterar.
+
+El CMS de este Compose corre dentro de un contenedor, donde `localhost` no es este equipo. Guarde la URL que usa el navegador (`http://localhost:3000`): para la consulta, el servicio `cms` sustituye el host de las direcciones locales por `ILLAPA_LOCAL_FRONTEND_HOST` (por defecto `host.docker.internal`, declarado en `extra_hosts`) y conserva el puerto. El frontend debe escuchar en una interfaz alcanzable desde Docker (`pnpm --filter @illapa/web dev` lo hace). Con el CMS fuera de Docker no defina la variable. `clean-install.compose.yaml` (QA desechable y aceptación) no la define.
+
 ## Uso, diagnóstico y recuperación
 
 - Reanude el mismo proyecto con las variables del paso 1, el mismo archivo externo de secretos y `docker compose @compose up -d --wait --wait-timeout 300 cms`. Use `docker compose @compose stop cms postgres` para detenerlo conservando los volúmenes. `down -v`, `volume prune` y los comandos de reset pueden destruir datos.

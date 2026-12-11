@@ -9,10 +9,11 @@ import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { sql } from '@payloadcms/db-postgres'
-import { APIError, ValidationError, getPayload, type Payload, type TypedUser } from 'payload'
+import { APIError, ValidationError, createLocalReq, getPayload, type Payload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { attestAuthorityActor } from '../src/operations/identityAttestation'
+import { readAccessAudit } from '../src/admin/users/authorityRead'
 
 const database = new URL(process.env.DATABASE_URL ?? '')
 assert.equal(decodeURIComponent(database.username), 'illapa_app', 'se ejecuta con el rol de ejecución del CMS')
@@ -44,8 +45,8 @@ async function transaction<T>(run: (db: DB) => Promise<T>, commit = false): Prom
 const events = async (site: number) => (await payload.db.pool.query<{
   id: string; actor_id: number | null; entity: string; operation: string
   before_data: Record<string, unknown> | null; after_data: Record<string, unknown> | null
-}>(`SELECT id::text, actor_id, entity, operation, before_data, after_data FROM authorization_events
-  WHERE entity = 'sites' AND COALESCE(after_data->>'id', before_data->>'id') = $1 ORDER BY id`, [String(site)])).rows
+}>(`SELECT e.id::text, e.actor_id, e.entity, e.operation, e.before_data, e.after_data FROM authorization_events e
+  WHERE e.entity = 'sites' AND COALESCE(e.after_data->>'id', e.before_data->>'id') = $1 ORDER BY e.id`, [String(site)])).rows
 
 // Webs de prueba en puertos libres de la interfaz local (http solo se admite ahí).
 const servers: Server[] = []
@@ -301,6 +302,32 @@ try {
   await assert.rejects(payload.db.pool.query('DELETE FROM authorization_events WHERE id = $1', [last.id]), blocked)
   assert.deepEqual((await events(es.id)).at(-1), last)
   console.log('HU-00: URL guardada para illapa-en, illapa-es e illapa-pt; rechazos por web caída, respuesta ajena, siteId distinto y formato; sin bloqueo de autoridad durante la consulta: correcto')
+
+  // ── Pantalla de auditoría: quién, cuándo, sitio, URL anterior y nueva ──
+  const auditReq = await createLocalReq({ user: admin }, payload)
+  const shown = (await readAccessAudit(auditReq, null, null, false)).events.filter(event => event.entity === 'sites')
+  const view = (id: string) => {
+    const event = shown.find(candidate => candidate.id === id)
+    assert.ok(event, 'el cambio aparece en la auditoría')
+    assert.ok(Math.abs(Date.now() - new Date(event.occurred_at).getTime()) < 10 * 60 * 1000, 'la fecha es la del cambio')
+    return { actor_email: event.actor_email, operation: event.operation, record_id: event.record_id, site_id: event.site_id, site_name: event.site_name,
+      site_key: event.site_key, previous_frontend_url: event.previous_frontend_url, frontend_url: event.frontend_url, target_id: event.target_id }
+  }
+  assert.deepEqual(view(last.id), { actor_email: admin.email, operation: 'UPDATE', record_id: String(es.id), site_id: es.id, site_name: es.name,
+    site_key: 'illapa-es', previous_frontend_url: null, frontend_url: probing.origin, target_id: null })
+  const [creation] = await events(created.id)
+  assert.deepEqual(view(creation.id), { actor_email: admin.email, operation: 'INSERT', record_id: String(created.id), site_id: created.id, site_name: 'HU-00 alta',
+    site_key: fresh, previous_frontend_url: null, frontend_url: declaring.origin, target_id: null })
+  const [first] = (await events(pt.id)).slice(-1)
+  assert.deepEqual(view(first.id), { actor_email: admin.email, operation: 'UPDATE', record_id: String(pt.id), site_id: pt.id, site_name: pt.name,
+    site_key: 'illapa-pt', previous_frontend_url: null, frontend_url: web.origin, target_id: null })
+  // Los demás eventos no llevan URL; el historial de una cuenta no incluye cambios de sitios.
+  const others = (await readAccessAudit(auditReq, null, null, false)).events.filter(event => event.entity !== 'sites')
+  assert.ok(others.length > 0 && others.every(event => event.frontend_url === null && event.previous_frontend_url === null && event.site_key === null))
+  assert.ok((await readAccessAudit(auditReq, Number(admin.id), null, false)).events.every(event => event.entity !== 'sites'))
+  // Sin audit.read no se ve nada.
+  assert.deepEqual((await readAccessAudit(await createLocalReq({ user: member }, payload), null, null, false)).events, [])
+  console.log('HU-00: el cambio aparece en la auditoría con actor, fecha, sitio, URL anterior y nueva: correcto')
 } finally {
   await Promise.all(servers.map(server => new Promise(resolve => { server.closeAllConnections(); server.close(resolve) })))
   await payload.destroy()
