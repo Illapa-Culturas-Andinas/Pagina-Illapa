@@ -2,7 +2,7 @@
 
 import React from 'react'
 
-import { followLink } from './request'
+import { decisionSummary, followLink } from './request'
 import { editorialHref } from '../navigation/editorialUrl'
 import type { TermListRow } from '../../editorial/listing'
 
@@ -37,7 +37,7 @@ export function HistoryPanel({ history, routes, inbound, category }: {
     {inbound?.length ? <ul>{inbound.map((link, at) => <li key={at}>{modelLabels[String(link.collection)] ?? String(link.collection)} #{String(link.document_id)} · {String(link.slot) === 'published' ? 'versión publicada' : 'borrador'} · campo {String(link.field_path)}</li>)}</ul>
       : <p>Ningún otro contenido enlaza este registro.</p>}
     <h3>Decisiones editoriales</h3>
-    {history?.length ? <ul>{history.map((event, at) => <li key={at}>{String(event.occurred_at)}: {event.publication_mode === 'direct' ? 'Publicación directa' : event.publication_mode === 'reviewed' ? 'Publicación revisada' : String(event.action)} · usuario #{String(event.actor_id)} · versión {String(event.version_id)}{event.next_slug ? ` · Slug: ${event.previous_slug ?? '—'} → ${event.next_slug}` : ''}</li>)}</ul>
+    {history?.length ? <ul>{history.map((event, at) => <li key={at}>{decisionSummary(event)}</li>)}</ul>
       : <p>Sin decisiones registradas.</p>}
     {routes && routes.length > 0 && <><h3>Rutas publicadas</h3><ul>{routes.map((event, at) => <li key={at}>{String(event.occurred_at)}: {String(event.old_pathname ?? 'nueva')} → {String(event.pathname)}{event.content_hash ? ` · SHA-256 ${event.content_hash}` : ''} · {String(event.decision ?? '')} · {String(event.reason ?? '')} · {String(event.note ?? '')}</li>)}</ul></>}
   </section>
