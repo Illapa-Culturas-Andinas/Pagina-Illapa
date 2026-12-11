@@ -4,6 +4,7 @@ import config from './editorial.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { editorialCommand } from '../src/editorial/workflow'
 import { readPublicPageV2 } from '../src/public/v2'
+import { moveRow } from '../src/editorial/composition/reorder'
 import { PublicReadError, readPublicContent } from '../src/public/v1'
 import { isPublicPageV2 } from '../../../packages/contracts/public-page-v2'
 
@@ -40,6 +41,7 @@ try {
   const seo = (title: string) => ({ title, description: 'Descripción sintética de ' + title, indexIntent: 'noindex' })
 
   const published: Record<string, string> = {}
+  const livePages: Record<string, { id: string; version: string }> = {}
   for (const [siteId, locale] of markets) {
     // Dynamic categories, created without code or schema changes.
     const root = await call(editor, 'categories', { action: 'create', siteId, content: { title: locale === 'en' ? 'Destinations' : locale === 'pt' ? 'Destinos' : 'Destinos', slug: locale === 'en' ? 'destinations' : 'destinos' } })
@@ -73,7 +75,7 @@ try {
     // Self-approval stays forbidden.
     await call(editor, 'pages', action('submit', edited))
     assert.equal(await status(call(editor, 'pages', action('approve', edited))), 403)
-    await call(reviewer, 'pages', action('approve', edited)); await call(publisher, 'pages', action('publish', edited))
+    await call(reviewer, 'pages', action('approve', edited)); livePages[siteId] = await call(publisher, 'pages', action('publish', edited))
     published[siteId] = `${base}/cusco/machu-picchu/`
   }
 
@@ -152,6 +154,25 @@ try {
   assert.equal(await status(editorialCommand(esOnly, 'pages', fields, action('edit', ptDoc, { title: 'Intrusión' }))), 403)
   // A user without membership cannot write into the site.
   assert.equal(await status(call(outsider, 'pages', { action: 'create', siteId: es, content: { title: 'Intrusa', slug: 'intrusa' } })), 403)
+
+  // HU-03 (RF-08, RF-11) · El orden guardado es el que sirve la lectura pública tras publicar.
+  // El editor mueve con la misma función que los botones y el arrastre del panel: el primer
+  // componente al final y «Enlaces» al segundo lugar; se guarda, se publica y se lee en v2.
+  const live = livePages[es]
+  const stored = (await payload.findByID({ collection: 'pages', id: live.id, draft: true, overrideAccess: true, depth: 0 }) as unknown as { sections: { blockType: string; instanceId: string }[] }).sections
+  assert.deepEqual(stored.map(row => row.blockType), ['faq', 'heading', 'rich-text', 'video', 'list', 'links', 'itinerary', 'table'])
+  const moved = moveRow(moveRow(stored, 0, stored.length - 1), 4, 1)
+  const expectedOrder = ['heading', 'links', 'rich-text', 'video', 'list', 'itinerary', 'table', 'faq']
+  assert.deepEqual(moved.map(row => row.blockType), expectedOrder)
+  const reorderedDraft = await call(editor, 'pages', action('edit', live, { sections: moved }))
+  // Guardar no publica: la lectura pública sigue con el orden anterior hasta la publicación.
+  const beforePublication = await readPublicPageV2(payload, es, published[es])
+  assert.deepEqual(beforePublication.components.map(component => component.type), ['rich-text', 'faq', 'heading', 'rich-text', 'video', 'list', 'links', 'itinerary', 'table'])
+  await publish('pages', reorderedDraft)
+  const afterPublication = await readPublicPageV2(payload, es, published[es])
+  assert.deepEqual(afterPublication.components.map(component => component.type), ['rich-text', ...expectedOrder])
+  assert.deepEqual(afterPublication.components.slice(1).map(component => component.instance?.id), moved.map(row => row.instanceId), 'cada componente publicado es la misma instancia, en el orden guardado')
+  console.log('HU-03: el orden reordenado, guardado y publicado es el de la lectura pública v2')
   console.log('ADR-007 slice: categories, derived routes, components, governed publication, v2 read and v1 freeze passed for en/es/pt')
 } finally {
   await payload.destroy()
