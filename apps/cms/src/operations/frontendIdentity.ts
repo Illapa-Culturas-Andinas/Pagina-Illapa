@@ -11,6 +11,9 @@
  *   los dominios exigen `https`. Las demás IP literales se rechazan.
  * - Una sola petición GET con límite de tiempo y de tamaño, sin seguir
  *   redirecciones. El contenido remoto nunca forma parte del resultado.
+ * - Límite conocido: no se resuelve el DNS, así que un dominio `https` que
+ *   apunte a una IP privada no se filtra. Solo quien tiene `sites.manage`
+ *   provoca la consulta y nunca se muestra contenido remoto.
  * - `ILLAPA_LOCAL_FRONTEND_HOST` (CMS en Docker: `host.docker.internal`)
  *   sustituye solo el host de las direcciones locales, conserva el puerto y se
  *   usa únicamente para esta consulta: se guarda la URL que usa el navegador.
