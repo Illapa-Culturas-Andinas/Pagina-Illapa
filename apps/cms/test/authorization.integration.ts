@@ -464,6 +464,130 @@ try {
   assert.equal(recoveryAudit?.after_data.credentials_changed, true)
   assert.equal(recoveryAudit?.actor_id, editor.id)
 
+  // HU-05 (RF-16): publicación directa con el preset Editor real. Reproduce el
+  // runbook docs/runbooks/EDITOR_DIRECT_PUBLICATION.md: un administrador que no
+  // tiene el rol añade la capacidad al preset y crea una revisión de política de
+  // Páginas en cada sitio. Sitios propios: los del realm ya tienen políticas.
+  const directCapability = 'pages.publish.direct'
+  const [directEn, directEs, directPt, directBare] = await Promise.all([...markets, 'sin-politica'].map((suffix, at) => payload.create({
+    collection: 'sites', user: admin, overrideAccess: false,
+    data: { siteId: `${realm}-hu05-${suffix}`, name: `HU-05 ${suffix} ${realm}`, primaryLocale: markets[at] ?? 'en', market: 'global', status: 'active' },
+  })))
+  const directSites = [directEn, directEs, directPt]
+  const directEditor = await account('hu05-editor')
+  const editorPreset = async () => (await payload.db.pool.query<{ id: number; capabilities: string[] }>(
+    "SELECT id, capabilities FROM authorization_roles WHERE preset = 'editor'")).rows[0]
+  const setEditorPreset = (user: TypedUser, capabilities: string[]) => payload.update({ collection: 'authorization-roles',
+    id: preset.id, user, overrideAccess: false, data: { capabilities } })
+  let preset = await editorPreset()
+  assert.ok(preset)
+  // Una ejecución anterior interrumpida sobre la misma base pudo dejar la capacidad puesta.
+  if (preset.capabilities.includes(directCapability)) {
+    await setEditorPreset(admin, preset.capabilities.filter(capability => capability !== directCapability))
+    preset = await editorPreset()
+  }
+  const baseCapabilities = preset.capabilities
+  for (const site of [...directSites, directBare]) {
+    await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { site: site.id, user: directEditor.id, role: 'editor' } })
+  }
+  // La cuenta solo tiene el preset Editor: ni otros roles ni concesiones globales.
+  assert.deepEqual((await payload.db.pool.query('SELECT DISTINCT authorization_role_id AS role FROM site_memberships WHERE user_id = $1', [directEditor.id])).rows, [{ role: preset.id }])
+  assert.equal((await payload.db.pool.query('SELECT 1 FROM global_grants WHERE user_id = $1', [directEditor.id])).rowCount, 0)
+  const directToken = await login(directEditor.email)
+  const directPage = (site: { siteId: string }, slug: string) => call(directEditor, 'pages', { action: 'create', siteId: site.siteId, content: content('HU-05 ' + slug, slug) })
+  const publishDirectly = async (doc: { id: string; version: string }) =>
+    (await request('/api/pages/editorial', directToken, 'POST', action('publish-direct', doc))).status
+  const pagesPolicy = (site: { siteId: string }, revision: number, data: object) => payload.create({ collection: 'editorial-policies',
+    user: admin, overrideAccess: false, data: { siteKey: site.siteId, model: 'pages', revision, reviewers: 1, ...data } })
+  const roleEvents = async () => (await payload.db.pool.query<{ id: string; actor_id: number; operation: string; before: string[]; after: string[] }>(
+    `SELECT id::text, actor_id, operation, before_data->'capabilities' AS before, after_data->'capabilities' AS after FROM authorization_events
+      WHERE entity = 'authorization_roles' AND after_data->>'id' = $1 ORDER BY id`, [String(preset.id)])).rows
+
+  // Antes de activar: ni la capacidad ni la política. Con la política sola tampoco.
+  const firstDirect = await directPage(directEn, 'directa-en')
+  assert.equal(await publishDirectly(firstDirect), 403)
+  const enPolicy = await pagesPolicy(directEn, 1, { allowDirect: true, directProfiles: [] })
+  assert.equal(enPolicy.actor, admin.id, 'la política registra a quien la creó')
+  assert.equal(await publishDirectly(firstDirect), 403, 'la política sin la capacidad del rol no basta')
+
+  // Pase lo que pase, el preset vuelve a su estado: otras pruebas de esta base lo dan por supuesto.
+  try {
+    // El editor no puede ampliar su propio rol; lo hace un administrador que no lo tiene.
+    await assert.rejects(setEditorPreset(directEditor, [...baseCapabilities, directCapability]), forbidden)
+    const roleEventsBefore = (await roleEvents()).length
+    await setEditorPreset(admin, [...baseCapabilities, directCapability])
+    const [granted, ...extraRoleEvents] = (await roleEvents()).slice(roleEventsBefore)
+    assert.deepEqual(extraRoleEvents, [])
+    assert.deepEqual({ ...granted, id: undefined }, { id: undefined, actor_id: admin.id, operation: 'UPDATE',
+      before: baseCapabilities, after: [...baseCapabilities, directCapability] })
+    const shownRoleChange = (await readAccessAudit(await createLocalReq({ user: admin }, payload), null, null, false)).events.find(event => event.id === granted.id)
+    assert.ok(shownRoleChange, 'el cambio del rol aparece en la Auditoría de accesos')
+    assert.equal(shownRoleChange.actor_email, admin.email)
+    assert.equal(shownRoleChange.role_name, 'Editor')
+
+    // Con la capacidad, cada sitio sigue necesitando su política. La revisión nueva
+    // sustituye a la vigente: conserva sus aprobaciones y su publicador independiente.
+    await pagesPolicy(directEs, 1, { reviewers: 2, independentPublisher: true })
+    const policies = new Map<number, number>([[directEn.id, enPolicy.id]])
+    const directPages = new Map<number, { id: string; version: string }>([[directEn.id, firstDirect]])
+    for (const site of [directEs, directPt]) {
+      const page = await directPage(site, 'directa-' + site.primaryLocale)
+      assert.equal(await publishDirectly(page), 403, site.siteId + ': sin política directa')
+      const current = (await payload.find({ collection: 'editorial-policies', user: admin, overrideAccess: false, depth: 0, limit: 1, sort: '-revision',
+        where: { and: [{ siteKey: { equals: site.siteId } }, { model: { equals: 'pages' } }, { profile: { exists: false } }] } })).docs[0]
+      const policy = await pagesPolicy(site, (current?.revision ?? 0) + 1, { reviewers: current?.reviewers ?? 1,
+        independentPublisher: current?.independentPublisher ?? false, allowDirect: true, directProfiles: [] })
+      assert.equal(policy.actor, admin.id)
+      policies.set(site.id, policy.id)
+      directPages.set(site.id, page)
+    }
+    const { rows: [kept] } = await payload.db.pool.query(`SELECT revision::integer AS revision, reviewers::integer AS reviewers, independent_publisher, allow_direct
+      FROM editorial_policies WHERE site_key = $1 AND model = 'pages' AND profile IS NULL ORDER BY revision DESC LIMIT 1`, [directEs.siteId])
+    assert.deepEqual(kept, { revision: 2, reviewers: 2, independent_publisher: true, allow_direct: true })
+
+    // El editor publica directamente en los tres sitios; queda quién, cuándo, qué versión y en qué modo.
+    for (const site of directSites) {
+      const page = directPages.get(site.id)!
+      const startedAt = Date.now()
+      assert.equal(await publishDirectly(page), 200, site.siteId)
+      const { rows: decisions } = await payload.db.pool.query(`SELECT actor_id, version_id, publication_mode, policy_id, occurred_at FROM editorial_events
+        WHERE collection = 'pages' AND document_id = $1 AND action = 'publish'`, [page.id])
+      assert.equal(decisions.length, 1)
+      const { occurred_at: decidedAt, ...decision } = decisions[0]
+      assert.deepEqual(decision, { actor_id: directEditor.id, version_id: page.version, publication_mode: 'direct', policy_id: policies.get(site.id) })
+      assert.ok(Math.abs(new Date(decidedAt).getTime() - startedAt) < 60_000)
+      const { rows: routes } = await payload.db.pool.query(`SELECT site_id, actor_id, reviewer_id, version_id, publication_mode, content_hash FROM route_events
+        WHERE collection = 'pages' AND document_id = $1`, [page.id])
+      assert.equal(routes.length, 1)
+      assert.match(routes[0].content_hash, /^[a-f0-9]{64}$/)
+      assert.deepEqual(routes[0], { site_id: site.id, actor_id: directEditor.id, reviewer_id: null, version_id: page.version,
+        publication_mode: 'direct', content_hash: routes[0].content_hash })
+    }
+
+    // Otro sitio, con el mismo rol y sin política directa, sigue en 403.
+    const barePage = await directPage(directBare, 'sin-politica')
+    assert.equal(await publishDirectly(barePage), 403)
+    assert.equal((await payload.db.pool.query("SELECT 1 FROM editorial_events WHERE collection = 'pages' AND document_id = $1 AND action = 'publish'", [barePage.id])).rowCount, 0)
+
+    // Reversión: una revisión con allowDirect=false cierra ese sitio; quitar la
+    // capacidad del preset cierra todos. La evidencia ya registrada se conserva.
+    const secondEn = await call(directEditor, 'pages', { ...action('edit', firstDirect), content: { summary: 'Segunda versión' } })
+    await pagesPolicy(directEn, 2, { allowDirect: false })
+    assert.equal(await publishDirectly(secondEn), 403)
+    const secondPt = await call(directEditor, 'pages', { ...action('edit', directPages.get(directPt.id)!), content: { summary: 'Segunda versión' } })
+    await setEditorPreset(admin, baseCapabilities)
+    assert.equal(await publishDirectly(secondPt), 403)
+    const revoked = (await roleEvents()).at(-1)
+    assert.deepEqual({ actor_id: revoked?.actor_id, before: revoked?.before, after: revoked?.after },
+      { actor_id: admin.id, before: [...baseCapabilities, directCapability], after: baseCapabilities })
+    assert.deepEqual((await editorPreset()).capabilities, baseCapabilities)
+    assert.equal((await payload.db.pool.query("SELECT 1 FROM editorial_events WHERE collection = 'pages' AND document_id = ANY($1::text[]) AND publication_mode = 'direct'",
+      [[...directPages.values()].map(page => page.id)])).rowCount, 3)
+  } finally {
+    if ((await editorPreset()).capabilities.includes(directCapability)) await setEditorPreset(admin, baseCapabilities)
+  }
+  console.log('HU-05: el preset Editor publica directamente en EN, ES y PT con política por sitio; 403 sin política o sin capacidad; rol y políticas con actor; reversión verificada')
+
   // Escenario F: comparar la consulta del panel con el cálculo de PostgreSQL
   // y los controles de entrada vigentes en REST y Local API.
   const accountWithTwoSites = await account('two-sites')
