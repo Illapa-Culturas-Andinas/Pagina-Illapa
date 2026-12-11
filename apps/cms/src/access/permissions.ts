@@ -22,12 +22,14 @@ export async function readAuthority<T>(req: PayloadRequest, read: (db: Authority
   return result
 }
 
-async function readUnderGuard<T>(req: PayloadRequest, actor: number, read: (db: AuthorityDB, id: number) => Promise<T>): Promise<T> {
+async function readUnderGuard<T>(req: PayloadRequest, actor: number, read: (db: AuthorityDB, id: number) => Promise<T>, lockTimeoutMs?: number): Promise<T> {
   const transaction = await req.payload.db.beginTransaction({ isolationLevel: 'read committed' })
   if (transaction == null) throw new APIError('Se requiere una transacción de autorización', 503)
   const local = Object.create(req, { transactionID: { value: transaction } }) as PayloadRequest
   try {
     const db = await transactionDB(local)
+    // Local a esta transacción (`is_local`): la conexión vuelve al pool sin límite de espera.
+    if (lockTimeoutMs !== undefined) await db.execute(sql`SELECT set_config('lock_timeout', ${`${lockTimeoutMs}ms`}, true)`)
     await db.execute(sql`SELECT id FROM illapa_authority_guard WHERE id = 1 FOR SHARE`)
     const result = await read(db, actor)
     await req.payload.db.commitTransaction(transaction)
@@ -41,11 +43,23 @@ async function readUnderGuard<T>(req: PayloadRequest, actor: number, read: (db: 
 /** HU-00: una lectura de autoridad en su propia transacción breve aunque la
  * petición ya tenga una abierta. Es una comprobación previa para trabajo lento
  * (consultar una web) que no debe retener `illapa_authority_guard`: la decisión
- * se revalida después dentro de la transacción de la escritura. No debe usarse
- * desde una transacción que ya haya bloqueado la fila guard (se esperaría a sí misma). */
-export function readAuthorityDetached<T>(req: PayloadRequest, read: (db: AuthorityDB, id: number) => Promise<T>): Promise<T> {
-  return readUnderGuard(req, requireEditorialIdentity(req), read)
+ * se revalida después dentro de la transacción de la escritura.
+ *
+ * Si la propia petición (u otra escritura larga) ya retiene la fila guard, esta
+ * transacción no puede obtenerla: esperaría a quien la espera a ella. La espera
+ * se limita a `detachedLockTimeoutMs` y se responde 503 en lugar de colgarse. */
+export async function readAuthorityDetached<T>(req: PayloadRequest, read: (db: AuthorityDB, id: number) => Promise<T>): Promise<T> {
+  try {
+    return await readUnderGuard(req, requireEditorialIdentity(req), read, detachedLockTimeoutMs)
+  } catch (error) {
+    if (!lockNotAvailable(error)) throw error
+    throw new APIError('La autorización está ocupada por otra operación y no se pudo comprobar el permiso a tiempo. Vuelva a intentarlo en unos segundos; si el cambio forma parte de otra operación en curso, hágalo por separado.', 503)
+  }
 }
+const detachedLockTimeoutMs = 3000
+/** `lock_not_available`; Drizzle envuelve el error de PostgreSQL en `cause`. */
+const lockNotAvailable = (error: unknown): boolean => typeof error === 'object' && error !== null &&
+  (Reflect.get(error, 'code') === '55P03' || lockNotAvailable(Reflect.get(error, 'cause')))
 
 /** React scopes this memo to the current server render. Outside React, every
  * invocation runs the query, including Local API callers reusing a req object. */
