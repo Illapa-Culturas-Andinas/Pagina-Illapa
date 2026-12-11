@@ -224,6 +224,10 @@ export interface Site {
    */
   frontendUrl?: string | null;
   /**
+   * Ruta bajo la que esa web sirve este sitio (por ejemplo / o /es/). La declara el frontend y se guarda al comprobar la URL; no se edita. Si está vacía y hay URL, vuelva a guardar la ficha para comprobar la web: hasta entonces no se puede ver la página publicada desde el CMS.
+   */
+  frontendBasePath?: string | null;
+  /**
    * Dato administrativo. No configura DNS, TLS ni redirecciones.
    */
   domains?:
@@ -1917,6 +1921,7 @@ export interface SitesSelect<T extends boolean = true> {
   primaryLocale?: T;
   status?: T;
   frontendUrl?: T;
+  frontendBasePath?: T;
   domains?:
     | T
     | {
