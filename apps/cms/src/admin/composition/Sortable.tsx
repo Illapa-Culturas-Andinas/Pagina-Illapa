@@ -20,7 +20,7 @@ export function SortableComponents({ ids, disabled, onMove, onPickUp, onCancel, 
   disabled: boolean
   /** A component of this list was released over a component of the same list:
    * the place of that one, or its own (`from === to`, nothing changes). A release
-   * over the list but on no component, or outside it, is a cancellation. */
+   * outside every component is a cancellation (`onCancel`). */
   onMove: (from: number, to: number) => void
   onPickUp: (index: number) => void
   /** Released outside the list or cancelled with Escape: nothing changes. */
@@ -57,8 +57,10 @@ export function SortableComponents({ ids, disabled, onMove, onPickUp, onCancel, 
       <DraggableSortable ids={ids}
         onDragStart={({ id }) => { moved.current = false; const index = ids.indexOf(String(id)); if (index >= 0) onPickUp(index) }}
         onDragEnd={({ moveFromIndex, moveToIndex }) => {
-          // Released over the list itself, not over a component (Payload reports
-          // -1): nothing moves and `moved` stays false, so the item reports a cancellation.
+          // Defensive: if Payload ever reported -1 (a target that is not one of
+          // `ids`), nothing moves and `moved` stays false, so the item reports a
+          // cancellation. Today a release outside every component gives no `over`
+          // and Payload does not call `onDragEnd` at all.
           const drop = dropOn(moveFromIndex, moveToIndex)
           if (!drop) return
           moved.current = true
