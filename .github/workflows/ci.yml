@@ -577,6 +577,7 @@ jobs:
           curl --fail --silent --show-error --retry 60 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/robots.txt -o /dev/null
           # TER-43 navigation.spec.ts: hierarchical navigation, breadcrumbs, contextual back, URL state and unsaved-changes guard.
           # HU-03 reorder.spec.ts: drag and drop with the mouse and the keyboard, Subir/Bajar/Mover al final, fixed template positions, saved order in API v2 and the web.
+          # HU-04 categories-pages.spec.ts: draft preview in the editor panel through the web (/preview), signed token, uniform 404, noindex/no-store/frame-ancestors headers.
           # PR #29 audit: write-protection (H1/H2), history-guard (M2, native and forced popstate fallback), template-listing (M1), components (M3).
           pnpm --filter @illapa/cms exec playwright test active-site.spec.ts unified-pages.spec.ts authorization.spec.ts templates.spec.ts profiles.spec.ts definition-copy.spec.ts navigation.spec.ts categories-pages.spec.ts users-access.spec.ts components.spec.ts settings-sections.spec.ts write-protection.spec.ts history-guard.spec.ts template-listing.spec.ts template-cards.spec.ts reorder.spec.ts
       - uses: actions/upload-artifact@v4
