@@ -98,6 +98,17 @@ async function drag(handle: Locator, source: Locator, target: Locator, during?: 
 const lifted = (card: Locator) => expect.poll(() => card.evaluate(node => (node as HTMLElement).style.transform)).toMatch(/translate3d\(-?[\d.]+px, -[1-9]/)
 /** Desplazamiento vertical que el arrastre aplica a una tarjeta (0 si no se mueve). */
 const translateY = (card: Locator) => card.evaluate(node => Number(/translate3d\([^,]+,\s*(-?[\d.]+)px/.exec((node as HTMLElement).style.transform)?.[1] ?? 0))
+/** Flecha con un componente levantado. Entre el anuncio «levantado» y la primera medición de las tarjetas la
+ * biblioteca de arrastre aún no sabe dónde está el componente e ignora la flecha (unos fotogramas; se ve en
+ * máquinas lentas, no al ritmo de una persona). Si tras pulsarla ninguna tarjeta se desplaza, se pulsa de nuevo. */
+async function arrow(key: 'ArrowUp' | 'ArrowDown') {
+  const shifted = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid="component-sortable"] [style*="translate3d"]')]
+    .some(node => Number(/translate3d\([^,]+,\s*(-?[\d.]+)px/.exec(node.style.transform)?.[1] ?? 0) !== 0))
+  await expect(async () => {
+    await page.keyboard.press(key)
+    await expect.poll(shifted, { timeout: 1500 }).toBe(true)
+  }).toPass({ timeout: 15000 })
+}
 /** Orden de los encabezados de la página tal como lo publica el CMS y lo pinta la web. */
 async function published(route: string) {
   const response = await page.request.get(`/public/v2/page?siteId=illapa-es&pathname=${encodeURIComponent(route)}`)
@@ -201,7 +212,7 @@ test('página libre: se arrastra con ratón y teclado, los botones mueven con fo
   await handle(4).focus()
   await page.keyboard.press('Space')
   await expect(announcement).toContainText('4 Encabezado levantado, posición 4 de 4.')
-  await page.keyboard.press('ArrowUp')
+  await arrow('ArrowUp')
   await lifted(card('Uno'))
   await page.keyboard.press('Space')
   await expect(announcement).toHaveText('4 Encabezado movido a la posición 3 de 4.')
@@ -210,7 +221,7 @@ test('página libre: se arrastra con ratón y teclado, los botones mueven con fo
   await page.keyboard.press('Space')
   await expect(announcement).toContainText('3 Encabezado levantado, posición 3 de 4.')
   await expect(handle(3)).toHaveAttribute('aria-pressed', 'true')
-  await page.keyboard.press('ArrowUp')
+  await arrow('ArrowUp')
   await lifted(card('Uno'))
   await page.keyboard.press('Escape')
   await expect(announcement).toHaveText('Movimiento cancelado: 3 Encabezado sigue en la posición 3 de 4.')
@@ -220,7 +231,7 @@ test('página libre: se arrastra con ratón y teclado, los botones mueven con fo
   await handle(3).focus()
   await page.keyboard.press('Space')
   await expect(announcement).toContainText('3 Encabezado levantado, posición 3 de 4.')
-  await page.keyboard.press('ArrowDown')
+  await arrow('ArrowDown')
   await expect.poll(() => translateY(card('Dos')), 'el componente de abajo cede su sitio').toBeLessThan(0)
   await page.keyboard.press('Space')
   await expect.poll(() => shown(list)).toEqual(['Cuatro', 'Tres', 'Dos', 'Uno'])
@@ -228,7 +239,7 @@ test('página libre: se arrastra con ratón y teclado, los botones mueven con fo
   await expect(handle(4)).toBeFocused()
   await page.keyboard.press('Space')
   await expect(announcement).toContainText('4 Encabezado levantado, posición 4 de 4.')
-  await page.keyboard.press('ArrowUp')
+  await arrow('ArrowUp')
   await expect.poll(() => translateY(card('Dos'))).toBeGreaterThan(0)
   await page.keyboard.press('Space')
   await expect.poll(() => shown(list)).toEqual(['Cuatro', 'Tres', 'Uno', 'Dos'])
@@ -333,7 +344,7 @@ test('página con plantilla: los componentes locales se reordenan dentro de su u
   await handleOf('Alfa').focus()
   await page.keyboard.press('Space')
   await expect(announcement).toHaveText(/^Componente local \d+: Encabezado levantado, posición 3 de 3 en su ubicación\./)
-  await page.keyboard.press('ArrowUp')
+  await arrow('ArrowUp')
   await lifted(local('Alfa'))
   // La flecha puede desplazar la página; se suelta cuando «Gama» ya cede su sitio (destino actualizado), no antes.
   await expect.poll(() => translateY(local('Gama'))).toBeGreaterThan(0)
@@ -346,7 +357,7 @@ test('página con plantilla: los componentes locales se reordenan dentro de su u
   await expect(handleOf('Alfa')).toBeFocused()
   await page.keyboard.press('Space')
   await expect(announcement).toHaveText(/^Componente local \d+: Encabezado levantado, posición 2 de 3 en su ubicación\./)
-  await page.keyboard.press('ArrowDown')
+  await arrow('ArrowDown')
   await expect.poll(() => translateY(local('Alfa'))).toBeGreaterThan(0)
   await expect.poll(() => translateY(local('Gama'))).toBeLessThan(0)
   await page.keyboard.press('Space')
