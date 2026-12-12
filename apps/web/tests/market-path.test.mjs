@@ -21,7 +21,7 @@ test('HU-01: la ruta pública de una página es la ruta base del sitio más la r
 
 test('HU-01: las rutas reservadas, las de otro sitio y las mal formadas no tienen página', () => {
   for (const site of [en, es, pt]) {
-    for (const pathname of ['/admin/', '/api/identity/', '/qa/es/', '/public/v2/', '/_next/static/', '/_vercel/x/', '/robots.txt/',
+    for (const pathname of ['/admin/', '/api/identity/', '/qa/es/', '/preview/illapa-es/', '/public/v2/', '/_next/static/', '/_vercel/x/', '/robots.txt/',
       '/sitemap.xml/', '/sitemap-0.xml/', '/sitemaps/', '/favicon.ico/']) assert.equal(marketPath(site, pathname), null, site.id + pathname)
     for (const pathname of ['', 'tours/', '/tours', '/Tours/', '//', '/a//b/', '/a/?b=1', '/a/#b', '/../', 7, null, undefined, '/' + 'a'.repeat(300) + '/']) {
       assert.equal(marketPath(site, pathname), null, site.id + String(pathname))

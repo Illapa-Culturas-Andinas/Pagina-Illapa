@@ -43,7 +43,7 @@ export const isFrontendBasePath = (value: unknown): value is string => typeof va
   value.length <= frontendBasePathMaxLength && basePathPattern.test(value)
 
 /** Primeros segmentos que el frontend reserva para sí: ahí nunca hay una página del CMS. */
-const reservedSegments = new Set(['admin', 'api', 'qa', 'public', '_next', '_vercel', 'robots.txt', 'sitemap.xml', 'favicon.ico'])
+const reservedSegments = new Set(['admin', 'api', 'qa', 'preview', 'public', '_next', '_vercel', 'robots.txt', 'sitemap.xml', 'favicon.ico'])
 
 /** Ruta pública de la página `pathname` de un sitio servido bajo `basePath`.
  *
