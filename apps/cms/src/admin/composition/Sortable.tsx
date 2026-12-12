@@ -126,7 +126,15 @@ function Item({ id, label, handleRef, handleProps, children, context, sortable }
     dragging,
     handle: <button {...attributes} {...(context.disabled ? {} : listeners)} ref={handleRef} {...handleProps} type="button" className="component-card__handle"
       style={undefined} role={undefined} aria-roledescription={undefined} aria-disabled={undefined} disabled={context.disabled}
-      aria-label={`Arrastrar ${label}`} aria-describedby={context.instructions} title="Arrastrar para cambiar el orden">
+      aria-label={`Arrastrar ${label}`} aria-describedby={context.instructions} title="Arrastrar para cambiar el orden"
+      onKeyDown={context.disabled ? undefined : event => {
+        // While a component is lifted, the arrows only move it. When the move needs
+        // the page to scroll, `@dnd-kit` starts a smooth scroll but leaves the default
+        // action of the key in place: the browser's own 40 px arrow scroll then cancels
+        // that scroll and the component stops halfway, without changing place.
+        if (dragging && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) event.preventDefault()
+        ;(listeners?.onKeyDown as ((event: React.KeyboardEvent) => void) | undefined)?.(event)
+      }}>
       <span aria-hidden="true">⠿</span>
     </button>,
   })}</>
