@@ -7,7 +7,7 @@ import { verifiesFingerprint } from '../editorial/fingerprint'
 import { validateLexical } from '../editorial/lexical'
 import { PublicReadError } from './query'
 import { imageGeneration } from './image-generation'
-import { publicImage, type MediaRow } from './media'
+import { availableMedia, previewImage, publicImage, type MediaRow } from './media'
 import { compatKey, formerIdentities, type FormerIdentity } from './legacy-compat'
 import { legacyView } from '../migration/legacy/map'
 import { validateContent } from '../editorial/content'
@@ -62,10 +62,25 @@ export type V2Variant = {
     context: { rich: (value: unknown) => RichNode; resolve: (value: unknown, fallback?: PublicCollection) => PublicLink | null; image: (use: RouteImageUse, mediaId: string | null, alt?: unknown) => PublicImage } }) => unknown
 }
 
-export async function projectRoute(ctx: PublicContext, siteId: string, pathname: string, extensions = false, v2?: V2Variant) {
+type Owner = { site_id: number; collection: string; document_id: string; version_id: string; content_hash: string; fingerprint_algorithm: string }
+
+/** HU-04 · Owner of a draft preview: the latest saved version of one page of a
+ * site that is not archived, published or not. Only `public/preview.ts` passes
+ * it; every public route resolves its owner from the published route claim. */
+export type PreviewOwner = { documentId: string }
+
+export async function projectRoute(ctx: PublicContext, siteId: string, requested: string, extensions = false, v2?: V2Variant, draft?: PreviewOwner) {
   const { payload, db, checkBudget, images } = ctx
+  // A preview is only ever projected by a context prepared for it, and vice versa.
+  if (!!draft !== !!ctx.preview || (draft && !v2)) throw new PublicReadError(503)
+  let pathname = requested
   await checkBudget()
-  const owner = (await db.execute<{ site_id: number; collection: string; document_id: string; version_id: string; content_hash: string; fingerprint_algorithm: string }>(sql`
+  const owner = draft ? (await db.execute<Owner>(sql`
+    SELECT s.id AS site_id, e.collection, e.document_id, e.version_id, r.content_hash, r.fingerprint_algorithm
+    FROM sites s JOIN editorial_resources e ON e.site_id=s.id AND e.collection='pages' AND e.document_id=${draft.documentId}
+    JOIN editorial_revisions r ON r.collection=e.collection AND r.document_id=e.document_id AND r.version_id=e.version_id AND r.site_id=s.id
+    WHERE s.site_id=${siteId} AND s.status<>'archived'
+    FOR SHARE OF s`)).rows[0] : (await db.execute<Owner>(sql`
     SELECT s.id AS site_id, c.collection, c.document_id, e.version_id, r.content_hash, r.fingerprint_algorithm
     FROM sites s JOIN route_claims c ON c.site_id=s.id
     JOIN LATERAL (SELECT version_id FROM route_events WHERE site_id=c.site_id AND collection=c.collection AND document_id=c.document_id AND pathname=c.pathname ORDER BY id DESC LIMIT 1) e ON true
@@ -87,7 +102,14 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
   const versions = await snapshotVersions(ctx, collection, [owner.version_id])
   const snapshot = versions.docs[0]?.version
   if (!snapshot || String(versions.docs[0]?.parent) !== owner.document_id || id(Reflect.get(snapshot, 'site')) !== String(owner.site_id) ||
-    !verifiesFingerprint(snapshot, fields, owner.site_id, owner) || Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
+    !verifiesFingerprint(snapshot, fields, owner.site_id, owner)) throw new PublicReadError(503)
+  // A draft has no route claim to answer for: its route is the one it saved.
+  if (draft) {
+    const saved = Reflect.get(snapshot, 'pathname')
+    if (typeof saved !== 'string' || !saved.startsWith('/') || !saved.endsWith('/') || saved.length > 240) throw new PublicReadError(503)
+    pathname = saved
+  }
+  if (Reflect.get(snapshot, 'pathname') !== pathname) throw new PublicReadError(503)
   const data = snapshot as unknown as Record<string, unknown>
   await v2?.prepare?.(ctx, Number(owner.site_id), data)
   const sections = v2 ? v2.sections(data) : (projection ?? extension)?.sections?.(data) ?? []
@@ -111,8 +133,12 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
       (VALUES ${sql.join(pageReferences.map(ref => sql`(${ref.collection}, ${ref.id})`), sql`,`)}) refs`
       : sql`SELECT NULL::text AS target_collection, NULL::text AS target_id WHERE false`
   const ownerMedia = requiredMedia(data, sections)
-  const media = await snapshotMedia(ctx, owner.site_id, ownerMedia.ids)
+  // Only the previewed page itself may use media that is not published yet;
+  // the pages it links are still judged as the public would see them.
+  const media = ctx.preview ? await availableMedia(db, owner.site_id, ownerMedia.ids, false, false)
+    : await snapshotMedia(ctx, owner.site_id, ownerMedia.ids)
   if (!hasRequiredMedia(ownerMedia, media)) throw new PublicReadError(404)
+  if (ctx.preview) ctx.preview.unpublishedMedia = [...media.values()].filter(row => row.state !== 'published').length
   const links = new Map<string, PublicLink>()
   // Claims this route names, plus every claim whose pathname is a prefix of it
   // (root and self included). route_claims_pathname_check admits neither LIKE
@@ -256,8 +282,10 @@ export async function projectRoute(ctx: PublicContext, siteId: string, pathname:
     ? imageGeneration(siteId, pathname, ownerFormer.legacyVersion, ownerFormer.legacyHash)
     : imageGeneration(siteId, pathname, owner.version_id, owner.content_hash)
   // `media` holds only what this approved snapshot references on its own site.
-  const image = (use: RouteImageUse, mediaId: string | null, alt?: unknown) =>
-    publicImage({ images, siteId, target: { pathname, ...use }, generation, media, mediaId, alt })
+  const preview = ctx.preview
+  const image = (use: RouteImageUse, mediaId: string | null, alt?: unknown) => preview
+    ? previewImage({ media, mediaId, alt, sign: preview.sign })
+    : publicImage({ images, siteId, target: { pathname, ...use }, generation, media, mediaId, alt })
   const children = { links: childRows.flatMap(row => links.get(keyOf(row.collection, row.document_id)) ?? []), truncated: childrenTruncated }
   if (v2) {
     const parts = pathname.split('/').filter(Boolean)
