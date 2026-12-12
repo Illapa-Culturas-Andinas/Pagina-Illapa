@@ -264,7 +264,8 @@ export async function workspace(req: PayloadRequest) {
   const id = params.get('id')
   const migration = collection === 'pages' && id ? (await req.payload.db.pool.query(`SELECT legacy_collection, legacy_id,
     legacy_state, legacy_version, provenance FROM legacy_content_map WHERE site_id=$1 AND page_id=$2 AND state <> 'rolled-back'`, [site.id, id])).rows[0] ?? null : null
-  const history = id ? await req.payload.db.pool.query(`SELECT e.policy_id, p.revision::integer AS policy_revision, p.reviewers::integer AS required_reviewers, p.independent_publisher, p.extra_reviewer_role, p.review_only, e.action, e.publication_mode, e.actor_id, u.email AS actor_email, e.version_id, e.occurred_at, e.previous_slug, e.next_slug FROM editorial_events e LEFT JOIN editorial_policies p ON p.id=e.policy_id
+  const history = id ? await req.payload.db.pool.query(`SELECT e.policy_id, p.revision::integer AS policy_revision, p.reviewers::integer AS required_reviewers, p.independent_publisher, p.extra_reviewer_role, p.review_only, e.action, e.publication_mode, e.actor_id, u.email AS actor_email, e.version_id, e.occurred_at, e.previous_slug, e.next_slug, rs.source_version_id AS restored_from FROM editorial_events e LEFT JOIN editorial_policies p ON p.id=e.policy_id
+    LEFT JOIN editorial_restorations rs ON e.action='edit' AND rs.collection=e.collection AND rs.document_id=e.document_id AND rs.version_id=e.version_id
     LEFT JOIN users u ON u.id=e.actor_id
     JOIN editorial_resources r ON r.collection=e.collection AND r.document_id=e.document_id
     WHERE r.site_id=$1 AND e.collection=$2 AND e.document_id=$3 ORDER BY e.id DESC LIMIT 100`, [site.id, collection, id]) : { rows: [] }

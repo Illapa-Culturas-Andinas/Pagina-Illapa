@@ -39,8 +39,34 @@ export const formatDate = (value: string) => {
  * (con el modo de publicación), quién y sobre qué versión. El servidor envía el
  * correo de la cuenta; si ya no existe, queda su identificador. */
 export function decisionSummary(event: Record<string, unknown>): string {
-  const decision = event.publication_mode === 'direct' ? 'Publicación directa' : event.publication_mode === 'reviewed' ? 'Publicación revisada' : String(event.action)
+  const decision = event.restored_from ? `Restauración de la versión ${String(event.restored_from)}`
+    : event.publication_mode === 'direct' ? 'Publicación directa' : event.publication_mode === 'reviewed' ? 'Publicación revisada' : String(event.action)
   const actor = typeof event.actor_email === 'string' && event.actor_email ? event.actor_email : `usuario #${String(event.actor_id)}`
   const slug = event.next_slug ? ` · Slug: ${String(event.previous_slug ?? '—')} → ${String(event.next_slug)}` : ''
   return `${formatDate(String(event.occurred_at))}: ${decision} · ${actor} · versión ${String(event.version_id)}${slug}`
+}
+
+/** HU-07 (RF-22) · Publicaciones de un registro, de la más reciente a la más
+ * antigua, a partir de su historial. `current` marca la versión vigente. */
+export type PublishedVersion = { version: string; label: string; current: boolean }
+export function publishedVersions(history: Record<string, unknown>[] | undefined, currentVersion: string | null | undefined): PublishedVersion[] {
+  const seen = new Set<string>(), found: PublishedVersion[] = []
+  for (const event of history ?? []) {
+    const version = String(event.version_id ?? '')
+    if (event.action !== 'publish' || !version || seen.has(version)) continue
+    seen.add(version)
+    const actor = typeof event.actor_email === 'string' && event.actor_email ? event.actor_email : `usuario #${String(event.actor_id)}`
+    const mode = event.publication_mode === 'direct' ? 'publicación directa' : 'publicación revisada'
+    found.push({ version, current: version === currentVersion, label: `Versión ${version} · ${formatDate(String(event.occurred_at))} · ${mode} · ${actor}` })
+  }
+  return found
+}
+
+/** Por qué no se puede restaurar ahora; `null` si se puede. */
+export function restoreBlocked(input: { allowed: boolean; state: string | null | undefined; dirty: boolean; archived: boolean }): string | null {
+  if (!input.allowed) return 'Su cuenta no tiene permiso para editar esta página.'
+  if (input.archived) return 'El sitio está archivado.'
+  if (input.state === 'in-review' || input.state === 'approved') return 'La página tiene una revisión en curso: devuélvala a borrador antes de restaurar.'
+  if (input.dirty) return 'Hay cambios sin guardar: guárdelos o recargue la versión guardada antes de restaurar.'
+  return null
 }

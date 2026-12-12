@@ -12,7 +12,7 @@ import { useRecordTitle } from './navigation/NavigationProvider'
 import { UnsavedChangesDialog } from './navigation/UnsavedChangesDialog'
 import { useUnsavedChangesGuard } from './navigation/useUnsavedChangesGuard'
 import { Fields, label, labels, type Choice, type Data, type Field } from './editorial/fields'
-import { decisionSummary, followLink, request, stateSummary } from './editorial/request'
+import { decisionSummary, followLink, request, restoreBlocked, stateSummary } from './editorial/request'
 import { PageListing } from './editorial/PageListing'
 import { TermListing } from './editorial/TermListing'
 import { ParentField } from './editorial/ParentField'
@@ -196,7 +196,7 @@ export function EditorialWorkspace() {
     else if (ready) setListSites([])
     setListReady(ready)
   }, [])
-  const run = async (action: string): Promise<boolean> => {
+  const run = async (action: string, restoreVersion?: string): Promise<boolean> => {
     if (operation.current || loading) return false
     operation.current = true; setBusy(true); setError(''); setNotice('')
     const token = ++sequence.current
@@ -208,7 +208,7 @@ export function EditorialWorkspace() {
       }
       const ack = acknowledged.current
       const effectiveAction = action === 'create' && ack ? 'edit' : action
-      const result = await request(`/api/${collection}/editorial`, { action: effectiveAction, ...(effectiveAction === 'create' ? { siteId, content: local.current } : { id: ack?.selection.id ?? id, expectedVersion: ack?.version ?? resource?.version_id, ...(effectiveAction === 'edit' ? { content: local.current } : {}) }) })
+      const result = await request(`/api/${collection}/editorial`, { action: effectiveAction, ...(effectiveAction === 'create' ? { siteId, content: local.current } : { id: ack?.selection.id ?? id, expectedVersion: ack?.version ?? resource?.version_id, ...(effectiveAction === 'edit' ? { content: local.current } : effectiveAction === 'restore' ? { version: restoreVersion } : {}) }) })
       // Retain acknowledged identity/version even if the following read fails.
       const nextSelection = { ...selected, id: String(result.id), prefill: '' }
       acknowledged.current = { selection: nextSelection, version: result.version }
@@ -330,7 +330,9 @@ export function EditorialWorkspace() {
       </PublicationPanel>
     </div>
     <div hidden={activeSection !== 'history'}>
-      <HistoryPanel history={workspace.history} routes={workspace.routes} inbound={workspace.inbound} category={collection === 'categories' && id ? { id, terms: termRows } : undefined} />
+      <HistoryPanel history={workspace.history} routes={workspace.routes} inbound={workspace.inbound} category={collection === 'categories' && id ? { id, terms: termRows } : undefined}
+        restore={pages && resource ? { currentVersion: resource.version_id, busy, onRestore: version => run('restore', version),
+          blocked: restoreBlocked({ allowed: can('edit'), state: resource.state, dirty, archived: site?.status === 'archived' }) } : undefined} />
     </div>
   </>
 
