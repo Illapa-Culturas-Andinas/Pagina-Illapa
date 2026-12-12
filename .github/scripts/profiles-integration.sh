@@ -34,6 +34,8 @@ DATABASE_URL="$app" CMS_TEST_OWNER_DATABASE_URL="$owner" cms test:profiles
 DATABASE_URL="$app" cms exec payload run test/editorial-listing.integration.ts
 # HU-07 (RF-22): restore a published version as a new draft; evidence, denials and a tampered fingerprint.
 DATABASE_URL="$app" CMS_TEST_OWNER_DATABASE_URL="$owner" cms exec payload run test/page-restore.integration.ts
+# HU-04 (RF-12): draft preview by signed token; uniform 404, authorization re-checked on every read.
+DATABASE_URL="$app" cms exec payload run test/preview.integration.ts
 DATABASE_URL="$app" CMS_TEST_OWNER_DATABASE_URL="$owner" RETIREMENT_PHASE=seed \
   PAYLOAD_CONFIG_PATH=test/pre-retirement.config.ts cms exec payload run test/category-profile-retirement.integration.ts
 DATABASE_URL="$app" CMS_TEST_OWNER_DATABASE_URL="$owner" RETIREMENT_PHASE=verify \
