@@ -49,7 +49,7 @@ test('HU-01: la ruta pública de una página es la ruta base del sitio más la r
 
 test('HU-01: sin página en rutas reservadas, mal formadas o que cuelgan de la ruta base de otro sitio', () => {
   for (const basePath of ['/', '/es/']) {
-    for (const pathname of ['/admin/', '/api/identity/', '/qa/es/', '/public/v2/', '/_next/static/', '/_vercel/x/', '/robots.txt/',
+    for (const pathname of ['/admin/', '/api/identity/', '/qa/es/', '/preview/illapa-es/', '/public/v2/', '/_next/static/', '/_vercel/x/', '/robots.txt/',
       '/sitemap.xml/', '/sitemap-0.xml/', '/sitemaps/', '/favicon.ico/']) assert.equal(frontendPagePath(basePath, pathname), null, basePath + pathname)
     for (const pathname of ['', 'tours/', '/tours', '/Tours/', '//', '/a//b/', '/a/?b=1', '/../', 7, null, undefined, '/' + 'a'.repeat(300) + '/']) {
       assert.equal(frontendPagePath(basePath, pathname), null, basePath + String(pathname))
