@@ -13,7 +13,7 @@ import { StructuredEditor } from '../StructuredEditor'
 import { ComponentCard } from '../composition/ComponentCard'
 import { ComponentInsertion } from '../composition/ComponentInsertion'
 import { instanceName, keepKey, rowKey } from '../composition/keys'
-import { SortableComponent, SortableComponents } from '../composition/Sortable'
+import { focusHandleAfterDrop, SortableComponent, SortableComponents } from '../composition/Sortable'
 import { moveRow } from '../../editorial/composition/reorder'
 import { componentAllowed, componentProfile } from '../../../../../packages/contracts/components-v1'
 import { pageProfiles } from '../../collections/content/fields'
@@ -122,8 +122,7 @@ function RepeatableField({ id, title, baseLabel, field, rows, setRows, choices, 
     // After a keyboard drag the library focuses the remounted card on the next
     // frame; the handle of the moved component takes the focus back.
     if (target.control !== 'handle') return
-    const frame = requestAnimationFrame(() => setTimeout(() => controlRefs.current.get(`${target.index}:handle`)?.focus({ preventScroll: true })))
-    return () => cancelAnimationFrame(frame)
+    return focusHandleAfterDrop(() => controlRefs.current.get(`${target.index}:handle`))
   }, [version, rows.length, id])
 
   const blockOf = (row: Data) => field.type === 'blocks' ? field.blocks?.find(block => block.slug === row.blockType) : undefined

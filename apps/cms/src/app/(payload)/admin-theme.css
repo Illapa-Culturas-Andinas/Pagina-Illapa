@@ -145,6 +145,12 @@ html[data-theme='dark'] :focus-visible { outline: 2px solid #a19dff; outline-off
 .component-card[data-dragging='true'] * { cursor: grabbing; }
 .component-card__fixed { margin: 5px 5px 0 0; padding: 6px 9px; border: 1px dashed #4a4a58; border-radius: 6px; color: var(--illapa-muted); font-size: 12px; white-space: nowrap; }
 .component-sortable > div { min-width: 0; }
+/* HU-03: Payload sets `body { overflow-x: hidden }`, which makes the computed overflow-y of body
+   `auto`. @dnd-kit then takes body for a scroll container (it is not: its overflow goes to the
+   viewport) and, when a keyboard move needs to scroll down, scrolls body instead of the page:
+   nothing moves and the arrow down does nothing. `clip` hides the horizontal overflow the same way
+   without making body look scrollable, so the page is scrolled and the component moves. */
+body:has(.component-sortable) { overflow-x: clip; }
 @media (forced-colors: active) { .component-card[data-dragging='true'] { outline: 2px solid Highlight; } }
 .editorial-subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .editorial-subnav a { padding: 6px 12px; border-radius: 6px; }

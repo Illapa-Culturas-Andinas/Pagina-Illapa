@@ -7,7 +7,7 @@ import { componentAllowed, componentProfile } from '../../../../../packages/cont
 import { ComponentCard, type ComponentVisibility } from '../composition/ComponentCard'
 import { ComponentInsertion } from '../composition/ComponentInsertion'
 import { instanceName, keepKey, rowKey } from '../composition/keys'
-import { SortableComponent, SortableComponents } from '../composition/Sortable'
+import { focusHandleAfterDrop, SortableComponent, SortableComponents } from '../composition/Sortable'
 import { moveInGroup } from '../../editorial/composition/reorder'
 
 /** TER-46/47 · Composition of a page inside the editorial workspace: linked
@@ -144,10 +144,14 @@ export function PageComposition({ data, update, blocks, readOnly, siteId, pageId
     // The activated control keeps the focus; if the move disabled it, another
     // movement control of the same component takes it.
     const fallback: Record<Control, Control[]> = { up: ['up', 'down'], down: ['down', 'up'], end: ['end', 'up'], handle: ['handle'] }
-    for (const control of fallback[pending.control]) {
-      const button = document.querySelector<HTMLButtonElement>(`[data-move-key="${pending.key}"][data-move="${control}"]`)
-      if (button && !button.disabled) { button.focus({ preventScroll: control === 'handle' }); break }
+    const control = (name: Control) => document.querySelector<HTMLButtonElement>(`[data-move-key="${pending.key}"][data-move="${name}"]`)
+    for (const name of fallback[pending.control]) {
+      const button = control(name)
+      if (button && !button.disabled) { button.focus({ preventScroll: name === 'handle' }); break }
     }
+    // After a keyboard drop the library focuses the moved card on the next
+    // frame; the handle of the moved component takes the focus back, as in a free page.
+    if (pending.control === 'handle') return focusHandleAfterDrop(() => control('handle'))
   }, [focusAfterMove])
   // One move for the buttons and for drag and drop: `target` is the place in
   // the group. Rows of other positions and of the template keep their index.

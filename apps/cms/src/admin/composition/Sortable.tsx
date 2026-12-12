@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { DraggableSortable, DraggableSortableItem } from '@payloadcms/ui'
+import { dropOn } from '../../editorial/composition/reorder'
 
 /** HU-03 (RF-11) · Sortable list of the components of a page, on the sortable
  * elements of Payload (`@dnd-kit` underneath, never a direct dependency).
@@ -17,7 +18,9 @@ export function SortableComponents({ ids, disabled, onMove, onPickUp, onCancel, 
   /** Stable identities of the components, in the order shown. */
   ids: string[]
   disabled: boolean
-  /** A component was dropped on the place of another one of this list. */
+  /** A component of this list was released over a component of the same list:
+   * the place of that one, or its own (`from === to`, nothing changes). A release
+   * over the list but on no component, or outside it, is a cancellation. */
   onMove: (from: number, to: number) => void
   onPickUp: (index: number) => void
   /** Released outside the list or cancelled with Escape: nothing changes. */
@@ -31,6 +34,11 @@ export function SortableComponents({ ids, disabled, onMove, onPickUp, onCancel, 
   // Payload's wrapper cannot translate it. Its live region (a direct child of
   // this container, mounted after the first effect) is silenced; the editor
   // announces pick up, drop and cancellation in its own `aria-live` region.
+  // Risk: this relies on the internal markup of `@dnd-kit` and Payload 3.93 (the
+  // region is rendered in place, not portalled, with `role="status"`). If an
+  // update moves or renames it, the English announcements come back; nothing
+  // else breaks. `test/panel/reorder.spec.ts` asserts the silenced region in both
+  // editors and fails if it is no longer found where this code expects it.
   useEffect(() => {
     const node = container.current
     if (!node) return
@@ -48,11 +56,28 @@ export function SortableComponents({ ids, disabled, onMove, onPickUp, onCancel, 
     <SortableContext.Provider value={context}>
       <DraggableSortable ids={ids}
         onDragStart={({ id }) => { moved.current = false; const index = ids.indexOf(String(id)); if (index >= 0) onPickUp(index) }}
-        onDragEnd={({ moveFromIndex, moveToIndex }) => { moved.current = true; onMove(moveFromIndex, moveToIndex) }}>
+        onDragEnd={({ moveFromIndex, moveToIndex }) => {
+          // Released over the list itself, not over a component (Payload reports
+          // -1): nothing moves and `moved` stays false, so the item reports a cancellation.
+          const drop = dropOn(moveFromIndex, moveToIndex)
+          if (!drop) return
+          moved.current = true
+          onMove(drop.from, drop.to)
+        }}>
         {children}
       </DraggableSortable>
     </SortableContext.Provider>
   </div>
+}
+
+/** After a keyboard drop `@dnd-kit` restores the focus on the next frame, to
+ * the first focusable element of the card, when the move took it from the
+ * handle (React moves or remounts the card). The handle of the moved component
+ * takes it back afterwards. Returns the cleanup for an effect. */
+export function focusHandleAfterDrop(find: () => HTMLElement | null | undefined): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const frame = requestAnimationFrame(() => { timer = setTimeout(() => find()?.focus({ preventScroll: true })) })
+  return () => { cancelAnimationFrame(frame); clearTimeout(timer) }
 }
 
 export type SortableCard = {
