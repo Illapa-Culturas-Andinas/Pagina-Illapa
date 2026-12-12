@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
-import { moveRow, moveInGroup } from '../src/editorial/composition/reorder.ts'
+import { dropOn, moveRow, moveInGroup } from '../src/editorial/composition/reorder.ts'
 import { resolveComposition } from '../src/editorial/composition/resolve.ts'
 import { slotSchemaVersion } from '../src/editorial/composition/model.ts'
 
@@ -62,4 +62,12 @@ test('con plantilla: el movimiento reordena la ubicación y nunca la posición d
   const moved = moveInGroup(rows, [1, 3, 5], 0, 2)
   assert.deepEqual(order(moved), ['intro', 'b', 'c', 'a', 'faq', 'fin'])
   assert.deepEqual(labels(moved), ['intro', 'b', 'fin', 'c', 'faq', 'a'], 'las filas ajenas al grupo conservan su índice')
+})
+
+test('dropOn: soltar sobre la lista y no sobre un componente (-1) es cancelar, nunca mover; en su sitio no cambia de índice', () => {
+  assert.deepEqual(dropOn(0, 2), { from: 0, to: 2 })
+  assert.deepEqual(dropOn(1, 1), { from: 1, to: 1 }, 'en su sitio: lo anuncia el editor como «Soltado sin cambios»')
+  assert.equal(dropOn(0, -1), null, 'sobre la propia lista')
+  assert.equal(dropOn(-1, 0), null, 'un componente que ya no está en la lista')
+  assert.equal(dropOn(Number.NaN, 0), null)
 })

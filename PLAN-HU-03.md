@@ -19,6 +19,7 @@ Alcance: `SCOPE-HU-03.md` (RF-11, RF-08). Un commit por módulo, solo con sus pr
 ## Riesgos
 - **Tarjetas altas:** la colisión de `DraggableSortable` es por centro más cercano; con tarjetas expandidas hay que arrastrar más. «Contraer todos» lo facilita; las pruebas arrastran con las tarjetas contraídas.
 - **Editores Lexical:** la página libre vuelve a montar las tarjetas al reordenar (clave con `version`); el foco tras soltar se repone a mano.
+- **Flecha abajo con teclado y página desplazable:** `body { overflow-x: hidden }` de Payload hace que `@dnd-kit` tome `body` por contenedor desplazable y lo desplace en vez de la página: la flecha abajo no movía nada. `admin-theme.css` usa `overflow-x: clip` en las páginas con listas ordenables; `reorder.spec.ts` mueve hacia abajo con el teclado en los dos editores.
 - **Región de `@dnd-kit`:** se silencia buscándola en el DOM. Si una versión futura de Payload la cambia, volverían los anuncios en inglés; no se rompe nada.
 - **Arrastre con teclado sin anuncios intermedios:** lo cubren los botones.
 - **Pruebas de panel con ratón real:** el arrastre se activa a los 5 px; hay que mover el puntero en varios pasos.

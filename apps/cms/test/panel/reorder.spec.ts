@@ -96,6 +96,8 @@ async function drag(handle: Locator, source: Locator, target: Locator, during?: 
 }
 /** Con el teclado, la tarjeta levantada se desplaza al pulsar una flecha: se espera a verla fuera de su sitio. */
 const lifted = (card: Locator) => expect.poll(() => card.evaluate(node => (node as HTMLElement).style.transform)).toMatch(/translate3d\(-?[\d.]+px, -[1-9]/)
+/** Desplazamiento vertical que el arrastre aplica a una tarjeta (0 si no se mueve). */
+const translateY = (card: Locator) => card.evaluate(node => Number(/translate3d\([^,]+,\s*(-?[\d.]+)px/.exec((node as HTMLElement).style.transform)?.[1] ?? 0))
 /** Orden de los encabezados de la página tal como lo publica el CMS y lo pinta la web. */
 async function published(route: string) {
   const response = await page.request.get(`/public/v2/page?siteId=illapa-es&pathname=${encodeURIComponent(route)}`)
@@ -135,6 +137,9 @@ test('página libre: se arrastra con ratón y teclado, los botones mueven con fo
   await expect(handle(1)).toBeEnabled()
   await expect(handle(1)).toHaveAccessibleDescription(/Pulse Espacio para levantar el componente.*Subir, Bajar y Mover al final/)
   await expect(handle(1)).not.toHaveAttribute('aria-roledescription', /.*/)
+  // El silenciado depende del marcado interno de @dnd-kit y Payload (región hija directa de la lista):
+  // si una actualización la mueve o la renombra, esta cuenta falla en lugar de volver al inglés en silencio.
+  await expect(list.locator('[data-testid="component-sortable"] > [id^="DndLiveRegion"]')).toHaveCount(1)
   await expect(list.locator('[id^="DndLiveRegion"]')).toHaveAttribute('aria-live', 'off')
   await expect(list.locator('[id^="DndLiveRegion"]')).not.toHaveAttribute('role', /.*/)
   await page.screenshot({ path: test.info().outputPath('hu03-libre-expandida.png'), fullPage: true })
@@ -210,6 +215,24 @@ test('página libre: se arrastra con ratón y teclado, los botones mueven con fo
   await page.keyboard.press('Escape')
   await expect(announcement).toHaveText('Movimiento cancelado: 3 Encabezado sigue en la posición 3 de 4.')
   await expect.poll(() => shown(list)).toEqual(['Cuatro', 'Tres', 'Uno', 'Dos'])
+  // Hacia abajo también, aunque la página tenga que desplazarse para seguirlo, y de vuelta arriba.
+  await expect(handle(3)).not.toHaveAttribute('aria-pressed', 'true')
+  await handle(3).focus()
+  await page.keyboard.press('Space')
+  await expect(announcement).toContainText('3 Encabezado levantado, posición 3 de 4.')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => translateY(card('Dos')), 'el componente de abajo cede su sitio').toBeLessThan(0)
+  await page.keyboard.press('Space')
+  await expect.poll(() => shown(list)).toEqual(['Cuatro', 'Tres', 'Dos', 'Uno'])
+  await expect(announcement).toHaveText('3 Encabezado movido a la posición 4 de 4.')
+  await expect(handle(4)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(announcement).toContainText('4 Encabezado levantado, posición 4 de 4.')
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => translateY(card('Dos'))).toBeGreaterThan(0)
+  await page.keyboard.press('Space')
+  await expect.poll(() => shown(list)).toEqual(['Cuatro', 'Tres', 'Uno', 'Dos'])
+  await expect(handle(3)).toBeFocused()
   expect(saves, 'ni los botones ni el teclado guardan').toEqual([])
 
   // Guardar, recargar: el orden persiste. Publicar: es el que sirven la API pública y la web.
@@ -271,6 +294,13 @@ test('página con plantilla: los componentes locales se reordenan dentro de su u
   await expect(act('Zeta', 'Mover al final de su ubicación')).toBeDisabled()
   await expect(local('Alfa').getByRole('list', { name: /^Restricciones de/ })).toContainText('Se reordena solo entre los componentes locales de su misma ubicación')
   await expect(handleOf('Alfa')).toHaveAccessibleDescription(/Pulse Espacio para levantar el componente/)
+  // También aquí la región en inglés de la biblioteca, una por ubicación, queda silenciada.
+  const regions = structure.locator('[data-testid="component-sortable"] > [id^="DndLiveRegion"]')
+  await expect(regions).toHaveCount(2)
+  for (const region of await regions.all()) {
+    await expect(region).toHaveAttribute('aria-live', 'off')
+    await expect(region).not.toHaveAttribute('role', /.*/)
+  }
   await expect(dirty()).toHaveCount(0)
 
   // Contraer cada tarjeta para arrastrar distancias cortas.
@@ -298,6 +328,32 @@ test('página con plantilla: los componentes locales se reordenan dentro de su u
   await expect(structure.getByTestId('component-sortable').first().locator('.composition-local')).toHaveCount(3)
   await expect(order.first()).toHaveText('Título fijo (plantilla)')
   await expect(order.nth(4)).toHaveText('Cierre fijo (plantilla)')
+
+  // Con el teclado dentro de la ubicación: Espacio levanta, una flecha mueve, Espacio suelta; el foco vuelve al asa, no a la tarjeta.
+  await handleOf('Alfa').focus()
+  await page.keyboard.press('Space')
+  await expect(announcement).toHaveText(/^Componente local \d+: Encabezado levantado, posición 3 de 3 en su ubicación\./)
+  await page.keyboard.press('ArrowUp')
+  await lifted(local('Alfa'))
+  // La flecha puede desplazar la página; se suelta cuando «Gama» ya cede su sitio (destino actualizado), no antes.
+  await expect.poll(() => translateY(local('Gama'))).toBeGreaterThan(0)
+  await page.keyboard.press('Space')
+  await expect.poll(() => shown(structure)).toEqual(['Título', 'Beta', 'Alfa', 'Gama', 'Cierre', 'Zeta'])
+  await expect(announcement).toHaveText('Componente local movido a la posición 2 de 3 en su ubicación.')
+  await expect(handleOf('Alfa')).toBeFocused()
+  // El foco sigue en el asa pasado el fotograma en que la biblioteca lo devuelve a la tarjeta.
+  await page.waitForTimeout(300)
+  await expect(handleOf('Alfa')).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(announcement).toHaveText(/^Componente local \d+: Encabezado levantado, posición 2 de 3 en su ubicación\./)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => translateY(local('Alfa'))).toBeGreaterThan(0)
+  await expect.poll(() => translateY(local('Gama'))).toBeLessThan(0)
+  await page.keyboard.press('Space')
+  await expect.poll(() => shown(structure)).toEqual(['Título', 'Beta', 'Gama', 'Alfa', 'Cierre', 'Zeta'])
+  await expect(announcement).toHaveText('Componente local movido a la posición 3 de 3 en su ubicación.')
+  await page.waitForTimeout(300)
+  await expect(handleOf('Alfa')).toBeFocused()
 
   // Botones: Mover al final de su ubicación, Subir y Bajar, con foco y anuncio.
   await act('Beta', 'Mover al final de su ubicación').click()
@@ -342,6 +398,9 @@ test('solo lectura: sin permiso de edición el asa y los botones de movimiento q
     await view.getByRole('navigation', { name: 'Secciones editoriales' }).getByRole('button', { name: 'Composición y componentes', exact: true }).click()
     const list = view.locator('fieldset.component-list')
     await expect(list.getByTestId('component-card')).toHaveCount(4)
-    for (const control of await list.getByRole('button', { name: /^(Arrastrar|Subir|Bajar|Mover al final) \d Encabezado$/ }).all()) await expect(control).toBeDisabled()
+    // Cuatro controles de movimiento por tarjeta: sin esta cuenta, un bucle vacío pasaría sin comprobar nada.
+    const controls = list.getByRole('button', { name: /^(Arrastrar|Subir|Bajar|Mover al final) \d Encabezado$/ })
+    await expect(controls).toHaveCount(16)
+    for (const control of await controls.all()) await expect(control).toBeDisabled()
   } finally { await reader.close() }
 })
