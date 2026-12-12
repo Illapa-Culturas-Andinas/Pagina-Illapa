@@ -563,12 +563,102 @@ test.describe('HU-01 · ver la página publicada desde el CMS', () => {
     const narrowForm = await editor.locator('#editorial-form').boundingBox(), below = await panel.boundingBox()
     expect(below!.y).toBeGreaterThanOrEqual(narrowForm!.y + narrowForm!.height)
     await editor.setViewportSize({ width: 1440, height: 900 })
-    // Una página sin versión publicada no tiene nada que mostrar.
+  })
+
+  test('HU-04 · el editor ve su borrador guardado con el aspecto de la web, sin publicar y sin que nadie más pueda verlo', async ({}, info) => {
+    const draftTitle = `${free.title} (borrador)`
+    const publishedUrl = `${webBase}/es/${root.slug}/${child.slug}/${free.slug}/`
+    const cmsOrigin = new URL(editor.url()).origin
+    await editor.setViewportSize({ width: 1440, height: 900 })
+    await listing('illapa-es', `&id=${freeId}`)
+    await expect(editor.locator('[id="title"]')).toHaveValue(draftTitle)
+    const panel = editor.getByTestId('published-panel')
+    // Con versión publicada se sigue abriendo en «Publicada»; el conmutador ofrece el borrador.
+    await expect(panel).toHaveAttribute('data-mode', 'published')
+    const modes = panel.getByRole('group', { name: 'Versión que se muestra' })
+    await expect(modes.getByRole('button', { name: 'Publicada', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    const version = (await editor.getByText(/^Versión: \d+$/).textContent())!.replace('Versión: ', '')
+    const link = `/api/editorial/preview-link?siteId=illapa-es&id=${freeId}&v=${version}`
+    await modes.getByRole('button', { name: 'Borrador', exact: true }).click()
+    await expect(panel).toHaveAttribute('data-mode', 'draft')
+    await expect(panel.getByRole('heading', { name: 'Vista previa del borrador', exact: true })).toBeVisible()
+    await expect(modes.getByRole('button', { name: 'Borrador', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    const frame = panel.getByTestId('preview-frame')
+    await expect(frame).toHaveAttribute('src', link)
+    await expect(frame).toHaveAttribute('title', `Vista previa del borrador: ${draftTitle}`)
+    await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups')
+    await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    // La web del sitio renderiza el borrador, no lo publicado, y lo dice.
+    const inside = panel.frameLocator('[data-testid="preview-frame"]')
+    await expect(inside.getByRole('heading', { level: 1 })).toHaveText(draftTitle)
+    await expect(inside.locator('[data-preview-status="ready"]')).toContainText('Vista previa del borrador')
+    await expect(inside.locator('[data-preview-status="ready"]')).toHaveAttribute('data-preview-version', version)
+    await expect(panel.getByRole('link', { name: 'Abrir en pestaña nueva', exact: true })).toHaveAttribute('href', link)
+    await expect(panel.getByTestId('preview-dirty')).toHaveCount(0)
+    const shot = info.outputPath('hu04-vista-previa.png')
+    await editor.screenshot({ path: shot })
+    await info.attach('hu04-vista-previa', { path: shot, contentType: 'image/png' })
+
+    // El enlace acuña un token y redirige a la web registrada, sin caché ni Referer.
+    const minted = await editor.request.get(link, { maxRedirects: 0 })
+    expect(minted.status()).toBe(303)
+    expect(minted.headers()['cache-control']).toContain('no-store')
+    expect(minted.headers()['referrer-policy']).toBe('no-referrer')
+    const target = new URL(minted.headers().location)
+    expect(target.origin + target.pathname).toBe(`${webBase}/preview/illapa-es/`)
+    const token = target.searchParams.get('token') ?? ''
+    expect(token).toMatch(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/)
+    // La respuesta de la web: sin índice, sin caché y enmarcable solo por el CMS.
+    const anonymous = await editorContext.browser()!.newContext()
+    try {
+      const shown = await anonymous.request.get(target.toString())
+      expect(shown.status()).toBe(200)
+      expect(shown.headers()['x-robots-tag']).toBe('noindex, nofollow')
+      expect(shown.headers()['cache-control']).toContain('no-store')
+      expect(shown.headers()['referrer-policy']).toBe('no-referrer')
+      expect(shown.headers()['content-security-policy']).toBe(`frame-ancestors ${cmsOrigin}`)
+      expect(await shown.text()).toContain(draftTitle)
+      // Lo público no cambió: la página publicada sigue sin el borrador.
+      const live = await (await anonymous.request.get(publishedUrl)).text()
+      expect(live).toContain(free.title)
+      expect(live).not.toContain(draftTitle)
+      // Sin token, con uno alterado o con el de otro sitio no hay contenido.
+      const tampered = token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A')
+      for (const url of [`${webBase}/preview/illapa-es/`, `${webBase}/preview/illapa-es/?token=${tampered}`, `${webBase}/preview/illapa-en/?token=${token}`]) {
+        const denied = await anonymous.request.get(url)
+        expect(denied.headers()['x-robots-tag']).toBe('noindex, nofollow')
+        const body = await denied.text()
+        expect(body, url).not.toContain(draftTitle)
+        expect(body, url).toContain('data-preview-status="expired"')
+      }
+      // El CMS responde 404 uniforme: sin token, token alterado, token en otro sitio.
+      const page404 = (headers: Record<string, string>, siteId = 'illapa-es') => anonymous.request.get(`${cmsOrigin}/api/editorial/preview-page?siteId=${siteId}`, { headers })
+      const bodies = new Set<string>()
+      for (const response of [await page404({}), await page404({ 'x-illapa-preview-token': tampered }), await page404({ 'x-illapa-preview-token': token }, 'illapa-en')]) {
+        expect(response.status()).toBe(404)
+        bodies.add(await response.text())
+      }
+      expect(bodies.size, 'el 404 no distingue el motivo').toBe(1)
+      expect((await page404({ 'x-illapa-preview-token': token })).status()).toBe(200)
+      // Sin sesión no se acuñan tokens; el token de página no sirve como token de imagen.
+      expect((await anonymous.request.get(cmsOrigin + link, { maxRedirects: 0 })).status()).toBe(403)
+      expect((await anonymous.request.get(`${cmsOrigin}/api/editorial/preview-image?token=${token}`)).status()).toBe(404)
+    } finally { await anonymous.close() }
+
+    // Lo que aún no se guardó no aparece en la vista previa: se avisa.
+    await editor.locator('[id="title"]').fill(`${draftTitle} sin guardar`)
+    await expect(panel.getByTestId('preview-dirty')).toContainText('cambios sin guardar')
+    await expect(inside.getByRole('heading', { level: 1 })).toHaveText(draftTitle)
+    await editor.locator('[id="title"]').fill(draftTitle)
+    await expect(panel.getByTestId('preview-dirty')).toHaveCount(0)
+
+    // Una página que nunca se publicó solo tiene borrador: el panel lo muestra sin conmutador.
     await listing('illapa-es', `&q=${linked.slug}`)
     await row(linked.title).getByRole('link', { name: linked.title, exact: true }).click()
     await editorReady()
     await expect(editor.locator('[id="title"]')).toHaveValue(linked.title)
-    await expect(editor.getByTestId('published-panel')).toHaveCount(0)
-    await expect(editor.locator('iframe')).toHaveCount(0)
+    await expect(panel).toHaveAttribute('data-mode', 'draft')
+    await expect(panel.getByRole('group', { name: 'Versión que se muestra' })).toHaveCount(0)
+    await expect(panel.frameLocator('[data-testid="preview-frame"]').locator('[data-preview-status]')).toBeVisible()
   })
 })

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 
-import { publishedFrameTitle, publishedReason } from './publishedText'
+import { previewFrameTitle, publishedFrameTitle, publishedReason } from './publishedText'
 
 /** HU-01 (RF-04) · La página publicada, renderizada por la web del sitio.
  *
@@ -82,22 +82,46 @@ export function PublishedPageDialog({ view, onClose }: { view: PublishedView | n
   </dialog>
 }
 
-/** Página publicada junto al formulario del editor: columna lateral en pantallas
- * anchas y bloque debajo en estrechas, plegable en ambos casos. */
-export function PublishedPagePanel({ title, url }: PublishedView) {
+/** Página junto al formulario del editor: columna lateral en pantallas anchas y
+ * bloque debajo en estrechas, plegable en ambos casos.
+ *
+ * HU-04 (RF-12): además de la versión publicada puede mostrar el borrador
+ * guardado. `previewHref` es el enlace del CMS que acuña un token por carga y
+ * redirige a la web del sitio; el marco se vuelve a cargar cuando cambia la
+ * versión guardada (`key`). Lo que aún no se guardó no aparece: se avisa. */
+export type PanelMode = 'draft' | 'published'
+
+export function PublishedPagePanel({ title, url, previewHref = null, version = null, dirty = false }: {
+  title: string; url: string | null; previewHref?: string | null; version?: string | null; dirty?: boolean
+}) {
   const [open, setOpen] = useState(true)
-  return <aside className="editorial-card published-panel" data-testid="published-panel" data-open={String(open)} aria-labelledby="published-panel-title">
+  const [chosen, setChosen] = useState<PanelMode>(url ? 'published' : 'draft')
+  const mode: PanelMode = chosen === 'published' && url ? 'published' : previewHref ? 'draft' : 'published'
+  const shown = mode === 'draft' ? previewHref : url
+  if (!shown) return null
+  const both = Boolean(url && previewHref)
+  return <aside className="editorial-card published-panel" data-testid="published-panel" data-open={String(open)} data-mode={mode} aria-labelledby="published-panel-title">
     <div className="published-panel__header">
-      <h2 id="published-panel-title">Página publicada</h2>
+      <h2 id="published-panel-title">{mode === 'draft' ? 'Vista previa del borrador' : 'Página publicada'}</h2>
       <div className="editorial-actions">
+        {both && <div className="published-mode" role="group" aria-label="Versión que se muestra">
+          <button type="button" className="editorial-button" aria-pressed={mode === 'draft'} onClick={() => setChosen('draft')}>Borrador</button>
+          <button type="button" className="editorial-button" aria-pressed={mode === 'published'} onClick={() => setChosen('published')}>Publicada</button>
+        </div>}
         <button type="button" className="editorial-button" aria-expanded={open} aria-controls="published-panel-body" onClick={() => setOpen(value => !value)}>{open ? 'Ocultar' : 'Mostrar'}</button>
-        <NewTabLink url={url} />
+        <NewTabLink url={shown} />
       </div>
     </div>
     <div id="published-panel-body" hidden={!open}>
-      <p className="published-hint">Es la versión que ve el público ahora; no incluye los cambios de este borrador hasta que se publiquen. {frameHint}</p>
-      <p className="published-url"><code>{url}</code></p>
-      <PublishedFrame title={title} url={url} />
+      {mode === 'draft' ? <>
+        <p className="published-hint">Es la última versión guardada de este borrador{version ? ` (versión ${version})` : ''}, tal como la mostraría la web del sitio. Solo la ve quien tiene sesión en el CMS; el enlace caduca a los pocos minutos y no se publica nada. {frameHint}</p>
+        {dirty && <p className="published-hint published-hint--warning" role="status" data-testid="preview-dirty">Hay cambios sin guardar que la vista previa todavía no muestra. Guarde el borrador para verlos.</p>}
+        {open && <iframe key={version ?? 'draft'} className="published-frame" data-testid="preview-frame" title={previewFrameTitle(title)} src={shown} sandbox={publishedFrameSandbox} referrerPolicy="no-referrer" />}
+      </> : <>
+        <p className="published-hint">Es la versión que ve el público ahora; no incluye los cambios de este borrador hasta que se publiquen. {frameHint}</p>
+        <p className="published-url"><code>{shown}</code></p>
+        <PublishedFrame title={title} url={shown} />
+      </>}
     </div>
   </aside>
 }

@@ -22,3 +22,19 @@ export function publishedReason(row: { url: string | null; pathname: string | nu
 }
 
 export const publishedFrameTitle = (title: string) => `Página publicada: ${title}`
+
+/** HU-04 (RF-12) · Vista previa del borrador. */
+export const previewFrameTitle = (title: string) => `Vista previa del borrador: ${title}`
+
+/** Enlace del CMS que acuña un token nuevo y redirige a la web del sitio. `version`
+ * no decide nada en el servidor (siempre se muestra la última versión guardada):
+ * hace que el marco se recargue al guardar. `null` si los datos no son válidos. */
+export function previewLinkHref(siteId: string, id: string, version: string | null | undefined): string | null {
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(siteId) || siteId.length > 64 || !/^[1-9]\d{0,15}$/.test(id)) return null
+  const query = new URLSearchParams({ siteId, id })
+  if (version && /^[1-9]\d{0,15}$/.test(version)) query.set('v', version)
+  return '/api/editorial/preview-link?' + query.toString()
+}
+
+/** La vista previa solo necesita la web registrada del sitio, no su ruta base. */
+export const previewAvailable = (unavailable: string | null | undefined) => unavailable !== 'sin-url'

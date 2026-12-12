@@ -19,7 +19,7 @@ import { ParentField } from './editorial/ParentField'
 import { PublicationPanel, type EditorialAction, type EditorialResource } from './editorial/PublicationPanel'
 import { HistoryPanel } from './editorial/HistoryPanel'
 import { PublishedPagePanel } from './editorial/PublishedPage'
-import { publishedReason, publishedSiteReason } from './editorial/publishedText'
+import { previewAvailable, previewLinkHref, publishedReason, publishedSiteReason } from './editorial/publishedText'
 import { SettingsEditor } from './editorial/SettingsEditor'
 import { editorialModelCapability, pageCapabilities, type SiteCapability } from '../access/capabilities'
 import type { TermListRow } from '../editorial/listing'
@@ -398,6 +398,9 @@ export function EditorialWorkspace() {
   const publishedPathname = pages && typeof resource?.published_pathname === 'string' ? resource.published_pathname : null
   const publishedUrl = pages && typeof resource?.published_url === 'string' ? resource.published_url : null
   const publishedTitle = typeof savedTitle === 'string' && savedTitle ? savedTitle : `Página #${id}`
+  // HU-04 (RF-12): vista previa del borrador guardado; solo requiere la web registrada del sitio.
+  const previewHref = pages && resource && site?.status !== 'archived' && previewAvailable(workspace.publishedUnavailable) ? previewLinkHref(siteId, id, resource.version_id) : null
+  const panelShown = Boolean(publishedUrl || previewHref)
   const publishedMissing = publishedPathname ? publishedReason({ url: publishedUrl, pathname: publishedPathname, unavailable: workspace.publishedUnavailable }) : null
 
   const canCreateHere = listing && Boolean(site && site.status !== 'archived' && (site.capabilities.includes('pages.create') || moduleKey === 'categorias' && site.capabilities.includes('categories.manage')))
@@ -441,9 +444,9 @@ export function EditorialWorkspace() {
         : sectioned ? !loading && !missing && workspace.fields && <>
           {publishedMissing && <p className="editorial-hint" data-testid="published-panel-unavailable">La página publicada no se puede mostrar aquí: {
             publishedMissing.scope === 'site' ? publishedSiteReason(workspace.publishedUnavailable) : 'la web del sitio no sirve páginas en esta ruta.'}</p>}
-          <div className={publishedUrl ? 'editorial-with-published' : undefined}>
+          <div className={panelShown ? 'editorial-with-published' : undefined}>
             <div className="editorial-main">{sectionedEditor}</div>
-            {publishedUrl && <PublishedPagePanel key={publishedUrl} title={publishedTitle} url={publishedUrl} />}
+            {panelShown && <PublishedPagePanel key={`${id}|${publishedUrl ?? ''}`} title={publishedTitle} url={publishedUrl} previewHref={previewHref} version={resource?.version_id ?? null} dirty={dirty} />}
           </div>
         </>
           : <div className="editorial-layout"><div className="editorial-main">{moduleKey === 'ajustes' ? !loading && !missing && workspace.fields && settingsEditor : legacyEditor}</div>{legacyAside}</div>}
