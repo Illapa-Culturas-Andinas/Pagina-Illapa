@@ -30,6 +30,8 @@ type State = 'draft' | 'in-review' | 'approved' | 'published' | 'rejected'
 type Resource = { document_id: string; site_id: number; version_id: string; author_id: number; state: State }
 
 function invalid(message: string): never { throw new APIError(message, 409) }
+/** HU-07 · Campos que una restauración no toca: conservan el valor del borrador vigente. */
+const restoreKeeps = ['pathname', 'routeChange', 'slug', 'primaryCategory', 'categories', 'tags', 'template', 'pageKind', 'profileDefinition', 'profileVersion'] as const
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new APIError('Object required', 400)
@@ -63,10 +65,15 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
   const command = object(input)
   if (JSON.stringify(command).length > 1000000) throw new APIError('El contenido supera el límite de 1 MB por comando', 413)
   const action = command.action
-  if (typeof action !== 'string' || !Object.hasOwn(pageCapabilities, action)) {
+  // HU-07 (RF-22): restaurar una publicación anterior crea un borrador nuevo. Es
+  // una edición: se autoriza y se registra como `edit` (la base de datos no
+  // conoce otra acción), con contenido que aporta el servidor, no quien llama.
+  if (typeof action !== 'string' || !Object.hasOwn(pageCapabilities, action) && action !== 'restore') {
     throw new APIError('Unknown editorial action', 400)
   }
-  const allowed = ['action', 'id', 'expectedVersion', ...(action === 'create' ? ['siteId', 'content'] : action === 'edit' ? ['content'] : [])]
+  const restoring = action === 'restore'
+  if (restoring && slug !== 'pages') throw new APIError('Solo las páginas admiten restaurar una versión publicada.', 400)
+  const allowed = ['action', 'id', 'expectedVersion', ...(action === 'create' ? ['siteId', 'content'] : action === 'edit' ? ['content'] : restoring ? ['version'] : [])]
   if (Object.keys(command).some(key => !allowed.includes(key))) throw new APIError('Unknown command field', 400)
   const collection = slug as CollectionSlug
   const config = incoming.payload.collections[collection]?.config
@@ -105,11 +112,12 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       if (!site) throw editorialUnavailable()
     }
     if (!site) throw editorialUnavailable()
-    const actor = await requireEditorialCapability(req, site, slug, action as keyof typeof pageCapabilities)
+    const actor = await requireEditorialCapability(req, site, slug, (restoring ? 'edit' : action) as keyof typeof pageCapabilities)
     const direct = action === 'publish-direct'
     const publishing = action === 'publish' || direct
     const publicationMode = publishing ? direct ? 'direct' : 'reviewed' : null
-    const recordedAction = publishing ? 'publish' : action
+    // HU-07: una restauración se registra como la edición que es; su origen queda en editorial_restorations.
+    const recordedAction = publishing ? 'publish' : restoring ? 'edit' : action
     // ADR-007 §2.2 (after the role check, so inaccessible resources stay a uniform 403):
     // a browser request carrying an active site may only operate on
     // that site. Server callers without the preference keep membership scope.
@@ -161,17 +169,50 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
       }
       return profile
     }
-    if (action === 'create' || action === 'edit') {
-      const raw = object(command.content)
+    let restored: { version: string; hash: string } | undefined
+    if (action === 'create' || action === 'edit' || restoring) {
+      const previous = action === 'create' ? {} : await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 })
+      let raw: Record<string, unknown>
+      if (restoring) {
+        // HU-07 (RF-22): el contenido no viene de quien llama, sino de una
+        // publicación anterior de esta misma página, verificada contra su huella.
+        if (!resource || !['draft', 'rejected', 'published'].includes(resource.state)) invalid('La página tiene una revisión en curso. Devuélvala a borrador antes de restaurar una versión publicada.')
+        const source = command.version
+        if (typeof source !== 'string' || !/^[1-9]\d{0,15}$/.test(source)) throw new APIError('Indique la versión publicada que desea restaurar.', 400)
+        if (source === resource.version_id) invalid('Esa versión ya es la versión vigente de la página.')
+        const { rows: [evidence] } = await db.execute<{ content_hash: string; fingerprint_algorithm: string }>(sql`
+          SELECT r.content_hash, r.fingerprint_algorithm FROM editorial_revisions r
+          WHERE r.collection = ${slug} AND r.document_id = ${id} AND r.version_id = ${source} AND r.site_id = ${site}
+            AND EXISTS (SELECT 1 FROM editorial_events e WHERE e.collection = r.collection AND e.document_id = r.document_id
+              AND e.version_id = r.version_id AND e.action = 'publish')`)
+        if (!evidence) throw new APIError('La versión indicada no es una publicación de esta página.', 404)
+        const found = await payload.findVersions({ collection, req, overrideAccess: true, depth: 0, limit: 1,
+          where: { and: [{ id: { equals: source } }, { parent: { equals: id } }] } })
+        const origin = found.docs[0]
+        if (!origin || String(origin.id) !== source || !verifiesFingerprint(origin.version, fields, site, evidence, evidenceKind)) {
+          invalid('La versión publicada ya no coincide con la huella que se registró al guardarla; no se puede restaurar.')
+        }
+        // Ruta, clasificación, plantilla y perfil siguen siendo los del borrador
+        // vigente: restaurar recupera el contenido, no reabre rutas ni estructura.
+        const relationId = (value: unknown) => String((value && typeof value === 'object' ? Reflect.get(value, 'id') ?? Reflect.get(value, 'value') : value) ?? '')
+        for (const [key, label] of [['template', 'la plantilla'], ['pageKind', 'el perfil de contenido'], ['profileDefinition', 'el perfil declarativo']] as const) {
+          if (relationId(Reflect.get(origin.version, key)) !== relationId(Reflect.get(previous, key))) {
+            invalid(`La versión publicada usaba otro valor para ${label}; su contenido no encaja en la página actual. Restablezca primero ${label} de entonces o copie el contenido a mano.`)
+          }
+        }
+        const kept = new Set<string>([...restoreKeeps, ...schema.filter(isRetiredField).map(field => 'name' in field ? field.name : '')])
+        raw = Object.fromEntries(fields.filter(key => !kept.has(key)).map(key => [key, Reflect.get(origin.version, key) ?? null]))
+        restored = { version: source, hash: evidence.content_hash }
+      } else raw = object(command.content)
       // Retired fields keep historical evidence only: no input, and a new
       // version never inherits their value (collections/content/fields.ts).
       const retired = schema.filter(isRetiredField)
       for (const field of retired) if ('name' in field && Object.hasOwn(raw, field.name)) {
         throw new APIError(String(field.custom?.illapaRetiredReason ?? `El campo ${field.name} está retirado.`), 400)
       }
-      const previous = action === 'edit' ? await payload.findByID({ collection, id, req, overrideAccess: true, draft: true, depth: 0 }) : {}
-      // TER-46/47 (A2): an instance identity keeps the type that received it.
-      if (slug === 'pages') assertInstanceIdentity(Reflect.get(previous, 'sections'), raw.sections)
+      // TER-46/47 (A2): an instance identity keeps the type that received it. A
+      // restored snapshot carries identities this same page assigned earlier.
+      if (slug === 'pages' && !restoring) assertInstanceIdentity(Reflect.get(previous, 'sections'), raw.sections)
       const content = draftInput(schema, raw)
       if (!Object.keys(content).length || Object.keys(content).some(key => !fields.includes(key))) throw new APIError('Invalid content fields', 400)
       for (const field of retired) if ('name' in field) content[field.name] = null
@@ -252,6 +293,8 @@ export async function editorialCommand(incoming: PayloadRequest, slug: string, f
         else await db.execute(sql`DELETE FROM route_claims WHERE site_id = ${site} AND collection = ${slug} AND document_id = ${id} AND state = 'reserved'`)
       }
       await saveReferences(req, savedRefs, slug, id, 'draft', version)
+      if (restored) await db.execute(sql`INSERT INTO editorial_restorations (collection, document_id, version_id, source_version_id, source_content_hash, actor_id)
+        VALUES (${slug}, ${id}, ${version}, ${restored.version}, ${restored.hash}, ${actor})`)
     } else {
       if (!resource) throw new APIError('Resource required', 404)
       const state = resource.state
