@@ -17,7 +17,14 @@ export const publishedSiteReasonId = 'published-unavailable'
 
 /** Lo que el marco permite a la web: scripts, su propio origen, formularios y
  * ventanas nuevas. Sin `allow-top-navigation`: un enlace `target="_top"` de la
- * página publicada no puede sacar al editor del CMS. */
+ * página publicada no puede sacar al editor del CMS. Efectos que se aceptan:
+ * - sin `allow-popups-to-escape-sandbox`, una pestaña abierta desde el marco
+ *   hereda el mismo sandbox;
+ * - sin `allow-modals` ni `allow-downloads`, alert/confirm/print y las descargas
+ *   no hacen nada dentro del marco;
+ * - `allow-scripts` + `allow-same-origin` solo aísla si la web y el CMS están en
+ *   orígenes distintos (en el mismo origen la página podría quitarse el sandbox).
+ * Por eso «Abrir en pestaña nueva», sin sandbox, acompaña siempre al marco. */
 export const publishedFrameSandbox = 'allow-scripts allow-same-origin allow-forms allow-popups'
 
 function PublishedFrame({ title, url }: PublishedView) {
