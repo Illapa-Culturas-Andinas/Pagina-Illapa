@@ -42,6 +42,7 @@ import * as migration_20261207_030000_legacy_cutover from './20261207_030000_leg
 import * as migration_20261209_010000_component_governance from './20261209_010000_component_governance';
 import * as migration_20261210_010000_site_frontend_url from './20261210_010000_site_frontend_url';
 import * as migration_20261211_175103_site_frontend_base_path from './20261211_175103_site_frontend_base_path';
+import * as migration_20261212_032439_page_restorations from './20261212_032439_page_restorations';
 
 export const migrations = [
   {
@@ -233,5 +234,10 @@ export const migrations = [
     up: migration_20261211_175103_site_frontend_base_path.up,
     down: migration_20261211_175103_site_frontend_base_path.down,
     name: '20261211_175103_site_frontend_base_path',
+  },
+  {
+    up: migration_20261212_032439_page_restorations.up,
+    down: migration_20261212_032439_page_restorations.down,
+    name: '20261212_032439_page_restorations',
   },
 ];
