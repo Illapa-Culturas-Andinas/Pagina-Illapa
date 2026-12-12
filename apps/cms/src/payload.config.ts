@@ -18,6 +18,7 @@ import { editorialCollection } from './editorial/collection'
 import { editorialFields, contentTypes, taxonomyTypes } from './collections/content/fields'
 import { workspace } from './editorial/workspace'
 import { draftDiagnostics } from './editorial/draftDiagnostics'
+import { previewEndpoints } from './editorial/preview/endpoints'
 import { activeSiteKey, accessibleSites, getActiveSite, setActiveSite } from './editorial/activeSite'
 import { mediaEndpoints } from './media/endpoints'
 import { DeclarativeDefinitions, DeclarativeEntries } from './declarative/collections'
@@ -62,6 +63,8 @@ export function createCMSConfig(): Config { return {
     DeclarativeDefinitions, DeclarativeEntries, DeclarativeExposures, Templates],
   endpoints: [...mediaEndpoints, { path: '/editorial/workspace', method: 'get', handler: workspace },
     { path: '/editorial/draft-diagnostics', method: 'get', handler: req => draftDiagnostics(req) },
+    // HU-04: vista previa del borrador (token firmado; fuera del contrato público).
+    ...previewEndpoints,
     // ADR-007 §2.2: registered together with the header selector and the workspace sync.
     { path: '/editorial/active-site', method: 'get', handler: getActiveSite },
     { path: '/editorial/active-site', method: 'post', handler: setActiveSite }],
