@@ -15,8 +15,13 @@ export type PublishedView = { title: string; url: string }
 /** Identificador del motivo común del sitio, al que apuntan los botones deshabilitados. */
 export const publishedSiteReasonId = 'published-unavailable'
 
+/** Lo que el marco permite a la web: scripts, su propio origen, formularios y
+ * ventanas nuevas. Sin `allow-top-navigation`: un enlace `target="_top"` de la
+ * página publicada no puede sacar al editor del CMS. */
+export const publishedFrameSandbox = 'allow-scripts allow-same-origin allow-forms allow-popups'
+
 function PublishedFrame({ title, url }: PublishedView) {
-  return <iframe className="published-frame" title={publishedFrameTitle(title)} src={url} referrerPolicy="no-referrer" loading="lazy" />
+  return <iframe className="published-frame" title={publishedFrameTitle(title)} src={url} sandbox={publishedFrameSandbox} referrerPolicy="no-referrer" loading="lazy" />
 }
 
 function NewTabLink({ url }: { url: string }) {
