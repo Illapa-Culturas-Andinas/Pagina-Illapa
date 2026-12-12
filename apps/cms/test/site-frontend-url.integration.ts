@@ -438,8 +438,12 @@ try {
   assert.equal(busy(), reservedConnections, 'todas las conexiones usadas por la prueba han vuelto al pool')
   const open = pool.totalCount
   assert.ok(pool.idleCount >= 1)
-  const held = await Promise.all(Array.from({ length: pool.idleCount }, () => pool.connect()))
+  // allSettled: si una conexión falla, las ya obtenidas se devuelven igualmente al pool.
+  const taken = await Promise.allSettled(Array.from({ length: pool.idleCount }, () => pool.connect()))
+  const held = taken.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
   try {
+    const failed = taken.find(result => result.status === 'rejected')
+    if (failed) throw failed.reason
     assert.equal(pool.totalCount, open, 'no se abrió ninguna conexión nueva: son las mismas que usó la escritura')
     assert.deepEqual(await Promise.all(held.map(async client => (await client.query<{ lock_timeout: string }>('SHOW lock_timeout')).rows[0].lock_timeout)),
       held.map(() => '0'))
