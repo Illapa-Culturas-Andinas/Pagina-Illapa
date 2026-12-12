@@ -27,7 +27,7 @@ disposable() { ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_D
 disposable cms test:authorization-migration
 # Payload reverts a batch in descending migration-name order. Place the
 # dependent migrations together and keep each older authority stage separate.
-dependents=(20261211_175103_site_frontend_base_path 20261210_010000_site_frontend_url
+dependents=(20261212_032439_page_restorations 20261211_175103_site_frontend_base_path 20261210_010000_site_frontend_url
   20261206_020000_ter45_separation_of_duties 20261206_010000_mvp_template_capabilities
   20261206_002754_ter40_site_config 20261205_233000_ter47_promotions 20261205_232030_ter46_templates
   20261205_110200_ter45_user_authority 20261205_110100_ter44_capability_publication 20261205_110000_ter45_roles)
@@ -52,6 +52,11 @@ frontend_base_path() { q "SELECT (SELECT count(*) FROM information_schema.column
   + (SELECT count(*) FROM pg_constraint WHERE conname = 'illapa_site_frontend_base_path')
   + (SELECT count(*) FROM pg_proc WHERE proname = 'illapa_site_frontend_url_audit' AND prosrc LIKE '%frontend_base_path%')"; }
 test "$(frontend_base_path)" = 0
+# HU-07: the restoration evidence (table, source trigger and its function) is reverted too.
+restorations() { q "SELECT (to_regclass('public.editorial_restorations') IS NOT NULL)::integer
+  + (to_regprocedure('public.illapa_restoration_source()') IS NOT NULL)::integer
+  + (SELECT count(*) FROM pg_trigger WHERE tgname IN ('illapa_restoration_source', 'immutable_editorial_restorations'))"; }
+test "$(restorations)" = 0
 down
 test "$(q "SELECT count(*) FROM payload_migrations WHERE name = '20261202_120000_identity_attestation'")" = 0
 test "$(q "SELECT to_regprocedure('public.illapa_identity_guard()') IS NULL AND to_regprocedure('public.illapa_apply_privileges()') IS NOT NULL")" = t
@@ -83,6 +88,9 @@ DATABASE_URL="$owner" cms attestation:key
 test "$(q "SELECT has_table_privilege('illapa_app', 'membership_events', 'INSERT')")" = f
 test "$(frontend_url)" = 4
 test "$(frontend_base_path)" = 3
+test "$(restorations)" = 4
+test "$(q "SELECT has_table_privilege('illapa_app', 'editorial_restorations', 'INSERT') AND has_table_privilege('illapa_readonly', 'editorial_restorations', 'SELECT')
+  AND NOT has_table_privilege('illapa_readonly', 'editorial_restorations', 'INSERT') AND NOT has_table_privilege('illapa_app', 'editorial_restorations', 'TRUNCATE')")" = t
 test "$(q "SELECT NOT has_function_privilege('illapa_app', 'illapa_site_frontend_url_audit()', 'EXECUTE')")" = t
 test "$(legacy_audit)" = "$legacy_event"
 test "$(q "SELECT NOT has_function_privilege('illapa_app', 'illapa_global_capabilities_before_separation(integer)', 'EXECUTE')
