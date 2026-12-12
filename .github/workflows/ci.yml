@@ -13,9 +13,12 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Runner: every job runs on GitHub's Ubuntu image unless the repository variable CI_LINUX_RUNNER names another
+# one (for example `self-hosted`, the Linux runner of the team in WSL). A self-hosted runner has no passwordless
+# sudo, so the system libraries of Chromium are installed there once by hand and `--with-deps` is left out.
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
     services:
       postgres:
@@ -125,7 +128,7 @@ jobs:
         run: DATABASE_URL="$CMS_TEST_OBSERVER_DATABASE_URL" node --test tools/ops/rehearsal.test.mjs
 
   content-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     services:
       postgres:
@@ -175,7 +178,7 @@ jobs:
       - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms db:preflight
       - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms migrate
       - run: DATABASE_URL="$OWNER_DATABASE_URL" pnpm --filter @illapa/cms attestation:key
-      - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+      - run: pnpm --filter @illapa/cms exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - run: pnpm --filter @illapa/cms build
       - name: Real models, PostgreSQL routing races and editorial browser journey
         run: |
@@ -204,7 +207,7 @@ jobs:
           retention-days: 7
 
   public-navigation-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     services:
       postgres:
@@ -265,7 +268,7 @@ jobs:
           pnpm --filter @illapa/web exec node --test tests/market-route.integration.mjs
 
   declarative-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     services:
       postgres:
@@ -350,7 +353,7 @@ jobs:
         run: bash .github/scripts/authority-down-up.sh
 
   editorial-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     services:
       postgres:
@@ -412,7 +415,7 @@ jobs:
           trap 'kill $CMS_PID 2>/dev/null || true; cat /tmp/illapa-editorial.log' EXIT
           bash .github/scripts/wait-cms.sh http://127.0.0.1:3001
           NODE_ENV=production PAYLOAD_CONFIG_PATH=test/editorial.config.ts CMS_TEST_REST_URL=http://127.0.0.1:3001 CMS_TEST_LOG_FILE=/tmp/illapa-editorial.log pnpm --filter @illapa/cms test:editorial
-          pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+          pnpm --filter @illapa/cms exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
           TRAVEL_PROOF_PANEL=1 CMS_TEST_REST_URL=http://127.0.0.1:3001 pnpm --filter @illapa/cms exec playwright test travel-resources.spec.ts
       - name: Recover actual editorial versions, grants and immutable audit
         env:
@@ -420,7 +423,7 @@ jobs:
         run: DATABASE_URL="$OWNER_DATABASE_URL" bash .github/scripts/editorial-recovery.sh
 
   composed-policy-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     services:
       postgres:
@@ -497,7 +500,7 @@ jobs:
   unified-pages-e2e:
     # ADR-007 vertical slice in a real browser: CMS as illapa_app, public API v2
     # and the Next.js QA route, for illapa-en, illapa-es and illapa-pt. CI-only values.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     services:
       postgres:
@@ -565,7 +568,7 @@ jobs:
         run: pnpm --filter @illapa/cms exec payload run test/ter46-e2e-setup.ts
       - run: pnpm --filter @illapa/cms build
       - run: pnpm --filter @illapa/web build
-      - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+      - run: pnpm --filter @illapa/cms exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - name: CMS MVP journeys (browser, CMS, API v2, Next.js integration)
         run: |
           NODE_ENV=production pnpm --filter @illapa/cms start > /tmp/illapa-unified-cms.log 2>&1 &
@@ -591,7 +594,7 @@ jobs:
 
   templates-integration:
     # TER-46/47: real workflow, reactivation, populated migration and rollback.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     services:
       postgres:
@@ -639,7 +642,7 @@ jobs:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
         run: bash .github/scripts/ter46-migration.sh
   profiles-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     services:
       postgres:
@@ -680,7 +683,7 @@ jobs:
         run: bash .github/scripts/profiles-integration.sh
 
   site-settings-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     services:
       postgres:
@@ -715,7 +718,7 @@ jobs:
           node-version: "24.22.1"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @illapa/cms exec playwright install --with-deps chromium
+      - run: pnpm --filter @illapa/cms exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - name: Published settings, site isolation and real editorial panel
         env:
           POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
@@ -724,7 +727,7 @@ jobs:
   public-read-budget:
     # TER-34: deterministic SQL budgets and snapshot behaviour. Latency is not gated
     # here. The harness creates and removes its own disposable PostgreSQL container.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     env:
       PAYLOAD_SECRET: ci_only_secret_for_ephemeral_runner_do_not_reuse
@@ -762,7 +765,7 @@ jobs:
           done
 
   inquiry-integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     services:
       postgres:
