@@ -11,6 +11,7 @@ import {
 } from '../../../../packages/contracts/public-page-v2.ts'
 
 import { publicSettingsImageV2Path } from '../../../../packages/contracts/public-settings-v2.ts'
+import { previewImagePath } from '../../../../packages/contracts/preview-v1.ts'
 
 export type { PublicComponentInstanceV2, PublicComponentV2, PublicCompositionV2, PublicImage, PublicLinkV2, PublicPageV2, RichNode }
 
@@ -52,8 +53,9 @@ export function resolveCmsAssetUrl(relativePath: string, origin?: string | null)
   try {
     const base = parseCmsOrigin(origin ?? process.env.CMS_BASE_URL)
     const resolved = new URL(relativePath, base)
-    // Only the CMS's own governed image route, on the configured origin.
-    if (resolved.origin !== new URL(base).origin || !['/public/v1/image', publicSettingsImageV2Path].includes(resolved.pathname)) return null
+    // Only the CMS's own governed image routes, on the configured origin. The
+    // preview route (HU-04) only answers URLs the CMS itself signed for a draft.
+    if (resolved.origin !== new URL(base).origin || !['/public/v1/image', publicSettingsImageV2Path, previewImagePath].includes(resolved.pathname)) return null
     return resolved.toString()
   } catch {
     return null
