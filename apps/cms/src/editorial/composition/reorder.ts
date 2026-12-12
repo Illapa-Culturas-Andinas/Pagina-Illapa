@@ -29,9 +29,10 @@ export function moveInGroup<T>(rows: readonly T[], group: readonly number[], fro
 }
 
 /** What a drop on a sortable list means. Payload reports the index of the
- * dragged component and of the one it was released over, or -1 when the target
- * is not a component of the list (the list itself is a drop target too): that
- * is a cancellation (`null`), never a move. `from === to` is a drop in place. */
+ * dragged component and of the one it was released over. Defensive: if it ever
+ * reported -1 (a target that is not a component of the list), that is a
+ * cancellation (`null`), never a move. Today a release outside every component
+ * has no target and Payload does not report it. `from === to` is a drop in place. */
 export function dropOn(from: number, to: number): { from: number; to: number } | null {
   return Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= 0 ? { from, to } : null
 }
