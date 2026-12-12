@@ -27,6 +27,10 @@ El editor abre la página publicada, renderizada por el frontend del sitio, desd
 - **«Ver»:** panel dentro del CMS con `<dialog>` modal, que siempre incluye «Abrir en pestaña nueva» (`target="_blank" rel="noopener noreferrer"`). Un marco no permite detectar si la web lo bloquea, así que el enlace es la alternativa permanente.
 - **Junto al formulario:** en el editor por secciones, columna lateral plegable en pantallas anchas y bloque plegable debajo en estrechas. Solo aparece si hay versión publicada.
 - **Sin URL, sin ruta base o sin publicación:** botón deshabilitado con el motivo visible (`aria-describedby`).
+- **Marco aislado:** el iframe lleva `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"`, sin `allow-top-navigation`: un enlace `target="_top"` de la página publicada no saca al editor del CMS.
+
+## Límites conocidos
+- **Ruta de un sitio hermano aún sin registrar.** «Ver» no abre una ruta que cuelga de la ruta base de otro sitio de la misma web, pero solo conoce los hermanos que ya tienen su web registrada en el CMS. Ejemplo: EN comprobado en `/`, la web también sirve ES en `/es/` pero ES sigue sin URL en el CMS; una página de EN publicada en `/es/x/` recibe la URL `/es/x/`, que la web sirve como ES (otra página pública o un 404). No hay salto de origen: es la misma web ya comprobada, y la página de EN tampoco es alcanzable en la web en esa ruta. Desaparece al registrar la web de ES. No se guardan las rutas base de todos los sitios de la identidad: exigiría otra columna auditada (migración, función de auditoría, ensayo down/up) que quedaría igual de desfasada cuando la web añade un sitio, el mismo límite ya aceptado para la ruta base (se actualiza al volver a guardar la ficha). Lo fija `test/published-url.test.mjs`.
 
 ## Terminada cuando
 - «Ver» abre la página publicada correcta en EN (`/`), ES (`/es/`) y PT (`/pt/`).

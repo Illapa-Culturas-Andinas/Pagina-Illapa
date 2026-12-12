@@ -32,6 +32,14 @@ test('HU-01: sin URL, sin ruta base, sin publicación o en una ruta que la web n
   assert.equal(publishedPageUrl(es, '/destinos/../admin'), null)
 })
 
+test('HU-01, límite conocido: un hermano que la web sirve pero aún sin web registrada en el CMS no protege su prefijo', () => {
+  // EN comprobado en `/`; la web también sirve ES en `/es/`, pero ES sigue sin URL en el CMS.
+  const enAlone = { url: web, basePath: '/', otherBasePaths: [] }
+  assert.equal(publishedPageUrl(enAlone, '/es/x/'), 'http://localhost:3000/es/x/', 'misma web comprobada, nunca otro origen')
+  // En cuanto ES registra su web, la ruta deja de darse por buena.
+  assert.equal(publishedPageUrl({ ...enAlone, otherBasePaths: ['/es/'] }, '/es/x/'), null)
+})
+
 test('HU-01: la web del sitio se lee en una sola consulta acotada al sitio', async () => {
   const calls = []
   const query = rows => async (text, values) => { calls.push({ text, values }); return { rows } }

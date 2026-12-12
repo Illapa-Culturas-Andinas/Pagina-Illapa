@@ -9,6 +9,15 @@
  * los accesibles y exigió la capacidad de lectura; la consulta queda acotada a
  * ese sitio. De los demás sitios solo se lee la ruta base de los que comparten
  * la misma web, para no dar por buena una ruta que sirve otro sitio.
+ *
+ * Límite conocido: esa protección solo conoce los sitios hermanos que ya tienen
+ * su web registrada en el CMS. Mientras un hermano que la web sirve (p. ej. ES en
+ * `/es/`) siga sin URL en el CMS, una página del sitio raíz publicada bajo ese
+ * prefijo (`/es/x/`) recibe una URL que la web sirve como el otro sitio: «Ver»
+ * muestra una página pública equivocada o un 404 de la misma web ya comprobada,
+ * nunca otro origen. Se corrige solo al registrar la web del hermano. No se
+ * guardan las rutas base de toda la identidad: sería otra columna auditada que
+ * también quedaría desfasada cuando la web añade un sitio (SCOPE-HU-01.md).
  */
 import { frontendPagePath } from '../../../../packages/contracts/frontend-identity-v1.ts'
 

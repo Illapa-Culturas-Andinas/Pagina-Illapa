@@ -418,6 +418,9 @@ test.describe('HU-01 · ver la página publicada desde el CMS', () => {
     await expect(frame).toHaveAttribute('src', url)
     await expect(frame).toHaveAttribute('title', `Página publicada: ${title}`)
     await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    // Sin allow-top-navigation: la página publicada no puede navegar la ventana del CMS.
+    await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups')
+    await expect(frame).not.toHaveAttribute('sandbox', /allow-top-navigation/)
     await expect(frame).toHaveAttribute('loading', 'lazy')
     const link = panel.getByRole('link', { name: 'Abrir en pestaña nueva', exact: true })
     await expect(link).toHaveAttribute('href', url)
@@ -533,6 +536,9 @@ test.describe('HU-01 · ver la página publicada desde el CMS', () => {
     await expect(frame).toHaveAttribute('src', url)
     await expect(frame).toHaveAttribute('title', `Página publicada: ${title}`)
     await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    // Sin allow-top-navigation: la página publicada no puede navegar la ventana del CMS.
+    await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups')
+    await expect(frame).not.toHaveAttribute('sandbox', /allow-top-navigation/)
     const link = panel.getByRole('link', { name: 'Abrir en pestaña nueva', exact: true })
     await expect(link).toHaveAttribute('href', url)
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
