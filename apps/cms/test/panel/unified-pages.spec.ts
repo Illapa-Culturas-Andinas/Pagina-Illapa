@@ -182,6 +182,30 @@ for (const market of markets) {
     await expect((await web.request.get(`${webBase}/qa/${market.market}/no-existe/`)).status()).toBe(404)
     await web.close()
     })
+
+    // HU-02 + HU-06: editing the published page creates a draft and the web keeps serving the published
+    // version; once the new version is published, reloading the public page shows it.
+    test('an edited published page stays published on the web until its new version is published', async () => {
+    const before = `Cómo llegar ${market.market}`
+    const after = `Cómo llegar ${market.market} (v2)`
+    await openDocument(editor, 'pages', market.page)
+    await tab(editor, 'Composición y componentes')
+    await editor.locator('[id="sections.1.text"]').fill(after)
+    await tab(editor, 'Contenido')
+    await save(editor)
+
+    const web = await editor.context().newPage()
+    await web.goto(`${webBase}/qa/${market.market}${route}`)
+    await expect(web.getByText(before, { exact: true })).toBeVisible()
+    await expect(web.getByText(after, { exact: true })).toHaveCount(0)
+
+    await govern(editor, reviewer, publisher, 'pages', market.page)
+    await web.reload()
+    await expect(web.getByText(after, { exact: true })).toBeVisible()
+    await expect(web.getByText(before, { exact: true })).toHaveCount(0)
+    await web.screenshot({ path: test.info().outputPath(`${market.siteId}-web-republished.png`), fullPage: true })
+    await web.close()
+    })
   })
 }
 
