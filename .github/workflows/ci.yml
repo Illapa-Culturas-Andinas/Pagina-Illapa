@@ -160,6 +160,10 @@ jobs:
       CMS_TEST_REST_URL: http://127.0.0.1:3001
       PUBLIC_READ_SITE_IDS: ter10-en,ter10-other,illapa-en,illapa-es,illapa-pt
     steps:
+      # A self-hosted runner keeps /tmp between jobs: a cancelled run leaves its media files behind, and the media
+      # suites require an empty directory. GitHub-hosted runners already start with it empty.
+      - name: Start from an empty media directory
+        run: rm -rf -- "${ILLAPA_MEDIA_DIR:?}"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
@@ -236,6 +240,10 @@ jobs:
       PUBLIC_READ_SITE_IDS: illapa-en,illapa-es,illapa-pt
       ILLAPA_MEDIA_DIR: /tmp/illapa-navigation-media
     steps:
+      # A self-hosted runner keeps /tmp between jobs: a cancelled run leaves its media files behind, and the media
+      # suites require an empty directory. GitHub-hosted runners already start with it empty.
+      - name: Start from an empty media directory
+        run: rm -rf -- "${ILLAPA_MEDIA_DIR:?}"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
@@ -300,6 +308,10 @@ jobs:
       PUBLIC_READ_SITE_IDS: ter42-a,ter42-b
       ILLAPA_MEDIA_DIR: /tmp/illapa-security-media-fixture
     steps:
+      # A self-hosted runner keeps /tmp between jobs: a cancelled run leaves its media files behind, and the media
+      # suites require an empty directory. GitHub-hosted runners already start with it empty.
+      - name: Start from an empty media directory
+        run: rm -rf -- "${ILLAPA_MEDIA_DIR:?}"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
@@ -543,6 +555,10 @@ jobs:
       CMS_TEST_ADMIN_EMAIL: e2e-admin@example.test
       CMS_TEST_ADMIN_PASSWORD: ci-only-e2e-password-not-a-secret
     steps:
+      # A self-hosted runner keeps /tmp between jobs: a cancelled run leaves its media files behind, and the media
+      # suites require an empty directory. GitHub-hosted runners already start with it empty.
+      - name: Start from an empty media directory
+        run: rm -rf -- "${ILLAPA_MEDIA_DIR:?}"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
@@ -622,6 +638,10 @@ jobs:
       ILLAPA_E2E_PASSWORD: ci-only-e2e-password-not-a-secret
       ILLAPA_E2E_EMAIL_PREFIX: e2e
     steps:
+      # A self-hosted runner keeps /tmp between jobs: a cancelled run leaves its media files behind, and the media
+      # suites require an empty directory. GitHub-hosted runners already start with it empty.
+      - name: Start from an empty media directory
+        run: rm -rf -- "${ILLAPA_MEDIA_DIR:?}"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -668,6 +688,10 @@ jobs:
       PUBLIC_READ_SITE_IDS: illapa-en,illapa-es,illapa-pt
       ILLAPA_MEDIA_DIR: /tmp/illapa-profiles-media
     steps:
+      # A self-hosted runner keeps /tmp between jobs: a cancelled run leaves its media files behind, and the media
+      # suites require an empty directory. GitHub-hosted runners already start with it empty.
+      - name: Start from an empty media directory
+        run: rm -rf -- "${ILLAPA_MEDIA_DIR:?}"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
@@ -709,6 +733,10 @@ jobs:
       ILLAPA_E2E_PASSWORD: ci-only-e2e-password-not-a-secret
       ILLAPA_MEDIA_DIR: /tmp/illapa-settings-media
     steps:
+      # A self-hosted runner keeps /tmp between jobs: a cancelled run leaves its media files behind, and the media
+      # suites require an empty directory. GitHub-hosted runners already start with it empty.
+      - name: Start from an empty media directory
+        run: rm -rf -- "${ILLAPA_MEDIA_DIR:?}"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
