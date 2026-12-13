@@ -1,0 +1,18 @@
+import type { PayloadRequest } from 'payload'
+import { arrange, slotsOf, type Block, type Slot } from '../content/composition.ts'
+
+/** Ranuras de una plantilla, leídas una vez por petición. */
+export async function templateSlots(req: PayloadRequest, template: unknown): Promise<Slot[] | null> {
+  if (!template) return null
+  if (typeof template === 'object') return slotsOf(template)
+  const cache = (req.context.templateSlots ??= new Map()) as Map<unknown, Promise<Slot[] | null>>
+  if (!cache.has(template)) {
+    cache.set(template, req.payload.findByID({ collection: 'templates', id: template as number, req, overrideAccess: true, depth: 0, disableErrors: true }).then(slotsOf))
+  }
+  return cache.get(template)!
+}
+
+/** Componentes de una página en el orden vigente de su plantilla. */
+export async function composed(req: PayloadRequest, template: unknown, components: unknown): Promise<Block[]> {
+  return arrange(Array.isArray(components) ? components as Block[] : [], await templateSlots(req, template))
+}

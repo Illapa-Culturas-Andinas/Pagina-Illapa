@@ -1,25 +1,28 @@
-import { APIError, type CollectionConfig } from 'payload'
-import { mediaRead } from '../media/read.ts'
+import path from 'node:path'
+import type { CollectionConfig } from 'payload'
+import { adminOnly, anyone, signedIn } from '../access/roles.ts'
+import { tracked } from '../hooks/activity.ts'
+import { l } from '../i18n.ts'
 
+/** Biblioteca de imágenes común a todos los sitios. Los archivos viven fuera del
+ * código, en ILLAPA_MEDIA_DIR (un volumen en Docker). */
 export const Media: CollectionConfig = {
   slug: 'media',
-  labels: { singular: 'Archivo multimedia', plural: 'Archivos multimedia' },
-  admin: { useAsTitle: 'title', description: 'Use Medios editoriales para cargar, revisar y publicar.' },
-  access: { read: mediaRead, create: () => false, update: () => false, delete: () => false },
-  hooks: { beforeOperation: [({ operation, args }) => {
-    if (!['read', 'count'].includes(operation)) throw new APIError('Use el flujo de medios', 403)
-    return { ...args, overrideAccess: false }
-  }] },
+  labels: { singular: l('Imagen', 'Image', 'Imagem'), plural: l('Medios', 'Media', 'Mídia') },
+  admin: { useAsTitle: 'alt', defaultColumns: ['filename', 'alt', 'updatedAt'], group: l('Contenido', 'Content', 'Conteúdo') },
+  access: { read: anyone, create: signedIn, update: signedIn, delete: adminOnly },
+  hooks: tracked('media'),
+  upload: {
+    staticDir: process.env.ILLAPA_MEDIA_DIR || path.resolve(process.cwd(), 'media'),
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml'],
+    adminThumbnail: 'card',
+    imageSizes: [
+      { name: 'card', width: 720, formatOptions: { format: 'webp', options: { quality: 78 } } },
+      { name: 'large', width: 1920, withoutEnlargement: true, formatOptions: { format: 'webp', options: { quality: 80 } } },
+    ],
+  },
   fields: [
-    { name: 'site', type: 'relationship', relationTo: 'sites', index: true },
-    { name: 'title', type: 'text', localized: true, required: true },
-    { name: 'alt', type: 'text', localized: true },
-    { name: 'rightsHolder', type: 'text', required: true },
-    { name: 'sourceUrl', type: 'text' },
-    { name: 'license', type: 'text' },
-    { name: 'rightsEvidence', type: 'text' },
-    { name: 'revision', type: 'text' },
-    { name: 'kind', type: 'text' },
-    { name: 'state', type: 'text' },
+    { name: 'alt', label: l('Texto alternativo', 'Alt text', 'Texto alternativo'), type: 'text', required: true,
+      admin: { description: l('Describe la imagen para lectores de pantalla y buscadores.', 'Describes the image for screen readers and search engines.', 'Descreve a imagem para leitores de tela e buscadores.') } },
   ],
 }

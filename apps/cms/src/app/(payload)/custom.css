@@ -1,0 +1,50 @@
+/* Estilos propios del panel. Solo usan las variables de tema de Payload, así que
+   funcionan igual en claro y en oscuro. */
+.illapa-site { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; }
+.illapa-site span { color: var(--theme-elevation-600); white-space: nowrap; }
+.illapa-site select {
+  min-height: 2rem; max-width: 14rem; padding: 0.25rem 0.5rem; border-radius: var(--style-radius-s);
+  border: 1px solid var(--theme-elevation-150); background: var(--theme-input-bg); color: var(--theme-text); font: inherit;
+}
+.illapa-site select:focus-visible { outline: 2px solid var(--theme-success-500); outline-offset: 2px; }
+@media (max-width: 768px) { .illapa-site span { display: none; } .illapa-site select { max-width: 9rem; } }
+
+.illapa-activity { margin: 2.5rem 0 1rem; padding-inline: var(--gutter-h); }
+.field-type .illapa-activity, .render-fields .illapa-activity { padding-inline: 0; }
+.illapa-activity h2 { margin: 0 0 0.75rem; font-size: 1.125rem; }
+.illapa-activity__scroll { overflow-x: auto; border: 1px solid var(--theme-elevation-100); border-radius: var(--style-radius-m); }
+.illapa-activity__table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.illapa-activity__table th, .illapa-activity__table td { padding: 0.5rem 0.75rem; text-align: left; white-space: nowrap; }
+.illapa-activity__table td:nth-last-child(2) { white-space: normal; min-width: 16rem; }
+.illapa-activity__table thead { background: var(--theme-elevation-50); color: var(--theme-elevation-700); }
+.illapa-activity__table tbody tr + tr { border-top: 1px solid var(--theme-elevation-100); }
+.illapa-activity__action { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--theme-elevation-100); font-weight: 600; }
+.illapa-activity__action--publish { background: var(--theme-success-100); color: var(--theme-success-750); }
+.illapa-activity__action--delete { background: var(--theme-error-100); color: var(--theme-error-750); }
+.illapa-activity__empty { color: var(--theme-elevation-600); }
+
+/* Marca */
+.illapa-brand { font-weight: 700; letter-spacing: -0.01em; color: var(--theme-text); }
+.illapa-brand--logo { font-size: 2.25rem; }
+.illapa-brand--logo small { font-size: 0.45em; font-weight: 600; color: var(--theme-elevation-600); }
+.illapa-brand--icon { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 0.3rem; background: var(--theme-text); color: var(--theme-bg); font-size: 0.9rem; }
+
+/* Inicio */
+.illapa-welcome { margin-bottom: 2.5rem; }
+.illapa-welcome h1 { margin: 0 0 0.5rem; }
+.illapa-welcome p { margin: 0; color: var(--theme-elevation-700); }
+.illapa-welcome__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem !important; }
+.illapa-welcome__actions .btn { margin: 0; text-decoration: none; }
+
+/* Componentes de una página */
+.illapa-block-label { display: inline-flex; align-items: baseline; gap: 0.6rem; min-width: 0; }
+.illapa-block-label__number { color: var(--theme-elevation-500); font-variant-numeric: tabular-nums; }
+.illapa-block-label__heading { overflow: hidden; color: var(--theme-elevation-600); text-overflow: ellipsis; white-space: nowrap; max-width: 28rem; }
+.illapa-block-label[data-hidden] { opacity: 0.5; text-decoration: line-through; }
+.illapa-template-note { margin: 0 0 1.5rem; padding: 0.75rem 1rem; border-left: 3px solid var(--theme-success-500); background: var(--theme-elevation-50); font-size: 0.875rem; }
+
+/* Con plantilla, el orden y el conjunto de componentes no se cambian en la página. */
+body[data-illapa-template] #field-components .blocks-field__row > .collapsible__toggle-wrap > .collapsible__drag,
+body[data-illapa-template] #field-components .blocks-field__row > .collapsible__toggle-wrap .collapsible__actions .array-actions,
+body[data-illapa-template] #field-components .blocks-field__drawer-toggler,
+body[data-illapa-template] #field-components .clipboard-action__popup { display: none; }

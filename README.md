@@ -1,6 +1,6 @@
 # Illapa — plataforma de gestión de contenido
 
-CMS empresarial para administrar varios sitios, mercados e idiomas desde un único entorno, con contenido, configuración y permisos independientes por sitio. Nace para Illapa Culturas Andinas (sitios en inglés, español y portugués) y es independiente de TERANDES.
+CMS empresarial para administrar varios sitios, mercados e idiomas desde un único entorno, con contenido, configuración y permisos independientes por sitio. Nace para Illapa Culturas Andinas (sitios en inglés, español y portugués).
 
 El CMS gobierna la estructura y el contenido; el frontend decide cómo se ve. No hay constructor visual.
 
@@ -8,22 +8,14 @@ El CMS gobierna la estructura y el contenido; el frontend decide cómo se ve. No
 
 | Servicio | Carpeta | Tecnología | Responsabilidad |
 | --- | --- | --- | --- |
-| CMS | `apps/cms` | Payload 3 + Next.js | Contenido, plantillas, usuarios, permisos y gobierno editorial |
+| CMS | `apps/cms` | Payload 3 + Next.js | Contenido, plantillas, usuarios, permisos y publicación |
 | Web | `apps/web` | Next.js | Presentación, experiencia de usuario y SEO técnico de los tres sitios |
 | API | `apps/api` | NestJS + Fastify | Lógica de negocio e integraciones externas |
-| Base de datos | — | PostgreSQL 17 | Persistencia, integridad y autorización en la propia base |
+| Base de datos | — | PostgreSQL 17 | Persistencia e integridad |
 
-Los servicios se comunican solo mediante los contratos versionados de `packages/contracts` (OpenAPI 3.1 y clientes generados). La web no importa código del CMS ni accede a PostgreSQL.
+Los servicios se comunican solo por el contrato de `packages/contracts` (tipos en `content.ts`, OpenAPI en `openapi.json`). La web no importa código del CMS ni accede a PostgreSQL.
 
-```text
-apps/cms            CMS (Payload)
-apps/web            sitios públicos (Next.js)
-apps/api            servicios e integraciones (NestJS)
-packages/contracts  contratos públicos v1 y v2, y sus clientes
-infrastructure      roles de PostgreSQL
-tools/ops           respaldo, verificación y restauración
-docs                decisiones (ADR), modelo de contenido, seguridad y runbooks
-```
+Cómo funciona, en una frase: un **catálogo global de componentes** (portada, itinerario, preguntas frecuentes…) se combina en **plantillas globales** (Home, Tour, Blog) que usan las **páginas** de cada sitio; la plantilla fija qué componentes hay y en qué orden, y cada página guarda sus propios datos. Detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); uso del panel en [docs/MANUAL.md](docs/MANUAL.md).
 
 ## Puesta en marcha con Docker
 
@@ -33,7 +25,7 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 
    ```sh
    cp .env.example .env
-   for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD PAYLOAD_SECRET ILLAPA_ATTESTATION_KEY; do
+   for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD PAYLOAD_SECRET; do
      sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
    done
    ```
@@ -44,11 +36,15 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
    docker compose up -d --build
    ```
 
-3. Cree el administrador inicial (solo funciona mientras no exista ningún usuario; contraseña de 20 caracteres o más):
+3. Cree el administrador y el contenido inicial (los tres sitios, las plantillas Home, Tour y Blog y páginas de ejemplo). Es idempotente: si ya hay sitios, no toca nada.
 
    ```sh
-   docker compose run --rm -e ILLAPA_ADMIN_EMAIL=usted@ejemplo.com -e ILLAPA_ADMIN_PASSWORD='una-contraseña-larga-y-única' cms pnpm --filter @illapa/cms admin:provision
+   docker compose run --rm \
+     -e ILLAPA_ADMIN_EMAIL=usted@ejemplo.com -e ILLAPA_ADMIN_PASSWORD='una-contraseña-larga' \
+     cms pnpm --filter @illapa/cms seed
    ```
+
+   Añada `-e ILLAPA_EDITOR_EMAIL=… -e ILLAPA_EDITOR_PASSWORD=…` para crear también un editor del sitio en español.
 
 | Servicio | Dirección |
 | --- | --- |
@@ -56,17 +52,17 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 | Web | http://localhost:3000 (inglés), `/es/` y `/pt/` |
 | API | http://localhost:3002/v1/health |
 
-Compose crea cuatro contenedores (`postgres`, `cms`, `web`, `api`), uno temporal de migración y dos volúmenes: `illapa_pgdata` (base de datos) e `illapa_media` (archivos subidos). PostgreSQL no publica ningún puerto.
+Compose crea cuatro contenedores (`postgres`, `cms`, `web`, `api`), uno temporal de migración y dos volúmenes: `illapa_pgdata` (base de datos) e `illapa_media` (imágenes subidas). PostgreSQL no publica ningún puerto.
 
 ```sh
 docker compose ps                 # estado
 docker compose logs -f cms        # registros
 docker compose up -d --build      # aplicar cambios del código
 docker compose down               # detener; los datos se conservan
-docker compose down -v            # detener y BORRAR base de datos y medios
+docker compose down -v            # detener y BORRAR base de datos e imágenes
 ```
 
-Los sitios (`illapa-en`, `illapa-es`, `illapa-pt`) se crean desde el panel. Para que «Ver» y la vista previa funcionen, registre en cada sitio la URL del frontend `http://localhost:3000`.
+Respaldo de la base, con el rol de solo lectura: `docker compose exec -T postgres pg_dump -U illapa_readonly illapa_cms > respaldo.sql`. Las imágenes están en el volumen `illapa_media`.
 
 ## Desarrollo sin Docker
 
@@ -80,17 +76,16 @@ pnpm dev:web   # puerto 3000
 pnpm dev:api   # puerto 3002
 ```
 
-Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build`. Las pruebas de integración y de panel del CMS se describen en [`apps/cms/README.md`](apps/cms/README.md).
+| Comprobación | Comando |
+| --- | --- |
+| Estilo y tipos | `pnpm lint` · `pnpm typecheck` |
+| Pruebas unitarias | `pnpm test` |
+| Contrato OpenAPI | `pnpm openapi:validate` |
+| Compilación | `pnpm build` |
+| Extremo a extremo (plataforma en marcha y sembrada) | `node --test apps/cms/test/platform.integration.mjs` con las variables `ILLAPA_ADMIN_*` e `ILLAPA_EDITOR_*` |
 
-## Documentación
-
-- [Especificación del MVP del CMS](docs/content-model/MVP-SPEC.md) y [manual editorial](docs/content-model/EDITORIAL_MANUAL.md).
-- [Límites entre servicios](docs/architecture/BOUNDARIES.md) y [estrategia multi-mercado](docs/architecture/MULTI_MARKET.md).
-- [Decisiones de arquitectura (ADR)](docs/adr).
-- [Seguridad](docs/security): roles de PostgreSQL, autoridad editorial e identidad.
-- [Runbooks](docs/runbooks): PostgreSQL, respaldo y recuperación, publicación directa.
-- [SEO internacional](docs/seo/INTERNATIONAL.md).
+Al cambiar una colección del CMS: `pnpm --filter @illapa/cms generate:types` y `pnpm --filter @illapa/cms migrate:create <nombre>`. El esquema solo cambia con migraciones versionadas.
 
 ## Estado
 
-El frontend se sirve con `noindex`. Dominios, indexación, canonicals, hreflang y despliegues de producción están pendientes de aprobación; `illapa.com` no se modifica ni se migra su contenido.
+La web se sirve con `noindex` hasta aprobar dominios e indexación (`SITE_INDEXABLE=true` la abre). No hay despliegue de producción; `illapa.com` no se modifica.

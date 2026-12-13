@@ -1,7 +1,7 @@
 # Plataforma Illapa completa en local: PostgreSQL, CMS, web y API.
 #   docker compose up -d --build     arranca todo (migra la base antes de iniciar el CMS)
 #   docker compose down              detiene y elimina los contenedores; los datos se conservan
-# Solo se crean dos volúmenes: la base de datos y los medios subidos al CMS.
+# Solo se crean dos volúmenes: la base de datos y las imágenes subidas al CMS.
 name: illapa
 
 x-app: &app
@@ -10,8 +10,6 @@ x-app: &app
 
 x-cms-env: &cms-env
   PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Defina PAYLOAD_SECRET en .env}
-  ILLAPA_ATTESTATION_KEY_ID: ${ILLAPA_ATTESTATION_KEY_ID:?Defina ILLAPA_ATTESTATION_KEY_ID en .env}
-  ILLAPA_ATTESTATION_KEY: ${ILLAPA_ATTESTATION_KEY:?Defina ILLAPA_ATTESTATION_KEY en .env}
   ILLAPA_MEDIA_DIR: /var/lib/illapa/media
 
 services:
@@ -36,8 +34,8 @@ services:
       timeout: 3s
       retries: 18
 
-  # Esquema y clave de atestación con el rol propietario. Se ejecuta en cada `up`, es
-  # idempotente y termina; el CMS no arranca si falla.
+  # Migraciones con el rol propietario del esquema. Se ejecuta en cada `up`, es idempotente
+  # y termina; el CMS no arranca si falla.
   migrate:
     <<: *app
     restart: "no"
@@ -46,7 +44,7 @@ services:
     environment:
       <<: *cms-env
       DATABASE_URL: postgresql://illapa_owner:${ILLAPA_DB_OWNER_PASSWORD}@postgres:5432/illapa_cms
-    command: ["sh", "-c", "pnpm --filter @illapa/cms db:preflight && pnpm --filter @illapa/cms migrate && pnpm --filter @illapa/cms attestation:key"]
+    command: ["pnpm", "--filter", "@illapa/cms", "migrate"]
 
   cms:
     <<: *app
@@ -55,12 +53,10 @@ services:
       migrate: { condition: service_completed_successfully }
     environment:
       <<: *cms-env
-      # Rol de ejecución: sin DDL ni propiedad de tablas (docs/security/DATABASE_ROLES.md).
+      # Rol de ejecución: lee y escribe datos, no puede cambiar el esquema.
       DATABASE_URL: postgresql://illapa_app:${ILLAPA_DB_APP_PASSWORD}@postgres:5432/illapa_cms
-      PUBLIC_READ_SITE_IDS: ${PUBLIC_READ_SITE_IDS:-}
-      CMS_API_DOCS_ENABLED: ${CMS_API_DOCS_ENABLED:-false}
-      CMS_API_DOCS_BASIC_USER: ${CMS_API_DOCS_BASIC_USER:-}
-      CMS_API_DOCS_BASIC_PASSWORD: ${CMS_API_DOCS_BASIC_PASSWORD:-}
+      # Dirección de la web que se guarda en los sitios al sembrar el contenido inicial.
+      ILLAPA_WEB_URL: ${ILLAPA_WEB_URL:-http://localhost:3000}
     # La web y la API comparten la red de este contenedor (network_mode más abajo), así
     # `localhost:3000`, `:3001` y `:3002` significan lo mismo dentro de Docker y en el navegador.
     ports:
@@ -87,7 +83,7 @@ services:
       PORT: "3000"
       HOSTNAME: 0.0.0.0
       CMS_BASE_URL: http://localhost:3001
-      ILLAPA_QA_PAGES: ${ILLAPA_QA_PAGES:-false}
+      SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
     command: ["node", "apps/web/.next/standalone/apps/web/server.js"]
 
   api:

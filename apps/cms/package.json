@@ -1,37 +1,20 @@
 {
   "name": "@illapa/cms",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "next dev --port 3001",
-    "perf:public": "node perf/run.mjs",
     "build": "next build",
     "start": "next start --port 3001",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test test/*.test.mjs",
-    "test:integration": "payload run test/integration.ts",
-    "test:editorial": "payload run test/editorial.integration.ts",
-    "test:content": "payload run test/content.integration.ts",
-    "test:declarative": "payload run test/declarative.integration.ts && payload run test/declarative-publication.integration.ts",
-    "test:security": "payload run test/security.integration.ts",
-    "test:authorization": "payload run test/authorization.integration.ts",
-    "test:site-frontend": "payload run test/site-frontend-url.integration.ts",
-    "test:authorization-migration": "payload run test/authorization-migration.integration.ts",
-    "test:route-migration": "payload run test/route-migration.integration.ts",
-    "test:taxonomy-migration": "payload run test/taxonomy-migration.integration.ts",
-    "test:profiles": "payload run test/profiles.integration.ts",
-    "test:legacy-migration": "payload run test/legacy-migration.integration.ts",
-    "legacy:migrate": "payload run scripts/legacy-migration.ts",
-    "taxonomy:adoption:preflight": "payload run scripts/taxonomy-adoption-preflight.ts",
-    "test:panel": "playwright test",
     "generate:types": "payload generate:types",
     "generate:importmap": "payload generate:importmap",
     "migrate": "payload migrate",
-    "admin:provision": "payload run scripts/provision-admin.ts",
-    "db:preflight": "payload run scripts/db-preflight.ts",
-    "attestation:key": "payload run scripts/attestation-key.ts"
+    "migrate:create": "payload migrate:create",
+    "seed": "payload run src/seed/run.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.93.0",
@@ -42,18 +25,14 @@
     "payload": "3.93.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "sharp": "0.35.4",
-    "swagger-ui-dist": "5.36.0"
+    "sharp": "0.35.4"
   },
   "devDependencies": {
-    "@playwright/test": "1.56.1",
     "@types/node": "^24.0.0",
-    "@types/pg": "8.20.0",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "eslint": "^9.16.0",
     "eslint-config-next": "16.3.3",
-    "pg": "8.20.0",
     "typescript": "5.9.3"
   }
 }

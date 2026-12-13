@@ -1,0 +1,100 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Illapa CMS · lectura pública",
+    "version": "2.0.0",
+    "description": "Contrato entre el CMS y los sitios web. Solo lectura. Los tipos de referencia están en packages/contracts/content.ts.",
+    "license": { "name": "Propietario", "identifier": "LicenseRef-Proprietary" }
+  },
+  "servers": [{ "url": "/", "description": "Origen del CMS" }],
+  "security": [],
+  "tags": [{ "name": "public", "description": "Contenido publicado" }, { "name": "preview", "description": "Vista previa de borradores" }],
+  "paths": {
+    "/api/public/site": {
+      "get": {
+        "tags": ["public"], "operationId": "getSite", "summary": "Identidad, menú, pie y contacto de un sitio",
+        "parameters": [{ "$ref": "#/components/parameters/site" }],
+        "responses": {
+          "200": { "description": "Sitio", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PublicSite" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/public/page": {
+      "get": {
+        "tags": ["public"], "operationId": "getPage", "summary": "Página publicada de un sitio, con sus componentes en el orden de su plantilla",
+        "description": "Si la ruta es la de una categoría sin página propia, devuelve el listado de sus páginas publicadas.",
+        "parameters": [
+          { "$ref": "#/components/parameters/site" },
+          { "name": "path", "in": "query", "required": false, "description": "Ruta dentro del sitio. Por defecto, la portada.", "schema": { "type": "string", "default": "/", "maxLength": 300 }, "example": "/tours/cultural/cusco-7-days/" }
+        ],
+        "responses": {
+          "200": { "description": "Página", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PublicPage" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/public/preview": {
+      "get": {
+        "tags": ["preview"], "operationId": "getPreview", "summary": "Borrador guardado de una página",
+        "description": "Exige el enlace firmado y con caducidad que el CMS genera para la vista previa. Cualquier fallo responde 404.",
+        "parameters": [
+          { "name": "id", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+          { "name": "token", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Borrador", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PreviewPage" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "site": { "name": "site", "in": "query", "required": true, "description": "Identificador del sitio.", "schema": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" }, "example": "illapa-en" }
+    },
+    "responses": {
+      "NotFound": { "description": "No existe o no está publicado", "content": { "application/json": { "schema": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string", "const": "not_found" } } } } } }
+    },
+    "schemas": {
+      "Image": { "type": "object", "required": ["url", "alt", "width", "height"], "properties": { "url": { "type": "string", "description": "Ruta relativa al CMS." }, "alt": { "type": "string" }, "width": { "type": "integer" }, "height": { "type": "integer" } } },
+      "Link": { "type": "object", "required": ["label", "url"], "properties": { "label": { "type": "string" }, "url": { "type": "string", "description": "Ruta del sitio o dirección http(s), mailto o tel." } } },
+      "Component": {
+        "type": "object", "required": ["type", "id"], "description": "Componente del catálogo, discriminado por `type`. Sus campos por tipo están en content.ts.",
+        "properties": {
+          "type": { "type": "string", "enum": ["hero", "rich-text", "stats", "logos", "features", "page-cards", "cta", "tour-facts", "list", "itinerary", "includes", "gallery", "faq", "image", "contact"] },
+          "id": { "type": "string" }
+        },
+        "additionalProperties": true
+      },
+      "PublicPage": {
+        "type": "object", "required": ["id", "title", "path", "template", "seo", "components"],
+        "properties": {
+          "id": { "type": "integer" }, "title": { "type": "string" }, "path": { "type": "string" },
+          "template": { "type": ["string", "null"], "description": "Clave de la plantilla: home, tour, blog…" },
+          "excerpt": { "type": "string" }, "image": { "$ref": "#/components/schemas/Image" },
+          "category": { "type": "object", "required": ["title", "path"], "properties": { "title": { "type": "string" }, "path": { "type": "string" } } },
+          "publishedAt": { "type": "string", "format": "date-time" },
+          "seo": { "type": "object", "required": ["title", "noindex"], "properties": { "title": { "type": "string" }, "description": { "type": "string" }, "noindex": { "type": "boolean" } } },
+          "components": { "type": "array", "items": { "$ref": "#/components/schemas/Component" } }
+        }
+      },
+      "PreviewPage": {
+        "type": "object", "required": ["siteId", "draft", "page"],
+        "properties": { "siteId": { "type": "string" }, "draft": { "type": "boolean" }, "page": { "$ref": "#/components/schemas/PublicPage" } }
+      },
+      "PublicSite": {
+        "type": "object", "required": ["siteId", "name", "locale", "menu", "footer", "contact", "social"],
+        "properties": {
+          "siteId": { "type": "string" }, "name": { "type": "string" }, "locale": { "type": "string", "enum": ["en", "es", "pt"] },
+          "tagline": { "type": "string" }, "logo": { "$ref": "#/components/schemas/Image" },
+          "menu": { "type": "array", "items": { "allOf": [{ "$ref": "#/components/schemas/Link" }, { "type": "object", "required": ["children"], "properties": { "children": { "type": "array", "items": { "$ref": "#/components/schemas/Link" } } } }] } },
+          "footer": { "type": "object", "required": ["columns"], "properties": { "about": { "type": "string" }, "legal": { "type": "string" },
+            "columns": { "type": "array", "items": { "type": "object", "required": ["title", "links"], "properties": { "title": { "type": "string" }, "links": { "type": "array", "items": { "$ref": "#/components/schemas/Link" } } } } } } },
+          "contact": { "type": "object", "properties": { "email": { "type": "string" }, "phone": { "type": "string" }, "whatsapp": { "type": "string" }, "address": { "type": "string" } } },
+          "social": { "type": "array", "items": { "type": "object", "required": ["network", "url"], "properties": { "network": { "type": "string" }, "url": { "type": "string" } } } }
+        }
+      }
+    }
+  }
+}

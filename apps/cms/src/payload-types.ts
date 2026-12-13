@@ -67,26 +67,13 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    users: User;
-    media: Media;
-    sites: Site;
-    'site-memberships': SiteMembership;
-    'authorization-roles': AuthorizationRole;
-    'global-grants': GlobalGrant;
-    'editorial-policies': EditorialPolicy;
-    'policy-delegations': PolicyDelegation;
-    tours: Tour;
-    destinations: Destination;
-    experiences: Experience;
-    articles: Article;
     pages: Page;
     categories: Category;
-    tags: Tag;
-    'site-settings': SiteSetting;
-    'declarative-definitions': DeclarativeDefinition;
-    'declarative-entries': DeclarativeEntry;
-    'declarative-exposures': DeclarativeExposure;
     templates: Template;
+    media: Media;
+    users: User;
+    sites: Site;
+    activity: Activity;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -94,26 +81,13 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
-    media: MediaSelect<false> | MediaSelect<true>;
-    sites: SitesSelect<false> | SitesSelect<true>;
-    'site-memberships': SiteMembershipsSelect<false> | SiteMembershipsSelect<true>;
-    'authorization-roles': AuthorizationRolesSelect<false> | AuthorizationRolesSelect<true>;
-    'global-grants': GlobalGrantsSelect<false> | GlobalGrantsSelect<true>;
-    'editorial-policies': EditorialPoliciesSelect<false> | EditorialPoliciesSelect<true>;
-    'policy-delegations': PolicyDelegationsSelect<false> | PolicyDelegationsSelect<true>;
-    tours: ToursSelect<false> | ToursSelect<true>;
-    destinations: DestinationsSelect<false> | DestinationsSelect<true>;
-    experiences: ExperiencesSelect<false> | ExperiencesSelect<true>;
-    articles: ArticlesSelect<false> | ArticlesSelect<true>;
     pages: PagesSelect<false> | PagesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
-    tags: TagsSelect<false> | TagsSelect<true>;
-    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
-    'declarative-definitions': DeclarativeDefinitionsSelect<false> | DeclarativeDefinitionsSelect<true>;
-    'declarative-entries': DeclarativeEntriesSelect<false> | DeclarativeEntriesSelect<true>;
-    'declarative-exposures': DeclarativeExposuresSelect<false> | DeclarativeExposuresSelect<true>;
     templates: TemplatesSelect<false> | TemplatesSelect<true>;
+    media: MediaSelect<false> | MediaSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
+    sites: SitesSelect<false> | SitesSelect<true>;
+    activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -122,10 +96,10 @@ export interface Config {
   db: {
     defaultIDType: number;
   };
-  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'es' | 'pt') | ('en' | 'es' | 'pt')[];
+  fallbackLocale: null;
   globals: {};
   globalsSelect: {};
-  locale: 'en' | 'es' | 'pt';
+  locale: null;
   widgets: {
     collections: CollectionsWidget;
   };
@@ -154,17 +128,477 @@ export interface UserAuthOperations {
   };
 }
 /**
- * Solo un administrador global puede crear cuentas. La recuperación se solicita desde el inicio de sesión. Cambiar el correo o el rol de sistema revoca las sesiones anteriores.
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  title: string;
+  /**
+   * The template sets the components and their order. Save to see them; you fill in each one. Without a template the page is free-form.
+   */
+  template?: (number | null) | Template;
+  components?:
+    | (
+        | {
+            heading?: string | null;
+            text?: string | null;
+            image?: (number | null) | Media;
+            buttons?:
+              | {
+                  label: string;
+                  url: string;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            heading?: string | null;
+            body?: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            } | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'rich-text';
+          }
+        | {
+            heading?: string | null;
+            items?:
+              | {
+                  value: string;
+                  label: string;
+                  text?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'stats';
+          }
+        | {
+            heading?: string | null;
+            items?:
+              | {
+                  name: string;
+                  image?: (number | null) | Media;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'logos';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            items?:
+              | {
+                  title: string;
+                  text?: string | null;
+                  image?: (number | null) | Media;
+                  link?: {
+                    label?: string | null;
+                    /**
+                     * Site path (/tours/) or https:// address
+                     */
+                    url?: string | null;
+                  };
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'features';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            style: 'tours' | 'posts';
+            /**
+             * Shown in this order. Only published pages of this site.
+             */
+            pages?: (number | Page)[] | null;
+            more?: {
+              label?: string | null;
+              /**
+               * Site path (/tours/) or https:// address
+               */
+              url?: string | null;
+            };
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'page-cards';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            button?: {
+              label?: string | null;
+              /**
+               * Site path (/tours/) or https:// address
+               */
+              url?: string | null;
+            };
+            image?: (number | null) | Media;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'cta';
+          }
+        | {
+            days?: number | null;
+            nights?: number | null;
+            priceFrom?: number | null;
+            currency?: string | null;
+            groupSize?: string | null;
+            maxAltitude?: string | null;
+            difficulty?: string | null;
+            route?: string | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'tour-facts';
+          }
+        | {
+            heading?: string | null;
+            items?:
+              | {
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'list';
+          }
+        | {
+            heading?: string | null;
+            days?:
+              | {
+                  title: string;
+                  description?: string | null;
+                  meals?: string | null;
+                  accommodation?: string | null;
+                  altitude?: string | null;
+                  images?: (number | Media)[] | null;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'itinerary';
+          }
+        | {
+            heading?: string | null;
+            included?:
+              | {
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            excluded?:
+              | {
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'includes';
+          }
+        | {
+            heading?: string | null;
+            images?: (number | Media)[] | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
+          }
+        | {
+            heading?: string | null;
+            items?:
+              | {
+                  question: string;
+                  answer: string;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'faq';
+          }
+        | {
+            image?: (number | null) | Media;
+            caption?: string | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'image';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            advisorName?: string | null;
+            advisorRole?: string | null;
+            advisorImage?: (number | null) | Media;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'contact';
+          }
+      )[]
+    | null;
+  /**
+   * Shown on cards and listings.
+   */
+  excerpt?: string | null;
+  image?: (number | null) | Media;
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+    noindex?: boolean | null;
+  };
+  site: number | Site;
+  home?: boolean | null;
+  category?: (number | null) | Category;
+  /**
+   * Generated from the title when left empty.
+   */
+  slug?: string | null;
+  path?: string | null;
+  publishedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * A template defines the components of a page and their order, for every site. Drag to reorder; saving applies the change to every page that uses it.
  *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "templates".
+ */
+export interface Template {
+  id: number;
+  name: string;
+  /**
+   * Identifies the template to the website (home, tour, blog…).
+   */
+  key?: string | null;
+  description?: string | null;
+  /**
+   * Drag to change the order. Removing a component removes it from every page of this template.
+   */
+  slots: {
+    component:
+      | 'hero'
+      | 'rich-text'
+      | 'stats'
+      | 'logos'
+      | 'features'
+      | 'page-cards'
+      | 'cta'
+      | 'tour-facts'
+      | 'list'
+      | 'itinerary'
+      | 'includes'
+      | 'gallery'
+      | 'faq'
+      | 'image'
+      | 'contact';
+    id?: string | null;
+  }[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  /**
+   * Describes the image for screen readers and search engines.
+   */
+  alt: string;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    card?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    large?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sites".
+ */
+export interface Site {
+  id: number;
+  name: string;
+  /**
+   * Used by the website to request content. Cannot change later.
+   */
+  siteId: string;
+  /**
+   * Language of the content and of the panel while this site is active.
+   */
+  locale: 'en' | 'es' | 'pt';
+  /**
+   * Where this site is served, e.g. https://illapa.com/es
+   */
+  url: string;
+  tagline?: string | null;
+  logo?: (number | null) | Media;
+  menu?:
+    | {
+        label: string;
+        /**
+         * Site path (/tours/) or https:// address
+         */
+        url: string;
+        children?:
+          | {
+              label: string;
+              /**
+               * Site path (/tours/) or https:// address
+               */
+              url: string;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  footerAbout?: string | null;
+  footerColumns?:
+    | {
+        title: string;
+        links?:
+          | {
+              label: string;
+              /**
+               * Site path (/tours/) or https:// address
+               */
+              url: string;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  footerLegal?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  /**
+   * Digits only with country code: 51944714563
+   */
+  whatsapp?: string | null;
+  address?: string | null;
+  social?:
+    | {
+        network: 'facebook' | 'instagram' | 'youtube' | 'tiktok' | 'tripadvisor' | 'linkedin';
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: number;
+  title: string;
+  description?: string | null;
+  site: number | Site;
+  /**
+   * Generated from the title when left empty.
+   */
+  slug?: string | null;
+  parent?: (number | null) | Category;
+  path?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: number;
+  name: string;
   /**
-   * El administrador global opera en todos los sitios habilitados sin membresías. Los accesos de los miembros se asignan por sitio o mediante concesiones globales.
+   * Administrators manage the whole platform. Editors create and publish content on their assigned sites.
    */
-  role: 'member' | 'administrator';
+  role: 'admin' | 'editor';
+  /**
+   * Sites this editor can work on.
+   */
+  sites?: (number | Site)[] | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -186,1551 +620,17 @@ export interface User {
   collection: 'users';
 }
 /**
- * Use Medios editoriales para cargar, revisar y publicar.
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
+ * via the `definition` "activity".
  */
-export interface Media {
-  id: number;
-  site?: (number | null) | Site;
-  title: string;
-  alt?: string | null;
-  rightsHolder: string;
-  sourceUrl?: string | null;
-  license?: string | null;
-  rightsEvidence?: string | null;
-  revision?: string | null;
-  kind?: string | null;
-  state?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Identifique cada sitio por su clave estable, idioma principal, mercado y estado.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "sites".
- */
-export interface Site {
-  id: number;
-  siteId: string;
-  name: string;
-  market: string;
-  primaryLocale: 'en' | 'es' | 'pt';
-  status: 'draft' | 'active' | 'archived';
-  /**
-   * Origen donde está desplegada la web de este sitio, por ejemplo https://www.ejemplo.com o http://localhost:3000. Al guardar, el CMS comprueba que esa web responde y que declara servir este sitio. No configura dominios, DNS ni redirecciones.
-   */
-  frontendUrl?: string | null;
-  /**
-   * Ruta bajo la que esa web sirve este sitio (por ejemplo / o /es/). La declara el frontend y se guarda al comprobar la URL; no se edita. Si está vacía y hay URL, vuelva a guardar la ficha para comprobar la web: hasta entonces no se puede ver la página publicada desde el CMS.
-   */
-  frontendBasePath?: string | null;
-  /**
-   * Dato administrativo. No configura DNS, TLS ni redirecciones.
-   */
-  domains?:
-    | {
-        hostname: string;
-        verificationStatus: 'pending';
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Una membresía asigna un rol a una cuenta en un sitio. Cambie el rol guardando la membresía o elimínela para revocar ese acceso.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "site-memberships".
- */
-export interface SiteMembership {
+export interface Activity {
   id: number;
   user?: (number | null) | User;
+  action: 'login' | 'create' | 'update' | 'publish' | 'delete';
+  targetCollection: string;
+  documentId?: string | null;
+  title?: string | null;
   site?: (number | null) | Site;
-  /**
-   * Las capacidades de este rol se conceden únicamente en el sitio seleccionado.
-   */
-  authorizationRole?: (number | null) | AuthorizationRole;
-  role?: ('editor' | 'reviewer' | 'publisher') | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Un rol reúne las capacidades que se conceden desde Accesos por sitio o Permisos globales. Si cambia el rol, el cambio se aplica a todas sus asignaciones.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "authorization-roles".
- */
-export interface AuthorizationRole {
-  id: number;
-  name: string;
-  description?: string | null;
-  /**
-   * El ámbito se fija al crear el rol. Define dónde se pueden conceder sus capacidades.
-   */
-  scope: 'site' | 'global';
-  capabilities:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Una concesión habilita las capacidades del rol en todo el CMS. Administrar, revisar y publicar plantillas son permisos independientes. Para cambiar la concesión, revóquela y cree otra con el rol correspondiente.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "global-grants".
- */
-export interface GlobalGrant {
-  id: number;
-  user: number | User;
-  /**
-   * Se requiere poseer cada capacidad del rol que se concede. La concesión a la propia cuenta está prohibida.
-   */
-  role: number | AuthorizationRole;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Las políticas definen la revisión y publicación futuras por sitio, tipo de contenido y, para páginas, perfil. Cada cambio se registra como una versión nueva.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "editorial-policies".
- */
-export interface EditorialPolicy {
-  id: number;
-  siteKey: string;
-  model:
-    | 'tours'
-    | 'destinations'
-    | 'experiences'
-    | 'articles'
-    | 'pages'
-    | 'categories'
-    | 'tags'
-    | 'site-settings'
-    | 'declarative-entries';
-  /**
-   * Vacío: política de todas las páginas. Ejemplos: tour, article, declarative:ficha-tecnica.
-   */
-  profile?: string | null;
-  revision: number;
-  reviewers: number;
-  extraReviewerRole?: ('editor' | 'publisher') | null;
-  reviewOnly?: boolean | null;
-  allowDirect?: boolean | null;
-  directProfiles?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  independentPublisher?: boolean | null;
-  actor?: number | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Registre una decisión de delegación o revocación de políticas en un solo sitio. Las decisiones previas permanecen en el historial.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "policy-delegations".
- */
-export interface PolicyDelegation {
-  id: number;
-  siteKey: string;
-  user: number | User;
-  decision: 'grant' | 'revoke';
-  actor?: number | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tours".
- */
-export interface Tour {
-  id: number;
-  site: number | Site;
-  title: string;
-  summary: string;
-  body: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  pathname: string;
-  routeChange?: {
-    reason?: string | null;
-    decision?: ('replace' | 'redirect-proposal') | null;
-    note?: string | null;
-  };
-  seo: {
-    title: string;
-    description: string;
-    openGraphTitle?: string | null;
-    openGraphDescription?: string | null;
-    indexIntent: 'noindex' | 'index';
-    primaryTopic?: string | null;
-    searchIntent?: string | null;
-    market?: string | null;
-    reviewAt?: string | null;
-  };
-  mediaReferences?:
-    | {
-        asset: number | Media;
-        assetReference?: string | null;
-        rightsEvidence?: string | null;
-        alt?: string | null;
-        usage: 'gallery' | 'social' | 'document' | 'hero';
-        id?: string | null;
-      }[]
-    | null;
-  contextualLinks?:
-    | {
-        label: string;
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        id?: string | null;
-      }[]
-    | null;
-  productIdentity: string;
-  durationDays: number;
-  itinerary?:
-    | {
-        stage: number;
-        title: string;
-        description: {
-          root: {
-            type: string;
-            children: {
-              type: any;
-              version: number;
-              [k: string]: unknown;
-            }[];
-            direction: ('ltr' | 'rtl') | null;
-            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-            indent: number;
-            version: number;
-          };
-          [k: string]: unknown;
-        };
-        id?: string | null;
-      }[]
-    | null;
-  inclusions?:
-    | {
-        item: string;
-        id?: string | null;
-      }[]
-    | null;
-  exclusions?:
-    | {
-        item: string;
-        id?: string | null;
-      }[]
-    | null;
-  difficulty?: ('easy' | 'moderate' | 'challenging' | 'expert') | null;
-  faq?:
-    | {
-        question: string;
-        answer: string;
-        id?: string | null;
-      }[]
-    | null;
-  cta?: {
-    label?: string | null;
-    commercialReference?: string | null;
-    verificationEvidence?: string | null;
-  };
-  categories?: (number | Category)[] | null;
-  tags?: (number | Tag)[] | null;
-  destinations?: (number | Destination)[] | null;
-  experiences?: (number | Experience)[] | null;
-  articles?: (number | Article)[] | null;
-  pages?: (number | Page)[] | null;
-  highlights?:
-    | {
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        caption?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "destinations".
- */
-export interface Destination {
-  id: number;
-  site: number | Site;
-  title: string;
-  summary: string;
-  body: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  pathname: string;
-  routeChange?: {
-    reason?: string | null;
-    decision?: ('replace' | 'redirect-proposal') | null;
-    note?: string | null;
-  };
-  seo: {
-    title: string;
-    description: string;
-    openGraphTitle?: string | null;
-    openGraphDescription?: string | null;
-    indexIntent: 'noindex' | 'index';
-    primaryTopic?: string | null;
-    searchIntent?: string | null;
-    market?: string | null;
-    reviewAt?: string | null;
-  };
-  mediaReferences?:
-    | {
-        asset: number | Media;
-        assetReference?: string | null;
-        rightsEvidence?: string | null;
-        alt?: string | null;
-        usage: 'gallery' | 'social' | 'document' | 'hero';
-        id?: string | null;
-      }[]
-    | null;
-  contextualLinks?:
-    | {
-        label: string;
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        id?: string | null;
-      }[]
-    | null;
-  parent?: (number | null) | Destination;
-  geographicDescription: string;
-  categories?: (number | Category)[] | null;
-  tags?: (number | Tag)[] | null;
-  tours?: (number | Tour)[] | null;
-  experiences?: (number | Experience)[] | null;
-  articles?: (number | Article)[] | null;
-  pages?: (number | Page)[] | null;
-  highlights?:
-    | {
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        caption?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "experiences".
- */
-export interface Experience {
-  id: number;
-  site: number | Site;
-  title: string;
-  summary: string;
-  body: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  pathname: string;
-  routeChange?: {
-    reason?: string | null;
-    decision?: ('replace' | 'redirect-proposal') | null;
-    note?: string | null;
-  };
-  seo: {
-    title: string;
-    description: string;
-    openGraphTitle?: string | null;
-    openGraphDescription?: string | null;
-    indexIntent: 'noindex' | 'index';
-    primaryTopic?: string | null;
-    searchIntent?: string | null;
-    market?: string | null;
-    reviewAt?: string | null;
-  };
-  mediaReferences?:
-    | {
-        asset: number | Media;
-        assetReference?: string | null;
-        rightsEvidence?: string | null;
-        alt?: string | null;
-        usage: 'gallery' | 'social' | 'document' | 'hero';
-        id?: string | null;
-      }[]
-    | null;
-  contextualLinks?:
-    | {
-        label: string;
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        id?: string | null;
-      }[]
-    | null;
-  activityIdentity: string;
-  categories?: (number | Category)[] | null;
-  tags?: (number | Tag)[] | null;
-  tours?: (number | Tour)[] | null;
-  destinations?: (number | Destination)[] | null;
-  articles?: (number | Article)[] | null;
-  pages?: (number | Page)[] | null;
-  highlights?:
-    | {
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        caption?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "articles".
- */
-export interface Article {
-  id: number;
-  site: number | Site;
-  title: string;
-  summary: string;
-  body: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  pathname: string;
-  routeChange?: {
-    reason?: string | null;
-    decision?: ('replace' | 'redirect-proposal') | null;
-    note?: string | null;
-  };
-  seo: {
-    title: string;
-    description: string;
-    openGraphTitle?: string | null;
-    openGraphDescription?: string | null;
-    indexIntent: 'noindex' | 'index';
-    primaryTopic?: string | null;
-    searchIntent?: string | null;
-    market?: string | null;
-    reviewAt?: string | null;
-  };
-  mediaReferences?:
-    | {
-        asset: number | Media;
-        assetReference?: string | null;
-        rightsEvidence?: string | null;
-        alt?: string | null;
-        usage: 'gallery' | 'social' | 'document' | 'hero';
-        id?: string | null;
-      }[]
-    | null;
-  contextualLinks?:
-    | {
-        label: string;
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        id?: string | null;
-      }[]
-    | null;
-  primaryTopic: string;
-  searchIntent: string;
-  authorName: string;
-  editorialKind: 'guide' | 'pillar' | 'cluster' | 'comparison';
-  sources?:
-    | {
-        label: string;
-        url: string;
-        consultedAt: string;
-        id?: string | null;
-      }[]
-    | null;
-  reviewedAt?: string | null;
-  contentUpdatedAt?: string | null;
-  categories?: (number | Category)[] | null;
-  tags?: (number | Tag)[] | null;
-  tours?: (number | Tour)[] | null;
-  destinations?: (number | Destination)[] | null;
-  experiences?: (number | Experience)[] | null;
-  pages?: (number | Page)[] | null;
-  highlights?:
-    | {
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        caption?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages".
- */
-export interface Page {
-  id: number;
-  site: number | Site;
-  title: string;
-  summary: string;
-  body: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  pathname: string;
-  routeChange?: {
-    reason?: string | null;
-    decision?: ('replace' | 'redirect-proposal') | null;
-    note?: string | null;
-  };
-  seo: {
-    title: string;
-    description: string;
-    openGraphTitle?: string | null;
-    openGraphDescription?: string | null;
-    indexIntent: 'noindex' | 'index';
-    primaryTopic?: string | null;
-    searchIntent?: string | null;
-    market?: string | null;
-    reviewAt?: string | null;
-  };
-  mediaReferences?:
-    | {
-        asset: number | Media;
-        assetReference?: string | null;
-        rightsEvidence?: string | null;
-        alt?: string | null;
-        usage: 'gallery' | 'social' | 'document' | 'hero';
-        id?: string | null;
-      }[]
-    | null;
-  contextualLinks?:
-    | {
-        label: string;
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        id?: string | null;
-      }[]
-    | null;
-  pageKind:
-    | 'generic'
-    | 'home'
-    | 'institutional'
-    | 'commercial-hub'
-    | 'library'
-    | 'tour'
-    | 'destination'
-    | 'experience'
-    | 'article'
-    | 'category-landing'
-    | 'declarative';
-  profileDefinition?: (number | null) | DeclarativeDefinition;
-  profileVersion?: number | null;
-  profileData?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  relatedPages?: (number | Page)[] | null;
-  slug?: string | null;
-  primaryCategory?: (number | null) | Category;
-  template?: (number | null) | Template;
-  sections?:
-    | (
-        | {
-            level: '2' | '3' | '4' | '5' | '6';
-            text: string;
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'heading';
-          }
-        | {
-            body: {
-              root: {
-                type: string;
-                children: {
-                  type: any;
-                  version: number;
-                  [k: string]: unknown;
-                }[];
-                direction: ('ltr' | 'rtl') | null;
-                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                indent: number;
-                version: number;
-              };
-              [k: string]: unknown;
-            };
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'rich-text';
-          }
-        | {
-            items: {
-              question: string;
-              answer: string;
-              id?: string | null;
-            }[];
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'faq';
-          }
-        | {
-            heading: string;
-            source?: ('media' | 'external') | null;
-            image?: (number | null) | Media;
-            externalUrl?: string | null;
-            alt?: string | null;
-            license?: string | null;
-            credit?: string | null;
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'governed-image';
-          }
-        | {
-            url: string;
-            title: string;
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'video';
-          }
-        | {
-            heading: string;
-            items: {
-              image: number | Media;
-              caption?: string | null;
-              id?: string | null;
-            }[];
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'gallery';
-          }
-        | {
-            style: 'bullet' | 'number';
-            items: {
-              text: string;
-              id?: string | null;
-            }[];
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'list';
-          }
-        | {
-            items: {
-              label: string;
-              kind: 'internal' | 'external';
-              page?: (number | null) | Page;
-              url?: string | null;
-              id?: string | null;
-            }[];
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'links';
-          }
-        | {
-            stages: {
-              day: number;
-              title: string;
-              description: string;
-              id?: string | null;
-            }[];
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'itinerary';
-          }
-        | {
-            caption: string;
-            columns: {
-              label: string;
-              id?: string | null;
-            }[];
-            rows: {
-              cells: {
-                value?: string | null;
-                id?: string | null;
-              }[];
-              id?: string | null;
-            }[];
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'table';
-          }
-        | {
-            heading: string;
-            text?: string | null;
-            label: string;
-            target:
-              | {
-                  relationTo: 'tours';
-                  value: number | Tour;
-                }
-              | {
-                  relationTo: 'destinations';
-                  value: number | Destination;
-                }
-              | {
-                  relationTo: 'experiences';
-                  value: number | Experience;
-                }
-              | {
-                  relationTo: 'articles';
-                  value: number | Article;
-                }
-              | {
-                  relationTo: 'pages';
-                  value: number | Page;
-                };
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'cta';
-          }
-        | {
-            heading: string;
-            items: (
-              | {
-                  relationTo: 'tours';
-                  value: number | Tour;
-                }
-              | {
-                  relationTo: 'destinations';
-                  value: number | Destination;
-                }
-              | {
-                  relationTo: 'experiences';
-                  value: number | Experience;
-                }
-              | {
-                  relationTo: 'articles';
-                  value: number | Article;
-                }
-              | {
-                  relationTo: 'pages';
-                  value: number | Page;
-                }
-            )[];
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'selection';
-          }
-        | {
-            heading: string;
-            text?: string | null;
-            image: number | Media;
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
-            heading: string;
-            body: {
-              root: {
-                type: string;
-                children: {
-                  type: any;
-                  version: number;
-                  [k: string]: unknown;
-                }[];
-                direction: ('ltr' | 'rtl') | null;
-                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                indent: number;
-                version: number;
-              };
-              [k: string]: unknown;
-            };
-            schemaVersion?: number | null;
-            instanceId?: string | null;
-            slot?: string | null;
-            placement?: string | null;
-            anchor?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'prose';
-          }
-      )[]
-    | null;
-  categories?: (number | Category)[] | null;
-  tags?: (number | Tag)[] | null;
-  tours?: (number | Tour)[] | null;
-  destinations?: (number | Destination)[] | null;
-  experiences?: (number | Experience)[] | null;
-  articles?: (number | Article)[] | null;
-  highlights?:
-    | {
-        target:
-          | {
-              relationTo: 'tours';
-              value: number | Tour;
-            }
-          | {
-              relationTo: 'destinations';
-              value: number | Destination;
-            }
-          | {
-              relationTo: 'experiences';
-              value: number | Experience;
-            }
-          | {
-              relationTo: 'articles';
-              value: number | Article;
-            }
-          | {
-              relationTo: 'pages';
-              value: number | Page;
-            };
-        caption?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Cada registro es una versión inmutable. Para cambiar un tipo, cree otra con la misma clave y la versión siguiente.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "declarative-definitions".
- */
-export interface DeclarativeDefinition {
-  id: number;
-  site: number | Site;
-  /**
-   * Identificador estable: minúsculas, números y guiones.
-   */
-  key: string;
-  version: number;
-  label: string;
-  attributes: {
-    /**
-     * camelCase; identifica el valor entre versiones.
-     */
-    key: string;
-    label: string;
-    type: 'text' | 'textarea' | 'integer' | 'boolean' | 'date' | 'select';
-    required?: boolean | null;
-    /**
-     * Vacío: 200 (una línea) o 2000 (texto largo). Máximos: 500 y 10000.
-     */
-    maxLength?: number | null;
-    min?: number | null;
-    max?: number | null;
-    /**
-     * Una opción por línea; de 1 a 50, sin líneas vacías.
-     */
-    options?: string | null;
-    /**
-     * Privado por defecto. Solo se lee públicamente si una decisión de exposición habilita esta versión y el registro está publicado.
-     */
-    isPublic?: boolean | null;
-    id?: string | null;
-  }[];
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "categories".
- */
-export interface Category {
-  id: number;
-  site: number | Site;
-  title: string;
-  slug?: string | null;
-  description?: string | null;
-  sortOrder?: number | null;
-  indexIntent?: ('noindex' | 'index') | null;
-  parent?: (number | null) | Category;
-  image?: (number | null) | Media;
-  defaultProfile?:
-    | (
-        | 'generic'
-        | 'home'
-        | 'institutional'
-        | 'commercial-hub'
-        | 'library'
-        | 'tour'
-        | 'destination'
-        | 'experience'
-        | 'article'
-        | 'category-landing'
-      )
-    | null;
-  /**
-   * Página con perfil «Página de categoría» cuya categoría principal es esta categoría.
-   */
-  landingPage?: (number | null) | Page;
-  seoTitle?: string | null;
-  seoDescription?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Gestione las plantillas globales desde el módulo Plantillas (/admin/plantillas).
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "templates".
- */
-export interface Template {
-  id: number;
-  title: string;
-  description?: string | null;
-  mode: 'fixed' | 'flexible';
-  slots?:
-    | {
-        slotId: string;
-        type:
-          | 'heading'
-          | 'rich-text'
-          | 'faq'
-          | 'governed-image'
-          | 'video'
-          | 'gallery'
-          | 'list'
-          | 'links'
-          | 'itinerary'
-          | 'table'
-          | 'cta'
-          | 'selection'
-          | 'hero';
-        schemaVersion: number;
-        label: string;
-        sourcePage?: string | null;
-        sourceInstance?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tags".
- */
-export interface Tag {
-  id: number;
-  site: number | Site;
-  title: string;
-  slug?: string | null;
-  description?: string | null;
-  sortOrder?: number | null;
-  indexIntent?: ('noindex' | 'index') | null;
-  parent?: (number | null) | Tag;
-  image?: (number | null) | Media;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Cree, edite y revise desde el Espacio editorial del menú.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "site-settings".
- */
-export interface SiteSetting {
-  id: number;
-  site: number | Site;
-  title: string;
-  /**
-   * Un dominio público exacto por línea, sin https:// ni comodines. Solo la configuración publicada autoriza imágenes externas. Antes de retirar un dominio, cambie o retire sus imágenes en las páginas publicadas: publicar la retirada bloquea inmediatamente esas páginas y sus listados hasta corregirlas.
-   */
-  externalImageHosts?: string | null;
-  tagline?: string | null;
-  logo?: (number | null) | Media;
-  favicon?: (number | null) | Media;
-  brandTone?: ('natural' | 'neutral') | null;
-  headerMode?: ('brand' | 'brand-and-tagline') | null;
-  contactName?: string | null;
-  contactEmail?: string | null;
-  contactPhone?: string | null;
-  /**
-   * Use el formato internacional, por ejemplo +51900123456.
-   */
-  contactWhatsapp?: string | null;
-  contactAddress?: string | null;
-  socialLinks?:
-    | {
-        network: 'facebook' | 'instagram' | 'youtube' | 'linkedin' | 'tiktok' | 'x';
-        externalUrl: string;
-        id?: string | null;
-      }[]
-    | null;
-  mainNavigation?:
-    | {
-        label: string;
-        linkKind?: ('page' | 'category' | 'external' | 'group') | null;
-        target?:
-          | ({
-              relationTo: 'tours';
-              value: number | Tour;
-            } | null)
-          | ({
-              relationTo: 'destinations';
-              value: number | Destination;
-            } | null)
-          | ({
-              relationTo: 'experiences';
-              value: number | Experience;
-            } | null)
-          | ({
-              relationTo: 'articles';
-              value: number | Article;
-            } | null)
-          | ({
-              relationTo: 'pages';
-              value: number | Page;
-            } | null)
-          | ({
-              relationTo: 'categories';
-              value: number | Category;
-            } | null);
-        externalUrl?: string | null;
-        hidden?: boolean | null;
-        subItems?:
-          | {
-              label: string;
-              linkKind?: ('page' | 'category' | 'external') | null;
-              target?:
-                | ({
-                    relationTo: 'tours';
-                    value: number | Tour;
-                  } | null)
-                | ({
-                    relationTo: 'destinations';
-                    value: number | Destination;
-                  } | null)
-                | ({
-                    relationTo: 'experiences';
-                    value: number | Experience;
-                  } | null)
-                | ({
-                    relationTo: 'articles';
-                    value: number | Article;
-                  } | null)
-                | ({
-                    relationTo: 'pages';
-                    value: number | Page;
-                  } | null)
-                | ({
-                    relationTo: 'categories';
-                    value: number | Category;
-                  } | null);
-              externalUrl?: string | null;
-              hidden?: boolean | null;
-              id?: string | null;
-            }[]
-          | null;
-        id?: string | null;
-      }[]
-    | null;
-  footerNavigation?:
-    | {
-        label: string;
-        linkKind?: ('page' | 'category' | 'external' | 'group') | null;
-        target?:
-          | ({
-              relationTo: 'tours';
-              value: number | Tour;
-            } | null)
-          | ({
-              relationTo: 'destinations';
-              value: number | Destination;
-            } | null)
-          | ({
-              relationTo: 'experiences';
-              value: number | Experience;
-            } | null)
-          | ({
-              relationTo: 'articles';
-              value: number | Article;
-            } | null)
-          | ({
-              relationTo: 'pages';
-              value: number | Page;
-            } | null)
-          | ({
-              relationTo: 'categories';
-              value: number | Category;
-            } | null);
-        externalUrl?: string | null;
-        hidden?: boolean | null;
-        subItems?:
-          | {
-              label: string;
-              linkKind?: ('page' | 'category' | 'external') | null;
-              target?:
-                | ({
-                    relationTo: 'tours';
-                    value: number | Tour;
-                  } | null)
-                | ({
-                    relationTo: 'destinations';
-                    value: number | Destination;
-                  } | null)
-                | ({
-                    relationTo: 'experiences';
-                    value: number | Experience;
-                  } | null)
-                | ({
-                    relationTo: 'articles';
-                    value: number | Article;
-                  } | null)
-                | ({
-                    relationTo: 'pages';
-                    value: number | Page;
-                  } | null)
-                | ({
-                    relationTo: 'categories';
-                    value: number | Category;
-                  } | null);
-              externalUrl?: string | null;
-              hidden?: boolean | null;
-              id?: string | null;
-            }[]
-          | null;
-        id?: string | null;
-      }[]
-    | null;
-  footerColumns?:
-    | {
-        heading: string;
-        links?:
-          | {
-              label: string;
-              linkKind?: ('page' | 'category' | 'external') | null;
-              target?:
-                | ({
-                    relationTo: 'tours';
-                    value: number | Tour;
-                  } | null)
-                | ({
-                    relationTo: 'destinations';
-                    value: number | Destination;
-                  } | null)
-                | ({
-                    relationTo: 'experiences';
-                    value: number | Experience;
-                  } | null)
-                | ({
-                    relationTo: 'articles';
-                    value: number | Article;
-                  } | null)
-                | ({
-                    relationTo: 'pages';
-                    value: number | Page;
-                  } | null)
-                | ({
-                    relationTo: 'categories';
-                    value: number | Category;
-                  } | null);
-              externalUrl?: string | null;
-              hidden?: boolean | null;
-              id?: string | null;
-            }[]
-          | null;
-        id?: string | null;
-      }[]
-    | null;
-  seoTitle?: string | null;
-  seoDescription?: string | null;
-  indexIntent?: ('unspecified' | 'noindex') | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Registros privados por defecto. El sitio se obtiene del tipo. Cada guardado crea una revisión en borrador; solo una revisión aprobada y publicada de una versión expuesta se lee públicamente.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "declarative-entries".
- */
-export interface DeclarativeEntry {
-  id: number;
-  site?: (number | null) | Site;
-  definition: number | DeclarativeDefinition;
-  /**
-   * La asigna el servidor. Si al guardar se informa un conflicto, otra edición se guardó antes: copie sus cambios y recargue la página.
-   */
-  revision?: number | null;
-  values:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Decisión gobernada e inmutable. Habilitar permite leer públicamente los registros publicados de esa versión exacta, solo en sus campos marcados como públicos. Retirar la cierra de inmediato. Quien creó la versión no puede decidir su exposición.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "declarative-exposures".
- */
-export interface DeclarativeExposure {
-  id: number;
-  definition: number | DeclarativeDefinition;
-  decision: 'enable' | 'disable';
-  /**
-   * Quedará en la auditoría. No incluya datos personales ni secretos.
-   */
-  reason: string;
-  /**
-   * Lo asigna el servidor a partir de la versión.
-   */
-  site?: (number | null) | Site;
-  /**
-   * Lo asigna el servidor.
-   */
-  actor?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -1759,42 +659,6 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null)
-    | ({
-        relationTo: 'media';
-        value: number | Media;
-      } | null)
-    | ({
-        relationTo: 'sites';
-        value: number | Site;
-      } | null)
-    | ({
-        relationTo: 'editorial-policies';
-        value: number | EditorialPolicy;
-      } | null)
-    | ({
-        relationTo: 'policy-delegations';
-        value: number | PolicyDelegation;
-      } | null)
-    | ({
-        relationTo: 'tours';
-        value: number | Tour;
-      } | null)
-    | ({
-        relationTo: 'destinations';
-        value: number | Destination;
-      } | null)
-    | ({
-        relationTo: 'experiences';
-        value: number | Experience;
-      } | null)
-    | ({
-        relationTo: 'articles';
-        value: number | Article;
-      } | null)
-    | ({
         relationTo: 'pages';
         value: number | Page;
       } | null)
@@ -1803,28 +667,24 @@ export interface PayloadLockedDocument {
         value: number | Category;
       } | null)
     | ({
-        relationTo: 'tags';
-        value: number | Tag;
-      } | null)
-    | ({
-        relationTo: 'site-settings';
-        value: number | SiteSetting;
-      } | null)
-    | ({
-        relationTo: 'declarative-definitions';
-        value: number | DeclarativeDefinition;
-      } | null)
-    | ({
-        relationTo: 'declarative-entries';
-        value: number | DeclarativeEntry;
-      } | null)
-    | ({
-        relationTo: 'declarative-exposures';
-        value: number | DeclarativeExposure;
-      } | null)
-    | ({
         relationTo: 'templates';
         value: number | Template;
+      } | null)
+    | ({
+        relationTo: 'media';
+        value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'sites';
+        value: number | Site;
+      } | null)
+    | ({
+        relationTo: 'activity';
+        value: number | Activity;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1870,10 +730,356 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  title?: T;
+  template?: T;
+  components?:
+    | T
+    | {
+        hero?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              image?: T;
+              buttons?:
+                | T
+                | {
+                    label?: T;
+                    url?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        'rich-text'?:
+          | T
+          | {
+              heading?: T;
+              body?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        stats?:
+          | T
+          | {
+              heading?: T;
+              items?:
+                | T
+                | {
+                    value?: T;
+                    label?: T;
+                    text?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        logos?:
+          | T
+          | {
+              heading?: T;
+              items?:
+                | T
+                | {
+                    name?: T;
+                    image?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        features?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    text?: T;
+                    image?: T;
+                    link?:
+                      | T
+                      | {
+                          label?: T;
+                          url?: T;
+                        };
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        'page-cards'?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              style?: T;
+              pages?: T;
+              more?:
+                | T
+                | {
+                    label?: T;
+                    url?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        cta?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    url?: T;
+                  };
+              image?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        'tour-facts'?:
+          | T
+          | {
+              days?: T;
+              nights?: T;
+              priceFrom?: T;
+              currency?: T;
+              groupSize?: T;
+              maxAltitude?: T;
+              difficulty?: T;
+              route?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        list?:
+          | T
+          | {
+              heading?: T;
+              items?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        itinerary?:
+          | T
+          | {
+              heading?: T;
+              days?:
+                | T
+                | {
+                    title?: T;
+                    description?: T;
+                    meals?: T;
+                    accommodation?: T;
+                    altitude?: T;
+                    images?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        includes?:
+          | T
+          | {
+              heading?: T;
+              included?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              excluded?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        gallery?:
+          | T
+          | {
+              heading?: T;
+              images?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        faq?:
+          | T
+          | {
+              heading?: T;
+              items?:
+                | T
+                | {
+                    question?: T;
+                    answer?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        image?:
+          | T
+          | {
+              image?: T;
+              caption?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        contact?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              advisorName?: T;
+              advisorRole?: T;
+              advisorImage?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  excerpt?: T;
+  image?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        noindex?: T;
+      };
+  site?: T;
+  home?: T;
+  category?: T;
+  slug?: T;
+  path?: T;
+  publishedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories_select".
+ */
+export interface CategoriesSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  site?: T;
+  slug?: T;
+  parent?: T;
+  path?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "templates_select".
+ */
+export interface TemplatesSelect<T extends boolean = true> {
+  name?: T;
+  key?: T;
+  description?: T;
+  slots?:
+    | T
+    | {
+        component?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media_select".
+ */
+export interface MediaSelect<T extends boolean = true> {
+  alt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+  sizes?:
+    | T
+    | {
+        card?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        large?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
   role?: T;
+  sites?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -1894,890 +1100,53 @@ export interface UsersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media_select".
- */
-export interface MediaSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  alt?: T;
-  rightsHolder?: T;
-  sourceUrl?: T;
-  license?: T;
-  rightsEvidence?: T;
-  revision?: T;
-  kind?: T;
-  state?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sites_select".
  */
 export interface SitesSelect<T extends boolean = true> {
+  name?: T;
   siteId?: T;
-  name?: T;
-  market?: T;
-  primaryLocale?: T;
-  status?: T;
-  frontendUrl?: T;
-  frontendBasePath?: T;
-  domains?:
-    | T
-    | {
-        hostname?: T;
-        verificationStatus?: T;
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "site-memberships_select".
- */
-export interface SiteMembershipsSelect<T extends boolean = true> {
-  user?: T;
-  site?: T;
-  authorizationRole?: T;
-  role?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "authorization-roles_select".
- */
-export interface AuthorizationRolesSelect<T extends boolean = true> {
-  name?: T;
-  description?: T;
-  scope?: T;
-  capabilities?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "global-grants_select".
- */
-export interface GlobalGrantsSelect<T extends boolean = true> {
-  user?: T;
-  role?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "editorial-policies_select".
- */
-export interface EditorialPoliciesSelect<T extends boolean = true> {
-  siteKey?: T;
-  model?: T;
-  profile?: T;
-  revision?: T;
-  reviewers?: T;
-  extraReviewerRole?: T;
-  reviewOnly?: T;
-  allowDirect?: T;
-  directProfiles?: T;
-  independentPublisher?: T;
-  actor?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "policy-delegations_select".
- */
-export interface PolicyDelegationsSelect<T extends boolean = true> {
-  siteKey?: T;
-  user?: T;
-  decision?: T;
-  actor?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tours_select".
- */
-export interface ToursSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  summary?: T;
-  body?: T;
-  pathname?: T;
-  routeChange?:
-    | T
-    | {
-        reason?: T;
-        decision?: T;
-        note?: T;
-      };
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        openGraphTitle?: T;
-        openGraphDescription?: T;
-        indexIntent?: T;
-        primaryTopic?: T;
-        searchIntent?: T;
-        market?: T;
-        reviewAt?: T;
-      };
-  mediaReferences?:
-    | T
-    | {
-        asset?: T;
-        assetReference?: T;
-        rightsEvidence?: T;
-        alt?: T;
-        usage?: T;
-        id?: T;
-      };
-  contextualLinks?:
-    | T
-    | {
-        label?: T;
-        target?: T;
-        id?: T;
-      };
-  productIdentity?: T;
-  durationDays?: T;
-  itinerary?:
-    | T
-    | {
-        stage?: T;
-        title?: T;
-        description?: T;
-        id?: T;
-      };
-  inclusions?:
-    | T
-    | {
-        item?: T;
-        id?: T;
-      };
-  exclusions?:
-    | T
-    | {
-        item?: T;
-        id?: T;
-      };
-  difficulty?: T;
-  faq?:
-    | T
-    | {
-        question?: T;
-        answer?: T;
-        id?: T;
-      };
-  cta?:
-    | T
-    | {
-        label?: T;
-        commercialReference?: T;
-        verificationEvidence?: T;
-      };
-  categories?: T;
-  tags?: T;
-  destinations?: T;
-  experiences?: T;
-  articles?: T;
-  pages?: T;
-  highlights?:
-    | T
-    | {
-        target?: T;
-        caption?: T;
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "destinations_select".
- */
-export interface DestinationsSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  summary?: T;
-  body?: T;
-  pathname?: T;
-  routeChange?:
-    | T
-    | {
-        reason?: T;
-        decision?: T;
-        note?: T;
-      };
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        openGraphTitle?: T;
-        openGraphDescription?: T;
-        indexIntent?: T;
-        primaryTopic?: T;
-        searchIntent?: T;
-        market?: T;
-        reviewAt?: T;
-      };
-  mediaReferences?:
-    | T
-    | {
-        asset?: T;
-        assetReference?: T;
-        rightsEvidence?: T;
-        alt?: T;
-        usage?: T;
-        id?: T;
-      };
-  contextualLinks?:
-    | T
-    | {
-        label?: T;
-        target?: T;
-        id?: T;
-      };
-  parent?: T;
-  geographicDescription?: T;
-  categories?: T;
-  tags?: T;
-  tours?: T;
-  experiences?: T;
-  articles?: T;
-  pages?: T;
-  highlights?:
-    | T
-    | {
-        target?: T;
-        caption?: T;
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "experiences_select".
- */
-export interface ExperiencesSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  summary?: T;
-  body?: T;
-  pathname?: T;
-  routeChange?:
-    | T
-    | {
-        reason?: T;
-        decision?: T;
-        note?: T;
-      };
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        openGraphTitle?: T;
-        openGraphDescription?: T;
-        indexIntent?: T;
-        primaryTopic?: T;
-        searchIntent?: T;
-        market?: T;
-        reviewAt?: T;
-      };
-  mediaReferences?:
-    | T
-    | {
-        asset?: T;
-        assetReference?: T;
-        rightsEvidence?: T;
-        alt?: T;
-        usage?: T;
-        id?: T;
-      };
-  contextualLinks?:
-    | T
-    | {
-        label?: T;
-        target?: T;
-        id?: T;
-      };
-  activityIdentity?: T;
-  categories?: T;
-  tags?: T;
-  tours?: T;
-  destinations?: T;
-  articles?: T;
-  pages?: T;
-  highlights?:
-    | T
-    | {
-        target?: T;
-        caption?: T;
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "articles_select".
- */
-export interface ArticlesSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  summary?: T;
-  body?: T;
-  pathname?: T;
-  routeChange?:
-    | T
-    | {
-        reason?: T;
-        decision?: T;
-        note?: T;
-      };
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        openGraphTitle?: T;
-        openGraphDescription?: T;
-        indexIntent?: T;
-        primaryTopic?: T;
-        searchIntent?: T;
-        market?: T;
-        reviewAt?: T;
-      };
-  mediaReferences?:
-    | T
-    | {
-        asset?: T;
-        assetReference?: T;
-        rightsEvidence?: T;
-        alt?: T;
-        usage?: T;
-        id?: T;
-      };
-  contextualLinks?:
-    | T
-    | {
-        label?: T;
-        target?: T;
-        id?: T;
-      };
-  primaryTopic?: T;
-  searchIntent?: T;
-  authorName?: T;
-  editorialKind?: T;
-  sources?:
+  locale?: T;
+  url?: T;
+  tagline?: T;
+  logo?: T;
+  menu?:
     | T
     | {
         label?: T;
         url?: T;
-        consultedAt?: T;
-        id?: T;
-      };
-  reviewedAt?: T;
-  contentUpdatedAt?: T;
-  categories?: T;
-  tags?: T;
-  tours?: T;
-  destinations?: T;
-  experiences?: T;
-  pages?: T;
-  highlights?:
-    | T
-    | {
-        target?: T;
-        caption?: T;
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages_select".
- */
-export interface PagesSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  summary?: T;
-  body?: T;
-  pathname?: T;
-  routeChange?:
-    | T
-    | {
-        reason?: T;
-        decision?: T;
-        note?: T;
-      };
-  seo?:
-    | T
-    | {
-        title?: T;
-        description?: T;
-        openGraphTitle?: T;
-        openGraphDescription?: T;
-        indexIntent?: T;
-        primaryTopic?: T;
-        searchIntent?: T;
-        market?: T;
-        reviewAt?: T;
-      };
-  mediaReferences?:
-    | T
-    | {
-        asset?: T;
-        assetReference?: T;
-        rightsEvidence?: T;
-        alt?: T;
-        usage?: T;
-        id?: T;
-      };
-  contextualLinks?:
-    | T
-    | {
-        label?: T;
-        target?: T;
-        id?: T;
-      };
-  pageKind?: T;
-  profileDefinition?: T;
-  profileVersion?: T;
-  profileData?: T;
-  relatedPages?: T;
-  slug?: T;
-  primaryCategory?: T;
-  template?: T;
-  sections?:
-    | T
-    | {
-        heading?:
+        children?:
           | T
           | {
-              level?: T;
-              text?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        'rich-text'?:
-          | T
-          | {
-              body?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        faq?:
-          | T
-          | {
-              items?:
-                | T
-                | {
-                    question?: T;
-                    answer?: T;
-                    id?: T;
-                  };
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        'governed-image'?:
-          | T
-          | {
-              heading?: T;
-              source?: T;
-              image?: T;
-              externalUrl?: T;
-              alt?: T;
-              license?: T;
-              credit?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        video?:
-          | T
-          | {
+              label?: T;
               url?: T;
-              title?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        gallery?:
-          | T
-          | {
-              heading?: T;
-              items?:
-                | T
-                | {
-                    image?: T;
-                    caption?: T;
-                    id?: T;
-                  };
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        list?:
-          | T
-          | {
-              style?: T;
-              items?:
-                | T
-                | {
-                    text?: T;
-                    id?: T;
-                  };
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        links?:
-          | T
-          | {
-              items?:
-                | T
-                | {
-                    label?: T;
-                    kind?: T;
-                    page?: T;
-                    url?: T;
-                    id?: T;
-                  };
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        itinerary?:
-          | T
-          | {
-              stages?:
-                | T
-                | {
-                    day?: T;
-                    title?: T;
-                    description?: T;
-                    id?: T;
-                  };
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        table?:
-          | T
-          | {
-              caption?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        cta?:
-          | T
-          | {
-              heading?: T;
-              text?: T;
-              label?: T;
-              target?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        selection?:
-          | T
-          | {
-              heading?: T;
-              items?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        hero?:
-          | T
-          | {
-              heading?: T;
-              text?: T;
-              image?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        prose?:
-          | T
-          | {
-              heading?: T;
-              body?: T;
-              schemaVersion?: T;
-              instanceId?: T;
-              slot?: T;
-              placement?: T;
-              anchor?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-      };
-  categories?: T;
-  tags?: T;
-  tours?: T;
-  destinations?: T;
-  experiences?: T;
-  articles?: T;
-  highlights?:
-    | T
-    | {
-        target?: T;
-        caption?: T;
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "categories_select".
- */
-export interface CategoriesSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  slug?: T;
-  description?: T;
-  sortOrder?: T;
-  indexIntent?: T;
-  parent?: T;
-  image?: T;
-  defaultProfile?: T;
-  landingPage?: T;
-  seoTitle?: T;
-  seoDescription?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "tags_select".
- */
-export interface TagsSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  slug?: T;
-  description?: T;
-  sortOrder?: T;
-  indexIntent?: T;
-  parent?: T;
-  image?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "site-settings_select".
- */
-export interface SiteSettingsSelect<T extends boolean = true> {
-  site?: T;
-  title?: T;
-  externalImageHosts?: T;
-  tagline?: T;
-  logo?: T;
-  favicon?: T;
-  brandTone?: T;
-  headerMode?: T;
-  contactName?: T;
-  contactEmail?: T;
-  contactPhone?: T;
-  contactWhatsapp?: T;
-  contactAddress?: T;
-  socialLinks?:
-    | T
-    | {
-        network?: T;
-        externalUrl?: T;
-        id?: T;
-      };
-  mainNavigation?:
-    | T
-    | {
-        label?: T;
-        linkKind?: T;
-        target?: T;
-        externalUrl?: T;
-        hidden?: T;
-        subItems?:
-          | T
-          | {
-              label?: T;
-              linkKind?: T;
-              target?: T;
-              externalUrl?: T;
-              hidden?: T;
               id?: T;
             };
         id?: T;
       };
-  footerNavigation?:
-    | T
-    | {
-        label?: T;
-        linkKind?: T;
-        target?: T;
-        externalUrl?: T;
-        hidden?: T;
-        subItems?:
-          | T
-          | {
-              label?: T;
-              linkKind?: T;
-              target?: T;
-              externalUrl?: T;
-              hidden?: T;
-              id?: T;
-            };
-        id?: T;
-      };
+  footerAbout?: T;
   footerColumns?:
     | T
     | {
-        heading?: T;
+        title?: T;
         links?:
           | T
           | {
               label?: T;
-              linkKind?: T;
-              target?: T;
-              externalUrl?: T;
-              hidden?: T;
+              url?: T;
               id?: T;
             };
         id?: T;
       };
-  seoTitle?: T;
-  seoDescription?: T;
-  indexIntent?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "declarative-definitions_select".
- */
-export interface DeclarativeDefinitionsSelect<T extends boolean = true> {
-  site?: T;
-  key?: T;
-  version?: T;
-  label?: T;
-  attributes?:
+  footerLegal?: T;
+  email?: T;
+  phone?: T;
+  whatsapp?: T;
+  address?: T;
+  social?:
     | T
     | {
-        key?: T;
-        label?: T;
-        type?: T;
-        required?: T;
-        maxLength?: T;
-        min?: T;
-        max?: T;
-        options?: T;
-        isPublic?: T;
+        network?: T;
+        url?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -2785,48 +1154,15 @@ export interface DeclarativeDefinitionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "declarative-entries_select".
+ * via the `definition` "activity_select".
  */
-export interface DeclarativeEntriesSelect<T extends boolean = true> {
-  site?: T;
-  definition?: T;
-  revision?: T;
-  values?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "declarative-exposures_select".
- */
-export interface DeclarativeExposuresSelect<T extends boolean = true> {
-  definition?: T;
-  decision?: T;
-  reason?: T;
-  site?: T;
-  actor?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "templates_select".
- */
-export interface TemplatesSelect<T extends boolean = true> {
+export interface ActivitySelect<T extends boolean = true> {
+  user?: T;
+  action?: T;
+  targetCollection?: T;
+  documentId?: T;
   title?: T;
-  description?: T;
-  mode?: T;
-  slots?:
-    | T
-    | {
-        slotId?: T;
-        type?: T;
-        schemaVersion?: T;
-        label?: T;
-        sourcePage?: T;
-        sourceInstance?: T;
-        id?: T;
-      };
+  site?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -1,0 +1,49 @@
+import type { CollectionConfig } from 'payload'
+import { componentTypes } from '../../../../packages/contracts/content.ts'
+import { adminOnly, signedIn } from '../access/roles.ts'
+import { componentLabels } from '../content/blocks.ts'
+import { slugify } from '../content/paths.ts'
+import { tracked } from '../hooks/activity.ts'
+import { l } from '../i18n.ts'
+
+/**
+ * Plantillas globales: las comparten todos los sitios y mercados para que la empresa
+ * mantenga un mismo diseño. Una plantilla solo dice qué componentes lleva una página y
+ * en qué orden. Arrastre las filas para reordenar: al guardar, el cambio vale para
+ * todas las páginas que usan la plantilla, sin tocar el contenido de ninguna.
+ */
+export const Templates: CollectionConfig = {
+  slug: 'templates',
+  labels: { singular: l('Plantilla', 'Template', 'Modelo'), plural: l('Plantillas', 'Templates', 'Modelos') },
+  admin: {
+    useAsTitle: 'name', defaultColumns: ['name', 'key', 'updatedAt'], group: l('Contenido', 'Content', 'Conteúdo'),
+    description: l(
+      'Una plantilla define los componentes de una página y su orden, para todos los sitios. Arrastre para reordenar; el cambio se aplica al guardar a todas las páginas que la usan.',
+      'A template defines the components of a page and their order, for every site. Drag to reorder; saving applies the change to every page that uses it.',
+      'Um modelo define os componentes de uma página e sua ordem, para todos os sites. Arraste para reordenar; ao salvar, a mudança vale para todas as páginas que o usam.'),
+  },
+  access: { read: signedIn, create: adminOnly, update: signedIn, delete: adminOnly },
+  hooks: {
+    ...tracked('templates'),
+    beforeValidate: [({ data, originalDoc }) => {
+      if (data) data.key = slugify(data.key || originalDoc?.key || data.name || '')
+      return data
+    }],
+  },
+  fields: [
+    { type: 'row', fields: [
+      { name: 'name', label: l('Nombre', 'Name', 'Nome'), type: 'text', required: true },
+      { name: 'key', label: l('Clave', 'Key', 'Chave'), type: 'text', unique: true, index: true,
+        admin: { description: l('Identifica la plantilla ante la web (home, tour, blog…).', 'Identifies the template to the website (home, tour, blog…).', 'Identifica o modelo para o site (home, tour, blog…).') } },
+    ] },
+    { name: 'description', label: l('Descripción', 'Description', 'Descrição'), type: 'textarea' },
+    { name: 'slots', label: l('Componentes', 'Components', 'Componentes'), type: 'array', required: true, minRows: 1, maxRows: 40,
+      labels: { singular: l('Componente', 'Component', 'Componente'), plural: l('Componentes', 'Components', 'Componentes') },
+      admin: { initCollapsed: true, components: { RowLabel: '/admin/SlotLabel#SlotLabel' },
+        description: l('Arrastre para cambiar el orden. Quitar un componente lo retira de todas las páginas de esta plantilla.', 'Drag to change the order. Removing a component removes it from every page of this template.', 'Arraste para mudar a ordem. Remover um componente o retira de todas as páginas deste modelo.') },
+      fields: [
+        { name: 'component', label: l('Componente', 'Component', 'Componente'), type: 'select', required: true,
+          options: componentTypes.map(value => ({ value, label: componentLabels[value] })) },
+      ] },
+  ],
+}

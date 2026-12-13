@@ -13,3 +13,4 @@ test-results/
 *.log
 public/media/
 !public/media/.gitkeep
+apps/cms/media

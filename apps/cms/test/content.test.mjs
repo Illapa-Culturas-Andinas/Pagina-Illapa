@@ -1,0 +1,137 @@
+// Reglas puras del CMS: composición por plantilla, rutas, vista previa, permisos y proyección pública.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { componentTypes } from '../../../packages/contracts/content.ts'
+import { activeSite, cookieSite } from '../src/access/activeSite.ts'
+import { adminOnly, inMySites, publishedOrInMySites, selfOrAdmin } from '../src/access/roles.ts'
+import { arrange, slotsOf } from '../src/content/composition.ts'
+import { categoryPath, normalizePath, pagePath, slugify } from '../src/content/paths.ts'
+import { previewToken, validPreviewToken } from '../src/content/previewToken.ts'
+import * as project from '../src/public/project.ts'
+import { lexical, richText, safeUrl } from '../src/public/richText.ts'
+
+const slots = [{ id: 'a', component: 'hero' }, { id: 'b', component: 'faq' }, { id: 'c', component: 'itinerary' }]
+
+test('una página sigue el orden de su plantilla y conserva sus propios datos', () => {
+  const blocks = [{ blockType: 'faq', slotId: 'b', items: [1, 2, 3, 4, 5] }, { blockType: 'hero', slotId: 'a', heading: 'Tour A' }]
+  const arranged = arrange(blocks, slots)
+  assert.deepEqual(arranged.map(block => block.blockType), ['hero', 'faq', 'itinerary'])
+  assert.equal(arranged[1].items.length, 5, 'los datos de la página no se tocan')
+  assert.deepEqual(arranged[2], { blockType: 'itinerary', slotId: 'c' }, 'una ranura nueva llega vacía')
+})
+
+test('reordenar la plantilla reordena todas sus páginas sin perder contenido', () => {
+  const pageA = [{ blockType: 'hero', slotId: 'a', heading: 'A' }, { blockType: 'faq', slotId: 'b', items: [1, 2, 3, 4, 5] }]
+  const pageB = [{ blockType: 'hero', slotId: 'a', heading: 'B' }, { blockType: 'faq', slotId: 'b', items: [1, 2, 3, 4, 5, 6, 7] }]
+  const reordered = [slots[1], slots[0]]
+  for (const [page, questions] of [[pageA, 5], [pageB, 7]]) {
+    const arranged = arrange(page, reordered)
+    assert.deepEqual(arranged.map(block => block.blockType), ['faq', 'hero'])
+    assert.equal(arranged[0].items.length, questions, 'cada página mantiene su número de preguntas')
+  }
+})
+
+test('quitar o cambiar una ranura no arrastra datos de otro componente; sin plantilla la página es libre', () => {
+  const blocks = [{ blockType: 'hero', slotId: 'a', heading: 'x' }, { blockType: 'gallery', slotId: 'zz' }]
+  assert.deepEqual(arrange(blocks, [{ id: 'a', component: 'cta' }]), [{ blockType: 'cta', slotId: 'a' }])
+  assert.deepEqual(arrange(blocks, null), blocks)
+  assert.deepEqual(arrange(null, null), [])
+  assert.deepEqual(slotsOf({ slots: [{ id: 'a', component: 'hero' }, { component: 'sin-id' }] }), [{ id: 'a', component: 'hero' }])
+  assert.equal(slotsOf(null), null)
+})
+
+test('las rutas se derivan de la categoría y el slug', () => {
+  assert.equal(slugify('Cusco 7 días: Machu Picchu & Valle Sagrado'), 'cusco-7-dias-machu-picchu-valle-sagrado')
+  assert.equal(pagePath({ home: true, slug: 'x' }, '/tours/'), '/')
+  assert.equal(pagePath({ slug: 'cusco-7-dias' }, '/tours/culturales/'), '/tours/culturales/cusco-7-dias/')
+  assert.equal(pagePath({ slug: 'contacto' }, null), '/contacto/')
+  assert.equal(categoryPath('culturales', '/tours/'), '/tours/culturales/')
+  assert.equal(categoryPath('tours', null), '/tours/')
+  assert.equal(normalizePath('tours/culturales'), '/tours/culturales/')
+  assert.equal(normalizePath('/'), '/')
+  for (const bad of ['/../etc/', '/a//b/%2e%2e/', '/Tours/', '/a b/', '/a\\b/']) assert.equal(normalizePath(bad) === null || !normalizePath(bad).includes('..'), true)
+  assert.equal(normalizePath('/../x/'), null)
+})
+
+test('el enlace de vista previa solo vale para su página y caduca', () => {
+  const now = Date.UTC(2026, 11, 13)
+  const token = previewToken('secreto', 6, now)
+  assert.equal(validPreviewToken('secreto', 6, token, now), true)
+  assert.equal(validPreviewToken('secreto', 7, token, now), false, 'otra página')
+  assert.equal(validPreviewToken('otro', 6, token, now), false, 'otro secreto')
+  assert.equal(validPreviewToken('secreto', 6, token, now + 3 * 60 * 60 * 1000), false, 'caducado')
+  assert.equal(validPreviewToken('secreto', 6, token.slice(0, -2) + 'xx', now), false, 'alterado')
+  for (const bad of [undefined, '', 'a.b.c', '9999999999']) assert.equal(validPreviewToken('secreto', 6, bad, now), false)
+})
+
+test('dos roles: el administrador lo ve todo; el editor, solo sus sitios', () => {
+  const admin = { req: { user: { id: 1, role: 'admin' } } }, editor = { req: { user: { id: 2, role: 'editor', sites: [3, { id: 4 }] } } }, anonymous = { req: { user: null } }
+  assert.equal(adminOnly(admin), true); assert.equal(adminOnly(editor), false); assert.equal(adminOnly(anonymous), false)
+  assert.equal(inMySites(admin), true)
+  assert.deepEqual(inMySites(editor), { site: { in: [3, 4] } })
+  assert.equal(inMySites(anonymous), false)
+  assert.deepEqual(publishedOrInMySites(anonymous), { _status: { equals: 'published' } }, 'el público nunca recibe borradores')
+  assert.deepEqual(selfOrAdmin(editor), { id: { equals: 2 } })
+})
+
+test('el sitio activo estrecha, nunca amplía', () => {
+  const request = (user, cookie) => ({ user, headers: new Headers(cookie ? { cookie } : {}) })
+  assert.equal(cookieSite('a=1; illapa-site=42; b=2'), 42)
+  assert.equal(cookieSite('illapa-site=abc'), null)
+  assert.equal(activeSite(request({ role: 'admin' }, 'illapa-site=9')), 9)
+  assert.equal(activeSite(request({ role: 'admin' })), null, 'el administrador puede ver todos')
+  assert.equal(activeSite(request({ role: 'editor', sites: [3, 4] }, 'illapa-site=4')), 4)
+  assert.equal(activeSite(request({ role: 'editor', sites: [3, 4] }, 'illapa-site=9')), 3, 'un sitio ajeno se ignora')
+  assert.equal(activeSite(request(null, 'illapa-site=4')), null)
+})
+
+test('la proyección pública solo entrega componentes visibles, con contenido y del contrato', () => {
+  const media = { url: '/api/media/file/a.jpg', alt: 'Moray', width: 2000, height: 900, sizes: { card: { url: '/api/media/file/a-720.webp', width: 720, height: 341 }, large: { url: null } } }
+  const related = { title: 'Salkantay', path: '/tours/salkantay/', _status: 'published', image: media, components: [{ blockType: 'tour-facts', days: 4, priceFrom: 530, currency: 'USD' }] }
+  const doc = { id: 6, title: 'Cusco 7 días', path: '/tours/cusco/', template: { key: 'tour' }, excerpt: 'Resumen', image: media, seo: {},
+    category: { title: 'Tours', path: '/tours/' }, passwordHash: 'no debe salir', components: [
+      { id: '1', blockType: 'hero', heading: 'Cusco', image: media, buttons: [{ label: 'Ir', url: 'javascript:alert(1)' }, { label: 'Ver', url: '/tours/' }] },
+      { id: '2', blockType: 'faq', hidden: true, items: [{ question: 'q', answer: 'a' }] },
+      { id: '3', blockType: 'faq', items: [] },
+      { id: '4', blockType: 'desconocido' },
+      { id: '5', blockType: 'page-cards', style: 'tours', pages: [related, { ...related, path: '/x/', _status: 'draft' }, 9] },
+      { id: '6', blockType: 'rich-text', body: lexical('Hola', { heading: 'Título' }, { list: ['a', 'b'] }) },
+    ] }
+  const page = project.page(doc)
+  assert.deepEqual(page.components.map(component => component.type), ['hero', 'page-cards', 'rich-text'])
+  assert.deepEqual(page.components[0].buttons, [{ label: 'Ver', url: '/tours/' }], 'los enlaces no seguros se descartan')
+  assert.equal(page.components[1].items.length, 1, 'las páginas relacionadas sin publicar no se muestran')
+  assert.deepEqual(page.components[1].items[0].facts.days, 4)
+  assert.equal(page.components[1].items[0].image.url, '/api/media/file/a-720.webp')
+  assert.equal(page.image.url, '/api/media/file/a.jpg', 'sin variante grande se usa el original')
+  assert.equal(page.template, 'tour'); assert.equal(page.seo.title, 'Cusco 7 días'); assert.equal(page.seo.description, 'Resumen')
+  assert.equal(JSON.stringify(page).includes('no debe salir'), false)
+  assert.equal(project.page(doc, true).components[1].items.length, 2, 'la vista previa sí enlaza borradores')
+  for (const type of componentTypes) assert.doesNotThrow(() => project.components([{ blockType: type }]), type)
+  assert.deepEqual(project.components([{ blockType: 'faq' }, { blockType: 'itinerary' }, { blockType: 'gallery' }]), [], 'un componente vacío no se publica')
+})
+
+test('texto enriquecido: solo nodos y enlaces seguros', () => {
+  const tree = { root: { children: [
+    { type: 'paragraph', children: [{ type: 'text', text: 'Hola ', format: 1 }, { type: 'link', fields: { url: 'javascript:x' }, children: [{ type: 'text', text: 'malo' }] },
+      { type: 'link', fields: { url: 'https://illapa.com', newTab: true }, children: [{ type: 'text', text: 'bueno' }] }] },
+    { type: 'heading', tag: 'h1', children: [{ type: 'text', text: 'T' }] }, { type: 'upload', value: 1 }, { type: 'paragraph', children: [] },
+  ] } }
+  const nodes = richText(tree)
+  assert.deepEqual(nodes.map(node => node.type), ['paragraph', 'heading'])
+  assert.equal(nodes[1].level, 2, 'el h1 es de la página')
+  assert.deepEqual(nodes[0].children.map(child => child.type), ['text', 'text', 'link'])
+  assert.equal(nodes[0].children[0].bold, true)
+  assert.deepEqual(richText(null), [])
+  assert.equal(safeUrl('//evil.example'), null); assert.equal(safeUrl('/tours/'), '/tours/'); assert.equal(safeUrl('mailto:a@b.c'), 'mailto:a@b.c')
+})
+
+test('sitio público y listado de categoría', () => {
+  const site = project.site({ siteId: 'illapa-es', name: 'Illapa · Español', locale: 'es', menu: [{ label: 'Tours', url: '/tours/', children: [{ label: 'x', url: 'ftp://no' }] }, { label: '', url: '/' }],
+    footerColumns: [{ title: 'A', links: [{ label: 'Blog', url: '/blog/' }] }], social: [{ network: 'facebook', url: 'https://facebook.com/x' }, { network: 'x', url: 'nope' }], email: 'a@b.c', secret: 'no' })
+  assert.deepEqual(site.menu, [{ label: 'Tours', url: '/tours/', children: [] }])
+  assert.equal(site.social.length, 1); assert.equal('secret' in site, false)
+  const listing = project.categoryPage({ title: 'Blog', path: '/blog/' }, [{ title: 'Post', path: '/blog/post/', components: [] }])
+  assert.equal(listing.components[0].style, 'posts'); assert.equal(listing.template, 'category')
+  assert.deepEqual(project.categoryPage({ title: 'Vacía', path: '/v/' }, []).components, [])
+})

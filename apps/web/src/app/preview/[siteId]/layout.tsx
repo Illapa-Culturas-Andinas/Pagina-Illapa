@@ -1,17 +1,13 @@
-import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
 import '../../globals.css'
-import { SiteDocument } from '../../../components/site-document'
-import { sitesById } from '../../../sites/registry'
-import type { SiteId } from '../../../sites/types'
+import { SiteShell } from '../../../components/site-shell'
+import { getSite } from '../../../lib/cms'
+import { marketById, markets } from '../../../lib/sites'
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-}
+export const dynamic = 'force-dynamic'
 
-/** HU-04: la vista previa usa el mismo documento (cabecera y pie) que el sitio público. */
-export default async function PreviewLayout({ children, params }: Readonly<{ children: React.ReactNode; params: Promise<{ siteId: string }> }>) {
-  const { siteId } = await params
-  const site = Object.hasOwn(sitesById, siteId) ? sitesById[siteId as SiteId] : null
-  if (!site) return <html lang="en"><body>{children}</body></html>
-  return <SiteDocument locale={site.locale} chrome>{children}</SiteDocument>
+export default async function Layout({ children, params }: { children: ReactNode; params: Promise<{ siteId: string }> }) {
+  const market = marketById((await params).siteId) ?? markets[0]
+  const site = await getSite(market.siteId).catch(() => null)
+  return <SiteShell site={site} market={market}>{children}</SiteShell>
 }

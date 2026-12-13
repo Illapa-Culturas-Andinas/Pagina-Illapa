@@ -1,102 +1,75 @@
-import { sql } from '@payloadcms/db-postgres'
-import type { CollectionConfig, PayloadRequest } from 'payload'
+import type { CollectionConfig, Field } from 'payload'
+import { siteLocales } from '../../../../packages/contracts/content.ts'
+import { adminField, adminOnly, isAdmin, siteIds } from '../access/roles.ts'
+import { tracked } from '../hooks/activity.ts'
+import { l } from '../i18n.ts'
 
-import { globalAccess, hasGlobalCapability, requireGlobalCapability } from '../access/permissions.ts'
-import { transactionDB } from '../editorial/authority.ts'
-import { attest } from '../operations/attestation.ts'
-import { frontendBasePathMaxLength } from '../../../../packages/contracts/frontend-identity-v1.ts'
-import { frontendUrlMaxLength, normalizeFrontendOrigin } from '../operations/frontendIdentity.ts'
-import { guardFrontendUrl, verifyFrontendUrl } from './sites/frontendUrl.ts'
+const link: Field[] = [{ type: 'row', fields: [
+  { name: 'label', label: l('Texto', 'Label', 'Texto'), type: 'text', required: true },
+  { name: 'url', label: l('Enlace', 'Link', 'Link'), type: 'text', required: true,
+    admin: { description: l('Ruta del sitio (/tours/) o dirección https://', 'Site path (/tours/) or https:// address', 'Caminho do site (/tours/) ou endereço https://') } },
+] }]
+const localeNames = { en: 'English', es: 'Español', pt: 'Português' } as const
 
-/** TER-34: activating a site exposes what is already published on it and
- * reverses an archival, so the database requires an application attestation
- * naming the site key and the acting administrator (none for trusted server
- * provisioning without a user). See illapa_attestation_guard. */
-async function attestActivation(req: PayloadRequest, siteKey: unknown) {
-  const db = await transactionDB(req)
-  const actor = req.user?.collection === 'users' ? Number(req.user.id) : null
-  await db.execute(sql`SELECT set_config('illapa.actor', ${actor === null ? '' : String(actor)}, true)`)
-  await attest(db, 'sites', { site_key: typeof siteKey === 'string' ? siteKey : null, actor_id: actor })
-}
-
-const siteIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
-const domainPattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
-
+/** Un sitio es un mercado con su idioma, dominio, identidad, navegación y contenido propios. */
 export const Sites: CollectionConfig = {
   slug: 'sites',
-  labels: { singular: 'Sitio', plural: 'Sitios y mercados' },
-  // El identificador es único e inmutable y la URL del frontend se comprueba por sitio: una copia no tiene sentido.
-  disableDuplicate: true,
-  admin: { useAsTitle: 'name', defaultColumns: ['name', 'siteId', 'primaryLocale', 'market', 'status'],
-    description: 'Identifique cada sitio por su clave estable, idioma principal, mercado y estado.' },
+  labels: { singular: l('Sitio', 'Site', 'Site'), plural: l('Sitios', 'Sites', 'Sites') },
+  admin: { useAsTitle: 'name', defaultColumns: ['name', 'siteId', 'locale', 'url'], group: l('Administración', 'Administration', 'Administração') },
   access: {
-    read: async ({ req }) => await hasGlobalCapability(req, 'sites.manage') ||
-      await hasGlobalCapability(req, 'memberships.manage') || await hasGlobalCapability(req, 'audit.read'),
-    create: globalAccess('sites.manage'),
-    update: globalAccess('sites.manage'),
-    delete: globalAccess('sites.manage'),
+    read: ({ req }) => !req.user ? false : isAdmin(req.user) ? true : { id: { in: siteIds(req.user) } },
+    create: adminOnly, delete: adminOnly,
+    // El editor mantiene la navegación y los datos de contacto de sus sitios.
+    update: ({ req }) => !req.user ? false : isAdmin(req.user) ? true : { id: { in: siteIds(req.user) } },
   },
-  hooks: {
-    // HU-00: la web se consulta antes de que la operación bloquee la autoridad.
-    beforeOperation: [verifyFrontendUrl],
-    beforeChange: [async ({ data, operation, originalDoc, req }) => {
-      if (req?.user) await requireGlobalCapability(req, 'sites.manage')
-      if (operation === 'update' && data.siteId !== undefined && data.siteId !== originalDoc?.siteId) {
-        throw new Error('siteId is immutable')
-      }
-      const status = data.status ?? (operation === 'create' ? 'draft' : originalDoc?.status)
-      if (status === 'active' && (operation === 'create' || originalDoc?.status !== 'active')) {
-        await attestActivation(req, operation === 'create' ? data.siteId : originalDoc?.siteId)
-      }
-      if (data.domains) {
-        for (const domain of data.domains as Array<{ verificationStatus?: string }>) {
-          if (domain.verificationStatus !== 'pending') {
-            throw new Error('Domain verification is not available yet')
-          }
-        }
-      }
-      return data
-    },
-    // HU-00: va después, porque el hook anterior deja `illapa.actor` sin atestiguar.
-    guardFrontendUrl],
-    beforeDelete: [async ({ req }) => { if (req.user) await requireGlobalCapability(req, 'sites.manage') }],
-  },
-  fields: [
-    { name: 'siteId', label: 'Identificador del sitio', type: 'text', required: true, unique: true, index: true,
-      validate: (value: unknown) => typeof value === 'string' && siteIdPattern.test(value) && value.length <= 64 || 'Use un identificador en minúsculas separado por guiones (máximo 64 caracteres).',
-    },
-    { name: 'name', label: 'Nombre administrativo', type: 'text', required: true, maxLength: 120 },
-    { name: 'market', label: 'Mercado', type: 'text', required: true, maxLength: 80,
-      defaultValue: 'global',
-      validate: (value: unknown) => value === 'global' || typeof value === 'string' && /^[A-Z]{2}(?:-[A-Z0-9]{2,3})?$/.test(value) || 'Use global o un código de mercado geográfico como PE.',
-    },
-    { name: 'primaryLocale', label: 'Idioma principal', type: 'select', required: true, options: [
-      { label: 'Inglés', value: 'en' }, { label: 'Español', value: 'es' }, { label: 'Portugués', value: 'pt' },
+  hooks: tracked('sites'),
+  fields: [{ type: 'tabs', tabs: [
+    { label: l('Identidad', 'Identity', 'Identidade'), fields: [
+      { type: 'row', fields: [
+        { name: 'name', label: l('Nombre', 'Name', 'Nome'), type: 'text', required: true },
+        { name: 'siteId', label: l('Identificador', 'Identifier', 'Identificador'), type: 'text', required: true, unique: true, index: true,
+          access: { update: () => false },
+          validate: (value: unknown) => typeof value === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(value) || 'Use minúsculas, números y guiones (por ejemplo illapa-en).',
+          admin: { description: l('Lo usa la web para pedir el contenido. No cambia después.', 'Used by the website to request content. Cannot change later.', 'Usado pelo site para pedir o conteúdo. Não muda depois.') } },
+      ] },
+      { type: 'row', fields: [
+        { name: 'locale', label: l('Idioma', 'Language', 'Idioma'), type: 'select', required: true, access: { update: adminField },
+          options: siteLocales.map(value => ({ value, label: localeNames[value] })),
+          admin: { description: l('Idioma del contenido y del panel mientras este sitio esté activo.', 'Language of the content and of the panel while this site is active.', 'Idioma do conteúdo e do painel enquanto este site estiver ativo.') } },
+        { name: 'url', label: l('Dirección pública', 'Public address', 'Endereço público'), type: 'text', required: true, access: { update: adminField },
+          validate: (value: unknown) => { try { return ['http:', 'https:'].includes(new URL(String(value)).protocol) || 'Use http:// o https://' } catch { return 'Dirección no válida.' } },
+          admin: { description: l('Dónde se sirve este sitio, por ejemplo https://illapa.com/es', 'Where this site is served, e.g. https://illapa.com/es', 'Onde este site é servido, por exemplo https://illapa.com/pt') } },
+      ] },
+      { name: 'tagline', label: l('Lema', 'Tagline', 'Slogan'), type: 'text' },
+      { name: 'logo', label: l('Logotipo', 'Logo', 'Logotipo'), type: 'upload', relationTo: 'media' },
     ] },
-    { name: 'status', label: 'Estado del sitio', type: 'select', required: true, defaultValue: 'draft', options: [
-      { label: 'Borrador', value: 'draft' }, { label: 'Activo', value: 'active' }, { label: 'Archivado', value: 'archived' },
+    { label: l('Menú', 'Menu', 'Menu'), fields: [
+      { name: 'menu', label: l('Menú principal', 'Main menu', 'Menu principal'), type: 'array', maxRows: 10, admin: { initCollapsed: true },
+        labels: { singular: l('Entrada', 'Item', 'Item'), plural: l('Entradas', 'Items', 'Itens') },
+        fields: [...link, { name: 'children', label: l('Submenú', 'Submenu', 'Submenu'), type: 'array', maxRows: 12, fields: link,
+          labels: { singular: l('Enlace', 'Link', 'Link'), plural: l('Enlaces', 'Links', 'Links') } }] },
     ] },
-    // HU-00 (RF-03): dónde está desplegada la web del sitio. Dato distinto de los
-    // dominios públicos de SEO. Solo el origen; la ruta base la declara el frontend.
-    { name: 'frontendUrl', label: 'URL del frontend', type: 'text', maxLength: frontendUrlMaxLength,
-      admin: { description: 'Origen donde está desplegada la web de este sitio, por ejemplo https://www.ejemplo.com o http://localhost:3000. Al guardar, el CMS comprueba que esa web responde y que declara servir este sitio. No configura dominios, DNS ni redirecciones.' },
-      validate: (value: unknown) => {
-        if (value === null || value === undefined || value === '') return true
-        const result = normalizeFrontendOrigin(value)
-        return result.ok || result.message
-      },
-    },
-    // HU-01 (RF-04): la declara el frontend y el CMS la guarda al comprobar la web;
-    // `guardFrontendUrl` descarta cualquier valor que envíe el cliente.
-    { name: 'frontendBasePath', label: 'Ruta base en el frontend', type: 'text', maxLength: frontendBasePathMaxLength,
-      admin: { readOnly: true, description: 'Ruta bajo la que esa web sirve este sitio (por ejemplo / o /es/). La declara el frontend y se guarda al comprobar la URL; no se edita. Si está vacía y hay URL, vuelva a guardar la ficha para comprobar la web: hasta entonces no se puede ver la página publicada desde el CMS.' },
-    },
-    { name: 'domains', label: 'Dominios previstos', type: 'array',
-      admin: { description: 'Dato administrativo. No configura DNS, TLS ni redirecciones.' }, fields: [
-      { name: 'hostname', label: 'Nombre de dominio', type: 'text', required: true,
-        validate: (value: unknown) => typeof value === 'string' && domainPattern.test(value) || 'Use un dominio en minúsculas, sin protocolo ni ruta.',
-      },
-      { name: 'verificationStatus', label: 'Verificación', type: 'select', required: true, defaultValue: 'pending', options: [{ label: 'Pendiente', value: 'pending' }] },
+    { label: l('Pie de página', 'Footer', 'Rodapé'), fields: [
+      { name: 'footerAbout', label: l('Texto sobre la empresa', 'About text', 'Texto sobre a empresa'), type: 'textarea' },
+      { name: 'footerColumns', label: l('Columnas de enlaces', 'Link columns', 'Colunas de links'), type: 'array', maxRows: 4, admin: { initCollapsed: true },
+        labels: { singular: l('Columna', 'Column', 'Coluna'), plural: l('Columnas', 'Columns', 'Colunas') },
+        fields: [{ name: 'title', label: l('Título', 'Title', 'Título'), type: 'text', required: true },
+          { name: 'links', label: l('Enlaces', 'Links', 'Links'), type: 'array', maxRows: 12, fields: link }] },
+      { name: 'footerLegal', label: l('Texto legal', 'Legal text', 'Texto legal'), type: 'text' },
     ] },
-  ],
+    { label: l('Contacto y redes', 'Contact and social', 'Contato e redes'), fields: [
+      { type: 'row', fields: [
+        { name: 'email', label: l('Correo', 'Email', 'E-mail'), type: 'email' },
+        { name: 'phone', label: l('Teléfono', 'Phone', 'Telefone'), type: 'text' },
+        { name: 'whatsapp', label: 'WhatsApp', type: 'text', admin: { description: l('Solo dígitos con código de país: 51944714563', 'Digits only with country code: 51944714563', 'Apenas dígitos com código do país: 51944714563') } },
+      ] },
+      { name: 'address', label: l('Dirección', 'Address', 'Endereço'), type: 'text' },
+      { name: 'social', label: l('Redes sociales', 'Social networks', 'Redes sociais'), type: 'array', maxRows: 8,
+        labels: { singular: l('Red', 'Network', 'Rede'), plural: l('Redes', 'Networks', 'Redes') },
+        fields: [{ type: 'row', fields: [
+          { name: 'network', label: l('Red', 'Network', 'Rede'), type: 'select', required: true, options: ['facebook', 'instagram', 'youtube', 'tiktok', 'tripadvisor', 'linkedin'] },
+          { name: 'url', label: l('Dirección', 'Address', 'Endereço'), type: 'text', required: true },
+        ] }] },
+    ] },
+  ] }],
 }
