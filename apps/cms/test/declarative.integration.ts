@@ -7,6 +7,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, getPayload, type TypedUser } from 'payload'
 import config from '../src/payload.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
+import { signDeclarativeFixture } from './declarative-actor-fixture'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter42_test') throw new Error('Dedicated disposable TER-42 database required')
 const rest = process.env.CMS_TEST_REST_URL
@@ -36,7 +37,7 @@ async function raw(actor: number | undefined, ...statements: string[]) {
   const client = await payload.db.pool.connect()
   try {
     await client.query('BEGIN')
-    if (actor !== undefined) await client.query(`SELECT set_config('illapa.declarative_actor', $1, true)`, [String(actor)])
+    if (actor !== undefined) await signDeclarativeFixture(client, actor)
     for (const statement of statements) await client.query(statement)
     await client.query('COMMIT')
   } catch (error) {
@@ -154,7 +155,7 @@ try {
   const values = { title: 'Salkantay', days: 5, since: '2026-11-25', level: 'hard' }
   const entry = (extra: object = {}) => ({ definition: v1.id, values, ...extra })
   const before = await ledger()
-  for (const actor of [undefined, admin, reviewer, foreign, outsider]) {
+  for (const actor of [undefined, reviewer, foreign, outsider]) {
     await expectStatus(await http('POST', entries, actor, entry()), 403, 'unauthorized entry REST')
     for (const overrideAccess of [false, true]) {
       await assert.rejects(() => payload.create({ collection: entries, user: actor?.user, overrideAccess, data: entry() as never }))
@@ -192,11 +193,12 @@ try {
   const foreignEntry = (await payload.create({ collection: entries, user: foreign.user, overrideAccess: false, data: { definition: foreignType.id, values: { title: 'Other' } } as never })) as unknown as Doc
   const local = (await payload.create({ collection: entries, user: editor.user, overrideAccess: false, data: entry() as never })) as unknown as Doc
 
-  // Private: isolated by membership; global administration grants nothing.
+  // Private: isolated by site, with implicit global administrator authority.
   assert.deepEqual(await ids(editor, entries), [first.id, local.id])
   assert.deepEqual(await ids(reviewer, entries), [first.id, local.id])
   assert.deepEqual(await ids(foreign, entries), [foreignEntry.id])
-  for (const actor of [undefined, admin, outsider]) {
+  assert.deepEqual(await ids(admin, entries), [first.id, foreignEntry.id, local.id])
+  for (const actor of [undefined, outsider]) {
     await expectStatus(await http('GET', entries, actor), 403, 'entry list denied')
     await expectStatus(await http('GET', `${entries}/count`, actor), 403, 'entry count denied')
     await expectStatus(await http('GET', `${entries}/${first.id}`, actor), 403, 'entry id denied')
@@ -215,7 +217,7 @@ try {
   // ---------- Updates ----------
   const patch = (actor: Actor | undefined, body: unknown, id = first.id) => http('PATCH', `${entries}/${id}`, actor, body)
   const next = { title: 'Salkantay 2' }
-  for (const actor of [undefined, admin, reviewer, foreign, outsider]) {
+  for (const actor of [undefined, reviewer, foreign, outsider]) {
     await expectStatus(await patch(actor, { revision: 1, values: next }), 403, 'unauthorized update')
     await assert.rejects(() => payload.update({ collection: entries, id: first.id, user: actor?.user, data: { revision: 1, values: next } }))
   }
@@ -324,7 +326,8 @@ try {
   // Under the runtime role (TER-34) the privilege matrix refuses first; as owner the trigger does.
   ]) await sqlRejects(raw(adminID, statement), /Editorial evidence is immutable|42501|permission denied/, statement)
   await sqlRejects(raw(undefined, insertEntry(foreignType.id, b.id)), actorError, 'entry without actor')
-  await sqlRejects(raw(adminID, insertEntry(foreignType.id, b.id)), /Current site editor required/, 'admin is not editor')
+  await sqlRejects(raw(undefined, `SELECT set_config('illapa.declarative_actor', '${adminID}', true)`, insertEntry(foreignType.id, b.id)),
+    /42501.*actor attestation|Application actor attestation required/, 'SQL runtime cannot authenticate an administrator')
   await sqlRejects(raw(editorID, insertEntry(foreignType.id, b.id)), /Current site editor required/, 'cross site actor')
   await sqlRejects(raw(foreignID, insertEntry(v2.id, b.id)), /Latest same-site definition required/, 'cross site type')
   await sqlRejects(raw(editorID, insertEntry(v1.id, a.id)), /Latest same-site definition required/, 'superseded type')

@@ -1,6 +1,8 @@
+
 import assert from 'node:assert/strict'
 import test, { after, before } from 'node:test'
 import { fetchPublicHome } from '../src/adapters/public-home.ts'
+import { readMarketListing, readMarketRoute } from '../src/adapters/public-market-route.ts'
 
 const site = { id: 'illapa-en', locale: 'en' }
 const registry = [
@@ -8,18 +10,12 @@ const registry = [
   { id: 'illapa-es', locale: 'es', legacyPrefix: '/es/' },
   { id: 'illapa-pt', locale: 'pt', legacyPrefix: '/pt/' },
 ]
-const markets = [
-  { siteId: 'illapa-en', locale: 'en', path: '/' },
-  { siteId: 'illapa-es', locale: 'es', path: '/es/' },
-  { siteId: 'illapa-pt', locale: 'pt', path: '/pt/' },
-]
-const content = siteId => ({
-  schemaVersion: 1, collection: 'pages', siteId, pathname: '/', title: `Home ${siteId}`, summary: `Summary ${siteId}`,
-  body: { type: 'root' }, seo: { title: `SEO ${siteId}`, description: `Description ${siteId}`, indexIntent: 'index' },
-  details: { pageKind: 'home', sections: [] },
+const markets = registry.map(({ id: siteId, locale, legacyPrefix: path }) => ({ siteId, locale, path }))
+const page = (siteId, pathname = '/') => ({
+  schemaVersion: 2, kind: 'page', siteId, pathname, title: `Home ${siteId}`, summary: `Summary ${siteId}`,
+  seo: { title: 'SEO', description: 'Description', indexIntent: 'noindex' },
+  breadcrumbs: [], components: [{ type: 'heading', level: 2, text: 'Public component' }],
 })
-const home = siteId => ({ title: `Home ${siteId}`, summary: `Summary ${siteId}`, seo: { title: `SEO ${siteId}`, description: `Description ${siteId}` } })
-const fallback = { home: null, languages: [] }
 const previous = process.env.CMS_BASE_URL
 before(() => { process.env.CMS_BASE_URL = 'http://cms.example.test:3001' })
 after(() => {
@@ -27,99 +23,67 @@ after(() => {
   else process.env.CMS_BASE_URL = previous
 })
 const siteOf = url => url.searchParams.get('siteId')
-const notFound = () => Response.json({ error: { code: 'NOT_FOUND' } }, { status: 404 })
+const notFound = () => Response.json({ error: { code: 'NOT_FOUND', message: 'Content unavailable' } }, { status: 404 })
 
-test('every request reads the governed v1 content of one market root', async (t) => {
-  const seen = []
+test('the home adapter uses v2 route and immediately drops a withdrawn home', async t => {
+  let withdrawn = false
   const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.origin, 'http://cms.example.test:3001')
-    assert.equal(url.pathname, '/public/v1/content')
-    assert.equal(url.searchParams.get('pathname'), '/')
-    assert.deepEqual([...url.searchParams.keys()].sort(), ['pathname', 'siteId'])
-    assert.deepEqual(options.next, { revalidate: 60 })
+    assert.equal(url.pathname, '/public/v2/route')
+    assert.equal(url.searchParams.get('path'), '/')
+    assert.deepEqual([...url.searchParams.keys()].sort(), ['path', 'siteId'])
+    assert.equal(options.cache, 'no-store')
     assert.equal(options.redirect, 'error')
-    assert.equal(options.headers, undefined)
-    seen.push(siteOf(url))
-    return Response.json(content(siteOf(url)))
+    return withdrawn && siteOf(url) === site.id ? notFound() : Response.json(page(siteOf(url)))
   })
-  assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: home('illapa-en'), languages: markets })
-  assert.equal(fetch.mock.callCount(), 3)
-  assert.deepEqual(seen.sort(), ['illapa-en', 'illapa-es', 'illapa-pt'])
+  assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: page(site.id), failed: false, languages: markets })
+  withdrawn = true
+  assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: null, failed: false, languages: markets.slice(1) })
+  assert.equal(fetch.mock.callCount(), 6)
 })
 
-test('a market without a published home is absent from the languages', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(globalThis, 'fetch', async url => siteOf(url) === 'illapa-es' ? notFound() : Response.json(content(siteOf(url))))
-  const result = await fetchPublicHome(site, '/', registry)
-  assert.deepEqual(result.languages.map(language => language.siteId), ['illapa-en', 'illapa-pt'])
-  assert.deepEqual(result.home, home('illapa-en'))
-})
-
-test('a missing home keeps the other published languages', async (t) => {
-  const warn = t.mock.method(console, 'warn', () => {})
-  t.mock.method(globalThis, 'fetch', async url => siteOf(url) === 'illapa-en' ? notFound() : Response.json(content(siteOf(url))))
-  assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: null, languages: markets.slice(1) })
-  assert.deepEqual(warn.mock.calls.map(call => call.arguments), [['[public home] No published home for', 'illapa-en']])
-})
-
-test('only the market root renders the home content', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(globalThis, 'fetch', async url => Response.json(content(siteOf(url))))
-  assert.deepEqual(await fetchPublicHome(site, '/guides/', registry), { home: null, languages: markets })
-})
-
-test('another market that fails only drops its language', async (t) => {
-  t.mock.method(globalThis, 'fetch', async url => {
-    if (siteOf(url) === 'illapa-pt') return new Response('private-body-sentinel', { status: 503 })
-    return Response.json(content(siteOf(url)))
-  })
-  assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: home('illapa-en'), languages: markets.slice(0, 2) })
-})
-
-test('HTTP, network and invalid contract failures of the current market keep the other languages', async (t) => {
-  const warn = t.mock.method(console, 'warn', () => {})
-  const wrong = [
+test('only the affected market loses its language when its contract is invalid or the CMS is down', async t => {
+  for (const response of [
     () => new Response('private-body-sentinel', { status: 503 }),
-    () => new Response(null, { status: 204 }),
-    () => Response.json({ ...content('illapa-es') }),
-    () => Response.json({ ...content('illapa-en'), collection: 'tours' }),
-    () => Response.json({ ...content('illapa-en'), details: { pageKind: 'institutional', sections: [] } }),
-    () => Response.json({ ...content('illapa-en'), seo: { title: '', description: 'x' } }),
+    () => Response.json(page('illapa-unknown')),
     () => { throw new Error('private-network-sentinel') },
-  ]
-  for (const failure of wrong) {
-    t.mock.method(globalThis, 'fetch', async url => siteOf(url) === 'illapa-en' ? failure() : Response.json(content(siteOf(url))))
-    assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: null, languages: markets.slice(1) })
+  ]) {
+    t.mock.method(globalThis, 'fetch', async url => siteOf(url) === site.id ? response() : Response.json(page(siteOf(url))))
+    assert.deepEqual(await fetchPublicHome(site, '/', registry), { home: null, failed: true, languages: markets.slice(1) })
+    await assert.rejects(readMarketRoute(site.id, '/'), { message: 'El contenido publicado no está disponible' })
   }
-  assert.deepEqual(warn.mock.calls.map(call => call.arguments),
-    wrong.map(() => ['[public home] CMS response unavailable for', 'illapa-en']))
 })
 
-test('an outage of every market returns the safe fallback', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  t.mock.method(globalThis, 'fetch', async () => { throw new Error('CMS stopped') })
-  assert.deepEqual(await fetchPublicHome(site, '/', registry), fallback)
-})
-
-test('an invalid CMS origin or an unknown market never reaches the network', async (t) => {
-  t.mock.method(console, 'warn', () => {})
+test('invalid CMS configuration or an unknown market avoids network reads', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected request') })
-  assert.deepEqual(await fetchPublicHome({ id: 'illapa-xx', locale: 'en' }, '/', registry), fallback)
+  const unavailable = { home: null, failed: true, languages: [] }
+  assert.deepEqual(await fetchPublicHome({ id: 'illapa-xx', locale: 'en' }, '/', registry), unavailable)
   for (const origin of ['', 'ftp://cms.example.test', 'http://user:secret@cms.example.test']) {
     process.env.CMS_BASE_URL = origin
-    assert.deepEqual(await fetchPublicHome(site, '/', registry), fallback)
+    assert.deepEqual(await fetchPublicHome(site, '/', registry), unavailable)
   }
   process.env.CMS_BASE_URL = 'http://cms.example.test:3001'
   assert.equal(fetch.mock.callCount(), 0)
 })
 
-test('an expired cached home waits for a fresh response and falls back during an outage', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  const requests = t.mock.method(globalThis, 'fetch', async (url, options) => {
-    if (options.cache === 'no-store') throw new Error('CMS stopped')
-    return Response.json(content(siteOf(url)), { headers: { date: new Date(Date.now() - 61_000).toUTCString() } })
+test('the actual market adapter consumes a category and its listing through the generated client', async t => {
+  const category = '/destinos/'
+  const categoryRoute = { ...page(site.id, category), kind: 'category', listing: { category } }
+  const listing = { schemaVersion: 2, siteId: site.id, category, items: [], hasMore: false, nextCursor: null }
+  const seen = []
+  const cursor = 'YWJj.' + 'a'.repeat(43)
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(init.cache, 'no-store')
+    seen.push([url.pathname, Object.fromEntries(url.searchParams)])
+    if (url.pathname === '/public/v2/listing') return Response.json(listing)
+    return url.searchParams.get('path') === category ? Response.json(categoryRoute) : notFound()
   })
-  assert.deepEqual(await fetchPublicHome(site, '/', registry), fallback)
-  assert.equal(requests.mock.callCount(), 6)
-  assert.ok(requests.mock.calls.filter(call => call.arguments[1].cache === 'no-store').length === 3)
+  assert.deepEqual(await readMarketRoute(site.id, category), categoryRoute)
+  assert.deepEqual(await readMarketListing(site.id, category, cursor), listing)
+  assert.equal(await readMarketRoute(site.id, '/ausente/'), null)
+  assert.deepEqual(seen, [
+    ['/public/v2/route', { siteId: site.id, path: category }],
+    ['/public/v2/listing', { siteId: site.id, category, cursor }],
+    ['/public/v2/route', { siteId: site.id, path: '/ausente/' }],
+  ])
 })

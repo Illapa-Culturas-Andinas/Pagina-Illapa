@@ -18,8 +18,7 @@ for (const market of markets) {
     const html = await response.text()
     assert.ok(html.includes(`<html lang="${locale}"`))
     assert.ok(html.includes('<meta name="robots" content="noindex, nofollow"'))
-    const nav = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1]
-    assert.ok(nav)
+    const nav = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1] ?? ''
     const destinations = [...nav.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(link => link[1])
 
     if (preview) {
@@ -27,7 +26,7 @@ for (const market of markets) {
       assert.ok(html.includes(`<title>${title}</title>`))
       assert.ok(html.includes('role="status"'))
       assert.doesNotMatch(html, /Public (home|summary|SEO)/)
-      assert.deepEqual(destinations, [])
+      assert.doesNotMatch(html, /<nav\b/)
     } else {
       assert.ok(html.includes(`<h1>Public home ${locale}</h1>`))
       assert.ok(html.includes(`<p>Public summary ${locale}</p>`))

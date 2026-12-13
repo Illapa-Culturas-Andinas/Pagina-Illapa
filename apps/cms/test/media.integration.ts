@@ -10,7 +10,7 @@ import { transitionMedia, uploadMedia } from '../src/media/commands'
 import { publishedMediaURLs } from '../src/media/projection'
 import { maxBytes } from '../src/media/storage'
 
-export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: string[], base: string) {
+export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: string[], base: string, fixtureOwner: typeof payload.db.pool) {
   const image = await sharp({ create: { width: 70,height: 40,channels: 3,background: 'green' } }).png().toBuffer()
   const form = () => {
     const data = new FormData()
@@ -60,16 +60,16 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   await payload.db.pool.query("UPDATE media_upload_windows SET opened_at=now()-interval '2 minutes' WHERE actor_id=$1",[users[0].id])
   assert.equal((await upload(0,wrong)).status,400)
   assert.equal((await payload.db.pool.query('SELECT attempts FROM media_upload_windows WHERE actor_id=$1',[users[0].id])).rows[0].attempts,1)
-  await payload.db.pool.query("ALTER TABLE media ADD CONSTRAINT fixture_reject CHECK (license <> 'Injected failure')")
+  await fixtureOwner.query("ALTER TABLE media ADD CONSTRAINT fixture_reject CHECK (license <> 'Injected failure')")
   const rejected = form()
   rejected.set('license', 'Injected failure')
   try {
     assert.equal((await upload(0, rejected)).status, 500)
     assert.equal((await payload.db.pool.query('SELECT id FROM media')).rowCount, 0)
     assert.deepEqual(await readdir(directory), filesBefore)
-  } finally { await payload.db.pool.query('ALTER TABLE media DROP CONSTRAINT fixture_reject') }
+  } finally { await fixtureOwner.query('ALTER TABLE media DROP CONSTRAINT fixture_reject') }
   // Keep revocation uncommitted until this upload reaches its authoritative check.
-  const guard = await payload.db.pool.connect()
+  const guard = await fixtureOwner.connect()
   try {
     await guard.query('BEGIN')
     await guard.query('SELECT id FROM illapa_authority_guard WHERE id=1 FOR UPDATE')
@@ -88,7 +88,7 @@ export async function verifyMedia(payload: Payload, users: TypedUser[], tokens: 
   } finally {
     await guard.query('ROLLBACK')
     guard.release()
-    await payload.db.pool.query('UPDATE users SET lock_until=NULL WHERE id=$1',[users[0].id])
+    await fixtureOwner.query('UPDATE users SET lock_until=NULL WHERE id=$1',[users[0].id])
   }
   const concurrent = await Promise.all([upload(0), upload(0)])
   for (const response of concurrent) assert.equal(response.status,201,await response.clone().text())

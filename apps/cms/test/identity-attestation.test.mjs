@@ -44,7 +44,7 @@ test('the identity attestation is the HMAC of the shared encoding over identity,
   assert.equal(identityAttestationValue(key, 'nonce', '42'), `unit-1:${expected}`)
   assert.notEqual(identityAttestationValue(key, 'nonce', '43'), identityAttestationValue(key, 'nonce', '42'), 'bound to the transaction')
   assert.notEqual(identityAttestationValue(key, 'other', '42'), identityAttestationValue(key, 'nonce', '42'), 'bound to the database generation')
-  assert.deepEqual([...identityCollections].sort(), ['editorial-policies', 'policy-delegations', 'site-memberships', 'users'])
+  assert.deepEqual([...identityCollections].sort(), ['authorization-roles', 'editorial-policies', 'global-grants', 'policy-delegations', 'site-memberships', 'users'])
 })
 
 test('writes of other collections pass through untouched', async () => {

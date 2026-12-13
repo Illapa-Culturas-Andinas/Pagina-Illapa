@@ -10,11 +10,13 @@
  */
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type CollectionAfterChangeHook, type PayloadRequest } from 'payload'
-import { currentActor, lockAuthority, preauthenticate, requireEditorialIdentity, requireRole, transactionDB } from '../editorial/authority'
+import { editorialUnavailable as unavailable, requireSiteCapability, siteScope, userHasSiteCapability } from '../access/permissions'
+import { accessibleSites } from '../editorial/activeSite'
+import { currentActor, lockAuthority, preauthenticate, requireEditorialIdentity, transactionDB } from '../editorial/authority'
 import { checkPolicy, selectedPolicy } from '../editorial/policy'
 import { assertSameOrigin } from '../editorial/workspace'
 import { declarativeFingerprint } from './evidence'
-import { availableActions, canStart, declarativeModel, isWorkflowAction, transitionRole, type EditorialState, type WorkflowAction } from './lifecycle'
+import { availableActions, canStart, declarativeModel, isWorkflowAction, transitionCapability, type EditorialState, type WorkflowAction } from './lifecycle'
 import { DeclarativeError, parseAttributes, parseValues, type Attribute } from './schema'
 import { attest } from '../operations/attestation'
 
@@ -22,7 +24,6 @@ type DB = Awaited<ReturnType<typeof transactionDB>>
 type Resource = { version_id: string; author_id: number; state: EditorialState }
 type Snapshot = { site_id: number; actor_id: number; definition_id: number; revision: number; snapshot: unknown }
 
-const unavailable = () => new APIError('Editorial resource unavailable', 403)
 const conflict = (message: string): never => { throw new APIError(message, 409) }
 const model = declarativeModel
 
@@ -68,7 +69,7 @@ export const recordRevision: CollectionAfterChangeHook = async ({ doc, operation
     ON CONFLICT (collection, document_id) DO UPDATE SET version_id = EXCLUDED.version_id, author_id = EXCLUDED.author_id, state = 'draft'`)
   const action = operation === 'create' ? 'create' : 'edit'
   await attest(db, 'editorial_events', { collection: model, document_id: id, version_id: version, actor_id: event.actor_id, action,
-    policy_id: null, previous_slug: null, next_slug: null, site_id: event.site_id })
+    policy_id: null, previous_slug: null, next_slug: null, site_id: event.site_id, publication_mode: null })
   await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action)
     VALUES (${model}, ${id}, ${version}, ${event.actor_id}, ${action})`)
   return doc
@@ -119,7 +120,7 @@ export async function declarativeCommand(incoming: PayloadRequest, input: unknow
   if (incoming.transactionID) throw new APIError('Workflow command owns its transaction', 400)
   const { action, id, expected } = parseCommand(input)
   const payload = incoming.payload
-  const req = await createLocalReq({ user: incoming.user ?? undefined }, payload)
+  const req = await createLocalReq({ user: incoming.user ?? undefined, req: { headers: incoming.headers } }, payload)
   const transactionID = await payload.db.beginTransaction({ isolationLevel: 'read committed' })
   if (transactionID == null) throw new APIError('Transactions required', 503)
   req.transactionID = transactionID
@@ -131,7 +132,7 @@ export async function declarativeCommand(incoming: PayloadRequest, input: unknow
     if (!entry) throw unavailable()
     const site = entry.site_id
     // Authority first: lifecycle and state errors are only shown to the right role.
-    const actor = await requireRole(req, site, transitionRole[action])
+    const actor = await requireSiteCapability(req, site, transitionCapability[action])
     const { rows: [lifecycle] } = await db.execute<{ status: string }>(sql`SELECT status::text AS status FROM sites WHERE id = ${site} FOR SHARE`)
     if (!lifecycle) throw unavailable()
     if (lifecycle.status === 'archived' || action === 'publish' && lifecycle.status !== 'active') {
@@ -183,10 +184,7 @@ export async function declarativeCommand(incoming: PayloadRequest, input: unknow
         const { rows: [decision] } = await db.execute<{ action: string; actor_id: number }>(sql`SELECT action, actor_id FROM editorial_events
           WHERE collection = ${model} AND document_id = ${String(id)} AND version_id = ${version} ORDER BY id DESC LIMIT 1`)
         if (decision?.action !== 'approve') conflict('Current approval required')
-        const reviewer = await db.execute(sql`SELECT m.id FROM site_memberships m JOIN users u ON u.id = m.user_id
-          WHERE m.user_id = ${decision.actor_id} AND m.site_id = ${site} AND m.role = 'reviewer'
-          AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`)
-        if (!reviewer.rows.length) conflict('Approving reviewer authority was revoked')
+        if (!await userHasSiteCapability(db, decision.actor_id, site, 'pages.approve')) conflict('Approving reviewer authority was revoked')
         next = 'published'
         break
       }
@@ -201,10 +199,11 @@ export async function declarativeCommand(incoming: PayloadRequest, input: unknow
     if (next !== resource.state) {
       await db.execute(sql`UPDATE editorial_resources SET state = ${next} WHERE collection = ${model} AND document_id = ${String(id)}`)
     }
+    const publicationMode = action === 'publish' ? 'reviewed' : null
     await attest(db, 'editorial_events', { collection: model, document_id: String(id), version_id: eventVersion, actor_id: actor, action,
-      policy_id: policy, previous_slug: null, next_slug: null, site_id: site })
-    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, policy_id)
-      VALUES (${model}, ${String(id)}, ${eventVersion}, ${actor}, ${action}, ${policy})`)
+      policy_id: policy, previous_slug: null, next_slug: null, site_id: site, publication_mode: publicationMode })
+    await db.execute(sql`INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, policy_id, publication_mode)
+      VALUES (${model}, ${String(id)}, ${eventVersion}, ${actor}, ${action}, ${policy}, ${publicationMode})`)
     await payload.db.commitTransaction(transactionID)
     return { id, revision: entry.revision, state: next, archived: action === 'archive',
       published: action === 'publish' || live && action !== 'withdraw' && action !== 'archive' }
@@ -236,9 +235,10 @@ export async function workflowStatusEndpoint(req: PayloadRequest): Promise<Respo
   const { rows: [entry] } = await pool.query<{ site_id: number; site_key: string; site_status: string; definition_id: number; revision: number }>(`
     SELECT e.site_id, s.site_id AS site_key, s.status::text AS site_status, e.definition_id, e.revision::integer AS revision
     FROM declarative_entries e JOIN sites s ON s.id = e.site_id WHERE e.id = $1`, [id])
-  const roles = entry ? (await pool.query<{ role: string }>(`SELECT m.role::text AS role FROM site_memberships m JOIN users u ON u.id = m.user_id
-    WHERE m.user_id = $1 AND m.site_id = $2 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP) ORDER BY 1`, [user, entry.site_id])).rows.map(row => row.role) : []
-  if (!entry || !roles.length) throw unavailable()
+  if (!entry || !(await siteScope(req, 'pages.read', true)).some(site => site.id === entry.site_id)) throw unavailable()
+  const authority = (await accessibleSites(req, true)).find(site => site.id === entry.site_id)
+  if (!authority) throw unavailable()
+  const { roles, capabilities } = authority
   // Advisory reads outside any transaction; the command re-reads under its lock.
   const reader = req.payload.db.drizzle
   const { rows: [resource] } = await pool.query<Resource>(`SELECT version_id, author_id, state FROM editorial_resources
@@ -269,7 +269,7 @@ export async function workflowStatusEndpoint(req: PayloadRequest): Promise<Respo
     publication: live ? { revision: Number(publication.version_id), occurredAt: publication.occurred_at } : null,
     exposure, publishedExposure: publishedExposure ?? null,
     visible: Boolean(live && publishedExposure?.enabled && publishedExposure.publicFields.length && entry.site_status === 'active' && allowlisted),
-    actions: resource ? availableActions({ state, roles, archived, published: live, authored: authors.includes(user), siteStatus: entry.site_status }) : [],
+    actions: resource ? availableActions({ state, capabilities, archived, published: live, authored: authors.includes(user), siteStatus: entry.site_status }) : [],
     history: history.rows,
   }, { headers: privateHeaders })
 }

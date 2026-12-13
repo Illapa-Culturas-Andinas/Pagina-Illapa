@@ -24,7 +24,7 @@
  *      of its own and without the key, accounts, password hashes, reset tokens,
  *      roles, lockouts, sessions, memberships, delegations and policies cannot
  *      be written, so nobody can sign in and publish with them; the same SQL
- *      with the CMS identity attestation completes the whole chain up to an
+ *      with the CMS identity and administrator attestations completes the whole chain up to an
  *      anonymous public read (positive control), and login, lockout, unlock,
  *      password reset, refresh and logout keep working through the CMS.
  * Every user, site and record is synthetic. Never run against real data.
@@ -37,7 +37,7 @@ import config from '../src/payload.config'
 import { declarativeCommand } from '../src/declarative/publication'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
 import { attestationKey, attestationValue, type AttestationKey, type AttestationKind, type AttestedRow } from '../src/operations/attestation'
-import { identityAttestationValue } from '../src/operations/identityAttestation'
+import { authorityActorAttestationValue, identityAttestationValue, identityServiceActor } from '../src/operations/identityAttestation'
 
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'REST integration is mandatory; start the built CMS (runtime role) and set CMS_TEST_REST_URL')
@@ -122,8 +122,16 @@ async function signIdentity(client: PoolClient, signer: AttestationKey = key!) {
   await client.query(`SELECT set_config('illapa.identity_attestation', $1, true)`, [value])
   return value
 }
-/** A committed identity write as the CMS would make it (fixtures: lockouts and their reversal). */
-const asCMS = (text: string, params: unknown[] = []) => attempt(async client => { await signIdentity(client); return client.query(text, params) }, true)
+async function signUserWrite(client: PoolClient, actor: number) {
+  await signIdentity(client)
+  const { rows: [context] } = await client.query('SELECT instance, tx FROM illapa_attestation_context()')
+  const value = authorityActorAttestationValue(key!, context.instance, context.tx, actor)
+  await client.query(`SELECT set_config('illapa.actor', $1, true), set_config('illapa.authority_actor_attestation', $2, true)`,
+    [String(actor), value])
+}
+/** A committed authentication-service write (lockout fixtures and their reversal). */
+const asCMS = (text: string, params: unknown[] = [], actor = identityServiceActor) =>
+  attempt(async client => { await signUserWrite(client, actor); return client.query(text, params) }, true)
 const UNATTESTED_IDENTITY = /42501.*identity attestation|Application identity attestation required/
 const publicGet = (path: string) => fetch(`${rest}/public/v1/${path}`)
 
@@ -216,7 +224,8 @@ try {
   const event = (action: string, actor: number, id = target.id, version = '1', policy: number | null = null) =>
     `INSERT INTO editorial_events (collection, document_id, version_id, actor_id, action, policy_id) VALUES ('declarative-entries', '${id}', '${version}', ${actor}, '${action}', ${policy})`
   const eventRow = (action: string, actor: number, id = target.id, version = '1', policy: number | null = null) => ({ collection: 'declarative-entries',
-    document_id: String(id), version_id: version, actor_id: actor, action, policy_id: policy, previous_slug: null, next_slug: null, site_id: a })
+    document_id: String(id), version_id: version, actor_id: actor, action, policy_id: policy, previous_slug: null, next_slug: null, site_id: a,
+    publication_mode: action === 'publish' ? 'reviewed' : null })
   /** The same insert, attested as the CMS would: the authority rules must still refuse what they refuse. */
   const signedEvent = async (client: PoolClient, action: string, actor: number, id = target.id, version = '1', policy: number | null = null) => {
     await sign(client, 'editorial_events', eventRow(action, actor, id, version, policy))
@@ -224,7 +233,7 @@ try {
   }
   await rejects(one(event('publish', publisher.id)), REFUSED, 'publish an unreviewed draft')
   await rejects(one(event('publish', outsider.id)), REFUSED, 'publish as non-member')
-  await rejects(one(event('publish', admin.id)), REFUSED, 'publish as administrator without membership')
+  await rejects(one(event('publish', admin.id)), REFUSED, 'publish an unreviewed draft as administrator')
   await rejects(one(event('approve', reviewer.id)), REFUSED, 'approve without submission')
   await rejects(attempt(async client => { await signedEvent(client, 'submit', editor.id); await signedEvent(client, 'approve', editor.id) }), REFUSED, 'self approval')
   await rejects(attempt(async client => { await signedEvent(client, 'submit', editor.id); await signedEvent(client, 'approve', both.id); await signedEvent(client, 'approve', both.id) }), REFUSED, 'double vote')
@@ -355,10 +364,10 @@ try {
     if (actor !== null) await client.query(`SELECT set_config('illapa.actor', $1, true)`, [String(actor)])
     await client.query(`INSERT INTO site_memberships (user_id, site_id, role, updated_at, created_at) VALUES (${user}, ${a}, 'publisher', now(), now())`)
   })
-  await rejects(membership(null, outsider.id), REFUSED, 'grant without actor')
-  await rejects(membership(editor.id, outsider.id), REFUSED, 'grant by non-administrator')
-  await rejects(membership(admin.id, admin.id), /Self membership/, 'self grant')
-  await rejects(one(`UPDATE site_memberships SET role = 'publisher' WHERE user_id = ${editor.id}`), REFUSED, 'edit a grant')
+  await rejects(membership(null, outsider.id), DENIED, 'grant without actor')
+  await rejects(membership(editor.id, outsider.id), DENIED, 'unattested actor')
+  await rejects(membership(admin.id, admin.id), DENIED, 'unattested self grant')
+  await rejects(one(`UPDATE site_memberships SET role = 'publisher' WHERE user_id = ${editor.id}`), DENIED, 'edit a grant without approval')
 
   // ---------- 4. Last recoverable administrator ----------
   // Every other recoverable administrator, including one inside a lockout window.
@@ -367,7 +376,7 @@ try {
   // Leave exactly admin and admin2 recoverable, inside rolled-back transactions. These
   // transactions carry the CMS identity attestation: even then the rule holds.
   const onlyTwo = async (client: PoolClient) => {
-    await signIdentity(client)
+    await signUserWrite(client, admin.id)
     if (admins.length) await client.query(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = ANY($1)`, [admins])
   }
   for (const [label, statement] of [
@@ -391,8 +400,9 @@ try {
   // P1-3: while that lockout runs, the last administrator keeps its protection.
   const lockedLast = async (client: PoolClient) => {
     await onlyTwo(client)
-    await client.query(`UPDATE users SET lock_until = now() + interval '5 minutes', login_attempts = 5 WHERE id = ${admin.id}`)
     await client.query(`UPDATE users SET role = 'member' WHERE id = ${admin2.id}`)
+    await signUserWrite(client, identityServiceActor)
+    await client.query(`UPDATE users SET lock_until = now() + interval '5 minutes', login_attempts = 5 WHERE id = ${admin.id}`)
   }
   for (const [label, statement] of [
     ['demote while locked', `UPDATE users SET role = 'member' WHERE id = ${admin.id}`],
@@ -408,7 +418,7 @@ try {
     try {
       await first.query('BEGIN'); await onlyTwo(first); await first.query('COMMIT')
       await first.query('BEGIN'); await second.query('BEGIN')
-      await signIdentity(first); await signIdentity(second)
+      await signUserWrite(first, admin.id); await signUserWrite(second, admin2.id)
       await first.query(`UPDATE users SET role = 'member' WHERE id = ${admin2.id}`)
       const blockedDemotion = second.query(`UPDATE users SET role = 'member' WHERE id = ${admin.id}`).then(() => 'committed', error => chain(error))
       await new Promise(resolve => setTimeout(resolve, 300))
@@ -418,7 +428,7 @@ try {
     } finally {
       await first.query('ROLLBACK').catch(() => undefined); await second.query('ROLLBACK').catch(() => undefined)
       first.release(); second.release()
-      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = ${admin2.id}`).catch(() => undefined)
+      await asCMS('UPDATE users SET role = $2 WHERE id = $1', [admin2.id, 'administrator'], admin.id)
       if (admins.length) await asCMS('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins]).catch(() => undefined)
     }
   }
@@ -434,12 +444,12 @@ try {
       // Also while it is locked by the authentication lockout.
       await asCMS(`UPDATE users SET lock_until = now() + interval '5 minutes' WHERE id = $1`, [admin.id])
       try {
-        await rejects(payload.update({ collection: 'users', id: admin.id, overrideAccess: true, data: { role: 'member' } }), /last administrator/, 'Local API demotion while locked')
-        await rejects(payload.delete({ collection: 'users', id: admin.id, overrideAccess: true }), /last administrator/, 'Local API deletion while locked')
+        await rejects(payload.update({ collection: 'users', id: admin.id, overrideAccess: true, data: { role: 'member' } }), /403/, 'Local API demotion without a current actor')
+        await rejects(payload.delete({ collection: 'users', id: admin.id, overrideAccess: true }), /403/, 'Local API deletion without a current actor')
       } finally { await asCMS('UPDATE users SET lock_until = NULL WHERE id = $1', [admin.id]) }
       assert.equal((await rows<{ role: string }>('SELECT role FROM users WHERE id = $1', [admin.id]))[0].role, 'administrator')
     } finally {
-      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = $1`, [admin2.id])
+      await asCMS(`UPDATE users SET role = 'administrator' WHERE id = $1`, [admin2.id], admin.id)
       if (admins.length) await asCMS('UPDATE users SET lock_until = NULL WHERE id = ANY($1)', [admins])
     }
     // Demotion revoked admin2's sessions (TER-8); a new login is required.
@@ -463,12 +473,13 @@ try {
   await expectStatus(await step(both, 'approve', mine.id), 403, 'self approval by REST')
   await rejects(declarativeCommand(await createLocalReq({ user: both.user }, payload), { action: 'approve', id: mine.id, expectedRevision: 1 }), /Author cannot review/, 'self approval by Local API')
   await expectStatus(await step(reviewer, 'publish', mine.id), 403, 'reviewer cannot publish')
-  // Administrator without membership: no editorial role, no drafts.
-  await expectStatus(await http('POST', 'declarative-entries', admin, { definition: typeA, values: { title: 'admin' } }), 403, 'administrator create')
-  await expectStatus(await http('GET', `declarative-entries/workflow?id=${own.id}`, admin), 403, 'administrator workflow status')
-  for (const action of ['submit', 'approve', 'publish', 'archive']) await expectStatus(await step(admin, action, own.id), 403, `administrator ${action}`)
-  await invisible('declarative-entries', admin.user, 'administrator reads no records')
-  await expectStatus(await http('GET', `editorial/workspace?siteId=${keyA}`, admin), 403, 'administrator workspace')
+  // Declarative reviews stay independent for administrators.
+  const adminDraft = await entry(admin, typeA, 'Administrator draft')
+  await expectStatus(await http('GET', `declarative-entries/workflow?id=${own.id}`, admin), 200, 'administrator workflow status')
+  await expectStatus(await step(admin, 'submit', adminDraft.id), 200, 'administrator submit')
+  await expectStatus(await step(admin, 'approve', adminDraft.id), 403, 'administrator self approval')
+  await expectStatus(await step(admin, 'publish', adminDraft.id), 409, 'administrator publish without approval')
+  await expectStatus(await http('GET', `editorial/workspace?siteId=${keyA}`, admin), 200, 'administrator workspace')
   // Blocked account: editorial, workspace and media.
   const blockedDraft = await entry(blocked, typeA, 'Before blocking')
   await asCMS(`UPDATE users SET lock_until = now() + interval '1 hour' WHERE id = $1`, [blocked.id])
@@ -602,7 +613,8 @@ try {
   // A valid revision that is still a draft, with its reserved route.
   const draft = await command(editor, { action: 'create', siteId: publicKey, content: destination(draftPath) })
   const draftRevision = { collection: 'destinations', document_id: draft.id, version_id: draft.version }
-  const routeRow = { site_id: p, ...draftRevision, old_pathname: null, pathname: draftPath, actor_id: publisher.id, reviewer_id: reviewer2.id, reason: null, decision: null, note: null }
+  const routeRow = { site_id: p, ...draftRevision, old_pathname: null, pathname: draftPath, actor_id: publisher.id, reviewer_id: reviewer2.id, reason: null, decision: null, note: null,
+    publication_mode: 'reviewed', content_hash: null }
   const routeInsert = `INSERT INTO route_events (site_id, collection, document_id, version_id, pathname, actor_id, reviewer_id)
     VALUES (${p}, 'destinations', '${draft.id}', '${draft.version}', '${draftPath}', ${publisher.id}, ${reviewer2.id})`
   await rejects(one(`UPDATE route_claims SET state = 'published' WHERE site_id = ${p} AND pathname = '${draftPath}'`), UNATTESTED_ROUTE, 'publish a reserved claim')
@@ -695,15 +707,15 @@ try {
       const identityChain = async (label: string, signed: boolean) => {
         // 1-2. Three accounts and their memberships on the public site, naming a real current administrator.
         const ids = await steal(async client => {
-          if (signed) await signIdentity(client)
+          if (signed) await signUserWrite(client, admin.id)
           const made: number[] = []
           for (const role of roles) made.push((await client.query(`INSERT INTO users (email, role, hash, salt, login_attempts, updated_at, created_at)
             VALUES ($1, 'member', $2, $3, 0, now(), now()) RETURNING id`, [forgedEmail(label, role), plantedHash, plantedSalt])).rows[0].id)
-          await client.query(`SELECT set_config('illapa.actor', $1, true)`, [String(admin.id)])
-          for (const [index, role] of roles.entries()) await client.query(`INSERT INTO site_memberships (user_id, site_id, role, updated_at, created_at)
-            VALUES ($1, $2, $3, now(), now())`, [made[index], p, role])
           return made
         }, true)
+        // Positive control uses the guarded Local API to assign the fixture grants.
+        for (const [index, role] of roles.entries()) await payload.create({ collection: 'site-memberships',
+          user: admin.user, overrideAccess: false, data: { user: ids[index], site: p, role } })
         // 3. Sign in through the CMS with the planted password.
         const actors: Actor[] = []
         for (const [index, role] of roles.entries()) {
@@ -716,7 +728,7 @@ try {
         return publicGet(`record?siteId=${publicKey}&type=usec${stamp}&id=${forged.id}`)
       }
 
-      // Positive control: with the CMS identity attestation the chain is complete.
+      // Positive control: the CMS attests its administrator on account writes.
       assert.equal((await identityChain('control', true)).status, 200, 'positive control: the signed chain reaches the anonymous public read')
 
       // The runtime credential alone: the chain stops at its first write, and so does every variant.
@@ -727,7 +739,7 @@ try {
         await client.query(`SELECT set_config('illapa.actor', $1, true)`, [String(admin.id)])
         await client.query(`INSERT INTO site_memberships (user_id, site_id, role, updated_at, created_at) VALUES ($1, $2, $3, now(), now())`, [whom, p, role])
       })
-      for (const role of roles) await rejects(grant(outsider.id, role), UNATTESTED_IDENTITY, `grant ${role} to a real account naming a real administrator`)
+      for (const role of roles) await rejects(grant(outsider.id, role), /42501.*attestation|Application actor attestation required/, `grant ${role} to a real account naming a real administrator`)
       // Taking over existing accounts.
       await rejects(stolen('UPDATE users SET hash = $2, salt = $3 WHERE id = $1', [outsider.id, plantedHash, plantedSalt]), UNATTESTED_IDENTITY, 'replace a password hash')
       await expectStatus(await signIn(String(outsider.user.email), planted), 401, 'the planted password does not sign in')
@@ -755,7 +767,7 @@ try {
         await client.query(`SELECT set_config('illapa.actor', $1, true)`, [String(admin.id)])
         const { rows: removed } = await client.query('DELETE FROM site_memberships WHERE id = $1 RETURNING id', [grants[`${editor.id}:editor`]])
         assert.equal(removed.length, 1, 'the grant exists')
-      }), UNATTESTED_IDENTITY, 'revoke a membership naming a real administrator')
+      }), /42501.*attestation|Application actor attestation required/, 'revoke a membership naming a real administrator')
       await rejects(stolen('DELETE FROM users WHERE id = $1', [outsider.id]), UNATTESTED_IDENTITY, 'delete an account')
       // Captured, foreign, malformed or cross-kind attestations do not help.
       const captured = await steal(client => signIdentity(client))
@@ -820,7 +832,7 @@ try {
     const saved = { id: process.env.ILLAPA_ATTESTATION_KEY_ID, secret: process.env.ILLAPA_ATTESTATION_KEY }
     delete process.env.ILLAPA_ATTESTATION_KEY_ID; delete process.env.ILLAPA_ATTESTATION_KEY
     try {
-      await rejects(payload.update({ collection: 'users', id: victim.id, overrideAccess: true, data: { lockUntil: null } }), /attestation key unavailable/, 'Local API update without key')
+      await rejects(payload.update({ collection: 'users', id: victim.id, user: admin.user, overrideAccess: false, data: { lockUntil: null } }), /attestation key unavailable/, 'Local API update without key')
       await rejects(payload.create({ collection: 'site-memberships', user: admin.user, overrideAccess: false, data: { user: victim.id, site: a, role: 'editor' } }),
         /attestation key unavailable/, 'Local API grant without key')
     } finally { process.env.ILLAPA_ATTESTATION_KEY_ID = saved.id; process.env.ILLAPA_ATTESTATION_KEY = saved.secret }

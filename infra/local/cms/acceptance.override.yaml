@@ -1,0 +1,12 @@
+# Used only by acceptance.ps1 on top of clean-install.compose.yaml. Every service that runs the CMS code
+# (the server, the migrator and the provisioner) uses the SAME immutable, SHA-tagged image, so a migration
+# can never run with an older image than the one being installed.
+services:
+  cms:
+    image: ${ILLAPA_CMS_IMAGE:?Set ILLAPA_CMS_IMAGE}
+  migrate:
+    image: ${ILLAPA_CMS_IMAGE:?Set ILLAPA_CMS_IMAGE}
+    pull_policy: never
+  provision:
+    image: ${ILLAPA_CMS_IMAGE:?Set ILLAPA_CMS_IMAGE}
+    pull_policy: never

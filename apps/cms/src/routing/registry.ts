@@ -23,7 +23,7 @@ export async function reserveRoute(req: PayloadRequest, site: number, collection
   if (!claim.rows.length) throw new APIError('La ruta fue reservada por otro contenido. Elija otra ruta.', 409)
 }
 
-export async function publishRoute(req: PayloadRequest, site: number, collection: string, id: string, version: string, actor: number, reviewer: number, snapshot: object) {
+export async function publishRoute(req: PayloadRequest, site: number, collection: string, id: string, version: string, actor: number, reviewer: number | null, snapshot: object, contentHash: string) {
   const path = normalizePathname(Reflect.get(snapshot, 'pathname'))
   const db = await transactionDB(req)
   const previous = await db.execute<{ pathname: string }>(sql`SELECT pathname FROM route_claims WHERE site_id = ${site} AND collection = ${collection} AND document_id = ${id} AND state = 'published'`)
@@ -35,10 +35,12 @@ export async function publishRoute(req: PayloadRequest, site: number, collection
   await reserveRoute(req, site, collection, id, path)
   // The attested route event is the decision; the database derives the published
   // claim from it (illapa_route_publication) and retires the previous one.
+  const mode = reviewer === null ? 'direct' : 'reviewed'
   await attest(db, 'route_events', { site_id: site, collection, document_id: id, version_id: version, old_pathname: old, pathname: path,
-    actor_id: actor, reviewer_id: reviewer, reason: change?.reason ?? null, decision: change?.decision ?? null, note: change?.note ?? null })
-  await db.execute(sql`INSERT INTO route_events (site_id, collection, document_id, version_id, old_pathname, pathname, actor_id, reviewer_id, reason, decision, note)
-    VALUES (${site}, ${collection}, ${id}, ${version}, ${old}, ${path}, ${actor}, ${reviewer}, ${change?.reason ?? null}, ${change?.decision ?? null}, ${change?.note ?? null})`)
+    actor_id: actor, reviewer_id: reviewer, reason: change?.reason ?? null, decision: change?.decision ?? null, note: change?.note ?? null,
+    publication_mode: mode, content_hash: contentHash })
+  await db.execute(sql`INSERT INTO route_events (site_id, collection, document_id, version_id, old_pathname, pathname, actor_id, reviewer_id, reason, decision, note, publication_mode, content_hash)
+    VALUES (${site}, ${collection}, ${id}, ${version}, ${old}, ${path}, ${actor}, ${reviewer}, ${change?.reason ?? null}, ${change?.decision ?? null}, ${change?.note ?? null}, ${mode}, ${contentHash})`)
   // No rows match once the database has derived the claim. They only apply to a
   // schema reverted below 20261127_100001 (disposable migrate:down), which keeps it operational.
   await db.execute(sql`UPDATE route_claims SET state = 'previous' WHERE site_id = ${site} AND collection = ${collection} AND document_id = ${id} AND state = 'published' AND pathname <> ${path}`)

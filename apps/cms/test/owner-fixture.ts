@@ -1,9 +1,21 @@
-/** TER-34 test helper. Some suites fabricate media already reviewed, published or
- * withdrawn to isolate what they test. Since 20261127_100001_db_authority only the
- * schema owner (outside the trust boundary) can do that, by disabling the media
- * authority triggers inside one transaction. These suites connect as the owner or
- * the image superuser; the runtime role cannot run this (see security.integration.ts).
- */
+import assert from 'node:assert/strict'
+import type { Payload } from 'payload'
+
+/** A separate owner connection for DDL and synthetic fixture setup only. */
+export function fixtureOwnerPool(payload: Payload) {
+  const connectionString = process.env.CMS_TEST_OWNER_DATABASE_URL
+  if (!connectionString) return payload.db.pool
+  const main = new URL(process.env.DATABASE_URL ?? '')
+  const owner = new URL(connectionString)
+  assert.match(main.pathname, /^\/illapa_(ter10|editorial|ter45)_test$/)
+  assert.equal(owner.username, 'illapa_owner')
+  assert.equal(owner.host, main.host)
+  assert.equal(owner.pathname, main.pathname)
+  const { pg } = payload.db as unknown as { pg: { Pool: new (options: { connectionString: string; max: number }) => typeof payload.db.pool } }
+  return new pg.Pool({ connectionString, max: 2 })
+}
+
+/** Fabricate controlled media states without opening the runtime role's DDL privileges. */
 type Client = { query: (text: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }>; release: () => void }
 type Pool = { connect: () => Promise<unknown> }
 

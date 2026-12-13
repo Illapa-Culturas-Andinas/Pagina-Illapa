@@ -27,8 +27,9 @@ function privateHeaders(response: Response, status: number) {
 
 const action = (action: string, doc: DiagnosedDoc, content?: object) => ({ action, id: doc.id, expectedVersion: doc.version, ...(content ? { content } : {}) })
 
-export async function verifyDraftDiagnostics({ payload, rest, tokens, users, admin, site, asset, related, create, call }: {
+export async function verifyDraftDiagnostics({ payload, fixtureOwner, rest, tokens, users, admin, site, asset, related, create, call }: {
   payload: Payload
+  fixtureOwner: Payload['db']['pool']
   rest: string
   tokens: string[]
   users: TypedUser[]
@@ -73,7 +74,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
     body: JSON.stringify({ email: 'ter10-admin@example.test', password }) })
   assert.equal(adminLogin.status, 200)
   const adminToken = (await adminLogin.json()).token as string
-  privateHeaders(await get(page, adminToken), 403)
+  privateHeaders(await get(page, adminToken), 200)
 
   const temporary = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
     data: { user: outsider.id, site: site.id, role: 'editor' } })
@@ -82,9 +83,9 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
   privateHeaders(await get(page, tokens[3]), 403)
 
   // A locked user loses diagnostics immediately.
-  await payload.db.pool.query("UPDATE users SET lock_until=now()+interval '1 hour' WHERE id=$1", [editor.id])
+  await fixtureOwner.query("UPDATE users SET lock_until=now()+interval '1 hour' WHERE id=$1", [editor.id])
   try { privateHeaders(await get(page, tokens[0]), 403) }
-  finally { await payload.db.pool.query('UPDATE users SET lock_until=NULL WHERE id=$1', [editor.id]) }
+  finally { await fixtureOwner.query('UPDATE users SET lock_until=NULL WHERE id=$1', [editor.id]) }
 
   // Revocation that commits while content is being read must not be answered with diagnostics.
   const racing = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
@@ -115,7 +116,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
     const started = Date.now()
     privateHeaders(await draftDiagnostics(owner, 500), 503)
     assert.ok(Date.now() - started < 10000)
-    // A lookup that settles after the response starts no reference transaction.
+    // A late lookup never starts a reference transaction after the initial authority read.
     let release: () => void = () => {}
     let transactions = 0
     payload.findVersions = new Proxy(findVersions, { async apply(target, thisArg, args) {
@@ -131,7 +132,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
       privateHeaders(await draftDiagnostics(owner, 500), 503)
       release()
       await new Promise(resolve => setTimeout(resolve, 1500))
-      assert.equal(transactions, 0, 'abandoned diagnostics must not continue to related documents or media')
+      assert.equal(transactions, 1, 'abandoned diagnostics stop after the initial guarded authority read')
     } finally { payload.db.beginTransaction = beginTransaction }
   } finally { payload.findVersions = findVersions }
 
@@ -199,7 +200,7 @@ export async function verifyDraftDiagnostics({ payload, rest, tokens, users, adm
   privateHeaders(await get(page, tokens[0]), 403)
   await payload.update({ collection: 'sites', id: site.id, user: admin, overrideAccess: false, data: { status: 'active' } })
   privateHeaders(await get(page, tokens[0]), 200)
-  console.log('TER-43 HTTP: exact saved metadata-only diagnostics, all editorial states and semantic order passed; anonymous, foreign, revoked, admin-only, stale, timeout and archived denied')
+  console.log('TER-43 HTTP: exact saved metadata-only diagnostics, all editorial states and semantic order passed; explicit global administrators allowed; anonymous, foreign, revoked, stale, timeout and archived denied')
   return page
 }
 

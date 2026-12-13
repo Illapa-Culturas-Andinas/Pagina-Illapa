@@ -2,9 +2,10 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { loadVariant, type Manifest } from '../media/storage'
 import { PublicReadError, publicImageURL, type ImageQuery } from './query'
-import { projectSettings } from './settings'
+import { projectSettings, projectSettingsV2 } from './settings'
 import { projectTerm } from './term'
 import { projectRoute } from './v1'
+import { pageV2Variant } from './v2'
 import { publicSnapshot, type PublicContext } from './snapshot'
 
 /** Whether the projected response really offers this URL, wherever it sits. */
@@ -14,9 +15,20 @@ function offers(value: unknown, url: string): boolean {
 }
 
 function project(ctx: PublicContext, query: ImageQuery) {
-  if ('brand' in query) return projectSettings(ctx, query.siteId, { navigation: false })
+  if ('brand' in query) return query.brand === 'favicon'
+    ? projectSettingsV2(ctx, query.siteId, { navigation: false })
+    : projectSettings(ctx, query.siteId, { navigation: false })
   if ('term' in query) return projectTerm(ctx, query.siteId, query.model, query.term, { hierarchy: false })
-  return projectRoute(ctx, query.siteId, query.pathname, true)
+  return routeImages(ctx, query.siteId, query.pathname)
+}
+
+/** Images of unified pages that v1 cannot represent are offered by the v2
+ * projection of the same attested snapshot (same section indices). */
+async function routeImages(ctx: PublicContext, siteId: string, pathname: string) {
+  try { return await projectRoute(ctx, siteId, pathname, true) } catch (error) {
+    if (!(error instanceof PublicReadError) || error.status !== 404) throw error
+    return projectRoute(ctx, siteId, pathname, false, pageV2Variant)
+  }
 }
 
 /** The URL identifies a use in a published snapshot, never a media row or storage key. */

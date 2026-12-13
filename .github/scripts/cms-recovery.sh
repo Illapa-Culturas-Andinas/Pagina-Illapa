@@ -6,12 +6,15 @@ set -euo pipefail
 test "${CI:-}" = true
 test "${DATABASE_URL##*/}" = illapa_cms
 pg() { docker exec "$POSTGRES_SERVICE_ID" "$@"; }
-base_url="${DATABASE_URL%/*}"
-snapshot() {
-  # Ignore pg_dump's random restriction key; do not print credential hashes.
-  pg pg_dump -U illapa -d "$1" --data-only --inserts --no-owner --no-privileges |
-    sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d' ' -f1
+# Restores run as the schema owner; reapply the authoritative role matrix.
+restore_roles() {
+  docker exec -i -e ILLAPA_DB_OWNER_PASSWORD -e ILLAPA_DB_APP_PASSWORD -e ILLAPA_DB_READONLY_PASSWORD "$POSTGRES_SERVICE_ID" \
+    psql -U illapa -d "$1" -v ON_ERROR_STOP=1 -q -f - < infrastructure/database/roles.sql
+  DATABASE_URL="${DATABASE_URL%/*}/$1" pnpm --filter @illapa/cms attestation:key
 }
+base_url="${DATABASE_URL%/*}"
+source .github/scripts/database-data-hash.sh
+snapshot() { database_data_hash "$1"; }
 
 pg pg_dump -U illapa -d illapa_cms -Fc -f /tmp/ter8-before.dump
 before="$(snapshot illapa_cms)"
@@ -21,8 +24,9 @@ if ILLAPA_ALLOW_DESTRUCTIVE_DOWN=disposable-only ILLAPA_DISPOSABLE_DATABASE=illa
 fi
 test "$(snapshot illapa_cms)" = "$before"
 clone="illapa_disposable_$(openssl rand -hex 16)"
-pg createdb -U illapa "$clone"
-pg pg_restore -U illapa -d "$clone" --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
+pg createdb -U illapa -O illapa_owner "$clone"
+pg pg_restore -U illapa --role=illapa_owner -d "$clone" --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
+restore_roles "$clone"
 test "$(snapshot "$clone")" = "$before"
 export DATABASE_URL="$base_url/$clone"
 pnpm --filter @illapa/cms db:preflight
@@ -54,15 +58,16 @@ pnpm --filter @illapa/cms migrate
 test "$(pg psql -U illapa -d "$clone" -Atc 'SELECT count(*) FROM users')" = 0
 
 # Recovery uses a new empty database; the source and down/up clone are retained.
-pg createdb -U illapa illapa_recovered
-pg pg_restore -U illapa -d illapa_recovered --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
+pg createdb -U illapa -O illapa_owner illapa_recovered
+pg pg_restore -U illapa --role=illapa_owner -d illapa_recovered --exit-on-error --no-owner --no-privileges /tmp/ter8-before.dump
+restore_roles illapa_recovered
 test "$(snapshot illapa_recovered)" = "$before"
 DATABASE_URL="$base_url/illapa_recovered" pnpm --filter @illapa/cms db:preflight
 test "$(pg psql -U illapa -d illapa_recovered -Atc "SELECT count(*) FROM users WHERE role='administrator'")" = 1
 test "$(pg psql -U illapa -d illapa_recovered -Atc "SELECT market FROM sites WHERE site_id='illapa-en'")" = global
 
 # An untracked pre-existing schema must survive both checks untouched.
-pg createdb -U illapa illapa_untracked
+pg createdb -U illapa -O illapa_owner illapa_untracked
 pg psql -U illapa -d illapa_untracked -v ON_ERROR_STOP=1 -c "CREATE TABLE legacy_keep (id integer PRIMARY KEY, value text); INSERT INTO legacy_keep VALUES (1, 'preserve-me');"
 export DATABASE_URL="$base_url/illapa_untracked"
 if pnpm --filter @illapa/cms db:preflight; then

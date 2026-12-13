@@ -6,11 +6,12 @@ import { randomUUID } from 'node:crypto'
 import { APIError, createLocalReq, getPayload, type CollectionSlug, type TypedUser } from 'payload'
 import config from './editorial.config'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
-import { ownerFixture } from './owner-fixture'
+import { fixtureOwnerPool, ownerFixture } from './owner-fixture'
 import { editorialCommand } from '../src/editorial/workflow'
 import type { Site } from '../src/payload-types'
 
 const payload = await getPayload({ config })
+const fixtureOwner = fixtureOwnerPool(payload)
 const slug = 'travel-resources' as CollectionSlug
 assert.equal(payload.collections[slug].config.custom?.illapaEditorial?.routable, false)
 const password = 'ter9-disposable-integration-password'
@@ -78,9 +79,9 @@ try {
   try {
     await assert.rejects(() => local({ ...editor, id: 2147483000 }, create), authenticationDenied)
     await assert.rejects(() => local({ ...editor, collection: 'media' } as unknown as TypedUser, create), authenticationDenied)
-    await payload.db.pool.query("UPDATE users SET lock_until = CURRENT_TIMESTAMP + interval '1 hour' WHERE id=$1", [editor.id])
+    await fixtureOwner.query("UPDATE users SET lock_until = CURRENT_TIMESTAMP + interval '1 hour' WHERE id=$1", [editor.id])
     try { await assert.rejects(() => local(editor, create), authenticationDenied) }
-    finally { await payload.db.pool.query('UPDATE users SET lock_until=NULL WHERE id=$1', [editor.id]) }
+    finally { await fixtureOwner.query('UPDATE users SET lock_until=NULL WHERE id=$1', [editor.id]) }
     await blocker.query('BEGIN')
     await blocker.query('UPDATE illapa_authority_guard SET revision = revision + 1 WHERE id=1')
     await assert.rejects(() => Promise.race([
@@ -116,11 +117,10 @@ try {
   }
   console.log('TER-9 review P2: existing inaccessible and nonexistent Sites have identical REST status and body')
   await assert.rejects(() => local(outsider, create))
-  await assert.rejects(() => local(admin, create), 'global administrator has no implicit editorial role')
   const response = await http('travel-resources/editorial', 'POST', tokens[0], create)
   assert.equal(response.status, 200, await response.text())
   // Read again via Local API after REST creation; immutable server ledger supplies IDs.
-  const ledger = await payload.db.pool.query<{ document_id: string; version_id: string }>('SELECT document_id, version_id FROM editorial_resources')
+  const ledger = await payload.db.pool.query<{ document_id: string; version_id: string }>('SELECT document_id, version_id FROM editorial_resources WHERE site_id = $1', [sites[0].id])
   let doc = { id: ledger.rows[0].document_id, version: ledger.rows[0].version_id }
   for (const target of ['categories', 'tags'] as const) {
     const other = await http(target + '/editorial', 'POST', tokens[3], { ...create, siteId: 'illapa-other' })
@@ -138,6 +138,7 @@ try {
   }
   for (const token of [undefined, tokens[3]]) await denied(await http(`travel-resources/${doc.id}?draft=true`, 'GET', token))
   assert.equal((await http(`travel-resources/${doc.id}?draft=true`, 'GET', tokens[0])).status, 200)
+  assert.equal(String((await payload.findByID({ collection: slug, id: doc.id, user: admin, overrideAccess: false, draft: true })).id), doc.id)
   for (const overrideAccess of [false, true]) {
     await assert.rejects(() => payload.update({ collection: slug, id: doc.id, user: editor, overrideAccess, data: { _status: 'published' } as never }))
     await assert.rejects(() => payload.restoreVersion({ collection: slug, id: doc.version, user: editor, overrideAccess }))
@@ -217,9 +218,10 @@ try {
   await denied(await http('travel-resources/editorial', 'POST', tokens[1], command('approve', doc)))
   await local(reviewer2, command('approve', doc))
   // Hold the actual authority guard, revoke, and queue a publish behind it.
-  const client = await payload.db.pool.connect()
+  const client = await fixtureOwner.connect()
   try {
     await client.query('BEGIN')
+    const { rows: [writer] } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')
     await client.query('UPDATE illapa_authority_guard SET revision = revision + 1 WHERE id=1')
     await client.query("SELECT set_config('illapa.actor', $1, true)", [String(admin.id)])
     await client.query('DELETE FROM site_memberships WHERE id=$1', [publisherGrant.id])
@@ -227,12 +229,9 @@ try {
     const checked = assert.rejects(() => pending)
     let queued = false
     for (let attempt = 0; attempt < 200 && !queued; attempt++) {
-      // PostgreSQL caches activity information inside a transaction. Refresh
-      // the observer snapshot so a request arriving after the first poll is seen.
-      await client.query('SELECT pg_stat_clear_snapshot()')
-      const waiting = await client.query<{ queued: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+      const waiting = await payload.db.pool.query<{ queued: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
         WHERE wait_event_type = 'Lock' AND query LIKE 'UPDATE illapa_authority_guard SET revision%'
-        AND pid <> pg_backend_pid()) AS queued`)
+        AND $1 = ANY(pg_blocking_pids(pid))) AS queued`, [writer.pid])
       queued = waiting.rows[0].queued
       if (!queued) await setTimeout(10)
     }
@@ -295,7 +294,7 @@ try {
   for (const siteId of [lifecycleSite.siteId, 'missing-site']) {
     const response = await http('travel-resources/editorial', 'POST', tokens[3], { ...create, siteId })
     assert.equal(response.status, 403)
-    assert.deepEqual(await response.json(), { errors: [{ message: 'Editorial resource unavailable' }] })
+    assert.deepEqual(await response.json(), { errors: [{ message: 'Recurso editorial no disponible.' }] })
   }
   await payload.update({ collection: 'sites', id: lifecycleSite.id, user: admin, overrideAccess: false, data: { status: 'draft' } })
   lifecycleDoc = await local(editor, command('edit', lifecycleDoc, { content: { title: 'Reviewed while site is draft' } }))
@@ -316,8 +315,8 @@ try {
     for (let attempt = 0; attempt < 200 && !queued; attempt++) {
       await siteLocker.query('SELECT pg_stat_clear_snapshot()')
       const waiting = await siteLocker.query<{ queued: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-        WHERE wait_event_type='Lock' AND query LIKE 'SELECT status FROM sites%'
-        AND pid <> pg_backend_pid()) AS queued`)
+        WHERE datname = current_database() AND pid <> pg_backend_pid()
+          AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS queued`)
       queued = waiting.rows[0].queued
       if (!queued) await setTimeout(10)
     }
@@ -338,11 +337,11 @@ try {
   // effective withdrawal view without writing binaries or touching production.
   // TER-34: reviewed media rows are fabricated as the schema owner (ownerFixture).
   const fixtureMedia = async (siteId: number, kind: 'image' | 'document', state: 'draft' | 'published' | 'returned') => {
-    const id = Number(await ownerFixture(payload.db.pool, async client => (await client.query(`INSERT INTO media
+    const id = Number(await ownerFixture(fixtureOwner, async client => (await client.query(`INSERT INTO media
       (site_id,rights_holder,license,rights_evidence,revision,state,author_id,manifest)
       VALUES ($1,'Fixture','Test only','Generated fixture',$2,$3,$4,$5::jsonb) RETURNING id`,
     [siteId, randomUUID(), state, editor.id, JSON.stringify(kind === 'image' ? { original: 'fixture' } : { document: 'fixture' })])).rows[0].id))
-    await payload.db.pool.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en',$2,'Fixture alt')",
+    await fixtureOwner.query("INSERT INTO media_locales (_parent_id,_locale,title,alt) VALUES ($1,'en',$2,'Fixture alt')",
       [id, state === 'published' && kind === 'image' ? 'Workspace image' : `Fixture ${state} ${kind} ${id}`])
     return id
   }
@@ -360,10 +359,10 @@ try {
   let mediaDoc = await local(editor, mediaCreate(pendingImage))
   await assert.rejects(() => local(editor, command('submit', mediaDoc)), 'pending media cannot enter review')
   await denied(await http('travel-resources/editorial', 'POST', tokens[0], command('submit', mediaDoc)))
-  await ownerFixture(payload.db.pool, client => client.query("UPDATE media SET state='published' WHERE id=$1", [pendingImage]))
+  await ownerFixture(fixtureOwner, client => client.query("UPDATE media SET state='published' WHERE id=$1", [pendingImage]))
   await remote(tokens[0], command('submit', mediaDoc))
   await local(reviewer2, command('approve', mediaDoc))
-  await ownerFixture(payload.db.pool, client => client.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)',
+  await ownerFixture(fixtureOwner, client => client.query('INSERT INTO media_withdrawals (media_id,actor_id,reason) VALUES ($1,$2,$3)',
     [pendingImage, publisher.id, 'Fixture rights withdrawn after approval']))
   await assert.rejects(() => local(publisher, command('publish', mediaDoc)), 'withdrawn media must invalidate approval')
   await denied(await http('travel-resources/editorial', 'POST', tokens[2], command('publish', mediaDoc)))
@@ -396,4 +395,7 @@ try {
   const credentials = await payload.db.pool.query<{ email: string; salt: string; hash: string }>('SELECT email, salt, hash FROM users')
   for (const value of [password, ...tokens, ...credentials.rows.flatMap(row => [row.email, row.salt, row.hash])]) assert.ok(!logs.includes(value), 'Secret in server logs')
   console.log('TER-9: PostgreSQL 17, native versions, REST/Local API, role isolation, immutable audit, stale approval, concurrent review/edit/publish and queued revocation passed')
-} finally { await payload.destroy() }
+} finally {
+  if (fixtureOwner !== payload.db.pool) await fixtureOwner.end()
+  await payload.destroy()
+}

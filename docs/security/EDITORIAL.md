@@ -4,30 +4,34 @@ Base reutilizable para el CMS de Illapa, sobre Payload **3.93.0** y PostgreSQL *
 
 ## Membresías y permisos
 
-`site-memberships` guarda una concesión por `(user, site, role)`, con índice único compuesto e índices de usuario/sitio. La relación apunta a Sites y su `siteId` inmutable; el idioma no interviene en la autorización. Un usuario puede tener varios roles y pertenecer a varios sitios. No existe herencia entre sitios ni privilegios editoriales implícitos para administradores globales.
+`site-memberships` guarda una concesión por usuario, sitio y rol configurable. `global-grants` concede roles globales, incluidas las capacidades de plantillas. Un usuario puede acumular roles de un sitio. Cada decisión utiliza la autoridad vigente. El administrador global recibe todas las capacidades en los sitios no archivados y en los módulos globales. El idioma del contenido sigue el sitio activo.
+
+Capacidades iniciales de los presets. Sus capacidades se pueden editar desde Usuarios.
 
 | Operación | Editor del sitio | Revisor del sitio | Publicador del sitio | Administrador global |
 | --- | --- | --- | --- | --- |
-| Leer contenido del sitio, incluidos borradores | Sí | Sí | Sí | Solo con membresía |
-| Crear/editar borrador | Sí | No | No | Solo con rol editor |
-| Solicitar revisión/devolver a borrador | Sí | No | No | Solo con rol editor |
-| Aprobar/rechazar | No | Sí, si no es autor | No | Solo con rol revisor y separación de autor |
-| Publicar versión aprobada | No | No | Sí | Solo con rol publicador |
+| Leer contenido del sitio, incluidos borradores | Sí | Sí | Sí | Sí, en sitios no archivados |
+| Crear/editar borrador | Sí | No | No | Sí |
+| Solicitar revisión/devolver a borrador | Sí | No | No | Sí |
+| Aprobar/rechazar | No | Sí, si no es autor | No | Sí, si no es autor |
+| Publicar versión aprobada | No | No | Sí | Sí |
 | Crear/revocar membresías | No | No | No | Sí, de otro usuario |
-| Editar una concesión existente | No | No | No | No: revocar y conceder |
-| Borrar contenido/restaurar versiones directamente | No | No | No | No |
+| Actualizar una membresía existente | No | No | No | Sí, de otra persona |
+| Publicar directamente | No (activable, ver abajo) | No | No | Sí, en sitios activos |
+
+El preset Editor no incluye de inicio `pages.publish.direct`. HU-05 (RF-16) lo activa por configuración, sin migración: un administrador añade la capacidad al rol y crea en cada sitio una revisión de la política de Páginas con publicación directa ([procedimiento](../runbooks/EDITOR_DIRECT_PUBLICATION.md)). Sin esa política del sitio la capacidad no tiene efecto. El historial de la página muestra el correo de quien publicó a cualquier persona que ya puede leer esa página.
 
 Estos permisos también están sujetos al ciclo de vida del sitio descrito abajo; tener una membresía no permite escribir en un sitio archivado ni publicar en un sitio draft.
 
 Combinar editor y revisor no permite aprobar una versión propia. El publicador puede ser autor si otra persona autorizada revisó la versión. Usuarios bloqueados o eliminados carecen de autoridad. El bootstrap CLI, los perfiles propios, las sesiones y la protección del último administrador de TER-8 se conservan.
 
-Solo un administrador global vigente puede conceder/revocar; tampoco puede cambiar sus propias concesiones. Si necesita un rol editorial, otro administrador debe concederlo. Las comprobaciones se repiten bajo bloqueo consultando PostgreSQL; no dependen del rol almacenado en un JWT antiguo. Los cambios de membresía dejan evidencia con actor, usuario afectado, sitio, rol, operación y fecha UTC.
+Una persona con gestión de membresías puede conceder las capacidades que posee en el ámbito de destino a una cuenta elegible. La aplicación vuelve a comprobar la cuenta y sus permisos en PostgreSQL bajo el bloqueo de autoridad. Los cambios de membresía dejan evidencia con actor, usuario, sitio, rol, operación y fecha UTC. Cada cuenta necesita a otra persona para cambiar sus concesiones. La gestión de cuentas, las reglas de recuperación y la elegibilidad para ejercer autoridad se describen en [Identidad y separación de funciones](IDENTITY_AUTHORITY.md).
 
 ## Rechazo temprano y errores externos
 
-El endpoint exige una identidad `users` válida antes de leer el cuerpo JSON. El servicio compartido hace la misma comprobación para Local API y consulta el usuario vigente, no bloqueado, mediante una lectura sin transacción. Una solicitud anónima, de otra colección, con usuario inexistente o bloqueado se rechaza antes de `beginTransaction` y antes del guard global. Esto es una barrera inicial, no una decisión de autorización: dentro de la transacción se vuelven a consultar la identidad actual y la membresía después de adquirir el bloqueo. Una revocación concurrente sigue siendo efectiva.
+El endpoint exige una identidad `users` válida antes de leer el cuerpo JSON. El servicio compartido hace la misma comprobación para Local API y consulta el usuario vigente, no bloqueado, mediante una lectura sin transacción. Una solicitud anónima, de otra colección, con usuario inexistente o bloqueado se rechaza antes de `beginTransaction` y antes del guard global. Esto es una barrera inicial, no una decisión de autorización: dentro de la transacción se vuelven a consultar la identidad y la capacidad efectiva después de adquirir el bloqueo. Una revocación concurrente sigue siendo efectiva.
 
-Para un actor sin el rol requerido, crear en un `siteId` inexistente y crear en uno existente sin acceso producen exactamente el mismo **403** y mensaje `Editorial resource unavailable`. La misma regla se aplica al lookup de documentos en comandos editoriales. El endpoint administrativo Sites conserva la política de TER-8 y también se prueba por REST contra IDs existentes/inexistentes con actores no administradores. No se promete igualdad de tiempos; se evita diferenciar existencia mediante código o cuerpo de respuesta. Los errores de ciclo de vida se emiten únicamente después de comprobar la membresía/rol.
+Para un actor sin la capacidad requerida, crear en un `siteId` inexistente y crear en uno existente sin acceso producen exactamente el mismo **403** y mensaje `Recurso editorial no disponible.`. La misma regla se aplica al lookup de documentos en comandos editoriales. El endpoint administrativo Sites conserva la política de TER-8 y también se prueba por REST contra IDs existentes/inexistentes con actores no administradores. No se promete igualdad de tiempos; se evita diferenciar existencia mediante código o cuerpo de respuesta. Los errores de ciclo de vida se emiten únicamente después de comprobar la membresía/rol.
 
 ## Ciclo de vida del sitio
 
@@ -41,7 +45,7 @@ Un rechazo por ciclo de vida devuelve **409**, no crea una revisión ni consume 
 
 El estado se lee bajo `SELECT ... FOR SHARE` en la fila de Sites y ese bloqueo se conserva hasta el commit. Si archivar está escribiendo primero, la publicación espera y observa `archived`; si el comando editorial adquirió primero el bloqueo compartido, el cambio de estado espera a su commit. Esto también cubre un cambio concurrente a `draft`. Se usan los controles de filas ya existentes de PostgreSQL, sin migración adicional ni alteración de las protecciones de TER-8.
 
-`active` habilita únicamente esta elegibilidad editorial privada. Ningún estado verifica dominios, modifica DNS ni activa rutas públicas; los dominios permanecen `pending`. Archivar no implementa retirada de una futura API pública: TER-13 todavía debe definir ese contrato. Actualmente toda lectura de contenido, incluso publicado/archivado, requiere membresía.
+`active` habilita únicamente esta elegibilidad editorial privada. Ningún estado verifica dominios, modifica DNS ni activa rutas públicas; los dominios permanecen `pending`. Archivar no implementa retirada de una futura API pública: TER-13 todavía debe definir ese contrato. La lectura editorial requiere una capacidad vigente en el ámbito del sitio.
 
 ## Transiciones
 
@@ -106,7 +110,7 @@ La colección `travel-resources` vive exclusivamente en `test/editorial.config.t
 
 Aplicar preflight, backup restaurado en clon y `pnpm --filter @illapa/cms migrate` según el [runbook PostgreSQL](../runbooks/POSTGRESQL.md). El down también exige la identidad desechable con OID/caducidad de TER-8 y elimina la nueva evidencia: nunca es rollback operativo. Recuperar mediante dump/restore a otra base, con código compatible. CI comprueba down/up de toda la cadena y restaura también un backup con versiones nativas, concesiones y eventos reales, comparando todos los datos y el trigger de inmutabilidad restaurado.
 
-Para revocar, un administrador distinto elimina la concesión con `DELETE /api/site-memberships/<id>` autenticado, o Local API con `user` y `overrideAccess: false`. No editar el rol. Comprobar la eliminación y `membership_events`, y repetir una operación con el JWT anterior: debe ser denegada para ese rol/sitio. Antes de eliminar una cuenta con concesiones, revocarlas explícitamente. Un sitio referenciado por revisiones no se elimina: archivarlo. Los enlaces requeridos y la auditoría no deben eliminarse por cascada.
+Para revocar, un operador autorizado elimina la concesión con `DELETE /api/site-memberships/<id>` autenticado, o Local API con `user` y `overrideAccess: false`. Para modificarla, abre la membresía en el panel y guarda el nuevo rol. PostgreSQL conserva en la misma transacción la revocación y el alta. Comprobar la eliminación y `membership_events`, y repetir una operación con el JWT anterior: debe ser denegada para ese rol/sitio. Antes de eliminar una cuenta con concesiones, revocarlas explícitamente. Un sitio referenciado por revisiones no se elimina: archivarlo. Los enlaces requeridos y la auditoría no deben eliminarse por cascada.
 
 ## Evidencia y riesgos para Code Review
 
@@ -146,6 +150,8 @@ En **Editorial Policies**, cree una fila con el mismo Site ID, el modelo y la si
 
 El historial del endpoint privado del workspace devuelve `policy_id`, `policy_revision`, `required_reviewers`, `independent_publisher`, `extra_reviewer_role` y `review_only` en el evento de envío. Una referencia nula representa el flujo TER-9. La presentación del quórum en EditorialWorkspace queda pendiente. Véase [ADR-006](../adr/ADR-006-editorial-policies.md).
 
+En **Políticas editoriales**, active **Permitir publicación directa** para Páginas. Puede seleccionar perfiles concretos o dejar la lista vacía para todos los perfiles. La versión más reciente rige la operación directa. El modo directo admite un borrador vigente en sitio activo. Requiere `pages.publish.direct` para los miembros y está disponible para los administradores globales. El evento conserva el modo y la versión exacta. La ruta conserva la huella verificable y el revisor queda vacío en modo directo. [ADR-008](../adr/ADR-008-authorization-and-publication.md).
+
 ## TER-42 · Registros declarativos en el flujo editorial
 
-Los registros declarativos usan las mismas tablas de estado, revisiones y eventos, la misma separación de funciones y las políticas TER-44 (modelo `declarative-entries`), mediante `POST /api/declarative-entries/workflow`. La revisión es la copia inmutable de `declarative_events` con su huella. Diferencias: ningún autor de alguna revisión del registro puede revisarlo; existen `withdraw` y `archive`, reservadas a `publisher`. La lectura pública exige además una decisión de exposición gobernada, de cuatro ojos, sobre la versión exacta del tipo. El administrador global no gana roles de sitio ni salta la aprobación. Detalle, límites y decisiones pendientes en [ADR-004](../adr/ADR-004-declarative-content.md).
+Los registros declarativos usan las mismas tablas de estado, revisiones y eventos, la misma separación de funciones y las políticas TER-44 (modelo `declarative-entries`), mediante `POST /api/declarative-entries/workflow`. La revisión es la copia inmutable de `declarative_events` con su huella. Diferencias: ningún autor de alguna revisión del registro puede revisarlo; existen `withdraw` y `archive`, sujetas a `pages.publish`. La lectura pública exige además una decisión de exposición gobernada, de cuatro ojos, sobre la versión exacta del tipo. El administrador global puede ejercer las capacidades del flujo conservando sus requisitos de revisión. Detalle, límites y decisiones pendientes en [ADR-004](../adr/ADR-004-declarative-content.md).

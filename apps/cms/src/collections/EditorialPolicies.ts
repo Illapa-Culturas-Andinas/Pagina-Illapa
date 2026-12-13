@@ -1,8 +1,12 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Access, type CollectionBeforeOperationHook, type CollectionConfig, type Field, type PayloadRequest } from 'payload'
 import { isAdministrator } from '../access/administrator'
+import { requireAuthorityRecipient } from '../access/separationOfDuties'
 import { currentActor, lockAuthority } from '../editorial/authority'
-import { editorialTypes } from './content/fields'
+import { readAuthority, requireSiteCapability, siteScope } from '../access/permissions'
+import { attestAuthorityActor } from '../operations/identityAttestation'
+import { editorialTypes, pageProfiles } from './content/fields'
+import { isProfileKey } from '../profiles/model'
 import { assertSameOrigin } from '../editorial/workspace'
 
 function guard(fields: string[]): CollectionBeforeOperationHook {
@@ -27,67 +31,96 @@ async function siteStatus(db: Awaited<ReturnType<typeof lockAuthority>>, siteKey
   if (!site) throw new APIError('Unknown Site ID', 400)
   return site.status
 }
-const siteField: Field = { name: 'siteKey', type: 'text', required: true, label: 'Site ID' }
-const actorField: Field = { name: 'actor', type: 'number', admin: { readOnly: true } }
+const siteField: Field = { name: 'siteKey', type: 'text', required: true, label: 'Identificador del sitio' }
+const actorField: Field = { name: 'actor', label: 'Actor', type: 'number', admin: { readOnly: true } }
 
 async function delegatedSites(req: PayloadRequest): Promise<string[]> {
-  if (req.user?.collection !== 'users') return []
-  const { rows } = await req.payload.db.pool.query<{ site_key: string }>(
-    'SELECT site_key FROM editorial_policy_managers WHERE user_id=$1', [req.user.id])
-  return rows.map(row => row.site_key)
+  return (await siteScope(req, 'policies.manage', true)).map(site => site.site_id)
 }
 
 const read: Access = async ({ req }) => {
-  if (await isAdministrator({ req })) return true
+  if (req.user?.collection !== 'users') return false
   const sites = await delegatedSites(req)
-  return sites.length ? { siteKey: { in: sites } } : false
+  const archived = await readAuthority(req, async (db, actor) =>
+    (await db.execute<{ site_id: string }>(sql`SELECT site_id FROM sites
+      WHERE status = 'archived' AND illapa_is_administrator(${actor})`)).rows)
+  const readable = [...new Set([...sites, ...archived.map(site => site.site_id)])]
+  return readable.length ? { siteKey: { in: readable } } : false
 }
 
 export const PolicyDelegations: CollectionConfig = {
-  slug: 'policy-delegations', disableDuplicate: true, graphQL: false,
-  admin: { defaultColumns: ['siteKey', 'user', 'decision', 'actor', 'createdAt'] },
+  slug: 'policy-delegations', labels: { singular: 'Delegación de políticas', plural: 'Delegaciones de políticas' }, disableDuplicate: true, graphQL: false,
+  admin: { defaultColumns: ['siteKey', 'user', 'decision', 'actor', 'createdAt'],
+    description: 'Registre una decisión de delegación o revocación de políticas en un solo sitio. Las decisiones previas permanecen en el historial.' },
   access: { read: isAdministrator, create: isAdministrator, update: deny, delete: deny },
   hooks: {
     beforeOperation: [guard(['user', 'decision', 'siteKey'])],
     beforeChange: [async ({ req, data }) => {
       const db = await lockAuthority(req)
       const actor = await currentActor(req)
-      if (actor.role !== 'administrator' || actor.id === Number(data.user)) throw new APIError('Independent administrator required', 403)
+      if (actor.role !== 'administrator' || actor.id === Number(data.user)) throw new APIError('Se requiere otro administrador global.', 403)
+      if (data.decision === 'grant') await requireAuthorityRecipient(db, Number(data.user))
       // Revocation stays available on archived sites.
-      if (await siteStatus(db, data.siteKey) === 'archived' && data.decision === 'grant') throw new APIError('Archived site', 409)
+      if (await siteStatus(db, data.siteKey) === 'archived' && data.decision === 'grant') throw new APIError('El sitio está archivado.', 409)
+      await attestAuthorityActor(db, actor.id)
       return { ...data, actor: actor.id }
     }],
   },
-  fields: [siteField, { name: 'user', type: 'relationship', relationTo: 'users', required: true },
-    { name: 'decision', type: 'select', required: true, options: ['grant', 'revoke'] }, actorField],
+  fields: [siteField, { name: 'user', label: 'Cuenta', type: 'relationship', relationTo: 'users', required: true },
+    { name: 'decision', label: 'Decisión', type: 'select', required: true,
+      options: [{ label: 'Delegar', value: 'grant' }, { label: 'Revocar', value: 'revoke' }] }, actorField],
 }
 
 export const EditorialPolicies: CollectionConfig = {
-  slug: 'editorial-policies', disableDuplicate: true, graphQL: false,
-  admin: { defaultColumns: ['siteKey', 'model', 'revision', 'reviewers', 'actor'] },
-  access: { read, create: async ({ req }) => await isAdministrator({ req }) || (await delegatedSites(req)).length > 0,
+  slug: 'editorial-policies', labels: { singular: 'Política editorial', plural: 'Políticas editoriales' }, disableDuplicate: true, graphQL: false,
+  admin: { defaultColumns: ['siteKey', 'model', 'profile', 'revision', 'reviewers', 'actor'],
+    description: 'Las políticas definen la revisión y publicación futuras por sitio, tipo de contenido y, para páginas, perfil. Cada cambio se registra como una versión nueva.' },
+  access: { read, create: async ({ req }) => (await delegatedSites(req)).length > 0,
     update: deny, delete: deny },
-  indexes: [{ fields: ['siteKey', 'model', 'revision'], unique: true }],
+  // Uniqueness of (siteKey, model, profile, revision), NULL profile included, is a
+  // PostgreSQL expression index (migration 20261207_010000_profiles).
   hooks: {
-    beforeOperation: [guard(['siteKey', 'model', 'reviewers', 'revision', 'independentPublisher', 'extraReviewerRole', 'reviewOnly'])],
+    beforeOperation: [guard(['siteKey', 'model', 'profile', 'reviewers', 'revision', 'independentPublisher', 'extraReviewerRole', 'reviewOnly', 'allowDirect', 'directProfiles'])],
     beforeChange: [async ({ req, data }) => {
       const db = await lockAuthority(req)
       const actor = await currentActor(req)
-      if (actor.role !== 'administrator') {
-        const grant = await db.execute(sql`SELECT 1 FROM editorial_policy_managers WHERE site_key=${data.siteKey} AND user_id=${actor.id}`)
-        if (!grant.rows.length) throw new APIError('Policy authority required', 403)
-      }
-      if (await siteStatus(db, data.siteKey) === 'archived') throw new APIError('Archived site', 409)
+      const { rows: [site] } = await db.execute<{ id: number }>(sql`SELECT id FROM sites WHERE site_id = ${data.siteKey}`)
+      if (!site) throw new APIError('Indique un sitio válido.', 400)
+      await requireSiteCapability(req, site.id, 'policies.manage')
+      if (await siteStatus(db, data.siteKey) === 'archived') throw new APIError('El sitio está archivado.', 409)
+      // Revisions are consecutive per scope: site × collection × profile (NULL: the collection).
+      const profile = typeof data.profile === 'string' && data.profile ? data.profile : null
       const latest = await db.execute<{ revision: number }>(sql`SELECT revision FROM editorial_policies WHERE site_key=${data.siteKey}
-        AND model=${data.model} ORDER BY revision DESC LIMIT 1`)
-      if (data.revision !== Number(latest.rows[0]?.revision ?? 0) + 1) throw new APIError('Next consecutive policy version required', 409)
-      return { ...data, actor: actor.id }
+        AND model=${data.model} AND profile IS NOT DISTINCT FROM ${profile} ORDER BY revision DESC LIMIT 1`)
+      if (data.revision !== Number(latest.rows[0]?.revision ?? 0) + 1) throw new APIError('Indique la siguiente versión consecutiva de la política.', 409)
+      await attestAuthorityActor(db, actor.id)
+      return { ...data, profile, actor: actor.id }
     }],
   },
-  fields: [siteField, { name: 'model', type: 'select', required: true, options: [...editorialTypes, 'site-settings', 'declarative-entries'] },
-    { name: 'revision', type: 'number', required: true, min: 1, validate: integer(2147483647) },
-    { name: 'reviewers', type: 'number', required: true, min: 1, max: 8, defaultValue: 1, validate: integer(8) },
-    { name: 'extraReviewerRole', type: 'select', options: ['editor', 'publisher'], label: 'Additional role required to approve' },
-    { name: 'reviewOnly', type: 'checkbox', defaultValue: false, label: 'Disable publication for this submission' },
-    { name: 'independentPublisher', type: 'checkbox', defaultValue: false, label: 'Require publisher distinct from author and reviewers' }, actorField],
+  fields: [siteField, { name: 'model', label: 'Tipo de contenido', type: 'select', required: true, options: [
+    ...editorialTypes.map(value => ({ value, label: ({ tours: 'Tours', destinations: 'Destinos', experiences: 'Experiencias',
+      articles: 'Artículos', pages: 'Páginas', categories: 'Categorías', tags: 'Etiquetas' })[value] })),
+    { label: 'Ajustes del sitio', value: 'site-settings' }, { label: 'Registros declarativos', value: 'declarative-entries' },
+  ] },
+    // ADR-006/007: a page profile may have its own policy; without one the policy
+    // of Páginas applies. Values: a built-in profile or `declarative:<clave>`.
+    { name: 'profile', type: 'text', label: 'Perfil de página (opcional)',
+      admin: { condition: data => data.model === 'pages', description: 'Vacío: política de todas las páginas. Ejemplos: tour, article, declarative:ficha-tecnica.' },
+      validate: (value: unknown, { siblingData }: { siblingData: unknown }) => value == null || value === '' ||
+        (siblingData as { model?: unknown }).model === 'pages' && isProfileKey(value) || 'Indique un perfil de página válido.' },
+    { name: 'revision', label: 'Número de versión', type: 'number', required: true, min: 1, validate: integer(2147483647) },
+    { name: 'reviewers', label: 'Aprobaciones requeridas', type: 'number', required: true, min: 1, max: 8, defaultValue: 1, validate: integer(8) },
+    { name: 'extraReviewerRole', type: 'select', label: 'Capacidad adicional para aprobar', options: [
+      { label: 'Editar borradores', value: 'editor' }, { label: 'Publicar versiones aprobadas', value: 'publisher' },
+    ] },
+    { name: 'reviewOnly', type: 'checkbox', defaultValue: false, label: 'Impedir publicación de esta ronda' },
+    { name: 'allowDirect', type: 'checkbox', defaultValue: false, label: 'Permitir publicación directa',
+      admin: { condition: data => data.model === 'pages' },
+      validate: (value, { siblingData }) => !value || (siblingData as { model?: unknown }).model === 'pages' || 'La publicación directa configurable se aplica a Páginas.' },
+    { name: 'directProfiles', type: 'json', defaultValue: [], label: 'Perfiles con publicación directa',
+      admin: { condition: data => data.model === 'pages' && data.allowDirect === true,
+        components: { Field: '/admin/users/PublicationProfiles#PublicationProfiles' } },
+      validate: (value, { siblingData }) => value == null || Array.isArray(value) && (value.length === 0 || (siblingData as { model?: unknown }).model === 'pages') &&
+        new Set(value).size === value.length && value.every(profile => pageProfiles.some(option => option.value === profile)) || 'Seleccione perfiles válidos.' },
+    { name: 'independentPublisher', type: 'checkbox', defaultValue: false, label: 'Exigir un publicador distinto del autor y de los revisores' }, actorField],
 }

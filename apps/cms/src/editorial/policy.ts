@@ -1,22 +1,36 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type PayloadRequest } from 'payload'
-import { requireRole, transactionDB } from './authority'
+import { currentActor, transactionDB } from './authority'
+import { additionalReviewCapability } from '../access/capabilities'
+import { requireSiteCapability } from '../access/permissions'
 import { quorumReached } from './reviewPolicy'
 
 type SubmissionPolicy = {
   id: string
   reviewers: number
   independent_publisher: boolean
-  extra_reviewer_role: string | null
+  extra_reviewer_role: keyof typeof additionalReviewCapability | null
   review_only: boolean
 }
 
-export async function selectedPolicy(req: PayloadRequest, site: number, slug: string) {
+/** ADR-006/007 policy scope (site × collection × profile): the latest revision
+ * for the page profile, else the latest for the collection. The same SQL
+ * function decides in the submission trigger, so both layers agree. */
+export async function selectedPolicy(req: PayloadRequest, site: number, slug: string, profile: string | null = null) {
   const db = await transactionDB(req)
-  const result = await db.execute<{ id: number }>(sql`SELECT p.id FROM editorial_policies p
-    JOIN sites s ON s.site_id=p.site_key WHERE s.id=${site} AND p.model::text=${slug}
-    ORDER BY p.revision DESC LIMIT 1`)
+  const result = await db.execute<{ id: number | null }>(sql`SELECT illapa_current_policy(s.site_id, ${slug}, ${profile}) AS id
+    FROM sites s WHERE s.id=${site}`)
   return result.rows[0]?.id ?? null
+}
+
+export async function directPublicationPolicy(req: PayloadRequest, site: number, collection: string, profile: unknown) {
+  const actor = await currentActor(req)
+  if (actor.role === 'administrator') return null
+  if (collection !== 'pages' || typeof profile !== 'string') throw new APIError('La política no permite la publicación directa.', 403)
+  const db = await transactionDB(req)
+  const { rows } = await db.execute<{ id: number | null }>(sql`SELECT illapa_direct_policy(${site}, ${collection}, ${profile}) AS id`)
+  if (!rows[0]?.id) throw new APIError('La política no permite la publicación directa para este perfil.', 403)
+  return rows[0].id
 }
 
 // The submit event identifies the round even when an editor returns and resubmits
@@ -31,13 +45,11 @@ export async function checkPolicy(req: PayloadRequest, slug: string, site: numbe
     JOIN editorial_policies p ON p.id=s.policy_id`)
   if (!policy) return 'approved'
   if (action === 'publish' && policy.review_only) throw new APIError('Policy does not allow publication', 409)
-  if (action === 'approve' && policy.extra_reviewer_role) await requireRole(req, site, policy.extra_reviewer_role)
-  const votes = await db.execute<{ actor_id: number; active: boolean }>(sql`SELECT actor_id, EXISTS (
-    SELECT 1 FROM site_memberships m JOIN users u ON u.id=m.user_id
-    WHERE m.user_id=e.actor_id AND m.site_id=${site} AND m.role='reviewer'
-    AND (${policy.extra_reviewer_role}::text IS NULL OR EXISTS (SELECT 1 FROM site_memberships extra
-      WHERE extra.user_id=m.user_id AND extra.site_id=m.site_id AND extra.role::text=${policy.extra_reviewer_role}))
-    AND (u.lock_until IS NULL OR u.lock_until<=CURRENT_TIMESTAMP)) AS active
+  const extra = policy.extra_reviewer_role ? additionalReviewCapability[policy.extra_reviewer_role] : null
+  if (action === 'approve' && extra) await requireSiteCapability(req, site, extra)
+  const votes = await db.execute<{ actor_id: number; active: boolean }>(sql`SELECT actor_id,
+    illapa_can_editorial(e.actor_id, ${site}, ${slug}, 'approve')
+      AND (${extra}::text IS NULL OR illapa_has_site_capability(e.actor_id, ${site}, ${extra})) AS active
     FROM editorial_events e WHERE ${scope} AND action='approve' AND id>${policy.id}`)
   if (votes.rows.some(v => !v.active || v.actor_id === author)) throw new APIError('Review authority changed; return and resubmit', 409)
   const reviewers = votes.rows.map(v => v.actor_id)

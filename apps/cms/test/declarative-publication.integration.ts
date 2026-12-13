@@ -11,6 +11,7 @@ import config from '../src/payload.config'
 import { declarativeFingerprint } from '../src/declarative/evidence'
 import { declarativeCommand } from '../src/declarative/publication'
 import { provisionAdministrator } from '../src/operations/provisionAdministrator'
+import { signDeclarativeFixture } from './declarative-actor-fixture'
 
 if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter42_test') throw new Error('Dedicated disposable TER-42 database required')
 const rest = process.env.CMS_TEST_REST_URL
@@ -42,7 +43,7 @@ async function raw(actor: number | undefined, ...statements: string[]) {
   const client = await payload.db.pool.connect()
   try {
     await client.query('BEGIN')
-    if (actor !== undefined) await client.query(`SELECT set_config('illapa.declarative_actor', $1, true)`, [String(actor)])
+    if (actor !== undefined) await signDeclarativeFixture(client, actor)
     for (const statement of statements) await client.query(statement)
     await client.query('COMMIT')
   } catch (error) { await client.query('ROLLBACK'); throw error } finally { client.release() }
@@ -178,7 +179,7 @@ try {
     expectStatus(await command(who, action, entry, revision), status, `${action} by ${who.user.email}`)
   const foreignEntry = await create(editor, onA.id, { title: 'Other site' })
   for (const action of ['submit', 'approve', 'reject', 'return', 'publish', 'withdraw', 'archive']) {
-    for (const who of [undefined, outsider, author, governor, delegate]) await expectStatus(await command(who, action, e1), 403, `${action} without membership`)
+    for (const who of [undefined, outsider, delegate]) await expectStatus(await command(who, action, e1), 403, `${action} without membership`)
   }
   const unknown = await expectStatus(await command(reviewer2, 'submit', 999999), 403, 'missing record')
   const foreign = await expectStatus(await command(reviewer2, 'submit', foreignEntry), 403, 'record of a site without that role')
@@ -307,7 +308,8 @@ try {
   assert.equal(status.visible, true)
   assert.deepEqual(status.actions, ['withdraw', 'archive'])
   assert.ok(!JSON.stringify(status).includes('Unreviewed draft'), 'status carries no values')
-  for (const who of [undefined, outsider, author, governor]) await expectStatus(await http('GET', `${entries}/workflow?id=${e1.id}`, who), 403, 'status denied')
+  for (const who of [undefined, outsider]) await expectStatus(await http('GET', `${entries}/workflow?id=${e1.id}`, who), 403, 'status denied')
+  for (const who of [author, governor]) await expectStatus(await http('GET', `${entries}/workflow?id=${e1.id}`, who), 200, 'administrator workflow status')
   await step(publisher, 'archive', draft)
   await publicJSON(`record?siteId=ter42-b&type=${key}&id=${e1.id}`, 404)
   await expectStatus(await http('PATCH', `${entries}/${e1.id}`, editor, { revision: draft.revision, values }), 409, 'archived record edit')
@@ -350,17 +352,19 @@ try {
   await payload.db.updateOne({ collection: 'users', id: publisher.id, data: { lockUntil: null } })
   const local = async (who: Actor | undefined, input: object) => declarativeCommand(await createLocalReq({ user: who?.user }, payload), input)
   await assert.rejects(() => local(undefined, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /Authentication required/)
-  await assert.rejects(() => local(author, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /unavailable/)
+  await assert.rejects(() => local(outsider, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /Recurso editorial no disponible\./)
   const nested = await createLocalReq({ user: publisher.user }, payload)
   nested.transactionID = 'caller-owned'
   await assert.rejects(() => declarativeCommand(nested, { action: 'publish', id: revoked.id, expectedRevision: 1 }), /owns its transaction/)
   assert.equal((await local(publisher, { action: 'publish', id: revoked.id, expectedRevision: 1 })).state, 'published')
   assert.equal((await publicJSON(`records?siteId=ter42-a&type=${key}`, 200)).body.items.length, 1)
+  await payload.create({ collection: 'policy-delegations', user: author.user, data: { user: delegate.id, decision: 'grant', siteKey: 'ter42-a' } })
   await payload.update({ collection: 'sites', id: a, user: author.user, overrideAccess: false, data: { status: 'archived' } })
   await publicJSON(`records?siteId=ter42-a&type=${key}`, 404)
   await step(publisher, 'withdraw', revoked, 1, 409)
-  await expectStatus(await expose(governor, decision(onA.id, 'enable', 'x')), 409, 'enable on archived site')
-  await expectStatus(await expose(governor, decision(onA.id, 'disable', 'Closing the archived site')), 201, 'disable stays available on archived sites')
+  await expectStatus(await expose(delegate, decision(onA.id, 'enable', 'x')), 409, 'enable on archived site')
+  await expectStatus(await expose(governor, decision(onA.id, 'disable', 'Closing the archived site')), 403, 'no implicit authority on archived sites')
+  await expectStatus(await expose(delegate, decision(onA.id, 'disable', 'Closing the archived site')), 201, 'explicit authority can close archived exposure')
   await payload.update({ collection: 'sites', id: a, user: author.user, overrideAccess: false, data: { status: 'draft' } })
   // A site outside the public allowlist never reads, whatever its state.
   await expectStatus(await expose(governor, decision(onC.id, 'enable', 'Not allowlisted')), 201, 'expose on C')

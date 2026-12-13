@@ -2,7 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError } from 'payload'
 import { lockAuthority } from './authority'
 
-export const taxonomyMetadata = ['slug', 'sortOrder', 'indexIntent', 'image']
+export { taxonomyMetadata } from './fingerprint.ts'
 type DB = Awaited<ReturnType<typeof lockAuthority>>
 
 const normalizedSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/

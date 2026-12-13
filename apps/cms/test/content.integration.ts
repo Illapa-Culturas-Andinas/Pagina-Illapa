@@ -3,6 +3,7 @@ import Ajv from 'ajv'
 import openapi from '../../../packages/contracts/public-v1.openapi.json'
 import { PublicV1Client, PublicV1HttpError } from '../../../packages/contracts/public-v1.client.ts'
 import { verifyRouteEvidence } from './route-evidence.integration'
+import { fixtureOwnerPool } from './owner-fixture'
 import { verifyMedia } from './media.integration'
 import { verifyPolicies } from './policy.integration'
 import { verifyPublicContract } from './public-contract.integration'
@@ -21,6 +22,7 @@ if (new URL(process.env.DATABASE_URL || '').pathname !== '/illapa_ter10_test') t
 const rest = process.env.CMS_TEST_REST_URL
 assert.ok(rest, 'Real REST server required')
 const payload = await getPayload({ config })
+const fixtureOwner = fixtureOwnerPool(payload)
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
 const validatePublicWire = ajv.compile({ ...openapi, $ref: '#/components/schemas/PublicContentV1' })
 const password = 'ter10-disposable-editorial-password'
@@ -56,7 +58,7 @@ try {
   await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false, data: { user: outsider.id, site: sites[1].id, role: 'editor' } })
   const create = (type: ContentType, path: string, extra = {}) => call(editor, type, { action: 'create', siteId: 'ter10-en', content: fixture(type, path, extra) })
   const publish = async (type: EditorialType, doc: Doc) => { await call(editor, type, action('submit', doc)); await call(reviewer, type, action('approve', doc)); return call(publisher, type, action('publish', doc)) }
-  for (const user of [undefined, outsider, admin, reviewer]) await assert.rejects(() => call(user, 'pages', { action: 'create', siteId: 'ter10-en', content: fixture('pages', '/denied/') }))
+  for (const user of [undefined, outsider, reviewer]) await assert.rejects(() => call(user, 'pages', { action: 'create', siteId: 'ter10-en', content: fixture('pages', '/denied/') }))
   assert.equal((await http('/api/editorial/workspace')).status, 403)
   assert.equal((await http('/api/editorial/workspace?siteId=ter10-en', tokens[3])).status, 403)
   assert.equal((await http('/api/editorial/workspace?siteId=missing-site', tokens[3])).status, 403)
@@ -64,7 +66,7 @@ try {
   assert.equal(originDenied.status, 403)
   const dualRole = await payload.create({ collection: 'site-memberships', user: admin, overrideAccess: false,
     data: { user: editor.id, site: sites[0].id, role: 'reviewer' } })
-  const { asset, pending, withdraw } = await verifyMedia(payload, users, tokens, rest)
+  const { asset, pending, withdraw } = await verifyMedia(payload, users, tokens, rest, fixtureOwner)
   await payload.delete({ collection: 'site-memberships', user: admin, overrideAccess: false, id: dualRole.id })
   const mediaReferences = [{ asset, usage: 'gallery' }]
   await assert.rejects(() => create('pages', '/wrong-media-kind/', { mediaReferences: [{ asset, usage: 'document' }] }))
@@ -122,7 +124,16 @@ try {
     const term = (title: string, parent?: string) => call(editor, type, { action: 'create', siteId: 'ter10-en',
       content: { title, ...(parent ? { parent: Number(parent) } : {}) } })
     const foreign = await call(outsider, type, { action: 'create', siteId: 'ter10-other', content: { title: 'Foreign private term' } })
-    await assert.rejects(() => term('Invalid', foreign.id), /Referencia no disponible/)
+    if (type === 'categories') {
+      // Derivation treats a foreign category like an absent one.
+      for (const parent of [foreign.id, '2147483647']) {
+        await assert.rejects(() => term('Invalid', parent), {
+          status: 400, message: 'La categoría principal no existe en este sitio.',
+        })
+      }
+    } else {
+      await assert.rejects(() => term('Invalid', foreign.id), /Referencia no disponible/)
+    }
     const root = await term('Root')
     assert.equal((await http('/api/' + type + '/editorial', tokens[0], { action: 'create', siteId: 'ter10-en',
       content: { title: 'Duplicate', slug: ' RÓOT ' } })).status, 409)
@@ -139,9 +150,8 @@ try {
     const child = await term('Child', root.id)
     const leaf = await term('Leaf', child.id)
     if (type === 'categories') {
-      let deepest = leaf
-      for (let depth = 3; depth <= 20; depth++) deepest = await term('Depth ' + depth, deepest.id)
-      await assert.rejects(() => term('Beyond depth limit', deepest.id), /20 ancestros/)
+      const fourthLevel = await term('Depth 4', leaf.id)
+      await assert.rejects(() => term('Beyond depth limit', fourthLevel.id), { status: 400, message: /máximo 4 niveles/ })
     }
     await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(root.id) })), /propio padre/)
     await assert.rejects(() => call(editor, type, action('edit', root, { parent: Number(leaf.id) })), /ciclo/)
@@ -185,7 +195,8 @@ try {
     const data = await panel.json()
     assert.ok(data.choices[type].some((row: { id: number }) => row.id === Number(root.id)))
     assert.ok(!JSON.stringify(data).includes('Foreign private term'))
-    assert.deepEqual(data.fields.map((f: { name: string }) => f.name), ['title', 'slug', 'description', 'sortOrder', 'indexIntent', 'parent', 'image'])
+    assert.deepEqual(data.fields.map((f: { name: string }) => f.name), ['title', 'slug', 'description', 'sortOrder', 'indexIntent', 'parent', 'image',
+      ...(type === 'categories' ? ['landingPage', 'seoTitle', 'seoDescription'] : [])])
     assert.equal((await payload.db.pool.query('SELECT 1 FROM route_claims WHERE collection=$1', [type])).rowCount, 0)
     await assert.rejects(() => create('articles', '/invalid-assignment/', { [type]: [Number(foreign.id)] }), /Referencia no disponible/)
     await publish('articles', await create('articles', '/with-' + type + '/', { title: 'Article assigned to ' + type, [type]: [Number(child.id)] }))
@@ -347,7 +358,7 @@ try {
   await assert.rejects(() => call(editor, 'pages', action('edit', home, { pageKind: 'institutional' })), /portada/)
   const otherHome = await call(outsider, 'pages', { action: 'create', siteId: 'ter10-other', content: fixture('pages', '/', { title: 'Other site private home' }) })
   assert.ok(otherHome.id)
-  await verifyRouteEvidence(payload)
+  await verifyRouteEvidence(payload, fixtureOwner)
   const emptySelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [] }]
   const validSelection = [{ blockType: 'selection', heading: 'Required selection fixture', items: [{ relationTo: 'tours', value: Number(docs.tours!.id) }] }]
   for (const mode of ['Local API', 'REST']) {
@@ -380,7 +391,7 @@ try {
         // Simulate a legacy in-review snapshot accepted by the previous validator.
         // The native revision and hash are unchanged; current approval must refuse it.
         await payload.db.pool.query("UPDATE editorial_resources SET state='in-review' WHERE collection='pages' AND document_id=$1", [selection.id])
-        await payload.db.pool.query("INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action) VALUES('pages',$1,$2,$3,'submit')", [selection.id, selection.version, editor.id])
+        await fixtureOwner.query("INSERT INTO editorial_events(collection,document_id,version_id,actor_id,action) VALUES('pages',$1,$2,$3,'submit')", [selection.id, selection.version, editor.id])
         await assert.rejects(() => call(reviewer, 'pages', action('approve', selection)), /sections.items.*obligatorio/)
         assert.equal((await http('/api/pages/editorial', tokens[1], action('approve', selection))).status, 400)
         assert.equal((await payload.db.pool.query("SELECT count(*) FROM editorial_events WHERE collection='pages' AND document_id=$1 AND action='approve'", [selection.id])).rows[0].count, '0')
@@ -490,7 +501,7 @@ try {
   await publish('tours', related)
   const hub = await create('pages', '/hubs/salkantay-fixture/', { title: 'Salkantay commercial hub fixture', tours: [Number(related.id)] })
   await publish('pages', hub)
-  const diagnosedPage = await verifyDraftDiagnostics({ payload, rest, tokens, users, admin, site: sites[0], asset, related, create, call })
+  const diagnosedPage = await verifyDraftDiagnostics({ payload, fixtureOwner, rest, tokens, users, admin, site: sites[0], asset, related, create, call })
   for (const change of [{ itinerary: [{ stage: 2, title: 'Changed', description: rich('Changed itinerary') }] }, { faq: [{ question: 'Changed?', answer: 'Changed FAQ' }] }, { destinations: [] }]) {
     const before = await payload.findByID({ collection: 'tours', id: related.id, user: editor, overrideAccess: false, draft: false, depth: 0 })
     const edited = await call(editor, 'tours', action('edit', related, change))
@@ -737,4 +748,7 @@ try {
   // The fixtures must not leak into later suites: the test actors stop seeing the market sites.
   for (const id of homeGrants) await payload.delete({ collection: 'site-memberships', id, user: admin, overrideAccess: false })
   console.log('TER-13 market homes: anonymous v1 read, market isolation, published snapshots and read-only endpoint passed')
-} finally { await payload.destroy() }
+} finally {
+  if (fixtureOwner !== payload.db.pool) await fixtureOwner.end()
+  await payload.destroy()
+}

@@ -10,10 +10,20 @@ export type PublicContext = { payload: Payload; req: PayloadRequest; db: Payload
   bounded: <T>(work: Promise<T>) => Promise<T>
   /** Set only by the image route: canonical URL to media identity, never exposed. */
   images?: Map<string, string>
+  /** HU-04 · Set only by the draft preview: signs image URLs and reports how many
+   * media the draft uses that are not published yet. Never set on public reads. */
+  preview?: { sign: (mediaId: string, variant: string) => string; unpublishedMedia: number }
   readCache?: ReadCache }
 export const publicReadBudgetMs = 8000
 
-export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>) {
+/** Owner migration reconciliation may reuse its transaction before cutover.
+ * It never commits it; HTTP readers still own their bounded MVCC snapshot. */
+export function transactionReadContext(payload: Payload, req: PayloadRequest, db: Payload['db']['drizzle']): PublicContext {
+  return { payload, req, db, checkBudget: async () => {}, bounded: work => work }
+}
+
+export async function publicSnapshot<T>(payload: Payload, read: (ctx: PublicContext) => Promise<T>, context?: PublicContext) {
+  if (context) return read(context)
   const deadline = Date.now() + publicReadBudgetMs
   return withinDeadline(attempts(payload, read, deadline), deadline)
 }

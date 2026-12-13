@@ -1,6 +1,8 @@
 import { PublicReadError } from './query.ts'
 import { galleryItems, type PageBlockType, type PublicCollection, type PublicImage, type PublicLink, type RichNode } from './contract.ts'
 import type { Payload } from 'payload'
+import { v2OnlyBlocks } from '../collections/content/blocks.ts'
+import { v1PageKinds } from '../profiles/model.ts'
 
 type Row = Record<string, unknown>
 type Media = { kind: string; title: string; alt: string }
@@ -118,10 +120,21 @@ export function contentMedia(data: Row, { image }: Pick<Context, 'image'>) {
     gallery: rows.filter(row => row.usage === 'gallery').map((row, item) => image({ slot: 'gallery', item }, id(row.asset), row.alt)) }
 }
 
+const compositionValue = (value: unknown) => value === true || typeof value === 'string' && value !== ''
+
 export function pageSections(data: Row): { block: BlockProjection; row: Row }[] {
   const sections = data.sections ?? []
   if (!Array.isArray(sections) || sections.length > 100) throw new PublicReadError(503)
+  // TER-46/47: v1 is frozen and has no notion of linked templates, hidden
+  // instances or anchored local components. A page using any of them is not
+  // representable in v1 (as with v2-only blocks), so v1 never serves hidden data.
+  if (data.template != null || sections.some(row => record(row) && ['slot', 'placement', 'anchor', 'hidden'].some(key => compositionValue(row[key])))) {
+    throw new PublicReadError(404)
+  }
   return sections.map(row => {
+    // ADR-007 §2.8: v1 is frozen. Components of the v2 catalog are valid content
+    // that v1 cannot represent: the page is unavailable through v1, not corrupt.
+    if (record(row) && (row.blockType === 'governed-image' && row.source === 'external' || typeof row.blockType === 'string' && v2OnlyBlocks.includes(row.blockType))) throw new PublicReadError(404)
     if (!record(row) || typeof row.blockType !== 'string' || !Object.hasOwn(blocks, row.blockType)) throw new PublicReadError(503)
     return { block: blocks[row.blockType as PageBlockType], row }
   })
@@ -167,9 +180,17 @@ const models: { readonly [K in PublicCollection]: ModelProjection<K> } = {
   pages: {
     collection: 'pages',
     sections: pageSections,
-    project: (data, context) => ({ pageKind: data.pageKind, sections: projectSections(context) }),
+    project: (data, context) => {
+      // Only the v1 page kinds are representable: 'generic' and the ADR-007
+      // profiles are served by v2 (ADR-007 §2.8, v1 is frozen).
+      if (!isV1Page(data)) throw new PublicReadError(404)
+      return { pageKind: data.pageKind, sections: projectSections(context) }
+    },
   },
 }
+
+/** Whether the frozen v1 contract represents this unified page snapshot. */
+export const isV1Page = (data: Row) => typeof data.pageKind === 'string' && v1PageKinds.includes(data.pageKind)
 
 export function getPublicProjection(collection: unknown): ModelProjection<PublicCollection> | undefined {
   if (typeof collection === 'string' && Object.hasOwn(models, collection)) return models[collection as PublicCollection]

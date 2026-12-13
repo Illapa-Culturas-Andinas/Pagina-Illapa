@@ -10,7 +10,7 @@ import {
 } from './schema.ts'
 
 export type SiteStatus = 'draft' | 'active' | 'archived'
-export type CatalogSite = { id: number; siteId: string; name: string; status: SiteStatus; roles: string[] }
+export type CatalogSite = { id: number; siteId: string; name: string; status: SiteStatus; roles: string[]; capabilities: string[] }
 /** Latest version of one type on one site. */
 export type CatalogType = { id: number; site: number; key: string; version: number; label: string }
 export type Catalog = { sites: CatalogSite[]; types: CatalogType[]; truncated: boolean }
@@ -51,7 +51,7 @@ export function definitionChoices(catalog: Catalog, pinned?: CatalogType): Catal
   if (!pinned) {
     return catalog.types.filter(type => {
       const site = catalog.sites.find(candidate => candidate.id === type.site)
-      return Boolean(site && site.status !== 'archived' && site.roles.includes('editor'))
+      return Boolean(site && site.status !== 'archived' && (site.capabilities.includes('pages.create') || site.capabilities.includes('pages.update')))
     })
   }
   const newer = catalog.types.find(type => type.site === pinned.site && type.key === pinned.key && type.version > pinned.version)

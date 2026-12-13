@@ -46,7 +46,13 @@ Antes de insertar cada fila de decisión, el CMS calcula `HMAC-SHA256(ILLAPA_ATT
 | Exposición declarativa `enable`/`disable` | `declarative_exposures` | versión, sitio, actor, decisión, motivo |
 | Activación de un sitio (también revertir un archivado) | `sites` (transición a `active`) | clave pública del sitio, administrador (`illapa.actor`, o ninguno en provisión de servidor) |
 
-### Atestación de identidad (P1 de identidad)
+### TER-45 · Roles y concesiones configurables
+
+El runtime conserva los privilegios de DML que necesitan los formularios de Payload. `illapa_authorization_actor` comprueba una firma que incluye la identidad del actor, el nonce y la transacción. Los triggers de roles y concesiones vuelven a comprobar el permiso de gestión, el ámbito, la titularidad de las capacidades y la independencia del operador. `illapa_app` consulta el catálogo, las capacidades normalizadas y la auditoría con privilegios de lectura. La base actualiza estos registros derivados mediante triggers del propietario.
+
+La matriz de privilegios se reaplica con `roles.sql` durante la instalación o restauración. La publicación añade el modo a la atestación editorial y firma modo y huella en la evidencia de ruta. [ADR-008](../adr/ADR-008-authorization-and-publication.md).
+
+## Atestación de identidad (P1 de identidad)
 
 Cierra la cadena «cuentas y membresías por SQL → inicio de sesión en el CMS → publicación → lectura anónima» que la revisión independiente reprodujo con solo `illapa_app`.
 
@@ -198,11 +204,13 @@ Clave de atestación (sin corte; la misma clave firma decisiones e identidad, as
 ### Reversión
 
 - Operativa: volver a apuntar el CMS a la cuenta anterior es posible mientras exista, pero devuelve la aplicación a un rol propietario; preferir corregir hacia adelante.
-- Esquema: el `down` de `20261202_120000_identity_attestation` retira solo sus triggers y su función (sin cambios de privilegios); debe revertirse antes que la de autoridad, cuyas funciones usa. El `down` de `20261127_100001_db_authority` restaura las funciones TER-8/TER-44 anteriores, los `DEFAULT` de los identificadores, retira las defensas, el vault y el registro de atestaciones, y devuelve a la vez los privilegios del contrato anterior (DML completo y secuencias para `illapa_app`, `EXECUTE` por defecto de las funciones restantes), de modo que el rol runtime sigue operativo; como los demás `down`, solo en una base desechable atestiguada. Probado por `.github/scripts/authority-down-up.sh` (las dos migraciones, en lotes separados): altas de membresía, flujo declarativo y publicación con ruta como `illapa_app` tras el `down` y de nuevo tras el `up`. No borra roles: `DROP ROLE` requiere reasignar propiedad (`REASSIGN OWNED BY illapa_owner TO <otro>` y `DROP OWNED BY illapa_app, illapa_readonly`) en cada base del clúster.
+- Esquema: el `down` de `20261202_120000_identity_attestation` retira solo sus triggers y su función (sin cambios de privilegios); debe revertirse antes que la de autoridad, cuyas funciones usa. El `down` de `20261127_100001_db_authority` restaura las funciones TER-8/TER-44 anteriores, los `DEFAULT` de los identificadores, retira las defensas, el vault y el registro de atestaciones, y devuelve a la vez los privilegios del contrato anterior (DML completo y secuencias para `illapa_app`, `EXECUTE` por defecto de las funciones restantes), de modo que el rol runtime sigue operativo; como los demás `down`, solo en una base desechable atestiguada. El ensayo `.github/scripts/authority-down-up.sh` revierte la cadena de autoridad en lotes separados. En el esquema anterior comprueba altas de cuenta y membresía mediante SQL como `illapa_app` y conserva la auditoría al volver a migrar. En el esquema actualizado comprueba concesiones convertidas, flujo declarativo y publicación con ruta mediante el CMS como `illapa_app`. No borra roles: `DROP ROLE` requiere reasignar propiedad (`REASSIGN OWNED BY illapa_owner TO <otro>` y `DROP OWNED BY illapa_app, illapa_readonly`) en cada base del clúster.
 
 ### Compose local y CI
 
 `infra/local/cms`: el servicio `postgres` crea los roles en el primer arranque (`initdb`), un servicio `migrate` usa `illapa_owner` y además instala la clave, y el servicio `cms` solo recibe `illapa_app` y la clave. Ver su README. En CI, `declarative-integration` provisiona los roles, migra e instala la clave como propietario, ejecuta el servidor y las suites `test:declarative` y `test:security` (incluida la cadena de identidad) como `illapa_app` (el propietario solo para manipular fixtures, en su propia conexión `CMS_TEST_OWNER_DATABASE_URL`) y el ensayo `down/up`. Los jobs `verify`, `content-integration`, `editorial-integration` y `composed-policy-integration` aún usan el superusuario de la imagen (exento de atestación como propietario), con la clave en el entorno del CMS; su migración es trabajo pendiente (ver límites). Las suites que necesitan fabricar estados ya revisados (medios publicados o retirados, una ronda heredada) lo hacen explícitamente como propietario: `test/owner-fixture.ts` desactiva los triggers de autoridad de medios dentro de una transacción, y los ensayos de migración registran el envío antes de la aprobación o revierten antes la migración de autoridad.
+
+Las comprobaciones de identidad y separación de funciones para TER-45 y TER-44 se detallan en [Identidad y separación de funciones](IDENTITY_AUTHORITY.md).
 
 ## Último administrador
 

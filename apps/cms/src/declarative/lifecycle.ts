@@ -6,18 +6,15 @@
  * native version. `withdraw` and `archive` exist only for declarative records.
  */
 import type { Attribute, AttributeType } from './schema.ts'
+import type { SiteCapability } from '../access/capabilities.ts'
 
 export const declarativeModel = 'declarative-entries'
 export const workflowActions = ['submit', 'approve', 'reject', 'return', 'publish', 'withdraw', 'archive'] as const
 export type WorkflowAction = typeof workflowActions[number]
 export type EditorialState = 'draft' | 'in-review' | 'approved' | 'rejected' | 'published'
-export type SiteRole = 'editor' | 'reviewer' | 'publisher'
-
-/** Same separation of duties as TER-9: editors prepare, reviewers decide,
- * publishers expose or retire. Global administration grants none of them. */
-export const transitionRole: Record<WorkflowAction, SiteRole> = {
-  submit: 'editor', return: 'editor', approve: 'reviewer', reject: 'reviewer',
-  publish: 'publisher', withdraw: 'publisher', archive: 'publisher',
+export const transitionCapability: Record<WorkflowAction, SiteCapability> = {
+  submit: 'pages.submit', return: 'pages.update', approve: 'pages.approve', reject: 'pages.review',
+  publish: 'pages.publish', withdraw: 'pages.publish', archive: 'pages.publish',
 }
 
 /** States from which each action may start. Withdraw and archive depend on the
@@ -38,11 +35,11 @@ export function canStart(action: WorkflowAction, state: EditorialState): boolean
 
 /** Actions a member could attempt now. Advisory for the panel only: the server
  * re-checks authority, quorum, separation and evidence under its lock. */
-export function availableActions(input: { state: EditorialState; roles: readonly string[]; archived: boolean;
+export function availableActions(input: { state: EditorialState; capabilities: readonly string[]; archived: boolean;
   published: boolean; authored: boolean; siteStatus: string }): WorkflowAction[] {
   if (input.archived || input.siteStatus === 'archived') return []
   return workflowActions.filter(action => {
-    if (!input.roles.includes(transitionRole[action])) return false
+    if (!input.capabilities.includes(transitionCapability[action])) return false
     if ((action === 'approve' || action === 'reject') && input.authored) return false
     if (action === 'publish' && input.siteStatus !== 'active') return false
     if (action === 'withdraw') return input.published

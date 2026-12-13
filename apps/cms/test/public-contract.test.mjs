@@ -102,7 +102,7 @@ test('image queries accept exactly one canonical target and round-trip', () => {
   for (const bad of [base + '&slot=hero', base + '&brand=logo', base + '&item=24', base + '&model=tags',
     publicImageURL({ pathname: '/page/', slot: 'hero', ...common }) + '&item=0',
     publicImageURL({ pathname: '/page/', slot: 'gallery', ...common }),
-    publicImageURL({ brand: 'logo', ...common }) + '&pathname=%2F', publicImageURL({ brand: 'favicon', ...common }),
+    publicImageURL({ brand: 'logo', ...common }) + '&pathname=%2F', publicImageURL({ brand: 'unknown', ...common }),
     publicImageURL({ model: 'tours', term: 'inca', ...common }), publicImageURL({ model: 'tags', ...common }),
     publicImageURL({ pathname: '/page/', ...common })]) {
     assert.throws(() => parseImageQuery(url(bad), 'ter10-en'), { status: 400 }, bad)
@@ -118,7 +118,7 @@ test('generated client mirrors target exclusivity before sending a request', asy
   }
   assert.equal(requests, 4)
   for (const target of [{}, { pathname: '/page/' }, { pathname: '/page/', section: 0, slot: 'hero' }, { pathname: '/page/', slot: 'gallery' },
-    { brand: 'logo', pathname: '/page/' }, { model: 'tags' }, { pathname: '/page/', section: 0, item: 24 }]) {
+    { brand: 'logo', pathname: '/page/' }, { brand: 'favicon' }, { model: 'tags' }, { pathname: '/page/', section: 0, item: 24 }]) {
     await assert.rejects(api.headImage({ ...common, ...target }), PublicV1ContractError)
   }
   await assert.rejects(api.getListing({ siteId: 'ter10-en', model: 'tags', related: '/page/' }), PublicV1ContractError)
@@ -162,9 +162,9 @@ test('evidence approved before branding and submenus keeps its digest', () => {
   const before = { title: 'Brand', tagline: null, mainNavigation: [{ id: 'a', label: 'Home', target: { relationTo: 'pages', value: 1 } }], footerNavigation: [] }
   const old = fingerprint(before, ['title', 'tagline', 'mainNavigation', 'footerNavigation'], 1)
   const upgraded = { ...before, logo: null, mainNavigation: [{ ...before.mainNavigation[0], subItems: [] }] }
-  assert.equal(fingerprint(upgraded, settingsFields, 1), old)
-  assert.notEqual(fingerprint({ ...upgraded, logo: 4 }, settingsFields, 1), old)
-  assert.notEqual(fingerprint({ ...upgraded, mainNavigation: [{ ...before.mainNavigation[0], subItems: [{ id: 'b', label: 'Sub' }] }] }, settingsFields, 1), old)
+  assert.equal(fingerprint(upgraded, settingsFields, 1, 'site-settings'), old)
+  assert.notEqual(fingerprint({ ...upgraded, logo: 4 }, settingsFields, 1, 'site-settings'), old)
+  assert.notEqual(fingerprint({ ...upgraded, mainNavigation: [{ ...before.mainNavigation[0], subItems: [{ id: 'b', label: 'Sub' }] }] }, settingsFields, 1, 'site-settings'), old)
   // The omission belongs to settings only: other collections keep every value.
   assert.notEqual(fingerprint({ title: 'x', logo: null }, ['title', 'logo'], 1), fingerprint({ title: 'x' }, ['title'], 1))
 })

@@ -1,3 +1,4 @@
+import { publicSettingsImageV2Path } from '../../../../packages/contracts/public-settings-v2.ts'
 import { normalizePathname } from '../routing/pathname.ts'
 import { isCatalogModel, isTermSlug, type TermModel } from './catalog-contract.ts'
 import { galleryItems, imageVariants, type ImageVariant } from './contract.ts'
@@ -9,7 +10,7 @@ export class PublicReadError extends Error {
 }
 const sitePattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
-function authorizedSite(params: URLSearchParams, allowed: string) {
+export function authorizedSite(params: URLSearchParams, allowed: string) {
   const siteId = params.get('siteId') ?? ''
   if (params.getAll('siteId').length !== 1 || !sitePattern.test(siteId) || siteId.length > 64) throw new PublicReadError(400)
   if (!allowed) throw new PublicReadError(503)
@@ -17,7 +18,7 @@ function authorizedSite(params: URLSearchParams, allowed: string) {
   return siteId
 }
 
-function closedParams(url: string, keys: string[]) {
+export function closedParams(url: string, keys: string[]) {
   const params = new URL(url).searchParams
   for (const key of params.keys()) {
     if (!keys.includes(key) || params.getAll(key).length > 1) throw new PublicReadError(400)
@@ -45,7 +46,7 @@ export function parseListingQuery(url: string, allowed: string) {
   return { siteId: authorizedSite(params, allowed), model, category, tag, related, page: number('page', 1, 100), limit: number('limit', 10, 25) }
 }
 
-function pathnameValue(raw: string) {
+export function pathnameValue(raw: string) {
   try { return normalizePathname(raw) } catch { throw new PublicReadError(400) }
 }
 
@@ -90,6 +91,7 @@ export type ImageTarget =
   | { pathname: string; slot: 'hero' | 'social' }
   | { pathname: string; slot: 'gallery'; item: number }
   | { brand: 'logo' }
+  | { brand: 'favicon' }
   | { model: TermModel; term: string }
 export type ImageQuery = ImageTarget & { siteId: string; variant: ImageVariant; generation: string }
 
@@ -98,15 +100,28 @@ const imageKeys = ['siteId', 'pathname', 'section', 'slot', 'item', 'brand', 'mo
 /** Canonical URL: the projection emits it and the image route compares it. */
 export function publicImageURL(query: ImageQuery): string {
   const values = query as Record<string, unknown>
-  return '/public/v1/image?' + new URLSearchParams(imageKeys.flatMap(key =>
+  const path = 'brand' in query && query.brand === 'favicon' ? publicSettingsImageV2Path : '/public/v1/image'
+  return path + '?' + new URLSearchParams(imageKeys.flatMap(key =>
     values[key] === undefined ? [] : [[key, String(values[key])]])).toString()
+}
+
+function imageVariant(params: URLSearchParams) {
+  const variant = params.get('variant') as ImageVariant
+  const generation = params.get('generation') ?? ''
+  if (!imageVariants.includes(variant) || !/^[a-f0-9]{32}$/.test(generation)) throw new PublicReadError(400)
+  return { variant, generation }
+}
+
+export function parseSettingsImageQuery(url: string, allowed: string): ImageQuery {
+  const params = closedParams(url, ['siteId', 'variant', 'generation', 'brand'])
+  if (params.get('brand') !== 'favicon') throw new PublicReadError(400)
+  const variant = imageVariant(params)
+  return { brand: 'favicon', siteId: authorizedSite(params, allowed), ...variant }
 }
 
 export function parseImageQuery(url: string, allowed: string): ImageQuery {
   const params = closedParams(url, [...imageKeys])
-  const variant = params.get('variant') as ImageVariant
-  const generation = params.get('generation') ?? ''
-  if (!imageVariants.includes(variant) || !/^[a-f0-9]{32}$/.test(generation)) throw new PublicReadError(400)
+  const { variant, generation } = imageVariant(params)
   const only = (...keys: string[]) => {
     if ([...params.keys()].some(key => !['siteId', 'variant', 'generation', ...keys].includes(key))) throw new PublicReadError(400)
   }

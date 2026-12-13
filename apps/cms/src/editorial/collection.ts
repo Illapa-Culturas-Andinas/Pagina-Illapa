@@ -1,13 +1,20 @@
 import { APIError, type Access, type CollectionConfig, type Field } from 'payload'
 import { editorialCommand, isEditorialWrite } from './workflow'
 import { requireEditorialIdentity } from './authority'
+import { editorialModelCapability } from '../access/capabilities'
 import { assertSameOrigin } from './workspace'
+import { accessibleSites, activeSiteKey } from './activeSite'
 
-export const readSite: Access = async ({ req }) => {
+/** Membership scope, narrowed to the administrative active site when the
+ * request carries one (ADR-007 §2.2). The preference can never widen access. */
+export const readSite = (collection: string): Access => async ({ req }) => {
   if (!req.user || req.user.collection !== 'users') return false
-  const result = await req.payload.db.pool.query<{ site_id: number }>(`SELECT m.site_id FROM site_memberships m
-    JOIN users u ON u.id = m.user_id WHERE u.id = $1 AND (u.lock_until IS NULL OR u.lock_until <= CURRENT_TIMESTAMP)`, [req.user.id])
-  return { site: { in: result.rows.map(row => row.site_id) } }
+  const preference = activeSiteKey(req.headers?.get('cookie'))
+  const sites = await accessibleSites(req, !preference)
+  const modelCapability = editorialModelCapability(collection)
+  const scope = sites.filter(site => (!preference || site.siteId === preference) &&
+    (site.capabilities.includes('pages.read') || modelCapability && site.capabilities.includes(modelCapability))).map(site => site.id)
+  return { site: { in: scope } }
 }
 
 /** Closed persisted field contract, recursively checked; locales need a separate
@@ -28,10 +35,14 @@ export type EditorialExtension = {
 }
 
 export function editorialCollection({ slug, fields, workspace = { label: slug }, publishedReferencesOnly = false, publishedReferencesOnPublish = false, uniqueSite = false, routable = false }: EditorialExtension): CollectionConfig {
-  const labels: Record<string, { singular: string; plural: string }> = { tours: { singular: 'Tour', plural: 'Tours' }, destinations: { singular: 'Destino', plural: 'Destinos' }, experiences: { singular: 'Experiencia', plural: 'Experiencias' }, articles: { singular: 'Artículo', plural: 'Artículos' }, pages: { singular: 'Página', plural: 'Páginas' } }
+  const labels: Record<string, { singular: string; plural: string }> = { tours: { singular: 'Tour', plural: 'Tours' }, destinations: { singular: 'Destino', plural: 'Destinos' }, experiences: { singular: 'Experiencia', plural: 'Experiencias' }, articles: { singular: 'Artículo', plural: 'Artículos' }, pages: { singular: 'Página', plural: 'Páginas' },
+    categories: { singular: 'Categoría', plural: 'Categorías' }, tags: { singular: 'Etiqueta', plural: 'Etiquetas' }, 'site-settings': { singular: 'Ajustes del sitio', plural: 'Ajustes de los sitios' } }
   function check(field: Field) {
     if ('localized' in field && field.localized) throw new Error('Localized editorial revisions require a separate locale contract')
-    if (!['text', 'textarea', 'checkbox', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group'].includes(field.type)) throw new Error('Unsupported editorial field')
+    // A json field is admitted only as profile data, which the workflow validates
+    // against its profile definition (profiles/validate.ts), never as free JSON.
+    if (field.type === 'json' && field.custom?.illapaProfileData !== true) throw new Error('Unsupported editorial field')
+    if (!['text', 'textarea', 'checkbox', 'number', 'date', 'select', 'richText', 'relationship', 'array', 'blocks', 'group', 'json'].includes(field.type)) throw new Error('Unsupported editorial field')
     if ('fields' in field) field.fields.forEach(check)
     if (field.type === 'blocks') field.blocks.forEach(block => block.fields.forEach(check))
   }
@@ -49,7 +60,7 @@ export function editorialCollection({ slug, fields, workspace = { label: slug },
     admin: { useAsTitle: 'title', description: 'Cree, edite y revise desde el Espacio editorial del menú.' },
     versions: { drafts: true, maxPerDoc: 0 },
     access: {
-      read: readSite, readVersions: () => false,
+      read: readSite(slug), readVersions: () => false,
       create: ({ req }) => isEditorialWrite(req), update: ({ req }) => isEditorialWrite(req), delete: () => false,
     },
     hooks: {

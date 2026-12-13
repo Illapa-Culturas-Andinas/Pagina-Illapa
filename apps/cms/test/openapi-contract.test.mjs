@@ -4,11 +4,12 @@ import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import Ajv from 'ajv'
 import { spec, client } from '../../../packages/contracts/generate-public-v1.mjs'
+import { clientV2, specV2 } from '../../../packages/contracts/generate-public-v2.mjs'
 import { openapi } from '../../../packages/contracts/public-v1.openapi.mjs'
 import { publicFixtures } from './public-fixtures.ts'
 import { isPublicContentV1 } from '../src/public/contract.ts'
 import { isPublicListingV1, isPublicSettingsV1 } from '../src/public/catalog-contract.ts'
-import { parsePublicQuery, parseListingQuery, parseSettingsQuery, parseImageQuery, PublicReadError } from '../src/public/query.ts'
+import { parsePublicQuery, parseListingQuery, parseSettingsQuery, parseImageQuery, parseSettingsImageQuery, PublicReadError } from '../src/public/query.ts'
 import { normalizePathname } from '../src/routing/pathname.ts'
 import { normalizePublicPathname } from '../../../packages/contracts/public-pathname-v1.ts'
 import { declarativeFieldsLimit, declarativeIntegerBound, isPublicRecordV1 } from '../../../packages/contracts/public-declarative-v1.ts'
@@ -24,6 +25,8 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context)
 } })
 const { publicResponse } = await import('../src/public/http.ts')
+const { projectSettingsV2 } = await import('../src/public/settings.ts')
+const { fingerprint } = await import('../src/editorial/fingerprint.ts')
 const { pageSections } = await import('../src/public/projections.ts')
 const { PublicV1Client, PublicV1HttpError, PublicV1ContractError, PublicV1NetworkError, PublicV1TimeoutError } = await import('../../../packages/contracts/public-v1.client.ts')
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false })
@@ -37,6 +40,8 @@ test('committed JSON and TypeScript client reproduce from the source spec', asyn
   const normalized = value => value.replace(/\r\n/g, '\n')
   assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.openapi.json', import.meta.url), 'utf8')), spec)
   assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v1.client.ts', import.meta.url), 'utf8')), client)
+  assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v2.openapi.json', import.meta.url), 'utf8')), specV2)
+  assert.equal(normalized(await readFile(new URL('../../../packages/contracts/public-v2.client.ts', import.meta.url), 'utf8')), clientV2)
   assert.equal(openapi.openapi, '3.1.0')
   assert.deepEqual(Object.keys(openapi.paths), ['/public/v1/content', '/public/v1/listing', '/public/v1/settings', '/public/v1/term', '/public/v1/image', '/public/v1/records', '/public/v1/record'])
   assert.deepEqual(Object.keys(openapi.paths['/public/v1/image']), ['get', 'head'])
@@ -77,6 +82,43 @@ test('wire validators reject external or unsafe internal paths and source scheme
     assert.equal(isPublicContentV1(value), false)
     assert.equal(content(value), false, ajv.errorsText(content.errors))
   }
+})
+
+test('a formerly approved external URL is omitted without losing valid settings or disclosing it in logs', async () => {
+  const destination = (label, externalUrl) => ({ label, linkKind: 'external', externalUrl })
+  const valid = 'https://example.com/valid'
+  const stale = 'https://stale.internal/never-log-this'
+  const version = { site: 1, title: 'Published settings',
+    mainNavigation: [{ ...destination('Parent', stale), subItems: [destination('Child', valid)] }],
+    footerColumns: [{ heading: 'Footer', links: [destination('Keep', valid), destination('Omit', stale)] }],
+    socialLinks: [{ network: 'instagram', externalUrl: stale }, { network: 'youtube', externalUrl: valid }],
+  }
+  const fields = Object.keys(version).filter(key => key !== 'site')
+  const content_hash = fingerprint(version, fields, 1, 'site-settings')
+  const replies = [
+    { id: 1, locale: 'pt', market: 'BR' }, { document: '2' }, { document_id: '2', version_id: '3', content_hash },
+  ]
+  const logs = []
+  const ctx = {
+    checkBudget: async () => {},
+    db: { execute: async () => ({ rows: [replies.shift()] }) },
+    payload: {
+      collections: { 'site-settings': { config: { custom: { illapaEditorial: { contentFields: fields } } } } },
+      findVersions: async () => ({ docs: [{ id: '3', parent: '2', version }] }),
+      logger: { warn: entry => logs.push(entry) },
+    },
+  }
+  const response = await publicResponse(() => projectSettingsV2(ctx, 'illapa-pt'))
+  assert.equal(response.status, 200)
+  const settings = await response.json()
+  assert.deepEqual(settings.mainNavigation, [{ kind: 'group', label: 'Parent', children: [
+    { kind: 'external', label: 'Child', url: valid },
+  ] }])
+  assert.deepEqual(settings.footerColumns[0].links, [{ kind: 'external', label: 'Keep', url: valid }])
+  assert.deepEqual(settings.socialLinks, [{ network: 'youtube', url: valid }])
+  assert.deepEqual(logs, ['social', 'menu', 'menu'].map(source => ({
+    msg: 'Published settings external link omitted', siteId: 'illapa-pt', source,
+  })))
 })
 
 test('real JSON response helper matches exact error envelopes and shared headers', async () => {
@@ -178,9 +220,29 @@ test('consumer preserves HTTP status and distinguishes network failure and timeo
   assert.equal(bodySignal.aborted, true)
 })
 
+test('only the additive settings image route accepts favicon uses', () => {
+  const params = 'siteId=ter10-en&brand=favicon&variant=card&generation=0123456789abcdef0123456789abcdef'
+  const url = 'https://cms.example/public/v2/settings/image?' + params
+  assert.throws(() => parseImageQuery(url.replace('/v2/settings/', '/v1/'), 'ter10-en'), { status: 400 })
+  assert.equal(parseSettingsImageQuery(url, 'ter10-en').brand, 'favicon')
+  assert.throws(() => parseSettingsImageQuery(url + '&brand=favicon', 'ter10-en'), { status: 400 })
+  assert.throws(() => parseSettingsImageQuery(url.replace('favicon', 'logo'), 'ter10-en'), { status: 400 })
+  assert.throws(() => parseSettingsImageQuery(url, 'ter10-es'), { status: 404 })
+  const path = JSON.parse(specV2).paths['/public/v2/settings/image']
+  assert.deepEqual(Object.keys(path), ['get', 'head'])
+  for (const method of ['get', 'head']) {
+    assert.deepEqual(path[method].responses, JSON.parse(spec).paths['/public/v1/image'][method].responses)
+    assert.equal(path[method].parameters.find(parameter => parameter.name === 'brand').schema.const, 'favicon')
+  }
+})
+
 test('image route and spec retain empty errors and no-store headers for GET and HEAD', async () => {
-  const source = await readFile(new URL('../src/app/public/v1/image/route.ts', import.meta.url), 'utf8')
-  assert.match(source, /export \{ serve as GET, serve as HEAD \}/)
+  for (const path of ['v1/image', 'v2/settings/image']) {
+    const route = await readFile(new URL(`../src/app/public/${path}/route.ts`, import.meta.url), 'utf8')
+    assert.match(route, /export \{ serve as GET, serve as HEAD \}/)
+    assert.match(route, /imageResponse\(request, parse(?:Settings)?ImageQuery\)/)
+  }
+  const source = await readFile(new URL('../src/public/image-response.ts', import.meta.url), 'utf8')
   assert.match(source, /new Response\(null, \{ status, headers \}\)/)
   assert.match(source, /request\.method === 'HEAD' \? null/)
   assert.match(source, /'Cache-Control': 'private, no-store, max-age=0'/)

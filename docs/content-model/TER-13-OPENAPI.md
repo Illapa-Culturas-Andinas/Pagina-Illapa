@@ -28,9 +28,11 @@ The document has seven paths and eight operations: `GET /public/v1/content`, `GE
 
 `childrenTruncated` means more than 100 published direct children exist; only the first 100 are considered, so fewer may be returned when some are unavailable. A document whose published relations together with the routes that prefix its pathname exceed 200 answers 503.
 
+La configuración ampliada está documentada en [Configuración por sitio](SITE_SETTINGS.md). El favicon publicado se sirve en `GET/HEAD /public/v2/settings/image`.
+
 ## Image targets
 
-Consumers follow the relative URLs returned by the API. Every URL has `siteId`, `variant` (`original`, `card`, `hero`), an opaque `generation`, and exactly one target: `pathname` + `section` (+ `item` 0–23 inside a gallery block); `pathname` + `slot=hero|social`; `pathname` + `slot=gallery` + `item`; `brand=logo`; or `model=categories|tags` + `term`.
+Consumers follow the relative URLs returned by the API. Every URL has `siteId`, `variant` (`original`, `card`, `hero`), an opaque `generation`, and exactly one target: `pathname` + `section` (+ `item` 0–23 inside a gallery block); `pathname` + `slot=hero|social`; `pathname` + `slot=gallery` + `item`; `brand=logo|favicon`; or `model=categories|tags` + `term`.
 
 ## Compatibility
 

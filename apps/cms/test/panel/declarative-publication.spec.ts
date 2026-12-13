@@ -5,6 +5,7 @@
  * `ter10-other` is in PUBLIC_READ_SITE_IDS; every user and record is synthetic.
  */
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { selectSite, waitForAdminShell } from './editorial-context'
 
 const expect = baseExpect.configure({ timeout: 20000 })
 const adminEmail = process.env.CMS_TEST_ADMIN_EMAIL ?? 'ter10-admin@example.test'
@@ -39,6 +40,9 @@ async function panel(browser: Browser, actor: Actor, path: string): Promise<Page
   await page.locator('input[name="password"]').fill(actor.secret)
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
   await page.waitForURL('**/admin')
+  await waitForAdminShell(page)
+  // The definition catalogue follows the active site: select it as a user would.
+  await selectSite(page, siteKey)
   await page.goto(path)
   return page
 }
@@ -99,8 +103,19 @@ test('an administrator defines a type whose fields are private unless marked pub
     await page.locator('#field-label').fill('Aviso público')
     await expect(page.locator('#declarative-definition-version')).toHaveValue('1')
     const row = (index: number, name: string) => page.locator(`#field-attributes__${index}__${name}`)
+    // Array rows render their fields lazily once near the viewport and can mount
+    // collapsed while the form is busy; bring them into view and expand them.
+    const expandRows = async () => {
+      await page.getByRole('button', { name: 'Añadir Campo', exact: true }).scrollIntoViewIfNeeded().catch(() => undefined)
+      const expand = page.getByRole('button', { name: 'Mostrar Todo', exact: true })
+      if (await expand.isVisible().catch(() => false)) await expand.click()
+    }
     for (const [index, [fieldKey, label, type]] of [['headline', 'Titular', 'text'], ['supplier', 'Proveedor interno', 'textarea']].entries()) {
       await page.getByRole('button', { name: 'Añadir Campo', exact: true }).click()
+      await expandRows()
+      // Server-evaluated conditions rebuild the form state per change; under load a
+      // new row can shimmer well past the default action timeout before it mounts.
+      await row(index, 'key').waitFor({ state: 'visible', timeout: 60000 })
       await row(index, 'key').fill(fieldKey)
       await row(index, 'label').fill(label)
       await row(index, 'type').selectOption(type)
@@ -123,7 +138,11 @@ test('the author of a version cannot expose it; an independent administrator can
     const page = await panel(browser, actor, '/admin/collections/declarative-exposures/create')
     const option = page.locator('#declarative-exposure-definition option', { hasText: `${key} · v1 · públicos: headline` })
     await expect(option).toHaveCount(1)
-    await page.locator('#declarative-exposure-definition').selectOption({ label: (await option.textContent()) ?? '' })
+    // The site's label arrives independently of the definitions; its prefix can
+    // change while the immutable version id remains the same.
+    await expect(option).toHaveAttribute('value', String(definition))
+    await page.locator('#declarative-exposure-definition').selectOption(String(definition))
+    await expect(page.locator('#declarative-exposure-definition')).toHaveValue(String(definition))
     await page.locator('#field-decision input').fill('Habilitar')
     await page.getByRole('option', { name: 'Habilitar lectura pública', exact: true }).click()
     await page.locator('#field-reason').fill(reason)
