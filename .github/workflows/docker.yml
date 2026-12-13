@@ -1,0 +1,68 @@
+name: Illapa Docker
+
+# Construye la imagen y arranca la plataforma completa con compose.yaml, tal como se hace en local.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/docker.yml'
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - '.dockerignore'
+      - 'infrastructure/database/roles.sql'
+      - 'pnpm-lock.yaml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/docker.yml'
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - '.dockerignore'
+      - 'infrastructure/database/roles.sql'
+      - 'pnpm-lock.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  compose-smoke:
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      # Proyecto propio: en un runner propio, el `down -v` final nunca alcanza el stack local (`illapa`).
+      COMPOSE_PROJECT_NAME: illapa-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secretos desechables de esta ejecución
+        run: |
+          cp .env.example .env
+          for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD PAYLOAD_SECRET ILLAPA_ATTESTATION_KEY; do
+            sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
+          done
+      - name: Construir y arrancar
+        run: |
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 600
+      - name: Administrador inicial
+        run: |
+          ILLAPA_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export ILLAPA_ADMIN_PASSWORD ILLAPA_ADMIN_EMAIL=initial-admin@example.test
+          docker compose run --rm -T -e ILLAPA_ADMIN_EMAIL -e ILLAPA_ADMIN_PASSWORD cms pnpm --filter @illapa/cms admin:provision
+      - name: CMS, web y API responden
+        run: |
+          curl -fsS -o /dev/null http://127.0.0.1:3001/admin
+          curl -fsS -o /dev/null http://127.0.0.1:3000/
+          curl -fsS -o /dev/null http://127.0.0.1:3000/es/
+          curl -fsS -o /dev/null http://127.0.0.1:3000/pt/
+          curl -fsS http://127.0.0.1:3000/api/identity/ | grep -F illapa-en
+          curl -fsS -o /dev/null http://127.0.0.1:3002/v1/health
+      - name: Los datos sobreviven a recrear los contenedores
+        run: |
+          docker compose down
+          docker compose up -d --wait --wait-timeout 300
+          test "$(docker compose exec -T postgres psql -U illapa -d illapa_cms -Atc 'select count(*) from users')" = 1
+      - name: Registros si falla
+        if: failure()
+        run: docker compose ps -a; docker compose logs --no-color --tail=80
+      - name: Limpieza
+        if: always()
+        run: docker compose down -v --remove-orphans || true

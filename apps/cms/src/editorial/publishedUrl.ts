@@ -17,7 +17,7 @@
  * muestra una página pública equivocada o un 404 de la misma web ya comprobada,
  * nunca otro origen. Se corrige solo al registrar la web del hermano. No se
  * guardan las rutas base de toda la identidad: sería otra columna auditada que
- * también quedaría desfasada cuando la web añade un sitio (SCOPE-HU-01.md).
+ * también quedaría desfasada cuando la web añade un sitio.
  */
 import { frontendPagePath } from '../../../../packages/contracts/frontend-identity-v1.ts'
 

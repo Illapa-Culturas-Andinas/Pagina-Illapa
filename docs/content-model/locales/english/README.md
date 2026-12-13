@@ -1,3 +1,0 @@
-﻿# English — Illapa content strategy
-
-El primer sitio nuevo de Illapa será inglés y se desarrollará desde cero. La web actual en `illapa.com` es referencia de investigación comercial, UX y SEO; no se migrarán páginas ni se preservarán rutas antiguas automáticamente. TER-10 implementa Tours, Destinations (con jerarquía), Experiences, Articles y Pages para pilares, hubs, clústeres y enlaces por identidad. No se añade una categoría que duplique geografía o actividad. Ver [modelos y manual](../../EDITORIAL_MODELS.md). Los dominios candidatos aún no están aprobados y la entrega pública sigue en TER-13/29.

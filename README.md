@@ -1,44 +1,96 @@
-# Illapa Culturas Andinas — plataforma digital
+# Illapa — plataforma de gestión de contenido
 
-> `main` incorpora la estabilización del [PR #28](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/28), fusionado en `40b3cb18b276d5e63aeeccfdddf9e39711399853`. La candidata del MVP, `agent/illapa-cms-restructure` ([PR #29](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/29)), continúa en borrador con base en `main`. La aceptación funcional y técnica se realiza sobre el SHA final publicado; no hay despliegue de producción autorizado.
+CMS empresarial para administrar varios sitios, mercados e idiomas desde un único entorno, con contenido, configuración y permisos independientes por sitio. Nace para Illapa Culturas Andinas (sitios en inglés, español y portugués) y es independiente de TERANDES.
 
-Este repositorio es **solo de Illapa**, independiente de TERANDES.
+El CMS gobierna la estructura y el contenido; el frontend decide cómo se ve. No hay constructor visual.
 
-## Organización
+## Arquitectura
 
-- `apps/web`: Next.js, una base de código, sitios por mercado en `src/sites`, plantillas compartidas en `src/templates`, componentes en `src/components`.
-- `apps/cms`: Payload sobre PostgreSQL, fuente de contenidos y gobierno editorial por sitio.
-- `apps/api`: NestJS + Fastify, inicializado sin proveedores externos activos.
-- `packages`: contratos y librerías cuando haya necesidad real; `packages/templates` reservado para un segundo consumidor.
-- `infrastructure/deployment/markets`: espacios para despliegues independientes de inglés, español y portugués.
-- `docs`: ADR, límites, SEO internacional y runbooks.
+| Servicio | Carpeta | Tecnología | Responsabilidad |
+| --- | --- | --- | --- |
+| CMS | `apps/cms` | Payload 3 + Next.js | Contenido, plantillas, usuarios, permisos y gobierno editorial |
+| Web | `apps/web` | Next.js | Presentación, experiencia de usuario y SEO técnico de los tres sitios |
+| API | `apps/api` | NestJS + Fastify | Lógica de negocio e integraciones externas |
+| Base de datos | — | PostgreSQL 17 | Persistencia, integridad y autorización en la propia base |
 
-## Acuerdo de negocio
+Los servicios se comunican solo mediante los contratos versionados de `packages/contracts` (OpenAPI 3.1 y clientes generados). La web no importa código del CMS ni accede a PostgreSQL.
 
-Christian indicó que blogs, tours, destinos y categorías deben compartir estructura; las portadas y excepciones pueden tener variaciones sutiles.
-El primer sitio será **inglés**. `andeancultures.com` e `illapaandeancultures.com` son candidatos sin aprobación ni verificación. La web actual es referencia comercial, UX y SEO; no se migrará contenido de WordPress.
-
-## Instalación local
-
-Para instalar únicamente el CMS y PostgreSQL en Windows, siga la [instalación limpia con Docker Desktop](infra/local/cms/README.md). El procedimiento prepara el esquema, instala la clave de atestación y aprovisiona el administrador inicial con credenciales de alcance local. Los sitios se crean explícitamente desde el panel.
-
-Para trabajar con el frontend o la API desde el host, use Node.js 24.22.1 en la línea 24 y pnpm 11.28.11.
-
-```powershell
-corepack enable
-corepack prepare pnpm@11.28.11 --activate
-pnpm install --frozen-lockfile
-pnpm dev:web
-# En otra terminal, si se necesita la API: pnpm dev:api
+```text
+apps/cms            CMS (Payload)
+apps/web            sitios públicos (Next.js)
+apps/api            servicios e integraciones (NestJS)
+packages/contracts  contratos públicos v1 y v2, y sus clientes
+infrastructure      roles de PostgreSQL
+tools/ops           respaldo, verificación y restauración
+docs                decisiones (ADR), modelo de contenido, seguridad y runbooks
 ```
 
-Puertos locales iniciales: web 3000, CMS 3001, API 3002.
+## Puesta en marcha con Docker
 
-## Estado y restricciones
+Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WSL: ejecute los comandos en una terminal de WSL situada en esta carpeta.
 
-La candidata consolida Páginas unificadas, categorías jerárquicas por sitio, autoridad configurable y plantillas globales vinculadas. El [MVP del CMS](docs/content-model/MVP-SPEC.md) recoge las decisiones vigentes y los criterios de aceptación. Los contratos publicados mantienen v1 para compatibilidad y usan v2 para las entregas del modelo unificado.
+1. Cree el archivo de entorno con secretos aleatorios propios (Git lo ignora):
 
-El frontend sirve `/`, `/es/` y `/pt/` en desarrollo con **noindex**. La aprobación de dominios, indexación, canonicals, hreflang, redirecciones, DNS y despliegues por mercado queda pendiente.
+   ```sh
+   cp .env.example .env
+   for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD PAYLOAD_SECRET ILLAPA_ATTESTATION_KEY; do
+     sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
+   done
+   ```
 
-Linear es la fuente operativa de tareas. Leonardo es responsable de arquitectura, CMS, PostgreSQL, seguridad y contratos; Royer, de frontend público, componentes, SEO técnico y despliegues frontend.
-Leer `docs/adr/ADR-002-multi-market-frontend.md`, `docs/architecture/MULTI_MARKET.md` y `docs/seo/INTERNATIONAL.md`.
+2. Arranque la plataforma. La primera vez construye la imagen; en cada arranque aplica las migraciones antes de iniciar el CMS.
+
+   ```sh
+   docker compose up -d --build
+   ```
+
+3. Cree el administrador inicial (solo funciona mientras no exista ningún usuario; contraseña de 20 caracteres o más):
+
+   ```sh
+   docker compose run --rm -e ILLAPA_ADMIN_EMAIL=usted@ejemplo.com -e ILLAPA_ADMIN_PASSWORD='una-contraseña-larga-y-única' cms pnpm --filter @illapa/cms admin:provision
+   ```
+
+| Servicio | Dirección |
+| --- | --- |
+| CMS (panel) | http://localhost:3001/admin |
+| Web | http://localhost:3000 (inglés), `/es/` y `/pt/` |
+| API | http://localhost:3002/v1/health |
+
+Compose crea cuatro contenedores (`postgres`, `cms`, `web`, `api`), uno temporal de migración y dos volúmenes: `illapa_pgdata` (base de datos) e `illapa_media` (archivos subidos). PostgreSQL no publica ningún puerto.
+
+```sh
+docker compose ps                 # estado
+docker compose logs -f cms        # registros
+docker compose up -d --build      # aplicar cambios del código
+docker compose down               # detener; los datos se conservan
+docker compose down -v            # detener y BORRAR base de datos y medios
+```
+
+Los sitios (`illapa-en`, `illapa-es`, `illapa-pt`) se crean desde el panel. Para que «Ver» y la vista previa funcionen, registre en cada sitio la URL del frontend `http://localhost:3000`.
+
+## Desarrollo sin Docker
+
+Node.js 24.22.1 y pnpm 11.28.11.
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev:cms   # puerto 3001; necesita PostgreSQL y apps/cms/.env (ver apps/cms/.env.example)
+pnpm dev:web   # puerto 3000
+pnpm dev:api   # puerto 3002
+```
+
+Comprobaciones: `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build`. Las pruebas de integración y de panel del CMS se describen en [`apps/cms/README.md`](apps/cms/README.md).
+
+## Documentación
+
+- [Especificación del MVP del CMS](docs/content-model/MVP-SPEC.md) y [manual editorial](docs/content-model/EDITORIAL_MANUAL.md).
+- [Límites entre servicios](docs/architecture/BOUNDARIES.md) y [estrategia multi-mercado](docs/architecture/MULTI_MARKET.md).
+- [Decisiones de arquitectura (ADR)](docs/adr).
+- [Seguridad](docs/security): roles de PostgreSQL, autoridad editorial e identidad.
+- [Runbooks](docs/runbooks): PostgreSQL, respaldo y recuperación, publicación directa.
+- [SEO internacional](docs/seo/INTERNATIONAL.md).
+
+## Estado
+
+El frontend se sirve con `noindex`. Dominios, indexación, canonicals, hreflang y despliegues de producción están pendientes de aprobación; `illapa.com` no se modifica ni se migra su contenido.

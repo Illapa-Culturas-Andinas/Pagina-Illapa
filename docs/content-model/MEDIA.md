@@ -18,11 +18,11 @@ Las imágenes se decodifican con un límite de 32 megapíxeles y se vuelven a co
 
 ## Almacenamiento y recuperación local
 
-El Compose local monta `governed_media` en `/var/lib/illapa/media`, fuera del árbol servido por Next. El volumen anterior `cms_media` no se borra automáticamente: inventaríe y respalde sus archivos antes de cualquier reclasificación.
+El Compose local (`compose.yaml`) monta el volumen `media` en `/var/lib/illapa/media`, fuera del árbol servido por Next.
 
 ```sh
-docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml config --quiet
-docker compose --env-file infra/local/cms/.env -f infra/local/cms/compose.yaml up -d
+docker compose config --quiet
+docker compose up -d
 ```
 
 Fuera de Docker configure `ILLAPA_MEDIA_DIR` con la ruta absoluta de una carpeta persistente privada. Por defecto se usa `.illapa/media` bajo el directorio del usuario del proceso. Incluya esa carpeta en las copias de seguridad. Antes de migrar, inventaríe filas Media, archivos del directorio legado y referencias editoriales en un clon. La migración añade columnas y claves foráneas y conserva los valores anteriores. El down exige la atestación desechable del runbook PostgreSQL y elimina la nueva evidencia. Conserva la etiqueta de enum aditiva «document» hasta revertir la migración que creó el enum.

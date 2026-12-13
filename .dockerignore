@@ -1,5 +1,9 @@
 .git
-.gitignore
+.github
+.claude
+docs
+*.md
+*.pdf
 **/node_modules
 **/.next
 **/dist
@@ -14,15 +18,3 @@
 **/*.key
 **/public/media/*
 .pnpm-store
-# Worktree-local agent instructions, runtime configuration and evidence.
-.agents
-.claude
-.codex
-.illapa
-AGENTS.md
-CLAUDE.md
-.worktreeinclude
-.github/copilot-instructions.md
-harness
-scripts/harness
-docs/harness

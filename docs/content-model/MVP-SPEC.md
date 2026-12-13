@@ -1,6 +1,6 @@
 # MVP definitivo del CMS
 
-Contrato funcional vigente según las decisiones del responsable técnico del 5–6 de diciembre de 2026. No acredita aceptación técnica ni CI: ambos se comprueban sobre el HEAD consolidado del PR #29.
+Contrato funcional vigente según las decisiones del responsable técnico del 5–6 de diciembre de 2026.
 
 ## Módulos y autoridad
 
@@ -36,4 +36,4 @@ v1 conserva compatibilidad. v2 expone rutas, categorías, listados, componentes,
 
 ## Aceptación
 
-Lint, typecheck, build, unitarias, PostgreSQL, REST/Local API, seguridad con `illapa_app`, Playwright, migraciones pobladas/rollback/recuperación, contratos, presupuestos de consultas, revisión independiente y CI remoto deben corresponder al candidato consolidado. Las repeticiones conservan el primer fallo y todos sus artefactos. La instancia de aceptación debe ejecutar ese mismo candidato; no se modifica `main` ni se fusiona automáticamente.
+Lint, typecheck, build, pruebas unitarias, integración sobre PostgreSQL (REST y Local API), seguridad con `illapa_app`, Playwright, migraciones con rollback y recuperación, contratos y presupuestos de consultas deben pasar sobre el mismo commit que se acepta.

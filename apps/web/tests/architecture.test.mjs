@@ -17,10 +17,7 @@ test('each Illapa market has a distinct site ID and locale', () => {
   }
 })
 
-test('shared templates cover repeated business page types', () => {
-  for (const kind of ['home', 'article', 'tour', 'destination', 'category']) {
-    assert.ok(existsSync(file('src/templates/' + kind)), 'missing template: ' + kind)
-  }
+test('the home page composes the shared home template for its market', () => {
   const home = readFileSync(file('src/features/home/home-page.tsx'), 'utf8')
   assert.match(home, /HomeTemplate/)
   assert.match(home, /getMarketSite/)

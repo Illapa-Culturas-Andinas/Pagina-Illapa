@@ -46,7 +46,7 @@ Para fallos se bloquea `sites` en una transacción propia con `ACCESS EXCLUSIVE`
 
 ## Resultados ejecutados
 
-Ensayo del 26-11-2026: Windows, 12 procesadores logicos, 16.86 GB RAM, Docker Desktop y PostgreSQL 17.12. Fixture de 110 por modelo/sitio, 1100 publicaciones. Completados 78 lotes, 7488 solicitudes y 269 respuestas 503, todas con concurrencia 32. Cero errores con concurrencias 1 y 8. El 400 esperado de pagina 101 no cuenta como error. Datos: [baseline-2026-11-26.json](../../apps/cms/perf/baseline-2026-11-26.json). SQL/intento incluye fallos; su descenso bajo saturacion no implica mayor eficiencia.
+Ensayo del 26-11-2026: Windows, 12 procesadores logicos, 16.86 GB RAM, Docker Desktop y PostgreSQL 17.12. Fixture de 110 por modelo/sitio, 1100 publicaciones. Completados 78 lotes, 7488 solicitudes y 269 respuestas 503, todas con concurrencia 32. Cero errores con concurrencias 1 y 8. El 400 esperado de pagina 101 no cuenta como error. Datos: baseline-2026-11-26.json (archivo retirado; consta en el historial de Git). SQL/intento incluye fallos; su descenso bajo saturacion no implica mayor eficiencia.
 
 El comando completo termino exit 1 despues de medir la matriz, por una asercion incorrecta del harness que exigia diez clientes bloqueados. Una repeticion aislada muestreo las esperas y encontro nueve: Payload 3.93 reserva un cliente de su pool maximo de diez para reconexion (dependencia instalada: @payloadcms/db-postgres/dist/connect.js:7-38, sin release). Se corrigio la asercion para usar la capacidad util observada con un adaptador de igual configuracion, y se calienta el pool antes de comparar conexiones. No se repitio toda la matriz tras corregir esa comprobacion. El JSON original conserva honestamente fault=not completed. La prueba aislada usa fixture minimo, no el volumen de 1100.
 
@@ -155,7 +155,7 @@ Remove-Item Env:\PERF_FAULT_ONLY
 Remove-Item Env:\PERF_PER_MODEL
 ```
 
-Este modo conserva migraciones, actores, medios, taxonomias y build de produccion; crea un documento por modelo/sitio (diez publicaciones), para aislar el pool de la cardinalidad. No sustituye las cifras de volumen de la matriz. Evidencia persistida: [fault-2026-11-26.json](../../apps/cms/perf/fault-2026-11-26.json).
+Este modo conserva migraciones, actores, medios, taxonomias y build de produccion; crea un documento por modelo/sitio (diez publicaciones), para aislar el pool de la cardinalidad. No sustituye las cifras de volumen de la matriz. Evidencia persistida: fault-2026-11-26.json (archivo retirado; consta en el historial de Git).
 
 | Verificacion | Resultado real |
 | --- | --- |
@@ -197,7 +197,7 @@ HEAD medido: `154295d61b5a940d16e1b9ab06c70c44460f5979`. Los commits posteriores
 
 ### Comparación alternada: evidencia de latencia
 
-Dos servidores a la vez sobre la misma base, orden antes–después–después–antes, 128 solicitudes por tramo (256 por variante y concurrencia), 12 rutas del sitio `perf-a`, con el equipo conectado a la corriente. Cuerpos idénticos entre variantes en todas las rutas. De 9216 solicitudes por variante: antes 52 respuestas 503, después 0. Cada celda es antes → después. [Datos](../../apps/cms/perf/evidence-2026-11-30/ab-alternating.json).
+Dos servidores a la vez sobre la misma base, orden antes–después–después–antes, 128 solicitudes por tramo (256 por variante y concurrencia), 12 rutas del sitio `perf-a`, con el equipo conectado a la corriente. Cuerpos idénticos entre variantes en todas las rutas. De 9216 solicitudes por variante: antes 52 respuestas 503, después 0. Cada celda es antes → después. Datos (archivo retirado; consta en el historial de Git).
 
 | Ruta (`perf-a`) | C | p50 ms | p95 ms | p99 ms | req/s | 503 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -242,7 +242,7 @@ No cubre `perf-b`, el contenido de destinos, experiencias y artículos ni la pá
 
 ### Matriz completa: SQL, errores, degradación y recursos
 
-24576 solicitudes por fase, dos sitios, C1/C8/C32, n=256. **Sus latencias y su throughput no son comparables entre fases:** al terminar el equipo funcionaba con batería y la fase «después» fue mucho más lenta incluso en la ruta rechazada sin SQL (p50 C1 de 1,5 a 6,8 ms en `perf-a`). [Resumen](../../apps/cms/perf/evidence-2026-11-30/matrix-summary.json).
+24576 solicitudes por fase, dos sitios, C1/C8/C32, n=256. **Sus latencias y su throughput no son comparables entre fases:** al terminar el equipo funcionaba con batería y la fase «después» fue mucho más lenta incluso en la ruta rechazada sin SQL (p50 C1 de 1,5 a 6,8 ms en `perf-a`). Resumen (archivo retirado; consta en el historial de Git).
 
 | Ruta | SQL antes | SQL después |
 | --- | ---: | ---: |
@@ -299,5 +299,5 @@ Sobrecarga: a C32 no se promete capacidad. La matriz completa aún produce 503 e
 
 ### Historial conservado
 
-- 27-11, `169dd2d` (solo memoización), máquina compartida: 1003 errores antes y 318 después, 503 a C8 en la última página y gate de bloqueo fallido (8 esperas de 9). [Evidencia](../../apps/cms/perf/evidence-2026-11-27/manifest.json). La causa de aquella medición de 8 esperas no se demostró; en el código instalado de Drizzle 0.45.2 `BEGIN` se ejecuta fuera del `try` que libera la conexión, riesgo que queda abierto aunque el gate pasó en las dos fases del 30-11.
+- 27-11, `169dd2d` (solo memoización), máquina compartida: 1003 errores antes y 318 después, 503 a C8 en la última página y gate de bloqueo fallido (8 esperas de 9). Evidencia (archivo retirado; consta en el historial de Git). La causa de aquella medición de 8 esperas no se demostró; en el código instalado de Drizzle 0.45.2 `BEGIN` se ejecuta fuera del `try` que libera la conexión, riesgo que queda abierto aunque el gate pasó en las dos fases del 30-11.
 - 30-11, primer intento: inválido porque el equipo entró en suspensión durante la fase «antes»; no se usa como evidencia.

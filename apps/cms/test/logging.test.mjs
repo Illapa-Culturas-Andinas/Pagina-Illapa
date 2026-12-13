@@ -9,6 +9,10 @@ import { buildConfig, getPayload } from 'payload'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { safeLoggerOptions } from '../src/logging/safeLogger.ts'
 
+// Fuera de producción Payload abre un websocket de recarga en caliente contra localhost:3000.
+// Si algo escucha ahí (la web en marcha), la conexión mantiene vivo el proceso y la prueba no termina.
+process.env.DISABLE_PAYLOAD_HMR = 'true'
+
 const chunks = []
 const payload = await getPayload({
   config: buildConfig({

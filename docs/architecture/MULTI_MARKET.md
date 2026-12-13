@@ -12,7 +12,6 @@
 | Textos de interfaz | `apps/web/src/i18n` |
 | Contenido, composición editorial vinculada y ajustes por sitio | `apps/cms` |
 | APIs comerciales | `apps/api` cuando exista caso de uso |
-| Despliegues separados por mercado | `infrastructure/deployment/markets` (por implementar) |
 
 ## Regla principal
 **Compartir diseño base no implica compartir contenido editorial ni despliegue.**
@@ -30,7 +29,7 @@ Cada release mantiene su versión, pruebas y rollback. El contenido compartido d
 ## Estado real
 Las rutas `/`, `/es/` y `/pt/` comparten un proceso en desarrollo y se mantienen en **noindex**. Home es la plantilla pública disponible en ese recorrido. La activación de dominios y despliegues por mercado sigue pendiente.
 
-`main` incorpora la estabilización del [PR #28](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/28). El [PR #29](https://github.com/Illapa-Culturas-Andinas/Pagina-Illapa/pull/29), en borrador y con base en `main`, contiene la candidata unificada pendiente de aceptación. El [ADR-007](../adr/ADR-007-unified-editorial-model.md) define Páginas y categorías, el [ADR-008](../adr/ADR-008-authorization-and-publication.md) define capacidades y publicación y el [ADR-009](../adr/ADR-009-linked-templates-and-composition.md) define plantillas vinculadas. TER-13 conserva v1 para compatibilidad y expone el modelo unificado en v2. La aceptación del candidato y el consumo del nuevo contrato por Next.js se verifican por separado.
+El [ADR-007](../adr/ADR-007-unified-editorial-model.md) define Páginas y categorías, el [ADR-008](../adr/ADR-008-authorization-and-publication.md) define capacidades y publicación y el [ADR-009](../adr/ADR-009-linked-templates-and-composition.md) define plantillas vinculadas. TER-13 conserva v1 para compatibilidad y expone el modelo unificado en v2. La aceptación del candidato y el consumo del nuevo contrato por Next.js se verifican por separado.
 
 ## Orden de trabajo
 1. Verificar el CMS sobre el SHA final de la candidata y revisar con el equipo frontend los DTO que consume Next.js.

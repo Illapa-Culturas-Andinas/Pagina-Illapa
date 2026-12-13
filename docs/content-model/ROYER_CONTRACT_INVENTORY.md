@@ -79,4 +79,4 @@ Se conserva la numeración D1–D7 usada en otros documentos; D8 en adelante son
 3. Revisión independiente del HEAD final.
 4. Rendimiento medido y aceptado: ver [PUBLIC_READ_PERFORMANCE.md](../runbooks/PUBLIC_READ_PERFORMANCE.md).
 
-Fuentes: `apps/cms/src/collections/content/{fields,blocks,fieldGroups}.ts`, `apps/cms/src/collections/SiteSettings.ts`, `apps/cms/src/public/`, `packages/contracts/`, plantillas reservadas de `apps/web/src/templates/` y TER-22/24/26/27 en Linear. La matriz del candidato está en `docs/architecture/CMS_RELEASE_CANDIDATE_STATUS.md`.
+Fuentes: `apps/cms/src/collections/content/{fields,blocks,fieldGroups}.ts`, `apps/cms/src/collections/SiteSettings.ts`, `apps/cms/src/public/`, `packages/contracts/` y TER-22/24/26/27 en Linear.
