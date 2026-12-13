@@ -24,7 +24,9 @@ permissions:
 
 jobs:
   clean-install-safeguards:
-    runs-on: windows-latest
+    # Windows runner: the repository variable CI_WINDOWS_RUNNER names a self-hosted one (a label); without it,
+    # GitHub's Windows image. Everything it writes stays in a temporary folder of its own.
+    runs-on: ${{ vars.CI_WINDOWS_RUNNER || 'windows-latest' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -42,8 +44,12 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File infra/local/cms/acceptance.tests/acceptance.tests.ps1
 
   cms-docker-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
+    env:
+      # Its own Compose project: on a self-hosted runner, the final `down -v` must never reach the local stack
+      # (compose.yaml names it illapa-cms-local) or another run.
+      COMPOSE_PROJECT_NAME: illapa-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
       - name: Generate disposable CI secrets (never committed)
