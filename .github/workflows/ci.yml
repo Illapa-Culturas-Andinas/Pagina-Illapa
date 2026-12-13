@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 # Runner: every job runs on GitHub's Ubuntu image unless the repository variable CI_LINUX_RUNNER names another
-# one (for example `self-hosted`, the Linux runner of the team in WSL). A self-hosted runner has no passwordless
+# one (`Linux`: only the team's Linux runner in WSL has that label; a bare `self-hosted` would also match the
+# Windows runner illapa-cms-windows). A self-hosted runner has no passwordless
 # sudo, so the system libraries of Chromium are installed there once by hand and `--with-deps` is left out.
 jobs:
   verify:
