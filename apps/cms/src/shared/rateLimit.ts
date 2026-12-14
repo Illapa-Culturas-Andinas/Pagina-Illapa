@@ -23,8 +23,18 @@ export function withinLimit(key: string, limit = publicRateLimit(), now = Date.n
   return current.count <= limit
 }
 
-/** Origen de una petición: la IP que declara el proxy o, sin él, un origen común. */
-export function clientKey(headers: Headers | undefined): string {
-  const forwarded = headers?.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return forwarded || headers?.get('x-real-ip') || 'direct'
+/** Proxies de confianza delante del CMS (variable TRUSTED_PROXY_HOPS). Cada uno añade una IP al final de `X-Forwarded-For`. */
+export const trustedProxyHops = () => Math.max(0, Math.trunc(Number(process.env.TRUSTED_PROXY_HOPS ?? 1)) || 0)
+
+/**
+ * Origen de una petición. `X-Forwarded-For` es una lista que cada salto alarga por la derecha;
+ * lo que hay a la izquierda lo puede escribir el propio cliente. Por eso se toma la IP que
+ * añadió el último salto de confianza, contando desde el final, y nunca la primera.
+ */
+export function clientKey(headers: Headers | undefined, hops = trustedProxyHops()): string {
+  const chain = (headers?.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean)
+  return chain[chain.length - Math.max(1, hops)] ?? 'direct'
 }

@@ -7,7 +7,7 @@ const base = {
   id: 1,
   title: 'Cusco 7 días',
   path: '/tours/cusco/',
-  url: 'https://illapa.example/es/tours/cusco/',
+  url: 'https://acme.example/es/tours/cusco/',
   template: 'tour',
   seo: { title: 'Cusco', description: 'Siete días', noindex: false },
   alternates: [],
@@ -42,7 +42,7 @@ test('un tour declara su ruta de migas, el viaje con precio y sus preguntas', ()
   )
   assert.deepEqual(
     things[0].itemListElement.map(entry => entry.item),
-    ['https://illapa.example/es/', 'https://illapa.example/es/tours/', 'https://illapa.example/es/tours/cusco/'],
+    ['https://acme.example/es/', 'https://acme.example/es/tours/', 'https://acme.example/es/tours/cusco/'],
   )
   assert.deepEqual(things[1].offers, {
     '@type': 'Offer',
@@ -58,7 +58,7 @@ test('un tour declara su ruta de migas, el viaje con precio y sus preguntas', ()
 test('la portada no lleva migas, un artículo es Article y nada se inventa', () => {
   assert.deepEqual(
     structuredData(
-      { ...base, path: '/', url: 'https://illapa.example/es/', template: 'home', category: undefined, components: [] },
+      { ...base, path: '/', url: 'https://acme.example/es/', template: 'home', category: undefined, components: [] },
       null,
       absolute,
     ),

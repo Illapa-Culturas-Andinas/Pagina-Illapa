@@ -1,5 +1,5 @@
 {
-  "name": "illapa-platform",
+  "name": "platform",
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@11.28.11",
@@ -8,9 +8,9 @@
     "pnpm": ">=11 <12"
   },
   "scripts": {
-    "dev:web": "pnpm --filter @illapa/web dev",
-    "dev:cms": "pnpm --filter @illapa/cms dev",
-    "dev:api": "pnpm --filter @illapa/api dev",
+    "dev:web": "pnpm --filter @platform/web dev",
+    "dev:cms": "pnpm --filter @platform/cms dev",
+    "dev:api": "pnpm --filter @platform/api dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",

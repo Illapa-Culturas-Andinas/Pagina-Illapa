@@ -1,11 +1,21 @@
 import path from 'node:path'
 import type { CollectionConfig } from 'payload'
-import { adminOnly, anyone, signedIn } from '../../shared/access.ts'
+import type { Access } from 'payload'
+import { isAdmin, signedIn } from '../../shared/access.ts'
 import { tracked } from '../../shared/activity.ts'
 import { l } from '../../shared/i18n.ts'
 
+/** Los archivos son públicos (los pide el navegador del visitante); el listado de la biblioteca, no. */
+const readFiles: Access = ({ req, isReadingStaticFile }) => Boolean(req.user) || isReadingStaticFile === true
+
+/** Cada imagen la mantiene quien la subió; el administrador, todas. */
+const ownOrAdmin: Access = ({ req }) => {
+  if (!req.user) return false
+  return isAdmin(req.user) ? true : { uploadedBy: { equals: req.user.id } }
+}
+
 /** Biblioteca de imágenes común a todos los sitios. Los archivos viven fuera del
- * código, en ILLAPA_MEDIA_DIR (un volumen en Docker). */
+ * código, en MEDIA_DIR (un volumen en Docker). */
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: l('Imagen', 'Image', 'Imagem'), plural: l('Medios', 'Media', 'Mídia') },
@@ -14,10 +24,18 @@ export const Media: CollectionConfig = {
     defaultColumns: ['filename', 'alt', 'updatedAt'],
     group: l('Contenido', 'Content', 'Conteúdo'),
   },
-  access: { read: anyone, create: signedIn, update: signedIn, delete: adminOnly },
-  hooks: tracked('media'),
+  access: { read: readFiles, create: signedIn, update: ownOrAdmin, delete: ownOrAdmin },
+  hooks: {
+    ...tracked('media'),
+    beforeChange: [
+      ({ data, operation, req }) => {
+        if (operation === 'create' && req.user) data.uploadedBy = req.user.id
+        return data
+      },
+    ],
+  },
   upload: {
-    staticDir: process.env.ILLAPA_MEDIA_DIR || path.resolve(process.cwd(), 'media'),
+    staticDir: process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media'),
     // Sin SVG: puede contener guiones y se serviría desde el mismo origen que el panel.
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
     adminThumbnail: 'card',
@@ -32,6 +50,14 @@ export const Media: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      name: 'uploadedBy',
+      label: l('Subida por', 'Uploaded by', 'Enviada por'),
+      type: 'relationship',
+      relationTo: 'users',
+      access: { update: () => false },
+      admin: { position: 'sidebar', readOnly: true },
+    },
     {
       name: 'alt',
       label: l('Texto alternativo', 'Alt text', 'Texto alternativo'),

@@ -1,10 +1,11 @@
 // Recorrido de extremo a extremo contra la plataforma en marcha y sembrada (docker compose up + seed).
-//   ILLAPA_ADMIN_EMAIL=… ILLAPA_ADMIN_PASSWORD=… ILLAPA_EDITOR_EMAIL=… ILLAPA_EDITOR_PASSWORD=… \
+//   SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… SEED_EDITOR_EMAIL=… SEED_EDITOR_PASSWORD=… \
 //     node --test apps/cms/test/platform.integration.mjs
 // Demuestra lo que la plataforma promete: dos roles, sitios aislados, borradores privados,
 // plantillas que se propagan y componentes con datos propios en cada página.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { totp } from '../src/shared/totp.ts'
 
 const cms = process.env.CMS_URL ?? 'http://localhost:3001'
 // Un despliegue de la web por mercado.
@@ -15,8 +16,8 @@ const webs = {
 }
 const web = webs.es
 const credentials = role => ({
-  email: process.env[`ILLAPA_${role}_EMAIL`],
-  password: process.env[`ILLAPA_${role}_PASSWORD`],
+  email: process.env[`SEED_${role}_EMAIL`],
+  password: process.env[`SEED_${role}_PASSWORD`],
 })
 
 async function call(path, { token, method = 'GET', body } = {}) {
@@ -407,6 +408,7 @@ test('cambiar la ruta de una página publicada deja una redirección desde la an
   const response = await eventually(
     () => fetch(`${web}/tour-de-prueba-integracion/`, { redirect: 'manual' }),
     found => found.status === 308,
+    50,
   )
   assert.equal(response.status, 308)
   assert.match(response.headers.get('location') ?? '', /\/tour-de-prueba-integracion-movido\/$/)
@@ -554,7 +556,7 @@ test('seguridad: cabeceras del panel, archivos subidos inertes y sin SVG', async
     400,
     'contraseñas de 12 caracteres o más',
   )
-  const media = (await call('/api/media?limit=1&depth=0')).json.docs[0]
+  const media = (await call('/api/media?limit=1&depth=0', { token: admin.token })).json.docs[0]
   const file = await fetch(cms + media.url)
   assert.equal(file.status, 200)
   assert.match(
@@ -626,7 +628,8 @@ test('renombrar una categoría mueve sus páginas y deja redirecciones', async (
 })
 
 test('límite de peticiones en la lectura pública, por origen', async () => {
-  const headers = { 'X-Forwarded-For': '203.0.113.201' }
+  // Un origen distinto en cada ejecución: la ventana del límite dura un minuto.
+  const headers = { 'X-Forwarded-For': `203.0.113.${1 + Math.floor(Math.random() * 250)}` }
   const statuses = []
   for (let batch = 0; batch < 13; batch++) {
     statuses.push(
@@ -643,4 +646,104 @@ test('límite de peticiones en la lectura pública, por origen', async () => {
   )
   assert.ok(statuses.includes(429), 'pasado el cupo por minuto responde 429')
   assert.equal((await call('/api/public/site?site=illapa-es')).status, 200, 'otro origen no se ve afectado')
+})
+
+test('papelera: una página borrada deja de ser pública y se puede restaurar', async () => {
+  const path = '/tours/trekking/salkantay-4-dias/'
+  const page = (
+    await call(`/api/pages?where[site][equals]=${sites['illapa-es']}&where[path][equals]=${path}&depth=0`, {
+      token: editor.token,
+    })
+  ).json.docs[0]
+  const move = deletedAt =>
+    call(`/api/pages/${page.id}?trash=true`, { token: editor.token, method: 'PATCH', body: { deletedAt } })
+  try {
+    assert.equal((await move(new Date().toISOString())).status, 200)
+    assert.equal((await publicPage('illapa-es', path)).status, 404, 'en la papelera no es pública')
+    const listed = await call(`/api/pages?where[id][equals]=${page.id}&depth=0`, { token: editor.token })
+    assert.equal(listed.json.docs.length, 0, 'ni aparece en los listados')
+    const trashed = await call(`/api/pages?trash=true&where[id][equals]=${page.id}&depth=0`, { token: editor.token })
+    assert.equal(trashed.json.docs.length, 1, 'pero sigue en la papelera')
+  } finally {
+    assert.equal((await move(null)).status, 200)
+    assert.equal((await publicPage('illapa-es', path)).status, 200, 'restaurada, vuelve a ser pública')
+  }
+})
+
+test('biblioteca de medios: los archivos son públicos, el listado no, y cada imagen la mantiene quien la subió', async () => {
+  const anonymous = await call('/api/media?limit=1')
+  assert.ok(anonymous.status === 403 || anonymous.json.docs.length === 0, 'sin sesión no se lista la biblioteca')
+  const image = (await call('/api/media?limit=1&depth=0', { token: editor.token })).json.docs[0]
+  assert.equal((await fetch(cms + image.url)).status, 200, 'el archivo sí se sirve')
+  // La imagen sembrada no la subió el editor: no puede cambiarla ni borrarla.
+  const edit = await call(`/api/media/${image.id}`, { token: editor.token, method: 'PATCH', body: { alt: 'Cambiada' } })
+  assert.equal(edit.status, 403)
+  assert.equal((await call(`/api/media/${image.id}`, { token: editor.token, method: 'DELETE' })).status, 403)
+})
+
+test('verificación en dos pasos: una vez activa, la contraseña sola no basta', async () => {
+  const account = { email: 'dos.pasos@example.test', password: 'clave-larga-de-prueba-2fa' }
+  const leftovers = await call(`/api/users?where[email][equals]=${account.email}&depth=0`, { token: admin.token })
+  for (const user of leftovers.json.docs) await call(`/api/users/${user.id}`, { token: admin.token, method: 'DELETE' })
+  const created = await call('/api/users', {
+    token: admin.token,
+    method: 'POST',
+    body: { ...account, name: 'Dos pasos', role: 'editor', sites: [sites['illapa-es']] },
+  })
+  assert.equal(created.status, 201, JSON.stringify(created.json))
+  const id = created.json.doc.id
+  const signIn = code =>
+    fetch(`${cms}/api/users/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(code ? { 'X-TOTP': code } : {}) },
+      body: JSON.stringify(account),
+    })
+  try {
+    const session = await (await signIn()).json()
+    assert.ok(session.token, 'sin dos pasos entra con su contraseña')
+    const post = (path, body) => call(path, { token: session.token, method: 'POST', body: body ?? {} })
+
+    const setup = await post('/api/users/totp/setup')
+    assert.equal(setup.status, 200)
+    assert.match(setup.json.secret, /^[A-Z2-7]{32}$/)
+    assert.match(setup.json.uri, /^otpauth:\/\/totp\//)
+    assert.equal(
+      (await post('/api/users/totp/enable', { code: '000000' })).status,
+      400,
+      'con un código falso no se activa',
+    )
+    assert.equal((await signIn()).status, 200, 'y mientras no se confirme, no se exige')
+    assert.equal((await post('/api/users/totp/enable', { code: totp(setup.json.secret) })).status, 200)
+
+    const me = await call(`/api/users/${id}?depth=0`, { token: admin.token })
+    assert.equal(me.json.totpEnabled, true)
+    assert.equal(me.json.totpSecret, undefined, 'la clave nunca sale por la API')
+    assert.equal(
+      (await call(`/api/users/${id}`, { token: session.token, method: 'PATCH', body: { totpEnabled: false } })).json.doc
+        .totpEnabled,
+      true,
+      'no se desactiva editando el campo',
+    )
+
+    assert.equal((await signIn()).status, 401, 'la contraseña sola ya no basta')
+    assert.equal((await signIn('000000')).status, 401)
+    const second = await signIn(totp(setup.json.secret))
+    assert.equal(second.status, 200, 'con el código, entra')
+    const token = (await second.json()).token
+
+    // Otro editor no puede restablecerla; un administrador sí (teléfono perdido).
+    assert.equal(
+      (await call(`/api/users/${id}/totp/reset`, { token: editor.token, method: 'POST', body: {} })).status,
+      403,
+    )
+    const off = await call('/api/users/totp/disable', { token, method: 'POST', body: { code: '000000' } })
+    assert.equal(off.status, 400, 'desactivarla exige un código válido')
+    assert.equal(
+      (await call(`/api/users/${id}/totp/reset`, { token: admin.token, method: 'POST', body: {} })).status,
+      200,
+    )
+    assert.equal((await signIn()).status, 200, 'restablecida, vuelve a entrar con su contraseña')
+  } finally {
+    await call(`/api/users/${id}`, { token: admin.token, method: 'DELETE' })
+  }
 })

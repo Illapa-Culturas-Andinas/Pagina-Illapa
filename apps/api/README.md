@@ -1,4 +1,4 @@
-# @illapa/api
+# @platform/api
 
 API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Hoy tiene una capacidad: las **consultas** que envía el formulario de la web.
 
@@ -22,9 +22,9 @@ El contrato está en `packages/contracts/inquiry-v1.openapi.json`: la API valida
 Con `INQUIRY_NOTIFY_TO` y los datos `SMTP_*`, cada consulta se envía además por correo; si el envío falla, la cola lo reintenta.
 
 ```sh
-pnpm --filter @illapa/api dev        # puerto 3002
-pnpm --filter @illapa/api migrate    # crea o actualiza el esquema
-pnpm --filter @illapa/api test
+pnpm --filter @platform/api dev        # puerto 3002
+pnpm --filter @platform/api migrate    # crea o actualiza el esquema
+pnpm --filter @platform/api test
 ```
 
 Las variables están descritas en `apps/api/.env.example`.

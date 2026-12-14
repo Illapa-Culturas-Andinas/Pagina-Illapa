@@ -15,18 +15,18 @@ import { migrate } from '../scripts/migrate.mjs'
 const fetch = (url, init = {}) => globalThis.fetch(url, { ...init, headers: { ...init.headers, connection: 'close' } })
 
 test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox and disposable rollback', async () => {
-  assert.equal(process.env.INQUIRY_DISPOSABLE_DATABASE, 'illapa_ter32_test', 'Explicit disposable attestation required')
+  assert.equal(process.env.INQUIRY_DISPOSABLE_DATABASE, 'api_ter32_test', 'Explicit disposable attestation required')
   assert.ok(process.env.INQUIRY_DATABASE_URL)
   const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL })
   let app
   try {
-    assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name, 'illapa_ter32_test')
-    await pool.query("COMMENT ON DATABASE illapa_ter32_test IS 'illapa:ter32:disposable'")
+    assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name, 'api_ter32_test')
+    await pool.query("COMMENT ON DATABASE api_ter32_test IS 'api:ter32:disposable'")
     await migrate(pool)
     await assert.rejects(migrate(pool, 'down', 'wrong'))
-    await pool.query('COMMENT ON DATABASE illapa_ter32_test IS NULL')
+    await pool.query('COMMENT ON DATABASE api_ter32_test IS NULL')
     await assert.rejects(migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE))
-    await pool.query("COMMENT ON DATABASE illapa_ter32_test IS 'illapa:ter32:disposable'")
+    await pool.query("COMMENT ON DATABASE api_ter32_test IS 'api:ter32:disposable'")
     await pool.query('TRUNCATE inquiry.requests CASCADE')
     // A damaged or foreign database never reports a successful upgrade.
     await pool.query('ALTER TABLE inquiry.events RENAME TO events_damaged')

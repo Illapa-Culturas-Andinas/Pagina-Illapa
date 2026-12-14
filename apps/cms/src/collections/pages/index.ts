@@ -21,6 +21,8 @@ export const Pages: CollectionConfig = {
     livePreview: { url: ({ data, req }) => previewUrl(data, req) },
     preview: (data, { req }) => previewUrl(data, req),
   },
+  // Papelera: una página borrada se puede restaurar desde la lista «Papelera».
+  trash: true,
   // Borradores con autoguardado (la vista previa se actualiza sola) y publicación programada.
   versions: { maxPerDoc: 25, drafts: { autosave: { interval: 1500 }, schedulePublish: true } },
   endpoints: [copyToSite],

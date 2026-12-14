@@ -35,9 +35,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Los archivos generados están al día (tipos, import map y migraciones)
         run: |
-          pnpm --filter @illapa/cms generate:types
-          pnpm --filter @illapa/cms generate:importmap
-          pnpm --filter @illapa/cms migrate:create ci_check --skip-empty < /dev/null
+          pnpm --filter @platform/cms generate:types
+          pnpm --filter @platform/cms generate:importmap
+          pnpm --filter @platform/cms migrate:create ci_check --skip-empty < /dev/null
           git diff --exit-code -- apps/cms/src
           test -z "$(git ls-files --others --exclude-standard -- apps/cms/src/migrations)"
       - run: pnpm openapi:validate
@@ -52,10 +52,10 @@ jobs:
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
-      # Proyecto propio: en un runner propio, el `down -v` final nunca alcanza el stack local (`illapa`).
-      COMPOSE_PROJECT_NAME: illapa-ci-${{ github.run_id }}-${{ github.run_attempt }}
-      ILLAPA_ADMIN_EMAIL: admin@example.test
-      ILLAPA_EDITOR_EMAIL: editor@example.test
+      # Proyecto propio: en un runner propio, el `down -v` final nunca alcanza el stack local (`platform`).
+      COMPOSE_PROJECT_NAME: platform-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      SEED_ADMIN_EMAIL: admin@example.test
+      SEED_EDITOR_EMAIL: editor@example.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -64,18 +64,18 @@ jobs:
       - name: Secretos desechables de esta ejecución
         run: |
           cp .env.example .env
-          for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD ILLAPA_DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET INQUIRY_ADMIN_TOKEN REVALIDATE_SECRET; do
+          for v in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_READONLY_PASSWORD DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET INQUIRY_ADMIN_TOKEN REVALIDATE_SECRET; do
             sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
           done
           grep '^INQUIRY_ADMIN_TOKEN=' .env >> "$GITHUB_ENV"
-          echo "ILLAPA_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
-          echo "ILLAPA_EDITOR_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "SEED_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "SEED_EDITOR_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
       - name: Construir y arrancar
         run: |
           docker compose config --quiet
           docker compose up -d --build --wait --wait-timeout 600
       - name: Sembrar el contenido inicial
-        run: docker compose run --rm -T -e ILLAPA_ADMIN_EMAIL -e ILLAPA_ADMIN_PASSWORD -e ILLAPA_EDITOR_EMAIL -e ILLAPA_EDITOR_PASSWORD cms pnpm --filter @illapa/cms seed
+        run: docker compose run --rm -T -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD -e SEED_EDITOR_EMAIL -e SEED_EDITOR_PASSWORD cms pnpm seed
       - name: Recorrido de extremo a extremo
         run: node --test apps/cms/test/platform.integration.mjs
       - name: Los datos sobreviven a recrear los contenedores

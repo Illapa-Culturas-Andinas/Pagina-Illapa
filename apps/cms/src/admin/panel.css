@@ -390,3 +390,70 @@ body[data-cms-template] #field-components .clipboard-action__popup {
     white-space: nowrap;
   }
 }
+
+/* Verificación en dos pasos: ficha de la cuenta y pantalla de acceso */
+.cms-two-factor {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+}
+.cms-two-factor h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+.cms-two-factor p {
+  margin: 0 0 0.75rem;
+  color: var(--theme-elevation-800);
+}
+.cms-two-factor__setup {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.cms-two-factor code {
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--style-radius-s);
+  background: var(--theme-elevation-100);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+.cms-two-factor__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cms-two-factor input,
+.cms-totp-login input {
+  width: 8rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-input-bg);
+  color: var(--theme-text);
+  font: inherit;
+  letter-spacing: 0.2em;
+}
+.cms-two-factor .btn {
+  margin: 0;
+}
+.cms-two-factor__error {
+  margin-top: 0.5rem;
+  color: var(--theme-error-500);
+}
+.cms-totp-login {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+}
+.cms-totp-login label {
+  font-size: 0.8125rem;
+}
+.cms-totp-login p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--theme-elevation-600);
+}

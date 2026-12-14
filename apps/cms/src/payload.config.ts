@@ -34,6 +34,7 @@ export default buildConfig({
     // El selector de sitio vive en la cabecera, junto al perfil.
     components: {
       actions: ['/admin/site/SiteSelector#SiteSelector'],
+      beforeLogin: ['/admin/account/TotpLoginField#TotpLoginField'],
       beforeDashboard: ['/admin/dashboard/Welcome#Welcome'],
       afterNavLinks: ['/admin/inquiries/Inquiries#InquiriesLink'],
       views: { inquiries: { Component: '/admin/inquiries/Inquiries#InquiriesView', path: '/consultas' } },

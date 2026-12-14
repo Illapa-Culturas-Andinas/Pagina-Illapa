@@ -10,6 +10,16 @@ import { previewToken, validPreviewToken } from '../src/collections/pages/previe
 import { projectComponents } from '../src/catalog/index.ts'
 import { errors } from '../src/shared/errors.ts'
 import { say } from '../src/shared/i18n.ts'
+import {
+  base32Decode,
+  base32Encode,
+  generateSecret,
+  otpauthUri,
+  seal,
+  totp,
+  unseal,
+  verifyTotp,
+} from '../src/shared/totp.ts'
 import { clientKey, withinLimit } from '../src/shared/rateLimit.ts'
 import { parseVideo } from '../src/catalog/video.ts'
 import { categoryPage, page as projectPage } from '../src/public/page.ts'
@@ -18,7 +28,7 @@ import { site as projectSite } from '../src/public/site.ts'
 const project = { components: projectComponents, video: parseVideo, page: projectPage, categoryPage, site: projectSite }
 import { lexical, richText, safeUrl } from '../src/catalog/shared/richText.ts'
 
-const site = { locale: 'es', url: 'https://illapa.example/es/' }
+const site = { locale: 'es', url: 'https://acme.example/es/' }
 const slots = [
   { id: 'a', component: 'hero' },
   { id: 'b', component: 'faq' },
@@ -179,7 +189,7 @@ test('la proyección pública solo entrega componentes visibles, con contenido y
     ],
   }
   const page = project.page(doc, site, [
-    { path: '/tours/cusco-7-days/', site: { locale: 'en', url: 'https://illapa.example' } },
+    { path: '/tours/cusco-7-days/', site: { locale: 'en', url: 'https://acme.example' } },
     { path: '/x/', site: 5 },
   ])
   assert.deepEqual(
@@ -197,14 +207,14 @@ test('la proyección pública solo entrega componentes visibles, con contenido y
   assert.equal(page.image.url, '/api/media/file/a.jpg', 'sin variante grande se usa el original')
   assert.equal(page.image.alt, 'Andenes de Moray', 'texto alternativo del idioma del sitio')
   assert.equal(
-    project.page(doc, { locale: 'pt', url: 'https://illapa.example/pt' }).image.alt,
+    project.page(doc, { locale: 'pt', url: 'https://acme.example/pt' }).image.alt,
     'Moray',
     'sin traducción, el general',
   )
-  assert.equal(page.url, 'https://illapa.example/es/tours/cusco/')
+  assert.equal(page.url, 'https://acme.example/es/tours/cusco/')
   assert.deepEqual(
     page.alternates,
-    [{ locale: 'en', url: 'https://illapa.example/tours/cusco-7-days/' }],
+    [{ locale: 'en', url: 'https://acme.example/tours/cusco-7-days/' }],
     'solo traducciones con su sitio leído',
   )
   assert.equal(page.template, 'tour')
@@ -273,7 +283,7 @@ test('texto enriquecido: solo nodos y enlaces seguros', () => {
 })
 
 test('sitio público y listado de categoría', () => {
-  const market = { locale: 'es', url: 'https://illapa.example/es/' }
+  const market = { locale: 'es', url: 'https://acme.example/es/' }
   const site = project.site({
     siteId: 'illapa-es',
     name: 'Illapa · Español',
@@ -314,7 +324,7 @@ test('sitio público y listado de categoría', () => {
   )
   assert.equal(listing.components[0].style, 'posts')
   assert.equal(listing.template, 'category')
-  assert.equal(listing.url, 'https://illapa.example/es/blog/')
+  assert.equal(listing.url, 'https://acme.example/es/blog/')
   assert.deepEqual(project.categoryPage({ title: 'Vacía', path: '/v/' }, [], market).components, [])
   const covered = project.categoryPage(
     { title: 'Tours', path: '/tours/', description: 'Intro', image: { url: '/m/t.webp', alt: 'Tours' } },
@@ -428,8 +438,12 @@ test('límite de peticiones: por origen y por minuto', () => {
   assert.equal(withinLimit('1.1.1.1', 3, now + 1000), false, 'la cuarta del mismo origen se rechaza')
   assert.equal(withinLimit('2.2.2.2', 3, now + 1000), true, 'otro origen tiene su propio cupo')
   assert.equal(withinLimit('1.1.1.1', 3, now + 61_000), true, 'pasado el minuto, vuelve a entrar')
-  assert.equal(clientKey(new Headers({ 'x-forwarded-for': '9.9.9.9, 10.0.0.1' })), '9.9.9.9')
-  assert.equal(clientKey(new Headers()), 'direct')
+  // De la lista X-Forwarded-For cuenta la IP que añadió el proxy de confianza, no la que escribe el cliente.
+  const chain = new Headers({ 'x-forwarded-for': '6.6.6.6, 9.9.9.9, 10.0.0.1' })
+  assert.equal(clientKey(chain, 1), '10.0.0.1')
+  assert.equal(clientKey(chain, 2), '9.9.9.9')
+  assert.equal(clientKey(chain, 0), '10.0.0.1', 'sin proxy, la que pone el propio servidor')
+  assert.equal(clientKey(new Headers(), 1), 'direct')
 })
 
 test('los errores del servidor se dan en el idioma del panel', () => {
@@ -437,4 +451,37 @@ test('los errores del servidor se dan en el idioma del panel', () => {
   assert.equal(say({ i18n: { language: 'pt' } }, errors.lastAdmin), 'Deve restar pelo menos um administrador global.')
   assert.equal(say(undefined, errors.signIn), 'Inicie sesión.', 'sin idioma, español')
   assert.match(say({ i18n: { language: 'en' } }, errors.passwordLength(12)), /12 characters/)
+})
+
+test('verificación en dos pasos: códigos TOTP del estándar, con tolerancia de un periodo', () => {
+  // Vectores de la RFC 6238 (clave ASCII «12345678901234567890», SHA-1), a 6 dígitos.
+  const secret = base32Encode(Buffer.from('12345678901234567890'))
+  assert.equal(base32Decode(secret).toString(), '12345678901234567890')
+  assert.equal(totp(secret, 59_000), '287082')
+  assert.equal(totp(secret, 1111111109_000), '081804')
+  assert.equal(totp(secret, 1234567890_000), '005924')
+
+  const now = 1_700_000_000_000
+  assert.equal(verifyTotp(secret, totp(secret, now), now), true)
+  assert.equal(verifyTotp(secret, totp(secret, now - 30_000), now), true, 'el código anterior aún vale')
+  assert.equal(verifyTotp(secret, totp(secret, now - 90_000), now), false, 'uno viejo ya no')
+  for (const bad of ['', '12345', 'abcdef', '1234567', undefined, 123456])
+    assert.equal(verifyTotp(secret, bad, now), false)
+
+  assert.match(generateSecret(), /^[A-Z2-7]{32}$/)
+  assert.notEqual(generateSecret(), generateSecret())
+  assert.match(
+    otpauthUri(secret, 'ana@example.test', 'Acme CMS'),
+    /^otpauth:\/\/totp\/Acme%20CMS%3Aana%40example\.test\?secret=/,
+  )
+})
+
+test('la clave de dos pasos se guarda cifrada y solo se abre con el secreto del CMS', () => {
+  const sealed = seal('JBSWY3DPEHPK3PXP', 'secreto-del-cms')
+  assert.ok(!sealed.includes('JBSWY3DPEHPK3PXP'))
+  assert.notEqual(sealed, seal('JBSWY3DPEHPK3PXP', 'secreto-del-cms'), 'cada cifrado es distinto')
+  assert.equal(unseal(sealed, 'secreto-del-cms'), 'JBSWY3DPEHPK3PXP')
+  assert.equal(unseal(sealed, 'otro-secreto'), null)
+  assert.equal(unseal(sealed.slice(0, -2) + 'xx', 'secreto-del-cms'), null, 'manipulada, no se abre')
+  for (const bad of [null, undefined, '', 'a.b', 42]) assert.equal(unseal(bad, 'secreto-del-cms'), null)
 })

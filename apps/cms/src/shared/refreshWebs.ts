@@ -1,7 +1,31 @@
 /**
  * Avisa a cada despliegue de la web de que el contenido público cambió, para que descarte su
- * caché. Es un aviso sin espera: si una web no responde, verá el cambio al caducar su caché.
+ * caché. No bloquea a quien guarda: se hace en segundo plano y, si una web tarda o no responde,
+ * se reintenta unas veces; si aun así falla, esa web verá el cambio al caducar su caché.
  */
+const attempts = 3
+const timeoutMs = 10_000
+const pauseMs = 1500
+
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+async function notify(url: string, secret: string): Promise<void> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const response = await fetch(`${url}/api/revalidate/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${secret}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      if (response.ok) return
+    } catch {
+      /* la web no respondió a tiempo: se reintenta */
+    }
+    if (attempt < attempts) await pause(pauseMs)
+  }
+  console.warn(`[web] ${url} no confirmó el aviso de contenido nuevo; lo verá al caducar su caché.`)
+}
+
 export function refreshWebs() {
   const secret = process.env.REVALIDATE_SECRET
   const urls = (process.env.WEB_REVALIDATE_URLS ?? '')
@@ -11,12 +35,6 @@ export function refreshWebs() {
   if (!secret || !urls.length) return
   // Tras un instante: el hook corre antes de que la transacción del cambio quede confirmada.
   setTimeout(() => {
-    for (const url of urls) {
-      void fetch(`${url}/api/revalidate/`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${secret}` },
-        signal: AbortSignal.timeout(3000),
-      }).catch(() => {})
-    }
+    for (const url of urls) void notify(url, secret)
   }, 400).unref()
 }

@@ -79,6 +79,26 @@ export const errors = {
     'This site has content: delete its pages, categories and redirects first.',
     'Este site tem conteúdo: exclua antes suas páginas, categorias e redirecionamentos.',
   ),
+  totpRequired: l(
+    'Escriba el código de verificación de su aplicación de autenticación.',
+    'Enter the verification code from your authenticator app.',
+    'Digite o código de verificação do seu aplicativo de autenticação.',
+  ),
+  totpInvalid: l(
+    'El código no es válido o ya caducó.',
+    'The code is not valid or has expired.',
+    'O código não é válido ou já expirou.',
+  ),
+  totpAlreadyOn: l(
+    'La verificación en dos pasos ya está activa.',
+    'Two-step verification is already on.',
+    'A verificação em duas etapas já está ativa.',
+  ),
+  totpResetDenied: l(
+    'Solo un administrador puede restablecer la verificación de otra cuenta.',
+    "Only an administrator can reset another account's verification.",
+    'Somente um administrador pode redefinir a verificação de outra conta.',
+  ),
   lastAdmin: l(
     'Debe quedar al menos un administrador global.',
     'At least one global administrator must remain.',
