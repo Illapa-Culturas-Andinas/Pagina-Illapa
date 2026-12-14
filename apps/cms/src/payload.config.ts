@@ -16,6 +16,7 @@ import { Redirects } from './collections/Redirects'
 import { Sites } from './collections/Sites'
 import { Templates } from './collections/Templates'
 import { Users } from './collections/Users'
+import { inquiryEndpoints } from './inquiries'
 import { publicEndpoints } from './public/endpoints'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -40,11 +41,12 @@ export default buildConfig({
   collections: [Pages, Categories, Templates, Media, Redirects, Users, Sites, Activity],
   // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },
-  endpoints: publicEndpoints,
+  endpoints: [...publicEndpoints, ...inquiryEndpoints],
   // Correo (recuperación de contraseña). Sin SMTP_HOST no se envía nada: Payload lo deja en el registro.
   email: process.env.SMTP_HOST ? nodemailerAdapter({
     defaultFromAddress: process.env.SMTP_FROM || 'no-reply@illapa.com',
     defaultFromName: 'Illapa CMS',
+    skipVerify: true, // el CMS arranca aunque el servidor de correo no responda en ese momento
     transportOptions: {
       host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_PORT === '465',
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,

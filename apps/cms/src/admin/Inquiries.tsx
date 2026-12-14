@@ -4,21 +4,9 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import type { AdminViewServerProps } from 'payload'
 import { activeSiteCookie } from '../access/activeSite'
+import { loadInquiries } from '../inquiries'
+import { InquiryDelete } from './InquiryDelete'
 import { messagesFor } from './messages'
-
-type Item = { id: string; siteId: string; name: string; email: string; message: string; createdAt: string }
-
-/** Consultas recibidas por el formulario de la web. Las guarda la API (su propia base de
- * datos); el CMS solo las lee, con el token que comparten, y solo para administradores. */
-async function load(siteId?: string): Promise<Item[] | 'off' | 'error'> {
-  const base = process.env.INQUIRY_API_URL, token = process.env.INQUIRY_ADMIN_TOKEN
-  if (!base || !token) return 'off'
-  try {
-    const response = await fetch(`${base.replace(/\/+$/, '')}/v1/inquiries?limit=100${siteId ? `&siteId=${siteId}` : ''}`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(6000) })
-    return response.ok ? (await response.json() as { items: Item[] }).items : 'error'
-  } catch { return 'error' }
-}
 
 export async function InquiriesView(props: AdminViewServerProps) {
   const { initPageResult, params, searchParams } = props
@@ -28,7 +16,7 @@ export async function InquiriesView(props: AdminViewServerProps) {
   const isAdmin = (req.user as { role?: string }).role === 'admin'
   const chosen = Number((await cookies()).get(activeSiteCookie)?.value) || null
   const site = isAdmin && chosen ? await req.payload.findByID({ collection: 'sites', id: chosen, overrideAccess: true, depth: 0, disableErrors: true }) : null
-  const items = isAdmin ? await load(site?.siteId) : []
+  const items = isAdmin ? await loadInquiries(site?.siteId) : []
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
   return <DefaultTemplate i18n={req.i18n} locale={locale} params={params} payload={req.payload} permissions={permissions} searchParams={searchParams} user={req.user} visibleEntities={visibleEntities}>
     <div className="illapa-inquiries gutter--left gutter--right">
@@ -41,6 +29,7 @@ export async function InquiriesView(props: AdminViewServerProps) {
         : <ul className="illapa-inquiries__list">{items.map(item => <li key={item.id}>
           <header><strong>{item.name}</strong><a href={`mailto:${item.email}`}>{item.email}</a><span>{item.siteId}</span><time dateTime={item.createdAt}>{date.format(new Date(item.createdAt))}</time></header>
           <p>{item.message}</p>
+          <footer><InquiryDelete id={item.id} text={{ remove: text.remove, removeConfirm: text.removeConfirm, yes: text.yes, no: text.no, removeFailed: text.removeFailed }} /></footer>
         </li>)}</ul>}
     </div>
   </DefaultTemplate>

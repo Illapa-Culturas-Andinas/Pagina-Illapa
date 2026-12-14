@@ -89,3 +89,7 @@ body[data-illapa-template] #field-components .clipboard-action__popup { display:
 .illapa-inquiries__list header time { margin-left: auto; }
 .illapa-inquiries__list header span, .illapa-inquiries__list header time { color: var(--theme-elevation-600); }
 .illapa-inquiries__list p { margin: 0; white-space: pre-wrap; }
+.illapa-inquiries__list footer { margin-top: 0.75rem; font-size: 0.8125rem; }
+.illapa-inquiries__remove, .illapa-inquiries__confirm button { padding: 0.2rem 0.6rem; border: 1px solid var(--theme-elevation-200); border-radius: var(--style-radius-s); background: none; color: inherit; font: inherit; cursor: pointer; }
+.illapa-inquiries__remove:hover, .illapa-inquiries__confirm button:first-of-type { border-color: var(--theme-error-500); color: var(--theme-error-500); }
+.illapa-inquiries__confirm { display: inline-flex; align-items: center; gap: 0.5rem; }

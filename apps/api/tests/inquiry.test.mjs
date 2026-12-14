@@ -79,3 +79,17 @@ test('inquiry reading requires the admin token and returns only the submitted fi
   assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: 'short' }).adminToken, undefined)
   assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: token }).adminToken, token)
 })
+
+test('deleting an inquiry requires the admin token and a valid id', async () => {
+  const { InquiryController, InquiryFault } = await import('../dist/modules/inquiry/http.js')
+  const token = 't'.repeat(40), id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+  const removed = []
+  const store = { remove: async value => { removed.push(value); return value === id } }
+  const controller = new InquiryController({ adminToken: token }, store)
+  const request = authorization => ({ headers: authorization ? { authorization } : {} })
+  await assert.rejects(controller.remove(request(), id), error => error instanceof InquiryFault && error.getStatus() === 403)
+  await assert.rejects(controller.remove(request(`Bearer ${token}`), "1; DROP TABLE"), error => error.getStatus() === 400)
+  await assert.rejects(controller.remove(request(`Bearer ${token}`), '0f8fad5b-d9cb-469f-a165-000000000000'), error => error.getStatus() === 404)
+  await controller.remove(request(`Bearer ${token}`), id)
+  assert.deepEqual(removed, ['0f8fad5b-d9cb-469f-a165-000000000000', id], 'only well-formed ids reach the store')
+})

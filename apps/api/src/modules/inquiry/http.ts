@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
-import { Body, Controller, Get, HttpCode, HttpException, Inject, Post, Query, Req } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpException, Inject, Param, Post, Query, Req } from '@nestjs/common'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { InquiryConfig } from './config.js'
 import { validateInquiry } from './contract.js'
@@ -37,16 +37,33 @@ export class InquiryController {
     }
   }
 
-  /** Lectura para el panel de administración: exige el token compartido con el CMS. */
-  @Get()
-  async list(@Req() request: FastifyRequest, @Query('siteId') siteId?: string, @Query('limit') limit?: string) {
+  /** El panel de administración se identifica con el token que comparte con el CMS. */
+  private requireAdmin(request: FastifyRequest): InquiryStore {
     const token = this.config.adminToken, given = /^Bearer (.+)$/.exec(String(request.headers.authorization ?? ''))?.[1] ?? ''
     const expected = Buffer.from(token ?? ''), received = Buffer.from(given)
     if (!token || expected.length !== received.length || !timingSafeEqual(expected, received)) throw new InquiryFault('forbidden', 403)
     if (!this.store) throw new InquiryFault('capture_disabled', 503)
+    return this.store
+  }
+
+  /** Borrado desde el panel: consultas ya atendidas o de prueba. */
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Req() request: FastifyRequest, @Param('id') id: string) {
+    const store = this.requireAdmin(request)
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new InquiryFault('invalid_request', 400)
+    let removed: boolean
+    try { removed = await store.remove(id) } catch { throw new InquiryFault('temporarily_unavailable', 503) }
+    if (!removed) throw new InquiryFault('not_found', 404)
+  }
+
+  /** Lectura para el panel de administración. */
+  @Get()
+  async list(@Req() request: FastifyRequest, @Query('siteId') siteId?: string, @Query('limit') limit?: string) {
+    const store = this.requireAdmin(request)
     if (siteId !== undefined && !/^[a-z][a-z0-9-]{1,39}$/.test(siteId)) throw new InquiryFault('invalid_request', 400)
     const size = Math.min(200, Math.max(1, Number(limit) || 50))
-    try { return { version: '1', items: await this.store.list(siteId, size) } } catch { throw new InquiryFault('temporarily_unavailable', 503) }
+    try { return { version: '1', items: await store.list(siteId, size) } } catch { throw new InquiryFault('temporarily_unavailable', 503) }
   }
 }
 
