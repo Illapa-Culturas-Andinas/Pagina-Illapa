@@ -44,6 +44,15 @@ const login = async role => {
 }
 const publicPage = (site, path) => call(`/api/public/page?site=${site}&path=${encodeURIComponent(path)}`)
 const types = page => page.components.map(component => component.type)
+/** Repite una lectura hasta que cumple la condición (o pasan unos segundos) y devuelve la última. */
+async function eventually(read, done, attempts = 20) {
+  let value = await read()
+  for (let attempt = 1; attempt < attempts && !done(value); attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    value = await read()
+  }
+  return value
+}
 
 let admin, editor, sites, tour, created
 
@@ -194,7 +203,11 @@ test('el editor completa los componentes y publica: cada página tiene sus propi
     'el FAQ de otro tour no cambia',
   )
   assert.equal(cusco.components.find(component => component.type === 'itinerary').days.length, 7)
-  const html = await (await fetch(`${web}/tour-de-prueba-integracion/`)).text()
+  // Recién publicada: la web la muestra en cuanto descarta su caché.
+  const html = await eventually(
+    async () => (await fetch(`${web}/tour-de-prueba-integracion/`)).text(),
+    text => text.includes('Tour de prueba</h1>'),
+  )
   assert.match(html, /<h1[^>]*>Tour de prueba<\/h1>/)
   assert.match(html, /¿Dos\?/)
   assert.match(html, /<html lang="es"/)
@@ -390,7 +403,11 @@ test('cambiar la ruta de una página publicada deja una redirección desde la an
   const old = await publicPage('illapa-es', '/tour-de-prueba-integracion/')
   assert.equal(old.status, 404)
   assert.equal(old.json.redirect, '/tour-de-prueba-integracion-movido/')
-  const response = await fetch(`${web}/tour-de-prueba-integracion/`, { redirect: 'manual' })
+  // La web descarta su caché cuando el CMS le avisa, un instante después de publicar.
+  const response = await eventually(
+    () => fetch(`${web}/tour-de-prueba-integracion/`, { redirect: 'manual' }),
+    found => found.status === 308,
+  )
   assert.equal(response.status, 308)
   assert.match(response.headers.get('location') ?? '', /\/tour-de-prueba-integracion-movido\/$/)
   const redirects = (
