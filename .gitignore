@@ -9,6 +9,4 @@ coverage/
 !.env.example
 .DS_Store
 *.log
-public/media/
-!public/media/.gitkeep
 apps/cms/media

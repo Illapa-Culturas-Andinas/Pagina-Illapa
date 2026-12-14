@@ -13,5 +13,4 @@ docs
 **/.env.*
 **/*.pem
 **/*.key
-**/public/media/*
 .pnpm-store

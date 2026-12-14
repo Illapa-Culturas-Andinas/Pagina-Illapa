@@ -1,4 +1,5 @@
 import { TemplateLock as TemplateLock_d4ece8ccdf3915f76f41bdc3bf30c60b } from '../../../admin/TemplateLock'
+import { ItemLabel as ItemLabel_adb121172c8a06a9b88fa4c9a28975b4 } from '../../../admin/ItemLabel'
 import { BlockLabel as BlockLabel_c05e4da3fa300f89e21988fcda122acc } from '../../../admin/BlockLabel'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -35,6 +36,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 /** @type import('payload').ImportMap */
 export const importMap = {
   "/admin/TemplateLock#TemplateLock": TemplateLock_d4ece8ccdf3915f76f41bdc3bf30c60b,
+  "/admin/ItemLabel#ItemLabel": ItemLabel_adb121172c8a06a9b88fa4c9a28975b4,
   "/admin/BlockLabel#BlockLabel": BlockLabel_c05e4da3fa300f89e21988fcda122acc,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,

@@ -69,6 +69,7 @@ export function SiteShell({ site, market, children }: { site: PublicSite | null;
       <Header site={site} market={market} />
       <main id="content">{children}</main>
       {site && <Footer site={site} market={market} />}
+      {site?.contact.whatsapp && <a className="whatsapp" href={`https://wa.me/${site.contact.whatsapp}`} target="_blank" rel="noopener noreferrer">{messagesFor(market.locale).whatsapp}</a>}
     </body>
   </html>
 }

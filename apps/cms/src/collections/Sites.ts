@@ -44,17 +44,17 @@ export const Sites: CollectionConfig = {
       { name: 'logo', label: l('Logotipo', 'Logo', 'Logotipo'), type: 'upload', relationTo: 'media' },
     ] },
     { label: l('Menú', 'Menu', 'Menu'), fields: [
-      { name: 'menu', label: l('Menú principal', 'Main menu', 'Menu principal'), type: 'array', maxRows: 10, admin: { initCollapsed: true },
+      { name: 'menu', label: l('Menú principal', 'Main menu', 'Menu principal'), type: 'array', maxRows: 10, admin: { initCollapsed: true, components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
         labels: { singular: l('Entrada', 'Item', 'Item'), plural: l('Entradas', 'Items', 'Itens') },
-        fields: [...link, { name: 'children', label: l('Submenú', 'Submenu', 'Submenu'), type: 'array', maxRows: 12, fields: link,
+        fields: [...link, { name: 'children', label: l('Submenú', 'Submenu', 'Submenu'), type: 'array', maxRows: 12, fields: link, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
           labels: { singular: l('Enlace', 'Link', 'Link'), plural: l('Enlaces', 'Links', 'Links') } }] },
     ] },
     { label: l('Pie de página', 'Footer', 'Rodapé'), fields: [
       { name: 'footerAbout', label: l('Texto sobre la empresa', 'About text', 'Texto sobre a empresa'), type: 'textarea' },
-      { name: 'footerColumns', label: l('Columnas de enlaces', 'Link columns', 'Colunas de links'), type: 'array', maxRows: 4, admin: { initCollapsed: true },
+      { name: 'footerColumns', label: l('Columnas de enlaces', 'Link columns', 'Colunas de links'), type: 'array', maxRows: 4, admin: { initCollapsed: true, components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
         labels: { singular: l('Columna', 'Column', 'Coluna'), plural: l('Columnas', 'Columns', 'Colunas') },
         fields: [{ name: 'title', label: l('Título', 'Title', 'Título'), type: 'text', required: true },
-          { name: 'links', label: l('Enlaces', 'Links', 'Links'), type: 'array', maxRows: 12, fields: link }] },
+          { name: 'links', label: l('Enlaces', 'Links', 'Links'), type: 'array', maxRows: 12, fields: link, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } } }] },
       { name: 'footerLegal', label: l('Texto legal', 'Legal text', 'Texto legal'), type: 'text' },
     ] },
     { label: l('Contacto y redes', 'Contact and social', 'Contato e redes'), fields: [
@@ -64,7 +64,7 @@ export const Sites: CollectionConfig = {
         { name: 'whatsapp', label: 'WhatsApp', type: 'text', admin: { description: l('Solo dígitos con código de país: 51944714563', 'Digits only with country code: 51944714563', 'Apenas dígitos com código do país: 51944714563') } },
       ] },
       { name: 'address', label: l('Dirección', 'Address', 'Endereço'), type: 'text' },
-      { name: 'social', label: l('Redes sociales', 'Social networks', 'Redes sociais'), type: 'array', maxRows: 8,
+      { name: 'social', label: l('Redes sociales', 'Social networks', 'Redes sociais'), type: 'array', maxRows: 8, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
         labels: { singular: l('Red', 'Network', 'Rede'), plural: l('Redes', 'Networks', 'Redes') },
         fields: [{ type: 'row', fields: [
           { name: 'network', label: l('Red', 'Network', 'Rede'), type: 'select', required: true, options: ['facebook', 'instagram', 'youtube', 'tiktok', 'tripadvisor', 'linkedin'] },

@@ -8,6 +8,11 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
   const text = messagesFor(market.locale)
   const startsWithHero = page.components[0]?.type === 'hero'
   return <article className={`page page--${page.template ?? 'free'}`}>
+    {page.path !== '/' && <nav className="crumbs wrap" aria-label={text.breadcrumb}><ol>
+      <li><a href={href(market, '/')}>{text.home}</a></li>
+      {page.category && <li><a href={href(market, page.category.path)}>{page.category.title}</a></li>}
+      <li aria-current="page">{page.title}</li>
+    </ol></nav>}
     {!startsWithHero && <header className="page__header wrap"><h1>{page.title}</h1>{page.excerpt && <p>{page.excerpt}</p>}</header>}
     <Blocks components={page.components} context={{ market, text, site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email } }} />
     {page.components.length === 0 && <p className="wrap page__empty">{text.empty}</p>}

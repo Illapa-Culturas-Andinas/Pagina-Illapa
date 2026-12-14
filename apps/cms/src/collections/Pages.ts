@@ -65,9 +65,9 @@ export const Pages: CollectionConfig = {
       { label: l('Contenido', 'Content', 'Conteúdo'), fields: [
         { name: 'template', label: l('Plantilla', 'Template', 'Modelo'), type: 'relationship', relationTo: 'templates',
           admin: { description: l(
-            'La plantilla fija los componentes y su orden. Guarde para verlos; usted completa el contenido de cada uno. Sin plantilla, la página es libre.',
-            'The template sets the components and their order. Save to see them; you fill in each one. Without a template the page is free-form.',
-            'O modelo define os componentes e sua ordem. Salve para vê-los; você preenche cada um. Sem modelo, a página é livre.') } },
+            'Al elegir una plantilla aparecen sus componentes, en su orden; usted completa el contenido de cada uno. Sin plantilla, la página es libre.',
+            'Choosing a template brings in its components, in order; you fill in each one. Without a template the page is free-form.',
+            'Ao escolher um modelo aparecem seus componentes, na ordem; você preenche cada um. Sem modelo, a página é livre.') } },
         { name: 'templateLock', type: 'ui', admin: { components: { Field: '/admin/TemplateLock#TemplateLock' } } },
         { name: 'components', label: l('Componentes', 'Components', 'Componentes'), type: 'blocks', blocks: componentBlocks, maxRows: 60,
           labels: { singular: l('Componente', 'Component', 'Componente'), plural: l('Componentes', 'Components', 'Componentes') },
