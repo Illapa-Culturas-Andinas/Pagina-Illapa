@@ -40,7 +40,17 @@ export const Sites: CollectionConfig = {
           validate: (value: unknown) => { try { return ['http:', 'https:'].includes(new URL(String(value)).protocol) || 'Use http:// o https://' } catch { return 'Dirección no válida.' } },
           admin: { description: l('Dónde se sirve este sitio, por ejemplo https://illapa.com/es', 'Where this site is served, e.g. https://illapa.com/es', 'Onde este site é servido, por exemplo https://illapa.com/pt') } },
       ] },
-      { name: 'tagline', label: l('Lema', 'Tagline', 'Slogan'), type: 'text' },
+      { type: 'row', fields: [
+        { name: 'legalName', label: l('Nombre de la empresa', 'Company name', 'Nome da empresa'), type: 'text',
+          admin: { description: l('Se muestra en el pie y en los datos para buscadores.', 'Shown in the footer and in search engine data.', 'Exibido no rodapé e nos dados para buscadores.') } },
+        { name: 'tagline', label: l('Lema', 'Tagline', 'Slogan'), type: 'text' },
+      ] },
+      { name: 'requireReview', type: 'checkbox', defaultValue: false, access: { update: adminField },
+        label: l('Los editores necesitan aprobación para publicar', 'Editors need approval to publish', 'Os editores precisam de aprovação para publicar'),
+        admin: { description: l(
+          'Con esta política, el editor marca su página como «Lista para revisar» y un administrador la publica.',
+          'With this policy, editors mark a page as "Ready for review" and an administrator publishes it.',
+          'Com esta política, o editor marca a página como «Pronta para revisão» e um administrador a publica.') } },
       { name: 'logo', label: l('Logotipo', 'Logo', 'Logotipo'), type: 'upload', relationTo: 'media' },
     ] },
     { label: l('Menú', 'Menu', 'Menu'), fields: [

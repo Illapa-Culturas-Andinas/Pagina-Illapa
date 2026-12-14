@@ -99,6 +99,7 @@ const projectors: { [T in ComponentType]: Projector<T> } = {
       .map(cells => columns.map((_, index) => cells[index] ?? ''))
     return columns.length && rows.length ? { heading: str(block.heading), caption: str(block.caption), columns, rows } : null
   },
+  'data-list': block => { const items = list<Doc>(block.items).filter(item => str(item.label) && str(item.value)).map(item => ({ label: item.label, value: item.value })); return items.length ? { heading: str(block.heading), items } : null },
 }
 
 /** Componentes visibles y con contenido, en el orden recibido (el de la plantilla). */
@@ -142,7 +143,8 @@ export function categoryPage(category: Doc, pages: Doc[], site: Doc): PublicPage
   }
 }
 
-export function site(doc: Doc): PublicSite {
+/** `all` son todos los sitios de la plataforma: cada mercado enlaza a los demás. */
+export function site(doc: Doc, all: Doc[] = [doc]): PublicSite {
   const context: Context = { locale: doc.locale }
   const links = (value: unknown) => list(value).flatMap(item => link(item) ?? [])
   return {
@@ -152,5 +154,7 @@ export function site(doc: Doc): PublicSite {
       columns: list<Doc>(doc.footerColumns).filter(column => str(column.title)).map(column => ({ title: column.title, links: links(column.links) })) },
     contact: { email: str(doc.email), phone: str(doc.phone), whatsapp: str(doc.whatsapp), address: str(doc.address) },
     social: list<Doc>(doc.social).filter(item => str(item.network) && safeUrl(item.url)).map(item => ({ network: item.network, url: item.url })),
+    legalName: str(doc.legalName),
+    markets: all.filter(other => str(other.siteId) && str(other.url)).map(other => ({ siteId: other.siteId, locale: other.locale as SiteLocale, name: other.name, url: other.url })),
   }
 }

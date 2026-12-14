@@ -9,10 +9,10 @@ Administradores y editores
           │
      CMS (Payload) ──── PostgreSQL
           │  contrato público (content.ts · openapi.json)
-     Web (Next.js)          API (NestJS): integraciones
-     ├─ /      inglés
-     ├─ /es/   español
-     └─ /pt/   portugués
+     Web (Next.js), un despliegue por mercado      API (NestJS): consultas e integraciones
+     ├─ web-en  → dominio del mercado en inglés
+     ├─ web-es  → dominio del mercado en español
+     └─ web-pt  → dominio del mercado en portugués
 ```
 
 ## Modelo de contenido
@@ -46,6 +46,25 @@ Una página sin plantilla es libre: sus componentes se añaden y ordenan en la p
 
 TypeScript falla en los pasos 2 a 4 si falta alguno: los tres registros exigen todos los tipos del catálogo.
 
+## Despliegue
+
+Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
+
+Los contenedores de la aplicación corren con un usuario sin privilegios, sin capacidades de Linux y sin posibilidad de escalar. PostgreSQL no publica puertos: solo lo alcanzan los servicios de la red interna.
+
+**Caché.** La web reutiliza lo leído del CMS durante `CMS_CACHE_SECONDS`. Cuando se publica o cambia algo, el CMS avisa a cada web (`POST /api/revalidate`, con un secreto compartido) y esta descarta su caché: lo publicado se ve al instante y las visitas no consultan el CMS cada vez. La vista previa nunca se cachea.
+
+**Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes; `verify-restore.sh` ensaya la restauración en una base temporal.
+
+## Seguridad
+
+- La API del panel no entrega nada sin sesión; el público solo recibe la proyección de `/api/public`.
+- La sesión por cookie solo se acepta desde el origen del propio panel; con HTTPS la cookie es segura.
+- Contraseñas de 12 caracteres o más y bloqueo tras 5 intentos fallidos.
+- La biblioteca no admite SVG, y los archivos subidos se sirven con una política que impide ejecutar nada.
+- El panel no se puede enmarcar; la web solo carga recursos de su CMS, su API y los proveedores de mapa y vídeo, y solo el CMS puede enmarcar la vista previa.
+- `pnpm audit --prod` forma parte de las comprobaciones; las dependencias transitivas con avisos se fijan en `pnpm-workspace.yaml`.
+
 ## Roles y permisos
 
 Solo dos roles (`apps/cms/src/access/roles.ts`):
@@ -57,6 +76,8 @@ Solo dos roles (`apps/cms/src/access/roles.ts`):
 | Plantillas | Crear, editar, eliminar | Editar (reordenar) |
 | Menú, pie y contacto del sitio | Sí | En sus sitios |
 | Usuarios, sitios nuevos, actividad | Sí | No |
+
+**Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
 
 Los permisos se comprueban en el servidor en cada operación (panel, REST y API local). El **sitio activo** del selector es una preferencia del navegador: filtra los listados y decide dónde se crea, pero nunca amplía permisos. El panel se muestra en el idioma del sitio activo.
 
@@ -89,7 +110,7 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 
 ## Consultas
 
-El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`illapa_api`), separada de la del CMS. El CMS no accede a esa base: la vista «Consultas» del panel (solo administradores) las lee de la API con un token compartido (`INQUIRY_ADMIN_TOKEN`). Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp.
+El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`illapa_api`), separada de la del CMS. El CMS no accede a esa base: la vista «Consultas» del panel (solo administradores) las lee de la API con un token compartido (`INQUIRY_ADMIN_TOKEN`). Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
 
 ## Base de datos
 

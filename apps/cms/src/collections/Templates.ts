@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { componentTypes } from '../../../../packages/contracts/content.ts'
-import { adminOnly, signedIn } from '../access/roles.ts'
+import { adminOnly, isAdmin, signedIn } from '../access/roles.ts'
 import { componentLabels } from '../content/blocks.ts'
 import { slugify } from '../content/paths.ts'
 import { tracked } from '../hooks/activity.ts'
@@ -23,7 +23,9 @@ export const Templates: CollectionConfig = {
       'A template defines the components of a page and their order, for every site. Drag to reorder; saving applies the change to every page that uses it.',
       'Um modelo define os componentes de uma página e sua ordem, para todos os sites. Arraste para reordenar; ao salvar, a mudança vale para todas as páginas que o usam.'),
   },
-  access: { read: signedIn, create: adminOnly, update: signedIn, delete: adminOnly },
+  access: { read: signedIn, create: adminOnly, delete: adminOnly,
+    // Los editores las reordenan solo si la política de la plataforma lo permite.
+    update: async ({ req }) => isAdmin(req.user) || Boolean(req.user) && (await req.payload.findGlobal({ slug: 'settings', req, overrideAccess: true, depth: 0 })).editorsCanEditTemplates !== false },
   // Enlace de vista previa de una página de ejemplo, para probar un orden antes de guardarlo.
   endpoints: [{ path: '/preview-link', method: 'get', handler: async req => {
     const id = Number(new URL(req.url ?? '', 'http://cms').searchParams.get('page'))

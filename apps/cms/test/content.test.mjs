@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { componentTypes } from '../../../packages/contracts/content.ts'
 import { activeSite, cookieSite } from '../src/access/activeSite.ts'
-import { adminOnly, inMySites, publishedOrInMySites, selfOrAdmin } from '../src/access/roles.ts'
+import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/access/roles.ts'
 import { arrange, slotsOf } from '../src/content/composition.ts'
 import { categoryPath, normalizePath, pagePath, slugify } from '../src/content/paths.ts'
 import { previewToken, validPreviewToken } from '../src/content/previewToken.ts'
@@ -71,7 +71,7 @@ test('dos roles: el administrador lo ve todo; el editor, solo sus sitios', () =>
   assert.equal(inMySites(admin), true)
   assert.deepEqual(inMySites(editor), { site: { in: [3, 4] } })
   assert.equal(inMySites(anonymous), false)
-  assert.deepEqual(publishedOrInMySites(anonymous), { _status: { equals: 'published' } }, 'el público nunca recibe borradores')
+  assert.equal(idOf({ id: 7 }), 7); assert.equal(idOf(7), 7); assert.equal(idOf(null), null)
   assert.deepEqual(selfOrAdmin(editor), { id: { equals: 2 } })
 })
 
@@ -113,7 +113,7 @@ test('la proyección pública solo entrega componentes visibles, con contenido y
   assert.equal(JSON.stringify(page).includes('no debe salir'), false)
   assert.equal(project.page(doc, site, [], true).components[1].items.length, 2, 'la vista previa sí enlaza borradores')
   for (const type of componentTypes) assert.doesNotThrow(() => project.components([{ blockType: type }], site), type)
-  assert.deepEqual(project.components([{ blockType: 'faq' }, { blockType: 'itinerary' }, { blockType: 'gallery' }, { blockType: 'testimonials' }, { blockType: 'pricing' }, { blockType: 'map' }, { blockType: 'video', url: 'https://evil.example/v' }, { blockType: 'table', columns: [{ text: 'a' }] }], site), [], 'un componente vacío no se publica')
+  assert.deepEqual(project.components([{ blockType: 'faq' }, { blockType: 'itinerary' }, { blockType: 'gallery' }, { blockType: 'testimonials' }, { blockType: 'pricing' }, { blockType: 'map' }, { blockType: 'video', url: 'https://evil.example/v' }, { blockType: 'table', columns: [{ text: 'a' }] }, { blockType: 'data-list', items: [{ label: 'sin valor' }] }], site), [], 'un componente vacío no se publica')
 })
 
 test('texto enriquecido: solo nodos y enlaces seguros', () => {
@@ -137,6 +137,10 @@ test('sitio público y listado de categoría', () => {
     footerColumns: [{ title: 'A', links: [{ label: 'Blog', url: '/blog/' }] }], social: [{ network: 'facebook', url: 'https://facebook.com/x' }, { network: 'x', url: 'nope' }], email: 'a@b.c', secret: 'no' })
   assert.deepEqual(JSON.parse(JSON.stringify(site.menu)), [{ label: 'Tours', url: '/tours/', children: [] }])
   assert.equal(site.social.length, 1); assert.equal('secret' in site, false)
+  const others = project.site({ siteId: 'illapa-es', name: 'ES', locale: 'es', url: 'https://es.example', legalName: 'Empresa SA' },
+    [{ siteId: 'illapa-en', name: 'EN', locale: 'en', url: 'https://en.example' }, { siteId: 'illapa-es', name: 'ES', locale: 'es', url: 'https://es.example' }, { siteId: 'sin-url', name: 'x', locale: 'pt' }])
+  assert.deepEqual(others.markets.map(market => market.url), ['https://en.example', 'https://es.example'], 'cada sitio conoce a los demás mercados con dirección')
+  assert.equal(others.legalName, 'Empresa SA')
   const listing = project.categoryPage({ title: 'Blog', path: '/blog/' }, [{ title: 'Post', path: '/blog/post/', components: [] }], market)
   assert.equal(listing.components[0].style, 'posts'); assert.equal(listing.template, 'category'); assert.equal(listing.url, 'https://illapa.example/es/blog/')
   assert.deepEqual(project.categoryPage({ title: 'Vacía', path: '/v/' }, [], market).components, [])

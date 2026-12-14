@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "packageManager": "pnpm@11.28.11",
   "engines": {
-    "node": ">=24.22.1 <25",
+    "node": ">=24.22.3 <25",
     "pnpm": ">=11 <12"
   },
   "scripts": {
@@ -15,7 +15,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
-    "openapi:validate": "redocly lint packages/contracts/openapi.json"
+    "openapi:validate": "redocly lint packages/contracts/openapi.json packages/contracts/inquiry-v1.openapi.json"
   },
   "devDependencies": {
     "@redocly/cli": "2.64.1"

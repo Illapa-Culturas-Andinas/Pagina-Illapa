@@ -4,6 +4,8 @@ import { AppModule } from '../app.module.js'
 import { HttpException, Module, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common'
 import { Pool } from 'pg'
 import { readConfig, type InquiryConfig } from '../modules/inquiry/config.js'
+import { OutboxWorker } from '../modules/inquiry/delivery.js'
+import { mailDelivery, readNotifyConfig } from '../modules/inquiry/notify.js'
 import { InquiryStore } from '../modules/inquiry/store.js'
 import { INQUIRY_CONFIG, INQUIRY_STORE, InquiryController, InquiryFault, installInquiryHooks } from '../modules/inquiry/http.js'
 import type { FastifyInstance, FastifyReply } from 'fastify'
@@ -25,6 +27,14 @@ export async function createApp(config: InquiryConfig = readConfig()) {
   )
   const server = app.getHttpAdapter().getInstance() as FastifyInstance
   installInquiryHooks(server, config, store)
+  // Aviso a ventas: un trabajador vacía la cola de entrega cada pocos segundos y reintenta lo que falle.
+  const notify = pool ? readNotifyConfig() : undefined
+  if (pool && notify) {
+    const worker = new OutboxWorker(pool, mailDelivery(notify))
+    const timer = setInterval(() => { void (async () => { try { while (await worker.runOne()); } catch { /* se reintenta en la siguiente vuelta */ } })() }, 15000)
+    timer.unref()
+    server.addHook('onClose', async () => { clearInterval(timer) })
+  }
   if (pool) server.addHook('onClose', async () => { await pool.end() })
   const filter: ExceptionFilter = {
     catch(error: unknown, host: ArgumentsHost) {

@@ -1,8 +1,18 @@
-import { APIError, type CollectionAfterChangeHook, type Endpoint, type PayloadRequest } from 'payload'
-import { isAdmin, siteIds } from '../access/roles.ts'
+import { APIError, type CollectionAfterChangeHook, type CollectionBeforeChangeHook, type Endpoint, type PayloadRequest } from 'payload'
+import { idOf, isAdmin, siteIds } from '../access/roles.ts'
 
-const idOf = (value: unknown) => value && typeof value === 'object' ? (value as { id: number }).id : value as number | null | undefined
 const system = { skipActivity: true } // trabajo del sistema: no es una acción de la persona
+
+/** Política de publicación del sitio: si exige aprobación, solo un administrador publica. */
+export const requireApproval: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  if (data._status !== 'published') return data
+  if (isAdmin(req.user)) return { ...data, reviewRequested: false } // publicada: ya no está pendiente
+  if (!req.user) return data // trabajo del sistema (siembra, publicación programada)
+  const site = idOf(data.site ?? originalDoc?.site)
+  const policy = site ? await req.payload.findByID({ collection: 'sites', id: site, req, overrideAccess: true, depth: 0, select: { requireReview: true } }) : null
+  if (policy?.requireReview) throw new APIError('Este sitio requiere aprobación: marque «Lista para revisar», guarde el borrador y un administrador la publicará.', 403)
+  return data
+}
 
 /** Al publicar una página cuya ruta cambió, la ruta antigua pasa a redirigir a la nueva. */
 export const redirectOldPath: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {

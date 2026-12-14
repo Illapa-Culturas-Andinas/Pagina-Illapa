@@ -12,7 +12,7 @@ export type SiteLocale = typeof siteLocales[number]
 export const componentTypes = [
   'hero', 'rich-text', 'stats', 'logos', 'features', 'page-cards', 'cta', 'tour-facts',
   'list', 'itinerary', 'includes', 'gallery', 'faq', 'image', 'contact',
-  'testimonials', 'pricing', 'map', 'video', 'table',
+  'testimonials', 'pricing', 'map', 'video', 'table', 'data-list',
 ] as const
 export type ComponentType = typeof componentTypes[number]
 
@@ -63,6 +63,7 @@ export type Component =
   | Base<'map', { heading?: string; text?: string; latitude: number; longitude: number; zoom: number; label?: string }>
   | Base<'video', { heading?: string; provider: 'youtube' | 'vimeo'; videoId: string; title: string }>
   | Base<'table', { heading?: string; caption?: string; columns: string[]; rows: string[][] }>
+  | Base<'data-list', { heading?: string; items: { label: string; value: string }[] }>
 
 export type ComponentOf<T extends ComponentType> = Extract<Component, { type: T }>
 
@@ -79,6 +80,10 @@ export type PublicSite = {
   footer: { about?: string; columns: { title: string; links: Link[] }[]; legal?: string }
   contact: { email?: string; phone?: string; whatsapp?: string; address?: string }
   social: { network: string; url: string }[]
+  /** Razón social o nombre de marca para el pie y los datos estructurados. */
+  legalName?: string
+  /** Todos los mercados de la plataforma (este incluido), cada uno con su dirección pública. */
+  markets: { siteId: string; locale: SiteLocale; name: string; url: string }[]
 }
 
 export type PublicPage = {

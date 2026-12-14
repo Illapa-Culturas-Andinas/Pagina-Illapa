@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import type { PageCard } from '../../../../packages/contracts/content.ts'
 import type { Messages } from '../lib/messages'
-import type { Market } from '../lib/sites'
+import type { Market } from '../lib/site'
 import { Card } from './card'
 
 const durations = { short: [1, 3], medium: [4, 7], long: [8, 365] } as const

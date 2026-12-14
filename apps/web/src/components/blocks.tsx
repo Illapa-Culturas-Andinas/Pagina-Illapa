@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Component, ComponentOf, ComponentType, Link as LinkData, TourFacts } from '../../../../packages/contracts/content.ts'
 import { resolved } from '../lib/image'
 import { price, type Messages } from '../lib/messages'
-import { href, isExternal, type Market } from '../lib/sites'
+import { isExternal, type Market } from '../lib/site'
 import { Card } from './card'
 import { InquiryForm } from './inquiry-form'
 import { Picture } from './picture'
@@ -24,8 +24,8 @@ export type BlockContext = {
 }
 type Block<T extends ComponentType> = (props: { data: ComponentOf<T>; context: BlockContext }) => ReactNode
 
-function Action({ link, market, variant = 'solid' }: { link: LinkData; market: Market; variant?: 'solid' | 'ghost' | 'text' }) {
-  return <a className={`button button--${variant}`} href={href(market, link.url)} {...(isExternal(link.url) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{link.label}</a>
+function Action({ link, variant = 'solid' }: { link: LinkData; variant?: 'solid' | 'ghost' | 'text' }) {
+  return <a className={`button button--${variant}`} href={link.url} {...(isExternal(link.url) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{link.label}</a>
 }
 const Heading = ({ children }: { children?: string }) => children ? <h2 className="section__title">{children}</h2> : null
 
@@ -46,13 +46,13 @@ const Hero: Block<'hero'> = ({ data, context }) => {
     <div className="hero__content wrap">
       <Title className="hero__title">{data.heading}</Title>
       {data.text && <p className="hero__text">{data.text}</p>}
-      {data.buttons.length > 0 && <p className="hero__actions">{data.buttons.map((button, index) => <Action key={index} link={button} market={context.market} variant={index ? 'ghost' : 'solid'} />)}</p>}
+      {data.buttons.length > 0 && <p className="hero__actions">{data.buttons.map((button, index) => <Action key={index} link={button} variant={index ? 'ghost' : 'solid'} />)}</p>}
     </div>
   </section>
 }
 
-const Text: Block<'rich-text'> = ({ data, context }) => <section className="section section--narrow wrap">
-  <Heading>{data.heading}</Heading><RichText nodes={data.body} market={context.market} />
+const Text: Block<'rich-text'> = ({ data }) => <section className="section section--narrow wrap">
+  <Heading>{data.heading}</Heading><RichText nodes={data.body} />
 </section>
 
 const Stats: Block<'stats'> = ({ data }) => <section className="section wrap">
@@ -65,21 +65,21 @@ const Logos: Block<'logos'> = ({ data }) => <section className="section section-
   <ul className="logos">{data.items.map((item, index) => <li key={index}>{item.image ? <Picture image={{ ...item.image, alt: item.name }} /> : item.name}</li>)}</ul>
 </section>
 
-const Features: Block<'features'> = ({ data, context }) => <section className="section wrap">
+const Features: Block<'features'> = ({ data }) => <section className="section wrap">
   <Heading>{data.heading}</Heading>
   {data.text && <p className="section__lead">{data.text}</p>}
   <ul className={`features${data.items.some(item => item.image) ? '' : ' features--plain'}`}>{data.items.map((item, index) => <li key={index}>
     {item.image && <Picture image={item.image} />}
     <h3>{item.title}</h3>
     {item.text && <p>{item.text}</p>}
-    {item.link && <Action link={item.link} market={context.market} variant="text" />}
+    {item.link && <Action link={item.link} variant="text" />}
   </li>)}</ul>
 </section>
 
 const PageCards: Block<'page-cards'> = ({ data, context }) => <section className="section wrap">
   <div className="section__head">
     <div><Heading>{data.heading}</Heading>{data.text && <p className="section__lead">{data.text}</p>}</div>
-    {data.more && <Action link={data.more} market={context.market} variant="text" />}
+    {data.more && <Action link={data.more} variant="text" />}
   </div>
   {context.listing && data.style === 'tours'
     // Los datos pasan a un componente de cliente: las imágenes van con su dirección completa.
@@ -87,12 +87,12 @@ const PageCards: Block<'page-cards'> = ({ data, context }) => <section className
     : <ul className="cards">{data.items.map(card => <Card key={card.path} card={card} style={data.style} market={context.market} text={context.text} />)}</ul>}
 </section>
 
-const Cta: Block<'cta'> = ({ data, context }) => <section className={`cta${data.image ? ' cta--image' : ''}`}>
+const Cta: Block<'cta'> = ({ data }) => <section className={`cta${data.image ? ' cta--image' : ''}`}>
   {data.image && <Picture image={data.image} className="cta__image" />}
   <div className="cta__content wrap">
     <h2>{data.heading}</h2>
     {data.text && <p>{data.text}</p>}
-    {data.button && <Action link={data.button} market={context.market} />}
+    {data.button && <Action link={data.button} />}
   </div>
 </section>
 
@@ -190,7 +190,7 @@ const Pricing: Block<'pricing'> = ({ data, context }) => <section className="sec
       <th scope="row">{row.label}{row.note && <small>{row.note}</small>}</th><td>{price(row.price, data.currency, context.market.locale)}</td>
     </tr>)}</tbody>
   </table>
-  {data.button && <p className="pricing__action"><Action link={data.button} market={context.market} /></p>}
+  {data.button && <p className="pricing__action"><Action link={data.button} /></p>}
 </section>
 
 const MapBlock: Block<'map'> = ({ data, context }) => {
@@ -227,10 +227,15 @@ const Table: Block<'table'> = ({ data }) => <section className="section wrap">
   </div>
 </section>
 
+const DataList: Block<'data-list'> = ({ data }) => <section className="section section--narrow wrap">
+  <Heading>{data.heading}</Heading>
+  <dl className="data-list">{data.items.map((item, index) => <div key={index}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
+</section>
+
 const registry: { [T in ComponentType]: Block<T> } = {
   hero: Hero, 'rich-text': Text, stats: Stats, logos: Logos, features: Features, 'page-cards': PageCards, cta: Cta, 'tour-facts': Facts,
   list: List, itinerary: Itinerary, includes: Includes, gallery: Gallery, faq: Faq, image: ImageBlock, contact: Contact,
-  testimonials: Testimonials, pricing: Pricing, map: MapBlock, video: Video, table: Table,
+  testimonials: Testimonials, pricing: Pricing, map: MapBlock, video: Video, table: Table, 'data-list': DataList,
 }
 
 export function Blocks({ components, context }: { components: Component[]; context: Omit<BlockContext, 'first'> }) {

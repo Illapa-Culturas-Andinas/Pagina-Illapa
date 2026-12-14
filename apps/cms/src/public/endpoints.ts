@@ -31,7 +31,9 @@ async function translations(req: PayloadRequest, page: { translationKey?: string
 
 const siteEndpoint: Endpoint = { path: route(publicPaths.site), method: 'get', handler: async req => {
   const site = await findSite(req, param(req, 'site'))
-  return site ? json(project.site(site)) : notFound()
+  if (!site) return notFound()
+  const all = await req.payload.find({ collection: 'sites', req, overrideAccess: true, depth: 0, limit: 50, sort: 'siteId', select: { siteId: true, locale: true, name: true, url: true } })
+  return json(project.site(site, all.docs))
 } }
 
 const pageEndpoint: Endpoint = { path: route(publicPaths.page), method: 'get', handler: async req => {

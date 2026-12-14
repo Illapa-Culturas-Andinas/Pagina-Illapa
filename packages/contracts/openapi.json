@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa CMS · lectura pública",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "description": "Contrato entre el CMS y los sitios web. Solo lectura. Los tipos de referencia están en packages/contracts/content.ts.",
     "license": {
       "name": "Propietario",
@@ -291,7 +291,8 @@
               "pricing",
               "map",
               "video",
-              "table"
+              "table",
+              "data-list"
             ]
           },
           "id": {
@@ -436,7 +437,8 @@
           "menu",
           "footer",
           "contact",
-          "social"
+          "social",
+          "markets"
         ],
         "properties": {
           "siteId": {
@@ -551,6 +553,41 @@
               ],
               "properties": {
                 "network": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "legalName": {
+            "type": "string"
+          },
+          "markets": {
+            "type": "array",
+            "description": "Todos los mercados de la plataforma, con su dirección pública.",
+            "items": {
+              "type": "object",
+              "required": [
+                "siteId",
+                "locale",
+                "name",
+                "url"
+              ],
+              "properties": {
+                "siteId": {
+                  "type": "string"
+                },
+                "locale": {
+                  "type": "string",
+                  "enum": [
+                    "en",
+                    "es",
+                    "pt"
+                  ]
+                },
+                "name": {
                   "type": "string"
                 },
                 "url": {

@@ -1,15 +1,13 @@
 import { ValidationError, type CollectionConfig, type PayloadRequest } from 'payload'
-import { inMySites, publishedOrInMySites, signedIn } from '../access/roles.ts'
+import { idOf, inMySites, signedIn } from '../access/roles.ts'
 import { componentBlocks } from '../content/blocks.ts'
 import { pagePath, reservedSegments, slugify } from '../content/paths.ts'
 import { previewToken } from '../content/previewToken.ts'
 import { tracked } from '../hooks/activity.ts'
 import { composed } from '../hooks/composition.ts'
-import { copyToSite, pruneEmptyDrafts, redirectOldPath } from '../hooks/pages.ts'
+import { copyToSite, pruneEmptyDrafts, redirectOldPath, requireApproval } from '../hooks/pages.ts'
 import { activeSiteFilter, requireOwnSite, siteField } from '../hooks/site.ts'
 import { l } from '../i18n.ts'
-
-const idOf = (value: unknown) => value && typeof value === 'object' ? (value as { id: number }).id : value as number | null | undefined
 
 /** Dirección de la vista previa en la web del sitio. La web renderiza; el CMS solo la enmarca. */
 export async function previewUrl(data: Record<string, unknown>, req: PayloadRequest): Promise<string | null> {
@@ -36,7 +34,8 @@ export const Pages: CollectionConfig = {
   // Borradores con autoguardado (la vista previa se actualiza sola) y publicación programada.
   versions: { maxPerDoc: 25, drafts: { autosave: { interval: 1500 }, schedulePublish: true } },
   endpoints: [copyToSite],
-  access: { read: publishedOrInMySites, create: signedIn, update: inMySites, delete: inMySites },
+  // Sin sesión no se lee nada por la API del panel: el público recibe solo la proyección de src/public.
+  access: { read: inMySites, create: signedIn, update: inMySites, delete: inMySites },
   hooks: {
     afterDelete: tracked('pages').afterDelete,
     afterChange: [...tracked('pages').afterChange, redirectOldPath, pruneEmptyDrafts],
@@ -56,7 +55,7 @@ export const Pages: CollectionConfig = {
       return data
     }],
     // Al guardar, la página queda con un bloque por componente de su plantilla.
-    beforeChange: [async ({ data, originalDoc, req }) => {
+    beforeChange: [requireApproval, async ({ data, originalDoc, req }) => {
       const template = data.template === undefined ? originalDoc?.template : data.template
       data.components = await composed(req, idOf(template), data.components ?? originalDoc?.components)
       if (data._status === 'published' && !data.publishedAt && !originalDoc?.publishedAt) data.publishedAt = new Date().toISOString()
@@ -98,6 +97,9 @@ export const Pages: CollectionConfig = {
     { name: 'slug', label: 'Slug', type: 'text', index: true,
       admin: { position: 'sidebar', condition: data => !data?.home, description: l('Se genera a partir del título si lo deja vacío.', 'Generated from the title when left empty.', 'Gerado a partir do título se ficar vazio.') } },
     { name: 'path', label: l('Ruta pública', 'Public path', 'Caminho público'), type: 'text', index: true, admin: { position: 'sidebar', readOnly: true } },
+    { name: 'reviewRequested', type: 'checkbox', defaultValue: false, index: true,
+      label: l('Lista para revisar', 'Ready for review', 'Pronta para revisão'),
+      admin: { position: 'sidebar', description: l('Si su sitio exige aprobación, un administrador publicará la página.', 'If your site requires approval, an administrator will publish the page.', 'Se o seu site exige aprovação, um administrador publicará a página.') } },
     { name: 'copy', type: 'ui', admin: { position: 'sidebar', components: { Field: '/admin/CopyToSite#CopyToSite' } } },
     // Enlaza la misma página en los distintos sitios (la fija la copia entre sitios).
     { name: 'translationKey', type: 'text', index: true, admin: { hidden: true } },

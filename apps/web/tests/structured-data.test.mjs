@@ -11,7 +11,8 @@ test('un tour declara su ruta de migas, el viaje con precio y sus preguntas', ()
     { type: 'tour-facts', id: 'f', priceFrom: 900, currency: 'USD', days: 7 },
     { type: 'itinerary', id: 'i', days: [{ title: 'Día 1', images: [] }, { title: 'Día 2', images: [] }] },
     { type: 'faq', id: 'q', items: [{ question: '¿Incluye Machu Picchu?', answer: 'Sí.' }] },
-  ] }, { name: 'Illapa · Español' }, absolute)
+  ] }, { name: 'Acme · Español', legalName: 'Acme Viajes' }, absolute)
+  assert.equal(things[1].provider.name, 'Acme Viajes', 'el nombre de la empresa sale del sitio, no del código')
   assert.deepEqual(things.map(thing => thing['@type']), ['BreadcrumbList', 'TouristTrip', 'FAQPage'])
   assert.deepEqual(things[0].itemListElement.map(entry => entry.item), ['https://illapa.example/es/', 'https://illapa.example/es/tours/', 'https://illapa.example/es/tours/cusco/'])
   assert.deepEqual(things[1].offers, { '@type': 'Offer', price: 900, priceCurrency: 'USD', url: base.url, availability: 'https://schema.org/InStock' })

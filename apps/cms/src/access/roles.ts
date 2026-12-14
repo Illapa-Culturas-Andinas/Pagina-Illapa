@@ -12,6 +12,9 @@ export const isAdmin = (user: Account | null | undefined) => user?.role === 'adm
 export const siteIds = (user: Account | null | undefined): number[] =>
   (user?.sites ?? []).map(site => typeof site === 'object' ? site.id : site)
 
+/** Identificador de una relación, venga como documento o como número. */
+export const idOf = (value: unknown) => value && typeof value === 'object' ? (value as { id: number }).id : value as number | null | undefined
+
 export const anyone: Access = () => true
 export const signedIn: Access = ({ req }) => Boolean(req.user)
 export const adminOnly: Access = ({ req }) => isAdmin(account(req))
@@ -22,12 +25,6 @@ export const inMySites: Access = ({ req }) => {
   const user = account(req)
   if (!user) return false
   return isAdmin(user) ? true : { site: { in: siteIds(user) } } satisfies Where
-}
-
-/** Lectura de contenido con borradores: el público solo recibe lo publicado. */
-export const publishedOrInMySites: Access = args => {
-  if (!args.req.user) return { _status: { equals: 'published' } }
-  return inMySites(args)
 }
 
 export const selfOrAdmin: Access = ({ req }) => {

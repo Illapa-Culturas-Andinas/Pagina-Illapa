@@ -101,8 +101,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    settings: Setting;
+  };
+  globalsSelect: {
+    settings: SettingsSelect<false> | SettingsSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
@@ -492,6 +496,21 @@ export interface Page {
             blockName?: string | null;
             blockType: 'table';
           }
+        | {
+            heading?: string | null;
+            items?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'data-list';
+          }
       )[]
     | null;
   /**
@@ -512,6 +531,10 @@ export interface Page {
    */
   slug?: string | null;
   path?: string | null;
+  /**
+   * If your site requires approval, an administrator will publish the page.
+   */
+  reviewRequested?: boolean | null;
   translationKey?: string | null;
   publishedAt?: string | null;
   updatedAt: string;
@@ -556,7 +579,8 @@ export interface Template {
       | 'pricing'
       | 'map'
       | 'video'
-      | 'table';
+      | 'table'
+      | 'data-list';
     id?: string | null;
   }[];
   updatedAt: string;
@@ -626,7 +650,15 @@ export interface Site {
    * Where this site is served, e.g. https://illapa.com/es
    */
   url: string;
+  /**
+   * Shown in the footer and in search engine data.
+   */
+  legalName?: string | null;
   tagline?: string | null;
+  /**
+   * With this policy, editors mark a page as "Ready for review" and an administrator publishes it.
+   */
+  requireReview?: boolean | null;
   logo?: (number | null) | Media;
   menu?:
     | {
@@ -1303,6 +1335,22 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        'data-list'?:
+          | T
+          | {
+              heading?: T;
+              items?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   excerpt?: T;
   image?: T;
@@ -1318,6 +1366,7 @@ export interface PagesSelect<T extends boolean = true> {
   category?: T;
   slug?: T;
   path?: T;
+  reviewRequested?: T;
   translationKey?: T;
   publishedAt?: T;
   updatedAt?: T;
@@ -1451,7 +1500,9 @@ export interface SitesSelect<T extends boolean = true> {
   siteId?: T;
   locale?: T;
   url?: T;
+  legalName?: T;
   tagline?: T;
+  requireReview?: T;
   logo?: T;
   menu?:
     | T
@@ -1582,6 +1633,29 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings".
+ */
+export interface Setting {
+  id: number;
+  /**
+   * Templates are shared by every site: reordering affects every market. Untick it so only administrators can change them.
+   */
+  editorsCanEditTemplates?: boolean | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings_select".
+ */
+export interface SettingsSelect<T extends boolean = true> {
+  editorsCanEditTemplates?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

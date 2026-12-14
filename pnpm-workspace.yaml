@@ -11,3 +11,8 @@ allowBuilds:
 
 engineStrict: true
 autoInstallPeers: true
+
+# Versiones corregidas de dependencias transitivas con avisos de seguridad abiertos.
+overrides:
+  dompurify: ">=3.5.0"
+  happy-dom: ">=21.0.4"

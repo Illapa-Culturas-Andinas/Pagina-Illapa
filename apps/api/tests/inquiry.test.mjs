@@ -93,3 +93,15 @@ test('deleting an inquiry requires the admin token and a valid id', async () => 
   await controller.remove(request(`Bearer ${token}`), id)
   assert.deepEqual(removed, ['0f8fad5b-d9cb-469f-a165-000000000000', id], 'only well-formed ids reach the store')
 })
+
+test('sales notification: configured only with a server and recipients; the message is plain text', async () => {
+  const { readNotifyConfig, inquiryMail } = await import('../dist/modules/inquiry/notify.js')
+  assert.equal(readNotifyConfig({}), undefined)
+  assert.equal(readNotifyConfig({ SMTP_HOST: 'smtp.example.test' }), undefined, 'no recipients')
+  assert.equal(readNotifyConfig({ INQUIRY_NOTIFY_TO: 'ventas@example.test' }), undefined, 'no server')
+  const config = readNotifyConfig({ SMTP_HOST: 'smtp.example.test', INQUIRY_NOTIFY_TO: 'ventas@example.test, no-es-correo, otra@example.test', SMTP_USER: 'cuenta@example.test' })
+  assert.deepEqual(config.to, ['ventas@example.test', 'otra@example.test']); assert.equal(config.port, 587); assert.equal(config.from, 'cuenta@example.test')
+  const mail = inquiryMail({ siteId: 'illapa-es', name: 'Ana\r\nBcc: intruso@example.test', email: 'ana@example.test', message: '<b>Hola</b>', website: '' }, 'id-1')
+  assert.equal(/[\r\n]/.test(mail.subject), false, 'no header injection through the name')
+  assert.equal(mail.replyTo, 'ana@example.test'); assert.ok(mail.text.includes('<b>Hola</b>')); assert.equal('html' in mail, false)
+})

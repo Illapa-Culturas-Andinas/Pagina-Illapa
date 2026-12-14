@@ -11,7 +11,7 @@ export const Categories: CollectionConfig = {
   slug: 'categories',
   labels: { singular: l('Categoría', 'Category', 'Categoria'), plural: l('Categorías', 'Categories', 'Categorias') },
   admin: { useAsTitle: 'title', defaultColumns: ['title', 'path', 'site'], group: l('Contenido', 'Content', 'Conteúdo'), baseListFilter: activeSiteFilter },
-  access: { read: ({ req }) => req.user ? inMySites({ req }) : true, create: signedIn, update: inMySites, delete: inMySites },
+  access: { read: inMySites, create: signedIn, update: inMySites, delete: inMySites },
   hooks: {
     ...tracked('categories'),
     beforeValidate: [requireOwnSite, async ({ data, originalDoc, req }) => {

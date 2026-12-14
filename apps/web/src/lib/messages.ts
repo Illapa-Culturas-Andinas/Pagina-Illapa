@@ -5,7 +5,7 @@ const messages = {
   en: { search: 'Search', searchHint: 'Machu Picchu, trekking…', any: 'Any', maxPrice: 'Max price', clear: 'Clear filters', results: 'tours', noResults: 'No tours match these filters. Try removing one.',
     yourName: 'Your name', yourEmail: 'Your email', sendInquiry: 'Send inquiry', sending: 'Sending…', inquirySent: 'We received your inquiry. We will reply by email within one business day.', inquiryError: 'We could not send your inquiry. Try again or write to us:',
     priceFor: 'Price per person', map: 'Open in map', watch: 'Watch video', rating: 'out of 5',
-    menu: 'Menu', close: 'Close', home: 'Home', breadcrumb: 'Breadcrumb', whatsapp: 'Chat on WhatsApp', from: 'From', perPerson: 'per person', days: 'days', day: 'day', nights: 'nights', group: 'Group', altitude: 'Max altitude',
+    menu: 'Menu', skip: 'Skip to content', close: 'Close', home: 'Home', breadcrumb: 'Breadcrumb', whatsapp: 'Chat on WhatsApp', from: 'From', perPerson: 'per person', days: 'days', day: 'day', nights: 'nights', group: 'Group', altitude: 'Max altitude',
     difficulty: 'Difficulty', route: 'Route', duration: 'Duration', price: 'Price', included: 'Included', excluded: 'Not included', meals: 'Meals', stay: 'Stay',
     details: 'View details', read: 'Read article', contact: 'Contact', follow: 'Follow us', language: 'Language', message: 'Your message',
     messageHint: 'Dates, number of travelers and anything we should know.', send: 'Send by WhatsApp', writeEmail: 'Write by email',
@@ -15,7 +15,7 @@ const messages = {
   es: { search: 'Buscar', searchHint: 'Machu Picchu, trekking…', any: 'Cualquiera', maxPrice: 'Precio máximo', clear: 'Quitar filtros', results: 'tours', noResults: 'Ningún tour coincide con estos filtros. Pruebe a quitar alguno.',
     yourName: 'Su nombre', yourEmail: 'Su correo', sendInquiry: 'Enviar consulta', sending: 'Enviando…', inquirySent: 'Recibimos su consulta. Le responderemos por correo en un día hábil.', inquiryError: 'No pudimos enviar su consulta. Inténtelo de nuevo o escríbanos:',
     priceFor: 'Precio por persona', map: 'Abrir en el mapa', watch: 'Ver vídeo', rating: 'de 5',
-    menu: 'Menú', close: 'Cerrar', home: 'Inicio', breadcrumb: 'Ruta de navegación', whatsapp: 'Escribir por WhatsApp', from: 'Desde', perPerson: 'por persona', days: 'días', day: 'día', nights: 'noches', group: 'Grupo', altitude: 'Altitud máxima',
+    menu: 'Menú', skip: 'Ir al contenido', close: 'Cerrar', home: 'Inicio', breadcrumb: 'Ruta de navegación', whatsapp: 'Escribir por WhatsApp', from: 'Desde', perPerson: 'por persona', days: 'días', day: 'día', nights: 'noches', group: 'Grupo', altitude: 'Altitud máxima',
     difficulty: 'Dificultad', route: 'Recorrido', duration: 'Duración', price: 'Precio', included: 'Incluye', excluded: 'No incluye', meals: 'Comidas', stay: 'Alojamiento',
     details: 'Ver detalles', read: 'Leer artículo', contact: 'Contacto', follow: 'Síganos', language: 'Idioma', message: 'Su mensaje',
     messageHint: 'Fechas, número de viajeros y lo que debamos saber.', send: 'Enviar por WhatsApp', writeEmail: 'Escribir por correo',
@@ -25,7 +25,7 @@ const messages = {
   pt: { search: 'Buscar', searchHint: 'Machu Picchu, trekking…', any: 'Qualquer', maxPrice: 'Preço máximo', clear: 'Limpar filtros', results: 'passeios', noResults: 'Nenhum passeio corresponde a estes filtros. Tente remover algum.',
     yourName: 'Seu nome', yourEmail: 'Seu e-mail', sendInquiry: 'Enviar consulta', sending: 'Enviando…', inquirySent: 'Recebemos sua consulta. Responderemos por e-mail em um dia útil.', inquiryError: 'Não foi possível enviar sua consulta. Tente novamente ou escreva para nós:',
     priceFor: 'Preço por pessoa', map: 'Abrir no mapa', watch: 'Ver vídeo', rating: 'de 5',
-    menu: 'Menu', close: 'Fechar', home: 'Início', breadcrumb: 'Trilha de navegação', whatsapp: 'Falar pelo WhatsApp', from: 'A partir de', perPerson: 'por pessoa', days: 'dias', day: 'dia', nights: 'noites', group: 'Grupo', altitude: 'Altitude máxima',
+    menu: 'Menu', skip: 'Ir para o conteúdo', close: 'Fechar', home: 'Início', breadcrumb: 'Trilha de navegação', whatsapp: 'Falar pelo WhatsApp', from: 'A partir de', perPerson: 'por pessoa', days: 'dias', day: 'dia', nights: 'noites', group: 'Grupo', altitude: 'Altitude máxima',
     difficulty: 'Dificuldade', route: 'Roteiro', duration: 'Duração', price: 'Preço', included: 'Inclui', excluded: 'Não inclui', meals: 'Refeições', stay: 'Hospedagem',
     details: 'Ver detalhes', read: 'Ler artigo', contact: 'Contato', follow: 'Siga-nos', language: 'Idioma', message: 'Sua mensagem',
     messageHint: 'Datas, número de viajantes e o que devemos saber.', send: 'Enviar pelo WhatsApp', writeEmail: 'Escrever por e-mail',
@@ -35,7 +35,7 @@ const messages = {
 } as const satisfies Record<SiteLocale, Record<string, string>>
 
 export type Messages = Record<keyof typeof messages['en'], string>
-export const messagesFor = (locale: SiteLocale): Messages => messages[locale]
+export const messagesFor = (locale: SiteLocale): Messages => messages[locale] ?? messages.en
 
 export function price(value: number, currency: string, locale: SiteLocale): string {
   try { return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value) } catch { return `${currency} ${value}` }

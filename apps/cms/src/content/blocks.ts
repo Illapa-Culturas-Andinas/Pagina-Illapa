@@ -152,6 +152,12 @@ const definitions: Record<ComponentType, { label: Label; fields: Field[] }> = {
         admin: { description: l('Una celda por línea, en el orden de las columnas.', 'One cell per line, in column order.', 'Uma célula por linha, na ordem das colunas.') } },
     ], 40),
   ] },
+  // Campos libres definidos desde el panel: cada fila es un dato con su etiqueta, sin tocar el código.
+  'data-list': { label: l('Datos personalizados', 'Custom data', 'Dados personalizados'), fields: [
+    heading, rows('items', l('Datos', 'Data', 'Dados'), l('Dato', 'Item', 'Dado'), [{ type: 'row', fields: [
+      text('label', l('Etiqueta', 'Label', 'Rótulo'), { required: true }), text('value', l('Valor', 'Value', 'Valor'), { required: true }),
+    ] }], 30),
+  ] },
 }
 
 /** Campos comunes a toda instancia: la ranura de plantilla que ocupa y su visibilidad en esta página. */

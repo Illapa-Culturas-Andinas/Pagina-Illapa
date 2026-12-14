@@ -14,7 +14,8 @@ export const Media: CollectionConfig = {
   hooks: tracked('media'),
   upload: {
     staticDir: process.env.ILLAPA_MEDIA_DIR || path.resolve(process.cwd(), 'media'),
-    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml'],
+    // Sin SVG: puede contener guiones y se serviría desde el mismo origen que el panel.
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
     adminThumbnail: 'card',
     imageSizes: [
       { name: 'card', width: 720, formatOptions: { format: 'webp', options: { quality: 78 } } },

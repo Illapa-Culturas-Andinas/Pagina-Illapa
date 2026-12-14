@@ -41,10 +41,11 @@ export const images = {
 export type ImageKey = keyof typeof images
 export const imageUrl = (key: ImageKey) => uploads + images[key][0]
 
-export const siteDefinitions: { siteId: string; locale: SiteLocale; name: string; basePath: string }[] = [
-  { siteId: 'illapa-en', locale: 'en', name: 'Illapa · English', basePath: '' },
-  { siteId: 'illapa-es', locale: 'es', name: 'Illapa · Español', basePath: '/es' },
-  { siteId: 'illapa-pt', locale: 'pt', name: 'Illapa · Português', basePath: '/pt' },
+/** Cada mercado es un despliegue propio de la web. Su dirección sale de la variable indicada; por defecto, la del entorno local. */
+export const siteDefinitions: { siteId: string; locale: SiteLocale; name: string; urlVariable: string; localUrl: string }[] = [
+  { siteId: 'illapa-en', locale: 'en', name: 'Illapa · English', urlVariable: 'ILLAPA_WEB_URL_EN', localUrl: 'http://localhost:3000' },
+  { siteId: 'illapa-es', locale: 'es', name: 'Illapa · Español', urlVariable: 'ILLAPA_WEB_URL_ES', localUrl: 'http://localhost:3003' },
+  { siteId: 'illapa-pt', locale: 'pt', name: 'Illapa · Português', urlVariable: 'ILLAPA_WEB_URL_PT', localUrl: 'http://localhost:3004' },
 ]
 
 /** Plantillas globales: qué componentes lleva cada tipo de página y en qué orden. */

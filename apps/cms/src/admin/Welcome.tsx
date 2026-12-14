@@ -17,12 +17,15 @@ export async function Welcome({ payload, i18n, user }: Props) {
   if (!site) return <section className="illapa-welcome"><h1>{text.welcome}, {user.name ?? ''}</h1><p>{text.dashboardAll}</p></section>
 
   const inSite = { site: { equals: site.id } }
-  const [published, drafts, recent, templates] = await Promise.all([
+  const [published, drafts, recent, templates, review] = await Promise.all([
     payload.count({ collection: 'pages', overrideAccess: true, where: { and: [inSite, { _status: { equals: 'published' } }] } }),
     payload.find({ collection: 'pages', overrideAccess: true, draft: true, depth: 0, limit: 5, sort: '-updatedAt', select: { title: true, updatedAt: true },
       where: { and: [inSite, { _status: { equals: 'draft' } }, { title: { exists: true } }] } }),
     payload.find({ collection: 'pages', overrideAccess: true, draft: true, depth: 0, limit: 5, sort: '-updatedAt', select: { title: true, updatedAt: true, _status: true }, where: inSite }),
     payload.find({ collection: 'templates', overrideAccess: true, depth: 0, limit: 12, sort: 'name', select: { name: true } }),
+    // Páginas que un editor dejó listas para que un administrador las publique.
+    payload.find({ collection: 'pages', overrideAccess: true, draft: true, depth: 0, limit: 8, sort: '-updatedAt', select: { title: true, updatedAt: true },
+      where: { and: [inSite, { reviewRequested: { equals: true } }, { _status: { equals: 'draft' } }] } }),
   ])
   const counts = await Promise.all(templates.docs.map(template =>
     payload.count({ collection: 'pages', overrideAccess: true, where: { and: [inSite, { template: { equals: template.id } }] } }).then(result => result.totalDocs)))
@@ -39,6 +42,7 @@ export async function Welcome({ payload, i18n, user }: Props) {
       <a className="btn btn--style-secondary btn--size-medium" href={site.url} target="_blank" rel="noopener noreferrer">{text.viewSite}</a>
     </p>
     <div className="illapa-welcome__grid">
+      {review.docs.length > 0 && <div className="illapa-welcome__review"><h2>{text.pendingReview}</h2><ul>{review.docs.map(row)}</ul></div>}
       <div><h2>{text.recentPages}</h2>{recent.docs.length ? <ul>{recent.docs.map(row)}</ul> : <p>{text.nothingYet}</p>}</div>
       <div><h2>{text.pendingDrafts}</h2>{drafts.docs.length ? <ul>{drafts.docs.map(row)}</ul> : <p>{text.noDrafts}</p>}</div>
       <div><h2>{text.byTemplate}</h2><ul>{templates.docs.map((template, index) => <li key={template.id}>

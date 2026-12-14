@@ -11,7 +11,6 @@ import { contentFor, images, imageUrl, siteDefinitions, templates, type ImageKey
  *   - Si no hay sitios, crea los tres mercados, las plantillas y el contenido de ejemplo.
  * Es trabajo del sistema: usa `overrideAccess` a propósito.
  */
-const webUrl = (process.env.ILLAPA_WEB_URL || 'http://localhost:3000').replace(/\/+$/, '')
 type Id = number
 type Row = Record<string, unknown>
 
@@ -84,7 +83,7 @@ function inSlots(blocks: SeedBlock[], slots: { id?: string | null; component: st
 async function seedSite(payload: Payload, definition: typeof siteDefinitions[number], media: Partial<Record<ImageKey, Id>>, templateDocs: Record<string, { id: Id; slots: { id?: string | null; component: string }[] }>) {
   const content = contentFor(definition.locale)
   const site = await payload.create({ collection: 'sites', overrideAccess: true, data: {
-    name: definition.name, siteId: definition.siteId, locale: definition.locale, url: webUrl + definition.basePath, tagline: content.tagline, logo: media.logo,
+    name: definition.name, siteId: definition.siteId, locale: definition.locale, url: (process.env[definition.urlVariable] || definition.localUrl).replace(/\/+$/, ''), legalName: 'Illapa Culturas Andinas', tagline: content.tagline, logo: media.logo,
     email: 'ventas@illapa.com', phone: '+51 944 714 563', whatsapp: '51944714563', address: 'Calle Turquezas E11, Cusco - Perú',
     social: [
       { network: 'facebook', url: 'https://www.facebook.com/illapaculturasandinas' }, { network: 'instagram', url: 'https://www.instagram.com/illapaculturasandinas/' },

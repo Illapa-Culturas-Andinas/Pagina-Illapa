@@ -8,11 +8,13 @@ import { es } from 'payload/i18n/es'
 import { pt } from 'payload/i18n/pt'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
+import { brandName } from './brand'
 import { Activity } from './collections/Activity'
 import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
 import { Pages } from './collections/Pages'
 import { Redirects } from './collections/Redirects'
+import { Settings } from './collections/Settings'
 import { Sites } from './collections/Sites'
 import { Templates } from './collections/Templates'
 import { Users } from './collections/Users'
@@ -23,10 +25,12 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default buildConfig({
   secret: process.env.PAYLOAD_SECRET || '',
+  // La sesión por cookie solo se acepta en peticiones que nacen del propio panel.
+  csrf: [(process.env.CMS_PUBLIC_URL || 'http://localhost:3001').replace(/\/+$/, '')],
   admin: {
     user: Users.slug,
     importMap: { baseDir: dirname },
-    meta: { titleSuffix: ' · Illapa CMS' },
+    meta: { titleSuffix: ` · ${brandName()} CMS` },
     // El selector de sitio vive en la cabecera, junto al perfil.
     components: {
       actions: ['/admin/SiteSelector#SiteSelector'],
@@ -39,13 +43,14 @@ export default buildConfig({
   // El panel se muestra en el idioma del sitio activo.
   i18n: { fallbackLanguage: 'es', supportedLanguages: { es, en, pt } },
   collections: [Pages, Categories, Templates, Media, Redirects, Users, Sites, Activity],
+  globals: [Settings],
   // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },
   endpoints: [...publicEndpoints, ...inquiryEndpoints],
   // Correo (recuperación de contraseña). Sin SMTP_HOST no se envía nada: Payload lo deja en el registro.
   email: process.env.SMTP_HOST ? nodemailerAdapter({
-    defaultFromAddress: process.env.SMTP_FROM || 'no-reply@illapa.com',
-    defaultFromName: 'Illapa CMS',
+    defaultFromAddress: process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@localhost',
+    defaultFromName: `${brandName()} CMS`,
     skipVerify: true, // el CMS arranca aunque el servidor de correo no responda en ese momento
     transportOptions: {
       host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_PORT === '465',

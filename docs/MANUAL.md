@@ -31,6 +31,14 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 - En el menú junto a «Publicar cambios», **Programar publicación** publica la página en la fecha y hora que indique.
 - Si cambia el slug o la categoría de una página publicada, la dirección antigua redirige sola a la nueva. Las redirecciones se ven en **Redirecciones**.
 
+## Aprobación antes de publicar
+
+Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio), el editor no puede publicar: marca **Lista para revisar** y guarda el borrador. El administrador ve esas páginas en su inicio, bajo «Listas para revisar», y las publica.
+
+## Datos personalizados
+
+El componente **Datos personalizados** permite añadir a una página cualquier dato con su etiqueta (por ejemplo «Temporada: abril a octubre») sin pedir un cambio de código.
+
 ## Plantillas
 
 Una plantilla es la lista ordenada de componentes de un tipo de página, y es la misma para todos los sitios.
@@ -58,6 +66,10 @@ En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (co
 ## Consultas (solo administrador)
 
 **Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+
+## Políticas (solo administrador)
+
+En **Políticas** se decide si los editores pueden reordenar las plantillas. Como las plantillas son comunes a todos los sitios, un cambio de orden afecta a todos los mercados.
 
 ## Usuarios (solo administrador)
 

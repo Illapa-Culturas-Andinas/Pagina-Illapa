@@ -1,18 +1,22 @@
 import { APIError, type CollectionConfig, type PayloadRequest } from 'payload'
 import { adminField, adminOnly, isAdmin, selfOrAdmin } from '../access/roles.ts'
+import { brandName } from '../brand.ts'
 import { tracked, trackLogin } from '../hooks/activity.ts'
 import { l } from '../i18n.ts'
 
 const activity = tracked('users')
+const minPasswordLength = 12
 
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: { singular: l('Usuario', 'User', 'Usuário'), plural: l('Usuarios', 'Users', 'Usuários') },
   auth: {
     useSessions: true, maxLoginAttempts: 5, lockTime: 10 * 60 * 1000,
+    // Con HTTPS, la cookie de sesión solo viaja cifrada y nunca en peticiones de otros sitios.
+    cookies: { secure: (process.env.CMS_PUBLIC_URL ?? '').startsWith('https://'), sameSite: 'Lax' },
     // «¿Olvidó su contraseña?»: enlace de un solo uso, válido una hora, a la dirección pública del CMS.
     forgotPassword: {
-      generateEmailSubject: () => 'Illapa CMS · restablecer contraseña / reset password / redefinir senha',
+      generateEmailSubject: () => `${brandName()} · restablecer contraseña / reset password / redefinir senha`,
       generateEmailHTML: args => {
         const link = `${(process.env.CMS_PUBLIC_URL || 'http://localhost:3001').replace(/\/+$/, '')}/admin/reset/${args?.token}`
         return `<p>Para elegir una contraseña nueva, abra este enlace (caduca en una hora):</p><p><a href="${link}">${link}</a></p><p>To choose a new password, open the link above (it expires in one hour).</p><p>Para escolher uma nova senha, abra o link acima (expira em uma hora).</p><p>Si no lo solicitó, ignore este mensaje.</p>`
@@ -34,6 +38,11 @@ export const Users: CollectionConfig = {
     afterChange: activity.afterChange,
     afterDelete: activity.afterDelete,
     // La plataforma nunca se queda sin administrador.
+    // Contraseñas de 12 caracteres o más, al crear la cuenta y al cambiarla.
+    beforeValidate: [({ data }) => {
+      if (typeof data?.password === 'string' && data.password.length < minPasswordLength) throw new APIError(`La contraseña debe tener al menos ${minPasswordLength} caracteres.`, 400)
+      return data
+    }],
     beforeChange: [async ({ data, originalDoc, operation, req }) => {
       if (operation === 'update' && originalDoc?.role === 'admin' && data.role && data.role !== 'admin') await requireAnotherAdmin(req, originalDoc.id)
       return data

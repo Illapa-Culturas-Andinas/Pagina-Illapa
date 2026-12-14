@@ -98,3 +98,4 @@ body[data-illapa-template] #field-components .clipboard-action__popup { display:
 #field-slots .array-field__row .collapsible__content { padding: 0.5rem 1rem 0.75rem; }
 #field-slots .array-field__row .field-type.select > .field-label { display: none; }
 #field-slots .array-field__row .render-fields { margin: 0; }
+.illapa-welcome__review { border-color: var(--theme-success-500) !important; }

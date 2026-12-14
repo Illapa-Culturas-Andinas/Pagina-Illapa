@@ -7,7 +7,9 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 
 const cms = process.env.CMS_URL ?? 'http://localhost:3001'
-const web = process.env.WEB_URL ?? 'http://localhost:3000'
+// Un despliegue de la web por mercado.
+const webs = { en: process.env.WEB_URL_EN ?? 'http://localhost:3000', es: process.env.WEB_URL_ES ?? 'http://localhost:3003', pt: process.env.WEB_URL_PT ?? 'http://localhost:3004' }
+const web = webs.es
 const credentials = role => ({ email: process.env[`ILLAPA_${role}_EMAIL`], password: process.env[`ILLAPA_${role}_PASSWORD`] })
 
 async function call(path, { token, method = 'GET', body } = {}) {
@@ -37,9 +39,8 @@ after(async () => {
 })
 
 test('sin sesión solo se lee lo publicado, por el contrato público', async () => {
-  for (const [path, expected] of [['/api/users', 403], ['/api/activity', 403], ['/api/sites', 403], ['/api/templates', 403]]) assert.equal((await call(path)).status, expected, path)
-  const pages = await call('/api/pages?limit=100&depth=0&draft=true')
-  assert.ok(pages.json.docs.length > 0 && pages.json.docs.every(page => page._status === 'published'))
+  // La API del panel no entrega nada sin sesión; el público solo tiene la proyección de /api/public.
+  for (const path of ['/api/users', '/api/activity', '/api/sites', '/api/templates', '/api/pages', '/api/categories', '/api/redirects', '/api/globals/settings']) assert.equal((await call(path)).status, 403, path)
   const home = await publicPage('illapa-en', '/')
   assert.equal(home.status, 200); assert.equal(home.json.template, 'home'); assert.equal(types(home.json)[0], 'hero')
   assert.equal((await publicPage('illapa-en', '/no-such-page/')).status, 404)
@@ -70,7 +71,7 @@ test('una página nueva recibe los componentes de su plantilla y su borrador no 
   assert.equal(draft.json.doc.path, '/tour-de-prueba-integracion/')
   assert.deepEqual(draft.json.doc.components.map(block => block.blockType), tour.slots.map(slot => slot.component), 'un bloque por componente de la plantilla, en su orden')
   assert.equal((await publicPage('illapa-es', '/tour-de-prueba-integracion/')).status, 404, 'el borrador no se publica solo')
-  assert.equal((await fetch(`${web}/es/tour-de-prueba-integracion/`)).status, 404)
+  assert.equal((await fetch(`${web}/tour-de-prueba-integracion/`)).status, 404)
   const duplicate = await call('/api/pages?draft=true', { token: editor.token, method: 'POST', body: { title: 'Tour de prueba integración', site: sites['illapa-es'], _status: 'draft' } })
   assert.equal(duplicate.status, 400, 'una ruta, una página')
 })
@@ -91,7 +92,7 @@ test('el editor completa los componentes y publica: cada página tiene sus propi
   const cusco = (await publicPage('illapa-es', '/tours/culturales/cusco-7-dias/')).json
   assert.equal(cusco.components.find(component => component.type === 'faq').items.length, 5, 'el FAQ de otro tour no cambia')
   assert.equal(cusco.components.find(component => component.type === 'itinerary').days.length, 7)
-  const html = await (await fetch(`${web}/es/tour-de-prueba-integracion/`)).text()
+  const html = await (await fetch(`${web}/tour-de-prueba-integracion/`)).text()
   assert.match(html, /<h1[^>]*>Tour de prueba<\/h1>/); assert.match(html, /¿Dos\?/); assert.match(html, /<html lang="es"/)
 })
 
@@ -125,35 +126,43 @@ test('la actividad queda registrada y solo la ve el administrador', async () => 
 })
 
 test('la web sirve los tres mercados, cada uno en su idioma', async () => {
-  for (const [path, lang, text] of [['/', 'en', 'Explore the wonders'], ['/es/', 'es', 'Explore las maravillas'], ['/pt/', 'pt', 'Explore as maravilhas']]) {
-    const response = await fetch(web + path)
+  for (const [lang, text] of [['en', 'Explore the wonders'], ['es', 'Explore las maravillas'], ['pt', 'Explore as maravilhas']]) {
+    const path = webs[lang] + '/'
+    const response = await fetch(path)
     const html = await response.text()
     assert.equal(response.status, 200, path); assert.match(html, new RegExp(`<html lang="${lang}"`)); assert.ok(html.includes(text), path)
     assert.match(html, /noindex/, 'sin indexación hasta aprobar dominios')
   }
   const preview = await fetch(`${web}/preview/illapa-es/?id=1&token=x`)
-  assert.match(preview.headers.get('content-security-policy') ?? '', /frame-ancestors http:\/\/localhost:3001/)
+  assert.match(preview.headers.get('content-security-policy') ?? '', /frame-ancestors http:\/\/localhost:3001/, 'la vista previa solo la enmarca el CMS')
   assert.equal(preview.headers.get('cache-control'), 'no-store')
+  const home = await fetch(web + '/')
+  assert.match(home.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/, 'el resto del sitio no se puede enmarcar')
+  assert.equal(home.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal((await fetch(`${web}/api/revalidate/`, { method: 'POST' })).status, 404, 'refrescar la caché exige el secreto')
 })
 
 test('SEO técnico: idiomas enlazados, canónica, datos estructurados y sitemap', async () => {
   const page = (await publicPage('illapa-es', '/tours/culturales/cusco-7-dias/')).json
-  assert.match(page.url, /\/es\/tours\/culturales\/cusco-7-dias\/$/)
+  assert.equal(page.url, `${web}/tours/culturales/cusco-7-dias/`)
   assert.deepEqual(page.alternates.map(other => other.locale).sort(), ['en', 'pt'], 'la misma página en los otros dos sitios')
-  const html = await (await fetch(`${web}/es/tours/culturales/cusco-7-dias/`)).text()
-  assert.match(html, /<link rel="canonical" href="[^"]+\/es\/tours\/culturales\/cusco-7-dias\/"/)
+  const html = await (await fetch(`${web}/tours/culturales/cusco-7-dias/`)).text()
+  assert.ok(html.includes(`<link rel="canonical" href="${web}/tours/culturales/cusco-7-dias/"`))
   for (const locale of ['en', 'es', 'pt']) assert.match(html, new RegExp(`<link rel="alternate" hrefLang="${locale}"`, 'i'), locale)
   const types = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(match => JSON.parse(match[1])['@type'])
   assert.deepEqual(types, ['BreadcrumbList', 'TouristTrip', 'FAQPage'])
   const sitemap = await (await fetch(`${web}/sitemap.xml`)).text()
-  for (const path of ['/es/tours/culturales/cusco-7-dias/', '/pt/blog/', '/tours/cultural/cusco-7-days/']) assert.ok(sitemap.includes(`${path}</loc>`), path)
+  for (const path of ['/tours/culturales/cusco-7-dias/', '/blog/']) assert.ok(sitemap.includes(`${web}${path}</loc>`), path)
+  assert.ok(!sitemap.includes('cusco-7-days'), 'cada web lista solo su sitio')
+  const site = (await call('/api/public/site?site=illapa-es')).json
+  assert.deepEqual(site.markets.map(market => market.url).sort(), Object.values(webs).sort(), 'cada sitio conoce la dirección de los demás')
 })
 
 test('una categoría se muestra con su portada y el listado de sus páginas, con filtros en la web', async () => {
   const listing = (await publicPage('illapa-es', '/tours/')).json
   assert.equal(listing.template, 'category')
   assert.deepEqual(types(listing), ['hero', 'page-cards'])
-  const html = await (await fetch(`${web}/es/tours/`)).text()
+  const html = await (await fetch(`${web}/tours/`)).text()
   assert.match(html, /role="search"/); assert.match(html, /Salkantay/)
 })
 
@@ -181,8 +190,8 @@ test('cambiar la ruta de una página publicada deja una redirección desde la an
   assert.equal((await publicPage('illapa-es', '/tour-de-prueba-integracion-movido/')).status, 200)
   const old = await publicPage('illapa-es', '/tour-de-prueba-integracion/')
   assert.equal(old.status, 404); assert.equal(old.json.redirect, '/tour-de-prueba-integracion-movido/')
-  const response = await fetch(`${web}/es/tour-de-prueba-integracion/`, { redirect: 'manual' })
-  assert.equal(response.status, 308); assert.match(response.headers.get('location') ?? '', /\/es\/tour-de-prueba-integracion-movido\/$/)
+  const response = await fetch(`${web}/tour-de-prueba-integracion/`, { redirect: 'manual' })
+  assert.equal(response.status, 308); assert.match(response.headers.get('location') ?? '', /\/tour-de-prueba-integracion-movido\/$/)
   const redirects = (await call(`/api/redirects?where[from][equals]=/tour-de-prueba-integracion/&depth=0`, { token: admin.token })).json.docs
   for (const redirect of redirects) await call(`/api/redirects/${redirect.id}`, { token: admin.token, method: 'DELETE' })
 })
@@ -202,4 +211,51 @@ test('una consulta de la web se guarda en la API y el administrador la lee', asy
     const list = await (await fetch(`${api}/v1/inquiries?siteId=illapa-es`, { headers: { Authorization: `Bearer ${token}` } })).json()
     assert.ok(list.items.some(item => item.message === message && item.email === 'prueba@example.test'))
   }
+})
+
+test('política de publicación: con aprobación obligatoria el editor no publica; el administrador sí', async () => {
+  const site = sites['illapa-es']
+  assert.equal((await call(`/api/sites/${site}`, { token: editor.token, method: 'PATCH', body: { requireReview: true } })).json.doc.requireReview, false, 'el editor no cambia la política')
+  await call(`/api/sites/${site}`, { token: admin.token, method: 'PATCH', body: { requireReview: true } })
+  let draft
+  try {
+    draft = (await call('/api/pages?draft=true', { token: editor.token, method: 'POST', body: { title: 'Página pendiente de aprobación', site, _status: 'draft' } })).json.doc
+    const blocked = await call(`/api/pages/${draft.id}`, { token: editor.token, method: 'PATCH', body: { _status: 'published' } })
+    assert.equal(blocked.status, 403, 'el editor no publica')
+    assert.equal((await publicPage('illapa-es', draft.path)).status, 404)
+    assert.equal((await call(`/api/pages/${draft.id}?draft=true`, { token: editor.token, method: 'PATCH', body: { reviewRequested: true, _status: 'draft' } })).status, 200, 'la deja lista para revisar')
+    const approved = await call(`/api/pages/${draft.id}`, { token: admin.token, method: 'PATCH', body: { _status: 'published' } })
+    assert.equal(approved.status, 200); assert.equal(approved.json.doc.reviewRequested, false, 'al publicarse deja de estar pendiente')
+    assert.equal((await publicPage('illapa-es', draft.path)).status, 200)
+  } finally {
+    await call(`/api/sites/${site}`, { token: admin.token, method: 'PATCH', body: { requireReview: false } })
+    if (draft) await call(`/api/pages/${draft.id}`, { token: admin.token, method: 'DELETE' })
+  }
+})
+
+test('política de plantillas: el administrador puede reservarse su edición', async () => {
+  assert.equal((await call('/api/globals/settings', { token: editor.token, method: 'POST', body: { editorsCanEditTemplates: false } })).status, 403, 'las políticas son del administrador')
+  await call('/api/globals/settings', { token: admin.token, method: 'POST', body: { editorsCanEditTemplates: false } })
+  try {
+    assert.equal((await call(`/api/templates/${tour.id}`, { token: editor.token, method: 'PATCH', body: { description: 'cambio no permitido' } })).status, 403)
+    assert.equal((await call(`/api/templates/${tour.id}?depth=0`, { token: editor.token })).status, 200, 'sigue pudiendo leerlas')
+  } finally {
+    await call('/api/globals/settings', { token: admin.token, method: 'POST', body: { editorsCanEditTemplates: true } })
+  }
+  assert.equal((await call(`/api/templates/${tour.id}`, { token: editor.token, method: 'PATCH', body: { description: tour.description } })).status, 200)
+})
+
+test('seguridad: cabeceras del panel, archivos subidos inertes y sin SVG', async () => {
+  const panel = await fetch(`${cms}/admin/login`)
+  assert.equal(panel.headers.get('x-frame-options'), 'DENY', 'el panel no se puede enmarcar')
+  assert.equal(panel.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal((await call('/api/users', { token: admin.token, method: 'POST', body: { name: 'Clave corta', email: 'corta@example.test', password: 'corta123', role: 'editor' } })).status, 400, 'contraseñas de 12 caracteres o más')
+  const media = (await call('/api/media?limit=1&depth=0')).json.docs[0]
+  const file = await fetch(cms + media.url)
+  assert.equal(file.status, 200); assert.match(file.headers.get('content-security-policy') ?? '', /default-src 'none'/, 'un archivo subido nunca ejecuta nada')
+  const form = new FormData()
+  form.append('_payload', JSON.stringify({ alt: 'svg de prueba' }))
+  form.append('file', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'], { type: 'image/svg+xml' }), 'prueba.svg')
+  const upload = await fetch(`${cms}/api/media`, { method: 'POST', headers: { Authorization: `JWT ${admin.token}` }, body: form })
+  assert.equal(upload.status, 400, 'no se admite SVG')
 })
