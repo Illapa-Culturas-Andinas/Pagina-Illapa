@@ -1,0 +1,28 @@
+import type { ReactNode } from 'react'
+import type { ComponentOf, ComponentType, PublicPage, TourFacts } from '../../../../../packages/contracts/content.ts'
+import type { Messages } from '../../lib/messages'
+import type { Market } from '../../lib/site'
+
+/** Dónde se pinta un componente: a todo el ancho, en la columna de contenido o en la barra lateral. */
+export type Placement = 'full' | 'column' | 'aside'
+
+/** Lo que un componente necesita saber de su entorno, además de sus propios datos. */
+export type BlockContext = {
+  market: Market
+  text: Messages
+  /** Primer componente de la página: su título es el `h1`. */
+  first: boolean
+  placement: Placement
+  site: { whatsapp?: string; email?: string }
+  /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp. */
+  apiUrl?: string
+  page: Pick<PublicPage, 'template' | 'title' | 'category' | 'publishedAt'> & {
+    /** Datos del tour de esta página, si los tiene: los reutilizan la portada y el contacto. */
+    facts?: TourFacts
+  }
+}
+
+export type Block<T extends ComponentType> = (props: { data: ComponentOf<T>; context: BlockContext }) => ReactNode
+
+/** En las columnas de contenido los títulos van a la izquierda; a todo el ancho, centrados. */
+export const alignOf = (context: BlockContext) => (context.placement === 'full' ? 'center' : 'start')

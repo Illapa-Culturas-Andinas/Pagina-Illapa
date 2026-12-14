@@ -1,5 +1,7 @@
-import * as migration_20261213_232017_inicial from './20261213_232017_inicial';
-import * as migration_20261214_005026_componentes_seo_redirecciones from './20261214_005026_componentes_seo_redirecciones';
+import * as migration_20261213_232017_inicial from './20261213_232017_inicial'
+import * as migration_20261214_005026_componentes_seo_redirecciones from './20261214_005026_componentes_seo_redirecciones'
+import * as migration_20261214_023451_politicas_y_datos from './20261214_023451_politicas_y_datos'
+import * as migration_20261214_153846_titulos_cabecera_y_presentacion from './20261214_153846_titulos_cabecera_y_presentacion'
 
 export const migrations = [
   {
@@ -10,6 +12,16 @@ export const migrations = [
   {
     up: migration_20261214_005026_componentes_seo_redirecciones.up,
     down: migration_20261214_005026_componentes_seo_redirecciones.down,
-    name: '20261214_005026_componentes_seo_redirecciones'
+    name: '20261214_005026_componentes_seo_redirecciones',
   },
-];
+  {
+    up: migration_20261214_023451_politicas_y_datos.up,
+    down: migration_20261214_023451_politicas_y_datos.down,
+    name: '20261214_023451_politicas_y_datos',
+  },
+  {
+    up: migration_20261214_153846_titulos_cabecera_y_presentacion.up,
+    down: migration_20261214_153846_titulos_cabecera_y_presentacion.down,
+    name: '20261214_153846_titulos_cabecera_y_presentacion',
+  },
+]

@@ -1,0 +1,40 @@
+/* Decisiones de diseño de la marca: se cambian aquí y afectan a todo el sitio. */
+@layer tokens {
+  :root {
+    /* Color */
+    --green: #01642e;
+    --green-dark: #014a22;
+    --orange: #f68f35;
+    --orange-strong: #ff6b15;
+    --red: #c9302c;
+    --blue: #0074db;
+    --ink: #101010;
+    --text: #505050;
+    --muted: #6a6b6b;
+    --line: #e4e4e4;
+    --surface: #f7f7f7;
+    --white: #fff;
+    --whatsapp: #1fa855;
+
+    /* Tipografía: las familias las carga layout/fonts.ts */
+    --font-body: var(--font-montserrat), system-ui, sans-serif;
+    --font-heading: var(--font-roboto), system-ui, sans-serif;
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text-base: 0.9375rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.375rem;
+    --text-2xl: 1.75rem;
+    --text-hero: clamp(1.75rem, 1.1rem + 2.6vw, 2.7rem);
+
+    /* Espacio y forma */
+    --wrap: 82.5rem;
+    --gutter: clamp(1rem, 4vw, 2.5rem);
+    --section: clamp(2.5rem, 5vw, 4rem);
+    --radius: 0.625rem;
+    --radius-lg: 0.875rem;
+    --shadow: 0 0.25rem 1rem rgb(0 0 0 / 10%);
+    --shadow-soft: 0 0.125rem 0.5rem rgb(0 0 0 / 8%);
+    --nav-height: 3.5rem;
+  }
+}

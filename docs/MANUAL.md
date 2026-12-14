@@ -31,6 +31,24 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 - En el menú junto a «Publicar cambios», **Programar publicación** publica la página en la fecha y hora que indique.
 - Si cambia el slug o la categoría de una página publicada, la dirección antigua redirige sola a la nueva. Las redirecciones se ven en **Redirecciones**.
 
+## Aprobación antes de publicar
+
+Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio), el editor no puede publicar: marca **Lista para revisar** y guarda el borrador. El administrador ve esas páginas en su inicio, bajo «Listas para revisar», y las publica.
+
+## Títulos, iconos y presentación
+
+- **Título en dos líneas.** Casi todos los componentes tienen «Entradilla» y «Título»: la entradilla es la línea ligera de arriba y el título, la destacada («Nuestros tours» / «Más vendidos»).
+- **Cifras.** Cada cifra puede llevar un icono, que se elige de una lista.
+- **Destacados.** «Mosaico» pone el texto sobre la foto; «Tarjetas en carrusel» muestra cada destacado como tarjeta con su enlace.
+- **Tarjetas de páginas.** Se eligen el estilo (tours o artículos), la disposición (cuadrícula o carrusel) y una etiqueta opcional sobre la foto.
+- **Itinerario.** Si los días tienen «Resumen», la página muestra primero el resumen del itinerario y después el detalle.
+
+La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Sitios › Cabecera**.
+
+## Datos personalizados
+
+El componente **Datos personalizados** permite añadir a una página cualquier dato con su etiqueta (por ejemplo «Temporada: abril a octubre») sin pedir un cambio de código.
+
 ## Plantillas
 
 Una plantilla es la lista ordenada de componentes de un tipo de página, y es la misma para todos los sitios.
@@ -47,6 +65,8 @@ Para cambiar el orden de los componentes de todos los tours, se edita una vez la
 
 Agrupan páginas y forman su ruta. Una categoría puede tener una superior (Tours › Culturales). Si una categoría no tiene página propia, la web muestra en su ruta el listado de sus páginas publicadas.
 
+Si cambia su slug o su categoría superior, las rutas de sus páginas y subcategorías se actualizan solas, y las páginas publicadas dejan una redirección desde la ruta antigua. Una categoría con páginas o subcategorías no se puede borrar: primero hay que moverlas. Lo mismo vale para una plantilla con páginas.
+
 ## Medios
 
 Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores. En **Texto alternativo por idioma** puede escribirlo en inglés, español y portugués; cada sitio usa el suyo.
@@ -58,6 +78,10 @@ En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (co
 ## Consultas (solo administrador)
 
 **Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+
+## Políticas (solo administrador)
+
+En **Políticas** se decide si los editores pueden reordenar las plantillas. Como las plantillas son comunes a todos los sitios, un cambio de orden afecta a todos los mercados.
 
 ## Usuarios (solo administrador)
 

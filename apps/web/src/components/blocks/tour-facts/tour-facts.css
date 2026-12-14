@@ -1,0 +1,89 @@
+@layer blocks {
+  .tour-facts {
+    position: relative;
+    z-index: 2;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Tras la portada, la barra sube y se apoya en su borde. */
+  .hero + .tour-facts {
+    margin-top: -2.75rem;
+  }
+
+  .tour-facts__bar {
+    display: flex;
+    align-items: stretch;
+    max-width: 70rem;
+    margin-inline: auto;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--white);
+    box-shadow: var(--shadow);
+  }
+
+  .tour-facts__bar dl {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  }
+
+  /* El valor se muestra sobre su etiqueta, aunque en el HTML la etiqueta (dt) va primero. */
+  .tour-facts__bar dl > div {
+    display: grid;
+    justify-items: center;
+    padding: 0.75rem 0.5rem;
+    text-align: center;
+  }
+
+  .tour-facts__bar dl > div:nth-child(odd) {
+    background: var(--surface);
+  }
+
+  .tour-facts__bar .icon {
+    order: -2;
+    font-size: 1.5rem;
+    color: var(--orange);
+  }
+
+  .tour-facts__bar dd {
+    order: -1;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .tour-facts__bar dt {
+    font-size: var(--text-xs);
+  }
+
+  .tour-facts__bar .button {
+    align-self: center;
+    margin: 0.75rem 1rem;
+  }
+
+  .tour-facts__bar .button .icon {
+    order: 0;
+    font-size: 1.1rem;
+    color: inherit;
+  }
+
+  .tour-facts__route {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    max-width: 70rem;
+    margin: 0.9rem auto 0;
+    font-size: var(--text-sm);
+  }
+
+  .tour-facts__route .icon {
+    margin-top: 0.25rem;
+    color: var(--orange);
+  }
+
+  @media (width < 48rem) {
+    .tour-facts__bar {
+      flex-direction: column;
+    }
+  }
+}

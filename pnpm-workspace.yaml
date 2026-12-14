@@ -1,13 +1,18 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 
 # pnpm 11: explicit supply-chain build approvals, not global script execution.
 allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
-  "@scarf/scarf": false
+  '@scarf/scarf': false
 
 engineStrict: true
 autoInstallPeers: true
+
+# Versiones corregidas de dependencias transitivas con avisos de seguridad abiertos.
+overrides:
+  dompurify: '>=3.5.0'
+  happy-dom: '>=21.0.4'

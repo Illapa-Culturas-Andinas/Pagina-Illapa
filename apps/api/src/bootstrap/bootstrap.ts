@@ -4,35 +4,78 @@ import { AppModule } from '../app.module.js'
 import { HttpException, Module, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common'
 import { Pool } from 'pg'
 import { readConfig, type InquiryConfig } from '../modules/inquiry/config.js'
+import { OutboxWorker } from '../modules/inquiry/delivery.js'
+import { mailDelivery, readNotifyConfig } from '../modules/inquiry/notify.js'
 import { InquiryStore } from '../modules/inquiry/store.js'
-import { INQUIRY_CONFIG, INQUIRY_STORE, InquiryController, InquiryFault, installInquiryHooks } from '../modules/inquiry/http.js'
+import {
+  INQUIRY_CONFIG,
+  INQUIRY_STORE,
+  InquiryController,
+  InquiryFault,
+  installInquiryHooks,
+} from '../modules/inquiry/http.js'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 
 export async function createApp(config: InquiryConfig = readConfig()) {
-  const pool = config.enabled ? new Pool({ connectionString: config.databaseUrl, max: 10, connectionTimeoutMillis: 3000, query_timeout: 10000 }) : null
+  const pool = config.enabled
+    ? new Pool({ connectionString: config.databaseUrl, max: 10, connectionTimeoutMillis: 3000, query_timeout: 10000 })
+    : null
   // Idle pool failures must not become unhandled errors containing database metadata.
   pool?.on('error', () => {})
   const store = pool ? new InquiryStore(pool, config.hashSecret!) : null
   @Module({
-    imports: [AppModule], controllers: [InquiryController],
-    providers: [{ provide: INQUIRY_CONFIG, useValue: config }, { provide: INQUIRY_STORE, useValue: store }],
+    imports: [AppModule],
+    controllers: [InquiryController],
+    providers: [
+      { provide: INQUIRY_CONFIG, useValue: config },
+      { provide: INQUIRY_STORE, useValue: store },
+    ],
   })
   class ApiModule {}
   const app = await NestFactory.create<NestFastifyApplication>(
     ApiModule,
-    new FastifyAdapter({ bodyLimit: 16384, requestTimeout: 15000, trustProxy: config.trustedProxies.length ? config.trustedProxies : false, logger: false }),
+    new FastifyAdapter({
+      bodyLimit: 16384,
+      requestTimeout: 15000,
+      trustProxy: config.trustedProxies.length ? config.trustedProxies : false,
+      logger: false,
+    }),
     { logger: false },
   )
   const server = app.getHttpAdapter().getInstance() as FastifyInstance
   installInquiryHooks(server, config, store)
-  if (pool) server.addHook('onClose', async () => { await pool.end() })
+  // Aviso a ventas: un trabajador vacía la cola de entrega cada pocos segundos y reintenta lo que falle.
+  const notify = pool ? readNotifyConfig() : undefined
+  if (pool && notify) {
+    const worker = new OutboxWorker(pool, mailDelivery(notify))
+    const timer = setInterval(() => {
+      void (async () => {
+        try {
+          while (await worker.runOne());
+        } catch {
+          /* se reintenta en la siguiente vuelta */
+        }
+      })()
+    }, 15000)
+    timer.unref()
+    server.addHook('onClose', async () => {
+      clearInterval(timer)
+    })
+  }
+  if (pool)
+    server.addHook('onClose', async () => {
+      await pool.end()
+    })
   const filter: ExceptionFilter = {
     catch(error: unknown, host: ArgumentsHost) {
       const reply = host.switchToHttp().getResponse<FastifyReply>()
       // Never serialize framework exceptions, SQL errors or submitted values.
       const rawStatus = error instanceof HttpException ? error.getStatus() : 503
       const status = error instanceof InquiryFault || [400, 403, 404, 413, 415].includes(rawStatus) ? rawStatus : 503
-      void reply.code(status).send({ code: error instanceof InquiryFault ? error.code : status === 503 ? 'temporarily_unavailable' : 'invalid_request' })
+      void reply.code(status).send({
+        code:
+          error instanceof InquiryFault ? error.code : status === 503 ? 'temporarily_unavailable' : 'invalid_request',
+      })
     },
   }
   app.useGlobalFilters(filter)

@@ -1,0 +1,49 @@
+@layer blocks {
+  .logos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-around;
+    gap: 1.5rem 2.5rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .logos img {
+    width: auto;
+    max-width: 10rem;
+    height: 4.5rem;
+    object-fit: contain;
+  }
+
+  /* Título pequeño con una línea y un rombo naranja debajo. */
+  .logos__title {
+    width: fit-content;
+    min-width: 12rem;
+    margin: 0 auto 1.5rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: 500;
+    text-align: center;
+    color: var(--green);
+    background: linear-gradient(45deg, transparent 50%, var(--orange) 50%) center bottom -0.3rem / 0.6rem 0.6rem
+      no-repeat;
+  }
+
+  /* Dos filas de logotipos consecutivas comparten línea en pantallas anchas. */
+  @media (width >= 62rem) {
+    .block-logos:has(+ .block-logos),
+    .block-logos + .block-logos {
+      display: inline-block;
+      width: 50%;
+      vertical-align: top;
+    }
+
+    .block-logos:has(+ .block-logos) .wrap,
+    .block-logos + .block-logos .wrap {
+      width: calc(100% - 2 * var(--gutter));
+    }
+  }
+}

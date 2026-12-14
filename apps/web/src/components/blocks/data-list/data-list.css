@@ -1,0 +1,29 @@
+@layer blocks {
+  .data-list {
+    display: grid;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: var(--text-sm);
+  }
+
+  .page__full > .block-data-list .data-list {
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+
+  .data-list > div {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) 2fr;
+    gap: 1rem;
+    padding: 0.65rem 1rem;
+  }
+
+  .data-list > div + div {
+    border-top: 1px solid var(--line);
+  }
+
+  .data-list dt {
+    font-weight: 600;
+    color: var(--ink);
+  }
+}

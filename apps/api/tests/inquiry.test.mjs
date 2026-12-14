@@ -9,7 +9,15 @@ import { OutboxWorker } from '../dist/modules/inquiry/delivery.js'
 test('closed runtime contract validates required fields, lengths and types', () => {
   const valid = { siteId: 'fixture', name: 'Example', email: 'example@example.invalid', message: 'Hello', website: '' }
   assert.equal(validateInquiry(valid), true)
-  for (const invalid of [{ ...valid, extra: true }, { ...valid, email: 'invalid' }, { ...valid, name: ' ' }, { ...valid, message: 'a'.repeat(4001) }, { ...valid, siteId: 1 }, { ...valid, website: undefined }]) assert.equal(validateInquiry(invalid), false)
+  for (const invalid of [
+    { ...valid, extra: true },
+    { ...valid, email: 'invalid' },
+    { ...valid, name: ' ' },
+    { ...valid, message: 'a'.repeat(4001) },
+    { ...valid, siteId: 1 },
+    { ...valid, website: undefined },
+  ])
+    assert.equal(validateInquiry(invalid), false)
 })
 
 test('fail-closed configuration and disabled HTTP capture', async () => {
@@ -24,13 +32,25 @@ test('fail-closed configuration and disabled HTTP capture', async () => {
     assert.equal(result.statusCode, 503)
     assert.deepEqual(result.json(), { code: 'capture_disabled' })
     assert.deepEqual((await app.inject('/v1/health')).json(), { status: 'ok', service: 'illapa-api' })
-  } finally { await app.close() }
+  } finally {
+    await app.close()
+  }
 })
 
 test('trusted proxies must be real addresses or bounded ranges, and the CMS database is refused', () => {
   const proxies = value => readConfig({ INQUIRY_TRUSTED_PROXIES: value }).trustedProxies
   assert.deepEqual(proxies('10.0.0.1,10.0.0.0/8,::1,fd00::/8'), ['10.0.0.1', '10.0.0.0/8', '::1', 'fd00::/8'])
-  for (const value of ['192.0.2.999', '10.0.0.0/33', '10.0.0.0/0', '10.0.0.0/', '10.0.0.0/8/8', 'fd00::/129', ':::', 'abc', '1']) {
+  for (const value of [
+    '192.0.2.999',
+    '10.0.0.0/33',
+    '10.0.0.0/0',
+    '10.0.0.0/',
+    '10.0.0.0/8/8',
+    'fd00::/129',
+    ':::',
+    'abc',
+    '1',
+  ]) {
     assert.throws(() => proxies(value), value)
   }
   const cms = 'postgresql://cms:one@db.example.test:5432/illapa'
@@ -51,12 +71,31 @@ test('rate limiter denies overflow and capacity, resets expired windows', () => 
 
 test('worker sanitizes acquisition and rollback failures and releases connections', async () => {
   const adapter = { async deliver() {} }
-  const connectionFailure = new OutboxWorker({ async connect() { throw new Error('private connection metadata') } }, adapter)
+  const connectionFailure = new OutboxWorker(
+    {
+      async connect() {
+        throw new Error('private connection metadata')
+      },
+    },
+    adapter,
+  )
   await assert.rejects(connectionFailure.runOne(), { message: 'Inquiry worker unavailable' })
   let released = false
-  const rollbackFailure = new OutboxWorker({ async connect() {
-    return { async query() { throw new Error('private SQL metadata') }, release() { released = true } }
-  } }, adapter)
+  const rollbackFailure = new OutboxWorker(
+    {
+      async connect() {
+        return {
+          async query() {
+            throw new Error('private SQL metadata')
+          },
+          release() {
+            released = true
+          },
+        }
+      },
+    },
+    adapter,
+  )
   await assert.rejects(rollbackFailure.runOne(), { message: 'Inquiry worker unavailable' })
   assert.equal(released, true)
 })
@@ -65,14 +104,27 @@ test('inquiry reading requires the admin token and returns only the submitted fi
   const { InquiryController, InquiryFault } = await import('../dist/modules/inquiry/http.js')
   const { readConfig } = await import('../dist/modules/inquiry/config.js')
   const token = 't'.repeat(40)
-  const store = { list: async (siteId, limit) => [{ id: '1', siteId: siteId ?? 'illapa-es', name: 'Ana', email: 'ana@example.test', message: 'Hola', createdAt: '2026-12-13T00:00:00.000Z', limit }] }
+  const store = {
+    list: async (siteId, limit) => [
+      {
+        id: '1',
+        siteId: siteId ?? 'illapa-es',
+        name: 'Ana',
+        email: 'ana@example.test',
+        message: 'Hola',
+        createdAt: '2026-12-13T00:00:00.000Z',
+        limit,
+      },
+    ],
+  }
   const request = authorization => ({ headers: authorization ? { authorization } : {} })
   const open = new InquiryController({ adminToken: token }, store)
   for (const bad of [undefined, 'Bearer', 'Bearer wrong', `Bearer ${token}x`, token]) {
     await assert.rejects(open.list(request(bad)), error => error instanceof InquiryFault && error.getStatus() === 403)
   }
   const result = await open.list(request(`Bearer ${token}`), 'illapa-es', '5000')
-  assert.equal(result.items[0].name, 'Ana'); assert.equal(result.items[0].limit, 200, 'limit is capped')
+  assert.equal(result.items[0].name, 'Ana')
+  assert.equal(result.items[0].limit, 200, 'limit is capped')
   await assert.rejects(open.list(request(`Bearer ${token}`), '../etc'), error => error.getStatus() === 400)
   // Without a configured token (or with a short one) reading stays closed.
   await assert.rejects(new InquiryController({}, store).list(request('Bearer ')), error => error.getStatus() === 403)
@@ -82,14 +134,58 @@ test('inquiry reading requires the admin token and returns only the submitted fi
 
 test('deleting an inquiry requires the admin token and a valid id', async () => {
   const { InquiryController, InquiryFault } = await import('../dist/modules/inquiry/http.js')
-  const token = 't'.repeat(40), id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+  const token = 't'.repeat(40),
+    id = '0f8fad5b-d9cb-469f-a165-70867728950e'
   const removed = []
-  const store = { remove: async value => { removed.push(value); return value === id } }
+  const store = {
+    remove: async value => {
+      removed.push(value)
+      return value === id
+    },
+  }
   const controller = new InquiryController({ adminToken: token }, store)
   const request = authorization => ({ headers: authorization ? { authorization } : {} })
-  await assert.rejects(controller.remove(request(), id), error => error instanceof InquiryFault && error.getStatus() === 403)
-  await assert.rejects(controller.remove(request(`Bearer ${token}`), "1; DROP TABLE"), error => error.getStatus() === 400)
-  await assert.rejects(controller.remove(request(`Bearer ${token}`), '0f8fad5b-d9cb-469f-a165-000000000000'), error => error.getStatus() === 404)
+  await assert.rejects(
+    controller.remove(request(), id),
+    error => error instanceof InquiryFault && error.getStatus() === 403,
+  )
+  await assert.rejects(
+    controller.remove(request(`Bearer ${token}`), '1; DROP TABLE'),
+    error => error.getStatus() === 400,
+  )
+  await assert.rejects(
+    controller.remove(request(`Bearer ${token}`), '0f8fad5b-d9cb-469f-a165-000000000000'),
+    error => error.getStatus() === 404,
+  )
   await controller.remove(request(`Bearer ${token}`), id)
   assert.deepEqual(removed, ['0f8fad5b-d9cb-469f-a165-000000000000', id], 'only well-formed ids reach the store')
+})
+
+test('sales notification: configured only with a server and recipients; the message is plain text', async () => {
+  const { readNotifyConfig, inquiryMail } = await import('../dist/modules/inquiry/notify.js')
+  assert.equal(readNotifyConfig({}), undefined)
+  assert.equal(readNotifyConfig({ SMTP_HOST: 'smtp.example.test' }), undefined, 'no recipients')
+  assert.equal(readNotifyConfig({ INQUIRY_NOTIFY_TO: 'ventas@example.test' }), undefined, 'no server')
+  const config = readNotifyConfig({
+    SMTP_HOST: 'smtp.example.test',
+    INQUIRY_NOTIFY_TO: 'ventas@example.test, no-es-correo, otra@example.test',
+    SMTP_USER: 'cuenta@example.test',
+  })
+  assert.deepEqual(config.to, ['ventas@example.test', 'otra@example.test'])
+  assert.equal(config.port, 587)
+  assert.equal(config.from, 'cuenta@example.test')
+  const mail = inquiryMail(
+    {
+      siteId: 'illapa-es',
+      name: 'Ana\r\nBcc: intruso@example.test',
+      email: 'ana@example.test',
+      message: '<b>Hola</b>',
+      website: '',
+    },
+    'id-1',
+  )
+  assert.equal(/[\r\n]/.test(mail.subject), false, 'no header injection through the name')
+  assert.equal(mail.replyTo, 'ana@example.test')
+  assert.ok(mail.text.includes('<b>Hola</b>'))
+  assert.equal('html' in mail, false)
 })

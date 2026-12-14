@@ -1,0 +1,132 @@
+@layer page {
+  /* Sin portada, el contenido empieza debajo del menú. */
+  .page:not(.page--with-hero) {
+    padding-top: calc(var(--nav-height) + 1.5rem);
+  }
+
+  .page__header {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .page__header h1 {
+    font-size: var(--text-2xl);
+    color: var(--green);
+  }
+
+  .page__empty {
+    padding-block: 3rem;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  /* Columna de contenido y barra lateral (tour y artículo) */
+  .page__columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22.5rem;
+    align-items: start;
+    gap: 2rem;
+    padding-top: 1.5rem;
+  }
+
+  .page__main .wrap,
+  .page__aside .wrap {
+    width: 100%;
+  }
+
+  .page__main .section {
+    padding-block: 1.25rem;
+  }
+
+  .page__main .section-title {
+    font-size: var(--text-lg);
+  }
+
+  .page__aside {
+    position: sticky;
+    top: 1rem;
+  }
+
+  /* Migas de pan */
+  .crumbs {
+    margin-bottom: 1rem;
+    font-size: var(--text-sm);
+  }
+
+  .crumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.4rem;
+  }
+
+  .crumbs li + li::before {
+    content: '»';
+    margin-inline-end: 0.4rem;
+  }
+
+  .crumbs a {
+    color: var(--blue);
+  }
+
+  .crumbs a:hover {
+    text-decoration: underline;
+  }
+
+  .page__date {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+    font-size: var(--text-sm);
+  }
+
+  /* Índice de secciones de un tour */
+  .page__tabs {
+    margin-bottom: 0.5rem;
+    border-bottom: 3px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .page__tabs ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    padding: 0.9rem 1rem;
+  }
+
+  .page__tabs a {
+    font-family: var(--font-heading);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--green);
+  }
+
+  .page__tabs a:hover {
+    color: var(--orange-strong);
+  }
+
+  /* Aviso de vista previa */
+  .preview-banner {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding: 0.4rem 1rem;
+    background: var(--ink);
+    font-size: var(--text-sm);
+    text-align: center;
+    color: var(--white);
+  }
+
+  @media (width < 62rem) {
+    .page__columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .page__aside {
+      position: static;
+    }
+  }
+}

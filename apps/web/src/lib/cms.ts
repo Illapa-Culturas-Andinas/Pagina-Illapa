@@ -1,15 +1,35 @@
-import { publicPaths, type PageNotFound, type PreviewPage, type PublicPage, type PublicPaths, type PublicSite } from '../../../../packages/contracts/content.ts'
+import {
+  publicPaths,
+  type PageNotFound,
+  type PreviewPage,
+  type PublicPage,
+  type PublicPaths,
+  type PublicSite,
+} from '../../../../packages/contracts/content.ts'
+import { siteId } from './site'
 
 /**
  * Único punto de contacto con el CMS: las lecturas del contrato público. La web no
  * conoce el esquema interno del CMS ni su base de datos.
  */
 const base = () => (process.env.CMS_BASE_URL || 'http://localhost:3001').replace(/\/+$/, '')
+/** Segundos que una lectura publicada se reutiliza antes de volver a pedirla al CMS. */
+const cacheSeconds = () => Math.max(0, Number(process.env.CMS_CACHE_SECONDS ?? 60) || 0)
+/** Etiqueta de todo lo leído del CMS: el CMS pide descartarla cuando publica (api/revalidate). */
+export const cmsCacheTag = 'cms'
 export class CmsUnavailable extends Error {}
 
-async function request(path: string, query: Record<string, string>): Promise<{ status: number; body: unknown }> {
+async function request(
+  path: string,
+  query: Record<string, string>,
+  fresh = false,
+): Promise<{ status: number; body: unknown }> {
   try {
-    const response = await fetch(`${base()}${path}?${new URLSearchParams(query)}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    const seconds = fresh ? 0 : cacheSeconds()
+    const response = await fetch(`${base()}${path}?${new URLSearchParams(query)}`, {
+      signal: AbortSignal.timeout(8000),
+      ...(seconds ? { next: { revalidate: seconds, tags: [cmsCacheTag] } } : { cache: 'no-store' as const }),
+    })
     if (!response.ok && response.status !== 404) throw new Error(`CMS ${response.status}`)
     return { status: response.status, body: await response.json().catch(() => null) }
   } catch (error) {
@@ -18,18 +38,20 @@ async function request(path: string, query: Record<string, string>): Promise<{ s
     throw new CmsUnavailable()
   }
 }
-const read = async <T>(path: string, query: Record<string, string>) => {
-  const { status, body } = await request(path, query)
-  return status === 200 ? body as T : null
+const read = async <T>(path: string, query: Record<string, string>, fresh = false) => {
+  const { status, body } = await request(path, query, fresh)
+  return status === 200 ? (body as T) : null
 }
 
-export const getSite = (siteId: string) => read<PublicSite>(publicPaths.site, { site: siteId })
-export const getPreview = (id: string, token: string, order?: string) => read<PreviewPage>(publicPaths.preview, { id, token, ...(order ? { order } : {}) })
-export const getPaths = (siteId: string) => read<PublicPaths>(publicPaths.paths, { site: siteId })
+export const getSite = () => read<PublicSite>(publicPaths.site, { site: siteId() })
+export const getPaths = () => read<PublicPaths>(publicPaths.paths, { site: siteId() })
+/** La vista previa nunca se cachea: muestra el borrador tal como se acaba de guardar. */
+export const getPreview = (id: string, token: string, order?: string) =>
+  read<PreviewPage>(publicPaths.preview, { id, token, ...(order ? { order } : {}) }, true)
 
 /** La página publicada; o, si la ruta cambió, a dónde redirigir; o nada. */
-export async function getPage(siteId: string, path: string): Promise<{ page: PublicPage } | { redirect: string } | null> {
-  const { status, body } = await request(publicPaths.page, { site: siteId, path })
+export async function getPage(path: string): Promise<{ page: PublicPage } | { redirect: string } | null> {
+  const { status, body } = await request(publicPaths.page, { site: siteId(), path })
   if (status === 200) return { page: body as PublicPage }
   const redirect = (body as PageNotFound | null)?.redirect
   return redirect ? { redirect } : null

@@ -1,0 +1,43 @@
+@layer blocks {
+  .table {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .table table {
+    width: 100%;
+    min-width: 30rem;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+
+  .table caption {
+    padding: 0.6rem 1rem;
+    caption-side: bottom;
+    font-size: var(--text-xs);
+    text-align: start;
+    color: var(--muted);
+  }
+
+  .table th,
+  .table td {
+    padding: 0.65rem 1rem;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .table thead th {
+    background: var(--green);
+    color: var(--white);
+  }
+
+  .table tbody tr:nth-child(even) {
+    background: var(--surface);
+  }
+
+  .table tbody th {
+    font-weight: 600;
+    color: var(--ink);
+  }
+}

@@ -6,15 +6,54 @@
  */
 
 export const siteLocales = ['en', 'es', 'pt'] as const
-export type SiteLocale = typeof siteLocales[number]
+export type SiteLocale = (typeof siteLocales)[number]
 
 /** Catálogo global de componentes: el mismo en todos los sitios y mercados. */
 export const componentTypes = [
-  'hero', 'rich-text', 'stats', 'logos', 'features', 'page-cards', 'cta', 'tour-facts',
-  'list', 'itinerary', 'includes', 'gallery', 'faq', 'image', 'contact',
-  'testimonials', 'pricing', 'map', 'video', 'table',
+  'hero',
+  'rich-text',
+  'stats',
+  'logos',
+  'features',
+  'page-cards',
+  'cta',
+  'tour-facts',
+  'list',
+  'itinerary',
+  'includes',
+  'gallery',
+  'faq',
+  'image',
+  'contact',
+  'testimonials',
+  'pricing',
+  'map',
+  'video',
+  'table',
+  'data-list',
 ] as const
-export type ComponentType = typeof componentTypes[number]
+export type ComponentType = (typeof componentTypes)[number]
+
+/** Iconos que el editor puede elegir; la web dibuja cada uno. */
+export const iconNames = [
+  'travelers',
+  'route',
+  'shield',
+  'calendar',
+  'hiker',
+  'bus',
+  'bed',
+  'meals',
+  'ticket',
+  'guide',
+  'mountain',
+  'star',
+  'clock',
+  'pin',
+  'leaf',
+  'heart',
+] as const
+export type IconName = (typeof iconNames)[number]
 
 export type Image = { url: string; alt: string; width: number; height: number }
 export type Link = { label: string; url: string }
@@ -30,41 +69,99 @@ export type RichTextInline =
   | { type: 'break' }
 
 export type TourFacts = {
-  days?: number; nights?: number; priceFrom?: number; currency: string
-  groupSize?: string; maxAltitude?: string; difficulty?: string; route?: string
+  days?: number
+  nights?: number
+  priceFrom?: number
+  currency: string
+  groupSize?: string
+  maxAltitude?: string
+  difficulty?: string
+  route?: string
 }
 
 /** Tarjeta de otra página del mismo sitio (un tour, un artículo…). */
 export type PageCard = {
-  title: string; path: string; excerpt?: string; image?: Image
-  publishedAt?: string; category?: string; facts?: TourFacts
+  title: string
+  path: string
+  excerpt?: string
+  image?: Image
+  publishedAt?: string
+  category?: string
+  facts?: TourFacts
+}
+
+/** Título de sección en dos líneas: una entradilla ligera y el título destacado. */
+export type Titled = { kicker?: string; heading?: string }
+
+export type ItineraryDay = {
+  title: string
+  summary?: string
+  description?: string
+  meals?: string
+  accommodation?: string
+  altitude?: string
+  images: Image[]
 }
 
 type Base<T extends ComponentType, Body> = { type: T; id: string } & Body
 
 export type Component =
   | Base<'hero', { heading: string; text?: string; image?: Image; buttons: Link[] }>
-  | Base<'rich-text', { heading?: string; body: RichTextNode[] }>
-  | Base<'stats', { heading?: string; items: { value: string; label: string; text?: string }[] }>
-  | Base<'logos', { heading?: string; items: { name: string; image?: Image }[] }>
-  | Base<'features', { heading?: string; text?: string; items: { title: string; text?: string; image?: Image; link?: Link }[] }>
-  | Base<'page-cards', { heading?: string; text?: string; style: 'tours' | 'posts'; items: PageCard[]; more?: Link }>
+  | Base<'rich-text', Titled & { body: RichTextNode[] }>
+  | Base<'stats', Titled & { items: { value: string; label: string; text?: string; icon?: IconName }[] }>
+  | Base<'logos', Titled & { items: { name: string; image?: Image }[] }>
+  | Base<
+      'features',
+      Titled & {
+        text?: string
+        style: 'overlay' | 'cards'
+        items: { title: string; text?: string; image?: Image; link?: Link }[]
+      }
+    >
+  | Base<
+      'page-cards',
+      Titled & {
+        text?: string
+        style: 'tours' | 'posts'
+        layout: 'grid' | 'carousel'
+        badge?: string
+        items: PageCard[]
+        more?: Link
+      }
+    >
   | Base<'cta', { heading: string; text?: string; button?: Link; image?: Image }>
   | Base<'tour-facts', TourFacts>
-  | Base<'list', { heading?: string; items: string[] }>
-  | Base<'itinerary', { heading?: string; days: { title: string; description?: string; meals?: string; accommodation?: string; altitude?: string; images: Image[] }[] }>
-  | Base<'includes', { heading?: string; included: string[]; excluded: string[] }>
-  | Base<'gallery', { heading?: string; images: Image[] }>
-  | Base<'faq', { heading?: string; items: { question: string; answer: string }[] }>
+  | Base<'list', Titled & { items: string[] }>
+  | Base<'itinerary', Titled & { days: ItineraryDay[] }>
+  | Base<'includes', Titled & { text?: string; included: string[]; excluded: string[] }>
+  | Base<'gallery', Titled & { images: Image[] }>
+  | Base<'faq', Titled & { items: { question: string; answer: string }[] }>
   | Base<'image', { image?: Image; caption?: string }>
-  | Base<'contact', { heading?: string; text?: string; advisorName?: string; advisorRole?: string; advisorImage?: Image }>
-  | Base<'testimonials', { heading?: string; items: { quote: string; author: string; origin?: string; rating?: number; image?: Image }[] }>
-  | Base<'pricing', { heading?: string; text?: string; currency: string; rows: { label: string; price: number; note?: string }[]; button?: Link }>
-  | Base<'map', { heading?: string; text?: string; latitude: number; longitude: number; zoom: number; label?: string }>
-  | Base<'video', { heading?: string; provider: 'youtube' | 'vimeo'; videoId: string; title: string }>
-  | Base<'table', { heading?: string; caption?: string; columns: string[]; rows: string[][] }>
+  | Base<'contact', Titled & { text?: string; advisorName?: string; advisorRole?: string; advisorImage?: Image }>
+  | Base<
+      'testimonials',
+      Titled & {
+        text?: string
+        items: { quote: string; author: string; origin?: string; rating?: number; image?: Image }[]
+      }
+    >
+  | Base<
+      'pricing',
+      Titled & {
+        text?: string
+        currency: string
+        rows: { label: string; price: number; note?: string }[]
+        button?: Link
+      }
+    >
+  | Base<'map', Titled & { text?: string; latitude: number; longitude: number; zoom: number; label?: string }>
+  | Base<'video', Titled & { provider: 'youtube' | 'vimeo'; videoId: string; title: string }>
+  | Base<'table', Titled & { caption?: string; columns: string[]; rows: string[][] }>
+  | Base<'data-list', Titled & { items: { label: string; value: string }[] }>
 
 export type ComponentOf<T extends ComponentType> = Extract<Component, { type: T }>
+/** Datos de un componente sin su tipo ni su identificador: lo que produce cada proyección del CMS. */
+export type ComponentBody<T extends ComponentType> = Omit<ComponentOf<T>, 'type' | 'id'>
 
 /** Entrada del menú. Con imagen o texto, su submenú se muestra como panel destacado. */
 export type MenuItem = Link & { children: Link[]; image?: Image; text?: string }
@@ -76,16 +173,24 @@ export type PublicSite = {
   tagline?: string
   logo?: Image
   menu: MenuItem[]
+  /** Enlaces secundarios de la cabecera (sobre el menú principal). */
+  secondaryMenu: Link[]
+  /** Botón destacado de la cabecera. */
+  headerButton?: Link
   footer: { about?: string; columns: { title: string; links: Link[] }[]; legal?: string }
   contact: { email?: string; phone?: string; whatsapp?: string; address?: string }
   social: { network: string; url: string }[]
+  /** Razón social o nombre de marca para el pie y los datos estructurados. */
+  legalName?: string
+  /** Todos los mercados de la plataforma (este incluido), cada uno con su dirección pública. */
+  markets: { siteId: string; locale: SiteLocale; name: string; url: string }[]
 }
 
 export type PublicPage = {
   id: number
   title: string
   path: string
-  /** Clave de la plantilla (`home`, `tour`, `blog`…): la web la usa solo para el estilo de página. */
+  /** Clave de la plantilla (`home`, `tour`, `blog`…): la web la usa solo para la maquetación de la página. */
   template: string | null
   excerpt?: string
   image?: Image
@@ -106,7 +211,12 @@ export type PreviewPage = { siteId: string; draft: boolean; page: PublicPage }
 export type PageNotFound = { error: 'not_found'; redirect?: string }
 
 /** Rutas publicadas de un sitio, para el sitemap. */
-export type PublicPaths = { siteId: string; url: string; locale: SiteLocale; paths: { path: string; updatedAt: string }[] }
+export type PublicPaths = {
+  siteId: string
+  url: string
+  locale: SiteLocale
+  paths: { path: string; updatedAt: string }[]
+}
 
 /** Consulta que la web envía a la API (packages/contracts/inquiry-v1.openapi.json). */
 export type Inquiry = { siteId: string; name: string; email: string; message: string; website: '' }

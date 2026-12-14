@@ -1,0 +1,62 @@
+import type { Component, ComponentType, PublicPage, TourFacts } from '../../../../../packages/contracts/content.ts'
+
+/**
+ * Maquetación de una página según su plantilla. El CMS entrega los componentes en orden; la
+ * web decide dónde va cada uno: a todo el ancho, en la columna de contenido o en la barra lateral.
+ * Funciones puras, sin React.
+ */
+export type PageLayout = {
+  /** Arriba, a todo el ancho: la portada y, en un tour, su barra de datos. */
+  top: Component[]
+  /** Columna de contenido. Vacía en las páginas sin barra lateral. */
+  main: Component[]
+  /** Barra lateral: el contacto. */
+  aside: Component[]
+  /** Debajo, a todo el ancho: tarjetas relacionadas, testimonios, logotipos… */
+  bottom: Component[]
+}
+
+/** Plantillas con columna de contenido y barra lateral. */
+const withSidebar = ['tour', 'blog']
+const leading: ComponentType[] = ['hero', 'tour-facts']
+const fullWidth: ComponentType[] = ['page-cards', 'testimonials', 'logos', 'cta', 'features', 'stats']
+
+export function layoutOf(page: Pick<PublicPage, 'template' | 'components'>): PageLayout {
+  const { components } = page
+  if (!page.template || !withSidebar.includes(page.template))
+    return { top: components, main: [], aside: [], bottom: [] }
+
+  const firstBody = components.findIndex(component => !leading.includes(component.type))
+  const split = firstBody < 0 ? components.length : firstBody
+  const top = components.slice(0, split)
+  const rest = components.slice(split)
+  const contact = rest.find(component => component.type === 'contact')
+  // Lo que es de ancho completo solo baja si va al final: en medio del contenido se queda en la columna.
+  let tail = rest.length
+  while (tail > 0 && (fullWidth.includes(rest[tail - 1].type) || rest[tail - 1] === contact)) tail--
+  return {
+    top,
+    main: rest.slice(0, tail).filter(component => component !== contact),
+    aside: contact ? [contact] : [],
+    bottom: rest.slice(tail).filter(component => component !== contact),
+  }
+}
+
+/** Datos del tour de la página, si los tiene. */
+export function factsOf(components: Component[]): TourFacts | undefined {
+  const facts = components.find(component => component.type === 'tour-facts')
+  return facts?.type === 'tour-facts' ? facts : undefined
+}
+
+/** Ancla de cada sección de la columna de contenido, para el índice de un tour. */
+const anchors: Partial<Record<ComponentType, 'details' | 'itinerary' | 'included' | 'prices' | 'faq'>> = {
+  'rich-text': 'details',
+  itinerary: 'itinerary',
+  includes: 'included',
+  pricing: 'prices',
+  faq: 'faq',
+}
+
+export function anchorsOf(components: Component[]) {
+  return [...new Set(components.flatMap(component => anchors[component.type] ?? []))]
+}

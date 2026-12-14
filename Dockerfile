@@ -1,25 +1,48 @@
-# Una sola imagen para los tres servicios (CMS, web y API) y para las migraciones.
-# El contexto es el monorepo completo: los tres comparten lockfile y contratos.
-FROM node:24.22.1-bookworm-slim
+# Una construcción y tres imágenes, una por pieza:
+#   cms  CMS (Payload + Next) con el código fuente: también ejecuta migraciones y siembra.
+#   web  Solo el servidor ya compilado de la web (un contenedor por mercado).
+#   api  Solo la API compilada con sus dependencias de producción.
+# El contexto es el monorepo completo: comparten lockfile y contratos.
 
+FROM node:24.24.0-bookworm-slim AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    COREPACK_HOME=/usr/local/share/corepack \
     NEXT_TELEMETRY_DISABLED=1
+# Todo se construye y se ejecuta con el usuario sin privilegios `node`.
+RUN corepack enable && corepack prepare pnpm@11.28.11 --activate && chmod -R a+rX "$COREPACK_HOME" \
+    && mkdir -p /workspace /var/lib/illapa/media && chown node:node /workspace /var/lib/illapa/media
 WORKDIR /workspace
+USER node
 
-RUN corepack enable && corepack prepare pnpm@11.28.11 --activate
-
+# --- Construcción común ---------------------------------------------------------------
+FROM base AS build
 # Dependencias primero: esta capa solo se rehace cuando cambia el lockfile.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY apps/cms/package.json apps/cms/
-COPY apps/web/package.json apps/web/
-COPY apps/api/package.json apps/api/
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --chown=node:node apps/cms/package.json apps/cms/
+COPY --chown=node:node apps/web/package.json apps/web/
+COPY --chown=node:node apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile
-
-COPY . .
-
+COPY --chown=node:node . .
 # El build no se conecta a la base de datos; los valores reales llegan al arrancar.
-RUN PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build \
-    # `output: standalone` de la web no incluye los estáticos: se copian junto al servidor.
-    && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+RUN PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build
+# La API, con solo sus dependencias de producción, lista para copiar.
+RUN pnpm --filter @illapa/api deploy --prod --legacy /tmp/api
 
+# --- Web: el servidor autónomo de Next y sus estáticos --------------------------------
+FROM base AS web
 ENV NODE_ENV=production
+COPY --from=build --chown=node:node /workspace/apps/web/.next/standalone ./
+COPY --from=build --chown=node:node /workspace/apps/web/.next/static ./apps/web/.next/static
+CMD ["node", "apps/web/server.js"]
+
+# --- API: código compilado, migraciones y contrato -------------------------------------
+FROM base AS api
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /tmp/api ./apps/api
+COPY --from=build --chown=node:node /workspace/packages/contracts ./packages/contracts
+CMD ["node", "apps/api/dist/main.js"]
+
+# --- CMS: el espacio de trabajo completo (panel, migraciones y siembra) ---------------
+FROM build AS cms
+ENV NODE_ENV=production
+CMD ["pnpm", "--filter", "@illapa/cms", "start"]
