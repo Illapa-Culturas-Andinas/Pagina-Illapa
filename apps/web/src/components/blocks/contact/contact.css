@@ -1,0 +1,69 @@
+@layer blocks {
+  .contact {
+    padding-block: calc(var(--section) / 2);
+  }
+
+  .contact--full .contact__card {
+    width: min(100% - 2 * var(--gutter), 34rem);
+    margin-inline: auto;
+  }
+
+  .contact--aside {
+    padding-block: 0;
+  }
+
+  .contact__card {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.5rem;
+    border-radius: var(--radius);
+    background: var(--white);
+    box-shadow: var(--shadow);
+  }
+
+  .contact__advisor {
+    display: grid;
+    justify-items: center;
+    font-size: var(--text-xs);
+  }
+
+  .contact__advisor img {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 0.4rem;
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .contact__advisor strong {
+    font-size: var(--text-sm);
+    color: var(--ink);
+  }
+
+  .contact__title {
+    text-align: center;
+    font-size: var(--text-xl);
+    color: var(--green);
+  }
+
+  .contact__title span {
+    display: block;
+    color: var(--orange);
+  }
+
+  .contact__price {
+    text-align: center;
+    font-size: var(--text-sm);
+  }
+
+  .contact__price strong {
+    font-size: var(--text-xl);
+    color: var(--green);
+  }
+
+  .contact__text {
+    text-align: center;
+    font-size: var(--text-sm);
+  }
+}

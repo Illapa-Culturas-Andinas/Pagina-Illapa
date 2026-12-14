@@ -17,17 +17,17 @@ Administradores y editores
 
 ## Modelo de contenido
 
-| Concepto | Alcance | Qué es |
-| --- | --- | --- |
-| **Componente** | Global (código) | Un tipo de bloque del catálogo: portada, texto, cifras, itinerario, preguntas frecuentes… Se declara una vez en `apps/cms/src/content/blocks.ts` y la web lo pinta en `apps/web/src/components/blocks.tsx`. |
-| **Plantilla** | Global (CMS) | Lista ordenada de componentes: Home, Tour, Blog… La comparten todos los sitios, para que todos los mercados tengan el mismo diseño. |
-| **Página** | Por sitio | Usa una plantilla y guarda **sus** datos de cada componente. Tiene borrador, publicación e historial de versiones. |
-| **Categoría** | Por sitio | Agrupa páginas y forma la primera parte de su ruta (`/tours/culturales/…`). |
-| **Sitio** | — | Un mercado: idioma, dirección pública, menú, pie y contacto. |
+| Concepto       | Alcance         | Qué es                                                                                                                                                                                                                            |
+| -------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Componente** | Global (código) | Un tipo de bloque del catálogo: portada, texto, cifras, itinerario, preguntas frecuentes… Cada uno tiene su archivo en `apps/cms/src/catalog/` (campos y proyección) y su carpeta en `apps/web/src/components/blocks/` (aspecto). |
+| **Plantilla**  | Global (CMS)    | Lista ordenada de componentes: Home, Tour, Blog… La comparten todos los sitios, para que todos los mercados tengan el mismo diseño.                                                                                               |
+| **Página**     | Por sitio       | Usa una plantilla y guarda **sus** datos de cada componente. Tiene borrador, publicación e historial de versiones.                                                                                                                |
+| **Categoría**  | Por sitio       | Agrupa páginas y forma la primera parte de su ruta (`/tours/culturales/…`).                                                                                                                                                       |
+| **Sitio**      | —               | Un mercado: idioma, dirección pública, menú, pie y contacto.                                                                                                                                                                      |
 
 ### Cómo se propaga una plantilla
 
-Cada fila de la plantilla (una *ranura*) tiene un identificador estable. Cada bloque de una página recuerda qué ranura ocupa. Al **leer** una página, el CMS ordena sus bloques según el orden vigente de la plantilla (`apps/cms/src/content/composition.ts`):
+Cada fila de la plantilla (una _ranura_) tiene un identificador estable. Cada bloque de una página recuerda qué ranura ocupa. Al **leer** una página, el CMS ordena sus bloques según el orden vigente de la plantilla (`apps/cms/src/collections/pages/composition.ts`):
 
 - **Reordenar** la plantilla cambia todas sus páginas, en todos los sitios, al instante y sin reescribir ninguna.
 - **Añadir** un componente lo hace aparecer vacío en todas; la web no muestra componentes sin contenido.
@@ -39,16 +39,56 @@ Una página sin plantilla es libre: sus componentes se añaden y ordenan en la p
 ### Añadir un componente nuevo
 
 1. `packages/contracts/content.ts`: su nombre en `componentTypes` y sus datos en `Component`.
-2. `apps/cms/src/content/blocks.ts`: sus campos en el panel (con etiquetas en los tres idiomas).
-3. `apps/cms/src/public/project.ts`: qué campos salen al público.
-4. `apps/web/src/components/blocks.tsx`: cómo se ve, y su estilo en `globals.css`.
-5. `pnpm --filter @illapa/cms migrate:create <nombre>` y `generate:types`.
+2. `apps/cms/src/catalog/<tipo>.ts`: sus campos en el panel (con etiquetas en los tres idiomas) y su proyección al contrato; se registra en `catalog/index.ts`.
+3. `apps/web/src/components/blocks/<tipo>/`: su componente y su hoja de estilos; se registra en `blocks/index.tsx`.
+4. `pnpm --filter @illapa/cms generate:types` y `migrate:create <nombre>`.
 
-TypeScript falla en los pasos 2 a 4 si falta alguno: los tres registros exigen todos los tipos del catálogo.
+TypeScript falla si falta algún paso: el catálogo del CMS y el registro de la web exigen todos los tipos del contrato.
+
+## Organización del código
+
+La misma regla en las tres aplicaciones: **lo que es global o reutilizable vive aparte; lo especializado, en su propia carpeta**.
+
+```text
+apps/cms/src/
+  shared/          Global: roles y permisos, sitio activo, idiomas y mensajes de error, rutas,
+                   registro de actividad, límite de peticiones, aviso a las webs
+  catalog/         Catálogo de componentes: un archivo por tipo (campos + proyección)
+    shared/        Campos y lecturas que comparten los componentes
+  collections/     Una carpeta por colección: pages/ (hooks, composición, vista previa),
+                   templates/, sites/, categories/, media/, redirects/, users/, activity/, settings/
+  public/          Lectura pública: endpoints y proyección de página y de sitio
+  inquiries/       Consultas de la web (a través de la API)
+  admin/           Interfaz del panel, por ámbito: shared/, site/, dashboard/, pages/,
+                   templates/, inquiries/, activity/
+  seed/            Siembra de demostración: run.ts y content/ (un archivo por tipo de página)
+
+apps/web/src/
+  styles/          Global: tokens de diseño (color, tipografía, espacio), base y piezas comunes
+  lib/             Global: lectura del CMS, sitio, imágenes, datos estructurados y
+                   messages/ (un archivo por idioma)
+  components/
+    ui/            Piezas reutilizables: sección y título, botón, icono, carrusel, imagen, texto
+    layout/        Documento del sitio: header/, footer/, idiomas, redes, tipografías
+    page/          Maquetación de una página según su plantilla (layout.ts) y vista previa
+    forms/         Formulario de consultas
+    blocks/        Un componente por carpeta, con su hoja de estilos: hero/, stats/, itinerary/…
+  app/             Rutas
+
+apps/api/src/
+  bootstrap/       Arranque y cabeceras
+  modules/         Un módulo por capacidad: inquiry/, health/
+```
+
+Cambiar un color, una tipografía o un espaciado de toda la web es editar `styles/tokens.css`. Cambiar cómo se ve un componente es editar su carpeta; nada más depende de ella.
+
+### Maquetación por plantilla
+
+El CMS entrega los componentes en el orden de la plantilla y la web decide dónde va cada uno (`components/page/layout.ts`): en la portada y en los listados, todos a lo ancho; en un **tour** y en un **artículo**, la portada arriba, el contenido en una columna, el contacto en una barra lateral fija y las páginas relacionadas debajo.
 
 ## Despliegue
 
-Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
+Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. Un solo `Dockerfile` produce tres imágenes: la del CMS (con el código fuente, porque también migra y siembra), la de la web (solo el servidor compilado) y la de la API (solo el código compilado y sus dependencias de producción). La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
 
 Los contenedores de la aplicación corren con un usuario sin privilegios, sin capacidades de Linux y sin posibilidad de escalar. PostgreSQL no publica puertos: solo lo alcanzan los servicios de la red interna.
 
@@ -63,19 +103,22 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 - Contraseñas de 12 caracteres o más y bloqueo tras 5 intentos fallidos.
 - La biblioteca no admite SVG, y los archivos subidos se sirven con una política que impide ejecutar nada.
 - El panel no se puede enmarcar; la web solo carga recursos de su CMS, su API y los proveedores de mapa y vídeo, y solo el CMS puede enmarcar la vista previa.
+- Los endpoints públicos del CMS limitan las peticiones por origen (`PUBLIC_RATE_LIMIT`, 600 por minuto); pasado el límite responden 429. El origen es la IP que declara `X-Forwarded-For`: el proxy de producción debe fijar esa cabecera, no reenviar la del cliente.
+- No se puede borrar una plantilla, una categoría o un sitio mientras otros documentos los usen.
+- Los errores del servidor se muestran en el idioma del panel de quien hace la petición.
 - `pnpm audit --prod` forma parte de las comprobaciones; las dependencias transitivas con avisos se fijan en `pnpm-workspace.yaml`.
 
 ## Roles y permisos
 
 Solo dos roles (`apps/cms/src/access/roles.ts`):
 
-| | Administrador global | Editor |
-| --- | --- | --- |
-| Sitios | Todos | Los que tenga asignados |
-| Páginas, categorías, imágenes | Crear, editar, publicar | Crear, editar, publicar en sus sitios |
-| Plantillas | Crear, editar, eliminar | Editar (reordenar) |
-| Menú, pie y contacto del sitio | Sí | En sus sitios |
-| Usuarios, sitios nuevos, actividad | Sí | No |
+|                                    | Administrador global    | Editor                                |
+| ---------------------------------- | ----------------------- | ------------------------------------- |
+| Sitios                             | Todos                   | Los que tenga asignados               |
+| Páginas, categorías, imágenes      | Crear, editar, publicar | Crear, editar, publicar en sus sitios |
+| Plantillas                         | Crear, editar, eliminar | Editar (reordenar)                    |
+| Menú, pie y contacto del sitio     | Sí                      | En sus sitios                         |
+| Usuarios, sitios nuevos, actividad | Sí                      | No                                    |
 
 **Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
 
@@ -94,7 +137,7 @@ Cuatro operaciones GET (`apps/cms/src/public`), descritas en `packages/contracts
 
 Si una página cambió de ruta, la respuesta 404 de `page` indica la ruta nueva (`redirect`) y la web responde con una redirección permanente.
 
-La proyección (`project.ts`) es una lista cerrada de campos: nada que no esté ahí sale del CMS. El texto enriquecido se reduce a nodos seguros; la web nunca recibe HTML.
+La proyección (la de cada componente en `catalog/` y las de página y sitio en `public/`) es una lista cerrada de campos: nada que no esté ahí sale del CMS. El texto enriquecido se reduce a nodos seguros; la web nunca recibe HTML.
 
 ## Vista previa
 

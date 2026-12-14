@@ -1,3 +1,4 @@
-# Los scripts de shell y el SQL que lee PostgreSQL en Linux deben conservar LF también en Windows.
-*.sh text eol=lf
-*.sql text eol=lf
+# Finales de línea LF en todos los sistemas: el formateador, los scripts de shell y el SQL
+# que lee PostgreSQL en Linux esperan LF también en Windows.
+* text=auto eol=lf
+*.pdf binary

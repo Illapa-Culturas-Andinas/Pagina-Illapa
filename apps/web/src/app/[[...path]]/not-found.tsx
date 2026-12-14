@@ -1,4 +1,4 @@
-import { Notice } from '../../components/notice'
+import { Notice } from '../../components/ui/notice'
 import { getSite } from '../../lib/cms'
 import { messagesFor } from '../../lib/messages'
 import { marketOf } from '../../lib/site'

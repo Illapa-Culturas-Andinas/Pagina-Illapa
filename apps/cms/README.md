@@ -1,17 +1,17 @@
 # @illapa/cms
 
-CMS de la plataforma: Payload 3.93 + Next.js 16 sobre PostgreSQL 17. Arquitectura en [docs/ARQUITECTURA.md](../../docs/ARQUITECTURA.md); uso del panel en [docs/MANUAL.md](../../docs/MANUAL.md).
+CMS de la plataforma: Payload 3 + Next.js 16 sobre PostgreSQL 17. Arquitectura en [docs/ARQUITECTURA.md](../../docs/ARQUITECTURA.md); uso del panel en [docs/MANUAL.md](../../docs/MANUAL.md).
 
 ```text
 src/
   payload.config.ts     configuración: colecciones, idiomas del panel, endpoints
-  collections/          Pages, Categories, Templates, Media, Users, Sites, Activity
-  content/              catálogo de componentes, composición por plantilla, rutas, enlace de vista previa
-  access/               los dos roles y el sitio activo
-  hooks/                actividad, sitio de cada documento, composición
-  public/               lectura pública: proyección al contrato y endpoints
-  admin/                piezas propias del panel (selector de sitio, actividad, etiquetas)
-  seed/                 administrador y contenido inicial
+  shared/               lo global: roles, sitio activo, idiomas y errores, rutas, actividad, límite de peticiones
+  catalog/              catálogo de componentes: un archivo por tipo (campos y proyección)
+  collections/          una carpeta por colección: pages, templates, sites, categories, media, redirects, users…
+  public/               lectura pública: endpoints y proyección de página y de sitio
+  inquiries/            consultas de la web, a través de la API
+  admin/                interfaz propia del panel, por ámbito (sitio, páginas, plantillas, consultas, actividad)
+  seed/                 administrador y contenido de demostración
   migrations/           esquema versionado (lo genera Payload)
 test/                   reglas puras (unitarias) y recorrido de extremo a extremo
 ```

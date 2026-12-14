@@ -1,0 +1,9 @@
+# Archivos generados o de terceros: no se formatean a mano.
+pnpm-lock.yaml
+**/.next/
+**/dist/
+**/node_modules/
+apps/cms/src/payload-types.ts
+apps/cms/src/migrations/
+apps/cms/src/app/(payload)/
+*.pdf

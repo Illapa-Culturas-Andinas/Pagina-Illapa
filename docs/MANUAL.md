@@ -35,6 +35,16 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 
 Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio), el editor no puede publicar: marca **Lista para revisar** y guarda el borrador. El administrador ve esas páginas en su inicio, bajo «Listas para revisar», y las publica.
 
+## Títulos, iconos y presentación
+
+- **Título en dos líneas.** Casi todos los componentes tienen «Entradilla» y «Título»: la entradilla es la línea ligera de arriba y el título, la destacada («Nuestros tours» / «Más vendidos»).
+- **Cifras.** Cada cifra puede llevar un icono, que se elige de una lista.
+- **Destacados.** «Mosaico» pone el texto sobre la foto; «Tarjetas en carrusel» muestra cada destacado como tarjeta con su enlace.
+- **Tarjetas de páginas.** Se eligen el estilo (tours o artículos), la disposición (cuadrícula o carrusel) y una etiqueta opcional sobre la foto.
+- **Itinerario.** Si los días tienen «Resumen», la página muestra primero el resumen del itinerario y después el detalle.
+
+La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Sitios › Cabecera**.
+
 ## Datos personalizados
 
 El componente **Datos personalizados** permite añadir a una página cualquier dato con su etiqueta (por ejemplo «Temporada: abril a octubre») sin pedir un cambio de código.
@@ -54,6 +64,8 @@ Para cambiar el orden de los componentes de todos los tours, se edita una vez la
 ## Categorías
 
 Agrupan páginas y forman su ruta. Una categoría puede tener una superior (Tours › Culturales). Si una categoría no tiene página propia, la web muestra en su ruta el listado de sus páginas publicadas.
+
+Si cambia su slug o su categoría superior, las rutas de sus páginas y subcategorías se actualizan solas, y las páginas publicadas dejan una redirección desde la ruta antigua. Una categoría con páginas o subcategorías no se puede borrar: primero hay que moverlas. Lo mismo vale para una plantilla con páginas.
 
 ## Medios
 

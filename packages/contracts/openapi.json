@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa CMS · lectura pública",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "description": "Contrato entre el CMS y los sitios web. Solo lectura. Los tipos de referencia están en packages/contracts/content.ts.",
     "license": {
       "name": "Propietario",
@@ -29,9 +29,7 @@
   "paths": {
     "/api/public/site": {
       "get": {
-        "tags": [
-          "public"
-        ],
+        "tags": ["public"],
         "operationId": "getSite",
         "summary": "Identidad, menú, pie y contacto de un sitio",
         "parameters": [
@@ -52,15 +50,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Demasiadas peticiones desde el mismo origen; reintente tras `Retry-After` segundos."
           }
         }
       }
     },
     "/api/public/page": {
       "get": {
-        "tags": [
-          "public"
-        ],
+        "tags": ["public"],
         "operationId": "getPage",
         "summary": "Página publicada de un sitio, con sus componentes en el orden de su plantilla",
         "description": "Si la ruta es la de una categoría sin página propia, devuelve el listado de sus páginas publicadas.",
@@ -94,15 +93,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Demasiadas peticiones desde el mismo origen; reintente tras `Retry-After` segundos."
           }
         }
       }
     },
     "/api/public/preview": {
       "get": {
-        "tags": [
-          "preview"
-        ],
+        "tags": ["preview"],
         "operationId": "getPreview",
         "summary": "Borrador guardado de una página",
         "description": "Exige el enlace firmado y con caducidad que el CMS genera para la vista previa. Cualquier fallo responde 404.",
@@ -147,15 +147,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Demasiadas peticiones desde el mismo origen; reintente tras `Retry-After` segundos."
           }
         }
       }
     },
     "/api/public/paths": {
       "get": {
-        "tags": [
-          "public"
-        ],
+        "tags": ["public"],
         "operationId": "getPaths",
         "summary": "Rutas publicadas de un sitio, para el sitemap",
         "parameters": [
@@ -176,6 +177,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Demasiadas peticiones desde el mismo origen; reintente tras `Retry-After` segundos."
           }
         }
       }
@@ -202,9 +206,7 @@
           "application/json": {
             "schema": {
               "type": "object",
-              "required": [
-                "error"
-              ],
+              "required": ["error"],
               "properties": {
                 "error": {
                   "type": "string",
@@ -223,12 +225,7 @@
     "schemas": {
       "Image": {
         "type": "object",
-        "required": [
-          "url",
-          "alt",
-          "width",
-          "height"
-        ],
+        "required": ["url", "alt", "width", "height"],
         "properties": {
           "url": {
             "type": "string",
@@ -247,10 +244,7 @@
       },
       "Link": {
         "type": "object",
-        "required": [
-          "label",
-          "url"
-        ],
+        "required": ["label", "url"],
         "properties": {
           "label": {
             "type": "string"
@@ -263,10 +257,7 @@
       },
       "Component": {
         "type": "object",
-        "required": [
-          "type",
-          "id"
-        ],
+        "required": ["type", "id"],
         "description": "Componente del catálogo, discriminado por `type`. Sus campos por tipo están en content.ts.",
         "properties": {
           "type": {
@@ -303,16 +294,7 @@
       },
       "PublicPage": {
         "type": "object",
-        "required": [
-          "id",
-          "title",
-          "path",
-          "template",
-          "seo",
-          "components",
-          "url",
-          "alternates"
-        ],
+        "required": ["id", "title", "path", "template", "seo", "components", "url", "alternates"],
         "properties": {
           "id": {
             "type": "integer"
@@ -324,10 +306,7 @@
             "type": "string"
           },
           "template": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Clave de la plantilla: home, tour, blog…"
           },
           "excerpt": {
@@ -338,10 +317,7 @@
           },
           "category": {
             "type": "object",
-            "required": [
-              "title",
-              "path"
-            ],
+            "required": ["title", "path"],
             "properties": {
               "title": {
                 "type": "string"
@@ -357,10 +333,7 @@
           },
           "seo": {
             "type": "object",
-            "required": [
-              "title",
-              "noindex"
-            ],
+            "required": ["title", "noindex"],
             "properties": {
               "title": {
                 "type": "string"
@@ -388,18 +361,11 @@
             "description": "La misma página en los otros sitios (hreflang).",
             "items": {
               "type": "object",
-              "required": [
-                "locale",
-                "url"
-              ],
+              "required": ["locale", "url"],
               "properties": {
                 "locale": {
                   "type": "string",
-                  "enum": [
-                    "en",
-                    "es",
-                    "pt"
-                  ]
+                  "enum": ["en", "es", "pt"]
                 },
                 "url": {
                   "type": "string"
@@ -411,11 +377,7 @@
       },
       "PreviewPage": {
         "type": "object",
-        "required": [
-          "siteId",
-          "draft",
-          "page"
-        ],
+        "required": ["siteId", "draft", "page"],
         "properties": {
           "siteId": {
             "type": "string"
@@ -430,16 +392,7 @@
       },
       "PublicSite": {
         "type": "object",
-        "required": [
-          "siteId",
-          "name",
-          "locale",
-          "menu",
-          "footer",
-          "contact",
-          "social",
-          "markets"
-        ],
+        "required": ["siteId", "name", "locale", "menu", "footer", "contact", "social", "markets", "secondaryMenu"],
         "properties": {
           "siteId": {
             "type": "string"
@@ -449,11 +402,7 @@
           },
           "locale": {
             "type": "string",
-            "enum": [
-              "en",
-              "es",
-              "pt"
-            ]
+            "enum": ["en", "es", "pt"]
           },
           "tagline": {
             "type": "string"
@@ -470,9 +419,7 @@
                 },
                 {
                   "type": "object",
-                  "required": [
-                    "children"
-                  ],
+                  "required": ["children"],
                   "properties": {
                     "children": {
                       "type": "array",
@@ -493,9 +440,7 @@
           },
           "footer": {
             "type": "object",
-            "required": [
-              "columns"
-            ],
+            "required": ["columns"],
             "properties": {
               "about": {
                 "type": "string"
@@ -507,10 +452,7 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": [
-                    "title",
-                    "links"
-                  ],
+                  "required": ["title", "links"],
                   "properties": {
                     "title": {
                       "type": "string"
@@ -547,10 +489,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "network",
-                "url"
-              ],
+              "required": ["network", "url"],
               "properties": {
                 "network": {
                   "type": "string"
@@ -569,23 +508,14 @@
             "description": "Todos los mercados de la plataforma, con su dirección pública.",
             "items": {
               "type": "object",
-              "required": [
-                "siteId",
-                "locale",
-                "name",
-                "url"
-              ],
+              "required": ["siteId", "locale", "name", "url"],
               "properties": {
                 "siteId": {
                   "type": "string"
                 },
                 "locale": {
                   "type": "string",
-                  "enum": [
-                    "en",
-                    "es",
-                    "pt"
-                  ]
+                  "enum": ["en", "es", "pt"]
                 },
                 "name": {
                   "type": "string"
@@ -595,17 +525,22 @@
                 }
               }
             }
+          },
+          "secondaryMenu": {
+            "type": "array",
+            "description": "Enlaces secundarios de la cabecera.",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          "headerButton": {
+            "$ref": "#/components/schemas/Link"
           }
         }
       },
       "PublicPaths": {
         "type": "object",
-        "required": [
-          "siteId",
-          "url",
-          "locale",
-          "paths"
-        ],
+        "required": ["siteId", "url", "locale", "paths"],
         "properties": {
           "siteId": {
             "type": "string"
@@ -615,20 +550,13 @@
           },
           "locale": {
             "type": "string",
-            "enum": [
-              "en",
-              "es",
-              "pt"
-            ]
+            "enum": ["en", "es", "pt"]
           },
           "paths": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "path",
-                "updatedAt"
-              ],
+              "required": ["path", "updatedAt"],
               "properties": {
                 "path": {
                   "type": "string"

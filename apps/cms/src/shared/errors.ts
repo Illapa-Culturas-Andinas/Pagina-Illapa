@@ -1,0 +1,87 @@
+import { l } from './i18n.ts'
+
+/** Mensajes de error del servidor, en los tres idiomas del panel. Se muestran con `say(req, …)`. */
+export const errors = {
+  signIn: l('Inicie sesión.', 'Sign in first.', 'Inicie a sessão.'),
+  noSiteAccess: l(
+    'No tiene acceso a ese sitio.',
+    'You do not have access to that site.',
+    'Você não tem acesso a esse site.',
+  ),
+  reservedSlug: l(
+    'Ese nombre está reservado por la web.',
+    'That name is reserved by the website.',
+    'Esse nome está reservado pelo site.',
+  ),
+  ownParent: l(
+    'Una categoría no puede ser su propia superior.',
+    'A category cannot be its own parent.',
+    'Uma categoria não pode ser sua própria superior.',
+  ),
+  needsApproval: l(
+    'Este sitio requiere aprobación: marque «Lista para revisar», guarde el borrador y un administrador la publicará.',
+    'This site requires approval: tick "Ready for review", save the draft and an administrator will publish it.',
+    'Este site exige aprovação: marque «Pronta para revisão», salve o rascunho e um administrador a publicará.',
+  ),
+  targetSite: l('Indique el sitio de destino.', 'Choose the target site.', 'Indique o site de destino.'),
+  alreadyInSite: l(
+    'La página ya pertenece a ese sitio.',
+    'The page already belongs to that site.',
+    'A página já pertence a esse site.',
+  ),
+  copyExists: (title: string) =>
+    l(
+      `Esta página ya tiene copia en ese sitio: «${title}».`,
+      `This page already has a copy on that site: "${title}".`,
+      `Esta página já tem cópia nesse site: «${title}».`,
+    ),
+  pathTaken: (path: string, title: string) =>
+    l(
+      `La ruta ${path} ya la usa «${title}».`,
+      `The path ${path} is already used by "${title}".`,
+      `O caminho ${path} já é usado por «${title}».`,
+    ),
+  siteIdFormat: l(
+    'Use minúsculas, números y guiones (por ejemplo marca-en).',
+    'Use lowercase letters, numbers and hyphens (for example brand-en).',
+    'Use minúsculas, números e hifens (por exemplo marca-pt).',
+  ),
+  urlProtocol: l('Use http:// o https://', 'Use http:// or https://', 'Use http:// ou https://'),
+  urlInvalid: l('Dirección no válida.', 'Invalid address.', 'Endereço inválido.'),
+  sitePath: l(
+    'Use una ruta del sitio, por ejemplo /tours/cusco/.',
+    'Use a site path, for example /tours/cusco/.',
+    'Use um caminho do site, por exemplo /tours/cusco/.',
+  ),
+  passwordLength: (min: number) =>
+    l(
+      `La contraseña debe tener al menos ${min} caracteres.`,
+      `The password must be at least ${min} characters long.`,
+      `A senha deve ter pelo menos ${min} caracteres.`,
+    ),
+  ownAccount: l(
+    'No puede eliminar su propia cuenta.',
+    'You cannot delete your own account.',
+    'Você não pode excluir sua própria conta.',
+  ),
+  categoryInUse: l(
+    'Esta categoría tiene páginas o subcategorías: muévalas o bórrelas antes.',
+    'This category has pages or subcategories: move or delete them first.',
+    'Esta categoria tem páginas ou subcategorias: mova-as ou exclua-as antes.',
+  ),
+  templateInUse: l(
+    'Hay páginas que usan esta plantilla: cámbieles la plantilla o bórrelas antes.',
+    'There are pages using this template: change their template or delete them first.',
+    'Há páginas que usam este modelo: troque o modelo delas ou exclua-as antes.',
+  ),
+  siteInUse: l(
+    'Este sitio tiene contenido: borre antes sus páginas, categorías y redirecciones.',
+    'This site has content: delete its pages, categories and redirects first.',
+    'Este site tem conteúdo: exclua antes suas páginas, categorias e redirecionamentos.',
+  ),
+  lastAdmin: l(
+    'Debe quedar al menos un administrador global.',
+    'At least one global administrator must remain.',
+    'Deve restar pelo menos um administrador global.',
+  ),
+}

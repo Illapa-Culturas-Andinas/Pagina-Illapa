@@ -1,0 +1,51 @@
+@layer blocks {
+  .testimonials {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1.25rem;
+  }
+
+  .testimonials figure {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 0.75rem;
+    height: 100%;
+    padding: 1.25rem;
+    border-radius: var(--radius);
+    background: var(--white);
+    box-shadow: var(--shadow);
+  }
+
+  .testimonials__rating {
+    font-size: var(--text-lg);
+    letter-spacing: 0.1em;
+    color: var(--orange);
+  }
+
+  .testimonials__rating span {
+    color: var(--line);
+  }
+
+  .testimonials blockquote {
+    font-size: var(--text-sm);
+  }
+
+  .testimonials figcaption {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: var(--text-xs);
+  }
+
+  .testimonials figcaption img {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .testimonials figcaption strong {
+    font-size: var(--text-sm);
+    color: var(--ink);
+  }
+}

@@ -1,0 +1,44 @@
+@layer blocks {
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: clamp(0.75rem, 2vw, 1.5rem);
+  }
+
+  /* El valor se muestra antes que su etiqueta, aunque en el HTML la etiqueta (dt) va primero. */
+  .stats__item {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.15rem;
+    padding: 1.25rem 1rem;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-soft);
+    text-align: center;
+    color: var(--ink);
+  }
+
+  .stats__icon {
+    order: -2;
+    margin-bottom: 0.25rem;
+    font-size: 2.5rem;
+    color: var(--orange);
+  }
+
+  .stats__value {
+    order: -1;
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 700;
+  }
+
+  .stats__item dt {
+    font-weight: 500;
+  }
+
+  .stats__text {
+    font-size: var(--text-xs);
+    color: var(--text);
+  }
+}

@@ -1,0 +1,30 @@
+@layer blocks {
+  .gallery {
+    --carousel-item: minmax(13rem, calc((100% - 2rem) / 3));
+  }
+
+  .gallery .carousel__button {
+    border-radius: 50%;
+  }
+
+  .gallery .carousel__button--previous {
+    left: 0.5rem;
+  }
+
+  .gallery .carousel__button--next {
+    right: 0.5rem;
+  }
+
+  .gallery img {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: var(--radius);
+    object-fit: cover;
+  }
+
+  @media (width < 40rem) {
+    .gallery {
+      --carousel-item: 80%;
+    }
+  }
+}

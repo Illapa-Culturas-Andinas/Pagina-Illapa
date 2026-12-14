@@ -15,7 +15,11 @@ function sameDatabase(first: string, second: string) {
     const url = new URL(value)
     return `${url.hostname.toLowerCase()}:${url.port || '5432'}${url.pathname}`
   }
-  try { return identity(first) === identity(second) } catch { return first === second }
+  try {
+    return identity(first) === identity(second)
+  } catch {
+    return first === second
+  }
 }
 
 export interface InquiryConfig {
@@ -32,7 +36,11 @@ export interface InquiryConfig {
 }
 
 export function readConfig(env = process.env): InquiryConfig {
-  const list = (key: string) => (env[key] ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  const list = (key: string) =>
+    (env[key] ?? '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean)
   const positive = (value: string | undefined, fallback?: number) => {
     if (value === undefined) return fallback
     const n = Number(value)
@@ -41,8 +49,10 @@ export function readConfig(env = process.env): InquiryConfig {
   }
   const config: InquiryConfig = {
     enabled: env.INQUIRY_CAPTURE_ENABLED === 'true',
-    sites: list('INQUIRY_SITE_IDS'), origins: list('INQUIRY_ORIGINS'),
-    databaseUrl: env.INQUIRY_DATABASE_URL, hashSecret: env.INQUIRY_HASH_SECRET,
+    sites: list('INQUIRY_SITE_IDS'),
+    origins: list('INQUIRY_ORIGINS'),
+    databaseUrl: env.INQUIRY_DATABASE_URL,
+    hashSecret: env.INQUIRY_HASH_SECRET,
     trustedProxies: list('INQUIRY_TRUSTED_PROXIES'),
     rateLimit: positive(env.INQUIRY_RATE_LIMIT, 10)!,
     retentionDays: positive(env.INQUIRY_RETENTION_DAYS),
@@ -50,10 +60,13 @@ export function readConfig(env = process.env): InquiryConfig {
   }
   for (const origin of config.origins) {
     const url = new URL(origin)
-    if (!['https:', 'http:'].includes(url.protocol) || url.origin !== origin) throw new Error('Invalid inquiry configuration')
+    if (!['https:', 'http:'].includes(url.protocol) || url.origin !== origin)
+      throw new Error('Invalid inquiry configuration')
   }
   if (!config.trustedProxies.every(isProxy)) throw new Error('Invalid inquiry configuration')
-  if (config.databaseUrl && env.DATABASE_URL && sameDatabase(config.databaseUrl, env.DATABASE_URL)) throw new Error('Invalid inquiry configuration')
-  if (config.enabled && (!config.databaseUrl || (config.hashSecret?.length ?? 0) < 32)) throw new Error('Invalid inquiry configuration')
+  if (config.databaseUrl && env.DATABASE_URL && sameDatabase(config.databaseUrl, env.DATABASE_URL))
+    throw new Error('Invalid inquiry configuration')
+  if (config.enabled && (!config.databaseUrl || (config.hashSecret?.length ?? 0) < 32))
+    throw new Error('Invalid inquiry configuration')
   return config
 }

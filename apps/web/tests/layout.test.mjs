@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { anchorsOf, factsOf, layoutOf } from '../src/components/page/layout.ts'
+
+const block = (type, id = type) => ({ type, id })
+const types = list => list.map(component => component.id)
+
+test('la portada del sitio y las páginas libres van a todo el ancho, en su orden', () => {
+  const components = [block('hero'), block('stats'), block('page-cards'), block('contact')]
+  for (const template of ['home', 'category', null]) {
+    const layout = layoutOf({ template, components })
+    assert.deepEqual(types(layout.top), ['hero', 'stats', 'page-cards', 'contact'], String(template))
+    assert.deepEqual([layout.main, layout.aside, layout.bottom], [[], [], []])
+  }
+})
+
+test('un tour reparte sus componentes: portada y datos arriba, contenido, contacto al lado y relacionados abajo', () => {
+  const layout = layoutOf({
+    template: 'tour',
+    components: [
+      'hero',
+      'tour-facts',
+      'rich-text',
+      'itinerary',
+      'includes',
+      'pricing',
+      'faq',
+      'contact',
+      'page-cards',
+    ].map(type => block(type)),
+  })
+  assert.deepEqual(types(layout.top), ['hero', 'tour-facts'])
+  assert.deepEqual(types(layout.main), ['rich-text', 'itinerary', 'includes', 'pricing', 'faq'])
+  assert.deepEqual(types(layout.aside), ['contact'])
+  assert.deepEqual(types(layout.bottom), ['page-cards'])
+  assert.deepEqual(anchorsOf(layout.main), ['details', 'itinerary', 'included', 'prices', 'faq'])
+})
+
+test('un componente de ancho completo en medio del contenido se queda en la columna', () => {
+  const layout = layoutOf({
+    template: 'blog',
+    components: [block('hero'), block('rich-text', 'a'), block('cta'), block('rich-text', 'b'), block('page-cards')],
+  })
+  assert.deepEqual(types(layout.main), ['a', 'cta', 'b'])
+  assert.deepEqual(types(layout.bottom), ['page-cards'])
+  assert.deepEqual(layout.aside, [], 'sin contacto no hay barra lateral')
+  assert.deepEqual(anchorsOf(layout.main), ['details'], 'un ancla por tipo, sin repetir')
+})
+
+test('los datos del tour se leen de su componente', () => {
+  assert.equal(factsOf([block('hero')]), undefined)
+  assert.equal(factsOf([block('hero'), { type: 'tour-facts', id: 'f', days: 7, currency: 'USD' }]).days, 7)
+})

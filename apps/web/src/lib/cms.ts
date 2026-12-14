@@ -1,4 +1,11 @@
-import { publicPaths, type PageNotFound, type PreviewPage, type PublicPage, type PublicPaths, type PublicSite } from '../../../../packages/contracts/content.ts'
+import {
+  publicPaths,
+  type PageNotFound,
+  type PreviewPage,
+  type PublicPage,
+  type PublicPaths,
+  type PublicSite,
+} from '../../../../packages/contracts/content.ts'
 import { siteId } from './site'
 
 /**
@@ -12,11 +19,17 @@ const cacheSeconds = () => Math.max(0, Number(process.env.CMS_CACHE_SECONDS ?? 6
 export const cmsCacheTag = 'cms'
 export class CmsUnavailable extends Error {}
 
-async function request(path: string, query: Record<string, string>, fresh = false): Promise<{ status: number; body: unknown }> {
+async function request(
+  path: string,
+  query: Record<string, string>,
+  fresh = false,
+): Promise<{ status: number; body: unknown }> {
   try {
     const seconds = fresh ? 0 : cacheSeconds()
-    const response = await fetch(`${base()}${path}?${new URLSearchParams(query)}`,
-      { signal: AbortSignal.timeout(8000), ...(seconds ? { next: { revalidate: seconds, tags: [cmsCacheTag] } } : { cache: 'no-store' as const }) })
+    const response = await fetch(`${base()}${path}?${new URLSearchParams(query)}`, {
+      signal: AbortSignal.timeout(8000),
+      ...(seconds ? { next: { revalidate: seconds, tags: [cmsCacheTag] } } : { cache: 'no-store' as const }),
+    })
     if (!response.ok && response.status !== 404) throw new Error(`CMS ${response.status}`)
     return { status: response.status, body: await response.json().catch(() => null) }
   } catch (error) {
@@ -27,13 +40,14 @@ async function request(path: string, query: Record<string, string>, fresh = fals
 }
 const read = async <T>(path: string, query: Record<string, string>, fresh = false) => {
   const { status, body } = await request(path, query, fresh)
-  return status === 200 ? body as T : null
+  return status === 200 ? (body as T) : null
 }
 
 export const getSite = () => read<PublicSite>(publicPaths.site, { site: siteId() })
 export const getPaths = () => read<PublicPaths>(publicPaths.paths, { site: siteId() })
 /** La vista previa nunca se cachea: muestra el borrador tal como se acaba de guardar. */
-export const getPreview = (id: string, token: string, order?: string) => read<PreviewPage>(publicPaths.preview, { id, token, ...(order ? { order } : {}) }, true)
+export const getPreview = (id: string, token: string, order?: string) =>
+  read<PreviewPage>(publicPaths.preview, { id, token, ...(order ? { order } : {}) }, true)
 
 /** La página publicada; o, si la ruta cambió, a dónde redirigir; o nada. */
 export async function getPage(path: string): Promise<{ page: PublicPage } | { redirect: string } | null> {

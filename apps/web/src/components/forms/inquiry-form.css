@@ -1,0 +1,61 @@
+@layer ui {
+  .inquiry-form {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .inquiry-form__hint {
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .inquiry-form__trap {
+    position: absolute;
+    left: -100vw;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .inquiry-form__error {
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius);
+    background: #fdecea;
+    font-size: var(--text-sm);
+    color: #8a1f1b;
+  }
+
+  .inquiry-form__error a {
+    text-decoration: underline;
+  }
+
+  .inquiry-form__sent {
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius);
+    background: #e7f4ec;
+    font-weight: 600;
+    color: var(--green-dark);
+  }
+
+  /* Versión del pie: campos translúcidos sobre el fondo oscuro. */
+  .inquiry-form--compact {
+    gap: 0.5rem;
+    justify-items: start;
+  }
+
+  .inquiry-form--compact .field {
+    width: 100%;
+  }
+
+  .inquiry-form--compact .field input,
+  .inquiry-form--compact .field textarea {
+    border-color: rgb(255 255 255 / 60%);
+    background: rgb(255 255 255 / 12%);
+    color: var(--white);
+  }
+
+  .inquiry-form--compact ::placeholder {
+    color: rgb(255 255 255 / 85%);
+  }
+}

@@ -1,0 +1,9 @@
+/*
+ * Estilos globales del sitio. Lo que afecta a todas las páginas vive aquí, en este orden;
+ * cada componente trae su propia hoja junto a su código (components/…/*.css).
+ */
+@layer tokens, base, ui, layout, blocks, page;
+
+@import './tokens.css';
+@import './base.css';
+@import './ui.css';

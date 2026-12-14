@@ -188,10 +188,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "version",
-                    "items"
-                  ],
+                  "required": ["version", "items"],
                   "properties": {
                     "version": {
                       "type": "string"
@@ -200,14 +197,7 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": [
-                          "id",
-                          "siteId",
-                          "name",
-                          "email",
-                          "message",
-                          "createdAt"
-                        ],
+                        "required": ["id", "siteId", "name", "email", "message", "createdAt"],
                         "properties": {
                           "id": {
                             "type": "string",
@@ -282,13 +272,7 @@
       "Inquiry": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "siteId",
-          "name",
-          "email",
-          "message",
-          "website"
-        ],
+        "required": ["siteId", "name", "email", "message", "website"],
         "properties": {
           "siteId": {
             "type": "string",
@@ -324,11 +308,7 @@
       "Accepted": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "version",
-          "id",
-          "status"
-        ],
+        "required": ["version", "id", "status"],
         "properties": {
           "version": {
             "const": "1"
@@ -345,9 +325,7 @@
       "Error": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "code"
-        ],
+        "required": ["code"],
         "properties": {
           "code": {
             "enum": [

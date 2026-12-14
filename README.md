@@ -6,12 +6,12 @@ El CMS gobierna la estructura y el contenido; el frontend decide cómo se ve. No
 
 ## Arquitectura
 
-| Servicio | Carpeta | Tecnología | Responsabilidad |
-| --- | --- | --- | --- |
-| CMS | `apps/cms` | Payload 3 + Next.js | Contenido, plantillas, usuarios, permisos y publicación |
-| Web | `apps/web` | Next.js | Presentación y SEO técnico. **Un despliegue por mercado** (mismo código, distinto `SITE_ID`) |
-| API | `apps/api` | NestJS + Fastify | Consultas de la web e integraciones, con su propia base de datos |
-| Base de datos | — | PostgreSQL 17 | Persistencia; una base para el CMS y otra para la API |
+| Servicio      | Carpeta    | Tecnología          | Responsabilidad                                                                              |
+| ------------- | ---------- | ------------------- | -------------------------------------------------------------------------------------------- |
+| CMS           | `apps/cms` | Payload 3 + Next.js | Contenido, plantillas, usuarios, permisos y publicación                                      |
+| Web           | `apps/web` | Next.js             | Presentación y SEO técnico. **Un despliegue por mercado** (mismo código, distinto `SITE_ID`) |
+| API           | `apps/api` | NestJS + Fastify    | Consultas de la web e integraciones, con su propia base de datos                             |
+| Base de datos | —          | PostgreSQL 17       | Persistencia; una base para el CMS y otra para la API                                        |
 
 Los servicios se comunican solo por los contratos de `packages/contracts` (tipos en `content.ts`, OpenAPI en `openapi.json` e `inquiry-v1.openapi.json`). La web no importa código del CMS ni accede a PostgreSQL.
 
@@ -46,15 +46,15 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 
 Cada pieza corre en su contenedor, como lo hará en producción; aquí cada mercado tiene un puerto en lugar de un dominio:
 
-| Contenedor | Dirección local | En producción |
-| --- | --- | --- |
-| `cms` | http://localhost:3001/admin | dominio del panel |
-| `web-en` | http://localhost:3000 | dominio del mercado en inglés |
-| `web-es` | http://localhost:3003 | dominio del mercado en español |
-| `web-pt` | http://localhost:3004 | dominio del mercado en portugués |
-| `api` | http://localhost:3002/v1/health | dominio de la API |
-| `postgres` | sin puerto publicado | red interna |
-| `backup` | — | respaldos programados |
+| Contenedor | Dirección local                 | En producción                    |
+| ---------- | ------------------------------- | -------------------------------- |
+| `cms`      | http://localhost:3001/admin     | dominio del panel                |
+| `web-en`   | http://localhost:3000           | dominio del mercado en inglés    |
+| `web-es`   | http://localhost:3003           | dominio del mercado en español   |
+| `web-pt`   | http://localhost:3004           | dominio del mercado en portugués |
+| `api`      | http://localhost:3002/v1/health | dominio de la API                |
+| `postgres` | sin puerto publicado            | red interna                      |
+| `backup`   | —                               | respaldos programados            |
 
 Volúmenes: `illapa_pgdata` (las dos bases), `illapa_media` (imágenes subidas) e `illapa_backups` (respaldos).
 
@@ -95,13 +95,14 @@ pnpm dev:web   # puerto 3000; sirve el sitio de SITE_ID (apps/web/.env.example)
 pnpm dev:api   # puerto 3002
 ```
 
-| Comprobación | Comando |
-| --- | --- |
-| Estilo y tipos | `pnpm lint` · `pnpm typecheck` |
-| Pruebas unitarias | `pnpm test` |
-| Contratos OpenAPI | `pnpm openapi:validate` |
-| Compilación | `pnpm build` |
-| Dependencias con avisos de seguridad | `pnpm audit --prod` |
+| Comprobación                                        | Comando                                                                                                                            |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Formato                                             | `pnpm format:check` (`pnpm format` lo corrige)                                                                                     |
+| Estilo y tipos                                      | `pnpm lint` · `pnpm typecheck`                                                                                                     |
+| Pruebas unitarias                                   | `pnpm test`                                                                                                                        |
+| Contratos OpenAPI                                   | `pnpm openapi:validate`                                                                                                            |
+| Compilación                                         | `pnpm build`                                                                                                                       |
+| Dependencias con avisos de seguridad                | `pnpm audit --prod`                                                                                                                |
 | Extremo a extremo (plataforma en marcha y sembrada) | `node --test apps/cms/test/platform.integration.mjs` con las variables `ILLAPA_ADMIN_*`, `ILLAPA_EDITOR_*` e `INQUIRY_ADMIN_TOKEN` |
 
 Al cambiar una colección del CMS: `pnpm --filter @illapa/cms generate:types` y `pnpm --filter @illapa/cms migrate:create <nombre>`. El esquema solo cambia con migraciones versionadas.

@@ -1,0 +1,55 @@
+@layer blocks {
+  .faq {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .page__full > .block-faq .faq {
+    max-width: 52rem;
+    margin-inline: auto;
+  }
+
+  .faq details {
+    border-radius: var(--radius);
+    background: var(--white);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.25rem;
+    font-size: var(--text-sm);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .faq summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq summary .icon {
+    padding: 0.2rem;
+    border-radius: 50%;
+    background: var(--surface);
+    font-size: 1.25rem;
+    color: var(--ink);
+    transition: rotate 0.2s;
+  }
+
+  .faq details[open] summary {
+    font-weight: 600;
+    color: var(--green);
+  }
+
+  .faq details[open] summary .icon {
+    rotate: 45deg;
+  }
+
+  .faq details p {
+    padding: 0 1.25rem 1rem;
+    font-size: var(--text-sm);
+  }
+}

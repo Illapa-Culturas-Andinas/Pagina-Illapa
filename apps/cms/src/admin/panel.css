@@ -1,0 +1,392 @@
+/* Estilos propios del panel. Solo usan las variables de tema de Payload, así que
+   funcionan igual en claro y en oscuro. */
+.cms-site {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+.cms-site span {
+  color: var(--theme-elevation-600);
+  white-space: nowrap;
+}
+.cms-site select {
+  min-height: 2rem;
+  max-width: 14rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--style-radius-s);
+  border: 1px solid var(--theme-elevation-150);
+  background: var(--theme-input-bg);
+  color: var(--theme-text);
+  font: inherit;
+}
+.cms-site select:focus-visible {
+  outline: 2px solid var(--theme-success-500);
+  outline-offset: 2px;
+}
+@media (max-width: 768px) {
+  .cms-site span {
+    display: none;
+  }
+  .cms-site select {
+    max-width: 9rem;
+  }
+}
+
+.cms-activity {
+  margin: 2.5rem 0 1rem;
+  padding-inline: var(--gutter-h);
+}
+.field-type .cms-activity,
+.render-fields .cms-activity {
+  padding-inline: 0;
+}
+.cms-activity h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+}
+.cms-activity__scroll {
+  overflow-x: auto;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+}
+.cms-activity__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+.cms-activity__table th,
+.cms-activity__table td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.cms-activity__table td:nth-last-child(2) {
+  white-space: normal;
+  min-width: 16rem;
+}
+.cms-activity__table thead {
+  background: var(--theme-elevation-50);
+  color: var(--theme-elevation-700);
+}
+.cms-activity__table tbody tr + tr {
+  border-top: 1px solid var(--theme-elevation-100);
+}
+.cms-activity__action {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--theme-elevation-100);
+  font-weight: 600;
+}
+.cms-activity__action--publish {
+  background: var(--theme-success-100);
+  color: var(--theme-success-750);
+}
+.cms-activity__action--delete {
+  background: var(--theme-error-100);
+  color: var(--theme-error-750);
+}
+.cms-activity__empty {
+  color: var(--theme-elevation-600);
+}
+
+/* Marca */
+.cms-brand {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--theme-text);
+}
+.cms-brand--logo {
+  font-size: 2.25rem;
+}
+.cms-brand--logo small {
+  font-size: 0.45em;
+  font-weight: 600;
+  color: var(--theme-elevation-600);
+}
+.cms-brand--icon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.3rem;
+  background: var(--theme-text);
+  color: var(--theme-bg);
+  font-size: 0.9rem;
+}
+
+/* Inicio */
+.cms-welcome {
+  margin-bottom: 2.5rem;
+}
+.cms-welcome h1 {
+  margin: 0 0 0.5rem;
+}
+.cms-welcome p {
+  margin: 0;
+  color: var(--theme-elevation-700);
+}
+.cms-welcome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem !important;
+}
+.cms-welcome__actions .btn {
+  margin: 0;
+  text-decoration: none;
+}
+
+/* Componentes de una página */
+.cms-block-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.cms-block-label__number {
+  color: var(--theme-elevation-500);
+  font-variant-numeric: tabular-nums;
+}
+.cms-block-label__heading {
+  overflow: hidden;
+  color: var(--theme-elevation-600);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 28rem;
+}
+.cms-block-label[data-hidden] {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.cms-template-note {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--theme-success-500);
+  background: var(--theme-elevation-50);
+  font-size: 0.875rem;
+}
+
+/* Con plantilla, el orden y el conjunto de componentes no se cambian en la página. */
+body[data-cms-template] #field-components .blocks-field__row > .collapsible__toggle-wrap > .collapsible__drag,
+body[data-cms-template]
+  #field-components
+  .blocks-field__row
+  > .collapsible__toggle-wrap
+  .collapsible__actions
+  .array-actions,
+body[data-cms-template] #field-components .blocks-field__drawer-toggler,
+body[data-cms-template] #field-components .clipboard-action__popup {
+  display: none;
+}
+
+/* Inicio: listas de trabajo */
+.cms-welcome__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+.cms-welcome__grid > div {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+}
+.cms-welcome__grid h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+.cms-welcome__grid ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cms-welcome__grid li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  font-size: 0.875rem;
+}
+.cms-welcome__grid li + li {
+  border-top: 1px solid var(--theme-elevation-100);
+}
+.cms-welcome__grid li a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cms-welcome__grid time,
+.cms-welcome__grid span {
+  flex: none;
+  color: var(--theme-elevation-600);
+}
+
+/* Copiar a otro sitio */
+.cms-copy {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--theme-elevation-100);
+}
+.cms-copy label {
+  font-weight: 600;
+}
+.cms-copy p {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--theme-elevation-600);
+  font-size: 0.8125rem;
+}
+.cms-copy__row {
+  display: flex;
+  gap: 0.5rem;
+}
+.cms-copy__row .btn {
+  margin: 0;
+}
+.cms-copy select,
+.cms-template-preview select {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-input-bg);
+  color: var(--theme-text);
+  font: inherit;
+}
+.cms-copy__error {
+  color: var(--theme-error-500) !important;
+}
+
+/* Vista previa de la plantilla */
+.cms-template-preview {
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+}
+.cms-template-preview summary {
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cms-template-preview > p,
+.cms-template-preview > select {
+  margin: 0 1rem 0.75rem;
+}
+.cms-template-preview > p {
+  color: var(--theme-elevation-600);
+  font-size: 0.875rem;
+}
+.cms-template-preview > select {
+  display: block;
+  width: calc(100% - 2rem);
+}
+.cms-template-preview iframe {
+  display: block;
+  width: 100%;
+  height: 34rem;
+  border: 0;
+  border-top: 1px solid var(--theme-elevation-100);
+  background: #fff;
+}
+
+/* Consultas */
+.cms-nav-link {
+  display: block;
+  padding: 0.25rem 0;
+}
+.cms-inquiries {
+  padding-block: 2rem;
+}
+.cms-inquiries__lead {
+  color: var(--theme-elevation-600);
+}
+.cms-inquiries__list {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 56rem;
+}
+.cms-inquiries__list li {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+}
+.cms-inquiries__list header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+.cms-inquiries__list header time {
+  margin-left: auto;
+}
+.cms-inquiries__list header span,
+.cms-inquiries__list header time {
+  color: var(--theme-elevation-600);
+}
+.cms-inquiries__list p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.cms-inquiries__list footer {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+}
+.cms-inquiries__remove,
+.cms-inquiries__confirm button {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: var(--style-radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cms-inquiries__remove:hover,
+.cms-inquiries__confirm button:first-of-type {
+  border-color: var(--theme-error-500);
+  color: var(--theme-error-500);
+}
+.cms-inquiries__confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Plantilla: cada fila es un solo selector; se muestra abierta y compacta. */
+#field-slots .array-field__row .collapsible__content {
+  padding: 0.5rem 1rem 0.75rem;
+}
+#field-slots .array-field__row .field-type.select > .field-label {
+  display: none;
+}
+#field-slots .array-field__row .render-fields {
+  margin: 0;
+}
+.cms-welcome__review {
+  border-color: var(--theme-success-500) !important;
+}
+
+/* Móvil: la ruta de navegación se recorta en vez de empujar el selector de sitio fuera de la pantalla. */
+@media (max-width: 768px) {
+  .app-header__content,
+  .app-header__step-nav-wrapper,
+  .step-nav {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .step-nav > * {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

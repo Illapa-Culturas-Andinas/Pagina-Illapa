@@ -161,6 +161,9 @@ export interface Page {
             buttons?:
               | {
                   label: string;
+                  /**
+                   * Site path (/tours/) or https:// address
+                   */
                   url: string;
                   id?: string | null;
                 }[]
@@ -172,6 +175,10 @@ export interface Page {
             blockType: 'hero';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             body?: {
               root: {
@@ -195,11 +202,35 @@ export interface Page {
             blockType: 'rich-text';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             items?:
               | {
                   value: string;
                   label: string;
+                  icon?:
+                    | (
+                        | 'travelers'
+                        | 'route'
+                        | 'shield'
+                        | 'calendar'
+                        | 'hiker'
+                        | 'bus'
+                        | 'bed'
+                        | 'meals'
+                        | 'ticket'
+                        | 'guide'
+                        | 'mountain'
+                        | 'star'
+                        | 'clock'
+                        | 'pin'
+                        | 'leaf'
+                        | 'heart'
+                      )
+                    | null;
                   text?: string | null;
                   id?: string | null;
                 }[]
@@ -211,6 +242,10 @@ export interface Page {
             blockType: 'stats';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             items?:
               | {
@@ -226,8 +261,13 @@ export interface Page {
             blockType: 'logos';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             text?: string | null;
+            style: 'overlay' | 'cards';
             items?:
               | {
                   title: string;
@@ -250,9 +290,15 @@ export interface Page {
             blockType: 'features';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             text?: string | null;
             style: 'tours' | 'posts';
+            layout: 'grid' | 'carousel';
+            badge?: string | null;
             /**
              * Shown in this order. Only published pages of this site.
              */
@@ -303,6 +349,10 @@ export interface Page {
             blockType: 'tour-facts';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             items?:
               | {
@@ -317,10 +367,18 @@ export interface Page {
             blockType: 'list';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             days?:
               | {
                   title: string;
+                  /**
+                   * One or two sentences for the itinerary summary.
+                   */
+                  summary?: string | null;
                   description?: string | null;
                   meals?: string | null;
                   accommodation?: string | null;
@@ -336,7 +394,12 @@ export interface Page {
             blockType: 'itinerary';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
+            text?: string | null;
             included?:
               | {
                   text: string;
@@ -356,6 +419,10 @@ export interface Page {
             blockType: 'includes';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             images?: (number | Media)[] | null;
             slotId?: string | null;
@@ -365,6 +432,10 @@ export interface Page {
             blockType: 'gallery';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             items?:
               | {
@@ -389,6 +460,10 @@ export interface Page {
             blockType: 'image';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             text?: string | null;
             advisorName?: string | null;
@@ -401,7 +476,12 @@ export interface Page {
             blockType: 'contact';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
+            text?: string | null;
             items?:
               | {
                   quote: string;
@@ -419,6 +499,10 @@ export interface Page {
             blockType: 'testimonials';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             text?: string | null;
             currency?: string | null;
@@ -447,6 +531,10 @@ export interface Page {
             blockType: 'pricing';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             text?: string | null;
             latitude?: number | null;
@@ -460,6 +548,10 @@ export interface Page {
             blockType: 'map';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             /**
              * YouTube or Vimeo link.
@@ -473,6 +565,10 @@ export interface Page {
             blockType: 'video';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             caption?: string | null;
             columns?:
@@ -497,6 +593,10 @@ export interface Page {
             blockType: 'table';
           }
         | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
             heading?: string | null;
             items?:
               | {
@@ -647,7 +747,7 @@ export interface Site {
    */
   locale: 'en' | 'es' | 'pt';
   /**
-   * Where this site is served, e.g. https://illapa.com/es
+   * Where this site is served, e.g. https://www.example.com
    */
   url: string;
   /**
@@ -682,6 +782,23 @@ export interface Site {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Shown above the main menu: blog, about us, contact…
+   */
+  secondaryMenu?:
+    | {
+        label: string;
+        /**
+         * Site path (/tours/) or https:// address
+         */
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  headerButton?: {
+    label?: string | null;
+    url?: string | null;
+  };
   footerAbout?: string | null;
   footerColumns?:
     | {
@@ -1024,6 +1141,7 @@ export interface PagesSelect<T extends boolean = true> {
         'rich-text'?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               body?: T;
               slotId?: T;
@@ -1034,12 +1152,14 @@ export interface PagesSelect<T extends boolean = true> {
         stats?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               items?:
                 | T
                 | {
                     value?: T;
                     label?: T;
+                    icon?: T;
                     text?: T;
                     id?: T;
                   };
@@ -1051,6 +1171,7 @@ export interface PagesSelect<T extends boolean = true> {
         logos?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               items?:
                 | T
@@ -1067,8 +1188,10 @@ export interface PagesSelect<T extends boolean = true> {
         features?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               text?: T;
+              style?: T;
               items?:
                 | T
                 | {
@@ -1091,9 +1214,12 @@ export interface PagesSelect<T extends boolean = true> {
         'page-cards'?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               text?: T;
               style?: T;
+              layout?: T;
+              badge?: T;
               pages?: T;
               more?:
                 | T
@@ -1142,6 +1268,7 @@ export interface PagesSelect<T extends boolean = true> {
         list?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               items?:
                 | T
@@ -1157,11 +1284,13 @@ export interface PagesSelect<T extends boolean = true> {
         itinerary?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               days?:
                 | T
                 | {
                     title?: T;
+                    summary?: T;
                     description?: T;
                     meals?: T;
                     accommodation?: T;
@@ -1177,7 +1306,9 @@ export interface PagesSelect<T extends boolean = true> {
         includes?:
           | T
           | {
+              kicker?: T;
               heading?: T;
+              text?: T;
               included?:
                 | T
                 | {
@@ -1198,6 +1329,7 @@ export interface PagesSelect<T extends boolean = true> {
         gallery?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               images?: T;
               slotId?: T;
@@ -1208,6 +1340,7 @@ export interface PagesSelect<T extends boolean = true> {
         faq?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               items?:
                 | T
@@ -1234,6 +1367,7 @@ export interface PagesSelect<T extends boolean = true> {
         contact?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               text?: T;
               advisorName?: T;
@@ -1247,7 +1381,9 @@ export interface PagesSelect<T extends boolean = true> {
         testimonials?:
           | T
           | {
+              kicker?: T;
               heading?: T;
+              text?: T;
               items?:
                 | T
                 | {
@@ -1266,6 +1402,7 @@ export interface PagesSelect<T extends boolean = true> {
         pricing?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               text?: T;
               currency?: T;
@@ -1291,6 +1428,7 @@ export interface PagesSelect<T extends boolean = true> {
         map?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               text?: T;
               latitude?: T;
@@ -1305,6 +1443,7 @@ export interface PagesSelect<T extends boolean = true> {
         video?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               url?: T;
               title?: T;
@@ -1316,6 +1455,7 @@ export interface PagesSelect<T extends boolean = true> {
         table?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               caption?: T;
               columns?:
@@ -1338,6 +1478,7 @@ export interface PagesSelect<T extends boolean = true> {
         'data-list'?:
           | T
           | {
+              kicker?: T;
               heading?: T;
               items?:
                 | T
@@ -1519,6 +1660,19 @@ export interface SitesSelect<T extends boolean = true> {
               id?: T;
             };
         id?: T;
+      };
+  secondaryMenu?:
+    | T
+    | {
+        label?: T;
+        url?: T;
+        id?: T;
+      };
+  headerButton?:
+    | T
+    | {
+        label?: T;
+        url?: T;
       };
   footerAbout?: T;
   footerColumns?:

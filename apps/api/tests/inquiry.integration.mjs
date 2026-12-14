@@ -35,27 +35,80 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     await pool.query('CREATE TABLE public.payload_migrations (id integer)')
     try {
       await assert.rejects(migrate(pool), /must not be the CMS database/)
-      await assert.rejects(migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE), /must not be the CMS database/)
-    } finally { await pool.query('DROP TABLE public.payload_migrations') }
+      await assert.rejects(
+        migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE),
+        /must not be the CMS database/,
+      )
+    } finally {
+      await pool.query('DROP TABLE public.payload_migrations')
+    }
     await migrate(pool)
     await pool.query('CREATE TABLE public.payload_preferences (id integer)')
-    try { await assert.rejects(migrate(pool), /must not be the CMS database/) }
-    finally { await pool.query('DROP TABLE public.payload_preferences') }
-    const config = readConfig({ INQUIRY_CAPTURE_ENABLED: 'true', INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL, INQUIRY_HASH_SECRET: 'synthetic-test-only-secret-with-32-characters', INQUIRY_SITE_IDS: 'fixture,other', INQUIRY_ORIGINS: 'http://127.0.0.1:3200', INQUIRY_RATE_LIMIT: '1000' })
+    try {
+      await assert.rejects(migrate(pool), /must not be the CMS database/)
+    } finally {
+      await pool.query('DROP TABLE public.payload_preferences')
+    }
+    const config = readConfig({
+      INQUIRY_CAPTURE_ENABLED: 'true',
+      INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL,
+      INQUIRY_HASH_SECRET: 'synthetic-test-only-secret-with-32-characters',
+      INQUIRY_SITE_IDS: 'fixture,other',
+      INQUIRY_ORIGINS: 'http://127.0.0.1:3200',
+      INQUIRY_RATE_LIMIT: '1000',
+    })
     app = await createApp(config)
     await app.listen(3202, '127.0.0.1')
     const url = 'http://127.0.0.1:3202/v1/inquiries'
-    const body = { siteId: 'fixture', name: 'Synthetic', email: 'test@example.invalid', message: "O'Brien; DROP TABLE requests;", website: '' }
-    const send = (payload = body, key = randomUUID(), overrides = {}) => fetch(url, { method: 'POST', headers: { origin: config.origins[0], 'content-type': 'application/json', 'idempotency-key': key, ...overrides }, body: JSON.stringify(payload) })
+    const body = {
+      siteId: 'fixture',
+      name: 'Synthetic',
+      email: 'test@example.invalid',
+      message: "O'Brien; DROP TABLE requests;",
+      website: '',
+    }
+    const send = (payload = body, key = randomUUID(), overrides = {}) =>
+      fetch(url, {
+        method: 'POST',
+        headers: {
+          origin: config.origins[0],
+          'content-type': 'application/json',
+          'idempotency-key': key,
+          ...overrides,
+        },
+        body: JSON.stringify(payload),
+      })
     assert.equal((await send(body, randomUUID(), { origin: 'https://denied.invalid' })).status, 403)
     assert.equal((await fetch(url, { method: 'POST' })).status, 403)
     assert.equal((await send({ ...body, siteId: 'denied' })).status, 403)
-    for (const payload of [{ ...body, website: 'bot' }, { ...body, extra: 'no' }, { ...body, email: 'bad' }, { ...body, message: 'a'.repeat(4001) }]) assert.equal((await send(payload)).status, 400)
+    for (const payload of [
+      { ...body, website: 'bot' },
+      { ...body, extra: 'no' },
+      { ...body, email: 'bad' },
+      { ...body, message: 'a'.repeat(4001) },
+    ])
+      assert.equal((await send(payload)).status, 400)
     assert.equal((await send(body, 'short')).status, 400)
     assert.equal((await send({ ...body, message: 'x'.repeat(17000) })).status, 413)
-    assert.equal((await fetch(url, { method: 'POST', headers: { origin: config.origins[0], 'content-type': 'application/json' }, body: '{broken' })).status, 400)
+    assert.equal(
+      (
+        await fetch(url, {
+          method: 'POST',
+          headers: { origin: config.origins[0], 'content-type': 'application/json' },
+          body: '{broken',
+        })
+      ).status,
+      400,
+    )
     assert.equal((await send(body, randomUUID(), { 'content-type': 'text/xml' })).status, 415)
-    const preflight = await fetch(url, { method: 'OPTIONS', headers: { origin: config.origins[0], 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type,idempotency-key' } })
+    const preflight = await fetch(url, {
+      method: 'OPTIONS',
+      headers: {
+        origin: config.origins[0],
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,idempotency-key',
+      },
+    })
     assert.equal(preflight.status, 204)
     assert.equal(preflight.headers.get('access-control-allow-origin'), config.origins[0])
     const key = randomUUID()
@@ -68,17 +121,29 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     assert.equal((await send({ ...body, message: 'changed' }, key)).status, 409)
     assert.equal((await send({ ...body, siteId: 'other' }, key)).status, 202)
     assert.equal(await new OutboxWorker(pool).runOne(), false)
-    assert.equal((await pool.query("SELECT count(*) FROM inquiry.outbox WHERE state='pending' AND attempts=0")).rows[0].count, '2')
+    assert.equal(
+      (await pool.query("SELECT count(*) FROM inquiry.outbox WHERE state='pending' AND attempts=0")).rows[0].count,
+      '2',
+    )
     const store = new InquiryStore(pool, config.hashSecret)
     const delivered = new Set()
     // Test-only adapter: no production network transport exists.
-    const adapter = { async deliver(id) { assert.equal(delivered.has(id), false); delivered.add(id) } }
+    const adapter = {
+      async deliver(id) {
+        assert.equal(delivered.has(id), false)
+        delivered.add(id)
+      },
+    }
     const workers = [new OutboxWorker(pool, adapter), new OutboxWorker(pool, adapter)]
     await Promise.all(workers.map(w => w.runOne()))
     assert.equal(delivered.size, 2)
     assert.equal(await workers[0].runOne(), false)
     await send(body)
-    const failing = new OutboxWorker(pool, { async deliver() { throw new Error('sensitive provider error must never persist') } })
+    const failing = new OutboxWorker(pool, {
+      async deliver() {
+        throw new Error('sensitive provider error must never persist')
+      },
+    })
     for (let attempt = 1; attempt <= 5; attempt++) {
       await pool.query("UPDATE inquiry.outbox SET next_attempt_at=now() WHERE state IN ('pending','retry')")
       assert.equal(await failing.runOne(), true)
@@ -92,8 +157,13 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     assert.equal(await store.purge(), 0)
     await pool.query("UPDATE inquiry.outbox SET updated_at=now()-interval '3 days'")
     assert.equal(await store.purge(1), 2)
-    assert.equal((await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count, '1', 'failed work preserved')
-    await app.close(); app = undefined
+    assert.equal(
+      (await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count,
+      '1',
+      'failed work preserved',
+    )
+    await app.close()
+    app = undefined
     // Restart with strict rate; spoofed XFF must not bypass the socket IP bucket.
     app = await createApp({ ...config, rateLimit: 1 })
     await app.listen(3202, '127.0.0.1')
@@ -101,11 +171,13 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     const limited = await send(body, randomUUID(), { 'x-forwarded-for': '192.0.2.2' })
     assert.equal(limited.status, 429)
     assert.equal(limited.headers.get('retry-after'), '60')
-    await app.close(); app = undefined
+    await app.close()
+    app = undefined
     app = await createApp({ ...config, origins: [] })
     await app.listen(3202, '127.0.0.1')
     assert.equal((await send()).status, 503)
-    await app.close(); app = undefined
+    await app.close()
+    app = undefined
     await migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE)
     assert.equal((await pool.query("SELECT to_regnamespace('inquiry') AS schema")).rows[0].schema, null)
     await migrate(pool)
@@ -121,24 +193,36 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     const before = (await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count
     await pool.query('ALTER TABLE inquiry.outbox RENAME TO unavailable_outbox')
     assert.equal((await send()).status, 503)
-    assert.equal((await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count, before, 'outbox failure rolls back capture')
+    assert.equal(
+      (await pool.query('SELECT count(*) FROM inquiry.requests')).rows[0].count,
+      before,
+      'outbox failure rolls back capture',
+    )
     await pool.query('ALTER TABLE inquiry.unavailable_outbox RENAME TO outbox')
     const raceKey = randomUUID()
     const race = await Promise.all([send(body, raceKey), send({ ...body, message: 'different' }, raceKey)])
     assert.deepEqual(race.map(r => r.status).sort(), [202, 409])
     // A future adapter must abort: actual timeout leaves a durable retry, never a false delivery.
-    const timeoutWorker = new OutboxWorker(pool, { deliver(_id, _body, signal) {
-      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('test timeout')), { once: true }))
-    } })
+    const timeoutWorker = new OutboxWorker(pool, {
+      deliver(_id, _body, signal) {
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('test timeout')), { once: true }),
+        )
+      },
+    })
     assert.equal(await timeoutWorker.runOne(), true)
     assert.equal((await pool.query("SELECT attempts FROM inquiry.outbox WHERE state='retry'")).rows[0].attempts, 1)
     // Recovery after a failed attempt is auditable.
     await pool.query("UPDATE inquiry.outbox SET next_attempt_at=now() WHERE state='retry'")
     assert.equal(await new OutboxWorker(pool, adapter).runOne(), true)
     assert.equal((await pool.query("SELECT attempts FROM inquiry.outbox WHERE state='delivered'")).rows[0].attempts, 2)
-    await app.close(); app = undefined
+    await app.close()
+    app = undefined
     app = await createApp({ ...config, sites: [] })
     await app.listen(3202, '127.0.0.1')
     assert.equal((await send()).status, 503)
-  } finally { await app?.close(); await pool.end() }
+  } finally {
+    await app?.close()
+    await pool.end()
+  }
 })

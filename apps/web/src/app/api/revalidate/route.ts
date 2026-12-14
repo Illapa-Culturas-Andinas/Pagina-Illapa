@@ -9,8 +9,10 @@ import { cmsCacheTag } from '../../../lib/cms'
 export async function POST(request: Request) {
   const secret = process.env.REVALIDATE_SECRET ?? ''
   const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? ''
-  const expected = Buffer.from(secret), received = Buffer.from(given)
-  if (secret.length < 32 || expected.length !== received.length || !timingSafeEqual(expected, received)) return new Response(null, { status: 404 })
+  const expected = Buffer.from(secret),
+    received = Buffer.from(given)
+  if (secret.length < 32 || expected.length !== received.length || !timingSafeEqual(expected, received))
+    return new Response(null, { status: 404 })
   revalidateTag(cmsCacheTag, { expire: 0 })
   return new Response(null, { status: 204 })
 }
