@@ -1,0 +1,126 @@
+# Plataforma Illapa completa en local: PostgreSQL, CMS, web y API.
+#   docker compose up -d --build     arranca todo (migra la base antes de iniciar el CMS)
+#   docker compose down              detiene y elimina los contenedores; los datos se conservan
+# Solo se crean dos volúmenes: la base de datos y las imágenes subidas al CMS.
+name: illapa
+
+x-app: &app
+  image: illapa-platform:local
+  build: .
+
+x-cms-env: &cms-env
+  PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Defina PAYLOAD_SECRET en .env}
+  ILLAPA_MEDIA_DIR: /var/lib/illapa/media
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: illapa
+      POSTGRES_DB: illapa_cms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+      # roles.sql las lee solo en la primera inicialización del volumen.
+      ILLAPA_DB_OWNER_PASSWORD: ${ILLAPA_DB_OWNER_PASSWORD:?Defina ILLAPA_DB_OWNER_PASSWORD en .env}
+      ILLAPA_DB_APP_PASSWORD: ${ILLAPA_DB_APP_PASSWORD:?Defina ILLAPA_DB_APP_PASSWORD en .env}
+      ILLAPA_DB_READONLY_PASSWORD: ${ILLAPA_DB_READONLY_PASSWORD:?Defina ILLAPA_DB_READONLY_PASSWORD en .env}
+      ILLAPA_DB_API_PASSWORD: ${ILLAPA_DB_API_PASSWORD:?Defina ILLAPA_DB_API_PASSWORD en .env}
+    # Sin puerto publicado: a la base solo llegan los servicios de esta red.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/database/roles.sql:/docker-entrypoint-initdb.d/10-illapa-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U illapa -d illapa_cms"]
+      interval: 5s
+      timeout: 3s
+      retries: 18
+
+  # Migraciones del CMS (con el rol propietario de su esquema) y de la API (en su propia base).
+  # Se ejecuta en cada `up`, es idempotente y termina; nada arranca si falla.
+  migrate:
+    <<: *app
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      <<: *cms-env
+      DATABASE_URL: postgresql://illapa_owner:${ILLAPA_DB_OWNER_PASSWORD}@postgres:5432/illapa_cms
+      INQUIRY_DATABASE_URL: &api-db postgresql://illapa_api:${ILLAPA_DB_API_PASSWORD}@postgres:5432/illapa_api
+    command: ["sh", "-c", "pnpm --filter @illapa/cms migrate && node apps/api/scripts/migrate.mjs up"]
+
+  cms:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      <<: *cms-env
+      # Rol de ejecución: lee y escribe datos, no puede cambiar el esquema.
+      DATABASE_URL: postgresql://illapa_app:${ILLAPA_DB_APP_PASSWORD}@postgres:5432/illapa_cms
+      # Dirección de la web que se guarda en los sitios al sembrar el contenido inicial.
+      ILLAPA_WEB_URL: ${ILLAPA_WEB_URL:-http://localhost:3000}
+      # Dirección pública del CMS: la usan los enlaces de los correos (restablecer contraseña).
+      CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-http://localhost:3001}
+      # Consultas de la web: el CMS las lee de la API con este token compartido.
+      INQUIRY_API_URL: http://localhost:3002
+      INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
+      # Correo saliente (opcional). Sin SMTP_HOST no se envía ningún correo.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    # La web y la API comparten la red de este contenedor (network_mode más abajo), así
+    # `localhost:3000`, `:3001` y `:3002` significan lo mismo dentro de Docker y en el navegador.
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3002:3002"
+    volumes:
+      - media:/var/lib/illapa/media
+    command: ["pnpm", "--filter", "@illapa/cms", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/admin',{redirect:'manual'}).then(r=>process.exit(r.status<400?0:1)).catch(()=>process.exit(1))"]
+      start_period: 30s
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    <<: *app
+    restart: unless-stopped
+    network_mode: service:cms
+    depends_on:
+      cms: { condition: service_healthy }
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      CMS_BASE_URL: http://localhost:3001
+      # Origen público de la API: el formulario de consultas del navegador escribe ahí.
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
+      SITE_PUBLIC_URL: ${ILLAPA_WEB_URL:-http://localhost:3000}
+      SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
+    command: ["node", "apps/web/.next/standalone/apps/web/server.js"]
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    network_mode: service:cms
+    depends_on:
+      cms: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+    environment:
+      PORT: "3002"
+      HOST: 0.0.0.0
+      # Consultas del formulario de la web, guardadas en la base propia de la API.
+      INQUIRY_CAPTURE_ENABLED: "true"
+      INQUIRY_DATABASE_URL: *api-db
+      INQUIRY_SITE_IDS: ${INQUIRY_SITE_IDS:-illapa-en,illapa-es,illapa-pt}
+      INQUIRY_ORIGINS: ${ILLAPA_WEB_URL:-http://localhost:3000}
+      INQUIRY_HASH_SECRET: ${INQUIRY_HASH_SECRET:?Defina INQUIRY_HASH_SECRET en .env}
+      INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
+    command: ["node", "apps/api/dist/main.js"]
+
+volumes:
+  pgdata:
+  media:

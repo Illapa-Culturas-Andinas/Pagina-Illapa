@@ -1,0 +1,154 @@
+import { getPayload, type Payload } from 'payload'
+import config from '../payload.config'
+import { lexical } from '../public/richText'
+import { contentFor, images, imageUrl, siteDefinitions, templates, type ImageKey, type SeedBlock } from './content'
+
+/**
+ * Siembra inicial (idempotente): `pnpm --filter @illapa/cms seed`.
+ *   - Crea el administrador si aún no hay usuarios (ILLAPA_ADMIN_EMAIL, ILLAPA_ADMIN_PASSWORD).
+ *   - Crea un editor de demostración del sitio en español si se indican ILLAPA_EDITOR_EMAIL y
+ *     ILLAPA_EDITOR_PASSWORD.
+ *   - Si no hay sitios, crea los tres mercados, las plantillas y el contenido de ejemplo.
+ * Es trabajo del sistema: usa `overrideAccess` a propósito.
+ */
+const webUrl = (process.env.ILLAPA_WEB_URL || 'http://localhost:3000').replace(/\/+$/, '')
+type Id = number
+type Row = Record<string, unknown>
+
+async function createUsers(payload: Payload) {
+  const email = process.env.ILLAPA_ADMIN_EMAIL, password = process.env.ILLAPA_ADMIN_PASSWORD
+  const { totalDocs } = await payload.count({ collection: 'users', overrideAccess: true })
+  if (!totalDocs) {
+    if (!email || !password || password.length < 12) throw new Error('Defina ILLAPA_ADMIN_EMAIL e ILLAPA_ADMIN_PASSWORD (12 caracteres o más) para crear el administrador.')
+    await payload.create({ collection: 'users', overrideAccess: true, data: { name: 'Administrador', email, password, role: 'admin' } })
+    console.log(`Administrador creado: ${email}`)
+  }
+}
+
+async function createEditor(payload: Payload, site: Id) {
+  const email = process.env.ILLAPA_EDITOR_EMAIL, password = process.env.ILLAPA_EDITOR_PASSWORD
+  if (!email || !password) return
+  const existing = await payload.count({ collection: 'users', overrideAccess: true, where: { email: { equals: email } } })
+  if (existing.totalDocs) return
+  await payload.create({ collection: 'users', overrideAccess: true, data: { name: 'Editor de demostración', email, password, role: 'editor', sites: [site] } })
+  console.log(`Editor creado: ${email}`)
+}
+
+/** Descarga las imágenes de illapa.com a la biblioteca. Una que falle se omite: el contenido sigue siendo válido sin ella. */
+async function uploadImages(payload: Payload): Promise<Partial<Record<ImageKey, Id>>> {
+  const media: Partial<Record<ImageKey, Id>> = {}
+  const keys = Object.keys(images) as ImageKey[]
+  for (let start = 0; start < keys.length; start += 6) {
+    await Promise.all(keys.slice(start, start + 6).map(async key => {
+      try {
+        const response = await fetch(imageUrl(key), { signal: AbortSignal.timeout(30000) })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const data = Buffer.from(await response.arrayBuffer())
+        const name = images[key][0].split('/').pop()!
+        const doc = await payload.create({ collection: 'media', overrideAccess: true, data: { alt: images[key][1] },
+          file: { data, name, size: data.length, mimetype: response.headers.get('content-type')?.split(';')[0] || 'image/webp' } })
+        media[key] = doc.id
+      } catch (error) {
+        console.warn(`Imagen omitida (${key}): ${error instanceof Error ? error.message : error}`)
+      }
+    }))
+  }
+  return media
+}
+
+/** Convierte un bloque de siembra en datos de Payload: claves de imagen → medios, texto → editor. */
+function blockData(block: Row, media: Partial<Record<ImageKey, Id>>, pages: Record<string, Id>): Row {
+  const out: Row = {}
+  for (const [key, value] of Object.entries(block)) {
+    if (key === 'image' || key === 'advisorImage') out[key] = media[value as ImageKey]
+    else if (key === 'images') out[key] = (value as ImageKey[]).flatMap(item => media[item] ?? [])
+    else if (key === 'body') out[key] = lexical(...value as Parameters<typeof lexical>)
+    else if (key === 'pages') out[key] = (value as string[]).flatMap(item => pages[item] ?? [])
+    else if (Array.isArray(value)) out[key] = value.map(item => item && typeof item === 'object' ? blockData(item as Row, media, pages) : item)
+    else out[key] = value
+  }
+  return out
+}
+
+/** Asigna cada bloque a la ranura de su plantilla (por tipo y en orden). */
+function inSlots(blocks: SeedBlock[], slots: { id?: string | null; component: string }[], media: Partial<Record<ImageKey, Id>>, pages: Record<string, Id>) {
+  const pending = [...blocks]
+  return slots.flatMap(slot => {
+    const index = pending.findIndex(block => block.blockType === slot.component)
+    if (index < 0) return []
+    const [block] = pending.splice(index, 1)
+    return [{ ...blockData(block, media, pages), slotId: slot.id }]
+  })
+}
+
+async function seedSite(payload: Payload, definition: typeof siteDefinitions[number], media: Partial<Record<ImageKey, Id>>, templateDocs: Record<string, { id: Id; slots: { id?: string | null; component: string }[] }>) {
+  const content = contentFor(definition.locale)
+  const site = await payload.create({ collection: 'sites', overrideAccess: true, data: {
+    name: definition.name, siteId: definition.siteId, locale: definition.locale, url: webUrl + definition.basePath, tagline: content.tagline, logo: media.logo,
+    email: 'ventas@illapa.com', phone: '+51 944 714 563', whatsapp: '51944714563', address: 'Calle Turquezas E11, Cusco - Perú',
+    social: [
+      { network: 'facebook', url: 'https://www.facebook.com/illapaculturasandinas' }, { network: 'instagram', url: 'https://www.instagram.com/illapaculturasandinas/' },
+      { network: 'youtube', url: 'https://www.youtube.com/@illapaculturasandinas2262' }, { network: 'tiktok', url: 'https://www.tiktok.com/@illapaculturasandinas' },
+    ],
+  } })
+
+  const categories: Record<string, { id: Id; path: string }> = {}
+  for (const category of content.categories) {
+    const doc = await payload.create({ collection: 'categories', overrideAccess: true,
+      data: { title: category.title, slug: category.slug, site: site.id, parent: category.parent ? categories[category.parent].id : undefined,
+        description: category.description, image: category.image ? media[category.image] : undefined } })
+    categories[category.key] = { id: doc.id, path: doc.path! }
+  }
+
+  // Primero las páginas sin sus tarjetas (se enlazan entre sí); después, las tarjetas.
+  const pages: Record<string, Id> = {}, paths: Record<string, string> = {}
+  for (const page of content.pages) {
+    const template = templateDocs[page.template]
+    const doc = await payload.create({ collection: 'pages', overrideAccess: true, draft: false, data: {
+      title: page.title, slug: page.slug, home: Boolean(page.home), site: site.id, template: template.id, category: page.category ? categories[page.category].id : undefined,
+      excerpt: page.excerpt, image: media[page.image], publishedAt: page.publishedAt ? new Date(page.publishedAt).toISOString() : undefined,
+      // Misma clave en los tres sitios: son la misma página en distinto idioma (hreflang).
+      translationKey: page.key,
+      components: inSlots(page.blocks, template.slots, media, {}), _status: 'published',
+    } as never })
+    pages[page.key] = doc.id
+    paths[page.key] = doc.path!
+  }
+  for (const page of content.pages) {
+    if (!page.blocks.some(block => Array.isArray(block.pages) && block.pages.length)) continue
+    await payload.update({ collection: 'pages', id: pages[page.key], overrideAccess: true, draft: false,
+      data: { components: inSlots(page.blocks, templateDocs[page.template].slots, media, pages), _status: 'published' } as never })
+  }
+
+  const target = (item: { url?: string; page?: string; category?: string }) => item.page ? paths[item.page] : item.category ? categories[item.category].path : item.url!
+  await payload.update({ collection: 'sites', id: site.id, overrideAccess: true, data: {
+    menu: content.menu.map(item => ({ label: item.label, url: target(item), image: item.image ? media[item.image] : undefined, text: item.text, children: (item.children ?? []).map(child => ({ label: child.label, url: target(child) })) })),
+    footerAbout: content.footer.about, footerLegal: content.footer.legal,
+    footerColumns: content.footer.columns.map(column => ({ title: column.title, links: column.links.map(item => ({ label: item.label, url: target(item) })) })),
+  } })
+  console.log(`Sitio sembrado: ${definition.siteId} (${content.pages.length} páginas)`)
+  return site.id
+}
+
+const payload = await getPayload({ config })
+try {
+  await createUsers(payload)
+  const sites = await payload.count({ collection: 'sites', overrideAccess: true })
+  if (sites.totalDocs) {
+    console.log('Ya hay sitios: no se siembra contenido.')
+  } else {
+    const media = await uploadImages(payload)
+    const templateDocs: Parameters<typeof seedSite>[3] = {}
+    for (const template of templates) {
+      const doc = await payload.create({ collection: 'templates', overrideAccess: true,
+        data: { name: template.name, key: template.key, description: template.description, slots: template.slots.map(component => ({ component })) } })
+      templateDocs[template.key] = { id: doc.id, slots: doc.slots }
+    }
+    const ids: Record<string, Id> = {}
+    for (const definition of siteDefinitions) ids[definition.siteId] = await seedSite(payload, definition, media, templateDocs)
+    await createEditor(payload, ids['illapa-es'])
+  }
+} finally {
+  await payload.destroy()
+}
+process.exit(0)

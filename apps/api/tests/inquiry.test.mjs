@@ -60,3 +60,36 @@ test('worker sanitizes acquisition and rollback failures and releases connection
   await assert.rejects(rollbackFailure.runOne(), { message: 'Inquiry worker unavailable' })
   assert.equal(released, true)
 })
+
+test('inquiry reading requires the admin token and returns only the submitted fields', async () => {
+  const { InquiryController, InquiryFault } = await import('../dist/modules/inquiry/http.js')
+  const { readConfig } = await import('../dist/modules/inquiry/config.js')
+  const token = 't'.repeat(40)
+  const store = { list: async (siteId, limit) => [{ id: '1', siteId: siteId ?? 'illapa-es', name: 'Ana', email: 'ana@example.test', message: 'Hola', createdAt: '2026-12-13T00:00:00.000Z', limit }] }
+  const request = authorization => ({ headers: authorization ? { authorization } : {} })
+  const open = new InquiryController({ adminToken: token }, store)
+  for (const bad of [undefined, 'Bearer', 'Bearer wrong', `Bearer ${token}x`, token]) {
+    await assert.rejects(open.list(request(bad)), error => error instanceof InquiryFault && error.getStatus() === 403)
+  }
+  const result = await open.list(request(`Bearer ${token}`), 'illapa-es', '5000')
+  assert.equal(result.items[0].name, 'Ana'); assert.equal(result.items[0].limit, 200, 'limit is capped')
+  await assert.rejects(open.list(request(`Bearer ${token}`), '../etc'), error => error.getStatus() === 400)
+  // Without a configured token (or with a short one) reading stays closed.
+  await assert.rejects(new InquiryController({}, store).list(request('Bearer ')), error => error.getStatus() === 403)
+  assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: 'short' }).adminToken, undefined)
+  assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: token }).adminToken, token)
+})
+
+test('deleting an inquiry requires the admin token and a valid id', async () => {
+  const { InquiryController, InquiryFault } = await import('../dist/modules/inquiry/http.js')
+  const token = 't'.repeat(40), id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+  const removed = []
+  const store = { remove: async value => { removed.push(value); return value === id } }
+  const controller = new InquiryController({ adminToken: token }, store)
+  const request = authorization => ({ headers: authorization ? { authorization } : {} })
+  await assert.rejects(controller.remove(request(), id), error => error instanceof InquiryFault && error.getStatus() === 403)
+  await assert.rejects(controller.remove(request(`Bearer ${token}`), "1; DROP TABLE"), error => error.getStatus() === 400)
+  await assert.rejects(controller.remove(request(`Bearer ${token}`), '0f8fad5b-d9cb-469f-a165-000000000000'), error => error.getStatus() === 404)
+  await controller.remove(request(`Bearer ${token}`), id)
+  assert.deepEqual(removed, ['0f8fad5b-d9cb-469f-a165-000000000000', id], 'only well-formed ids reach the store')
+})
