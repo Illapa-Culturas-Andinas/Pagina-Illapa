@@ -110,6 +110,47 @@ const definitions: Record<ComponentType, { label: Label; fields: Field[] }> = {
     { type: 'row', fields: [text('advisorName', l('Asesor', 'Advisor', 'Consultor')), text('advisorRole', l('Cargo', 'Role', 'Cargo'))] },
     image('advisorImage', l('Foto del asesor', 'Advisor photo', 'Foto do consultor')),
   ] },
+  testimonials: { label: l('Testimonios', 'Testimonials', 'Depoimentos'), fields: [
+    heading, rows('items', l('Testimonios', 'Testimonials', 'Depoimentos'), l('Testimonio', 'Testimonial', 'Depoimento'), [
+      { ...longText('quote', l('Testimonio', 'Quote', 'Depoimento')), required: true } as Field,
+      { type: 'row', fields: [
+        text('author', l('Autor', 'Author', 'Autor'), { required: true }), text('origin', l('País o ciudad', 'Country or city', 'País ou cidade')),
+        { name: 'rating', label: l('Valoración (1 a 5)', 'Rating (1 to 5)', 'Avaliação (1 a 5)'), type: 'number', min: 1, max: 5 },
+      ] },
+      image('image', l('Foto', 'Photo', 'Foto')),
+    ], 12),
+  ] },
+  pricing: { label: l('Precios', 'Pricing', 'Preços'), fields: [
+    heading, longText('text', l('Texto', 'Text', 'Texto')), text('currency', l('Moneda', 'Currency', 'Moeda'), { defaultValue: 'USD', maxLength: 3 }),
+    rows('rows', l('Precios', 'Prices', 'Preços'), l('Precio', 'Price', 'Preço'), [{ type: 'row', fields: [
+      text('label', l('Concepto', 'Item', 'Item'), { required: true, admin: { description: l('Por ejemplo: 2 personas, 3 a 5 personas…', 'For example: 2 people, 3 to 5 people…', 'Por exemplo: 2 pessoas, 3 a 5 pessoas…') } }),
+      { name: 'price', label: l('Precio por persona', 'Price per person', 'Preço por pessoa'), type: 'number', min: 0, required: true },
+      text('note', l('Nota', 'Note', 'Nota')),
+    ] }], 12),
+    button('button', l('Botón de reserva', 'Booking button', 'Botão de reserva')),
+  ] },
+  map: { label: l('Mapa', 'Map', 'Mapa'), fields: [
+    heading, longText('text', l('Texto', 'Text', 'Texto')),
+    { type: 'row', fields: [
+      { name: 'latitude', label: l('Latitud', 'Latitude', 'Latitude'), type: 'number', min: -90, max: 90, admin: { step: 0.0001 } },
+      { name: 'longitude', label: l('Longitud', 'Longitude', 'Longitude'), type: 'number', min: -180, max: 180, admin: { step: 0.0001 } },
+      { name: 'zoom', label: 'Zoom', type: 'number', min: 3, max: 17, defaultValue: 11 },
+    ] },
+    text('label', l('Nombre del lugar', 'Place name', 'Nome do lugar')),
+  ] },
+  video: { label: l('Vídeo', 'Video', 'Vídeo'), fields: [
+    heading,
+    text('url', l('Dirección del vídeo', 'Video address', 'Endereço do vídeo'), { admin: { description: l('Enlace de YouTube o Vimeo.', 'YouTube or Vimeo link.', 'Link do YouTube ou Vimeo.') } }),
+    text('title', l('Título descriptivo', 'Descriptive title', 'Título descritivo')),
+  ] },
+  table: { label: l('Tabla', 'Table', 'Tabela'), fields: [
+    heading, text('caption', l('Descripción de la tabla', 'Table caption', 'Descrição da tabela')),
+    lines('columns', l('Columnas', 'Columns', 'Colunas')),
+    rows('rows', l('Filas', 'Rows', 'Linhas'), l('Fila', 'Row', 'Linha'), [
+      { name: 'cells', label: l('Celdas', 'Cells', 'Células'), type: 'textarea', required: true,
+        admin: { description: l('Una celda por línea, en el orden de las columnas.', 'One cell per line, in column order.', 'Uma célula por linha, na ordem das colunas.') } },
+    ], 40),
+  ] },
 }
 
 /** Campos comunes a toda instancia: la ranura de plantilla que ocupa y su visibilidad en esta página. */

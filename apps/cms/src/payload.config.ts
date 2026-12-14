@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { en } from 'payload/i18n/en'
 import { es } from 'payload/i18n/es'
@@ -11,6 +12,7 @@ import { Activity } from './collections/Activity'
 import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
 import { Pages } from './collections/Pages'
+import { Redirects } from './collections/Redirects'
 import { Sites } from './collections/Sites'
 import { Templates } from './collections/Templates'
 import { Users } from './collections/Users'
@@ -28,13 +30,26 @@ export default buildConfig({
     components: {
       actions: ['/admin/SiteSelector#SiteSelector'],
       beforeDashboard: ['/admin/Welcome#Welcome'],
+      afterNavLinks: ['/admin/Inquiries#InquiriesLink'],
+      views: { inquiries: { Component: '/admin/Inquiries#InquiriesView', path: '/consultas' } },
       graphics: { Logo: '/admin/Brand#Logo', Icon: '/admin/Brand#Icon' },
     },
   },
   // El panel se muestra en el idioma del sitio activo.
   i18n: { fallbackLanguage: 'es', supportedLanguages: { es, en, pt } },
-  collections: [Pages, Categories, Templates, Media, Users, Sites, Activity],
+  collections: [Pages, Categories, Templates, Media, Redirects, Users, Sites, Activity],
+  // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
+  jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },
   endpoints: publicEndpoints,
+  // Correo (recuperación de contraseña). Sin SMTP_HOST no se envía nada: Payload lo deja en el registro.
+  email: process.env.SMTP_HOST ? nodemailerAdapter({
+    defaultFromAddress: process.env.SMTP_FROM || 'no-reply@illapa.com',
+    defaultFromName: 'Illapa CMS',
+    transportOptions: {
+      host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_PORT === '465',
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
+    },
+  }) : undefined,
   editor: lexicalEditor(),
   // El esquema solo cambia con migraciones versionadas (`push: false`).
   db: postgresAdapter({ push: false, migrationDir: path.resolve(dirname, 'migrations'), pool: { connectionString: process.env.DATABASE_URL || '', connectionTimeoutMillis: 5000 } }),

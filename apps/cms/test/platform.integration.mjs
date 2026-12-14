@@ -135,3 +135,71 @@ test('la web sirve los tres mercados, cada uno en su idioma', async () => {
   assert.match(preview.headers.get('content-security-policy') ?? '', /frame-ancestors http:\/\/localhost:3001/)
   assert.equal(preview.headers.get('cache-control'), 'no-store')
 })
+
+test('SEO técnico: idiomas enlazados, canónica, datos estructurados y sitemap', async () => {
+  const page = (await publicPage('illapa-es', '/tours/culturales/cusco-7-dias/')).json
+  assert.match(page.url, /\/es\/tours\/culturales\/cusco-7-dias\/$/)
+  assert.deepEqual(page.alternates.map(other => other.locale).sort(), ['en', 'pt'], 'la misma página en los otros dos sitios')
+  const html = await (await fetch(`${web}/es/tours/culturales/cusco-7-dias/`)).text()
+  assert.match(html, /<link rel="canonical" href="[^"]+\/es\/tours\/culturales\/cusco-7-dias\/"/)
+  for (const locale of ['en', 'es', 'pt']) assert.match(html, new RegExp(`<link rel="alternate" hrefLang="${locale}"`, 'i'), locale)
+  const types = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(match => JSON.parse(match[1])['@type'])
+  assert.deepEqual(types, ['BreadcrumbList', 'TouristTrip', 'FAQPage'])
+  const sitemap = await (await fetch(`${web}/sitemap.xml`)).text()
+  for (const path of ['/es/tours/culturales/cusco-7-dias/', '/pt/blog/', '/tours/cultural/cusco-7-days/']) assert.ok(sitemap.includes(`${path}</loc>`), path)
+})
+
+test('una categoría se muestra con su portada y el listado de sus páginas, con filtros en la web', async () => {
+  const listing = (await publicPage('illapa-es', '/tours/')).json
+  assert.equal(listing.template, 'category')
+  assert.deepEqual(types(listing), ['hero', 'page-cards'])
+  const html = await (await fetch(`${web}/es/tours/`)).text()
+  assert.match(html, /role="search"/); assert.match(html, /Salkantay/)
+})
+
+test('copiar una página a otro sitio crea un borrador enlazado, listo para traducir', async () => {
+  const denied = await call(`/api/pages/${created}/copy`, { token: editor.token, method: 'POST', body: { site: sites['illapa-en'] } })
+  assert.equal(denied.status, 403, 'el editor no copia a un sitio que no es suyo')
+  const copy = await call(`/api/pages/${created}/copy`, { token: admin.token, method: 'POST', body: { site: sites['illapa-en'] } })
+  assert.equal(copy.status, 200, JSON.stringify(copy.json))
+  try {
+    const doc = (await call(`/api/pages/${copy.json.id}?draft=true&depth=0`, { token: admin.token })).json
+    const source = (await call(`/api/pages/${created}?depth=0`, { token: admin.token })).json
+    assert.equal(doc.site, sites['illapa-en']); assert.equal(doc._status, 'draft'); assert.equal(doc.translationKey, source.translationKey)
+    assert.deepEqual(doc.components.map(block => block.blockType), source.components.map(block => block.blockType))
+    assert.equal(doc.components.find(block => block.blockType === 'faq').items.length, 2, 'el contenido viaja con la copia')
+    assert.equal((await call(`/api/pages/${created}/copy`, { token: admin.token, method: 'POST', body: { site: sites['illapa-en'] } })).status, 409, 'no se copia dos veces')
+    assert.equal((await publicPage('illapa-en', doc.path)).status, 404, 'la copia nace como borrador')
+  } finally {
+    await call(`/api/pages/${copy.json.id}`, { token: admin.token, method: 'DELETE' })
+  }
+})
+
+test('cambiar la ruta de una página publicada deja una redirección desde la antigua', async () => {
+  const moved = await call(`/api/pages/${created}`, { token: editor.token, method: 'PATCH', body: { slug: 'tour-de-prueba-integracion-movido', _status: 'published' } })
+  assert.equal(moved.status, 200, JSON.stringify(moved.json))
+  assert.equal((await publicPage('illapa-es', '/tour-de-prueba-integracion-movido/')).status, 200)
+  const old = await publicPage('illapa-es', '/tour-de-prueba-integracion/')
+  assert.equal(old.status, 404); assert.equal(old.json.redirect, '/tour-de-prueba-integracion-movido/')
+  const response = await fetch(`${web}/es/tour-de-prueba-integracion/`, { redirect: 'manual' })
+  assert.equal(response.status, 308); assert.match(response.headers.get('location') ?? '', /\/es\/tour-de-prueba-integracion-movido\/$/)
+  const redirects = (await call(`/api/redirects?where[from][equals]=/tour-de-prueba-integracion/&depth=0`, { token: admin.token })).json.docs
+  for (const redirect of redirects) await call(`/api/redirects/${redirect.id}`, { token: admin.token, method: 'DELETE' })
+})
+
+test('una consulta de la web se guarda en la API y el administrador la lee', async () => {
+  const api = process.env.API_URL ?? 'http://localhost:3002'
+  const message = `Consulta de integración ${Date.now()}`
+  const send = (origin, body) => fetch(`${api}/v1/inquiries`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, 'Idempotency-Key': `integracion${Date.now()}${Math.random().toString(36).slice(2)}` }, body: JSON.stringify(body) })
+  const inquiry = { siteId: 'illapa-es', name: 'Persona de prueba', email: 'prueba@example.test', message, website: '' }
+  assert.equal((await send('https://otro-sitio.example', inquiry)).status, 403, 'solo acepta consultas desde la web')
+  assert.equal((await send(web, { ...inquiry, website: 'spam' })).status, 400, 'campo trampa')
+  assert.equal((await send(web, { ...inquiry, email: 'no-es-correo' })).status, 400)
+  assert.equal((await send(web, inquiry)).status, 202)
+  assert.equal((await fetch(`${api}/v1/inquiries`)).status, 403, 'leer exige el token del panel')
+  const token = process.env.INQUIRY_ADMIN_TOKEN
+  if (token) {
+    const list = await (await fetch(`${api}/v1/inquiries?siteId=illapa-es`, { headers: { Authorization: `Bearer ${token}` } })).json()
+    assert.ok(list.items.some(item => item.message === message && item.email === 'prueba@example.test'))
+  }
+})

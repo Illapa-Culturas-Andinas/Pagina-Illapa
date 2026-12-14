@@ -1,7 +1,7 @@
 'use client'
 import { useRowLabel } from '@payloadcms/ui'
 
-const candidates = ['title', 'question', 'label', 'name', 'text', 'value', 'network'] as const
+const candidates = ['title', 'question', 'label', 'name', 'author', 'text', 'value', 'network', 'cells', 'from'] as const
 
 /** Fila de una lista (días, preguntas, enlaces…): muestra su contenido, no «Día 01». */
 export function ItemLabel() {

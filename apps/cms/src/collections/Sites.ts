@@ -46,7 +46,12 @@ export const Sites: CollectionConfig = {
     { label: l('Menú', 'Menu', 'Menu'), fields: [
       { name: 'menu', label: l('Menú principal', 'Main menu', 'Menu principal'), type: 'array', maxRows: 10, admin: { initCollapsed: true, components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
         labels: { singular: l('Entrada', 'Item', 'Item'), plural: l('Entradas', 'Items', 'Itens') },
-        fields: [...link, { name: 'children', label: l('Submenú', 'Submenu', 'Submenu'), type: 'array', maxRows: 12, fields: link, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
+        fields: [...link,
+          { type: 'row', fields: [
+            { name: 'image', label: l('Imagen del submenú (opcional)', 'Submenu image (optional)', 'Imagem do submenu (opcional)'), type: 'upload', relationTo: 'media' },
+            { name: 'text', label: l('Texto destacado del submenú (opcional)', 'Submenu highlight text (optional)', 'Texto de destaque do submenu (opcional)'), type: 'textarea' },
+          ] },
+          { name: 'children', label: l('Submenú', 'Submenu', 'Submenu'), type: 'array', maxRows: 12, fields: link, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
           labels: { singular: l('Enlace', 'Link', 'Link'), plural: l('Enlaces', 'Links', 'Links') } }] },
     ] },
     { label: l('Pie de página', 'Footer', 'Rodapé'), fields: [

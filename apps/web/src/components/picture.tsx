@@ -1,5 +1,5 @@
 import type { Image } from '../../../../packages/contracts/content.ts'
-import { imageSrc } from '../lib/cms'
+import { imageSrc } from '../lib/image'
 
 /** Imagen del CMS con dimensiones reservadas (sin saltos de maquetación). `priority`
  * es solo para la imagen principal de la página: el resto se carga de forma diferida. */

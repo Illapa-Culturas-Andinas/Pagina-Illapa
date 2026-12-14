@@ -4,6 +4,7 @@ import { adminOnly, signedIn } from '../access/roles.ts'
 import { componentLabels } from '../content/blocks.ts'
 import { slugify } from '../content/paths.ts'
 import { tracked } from '../hooks/activity.ts'
+import { previewUrl } from './Pages.ts'
 import { l } from '../i18n.ts'
 
 /**
@@ -23,6 +24,13 @@ export const Templates: CollectionConfig = {
       'Um modelo define os componentes de uma página e sua ordem, para todos os sites. Arraste para reordenar; ao salvar, a mudança vale para todas as páginas que o usam.'),
   },
   access: { read: signedIn, create: adminOnly, update: signedIn, delete: adminOnly },
+  // Enlace de vista previa de una página de ejemplo, para probar un orden antes de guardarlo.
+  endpoints: [{ path: '/preview-link', method: 'get', handler: async req => {
+    const id = Number(new URL(req.url ?? '', 'http://cms').searchParams.get('page'))
+    if (!req.user || !Number.isSafeInteger(id)) return Response.json({ url: null }, { status: 400 })
+    const page = await req.payload.findByID({ collection: 'pages', id, req, overrideAccess: false, user: req.user, draft: true, depth: 0, disableErrors: true })
+    return Response.json({ url: page ? await previewUrl(page as unknown as Record<string, unknown>, req) : null })
+  } }],
   hooks: {
     ...tracked('templates'),
     beforeValidate: [({ data, originalDoc }) => {
@@ -37,6 +45,7 @@ export const Templates: CollectionConfig = {
         admin: { description: l('Identifica la plantilla ante la web (home, tour, blog…).', 'Identifies the template to the website (home, tour, blog…).', 'Identifica o modelo para o site (home, tour, blog…).') } },
     ] },
     { name: 'description', label: l('Descripción', 'Description', 'Descrição'), type: 'textarea' },
+    { name: 'preview', type: 'ui', admin: { components: { Field: '/admin/TemplatePreview#TemplatePreview' } } },
     { name: 'slots', label: l('Componentes', 'Components', 'Componentes'), type: 'array', required: true, minRows: 1, maxRows: 40,
       labels: { singular: l('Componente', 'Component', 'Componente'), plural: l('Componentes', 'Components', 'Componentes') },
       admin: { initCollapsed: true, components: { RowLabel: '/admin/SlotLabel#SlotLabel' },

@@ -24,5 +24,9 @@ export const Media: CollectionConfig = {
   fields: [
     { name: 'alt', label: l('Texto alternativo', 'Alt text', 'Texto alternativo'), type: 'text', required: true,
       admin: { description: l('Describe la imagen para lectores de pantalla y buscadores.', 'Describes the image for screen readers and search engines.', 'Descreve a imagem para leitores de tela e buscadores.') } },
+    // La biblioteca es común a los tres mercados: cada sitio usa el texto de su idioma y, si falta, el general.
+    { name: 'altTranslations', label: l('Texto alternativo por idioma', 'Alt text by language', 'Texto alternativo por idioma'), type: 'group', fields: [{ type: 'row', fields: [
+      { name: 'en', label: 'English', type: 'text' }, { name: 'es', label: 'Español', type: 'text' }, { name: 'pt', label: 'Português', type: 'text' },
+    ] }] },
   ],
 }

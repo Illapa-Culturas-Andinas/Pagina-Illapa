@@ -1,4 +1,5 @@
-import { Body, Controller, HttpCode, HttpException, Inject, Post, Req } from '@nestjs/common'
+import { timingSafeEqual } from 'node:crypto'
+import { Body, Controller, Get, HttpCode, HttpException, Inject, Post, Query, Req } from '@nestjs/common'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { InquiryConfig } from './config.js'
 import { validateInquiry } from './contract.js'
@@ -35,6 +36,18 @@ export class InquiryController {
       throw new InquiryFault('temporarily_unavailable', 503)
     }
   }
+
+  /** Lectura para el panel de administración: exige el token compartido con el CMS. */
+  @Get()
+  async list(@Req() request: FastifyRequest, @Query('siteId') siteId?: string, @Query('limit') limit?: string) {
+    const token = this.config.adminToken, given = /^Bearer (.+)$/.exec(String(request.headers.authorization ?? ''))?.[1] ?? ''
+    const expected = Buffer.from(token ?? ''), received = Buffer.from(given)
+    if (!token || expected.length !== received.length || !timingSafeEqual(expected, received)) throw new InquiryFault('forbidden', 403)
+    if (!this.store) throw new InquiryFault('capture_disabled', 503)
+    if (siteId !== undefined && !/^[a-z][a-z0-9-]{1,39}$/.test(siteId)) throw new InquiryFault('invalid_request', 400)
+    const size = Math.min(200, Math.max(1, Number(limit) || 50))
+    try { return { version: '1', items: await this.store.list(siteId, size) } } catch { throw new InquiryFault('temporarily_unavailable', 503) }
+  }
 }
 
 /** Per-process fixed windows; no unbounded map and no raw IP retention. */
@@ -58,6 +71,8 @@ export function installInquiryHooks(server: FastifyInstance, config: InquiryConf
   server.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'no-store').header('X-Content-Type-Options', 'nosniff')
     if (request.url.split('?')[0] !== '/v1/inquiries') return
+    // La lectura del panel no viene de un navegador: la protege su token, no el origen.
+    if (request.method === 'GET') return
     const fail = (code: string, status: number) => reply.code(status).send({ code })
     if (!config.enabled || !store || !config.sites.length || !config.origins.length) return fail('capture_disabled', 503)
     const origin = request.headers.origin

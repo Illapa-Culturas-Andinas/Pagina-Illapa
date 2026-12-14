@@ -14,7 +14,8 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
       <li aria-current="page">{page.title}</li>
     </ol></nav>}
     {!startsWithHero && <header className="page__header wrap"><h1>{page.title}</h1>{page.excerpt && <p>{page.excerpt}</p>}</header>}
-    <Blocks components={page.components} context={{ market, text, site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email } }} />
+    <Blocks components={page.components} context={{ market, text, listing: page.template === 'category', apiUrl: process.env.API_PUBLIC_URL?.replace(/\/+$/, '') || undefined,
+      site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email } }} />
     {page.components.length === 0 && <p className="wrap page__empty">{text.empty}</p>}
     {(page.category || page.publishedAt) && page.path !== '/' && <footer className="page__meta wrap">
       {page.category && <a href={href(market, page.category.path)}>{page.category.title}</a>}

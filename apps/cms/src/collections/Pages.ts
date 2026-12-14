@@ -5,13 +5,14 @@ import { pagePath, reservedSegments, slugify } from '../content/paths.ts'
 import { previewToken } from '../content/previewToken.ts'
 import { tracked } from '../hooks/activity.ts'
 import { composed } from '../hooks/composition.ts'
+import { copyToSite, pruneEmptyDrafts, redirectOldPath } from '../hooks/pages.ts'
 import { activeSiteFilter, requireOwnSite, siteField } from '../hooks/site.ts'
 import { l } from '../i18n.ts'
 
 const idOf = (value: unknown) => value && typeof value === 'object' ? (value as { id: number }).id : value as number | null | undefined
 
 /** Dirección de la vista previa en la web del sitio. La web renderiza; el CMS solo la enmarca. */
-async function previewUrl(data: Record<string, unknown>, req: PayloadRequest): Promise<string | null> {
+export async function previewUrl(data: Record<string, unknown>, req: PayloadRequest): Promise<string | null> {
   const site = idOf(data.site)
   if (!data.id || !site) return null
   const { url, siteId } = await req.payload.findByID({ collection: 'sites', id: site, req, overrideAccess: true, depth: 0, select: { url: true, siteId: true } })
@@ -32,10 +33,13 @@ export const Pages: CollectionConfig = {
     livePreview: { url: ({ data, req }) => previewUrl(data, req) },
     preview: (data, { req }) => previewUrl(data, req),
   },
-  versions: { maxPerDoc: 25, drafts: { autosave: { interval: 1500 } } },
+  // Borradores con autoguardado (la vista previa se actualiza sola) y publicación programada.
+  versions: { maxPerDoc: 25, drafts: { autosave: { interval: 1500 }, schedulePublish: true } },
+  endpoints: [copyToSite],
   access: { read: publishedOrInMySites, create: signedIn, update: inMySites, delete: inMySites },
   hooks: {
-    ...tracked('pages'),
+    afterDelete: tracked('pages').afterDelete,
+    afterChange: [...tracked('pages').afterChange, redirectOldPath, pruneEmptyDrafts],
     beforeValidate: [requireOwnSite, async ({ data, originalDoc, req }) => {
       if (!data) return data
       const merged = { ...originalDoc, ...data }
@@ -94,6 +98,9 @@ export const Pages: CollectionConfig = {
     { name: 'slug', label: 'Slug', type: 'text', index: true,
       admin: { position: 'sidebar', condition: data => !data?.home, description: l('Se genera a partir del título si lo deja vacío.', 'Generated from the title when left empty.', 'Gerado a partir do título se ficar vazio.') } },
     { name: 'path', label: l('Ruta pública', 'Public path', 'Caminho público'), type: 'text', index: true, admin: { position: 'sidebar', readOnly: true } },
+    { name: 'copy', type: 'ui', admin: { position: 'sidebar', components: { Field: '/admin/CopyToSite#CopyToSite' } } },
+    // Enlaza la misma página en los distintos sitios (la fija la copia entre sitios).
+    { name: 'translationKey', type: 'text', index: true, admin: { hidden: true } },
     { name: 'publishedAt', label: l('Fecha de publicación', 'Publication date', 'Data de publicação'), type: 'date', admin: { position: 'sidebar', date: { pickerAppearance: 'dayOnly' } } },
   ],
 }

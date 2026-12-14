@@ -8,7 +8,17 @@ const activity = tracked('users')
 export const Users: CollectionConfig = {
   slug: 'users',
   labels: { singular: l('Usuario', 'User', 'Usuário'), plural: l('Usuarios', 'Users', 'Usuários') },
-  auth: { useSessions: true, maxLoginAttempts: 5, lockTime: 10 * 60 * 1000 },
+  auth: {
+    useSessions: true, maxLoginAttempts: 5, lockTime: 10 * 60 * 1000,
+    // «¿Olvidó su contraseña?»: enlace de un solo uso, válido una hora, a la dirección pública del CMS.
+    forgotPassword: {
+      generateEmailSubject: () => 'Illapa CMS · restablecer contraseña / reset password / redefinir senha',
+      generateEmailHTML: args => {
+        const link = `${(process.env.CMS_PUBLIC_URL || 'http://localhost:3001').replace(/\/+$/, '')}/admin/reset/${args?.token}`
+        return `<p>Para elegir una contraseña nueva, abra este enlace (caduca en una hora):</p><p><a href="${link}">${link}</a></p><p>To choose a new password, open the link above (it expires in one hour).</p><p>Para escolher uma nova senha, abra o link acima (expira em uma hora).</p><p>Si no lo solicitó, ignore este mensaje.</p>`
+      },
+    },
+  },
   admin: {
     useAsTitle: 'email',
     // El editor llega a su propia cuenta desde el avatar; la gestión de usuarios es del administrador.

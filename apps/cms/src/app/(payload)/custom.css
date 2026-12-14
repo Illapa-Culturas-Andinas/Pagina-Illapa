@@ -48,3 +48,44 @@ body[data-illapa-template] #field-components .blocks-field__row > .collapsible__
 body[data-illapa-template] #field-components .blocks-field__row > .collapsible__toggle-wrap .collapsible__actions .array-actions,
 body[data-illapa-template] #field-components .blocks-field__drawer-toggler,
 body[data-illapa-template] #field-components .clipboard-action__popup { display: none; }
+
+/* Inicio: listas de trabajo */
+.illapa-welcome__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+.illapa-welcome__grid > div { padding: 1rem 1.25rem; border: 1px solid var(--theme-elevation-100); border-radius: var(--style-radius-m); }
+.illapa-welcome__grid h2 { margin: 0 0 0.75rem; font-size: 1rem; }
+.illapa-welcome__grid ul { margin: 0; padding: 0; list-style: none; }
+.illapa-welcome__grid li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; font-size: 0.875rem; }
+.illapa-welcome__grid li + li { border-top: 1px solid var(--theme-elevation-100); }
+.illapa-welcome__grid li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.illapa-welcome__grid time, .illapa-welcome__grid span { flex: none; color: var(--theme-elevation-600); }
+
+/* Copiar a otro sitio */
+.illapa-copy { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--theme-elevation-100); }
+.illapa-copy label { font-weight: 600; }
+.illapa-copy p { margin: 0.25rem 0 0.75rem; color: var(--theme-elevation-600); font-size: 0.8125rem; }
+.illapa-copy__row { display: flex; gap: 0.5rem; }
+.illapa-copy__row .btn { margin: 0; }
+.illapa-copy select, .illapa-template-preview select {
+  flex: 1; min-width: 0; min-height: 2.25rem; padding: 0.25rem 0.5rem; border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s); background: var(--theme-input-bg); color: var(--theme-text); font: inherit;
+}
+.illapa-copy__error { color: var(--theme-error-500) !important; }
+
+/* Vista previa de la plantilla */
+.illapa-template-preview { margin-bottom: 1.5rem; border: 1px solid var(--theme-elevation-100); border-radius: var(--style-radius-m); }
+.illapa-template-preview summary { padding: 0.75rem 1rem; font-weight: 600; cursor: pointer; }
+.illapa-template-preview > p, .illapa-template-preview > select { margin: 0 1rem 0.75rem; }
+.illapa-template-preview > p { color: var(--theme-elevation-600); font-size: 0.875rem; }
+.illapa-template-preview > select { display: block; width: calc(100% - 2rem); }
+.illapa-template-preview iframe { display: block; width: 100%; height: 34rem; border: 0; border-top: 1px solid var(--theme-elevation-100); background: #fff; }
+
+/* Consultas */
+.illapa-nav-link { display: block; padding: 0.25rem 0; }
+.illapa-inquiries { padding-block: 2rem; }
+.illapa-inquiries__lead { color: var(--theme-elevation-600); }
+.illapa-inquiries__list { margin: 1.5rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; max-width: 56rem; }
+.illapa-inquiries__list li { padding: 1rem 1.25rem; border: 1px solid var(--theme-elevation-100); border-radius: var(--style-radius-m); }
+.illapa-inquiries__list header { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; margin-bottom: 0.5rem; font-size: 0.875rem; }
+.illapa-inquiries__list header time { margin-left: auto; }
+.illapa-inquiries__list header span, .illapa-inquiries__list header time { color: var(--theme-elevation-600); }
+.illapa-inquiries__list p { margin: 0; white-space: pre-wrap; }

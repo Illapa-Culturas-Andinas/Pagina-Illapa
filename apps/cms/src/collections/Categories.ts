@@ -29,7 +29,9 @@ export const Categories: CollectionConfig = {
   },
   fields: [
     { name: 'title', label: l('Título', 'Title', 'Título'), type: 'text', required: true },
-    { name: 'description', label: l('Descripción', 'Description', 'Descrição'), type: 'textarea' },
+    { name: 'description', label: l('Descripción', 'Description', 'Descrição'), type: 'textarea',
+      admin: { description: l('Introducción que se muestra en el listado de la categoría.', 'Intro shown on the category listing.', 'Introdução exibida na listagem da categoria.') } },
+    { name: 'image', label: l('Imagen de portada', 'Cover image', 'Imagem de capa'), type: 'upload', relationTo: 'media' },
     siteField,
     { name: 'slug', label: 'Slug', type: 'text', index: true, admin: { position: 'sidebar', description: l('Se genera a partir del título si lo deja vacío.', 'Generated from the title when left empty.', 'Gerado a partir do título se ficar vazio.') } },
     { name: 'parent', label: l('Categoría superior', 'Parent category', 'Categoria superior'), type: 'relationship', relationTo: 'categories', admin: { position: 'sidebar' },

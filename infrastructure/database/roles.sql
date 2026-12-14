@@ -46,3 +46,21 @@ ALTER DEFAULT PRIVILEGES FOR ROLE illapa_owner IN SCHEMA public GRANT SELECT, IN
 ALTER DEFAULT PRIVILEGES FOR ROLE illapa_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO illapa_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE illapa_owner IN SCHEMA public GRANT SELECT ON TABLES TO illapa_readonly;
 ALTER DEFAULT PRIVILEGES FOR ROLE illapa_owner IN SCHEMA public GRANT SELECT ON SEQUENCES TO illapa_readonly;
+
+-- Base propia de la API (consultas de la web), separada de la del CMS: cada servicio solo
+-- puede conectarse a la suya.
+\getenv api_password ILLAPA_DB_API_PASSWORD
+DO $api$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'illapa_api') THEN CREATE ROLE illapa_api NOLOGIN; END IF;
+  ALTER ROLE illapa_api NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+END
+$api$;
+\if :{?api_password}
+ALTER ROLE illapa_api LOGIN PASSWORD :'api_password';
+\endif
+SELECT 'CREATE DATABASE illapa_api OWNER illapa_api' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'illapa_api') \gexec
+REVOKE CONNECT ON DATABASE illapa_api FROM PUBLIC;
+GRANT CONNECT ON DATABASE illapa_api TO illapa_api;
+SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO illapa_owner, illapa_app, illapa_readonly', current_database()) \gexec

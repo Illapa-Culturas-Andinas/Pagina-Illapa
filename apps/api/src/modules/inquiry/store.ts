@@ -40,6 +40,15 @@ export class InquiryStore {
     } finally { client.release() }
   }
 
+  /** Consultas recibidas, de la más reciente a la más antigua. Solo los campos que escribió la persona. */
+  async list(siteId: string | undefined, limit: number): Promise<{ id: string; siteId: string; name: string; email: string; message: string; createdAt: string }[]> {
+    const result = await this.pool.query(
+      `SELECT id, site_id, payload, created_at FROM inquiry.requests WHERE ($1::text IS NULL OR site_id = $1) ORDER BY created_at DESC LIMIT $2`,
+      [siteId ?? null, limit],
+    )
+    return result.rows.map(row => ({ id: row.id, siteId: row.site_id, name: row.payload.name, email: row.payload.email, message: row.payload.message, createdAt: new Date(row.created_at).toISOString() }))
+  }
+
   async purge(retentionDays?: number): Promise<number> {
     if (retentionDays === undefined) return 0
     if (!Number.isSafeInteger(retentionDays) || retentionDays < 1) throw new Error('Invalid retention')

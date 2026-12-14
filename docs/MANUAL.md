@@ -22,6 +22,15 @@ El administrador puede elegir «Todos los sitios». El editor solo ve los suyos.
 6. Pulse el **ojo** para ver la página en la web mientras edita. Se actualiza sola al guardarse el borrador.
 7. **Publicar cambios** la hace pública. Hasta entonces solo existe como borrador. En **Versiones** puede ver y restaurar versiones anteriores.
 
+## Copiar una página a otro idioma
+
+En la columna derecha de una página, **Copiar a otro sitio** crea un borrador con el mismo contenido en el sitio que elija y le lleva a él, ya con el panel en ese idioma. Traduzca los textos y publique. Los enlaces a otras páginas (tarjetas) no se copian: elija los de ese sitio.
+
+## Programar y mover páginas
+
+- En el menú junto a «Publicar cambios», **Programar publicación** publica la página en la fecha y hora que indique.
+- Si cambia el slug o la categoría de una página publicada, la dirección antigua redirige sola a la nueva. Las redirecciones se ven en **Redirecciones**.
+
 ## Plantillas
 
 Una plantilla es la lista ordenada de componentes de un tipo de página, y es la misma para todos los sitios.
@@ -32,17 +41,23 @@ Una plantilla es la lista ordenada de componentes de un tipo de página, y es la
 
 Para cambiar el orden de los componentes de todos los tours, se edita una vez la plantilla Tour; no hace falta ir página por página.
 
+**Probar este orden con una página** muestra, con una página real, cómo quedaría el orden que está probando antes de guardarlo.
+
 ## Categorías
 
 Agrupan páginas y forman su ruta. Una categoría puede tener una superior (Tours › Culturales). Si una categoría no tiene página propia, la web muestra en su ruta el listado de sus páginas publicadas.
 
 ## Medios
 
-Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores.
+Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores. En **Texto alternativo por idioma** puede escribirlo en inglés, español y portugués; cada sitio usa el suyo.
 
 ## Sitios (menú, pie y contacto)
 
-En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. El WhatsApp del sitio es el que usa el formulario de contacto de la web.
+En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.
+
+## Consultas (solo administrador)
+
+**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. Con un sitio activo se muestran solo las de ese sitio.
 
 ## Usuarios (solo administrador)
 

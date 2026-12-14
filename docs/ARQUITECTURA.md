@@ -64,11 +64,14 @@ Cada inicio de sesión, alta, edición, publicación y baja queda en un registro
 
 ## Lectura pública
 
-Tres operaciones GET (`apps/cms/src/public`), descritas en `packages/contracts/openapi.json`:
+Cuatro operaciones GET (`apps/cms/src/public`), descritas en `packages/contracts/openapi.json`:
 
 - `/api/public/site?site=` — identidad, menú, pie y contacto.
 - `/api/public/page?site=&path=` — página publicada con sus componentes ya ordenados. Para la ruta de una categoría sin página propia, el listado de sus páginas.
 - `/api/public/preview?id=&token=` — borrador guardado; exige el enlace firmado (HMAC con caducidad) que genera el CMS.
+- `/api/public/paths?site=` — rutas publicadas, para el sitemap.
+
+Si una página cambió de ruta, la respuesta 404 de `page` indica la ruta nueva (`redirect`) y la web responde con una redirección permanente.
 
 La proyección (`project.ts`) es una lista cerrada de campos: nada que no esté ahí sale del CMS. El texto enriquecido se reduce a nodos seguros; la web nunca recibe HTML.
 
@@ -76,9 +79,21 @@ La proyección (`project.ts`) es una lista cerrada de campos: nada que no esté 
 
 El editor ve su borrador renderizado por la web real, dentro del panel. El CMS abre `<web>/preview/<sitio>/?id=…&token=…`; la web reenvía el enlace al CMS, que valida la firma, y se vuelve a pintar cada vez que el borrador se guarda. La web no guarda secretos ni cookies, y responde con `noindex`, `no-store` y `frame-ancestors` limitado al CMS.
 
+## Idiomas, copias y SEO
+
+- **Copiar a otro sitio.** Desde una página, «Copiar a otro sitio» crea un borrador con el mismo contenido en otro mercado, listo para traducir. Las dos quedan enlazadas (`translationKey`): la web las declara como la misma página en distinto idioma (`hreflang`).
+- **Imágenes.** La biblioteca es común; cada imagen puede tener un texto alternativo por idioma y cada sitio usa el suyo.
+- **Redirecciones.** Al publicar una página cuya ruta cambió, la antigua queda redirigida a la nueva (colección Redirecciones; también se pueden añadir a mano).
+- **Publicación programada.** Una página se puede programar; el servidor del CMS revisa cada minuto si hay algo por publicar.
+- **SEO técnico en la web.** Canónica y `hreflang` por página, datos estructurados (migas, viaje con precio, artículo, preguntas frecuentes) generados del contenido, y `/sitemap.xml` con las rutas que entrega el CMS.
+
+## Consultas
+
+El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`illapa_api`), separada de la del CMS. El CMS no accede a esa base: la vista «Consultas» del panel (solo administradores) las lee de la API con un token compartido (`INQUIRY_ADMIN_TOKEN`). Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp.
+
 ## Base de datos
 
-Tres roles de PostgreSQL (`infrastructure/database/roles.sql`): `illapa_owner` ejecuta las migraciones, `illapa_app` es el del CMS en ejecución (lee y escribe datos, no puede cambiar el esquema) y `illapa_readonly` sirve para respaldos. El esquema solo cambia con migraciones versionadas en `apps/cms/src/migrations`.
+Roles de PostgreSQL (`infrastructure/database/roles.sql`): `illapa_owner` ejecuta las migraciones del CMS, `illapa_app` es el del CMS en ejecución (lee y escribe datos, no puede cambiar el esquema), `illapa_readonly` sirve para respaldos e `illapa_api` es el de la API, que solo puede conectarse a su base. El esquema solo cambia con migraciones versionadas en `apps/cms/src/migrations`.
 
 ## Decisiones
 

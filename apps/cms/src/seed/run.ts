@@ -95,7 +95,8 @@ async function seedSite(payload: Payload, definition: typeof siteDefinitions[num
   const categories: Record<string, { id: Id; path: string }> = {}
   for (const category of content.categories) {
     const doc = await payload.create({ collection: 'categories', overrideAccess: true,
-      data: { title: category.title, slug: category.slug, site: site.id, parent: category.parent ? categories[category.parent].id : undefined } })
+      data: { title: category.title, slug: category.slug, site: site.id, parent: category.parent ? categories[category.parent].id : undefined,
+        description: category.description, image: category.image ? media[category.image] : undefined } })
     categories[category.key] = { id: doc.id, path: doc.path! }
   }
 
@@ -106,6 +107,8 @@ async function seedSite(payload: Payload, definition: typeof siteDefinitions[num
     const doc = await payload.create({ collection: 'pages', overrideAccess: true, draft: false, data: {
       title: page.title, slug: page.slug, home: Boolean(page.home), site: site.id, template: template.id, category: page.category ? categories[page.category].id : undefined,
       excerpt: page.excerpt, image: media[page.image], publishedAt: page.publishedAt ? new Date(page.publishedAt).toISOString() : undefined,
+      // Misma clave en los tres sitios: son la misma página en distinto idioma (hreflang).
+      translationKey: page.key,
       components: inSlots(page.blocks, template.slots, media, {}), _status: 'published',
     } as never })
     pages[page.key] = doc.id
@@ -119,7 +122,7 @@ async function seedSite(payload: Payload, definition: typeof siteDefinitions[num
 
   const target = (item: { url?: string; page?: string; category?: string }) => item.page ? paths[item.page] : item.category ? categories[item.category].path : item.url!
   await payload.update({ collection: 'sites', id: site.id, overrideAccess: true, data: {
-    menu: content.menu.map(item => ({ label: item.label, url: target(item), children: (item.children ?? []).map(child => ({ label: child.label, url: target(child) })) })),
+    menu: content.menu.map(item => ({ label: item.label, url: target(item), image: item.image ? media[item.image] : undefined, text: item.text, children: (item.children ?? []).map(child => ({ label: child.label, url: target(child) })) })),
     footerAbout: content.footer.about, footerLegal: content.footer.legal,
     footerColumns: content.footer.columns.map(column => ({ title: column.title, links: column.links.map(item => ({ label: item.label, url: target(item) })) })),
   } })

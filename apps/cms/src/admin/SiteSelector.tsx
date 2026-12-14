@@ -2,8 +2,9 @@
 import { useAuth, useTranslation } from '@payloadcms/ui'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { activeSiteCookie, cookieSite } from '../access/activeSite'
+import { cookieSite } from '../access/activeSite'
 import { messagesFor } from './messages'
+import { rememberSite } from './siteCookie'
 
 type Site = { id: number; name: string; locale: 'en' | 'es' | 'pt' }
 
@@ -34,7 +35,7 @@ export function SiteSelector() {
         // El editor siempre trabaja en uno de sus sitios; el administrador puede verlos todos.
         const current = docs.find(site => site.id === chosen) ?? (isAdmin ? null : docs[0] ?? null)
         setActive(current?.id ?? null)
-        if (current && current.id !== chosen) writeCookie(current.id)
+        if (current && current.id !== chosen) rememberSite(current.id)
         if (current && current.locale !== i18n.language) void switchLanguage?.(current.locale)
       })
       .catch(() => {})
@@ -45,7 +46,7 @@ export function SiteSelector() {
 
   async function choose(value: string) {
     const site = sites.find(item => String(item.id) === value) ?? null
-    writeCookie(site?.id ?? null)
+    rememberSite(site?.id ?? null)
     setActive(site?.id ?? null)
     if (site && site.locale !== i18n.language) await switchLanguage?.(site.locale)
     // Un documento abierto pertenece al sitio anterior: se vuelve a su listado.
@@ -63,8 +64,3 @@ export function SiteSelector() {
   </label>
 }
 
-function writeCookie(id: number | null) {
-  document.cookie = id === null
-    ? `${activeSiteCookie}=; Path=/; Max-Age=0; SameSite=Lax`
-    : `${activeSiteCookie}=${id}; Path=/; Max-Age=${60 * 60 * 24 * 30}; SameSite=Lax`
-}

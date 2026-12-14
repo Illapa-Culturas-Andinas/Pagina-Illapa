@@ -8,7 +8,7 @@ export type ActivityAction = typeof activityActions[number]
 type Entry = { action: ActivityAction; collection: string; documentId?: string; title?: string; site?: unknown }
 
 async function record(req: PayloadRequest, entry: Entry, userId = req.user?.id) {
-  if (!userId) return // trabajos del sistema (siembra, migraciones)
+  if (!userId || req.context.skipActivity) return // trabajos del sistema (siembra, limpieza, redirecciones automáticas)
   const site = entry.site && typeof entry.site === 'object' ? (entry.site as { id: number }).id : entry.site
   await req.payload.create({
     collection: 'activity', req, overrideAccess: true,

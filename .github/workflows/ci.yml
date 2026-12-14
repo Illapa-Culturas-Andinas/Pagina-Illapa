@@ -63,9 +63,10 @@ jobs:
       - name: Secretos desechables de esta ejecución
         run: |
           cp .env.example .env
-          for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD PAYLOAD_SECRET; do
+          for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD ILLAPA_DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET INQUIRY_ADMIN_TOKEN; do
             sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
           done
+          grep '^INQUIRY_ADMIN_TOKEN=' .env >> "$GITHUB_ENV"
           echo "ILLAPA_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
           echo "ILLAPA_EDITOR_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
       - name: Construir y arrancar

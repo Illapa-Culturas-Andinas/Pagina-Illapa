@@ -22,7 +22,11 @@ function Header({ site, market }: { site: PublicSite | null; market: Market }) {
       <nav id="site-menu" className="site-nav" popover="auto" aria-label={text.menu}>
         <ul>{(site?.menu ?? []).map((item, index) => <li key={index}>
           <a href={href(market, item.url)} {...external(item.url)}>{item.label}</a>
-          {item.children.length > 0 && <ul>{item.children.map((child, position) => <li key={position}><a href={href(market, child.url)} {...external(child.url)}>{child.label}</a></li>)}</ul>}
+          {/* Con imagen o texto, el submenú es un panel destacado (mega menú); si no, una lista simple. */}
+          {item.children.length > 0 && <div className={`site-nav__panel${item.image || item.text ? ' site-nav__panel--mega' : ''}`}>
+            <ul>{item.children.map((child, position) => <li key={position}><a href={href(market, child.url)} {...external(child.url)}>{child.label}</a></li>)}</ul>
+            {(item.image || item.text) && <div className="site-nav__promo">{item.image && <Picture image={item.image} />}{item.text && <p>{item.text}</p>}</div>}
+          </div>}
         </li>)}</ul>
         <ul className="site-nav__languages" aria-label={text.language}>{markets.map(other => <li key={other.siteId}>
           <a href={href(other, '/')} lang={other.locale} hrefLang={other.locale} {...(other.siteId === market.siteId ? { 'aria-current': 'true' as const } : {})}>{other.label}</a>

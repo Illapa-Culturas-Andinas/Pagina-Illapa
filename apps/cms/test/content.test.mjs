@@ -10,6 +10,7 @@ import { previewToken, validPreviewToken } from '../src/content/previewToken.ts'
 import * as project from '../src/public/project.ts'
 import { lexical, richText, safeUrl } from '../src/public/richText.ts'
 
+const site = { locale: 'es', url: 'https://illapa.example/es/' }
 const slots = [{ id: 'a', component: 'hero' }, { id: 'b', component: 'faq' }, { id: 'c', component: 'itinerary' }]
 
 test('una página sigue el orden de su plantilla y conserva sus propios datos', () => {
@@ -86,7 +87,7 @@ test('el sitio activo estrecha, nunca amplía', () => {
 })
 
 test('la proyección pública solo entrega componentes visibles, con contenido y del contrato', () => {
-  const media = { url: '/api/media/file/a.jpg', alt: 'Moray', width: 2000, height: 900, sizes: { card: { url: '/api/media/file/a-720.webp', width: 720, height: 341 }, large: { url: null } } }
+  const media = { url: '/api/media/file/a.jpg', alt: 'Moray', altTranslations: { es: 'Andenes de Moray', pt: '  ' }, width: 2000, height: 900, sizes: { card: { url: '/api/media/file/a-720.webp', width: 720, height: 341 }, large: { url: null } } }
   const related = { title: 'Salkantay', path: '/tours/salkantay/', _status: 'published', image: media, components: [{ blockType: 'tour-facts', days: 4, priceFrom: 530, currency: 'USD' }] }
   const doc = { id: 6, title: 'Cusco 7 días', path: '/tours/cusco/', template: { key: 'tour' }, excerpt: 'Resumen', image: media, seo: {},
     category: { title: 'Tours', path: '/tours/' }, passwordHash: 'no debe salir', components: [
@@ -97,18 +98,22 @@ test('la proyección pública solo entrega componentes visibles, con contenido y
       { id: '5', blockType: 'page-cards', style: 'tours', pages: [related, { ...related, path: '/x/', _status: 'draft' }, 9] },
       { id: '6', blockType: 'rich-text', body: lexical('Hola', { heading: 'Título' }, { list: ['a', 'b'] }) },
     ] }
-  const page = project.page(doc)
+  const page = project.page(doc, site, [{ path: '/tours/cusco-7-days/', site: { locale: 'en', url: 'https://illapa.example' } }, { path: '/x/', site: 5 }])
   assert.deepEqual(page.components.map(component => component.type), ['hero', 'page-cards', 'rich-text'])
   assert.deepEqual(page.components[0].buttons, [{ label: 'Ver', url: '/tours/' }], 'los enlaces no seguros se descartan')
   assert.equal(page.components[1].items.length, 1, 'las páginas relacionadas sin publicar no se muestran')
   assert.deepEqual(page.components[1].items[0].facts.days, 4)
   assert.equal(page.components[1].items[0].image.url, '/api/media/file/a-720.webp')
   assert.equal(page.image.url, '/api/media/file/a.jpg', 'sin variante grande se usa el original')
+  assert.equal(page.image.alt, 'Andenes de Moray', 'texto alternativo del idioma del sitio')
+  assert.equal(project.page(doc, { locale: 'pt', url: 'https://illapa.example/pt' }).image.alt, 'Moray', 'sin traducción, el general')
+  assert.equal(page.url, 'https://illapa.example/es/tours/cusco/')
+  assert.deepEqual(page.alternates, [{ locale: 'en', url: 'https://illapa.example/tours/cusco-7-days/' }], 'solo traducciones con su sitio leído')
   assert.equal(page.template, 'tour'); assert.equal(page.seo.title, 'Cusco 7 días'); assert.equal(page.seo.description, 'Resumen')
   assert.equal(JSON.stringify(page).includes('no debe salir'), false)
-  assert.equal(project.page(doc, true).components[1].items.length, 2, 'la vista previa sí enlaza borradores')
-  for (const type of componentTypes) assert.doesNotThrow(() => project.components([{ blockType: type }]), type)
-  assert.deepEqual(project.components([{ blockType: 'faq' }, { blockType: 'itinerary' }, { blockType: 'gallery' }]), [], 'un componente vacío no se publica')
+  assert.equal(project.page(doc, site, [], true).components[1].items.length, 2, 'la vista previa sí enlaza borradores')
+  for (const type of componentTypes) assert.doesNotThrow(() => project.components([{ blockType: type }], site), type)
+  assert.deepEqual(project.components([{ blockType: 'faq' }, { blockType: 'itinerary' }, { blockType: 'gallery' }, { blockType: 'testimonials' }, { blockType: 'pricing' }, { blockType: 'map' }, { blockType: 'video', url: 'https://evil.example/v' }, { blockType: 'table', columns: [{ text: 'a' }] }], site), [], 'un componente vacío no se publica')
 })
 
 test('texto enriquecido: solo nodos y enlaces seguros', () => {
@@ -127,11 +132,32 @@ test('texto enriquecido: solo nodos y enlaces seguros', () => {
 })
 
 test('sitio público y listado de categoría', () => {
+  const market = { locale: 'es', url: 'https://illapa.example/es/' }
   const site = project.site({ siteId: 'illapa-es', name: 'Illapa · Español', locale: 'es', menu: [{ label: 'Tours', url: '/tours/', children: [{ label: 'x', url: 'ftp://no' }] }, { label: '', url: '/' }],
     footerColumns: [{ title: 'A', links: [{ label: 'Blog', url: '/blog/' }] }], social: [{ network: 'facebook', url: 'https://facebook.com/x' }, { network: 'x', url: 'nope' }], email: 'a@b.c', secret: 'no' })
-  assert.deepEqual(site.menu, [{ label: 'Tours', url: '/tours/', children: [] }])
+  assert.deepEqual(JSON.parse(JSON.stringify(site.menu)), [{ label: 'Tours', url: '/tours/', children: [] }])
   assert.equal(site.social.length, 1); assert.equal('secret' in site, false)
-  const listing = project.categoryPage({ title: 'Blog', path: '/blog/' }, [{ title: 'Post', path: '/blog/post/', components: [] }])
-  assert.equal(listing.components[0].style, 'posts'); assert.equal(listing.template, 'category')
-  assert.deepEqual(project.categoryPage({ title: 'Vacía', path: '/v/' }, []).components, [])
+  const listing = project.categoryPage({ title: 'Blog', path: '/blog/' }, [{ title: 'Post', path: '/blog/post/', components: [] }], market)
+  assert.equal(listing.components[0].style, 'posts'); assert.equal(listing.template, 'category'); assert.equal(listing.url, 'https://illapa.example/es/blog/')
+  assert.deepEqual(project.categoryPage({ title: 'Vacía', path: '/v/' }, [], market).components, [])
+  const covered = project.categoryPage({ title: 'Tours', path: '/tours/', description: 'Intro', image: { url: '/m/t.webp', alt: 'Tours' } }, [], market)
+  assert.deepEqual(covered.components.map(component => component.type), ['hero'], 'una categoría con portada abre con ella')
+  assert.equal(covered.components[0].text, 'Intro')
+})
+
+test('componentes nuevos: vídeo solo de YouTube o Vimeo, tabla cuadrada, precios y testimonios', () => {
+  assert.deepEqual(project.video('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), { provider: 'youtube', videoId: 'dQw4w9WgXcQ' })
+  assert.deepEqual(project.video('https://youtu.be/dQw4w9WgXcQ?t=3'), { provider: 'youtube', videoId: 'dQw4w9WgXcQ' })
+  assert.deepEqual(project.video('https://vimeo.com/123456789'), { provider: 'vimeo', videoId: '123456789' })
+  for (const bad of ['http://youtu.be/dQw4w9WgXcQ', 'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ', '<iframe>', 'javascript:alert(1)', '', null]) assert.equal(project.video(bad), null, String(bad))
+  const [table, pricing, testimonials, map] = project.components([
+    { blockType: 'table', columns: [{ text: 'A' }, { text: 'B' }], rows: [{ cells: 'uno\ndos\nsobra' }, { cells: 'solo' }, { cells: '  ' }] },
+    { blockType: 'pricing', rows: [{ label: '2 personas', price: 900 }, { label: 'sin precio' }] },
+    { blockType: 'testimonials', items: [{ quote: 'Bien', author: 'Ana', rating: 9 }, { quote: 'sin autor' }] },
+    { blockType: 'map', latitude: -13.53, longitude: -71.96 },
+  ], site)
+  assert.deepEqual(table.rows, [['uno', 'dos'], ['solo', '']], 'una celda por columna')
+  assert.deepEqual(pricing.rows, [{ label: '2 personas', price: 900, note: undefined }]); assert.equal(pricing.currency, 'USD')
+  assert.equal(testimonials.items.length, 1); assert.equal(testimonials.items[0].rating, 5)
+  assert.equal(map.zoom, 11)
 })

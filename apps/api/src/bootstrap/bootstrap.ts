@@ -31,7 +31,7 @@ export async function createApp(config: InquiryConfig = readConfig()) {
       const reply = host.switchToHttp().getResponse<FastifyReply>()
       // Never serialize framework exceptions, SQL errors or submitted values.
       const rawStatus = error instanceof HttpException ? error.getStatus() : 503
-      const status = error instanceof InquiryFault || [400, 404, 413, 415].includes(rawStatus) ? rawStatus : 503
+      const status = error instanceof InquiryFault || [400, 403, 404, 413, 415].includes(rawStatus) ? rawStatus : 503
       void reply.code(status).send({ code: error instanceof InquiryFault ? error.code : status === 503 ? 'temporarily_unavailable' : 'invalid_request' })
     },
   }

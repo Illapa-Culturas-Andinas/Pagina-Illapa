@@ -71,10 +71,12 @@ export interface Config {
     categories: Category;
     templates: Template;
     media: Media;
+    redirects: Redirect;
     users: User;
     sites: Site;
     activity: Activity;
     'payload-kv': PayloadKv;
+    'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -85,10 +87,12 @@ export interface Config {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     templates: TemplatesSelect<false> | TemplatesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
+    'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -105,7 +109,13 @@ export interface Config {
   };
   user: User;
   jobs: {
-    tasks: unknown;
+    tasks: {
+      schedulePublish: TaskSchedulePublish;
+      inline: {
+        input: unknown;
+        output: unknown;
+      };
+    };
     workflows: unknown;
   };
 }
@@ -135,7 +145,7 @@ export interface Page {
   id: number;
   title: string;
   /**
-   * The template sets the components and their order. Save to see them; you fill in each one. Without a template the page is free-form.
+   * Choosing a template brings in its components, in order; you fill in each one. Without a template the page is free-form.
    */
   template?: (number | null) | Template;
   components?:
@@ -386,6 +396,102 @@ export interface Page {
             blockName?: string | null;
             blockType: 'contact';
           }
+        | {
+            heading?: string | null;
+            items?:
+              | {
+                  quote: string;
+                  author: string;
+                  origin?: string | null;
+                  rating?: number | null;
+                  image?: (number | null) | Media;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonials';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            currency?: string | null;
+            rows?:
+              | {
+                  /**
+                   * For example: 2 people, 3 to 5 people…
+                   */
+                  label: string;
+                  price: number;
+                  note?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            button?: {
+              label?: string | null;
+              /**
+               * Site path (/tours/) or https:// address
+               */
+              url?: string | null;
+            };
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pricing';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            zoom?: number | null;
+            label?: string | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'map';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * YouTube or Vimeo link.
+             */
+            url?: string | null;
+            title?: string | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'video';
+          }
+        | {
+            heading?: string | null;
+            caption?: string | null;
+            columns?:
+              | {
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  /**
+                   * One cell per line, in column order.
+                   */
+                  cells: string;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'table';
+          }
       )[]
     | null;
   /**
@@ -406,6 +512,7 @@ export interface Page {
    */
   slug?: string | null;
   path?: string | null;
+  translationKey?: string | null;
   publishedAt?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -444,7 +551,12 @@ export interface Template {
       | 'gallery'
       | 'faq'
       | 'image'
-      | 'contact';
+      | 'contact'
+      | 'testimonials'
+      | 'pricing'
+      | 'map'
+      | 'video'
+      | 'table';
     id?: string | null;
   }[];
   updatedAt: string;
@@ -460,6 +572,11 @@ export interface Media {
    * Describes the image for screen readers and search engines.
    */
   alt: string;
+  altTranslations?: {
+    en?: string | null;
+    es?: string | null;
+    pt?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -518,6 +635,8 @@ export interface Site {
          * Site path (/tours/) or https:// address
          */
         url: string;
+        image?: (number | null) | Media;
+        text?: string | null;
         children?:
           | {
               label: string;
@@ -573,7 +692,11 @@ export interface Site {
 export interface Category {
   id: number;
   title: string;
+  /**
+   * Intro shown on the category listing.
+   */
   description?: string | null;
+  image?: (number | null) | Media;
   site: number | Site;
   /**
    * Generated from the title when left empty.
@@ -581,6 +704,20 @@ export interface Category {
   slug?: string | null;
   parent?: (number | null) | Category;
   path?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * When the path of a published page changes, the old one is kept here so it keeps leading to the new one.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects".
+ */
+export interface Redirect {
+  id: number;
+  from: string;
+  to: string;
+  site: number | Site;
   updatedAt: string;
   createdAt: string;
 }
@@ -653,6 +790,98 @@ export interface PayloadKv {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs".
+ */
+export interface PayloadJob {
+  id: number;
+  /**
+   * Input data provided to the job
+   */
+  input?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  taskStatus?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  completedAt?: string | null;
+  totalTried?: number | null;
+  /**
+   * If hasError is true this job will not be retried
+   */
+  hasError?: boolean | null;
+  /**
+   * If hasError is true, this is the error that caused it
+   */
+  error?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Task execution log
+   */
+  log?:
+    | {
+        executedAt: string;
+        completedAt: string;
+        taskSlug: 'inline' | 'schedulePublish';
+        taskID: string;
+        input?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        output?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        state: 'failed' | 'succeeded';
+        error?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  taskSlug?: ('inline' | 'schedulePublish') | null;
+  queue?: string | null;
+  waitUntil?: string | null;
+  processing?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
@@ -673,6 +902,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'redirects';
+        value: number | Redirect;
       } | null)
     | ({
         relationTo: 'users';
@@ -979,6 +1212,97 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonials?:
+          | T
+          | {
+              heading?: T;
+              items?:
+                | T
+                | {
+                    quote?: T;
+                    author?: T;
+                    origin?: T;
+                    rating?: T;
+                    image?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        pricing?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              currency?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    price?: T;
+                    note?: T;
+                    id?: T;
+                  };
+              button?:
+                | T
+                | {
+                    label?: T;
+                    url?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        map?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              latitude?: T;
+              longitude?: T;
+              zoom?: T;
+              label?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        video?:
+          | T
+          | {
+              heading?: T;
+              url?: T;
+              title?: T;
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        table?:
+          | T
+          | {
+              heading?: T;
+              caption?: T;
+              columns?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    cells?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   excerpt?: T;
   image?: T;
@@ -994,6 +1318,7 @@ export interface PagesSelect<T extends boolean = true> {
   category?: T;
   slug?: T;
   path?: T;
+  translationKey?: T;
   publishedAt?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1006,6 +1331,7 @@ export interface PagesSelect<T extends boolean = true> {
 export interface CategoriesSelect<T extends boolean = true> {
   title?: T;
   description?: T;
+  image?: T;
   site?: T;
   slug?: T;
   parent?: T;
@@ -1036,6 +1362,13 @@ export interface TemplatesSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  altTranslations?:
+    | T
+    | {
+        en?: T;
+        es?: T;
+        pt?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1071,6 +1404,17 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
             };
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects_select".
+ */
+export interface RedirectsSelect<T extends boolean = true> {
+  from?: T;
+  to?: T;
+  site?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1114,6 +1458,8 @@ export interface SitesSelect<T extends boolean = true> {
     | {
         label?: T;
         url?: T;
+        image?: T;
+        text?: T;
         children?:
           | T
           | {
@@ -1176,6 +1522,37 @@ export interface PayloadKvSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs_select".
+ */
+export interface PayloadJobsSelect<T extends boolean = true> {
+  input?: T;
+  taskStatus?: T;
+  completedAt?: T;
+  totalTried?: T;
+  hasError?: T;
+  error?: T;
+  log?:
+    | T
+    | {
+        executedAt?: T;
+        completedAt?: T;
+        taskSlug?: T;
+        taskID?: T;
+        input?: T;
+        output?: T;
+        state?: T;
+        error?: T;
+        id?: T;
+      };
+  taskSlug?: T;
+  queue?: T;
+  waitUntil?: T;
+  processing?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents_select".
  */
 export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
@@ -1215,6 +1592,26 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSchedulePublish".
+ */
+export interface TaskSchedulePublish {
+  input: {
+    type?: ('publish' | 'unpublish') | null;
+    locale?: string | null;
+    doc?: {
+      relationTo: 'pages';
+      value: number | Page;
+    } | null;
+    global?: string | null;
+    user?: {
+      relationTo: 'users';
+      value: number | User;
+    } | null;
+  };
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

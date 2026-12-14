@@ -50,11 +50,11 @@ export const siteDefinitions: { siteId: string; locale: SiteLocale; name: string
 /** Plantillas globales: qué componentes lleva cada tipo de página y en qué orden. */
 export const templates: { key: string; name: string; description: string; slots: ComponentType[] }[] = [
   { key: 'home', name: 'Home', description: 'Página de inicio de cada sitio.',
-    slots: ['hero', 'rich-text', 'stats', 'logos', 'page-cards', 'cta', 'features', 'features', 'page-cards'] },
+    slots: ['hero', 'rich-text', 'stats', 'logos', 'page-cards', 'cta', 'features', 'features', 'testimonials', 'page-cards'] },
   { key: 'tour', name: 'Tour', description: 'Ficha de un tour: datos, itinerario, qué incluye, preguntas y contacto.',
-    slots: ['hero', 'tour-facts', 'rich-text', 'list', 'itinerary', 'includes', 'gallery', 'faq', 'contact', 'page-cards'] },
+    slots: ['hero', 'tour-facts', 'rich-text', 'list', 'itinerary', 'includes', 'pricing', 'gallery', 'map', 'faq', 'contact', 'page-cards'] },
   { key: 'blog', name: 'Blog', description: 'Artículo de la guía de viaje.',
-    slots: ['hero', 'rich-text', 'image', 'rich-text', 'cta', 'page-cards'] },
+    slots: ['hero', 'rich-text', 'image', 'rich-text', 'table', 'cta', 'page-cards'] },
 ]
 
 /** Bloque de siembra: datos de un componente. `image`/`images` nombran imágenes; `pages`, claves de páginas. */
@@ -65,8 +65,8 @@ export type SeedPage = {
 }
 export type SeedContent = {
   tagline: string
-  categories: { key: string; title: string; slug: string; parent?: string }[]
-  menu: { label: string; url: string; children?: { label: string; page: string }[]; page?: string; category?: string }[]
+  categories: { key: string; title: string; slug: string; parent?: string; description?: string; image?: ImageKey }[]
+  menu: { label: string; url: string; children?: { label: string; page: string }[]; page?: string; category?: string; image?: ImageKey; text?: string }[]
   footer: { about: string; legal: string; columns: { title: string; links: { label: string; category?: string; page?: string }[] }[] }
   pages: SeedPage[]
 }
@@ -123,7 +123,12 @@ export function contentFor(locale: SiteLocale): SeedContent {
       { blockType: 'includes', heading: p(t("What's included", 'Qué incluye', 'O que inclui')),
         included: [t('6 nights of hotel accommodation', '6 noches de hotel', '6 noites de hotel'), t('Professional guide', 'Guía profesional', 'Guia profissional'), t('Shared transportation', 'Transporte compartido', 'Transporte compartilhado'), t('Entrance tickets', 'Entradas a los atractivos', 'Ingressos para as atrações'), t('Meals as per itinerary', 'Comidas según itinerario', 'Refeições conforme o itinerário'), t('Toritos de Pucará workshop', 'Taller de Toritos de Pucará', 'Oficina de Toritos de Pucará')].map(item => text(p(item))),
         excluded: [t('Travel insurance', 'Seguro de viaje', 'Seguro de viagem'), t('Beverages with meals', 'Bebidas en las comidas', 'Bebidas nas refeições'), t('Tips (optional)', 'Propinas (opcionales)', 'Gorjetas (opcionais)'), t('Domestic and international flights', 'Vuelos nacionales e internacionales', 'Voos nacionais e internacionais')].map(item => text(p(item))) },
+      { blockType: 'pricing', heading: p(t('Prices', 'Precios', 'Preços')), currency: 'USD',
+        text: p(t('Price per person, valid for bookings of at least two people.', 'Precio por persona, válido para reservas de al menos dos personas.', 'Preço por pessoa, válido para reservas de pelo menos duas pessoas.')),
+        rows: [{ label: p(t('From 2 travelers', 'Desde 2 viajeros', 'A partir de 2 viajantes')), price: 900, note: p(t('Shared services', 'Servicios compartidos', 'Serviços compartilhados')) }],
+        button: { label: p(t('Book now', 'Reservar ahora', 'Reservar agora')), url: whatsapp } },
       { blockType: 'gallery', heading: p(t('Places to visit', 'Lugares por visitar', 'Lugares para visitar')), images: ['cusco', 'qoricancha', 'sacsayhuaman', 'pisac', 'ollantaytambo', 'citadel', 'maras', 'vinicunca'] },
+      { blockType: 'map', heading: p(t('Where it happens', 'Dónde ocurre', 'Onde acontece')), latitude: -13.5320, longitude: -71.9675, zoom: 9, label: 'Cusco' },
       { blockType: 'faq', heading: p(t('Frequently asked questions', 'Preguntas frecuentes', 'Perguntas frequentes')), items: [
         { question: p(t('How much does the tour cost?', '¿Cuánto cuesta el tour?', 'Quanto custa o passeio?')), answer: p(t('From USD 900 per person, based on two travelers.', 'Desde USD 900 por persona, en base a dos viajeros.', 'A partir de USD 900 por pessoa, com base em dois viajantes.')) },
         { question: p(t('Is Machu Picchu included?', '¿Está incluido Machu Picchu?', 'Machu Picchu está incluído?')), answer: p(t('Yes, on day 4, after a night in Aguas Calientes.', 'Sí, el día 4, tras una noche en Aguas Calientes.', 'Sim, no dia 4, após uma noite em Aguas Calientes.')) },
@@ -160,7 +165,10 @@ export function contentFor(locale: SiteLocale): SeedContent {
       { blockType: 'includes', heading: p(t("What's included", 'Qué incluye', 'O que inclui')),
         included: [t('1 hotel night and 2 camp nights', '1 noche de hotel y 2 de campamento', '1 noite de hotel e 2 de acampamento'), t('Professional guide', 'Guía profesional', 'Guia profissional'), t('Transportation', 'Transporte', 'Transporte'), t('Machu Picchu ticket', 'Entrada a Machu Picchu', 'Ingresso para Machu Picchu')].map(item => text(p(item))),
         excluded: [t('Sleeping bag', 'Bolsa de dormir', 'Saco de dormir'), t('Travel insurance', 'Seguro de viaje', 'Seguro de viagem'), t('Tips (optional)', 'Propinas (opcionales)', 'Gorjetas (opcionais)')].map(item => text(p(item))) },
+      { blockType: 'pricing', heading: p(t('Prices', 'Precios', 'Preços')), currency: 'USD',
+        rows: [{ label: p(t('From 2 travelers', 'Desde 2 viajeros', 'A partir de 2 viajantes')), price: 530 }], button: { label: p(t('Book now', 'Reservar ahora', 'Reservar agora')), url: whatsapp } },
       { blockType: 'gallery', images: ['citadel', 'train', 'vinicunca'] },
+      { blockType: 'map', latitude: -13.1631, longitude: -72.5450, zoom: 10, label: 'Machu Picchu' },
       { blockType: 'faq', heading: p(t('Frequently asked questions', 'Preguntas frecuentes', 'Perguntas frequentes')), items: [
         { question: p(t('Do I need previous trekking experience?', '¿Necesito experiencia previa en trekking?', 'Preciso de experiência prévia em trekking?')), answer: p(t('Good physical condition and two days of acclimatization in Cusco are enough.', 'Basta buena condición física y dos días de aclimatación en Cusco.', 'Basta boa condição física e dois dias de aclimatação em Cusco.')) },
         { question: p(t('When is the best season?', '¿Cuál es la mejor temporada?', 'Qual é a melhor temporada?')), answer: p(t('From April to October, the dry season.', 'De abril a octubre, la temporada seca.', 'De abril a outubro, a estação seca.')) },
@@ -196,6 +204,14 @@ export function contentFor(locale: SiteLocale): SeedContent {
           'Janelas no teto e nas laterais abrem a vista para o rio Urubamba e a floresta nublada. A bordo: dança tradicional, desfile de peças de alpaca e lanches gourmet. Ida a partir de cerca de 90 a 120 USD.')),
         { list: [t('Extra-large windows, including the ceiling', 'Ventanas extragrandes, también en el techo', 'Janelas extragrandes, também no teto'), t('Every seat faces the scenery', 'Todos los asientos miran al paisaje', 'Todos os assentos voltados para a paisagem'), t('Gourmet snack and live show', 'Snack gourmet y espectáculo en vivo', 'Lanche gourmet e show ao vivo')].map(p) },
       ] },
+      { blockType: 'table', heading: p(t('Side by side', 'Frente a frente', 'Lado a lado')), caption: p(t('Expedition and Vistadome compared', 'Comparación entre Expedition y Vistadome', 'Comparação entre Expedition e Vistadome')),
+        columns: [p(t('Feature', 'Característica', 'Característica')), 'Expedition', 'Vistadome'].map(text),
+        rows: [
+          [t('Windows', 'Ventanas', 'Janelas'), t('Panoramic', 'Panorámicas', 'Panorâmicas'), t('Extra-large, also on the ceiling', 'Extragrandes, también en el techo', 'Extragrandes, também no teto')],
+          [t('Seats', 'Asientos', 'Assentos'), t('Face to face, shared table', 'Enfrentados, con mesa compartida', 'Frente a frente, com mesa compartilhada'), t('Facing the scenery', 'Orientados al paisaje', 'Voltados para a paisagem')],
+          [t('On board', 'A bordo', 'A bordo'), t('Snack and drink', 'Snack y bebida', 'Lanche e bebida'), t('Gourmet snack and live show', 'Snack gourmet y espectáculo en vivo', 'Lanche gourmet e show ao vivo')],
+          [t('One way, approx.', 'Ida, aprox.', 'Ida, aprox.'), t('60–80 USD', '60–80 USD', '60–80 USD'), t('90–120 USD', '90–120 USD', '90–120 USD')],
+        ].map(cells => ({ cells: cells.map(p).join('\n') })) },
       { blockType: 'cta', heading: p(t('Train tickets are included in our Machu Picchu tours', 'Los boletos de tren están incluidos en nuestros tours a Machu Picchu', 'As passagens de trem estão incluídas em nossos passeios a Machu Picchu')),
         button: { label: talk, url: whatsapp } },
       { blockType: 'page-cards', style: 'posts', heading: p(t('Keep reading', 'Siga leyendo', 'Continue lendo')), pages: ['what-to-bring'] },
@@ -264,6 +280,10 @@ export function contentFor(locale: SiteLocale): SeedContent {
         { title: p(t('Improved rural housing', 'Vivienda rural mejorada', 'Moradia rural melhorada')) },
         { title: p(t('Native plant botanical garden in Zurite', 'Jardín botánico de plantas nativas en Zurite', 'Jardim botânico de plantas nativas em Zurite')) },
       ] },
+      // Testimonios de muestra: se sustituyen por opiniones reales antes de publicar el sitio.
+      { blockType: 'testimonials', heading: p(t('What travelers say', 'Lo que dicen los viajeros', 'O que dizem os viajantes')), items: [1, 2, 3].map(index => ({
+        quote: p(t('Sample text: replace it with the real review of a traveler.', 'Texto de ejemplo: sustitúyalo por la opinión real de un viajero.', 'Texto de exemplo: substitua pela opinião real de um viajante.')),
+        author: p(t(`Traveler name ${index}`, `Nombre del viajero ${index}`, `Nome do viajante ${index}`)), origin: p(t('Country', 'País', 'País')), rating: 5 })) },
       { blockType: 'page-cards', style: 'posts', heading: p(t('Travel guide: discover Peru with Illapa', 'Guía de viaje: descubra el Perú con Illapa', 'Guia de viagem: descubra o Peru com a Illapa')),
         pages: ['vistadome', 'what-to-bring'], more: { label: p(t('Visit the travel guide', 'Ver la guía de viaje', 'Ver o guia de viagem')), url: '/blog/' } },
     ],
@@ -274,13 +294,16 @@ export function contentFor(locale: SiteLocale): SeedContent {
   return {
     tagline: p(t('Andean cultures, lived with those who keep them', 'Culturas andinas, vividas con quienes las mantienen', 'Culturas andinas, vividas com quem as mantém')),
     categories: [
-      { key: 'tours', title: p(t('Tours', 'Tours', 'Passeios')), slug: 'tours' },
-      { key: 'cultural', title: cultural, slug: p(t('cultural', 'culturales', 'culturais')), parent: 'tours' },
-      { key: 'trekking', title: trekking, slug: 'trekking', parent: 'tours' },
-      { key: 'blog', title: guide, slug: 'blog' },
+      { key: 'tours', title: p(t('Tours', 'Tours', 'Passeios')), slug: 'tours', image: 'machuPicchu',
+        description: p(t('Cultural journeys and treks through Cusco and Peru, in small groups with local guides.', 'Viajes culturales y caminatas por Cusco y el Perú, en grupos pequeños con guías locales.', 'Viagens culturais e trilhas por Cusco e pelo Peru, em grupos pequenos com guias locais.')) },
+      { key: 'cultural', title: cultural, slug: p(t('cultural', 'culturales', 'culturais')), parent: 'tours', image: 'moray' },
+      { key: 'trekking', title: trekking, slug: 'trekking', parent: 'tours', image: 'citadel' },
+      { key: 'blog', title: guide, slug: 'blog', image: 'blogTrain',
+        description: p(t('Practical advice to plan your trip to Peru.', 'Consejos prácticos para planificar su viaje al Perú.', 'Dicas práticas para planejar sua viagem ao Peru.')) },
     ],
     menu: [
-      { label: p(t('Tours', 'Tours', 'Passeios')), url: '/tours/', category: 'tours', children: [{ label: cusco7.title, page: 'cusco-7' }, { label: salkantay.title, page: 'salkantay-4' }] },
+      { label: p(t('Tours', 'Tours', 'Passeios')), url: '/tours/', category: 'tours', children: [{ label: cusco7.title, page: 'cusco-7' }, { label: salkantay.title, page: 'salkantay-4' }],
+        image: 'citadel', text: p(t('Machu Picchu, the Sacred Valley and the high Andes, at your own pace.', 'Machu Picchu, el Valle Sagrado y los Andes altos, a su ritmo.', 'Machu Picchu, o Vale Sagrado e os altos Andes, no seu ritmo.')) },
       { label: cultural, url: '', category: 'cultural' },
       { label: trekking, url: '', category: 'trekking' },
       { label: guide, url: '', category: 'blog' },

@@ -27,6 +27,8 @@ export interface InquiryConfig {
   trustedProxies: string[]
   rateLimit: number
   retentionDays?: number
+  /** Token del panel de administración para leer las consultas. Sin él, la lectura está cerrada. */
+  adminToken?: string
 }
 
 export function readConfig(env = process.env): InquiryConfig {
@@ -44,6 +46,7 @@ export function readConfig(env = process.env): InquiryConfig {
     trustedProxies: list('INQUIRY_TRUSTED_PROXIES'),
     rateLimit: positive(env.INQUIRY_RATE_LIMIT, 10)!,
     retentionDays: positive(env.INQUIRY_RETENTION_DAYS),
+    adminToken: (env.INQUIRY_ADMIN_TOKEN?.length ?? 0) >= 32 ? env.INQUIRY_ADMIN_TOKEN : undefined,
   }
   for (const origin of config.origins) {
     const url = new URL(origin)

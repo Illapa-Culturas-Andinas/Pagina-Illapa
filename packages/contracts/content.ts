@@ -12,6 +12,7 @@ export type SiteLocale = typeof siteLocales[number]
 export const componentTypes = [
   'hero', 'rich-text', 'stats', 'logos', 'features', 'page-cards', 'cta', 'tour-facts',
   'list', 'itinerary', 'includes', 'gallery', 'faq', 'image', 'contact',
+  'testimonials', 'pricing', 'map', 'video', 'table',
 ] as const
 export type ComponentType = typeof componentTypes[number]
 
@@ -57,10 +58,16 @@ export type Component =
   | Base<'faq', { heading?: string; items: { question: string; answer: string }[] }>
   | Base<'image', { image?: Image; caption?: string }>
   | Base<'contact', { heading?: string; text?: string; advisorName?: string; advisorRole?: string; advisorImage?: Image }>
+  | Base<'testimonials', { heading?: string; items: { quote: string; author: string; origin?: string; rating?: number; image?: Image }[] }>
+  | Base<'pricing', { heading?: string; text?: string; currency: string; rows: { label: string; price: number; note?: string }[]; button?: Link }>
+  | Base<'map', { heading?: string; text?: string; latitude: number; longitude: number; zoom: number; label?: string }>
+  | Base<'video', { heading?: string; provider: 'youtube' | 'vimeo'; videoId: string; title: string }>
+  | Base<'table', { heading?: string; caption?: string; columns: string[]; rows: string[][] }>
 
 export type ComponentOf<T extends ComponentType> = Extract<Component, { type: T }>
 
-export type MenuItem = Link & { children: Link[] }
+/** Entrada del menú. Con imagen o texto, su submenú se muestra como panel destacado. */
+export type MenuItem = Link & { children: Link[]; image?: Image; text?: string }
 
 export type PublicSite = {
   siteId: string
@@ -85,14 +92,28 @@ export type PublicPage = {
   category?: { title: string; path: string }
   publishedAt?: string
   seo: { title: string; description?: string; noindex: boolean }
+  /** Dirección pública completa de la página (canónica). */
+  url: string
+  /** La misma página en los otros sitios, para hreflang y el cambio de idioma. */
+  alternates: { locale: SiteLocale; url: string }[]
   components: Component[]
 }
 
 /** Respuesta de la vista previa: la misma página, proyectada desde el borrador guardado. */
 export type PreviewPage = { siteId: string; draft: boolean; page: PublicPage }
 
+/** Respuesta 404 de una página: si la ruta cambió, a dónde redirigir. */
+export type PageNotFound = { error: 'not_found'; redirect?: string }
+
+/** Rutas publicadas de un sitio, para el sitemap. */
+export type PublicPaths = { siteId: string; url: string; locale: SiteLocale; paths: { path: string; updatedAt: string }[] }
+
+/** Consulta que la web envía a la API (packages/contracts/inquiry-v1.openapi.json). */
+export type Inquiry = { siteId: string; name: string; email: string; message: string; website: '' }
+
 export const publicPaths = {
   site: '/api/public/site',
   page: '/api/public/page',
   preview: '/api/public/preview',
+  paths: '/api/public/paths',
 } as const

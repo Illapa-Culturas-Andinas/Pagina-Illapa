@@ -1,16 +1,27 @@
 import type { ReactNode } from 'react'
-import type { Component, ComponentOf, ComponentType, Link as LinkData, PageCard, TourFacts } from '../../../../packages/contracts/content.ts'
-import { longDate, price, type Messages } from '../lib/messages'
+import type { Component, ComponentOf, ComponentType, Link as LinkData, TourFacts } from '../../../../packages/contracts/content.ts'
+import { resolved } from '../lib/image'
+import { price, type Messages } from '../lib/messages'
 import { href, isExternal, type Market } from '../lib/sites'
+import { Card } from './card'
+import { InquiryForm } from './inquiry-form'
 import { Picture } from './picture'
 import { RichText } from './rich-text'
+import { TourFilter } from './tour-filter'
 
 /**
  * Un componente de presentación por cada tipo del catálogo del CMS. El CMS decide qué
  * componentes lleva la página, en qué orden y con qué datos; aquí solo se decide cómo
  * se ven. Añadir un tipo = añadirlo al contrato, al catálogo del CMS y a este registro.
  */
-export type BlockContext = { market: Market; text: Messages; site: { whatsapp?: string; email?: string }; first: boolean }
+export type BlockContext = {
+  market: Market; text: Messages; first: boolean
+  site: { whatsapp?: string; email?: string }
+  /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp. */
+  apiUrl?: string
+  /** La página es un listado de categoría: sus tarjetas de tours se pueden buscar y filtrar. */
+  listing: boolean
+}
 type Block<T extends ComponentType> = (props: { data: ComponentOf<T>; context: BlockContext }) => ReactNode
 
 function Action({ link, market, variant = 'solid' }: { link: LinkData; market: Market; variant?: 'solid' | 'ghost' | 'text' }) {
@@ -26,24 +37,6 @@ function FactsList({ facts, context }: { facts: TourFacts; context: BlockContext
     [text.group, facts.groupSize], [text.altitude, facts.maxAltitude], [text.difficulty, facts.difficulty],
   ]
   return <dl className="facts">{rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-}
-
-function Card({ card, style, context }: { card: PageCard; style: 'tours' | 'posts'; context: BlockContext }) {
-  const { text, market } = context
-  const facts = style === 'tours' ? card.facts : undefined
-  return <li className="card">
-    {card.image && <Picture image={card.image} className="card__image" />}
-    <div className="card__body">
-      {style === 'posts' && card.publishedAt && <time className="card__meta" dateTime={card.publishedAt}>{longDate(card.publishedAt, market.locale)}</time>}
-      {/* El título es el único enlace; su ::after cubre la tarjeta entera. */}
-      <h3 className="card__title"><a href={href(market, card.path)}>{card.title}</a></h3>
-      {facts?.route ? <p className="card__text">{facts.route}</p> : card.excerpt && <p className="card__text">{card.excerpt}</p>}
-      {facts && <p className="card__facts">
-        {facts.days && <span>{facts.days} {facts.days === 1 ? text.day : text.days}</span>}
-        {facts.priceFrom && <strong>{text.from} {price(facts.priceFrom, facts.currency, market.locale)}</strong>}
-      </p>}
-    </div>
-  </li>
 }
 
 const Hero: Block<'hero'> = ({ data, context }) => {
@@ -88,7 +81,10 @@ const PageCards: Block<'page-cards'> = ({ data, context }) => <section className
     <div><Heading>{data.heading}</Heading>{data.text && <p className="section__lead">{data.text}</p>}</div>
     {data.more && <Action link={data.more} market={context.market} variant="text" />}
   </div>
-  <ul className="cards">{data.items.map(card => <Card key={card.path} card={card} style={data.style} context={context} />)}</ul>
+  {context.listing && data.style === 'tours'
+    // Los datos pasan a un componente de cliente: las imágenes van con su dirección completa.
+    ? <TourFilter cards={data.items.map(card => ({ ...card, image: resolved(card.image) }))} market={context.market} text={context.text} />
+    : <ul className="cards">{data.items.map(card => <Card key={card.path} card={card} style={data.style} market={context.market} text={context.text} />)}</ul>}
 </section>
 
 const Cta: Block<'cta'> = ({ data, context }) => <section className={`cta${data.image ? ' cta--image' : ''}`}>
@@ -162,8 +158,9 @@ const Contact: Block<'contact'> = ({ data, context }) => {
           <span><strong>{data.advisorName}</strong>{data.advisorRole && <><br />{data.advisorRole}</>}</span>
         </p>}
       </div>
-      {/* Formulario nativo: abre WhatsApp con el mensaje escrito. No guarda datos en ningún servidor. */}
-      {site.whatsapp ? <form className="contact__form" action={`https://wa.me/${site.whatsapp}`} method="get" target="_blank">
+      {/* Con la API de consultas, la consulta se guarda y el equipo la lee en el CMS. Sin ella, un
+          formulario nativo abre WhatsApp con el mensaje escrito. */}
+      {context.apiUrl ? <InquiryForm apiUrl={context.apiUrl} siteId={context.market.siteId} whatsapp={site.whatsapp} text={text} /> : site.whatsapp ? <form className="contact__form" action={`https://wa.me/${site.whatsapp}`} method="get" target="_blank">
         <label htmlFor={`message-${data.id}`}>{text.message}</label>
         <textarea id={`message-${data.id}`} name="text" rows={5} required aria-describedby={`hint-${data.id}`} />
         <p id={`hint-${data.id}`} className="contact__hint">{text.messageHint}</p>
@@ -173,9 +170,67 @@ const Contact: Block<'contact'> = ({ data, context }) => {
   </section>
 }
 
+const Testimonials: Block<'testimonials'> = ({ data, context }) => <section className="section wrap">
+  <Heading>{data.heading}</Heading>
+  <ul className="testimonials">{data.items.map((item, index) => <li key={index}>
+    <figure>
+      {item.rating && <p className="testimonials__rating" aria-label={`${item.rating} ${context.text.rating}`}>{'★'.repeat(item.rating)}<span aria-hidden="true">{'★'.repeat(5 - item.rating)}</span></p>}
+      <blockquote>{item.quote}</blockquote>
+      <figcaption>{item.image && <Picture image={item.image} />}<span><strong>{item.author}</strong>{item.origin && <><br />{item.origin}</>}</span></figcaption>
+    </figure>
+  </li>)}</ul>
+</section>
+
+const Pricing: Block<'pricing'> = ({ data, context }) => <section className="section section--narrow wrap" id="prices">
+  <Heading>{data.heading}</Heading>
+  {data.text && <p className="section__lead">{data.text}</p>}
+  <table className="pricing">
+    <thead><tr><th scope="col">{context.text.group}</th><th scope="col">{context.text.priceFor}</th></tr></thead>
+    <tbody>{data.rows.map((row, index) => <tr key={index}>
+      <th scope="row">{row.label}{row.note && <small>{row.note}</small>}</th><td>{price(row.price, data.currency, context.market.locale)}</td>
+    </tr>)}</tbody>
+  </table>
+  {data.button && <p className="pricing__action"><Action link={data.button} market={context.market} /></p>}
+</section>
+
+const MapBlock: Block<'map'> = ({ data, context }) => {
+  // Mapa de OpenStreetMap: un marco con el lugar marcado; no carga guiones de terceros.
+  const span = 360 / 2 ** data.zoom, { latitude: lat, longitude: lon } = data
+  const box = [lon - span, lat - span / 2, lon + span, lat + span / 2].map(value => value.toFixed(5)).join(',')
+  return <section className="section wrap">
+    <Heading>{data.heading}</Heading>
+    {data.text && <p className="section__lead">{data.text}</p>}
+    <div className="map">
+      <iframe title={data.label ?? data.heading ?? context.text.map} loading="lazy" referrerPolicy="no-referrer" src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat},${lon}`} />
+      <a className="button button--text" href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=${data.zoom}/${lat}/${lon}`} target="_blank" rel="noopener noreferrer">{context.text.map}{data.label ? `: ${data.label}` : ''}</a>
+    </div>
+  </section>
+}
+
+const Video: Block<'video'> = ({ data }) => <section className="section wrap">
+  <Heading>{data.heading}</Heading>
+  <div className="video">
+    <iframe title={data.title} loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture"
+      src={data.provider === 'youtube' ? `https://www.youtube-nocookie.com/embed/${data.videoId}` : `https://player.vimeo.com/video/${data.videoId}`} />
+  </div>
+</section>
+
+const Table: Block<'table'> = ({ data }) => <section className="section wrap">
+  <Heading>{data.heading}</Heading>
+  {/* En pantallas estrechas la tabla se desplaza dentro de su marco, sin romper la página. */}
+  <div className="table" role="region" tabIndex={0} aria-label={data.caption ?? data.heading}>
+    <table>
+      {data.caption && <caption>{data.caption}</caption>}
+      <thead><tr>{data.columns.map((column, index) => <th key={index} scope="col">{column}</th>)}</tr></thead>
+      <tbody>{data.rows.map((row, index) => <tr key={index}>{row.map((cell, position) => position === 0 ? <th key={position} scope="row">{cell}</th> : <td key={position}>{cell}</td>)}</tr>)}</tbody>
+    </table>
+  </div>
+</section>
+
 const registry: { [T in ComponentType]: Block<T> } = {
   hero: Hero, 'rich-text': Text, stats: Stats, logos: Logos, features: Features, 'page-cards': PageCards, cta: Cta, 'tour-facts': Facts,
   list: List, itinerary: Itinerary, includes: Includes, gallery: Gallery, faq: Faq, image: ImageBlock, contact: Contact,
+  testimonials: Testimonials, pricing: Pricing, map: MapBlock, video: Video, table: Table,
 }
 
 export function Blocks({ components, context }: { components: Component[]; context: Omit<BlockContext, 'first'> }) {

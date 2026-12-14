@@ -25,7 +25,7 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 
    ```sh
    cp .env.example .env
-   for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD PAYLOAD_SECRET; do
+   for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD ILLAPA_DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET INQUIRY_ADMIN_TOKEN; do
      sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
    done
    ```
@@ -50,9 +50,12 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 | --- | --- |
 | CMS (panel) | http://localhost:3001/admin |
 | Web | http://localhost:3000 (inglés), `/es/` y `/pt/` |
-| API | http://localhost:3002/v1/health |
+| API | http://localhost:3002/v1/health · recibe las consultas del formulario de la web |
+| Sitemap | http://localhost:3000/sitemap.xml |
 
-Compose crea cuatro contenedores (`postgres`, `cms`, `web`, `api`), uno temporal de migración y dos volúmenes: `illapa_pgdata` (base de datos) e `illapa_media` (imágenes subidas). PostgreSQL no publica ningún puerto.
+Compose crea cuatro contenedores (`postgres`, `cms`, `web`, `api`), uno temporal de migración y dos volúmenes: `illapa_pgdata` (las dos bases: la del CMS y la de la API) e `illapa_media` (imágenes subidas). PostgreSQL no publica ningún puerto.
+
+Para que «¿Olvidó su contraseña?» envíe correos, defina `SMTP_HOST` (y `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`) en `.env`. Sin ellas no se envía nada.
 
 ```sh
 docker compose ps                 # estado
