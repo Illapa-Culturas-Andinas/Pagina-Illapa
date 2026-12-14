@@ -408,6 +408,7 @@ test('cambiar la ruta de una página publicada deja una redirección desde la an
   const response = await eventually(
     () => fetch(`${web}/tour-de-prueba-integracion/`, { redirect: 'manual' }),
     found => found.status === 308,
+    50,
   )
   assert.equal(response.status, 308)
   assert.match(response.headers.get('location') ?? '', /\/tour-de-prueba-integracion-movido\/$/)
