@@ -1,6 +1,5 @@
 .git
 .github
-.claude
 docs
 *.md
 *.pdf
@@ -8,8 +7,6 @@ docs
 **/.next
 **/dist
 **/coverage
-**/test-results
-**/playwright-report
 **/*.tsbuildinfo
 **/*.log
 **/.env
