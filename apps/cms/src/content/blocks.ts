@@ -21,7 +21,8 @@ const button = (name: string, label: Label): Field => ({
 })
 const rows = (name: string, label: Label, row: Label, fields: Field[], maxRows = 60): Field => ({
   name, label, type: 'array', maxRows, labels: { singular: row, plural: label }, fields,
-  admin: { initCollapsed: true, components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
+  // Las filas se muestran abiertas: una fila recién añadida debe enseñar sus campos (el bloque entero ya se pliega).
+  admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
 })
 const lines = (name: string, label: Label): Field => rows(name, label, l('Elemento', 'Item', 'Item'), [text('text', l('Texto', 'Text', 'Texto'), { required: true })])
 

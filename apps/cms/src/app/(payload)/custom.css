@@ -93,3 +93,8 @@ body[data-illapa-template] #field-components .clipboard-action__popup { display:
 .illapa-inquiries__remove, .illapa-inquiries__confirm button { padding: 0.2rem 0.6rem; border: 1px solid var(--theme-elevation-200); border-radius: var(--style-radius-s); background: none; color: inherit; font: inherit; cursor: pointer; }
 .illapa-inquiries__remove:hover, .illapa-inquiries__confirm button:first-of-type { border-color: var(--theme-error-500); color: var(--theme-error-500); }
 .illapa-inquiries__confirm { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+/* Plantilla: cada fila es un solo selector; se muestra abierta y compacta. */
+#field-slots .array-field__row .collapsible__content { padding: 0.5rem 1rem 0.75rem; }
+#field-slots .array-field__row .field-type.select > .field-label { display: none; }
+#field-slots .array-field__row .render-fields { margin: 0; }

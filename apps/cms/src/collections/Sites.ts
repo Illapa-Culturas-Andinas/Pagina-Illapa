@@ -44,7 +44,7 @@ export const Sites: CollectionConfig = {
       { name: 'logo', label: l('Logotipo', 'Logo', 'Logotipo'), type: 'upload', relationTo: 'media' },
     ] },
     { label: l('Menú', 'Menu', 'Menu'), fields: [
-      { name: 'menu', label: l('Menú principal', 'Main menu', 'Menu principal'), type: 'array', maxRows: 10, admin: { initCollapsed: true, components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
+      { name: 'menu', label: l('Menú principal', 'Main menu', 'Menu principal'), type: 'array', maxRows: 10, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
         labels: { singular: l('Entrada', 'Item', 'Item'), plural: l('Entradas', 'Items', 'Itens') },
         fields: [...link,
           { type: 'row', fields: [
@@ -56,7 +56,7 @@ export const Sites: CollectionConfig = {
     ] },
     { label: l('Pie de página', 'Footer', 'Rodapé'), fields: [
       { name: 'footerAbout', label: l('Texto sobre la empresa', 'About text', 'Texto sobre a empresa'), type: 'textarea' },
-      { name: 'footerColumns', label: l('Columnas de enlaces', 'Link columns', 'Colunas de links'), type: 'array', maxRows: 4, admin: { initCollapsed: true, components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
+      { name: 'footerColumns', label: l('Columnas de enlaces', 'Link columns', 'Colunas de links'), type: 'array', maxRows: 4, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } },
         labels: { singular: l('Columna', 'Column', 'Coluna'), plural: l('Columnas', 'Columns', 'Colunas') },
         fields: [{ name: 'title', label: l('Título', 'Title', 'Título'), type: 'text', required: true },
           { name: 'links', label: l('Enlaces', 'Links', 'Links'), type: 'array', maxRows: 12, fields: link, admin: { components: { RowLabel: '/admin/ItemLabel#ItemLabel' } } }] },

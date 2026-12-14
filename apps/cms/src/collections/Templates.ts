@@ -48,7 +48,7 @@ export const Templates: CollectionConfig = {
     { name: 'preview', type: 'ui', admin: { components: { Field: '/admin/TemplatePreview#TemplatePreview' } } },
     { name: 'slots', label: l('Componentes', 'Components', 'Componentes'), type: 'array', required: true, minRows: 1, maxRows: 40,
       labels: { singular: l('Componente', 'Component', 'Componente'), plural: l('Componentes', 'Components', 'Componentes') },
-      admin: { initCollapsed: true, components: { RowLabel: '/admin/SlotLabel#SlotLabel' },
+      admin: { components: { RowLabel: '/admin/SlotLabel#SlotLabel' },
         description: l('Arrastre para cambiar el orden. Quitar un componente lo retira de todas las páginas de esta plantilla.', 'Drag to change the order. Removing a component removes it from every page of this template.', 'Arraste para mudar a ordem. Remover um componente o retira de todas as páginas deste modelo.') },
       fields: [
         { name: 'component', label: l('Componente', 'Component', 'Componente'), type: 'select', required: true,
