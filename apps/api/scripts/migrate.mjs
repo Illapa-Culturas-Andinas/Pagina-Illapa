@@ -17,9 +17,9 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
         "SELECT current_database() AS name, shobj_description(oid,'pg_database') AS marker FROM pg_database WHERE datname=current_database()",
       )
       if (
-        disposableDatabase !== 'illapa_ter32_test' ||
+        disposableDatabase !== 'api_ter32_test' ||
         result.rows[0].name !== disposableDatabase ||
-        result.rows[0].marker !== 'illapa:ter32:disposable'
+        result.rows[0].marker !== 'api:ter32:disposable'
       ) {
         throw new Error('Rollback requires attested disposable database')
       }

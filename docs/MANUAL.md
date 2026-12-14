@@ -69,6 +69,8 @@ Si cambia su slug o su categoría superior, las rutas de sus páginas y subcateg
 
 ## Medios
 
+Cada imagen la puede cambiar o borrar quien la subió; el administrador, todas.
+
 Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores. En **Texto alternativo por idioma** puede escribirlo en inglés, español y portugués; cada sitio usa el suyo.
 
 ## Sitios (menú, pie y contacto)
@@ -82,6 +84,16 @@ En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (co
 ## Políticas (solo administrador)
 
 En **Políticas** se decide si los editores pueden reordenar las plantillas. Como las plantillas son comunes a todos los sitios, un cambio de orden afecta a todos los mercados.
+
+## Papelera
+
+Al borrar una página, va a la papelera: deja de verse en la web y en los listados, pero se puede **restaurar** desde la vista «Papelera» de la lista de páginas. Desde ahí también se elimina de forma definitiva.
+
+## Verificación en dos pasos
+
+En **Mi cuenta** (el avatar, arriba a la derecha) puede activar la verificación en dos pasos: añada la clave que se muestra a su aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y confirme con un código. Desde entonces, al entrar escribirá además el código de 6 dígitos en el campo «Código de verificación» de la pantalla de acceso.
+
+Si pierde el teléfono, un administrador puede restablecerla desde la ficha de su usuario.
 
 ## Usuarios (solo administrador)
 

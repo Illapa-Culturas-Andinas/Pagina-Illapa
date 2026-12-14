@@ -25,7 +25,7 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 
    ```sh
    cp .env.example .env
-   for v in POSTGRES_PASSWORD ILLAPA_DB_OWNER_PASSWORD ILLAPA_DB_APP_PASSWORD ILLAPA_DB_READONLY_PASSWORD ILLAPA_DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET INQUIRY_ADMIN_TOKEN REVALIDATE_SECRET; do
+   for v in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_READONLY_PASSWORD DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET INQUIRY_ADMIN_TOKEN REVALIDATE_SECRET; do
      sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
    done
    ```
@@ -40,8 +40,8 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 
    ```sh
    docker compose run --rm \
-     -e ILLAPA_ADMIN_EMAIL=usted@ejemplo.com -e ILLAPA_ADMIN_PASSWORD='una-contraseña-larga' \
-     cms pnpm --filter @illapa/cms seed
+     -e SEED_ADMIN_EMAIL=usted@ejemplo.com -e SEED_ADMIN_PASSWORD='una-contraseña-larga' \
+     cms pnpm seed
    ```
 
 Cada pieza corre en su contenedor, como lo hará en producción; aquí cada mercado tiene un puerto en lugar de un dominio:
@@ -56,7 +56,7 @@ Cada pieza corre en su contenedor, como lo hará en producción; aquí cada merc
 | `postgres` | sin puerto publicado            | red interna                      |
 | `backup`   | —                               | respaldos programados            |
 
-Volúmenes: `illapa_pgdata` (las dos bases), `illapa_media` (imágenes subidas) e `illapa_backups` (respaldos).
+Volúmenes: `platform_pgdata` (las dos bases), `platform_media` (imágenes subidas) e `platform_backups` (respaldos).
 
 ```sh
 docker compose ps                 # estado
@@ -68,7 +68,7 @@ docker compose down -v            # detener y BORRAR bases, imágenes y respaldo
 
 ### Para pasar a dominios reales
 
-Ponga delante un proxy con HTTPS y cambie en `.env` las direcciones públicas: `CMS_PUBLIC_URL`, `API_PUBLIC_URL` e `ILLAPA_WEB_URL_EN/ES/PT`; después actualice la «Dirección pública» de cada sitio en el panel. Con `CMS_PUBLIC_URL` en `https://` la cookie de sesión pasa a ser segura. `SITE_INDEXABLE=true` abre la indexación.
+Ponga delante un proxy con HTTPS y cambie en `.env` las direcciones públicas: `CMS_PUBLIC_URL`, `API_PUBLIC_URL` e `WEB_URL_EN/ES/PT`; después actualice la «Dirección pública» de cada sitio en el panel. Con `CMS_PUBLIC_URL` en `https://` la cookie de sesión pasa a ser segura. `SITE_INDEXABLE=true` abre la indexación.
 
 ### Correo
 
@@ -95,14 +95,14 @@ pnpm dev:web   # puerto 3000; sirve el sitio de SITE_ID (apps/web/.env.example)
 pnpm dev:api   # puerto 3002
 ```
 
-| Comprobación                                        | Comando                                                                                                                            |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Formato                                             | `pnpm format:check` (`pnpm format` lo corrige)                                                                                     |
-| Estilo y tipos                                      | `pnpm lint` · `pnpm typecheck`                                                                                                     |
-| Pruebas unitarias                                   | `pnpm test`                                                                                                                        |
-| Contratos OpenAPI                                   | `pnpm openapi:validate`                                                                                                            |
-| Compilación                                         | `pnpm build`                                                                                                                       |
-| Dependencias con avisos de seguridad                | `pnpm audit --prod`                                                                                                                |
-| Extremo a extremo (plataforma en marcha y sembrada) | `node --test apps/cms/test/platform.integration.mjs` con las variables `ILLAPA_ADMIN_*`, `ILLAPA_EDITOR_*` e `INQUIRY_ADMIN_TOKEN` |
+| Comprobación                                        | Comando                                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Formato                                             | `pnpm format:check` (`pnpm format` lo corrige)                                                                                 |
+| Estilo y tipos                                      | `pnpm lint` · `pnpm typecheck`                                                                                                 |
+| Pruebas unitarias                                   | `pnpm test`                                                                                                                    |
+| Contratos OpenAPI                                   | `pnpm openapi:validate`                                                                                                        |
+| Compilación                                         | `pnpm build`                                                                                                                   |
+| Dependencias con avisos de seguridad                | `pnpm audit --prod`                                                                                                            |
+| Extremo a extremo (plataforma en marcha y sembrada) | `node --test apps/cms/test/platform.integration.mjs` con las variables `SEED_ADMIN_*`, `SEED_EDITOR_*` e `INQUIRY_ADMIN_TOKEN` |
 
-Al cambiar una colección del CMS: `pnpm --filter @illapa/cms generate:types` y `pnpm --filter @illapa/cms migrate:create <nombre>`. El esquema solo cambia con migraciones versionadas.
+Al cambiar una colección del CMS: `pnpm --filter @platform/cms generate:types` y `pnpm --filter @platform/cms migrate:create <nombre>`. El esquema solo cambia con migraciones versionadas.

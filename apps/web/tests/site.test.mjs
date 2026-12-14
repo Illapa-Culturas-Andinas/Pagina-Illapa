@@ -10,7 +10,7 @@ test('cada despliegue sirve un sitio: el de SITE_ID, con el idioma que declara e
   assert.deepEqual(marketOf({ locale: 'pt' }), { siteId: 'acme-fr', locale: 'pt' })
   assert.deepEqual(marketOf(null), { siteId: 'acme-fr', locale: 'en' }, 'sin CMS, un idioma por defecto')
   delete process.env.SITE_ID
-  assert.equal(siteId(), 'illapa-en')
+  assert.equal(siteId(), 'main')
 })
 
 test('rutas e identificación de enlaces externos', () => {

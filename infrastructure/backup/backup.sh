@@ -6,8 +6,8 @@ dir=/backups
 keep="${BACKUP_KEEP:-7}"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 
-PGPASSWORD="$ILLAPA_DB_READONLY_PASSWORD" pg_dump -h postgres -U illapa_readonly -Fc illapa_cms > "$dir/cms-$stamp.dump.part"
-PGPASSWORD="$ILLAPA_DB_API_PASSWORD" pg_dump -h postgres -U illapa_api -Fc illapa_api > "$dir/api-$stamp.dump.part"
+PGPASSWORD="$DB_READONLY_PASSWORD" pg_dump -h postgres -U cms_readonly -Fc cms > "$dir/cms-$stamp.dump.part"
+PGPASSWORD="$DB_API_PASSWORD" pg_dump -h postgres -U inquiry_api -Fc inquiry_api > "$dir/api-$stamp.dump.part"
 tar -czf "$dir/media-$stamp.tar.gz.part" -C /media .
 # Solo un respaldo completo recibe su nombre definitivo.
 for kind in cms api; do mv "$dir/$kind-$stamp.dump.part" "$dir/$kind-$stamp.dump"; done

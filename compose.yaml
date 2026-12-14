@@ -4,11 +4,11 @@
 #   docker compose up -d --build     arranca todo (migra las bases antes de iniciar los servicios)
 #   docker compose down              detiene y elimina los contenedores; los datos se conservan
 # Volúmenes: la base de datos, las imágenes subidas y los respaldos.
-name: illapa
+name: platform
 
 # Las tres imágenes salen del mismo Dockerfile; cada servicio usa la suya.
 x-app: &app
-  image: illapa-cms:local
+  image: platform-cms:local
   build: { context: ., target: cms }
   restart: unless-stopped
   # Mínimo privilegio: usuario sin root (lo fija la imagen), sin capacidades y sin escalada.
@@ -17,7 +17,7 @@ x-app: &app
 
 x-web: &web
   <<: *app
-  image: illapa-web:local
+  image: platform-web:local
   build: { context: ., target: web }
   depends_on:
     cms: { condition: service_healthy }
@@ -50,23 +50,23 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: illapa
-      POSTGRES_DB: illapa_cms
+      POSTGRES_USER: postgres
+      POSTGRES_DB: cms
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
       # roles.sql las lee solo en la primera inicialización del volumen.
-      ILLAPA_DB_OWNER_PASSWORD: ${ILLAPA_DB_OWNER_PASSWORD:?Defina ILLAPA_DB_OWNER_PASSWORD en .env}
-      ILLAPA_DB_APP_PASSWORD: ${ILLAPA_DB_APP_PASSWORD:?Defina ILLAPA_DB_APP_PASSWORD en .env}
-      ILLAPA_DB_READONLY_PASSWORD: ${ILLAPA_DB_READONLY_PASSWORD:?Defina ILLAPA_DB_READONLY_PASSWORD en .env}
-      ILLAPA_DB_API_PASSWORD: ${ILLAPA_DB_API_PASSWORD:?Defina ILLAPA_DB_API_PASSWORD en .env}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Defina DB_OWNER_PASSWORD en .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD en .env}
+      DB_READONLY_PASSWORD: ${DB_READONLY_PASSWORD:?Defina DB_READONLY_PASSWORD en .env}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?Defina DB_API_PASSWORD en .env}
     # Sin puerto publicado: a la base solo llegan los servicios de esta red.
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infrastructure/database/roles.sql:/docker-entrypoint-initdb.d/10-illapa-roles.sql:ro
+      - ./infrastructure/database/roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
       # Para el ensayo de restauración (verify-restore.sh).
       - backups:/backups:ro
       - ./infrastructure/backup:/scripts:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U illapa -d illapa_cms']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d cms']
       interval: 5s
       timeout: 3s
       retries: 18
@@ -75,7 +75,7 @@ services:
   # Se ejecuta en cada `up`, es idempotente y termina; nada arranca si falla. Es el único paso
   # que corre como root, y solo para dejar el volumen de imágenes a nombre del usuario `node`.
   migrate:
-    image: illapa-cms:local
+    image: platform-cms:local
     build: { context: ., target: cms }
     restart: 'no'
     user: root
@@ -83,16 +83,21 @@ services:
       postgres: { condition: service_healthy }
     environment:
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Defina PAYLOAD_SECRET en .env}
-      DATABASE_URL: postgresql://illapa_owner:${ILLAPA_DB_OWNER_PASSWORD}@postgres:5432/illapa_cms
-      INQUIRY_DATABASE_URL: &api-db postgresql://illapa_api:${ILLAPA_DB_API_PASSWORD}@postgres:5432/illapa_api
+      DATABASE_URL: postgresql://cms_owner:${DB_OWNER_PASSWORD}@postgres:5432/cms
     volumes:
-      - media:/var/lib/illapa/media
-    command:
-      [
-        'sh',
-        '-c',
-        'chown -R node:node /var/lib/illapa/media && pnpm --filter @illapa/cms migrate && node apps/api/scripts/migrate.mjs up',
-      ]
+      - media:/var/lib/cms/media
+    command: ['sh', '-c', 'chown -R node:node /var/lib/cms/media && pnpm migrate']
+
+  # Esquema de la base propia de la API.
+  migrate-api:
+    image: platform-api:local
+    build: { context: ., target: api }
+    restart: 'no'
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      INQUIRY_DATABASE_URL: &api-db postgresql://inquiry_api:${DB_API_PASSWORD}@postgres:5432/inquiry_api
+    command: ['node', 'apps/api/scripts/migrate.mjs', 'up']
 
   cms:
     <<: *app
@@ -100,20 +105,23 @@ services:
       migrate: { condition: service_completed_successfully }
     environment:
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Defina PAYLOAD_SECRET en .env}
-      ILLAPA_MEDIA_DIR: /var/lib/illapa/media
+      MEDIA_DIR: /var/lib/cms/media
       # Rol de ejecución: lee y escribe datos, no puede cambiar el esquema.
-      DATABASE_URL: postgresql://illapa_app:${ILLAPA_DB_APP_PASSWORD}@postgres:5432/illapa_cms
+      DATABASE_URL: postgresql://cms_app:${DB_APP_PASSWORD}@postgres:5432/cms
       # Nombre de la organización en el panel y en los correos.
       CMS_BRAND_NAME: ${CMS_BRAND_NAME:-Illapa}
       # Dirección pública del CMS: enlaces de los correos y cookie de sesión segura si es https.
       CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-http://localhost:3001}
       # Direcciones de cada mercado que se guardan al sembrar el contenido inicial.
-      ILLAPA_WEB_URL_EN: ${ILLAPA_WEB_URL_EN:-http://localhost:3000}
-      ILLAPA_WEB_URL_ES: ${ILLAPA_WEB_URL_ES:-http://localhost:3003}
-      ILLAPA_WEB_URL_PT: ${ILLAPA_WEB_URL_PT:-http://localhost:3004}
+      WEB_URL_EN: ${WEB_URL_EN:-http://localhost:3000}
+      WEB_URL_ES: ${WEB_URL_ES:-http://localhost:3003}
+      WEB_URL_PT: ${WEB_URL_PT:-http://localhost:3004}
       # Webs a las que avisar (por la red interna) cuando cambia el contenido publicado.
       WEB_REVALIDATE_URLS: http://web-en:3000,http://web-es:3000,http://web-pt:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
+      # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.
+      PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-600}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       # Consultas de la web: el CMS las lee de la API con este token compartido.
       INQUIRY_API_URL: http://api:3002
       INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
@@ -126,7 +134,7 @@ services:
     ports:
       - '127.0.0.1:3001:3001'
     volumes:
-      - media:/var/lib/illapa/media
+      - media:/var/lib/cms/media
     healthcheck:
       test:
         [
@@ -142,10 +150,10 @@ services:
 
   api:
     <<: *app
-    image: illapa-api:local
+    image: platform-api:local
     build: { context: ., target: api }
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      migrate-api: { condition: service_completed_successfully }
     environment:
       PORT: '3002'
       HOST: 0.0.0.0
@@ -154,7 +162,7 @@ services:
       INQUIRY_DATABASE_URL: *api-db
       INQUIRY_SITE_IDS: ${INQUIRY_SITE_IDS:-illapa-en,illapa-es,illapa-pt}
       # Solo acepta consultas enviadas desde las webs de los mercados.
-      INQUIRY_ORIGINS: ${ILLAPA_WEB_URL_EN:-http://localhost:3000},${ILLAPA_WEB_URL_ES:-http://localhost:3003},${ILLAPA_WEB_URL_PT:-http://localhost:3004}
+      INQUIRY_ORIGINS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004}
       INQUIRY_HASH_SECRET: ${INQUIRY_HASH_SECRET:?Defina INQUIRY_HASH_SECRET en .env}
       INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
       # Aviso a ventas por correo de cada consulta (opcional): destinatarios separados por comas.
@@ -181,15 +189,15 @@ services:
   # Un despliegue de la web por mercado. Es el mismo código; cambia el sitio que sirve.
   web-en:
     <<: *web
-    environment: { <<: *web-env, SITE_ID: illapa-en, SITE_PUBLIC_URL: '${ILLAPA_WEB_URL_EN:-http://localhost:3000}' }
+    environment: { <<: *web-env, SITE_ID: illapa-en, SITE_PUBLIC_URL: '${WEB_URL_EN:-http://localhost:3000}' }
     ports: ['127.0.0.1:3000:3000']
   web-es:
     <<: *web
-    environment: { <<: *web-env, SITE_ID: illapa-es, SITE_PUBLIC_URL: '${ILLAPA_WEB_URL_ES:-http://localhost:3003}' }
+    environment: { <<: *web-env, SITE_ID: illapa-es, SITE_PUBLIC_URL: '${WEB_URL_ES:-http://localhost:3003}' }
     ports: ['127.0.0.1:3003:3000']
   web-pt:
     <<: *web
-    environment: { <<: *web-env, SITE_ID: illapa-pt, SITE_PUBLIC_URL: '${ILLAPA_WEB_URL_PT:-http://localhost:3004}' }
+    environment: { <<: *web-env, SITE_ID: illapa-pt, SITE_PUBLIC_URL: '${WEB_URL_PT:-http://localhost:3004}' }
     ports: ['127.0.0.1:3004:3000']
 
   # Respaldos programados de las dos bases y de las imágenes (infrastructure/backup).
@@ -199,8 +207,8 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     environment:
-      ILLAPA_DB_READONLY_PASSWORD: ${ILLAPA_DB_READONLY_PASSWORD}
-      ILLAPA_DB_API_PASSWORD: ${ILLAPA_DB_API_PASSWORD}
+      DB_READONLY_PASSWORD: ${DB_READONLY_PASSWORD}
+      DB_API_PASSWORD: ${DB_API_PASSWORD}
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_KEEP: ${BACKUP_KEEP:-7}
     volumes:

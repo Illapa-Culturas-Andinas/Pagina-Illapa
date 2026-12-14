@@ -41,7 +41,7 @@ Una página sin plantilla es libre: sus componentes se añaden y ordenan en la p
 1. `packages/contracts/content.ts`: su nombre en `componentTypes` y sus datos en `Component`.
 2. `apps/cms/src/catalog/<tipo>.ts`: sus campos en el panel (con etiquetas en los tres idiomas) y su proyección al contrato; se registra en `catalog/index.ts`.
 3. `apps/web/src/components/blocks/<tipo>/`: su componente y su hoja de estilos; se registra en `blocks/index.tsx`.
-4. `pnpm --filter @illapa/cms generate:types` y `migrate:create <nombre>`.
+4. `pnpm --filter @platform/cms generate:types` y `migrate:create <nombre>`.
 
 TypeScript falla si falta algún paso: el catálogo del CMS y el registro de la web exigen todos los tipos del contrato.
 
@@ -88,7 +88,7 @@ El CMS entrega los componentes en el orden de la plantilla y la web decide dónd
 
 ## Despliegue
 
-Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. Un solo `Dockerfile` produce tres imágenes: la del CMS (con el código fuente, porque también migra y siembra), la de la web (solo el servidor compilado) y la de la API (solo el código compilado y sus dependencias de producción). La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
+Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. Un solo `Dockerfile` produce tres imágenes: la del CMS (el panel compilado, el código de sus colecciones —lo leen las migraciones y la siembra— y sus dependencias de producción), la de la web (solo el servidor compilado) y la de la API (solo el código compilado y sus dependencias de producción). La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
 
 Los contenedores de la aplicación corren con un usuario sin privilegios, sin capacidades de Linux y sin posibilidad de escalar. PostgreSQL no publica puertos: solo lo alcanzan los servicios de la red interna.
 
@@ -103,7 +103,10 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 - Contraseñas de 12 caracteres o más y bloqueo tras 5 intentos fallidos.
 - La biblioteca no admite SVG, y los archivos subidos se sirven con una política que impide ejecutar nada.
 - El panel no se puede enmarcar; la web solo carga recursos de su CMS, su API y los proveedores de mapa y vídeo, y solo el CMS puede enmarcar la vista previa.
-- Los endpoints públicos del CMS limitan las peticiones por origen (`PUBLIC_RATE_LIMIT`, 600 por minuto); pasado el límite responden 429. El origen es la IP que declara `X-Forwarded-For`: el proxy de producción debe fijar esa cabecera, no reenviar la del cliente.
+- Los endpoints públicos del CMS limitan las peticiones por origen (`PUBLIC_RATE_LIMIT`, 600 por minuto); pasado el límite responden 429. El origen es la IP que añadió a `X-Forwarded-For` el último proxy de confianza (`TRUSTED_PROXY_HOPS`, 1 por defecto), nunca la que escribe el cliente al principio de la lista.
+- **Verificación en dos pasos** opcional por cuenta (códigos TOTP de cualquier aplicación de autenticación). La clave se guarda cifrada con el secreto del CMS y nunca sale por la API; un administrador puede restablecer la de otra cuenta.
+- **Biblioteca de medios:** los archivos son públicos, pero el listado exige sesión; cada imagen la modifica o borra quien la subió, o un administrador.
+- **Papelera:** una página borrada se puede restaurar; deja de ser pública en cuanto se borra.
 - No se puede borrar una plantilla, una categoría o un sitio mientras otros documentos los usen.
 - Los errores del servidor se muestran en el idioma del panel de quien hace la petición.
 - `pnpm audit --prod` forma parte de las comprobaciones; las dependencias transitivas con avisos se fijan en `pnpm-workspace.yaml`.
@@ -153,11 +156,11 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 
 ## Consultas
 
-El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`illapa_api`), separada de la del CMS. El CMS no accede a esa base: la vista «Consultas» del panel (solo administradores) las lee de la API con un token compartido (`INQUIRY_ADMIN_TOKEN`). Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
+El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base: la vista «Consultas» del panel (solo administradores) las lee de la API con un token compartido (`INQUIRY_ADMIN_TOKEN`). Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
 
 ## Base de datos
 
-Roles de PostgreSQL (`infrastructure/database/roles.sql`): `illapa_owner` ejecuta las migraciones del CMS, `illapa_app` es el del CMS en ejecución (lee y escribe datos, no puede cambiar el esquema), `illapa_readonly` sirve para respaldos e `illapa_api` es el de la API, que solo puede conectarse a su base. El esquema solo cambia con migraciones versionadas en `apps/cms/src/migrations`.
+Roles de PostgreSQL (`infrastructure/database/roles.sql`): `cms_owner` ejecuta las migraciones del CMS, `cms_app` es el del CMS en ejecución (lee y escribe datos, no puede cambiar el esquema), `cms_readonly` sirve para respaldos e `inquiry_api` es el de la API, que solo puede conectarse a su base. El esquema solo cambia con migraciones versionadas en `apps/cms/src/migrations`.
 
 ## Decisiones
 

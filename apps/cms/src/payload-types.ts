@@ -639,6 +639,7 @@ export interface Page {
   publishedAt?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -692,6 +693,7 @@ export interface Template {
  */
 export interface Media {
   id: number;
+  uploadedBy?: (number | null) | User;
   /**
    * Describes the image for screen readers and search engines.
    */
@@ -730,6 +732,43 @@ export interface Media {
       filename?: string | null;
     };
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  name: string;
+  /**
+   * Administrators manage the whole platform. Editors create and publish content on their assigned sites.
+   */
+  role: 'admin' | 'editor';
+  /**
+   * Sites this editor can work on.
+   */
+  sites?: (number | Site)[] | null;
+  totpSecret?: string | null;
+  totpEnabled?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -869,41 +908,6 @@ export interface Redirect {
   site: number | Site;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  name: string;
-  /**
-   * Administrators manage the whole platform. Editors create and publish content on their assigned sites.
-   */
-  role: 'admin' | 'editor';
-  /**
-   * Sites this editor can work on.
-   */
-  sites?: (number | Site)[] | null;
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1512,6 +1516,7 @@ export interface PagesSelect<T extends boolean = true> {
   publishedAt?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -1551,6 +1556,7 @@ export interface TemplatesSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  uploadedBy?: T;
   alt?: T;
   altTranslations?:
     | T
@@ -1614,6 +1620,8 @@ export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
   sites?: T;
+  totpSecret?: T;
+  totpEnabled?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

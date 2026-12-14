@@ -4,6 +4,7 @@ import { brandName } from '../../shared/brand.ts'
 import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
+import { requireSecondStep, twoFactorEndpoints, twoFactorFields } from './twoFactor.ts'
 
 const activity = tracked('users')
 const minPasswordLength = 12
@@ -26,6 +27,7 @@ export const Users: CollectionConfig = {
       },
     },
   },
+  endpoints: twoFactorEndpoints,
   admin: {
     useAsTitle: 'email',
     // El editor llega a su propia cuenta desde el avatar; la gestión de usuarios es del administrador.
@@ -43,6 +45,7 @@ export const Users: CollectionConfig = {
     delete: adminOnly,
   },
   hooks: {
+    beforeLogin: [requireSecondStep],
     afterLogin: [trackLogin],
     afterChange: activity.afterChange,
     afterDelete: activity.afterDelete,
@@ -117,6 +120,7 @@ export const Users: CollectionConfig = {
         ),
       },
     },
+    ...twoFactorFields,
     { name: 'history', type: 'ui', admin: { components: { Field: '/admin/activity/ActivityPanel#UserActivity' } } },
   ],
 }

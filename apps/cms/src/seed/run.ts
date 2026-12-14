@@ -14,10 +14,10 @@ import {
 } from './content/index.ts'
 
 /**
- * Siembra inicial (idempotente): `pnpm --filter @illapa/cms seed`.
- *   - Crea el administrador si aún no hay usuarios (ILLAPA_ADMIN_EMAIL, ILLAPA_ADMIN_PASSWORD).
- *   - Crea un editor de demostración del sitio en español si se indican ILLAPA_EDITOR_EMAIL y
- *     ILLAPA_EDITOR_PASSWORD.
+ * Siembra inicial (idempotente): `pnpm --filter @platform/cms seed`.
+ *   - Crea el administrador si aún no hay usuarios (SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD).
+ *   - Crea un editor de demostración del sitio en español si se indican SEED_EDITOR_EMAIL y
+ *     SEED_EDITOR_PASSWORD.
  *   - Si no hay sitios, crea los tres mercados, las plantillas y el contenido de ejemplo.
  * Es trabajo del sistema: usa `overrideAccess` a propósito.
  */
@@ -25,13 +25,13 @@ type Id = number
 type Row = Record<string, unknown>
 
 async function createUsers(payload: Payload) {
-  const email = process.env.ILLAPA_ADMIN_EMAIL,
-    password = process.env.ILLAPA_ADMIN_PASSWORD
+  const email = process.env.SEED_ADMIN_EMAIL,
+    password = process.env.SEED_ADMIN_PASSWORD
   const { totalDocs } = await payload.count({ collection: 'users', overrideAccess: true })
   if (!totalDocs) {
     if (!email || !password || password.length < 12)
       throw new Error(
-        'Defina ILLAPA_ADMIN_EMAIL e ILLAPA_ADMIN_PASSWORD (12 caracteres o más) para crear el administrador.',
+        'Defina SEED_ADMIN_EMAIL e SEED_ADMIN_PASSWORD (12 caracteres o más) para crear el administrador.',
       )
     await payload.create({
       collection: 'users',
@@ -43,8 +43,8 @@ async function createUsers(payload: Payload) {
 }
 
 async function createEditor(payload: Payload, site: Id) {
-  const email = process.env.ILLAPA_EDITOR_EMAIL,
-    password = process.env.ILLAPA_EDITOR_PASSWORD
+  const email = process.env.SEED_EDITOR_EMAIL,
+    password = process.env.SEED_EDITOR_PASSWORD
   if (!email || !password) return
   const existing = await payload.count({
     collection: 'users',

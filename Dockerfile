@@ -1,5 +1,5 @@
 # Una construcción y tres imágenes, una por pieza:
-#   cms  CMS (Payload + Next) con el código fuente: también ejecuta migraciones y siembra.
+#   cms  CMS (Payload + Next): panel compilado y su código (lo leen las migraciones y la siembra).
 #   web  Solo el servidor ya compilado de la web (un contenedor por mercado).
 #   api  Solo la API compilada con sus dependencias de producción.
 # El contexto es el monorepo completo: comparten lockfile y contratos.
@@ -10,7 +10,7 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NEXT_TELEMETRY_DISABLED=1
 # Todo se construye y se ejecuta con el usuario sin privilegios `node`.
 RUN corepack enable && corepack prepare pnpm@11.28.11 --activate && chmod -R a+rX "$COREPACK_HOME" \
-    && mkdir -p /workspace /var/lib/illapa/media && chown node:node /workspace /var/lib/illapa/media
+    && mkdir -p /workspace /var/lib/cms/media && chown node:node /workspace /var/lib/cms/media
 WORKDIR /workspace
 USER node
 
@@ -24,9 +24,9 @@ COPY --chown=node:node apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile
 COPY --chown=node:node . .
 # El build no se conecta a la base de datos; los valores reales llegan al arrancar.
-RUN PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build
+RUN PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build && rm -rf apps/cms/.next/cache
 # La API, con solo sus dependencias de producción, lista para copiar.
-RUN pnpm --filter @illapa/api deploy --prod --legacy /tmp/api
+RUN pnpm --filter @platform/api deploy --prod --legacy /tmp/api
 
 # --- Web: el servidor autónomo de Next y sus estáticos --------------------------------
 FROM base AS web
@@ -42,7 +42,14 @@ COPY --from=build --chown=node:node /tmp/api ./apps/api
 COPY --from=build --chown=node:node /workspace/packages/contracts ./packages/contracts
 CMD ["node", "apps/api/dist/main.js"]
 
-# --- CMS: el espacio de trabajo completo (panel, migraciones y siembra) ---------------
-FROM build AS cms
+# --- CMS: panel compilado y código de las colecciones ----------------------------------
+# Conserva la estructura del espacio de trabajo: el panel compilado enlaza sus dependencias
+# por rutas relativas. No lleva la web, la API ni la caché de compilación.
+FROM base AS cms
 ENV NODE_ENV=production
-CMD ["pnpm", "--filter", "@illapa/cms", "start"]
+COPY --from=build --chown=node:node /workspace/package.json /workspace/pnpm-lock.yaml /workspace/pnpm-workspace.yaml ./
+COPY --from=build --chown=node:node /workspace/node_modules ./node_modules
+COPY --from=build --chown=node:node /workspace/packages/contracts ./packages/contracts
+COPY --from=build --chown=node:node /workspace/apps/cms ./apps/cms
+WORKDIR /workspace/apps/cms
+CMD ["pnpm", "start"]

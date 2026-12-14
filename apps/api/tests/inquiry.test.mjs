@@ -31,7 +31,7 @@ test('fail-closed configuration and disabled HTTP capture', async () => {
     const result = await app.inject({ method: 'POST', url: '/v1/inquiries', payload: {} })
     assert.equal(result.statusCode, 503)
     assert.deepEqual(result.json(), { code: 'capture_disabled' })
-    assert.deepEqual((await app.inject('/v1/health')).json(), { status: 'ok', service: 'illapa-api' })
+    assert.deepEqual((await app.inject('/v1/health')).json(), { status: 'ok', service: 'api' })
   } finally {
     await app.close()
   }
@@ -53,11 +53,11 @@ test('trusted proxies must be real addresses or bounded ranges, and the CMS data
   ]) {
     assert.throws(() => proxies(value), value)
   }
-  const cms = 'postgresql://cms:one@db.example.test:5432/illapa'
-  for (const same of [cms, 'postgresql://api:two@DB.example.test/illapa?sslmode=require']) {
+  const cms = 'postgresql://cms:one@db.example.test:5432/platform'
+  for (const same of [cms, 'postgresql://api:two@DB.example.test/platform?sslmode=require']) {
     assert.throws(() => readConfig({ DATABASE_URL: cms, INQUIRY_DATABASE_URL: same }), same)
   }
-  readConfig({ DATABASE_URL: cms, INQUIRY_DATABASE_URL: 'postgresql://api:two@db.example.test:5432/illapa_inquiry' })
+  readConfig({ DATABASE_URL: cms, INQUIRY_DATABASE_URL: 'postgresql://api:two@db.example.test:5432/inquiry' })
 })
 
 test('rate limiter denies overflow and capacity, resets expired windows', () => {

@@ -5,7 +5,7 @@ import type { SiteLocale } from '../../../../packages/contracts/content.ts'
  * su menú y la dirección de los demás mercados los entrega el CMS: aquí no hay lista de
  * mercados ni nombres de empresa.
  */
-export const siteId = () => process.env.SITE_ID || 'illapa-en'
+export const siteId = () => process.env.SITE_ID || 'main'
 
 /** El sitio de este despliegue, con el idioma que declara en el CMS. */
 export type Market = { siteId: string; locale: SiteLocale }
