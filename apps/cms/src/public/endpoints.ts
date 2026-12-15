@@ -7,10 +7,14 @@ import {
 } from '../../../../packages/contracts/content.ts'
 import { validPreviewToken } from '../collections/pages/previewToken.ts'
 import { idOf } from '../shared/access.ts'
-import { normalizePath } from '../shared/paths.ts'
+import { normalizePath, pageNumber, redirectSource } from '../shared/paths.ts'
 import { clientKey, withinLimit } from '../shared/rateLimit.ts'
 import { categoryPage, page as projectPage } from './page.ts'
+import { resolveAutoCards } from './related.ts'
 import { site as projectSite } from './site.ts'
+
+/** Tarjetas por página en el listado de una categoría. */
+const listingSize = 24
 
 /**
  * Lectura pública para la web: solo GET, solo contenido publicado y solo los campos del
@@ -68,6 +72,20 @@ async function translations(req: PayloadRequest, page: { translationKey?: string
   return docs
 }
 
+/** Destino de la redirección guardada para una ruta, si la hay. */
+async function movedTo(req: PayloadRequest, site: number, from: string | null): Promise<string | undefined> {
+  if (!from) return undefined
+  const moved = await req.payload.find({
+    collection: 'redirects',
+    req,
+    ...system,
+    depth: 0,
+    limit: 1,
+    where: { and: [{ site: { equals: site } }, { from: { equals: from } }] },
+  })
+  return moved.docs[0]?.to
+}
+
 const siteEndpoint = publicGet(publicPaths.site, async req => {
   const site = await findSite(req, param(req, 'site'))
   if (!site) return notFound()
@@ -85,9 +103,12 @@ const siteEndpoint = publicGet(publicPaths.site, async req => {
 
 const pageEndpoint = publicGet(publicPaths.page, async req => {
   const site = await findSite(req, param(req, 'site'))
-  const path = normalizePath(param(req, 'path') || '/')
-  if (!site || !path) return notFound()
+  if (!site) return notFound()
   const inSite = { site: { equals: site.id } }
+  const requested = param(req, 'path') || '/'
+  const path = normalizePath(requested)
+  // Una dirección que este sitio nunca tuvo (mayúsculas, `.pdf`…) solo puede ser una redirección heredada.
+  if (!path) return notFound(await movedTo(req, site.id, redirectSource(requested)))
   const atPath = { path: { equals: path } }
 
   const pages = await req.payload.find({
@@ -99,7 +120,10 @@ const pageEndpoint = publicGet(publicPaths.page, async req => {
     where: { and: [inSite, atPath, published] },
   })
   const page = pages.docs[0]
-  if (page) return json(projectPage(page, site, await translations(req, page)))
+  if (page) {
+    await resolveAutoCards(req, page)
+    return json(projectPage(page, site, await translations(req, page)))
+  }
 
   const categories = await req.payload.find({
     collection: 'categories',
@@ -119,28 +143,23 @@ const pageEndpoint = publicGet(publicPaths.page, async req => {
       limit: 50,
       where: { parent: { equals: category.id } },
     })
+    const number = pageNumber(param(req, 'page'))
     const listed = await req.payload.find({
       collection: 'pages',
       req,
       ...system,
       depth: 1,
-      limit: 48,
-      sort: '-publishedAt',
+      limit: listingSize,
+      page: number,
+      sort: ['-publishedAt', 'title'],
       where: { and: [inSite, { category: { in: [category.id, ...children.docs.map(child => child.id)] } }, published] },
     })
-    return json(categoryPage(category, listed.docs, site))
+    if (number > Math.max(1, listed.totalPages)) return notFound()
+    return json(categoryPage(category, listed.docs, site, { page: number, totalPages: listed.totalPages }))
   }
 
   // La ruta ya no existe: si la página se movió, se indica su ruta nueva.
-  const moved = await req.payload.find({
-    collection: 'redirects',
-    req,
-    ...system,
-    depth: 0,
-    limit: 1,
-    where: { and: [inSite, { from: { equals: path } }] },
-  })
-  return notFound(moved.docs[0]?.to)
+  return notFound(await movedTo(req, site.id, path))
 })
 
 const previewEndpoint = publicGet(publicPaths.preview, async req => {
@@ -160,6 +179,7 @@ const previewEndpoint = publicGet(publicPaths.preview, async req => {
   const order = param(req, 'order')
     .split(',')
     .filter(slot => /^[a-f0-9]{8,40}$/.test(slot))
+  await resolveAutoCards(req, doc, true)
   if (order.length) {
     doc.components = order.flatMap(slot => (doc.components ?? []).find(block => block.slotId === slot) ?? [])
   }

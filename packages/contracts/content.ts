@@ -197,6 +197,14 @@ export type PublicPage = {
   category?: { title: string; path: string }
   publishedAt?: string
   seo: { title: string; description?: string; noindex: boolean }
+  /** Quién firma el contenido y cuándo se revisó: se muestra y se declara a los buscadores. */
+  author?: { name: string; role?: string }
+  reviewedAt?: string
+  updatedAt?: string
+  /** Otras secciones del sitio con las que se relaciona la página (destinos, tipos…). */
+  topics: { title: string; path: string }[]
+  /** En un listado con más de una página de resultados. La dirección de la página N lleva `?page=N`. */
+  pagination?: { page: number; totalPages: number }
   /** Dirección pública completa de la página (canónica). */
   url: string
   /** La misma página en los otros sitios, para hreflang y el cambio de idioma. */

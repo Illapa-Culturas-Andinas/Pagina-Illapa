@@ -8,6 +8,7 @@ import {
 import { idOf, isAdmin } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
+import { indexNowKey, notifyIndexNow } from '../../shared/indexNow.ts'
 import { pagePath, reservedSegments, slugify } from '../../shared/paths.ts'
 import { composed } from './compose.ts'
 
@@ -31,6 +32,23 @@ export const requireApproval: CollectionBeforeChangeHook = async ({ data, origin
     : null
   if (policy?.requireReview) throw new APIError(say(req, errors.needsApproval), 403)
   return data
+}
+
+/** Al publicar una página, se avisa a los buscadores de su dirección (IndexNow). */
+export const announce: CollectionAfterChangeHook = async ({ doc, req }) => {
+  if (doc._status !== 'published' || !doc.path || req.query?.autosave) return doc
+  const site = idOf(doc.site)
+  if (!site || !indexNowKey()) return doc
+  const { url } = await req.payload.findByID({
+    collection: 'sites',
+    id: site,
+    req,
+    overrideAccess: true,
+    depth: 0,
+    select: { url: true },
+  })
+  notifyIndexNow(url, [url.replace(/\/+$/, '') + doc.path])
+  return doc
 }
 
 /** Al publicar una página cuya ruta cambió, la ruta antigua pasa a redirigir a la nueva. */
@@ -94,7 +112,11 @@ export const derivePath: CollectionBeforeValidateHook = async ({ data, originalD
   if (!data) return data
   const merged = { ...originalDoc, ...data }
   data.slug = slugify(data.slug || merged.slug || merged.title || '')
-  if (!merged.home && !data.slug) return data // borrador aún sin título
+  const isIndex = Boolean(merged.categoryIndex) && !merged.home
+  if (isIndex && !idOf(merged.category)) {
+    throw new ValidationError({ errors: [{ path: 'categoryIndex', message: say(req, errors.indexNeedsCategory) }] })
+  }
+  if (!merged.home && !isIndex && !data.slug) return data // borrador aún sin título
   const categoryId = idOf(merged.category)
   const category = categoryId
     ? await req.payload.findByID({
@@ -106,9 +128,11 @@ export const derivePath: CollectionBeforeValidateHook = async ({ data, originalD
         disableErrors: true,
       })
     : null
-  if (!merged.home && !category && reservedSegments.includes(data.slug))
+  if (!merged.home && !isIndex && !category && reservedSegments.includes(data.slug))
     throw new ValidationError({ errors: [{ path: 'slug', message: say(req, errors.reservedSlug) }] })
-  data.path = pagePath({ home: merged.home, slug: data.slug }, category?.path ?? null)
+  // La portada de una categoría ocupa la ruta de la propia categoría (/destinos/cusco/).
+  data.path =
+    isIndex && category?.path ? category.path : pagePath({ home: merged.home, slug: data.slug }, category?.path ?? null)
   // Una ruta, una página: en cada sitio no puede repetirse.
   const { docs } = await req.payload.find({
     collection: 'pages',
@@ -130,7 +154,7 @@ export const derivePath: CollectionBeforeValidateHook = async ({ data, originalD
     throw new ValidationError({
       errors: [
         {
-          path: merged.home ? 'home' : 'slug',
+          path: merged.home ? 'home' : isIndex ? 'categoryIndex' : 'slug',
           message: say(req, errors.pathTaken(data.path, String(docs[0].title))),
         },
       ],

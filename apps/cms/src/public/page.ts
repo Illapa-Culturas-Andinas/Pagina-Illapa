@@ -30,6 +30,12 @@ export function page(
     image: image(doc.image, context),
     category: category?.path ? { title: category.title, path: category.path } : undefined,
     publishedAt: str(doc.publishedAt),
+    author: str(doc.byline?.author) ? { name: str(doc.byline?.author)!, role: str(doc.byline?.role) } : undefined,
+    reviewedAt: str(doc.byline?.reviewedAt),
+    updatedAt: str(doc.updatedAt),
+    topics: (doc.topics ?? []).flatMap(topic =>
+      topic && typeof topic === 'object' && topic.path ? [{ title: topic.title, path: topic.path }] : [],
+    ),
     seo: {
       title: str(doc.seo?.title) ?? doc.title,
       description: str(doc.seo?.description) ?? str(doc.excerpt),
@@ -46,7 +52,12 @@ export function page(
 }
 
 /** Sin página propia, una categoría se muestra con su portada y el listado de sus páginas publicadas. */
-export function categoryPage(category: Category, pages: Page[], site: Site): PublicPage {
+export function categoryPage(
+  category: Category,
+  pages: Page[],
+  site: Site,
+  pagination: { page: number; totalPages: number } = { page: 1, totalPages: 1 },
+): PublicPage {
   const context: Context = { locale: site.locale }
   const path = category.path ?? '/'
   const cards = pages.map(item => card(item, context))
@@ -74,8 +85,16 @@ export function categoryPage(category: Category, pages: Page[], site: Site): Pub
     template: 'category',
     excerpt: description,
     image: cover,
-    seo: { title: category.title, description, noindex: false },
-    url: join(site.url, path),
+    // Cada página del listado es una dirección propia, con su canónica.
+    seo: {
+      title: pagination.page > 1 ? `${category.title} (${pagination.page})` : category.title,
+      description,
+      noindex: false,
+    },
+    url: join(site.url, path) + (pagination.page > 1 ? `?page=${pagination.page}` : ''),
+    updatedAt: str(category.updatedAt),
+    topics: [],
+    pagination: pagination.totalPages > 1 ? pagination : undefined,
     alternates: [],
     components,
   }

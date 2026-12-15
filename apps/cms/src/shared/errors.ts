@@ -48,6 +48,22 @@ export const errors = {
   ),
   urlProtocol: l('Use http:// o https://', 'Use http:// or https://', 'Use http:// ou https://'),
   urlInvalid: l('Dirección no válida.', 'Invalid address.', 'Endereço inválido.'),
+  redirectTarget: l(
+    'Use una ruta del sitio (/tours/) o una dirección completa que empiece por https://.',
+    'Use a site path (/tours/) or a full address starting with https://.',
+    'Use um caminho do site (/tours/) ou um endereço completo começando com https://.',
+  ),
+  importTooLarge: (max: number) =>
+    l(
+      `La carga admite hasta ${max} redirecciones por vez.`,
+      `An import accepts up to ${max} redirects at a time.`,
+      `A carga aceita até ${max} redirecionamentos por vez.`,
+    ),
+  indexNeedsCategory: l(
+    'Para ser la portada de una categoría, la página debe pertenecer a esa categoría.',
+    'To be the front page of a category, the page must belong to that category.',
+    'Para ser a capa de uma categoria, a página deve pertencer a essa categoria.',
+  ),
   sitePath: l(
     'Use una ruta del sitio, por ejemplo /tours/cusco/.',
     'Use a site path, for example /tours/cusco/.',

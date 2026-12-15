@@ -41,9 +41,33 @@ export const templates: { key: string; name: string; description: string; slots:
     ],
   },
   {
+    key: 'destination',
+    name: 'Destino',
+    description: 'Página pilar de un destino: reúne sola sus tours, atractivos y guías.',
+    slots: ['hero', 'rich-text', 'data-list', 'page-cards', 'page-cards', 'page-cards', 'faq'],
+  },
+  {
+    key: 'attraction',
+    name: 'Atractivo',
+    description: 'Ficha de un lugar: qué es, datos prácticos, mapa y tours que lo visitan.',
+    slots: ['hero', 'rich-text', 'data-list', 'gallery', 'map', 'faq', 'contact', 'page-cards'],
+  },
+  {
+    key: 'culture',
+    name: 'Cultura',
+    description: 'Artículo sobre cultura, historia o gastronomía.',
+    slots: ['hero', 'rich-text', 'image', 'rich-text', 'faq', 'contact', 'page-cards'],
+  },
+  {
+    key: 'festivity',
+    name: 'Festividad',
+    description: 'Una fiesta o celebración: fechas, dónde verla y tours relacionados.',
+    slots: ['hero', 'rich-text', 'data-list', 'image', 'rich-text', 'faq', 'contact', 'page-cards'],
+  },
+  {
     key: 'blog',
-    name: 'Blog',
-    description: 'Artículo de la guía de viaje.',
+    name: 'Guía de viaje',
+    description: 'Artículo práctico de la guía de viaje: responde una pregunta concreta.',
     slots: ['hero', 'rich-text', 'image', 'rich-text', 'table', 'cta', 'contact', 'page-cards'],
   },
 ]

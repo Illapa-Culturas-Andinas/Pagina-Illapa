@@ -1,7 +1,8 @@
 @layer blocks {
   /* A todo el ancho es una introducción: centrada y de lectura cómoda. */
   .page__full > .block-rich-text .prose,
-  .page--home .block-rich-text .prose {
+  .page--home .block-rich-text .prose,
+  .page--listing .block-rich-text .prose {
     max-width: 68rem;
     margin-inline: auto;
     text-align: center;

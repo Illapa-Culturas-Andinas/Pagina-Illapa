@@ -25,6 +25,26 @@ Administradores y editores
 | **Categoría**  | Por sitio       | Agrupa páginas y forma la primera parte de su ruta (`/tours/culturales/…`).                                                                                                                                                       |
 | **Sitio**      | —               | Un mercado: idioma, dirección pública, menú, pie y contacto.                                                                                                                                                                      |
 
+### Arquitectura de contenido para buscadores
+
+El sitio se organiza por **destinos**, no por silos. Cada tipo de página es una plantilla, y la web las pinta con una de cinco maquetaciones (`components/page/layout.ts`): portada, tour, listado o página pilar, artículo (guía, atractivo, cultura, festividad y cualquier plantilla nueva) y página libre.
+
+| Tipo                      | Ejemplo de ruta                       | Cómo se forma                                                                       |
+| ------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------- |
+| Destino (página pilar)    | `/destinos/cusco/`                    | Página marcada como **portada de su categoría**: ocupa la dirección de la categoría |
+| Atractivo                 | `/destinos/cusco/sacsayhuaman/`       | Página de la categoría del destino                                                  |
+| Tour                      | `/tours/trekking/camino-inca-2-dias/` | Página de su categoría principal, que no cambia                                     |
+| Listado                   | `/tours/trekking/`                    | Automático por categoría, paginado (`?page=2`)                                      |
+| Guía, cultura, festividad | `/blog/…`                             | Página de su categoría                                                              |
+
+**Enlazado automático.** Una página tiene una categoría (que forma su dirección) y **temas**: otras categorías con las que se relaciona, que no tocan la dirección. El componente «Tarjetas de páginas» en modo automático muestra las páginas publicadas que comparten categoría o tema con la actual, filtradas por plantilla. Así la página de Cusco reúne sola sus tours, atractivos y guías, y cada uno enlaza de vuelta a su destino; publicar un tour nuevo con el tema «Cusco» lo hace aparecer sin editar nada más (`apps/cms/src/public/related.ts`).
+
+**Lo que lee un buscador o un asistente de IA** (`apps/web/src/lib/structured-data.ts`): la organización en la portada; migas en todas las demás; viaje con precio en un tour; lugar con coordenadas en un atractivo o destino; artículo con autor, fecha de publicación y de revisión; lista en los listados; y preguntas frecuentes donde las haya. Cada página declara su canónica, sus equivalentes en los otros dominios (`hreflang`) y el idioma por defecto (`x-default`).
+
+**Avisos y rastreo.** Con `INDEXNOW_KEY`, cada publicación se avisa a Bing y a los buscadores que usan su índice. `robots.txt` permite de forma explícita a los rastreadores de asistentes de IA (`ALLOW_AI_CRAWLERS=false` los cierra).
+
+**Migración desde un sitio anterior.** Las redirecciones admiten como origen cualquier dirección antigua (también con mayúsculas o `.pdf`) y como destino una ruta del sitio o una dirección de otro dominio; se cargan en bloque desde la lista de redirecciones. La web responde con una redirección permanente (308).
+
 ### Cómo se propaga una plantilla
 
 Cada fila de la plantilla (una _ranura_) tiene un identificador estable. Cada bloque de una página recuerda qué ranura ocupa. Al **leer** una página, el CMS ordena sus bloques según el orden vigente de la plantilla (`apps/cms/src/collections/pages/composition.ts`):

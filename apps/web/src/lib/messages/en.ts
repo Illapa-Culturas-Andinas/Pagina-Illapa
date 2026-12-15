@@ -8,6 +8,10 @@ export const en = {
   language: 'Language',
   previous: 'Previous',
   next: 'Next',
+  by: 'By',
+  reviewed: 'Reviewed on',
+  relatedTopics: 'Related',
+  pagination: 'Pages',
   follow: 'Follow us',
   rights: 'All rights reserved.',
   // Contacto

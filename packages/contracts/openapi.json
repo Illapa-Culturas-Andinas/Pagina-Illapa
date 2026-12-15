@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa CMS · lectura pública",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "description": "Contrato entre el CMS y los sitios web. Solo lectura. Los tipos de referencia están en packages/contracts/content.ts.",
     "license": {
       "name": "Propietario",
@@ -78,6 +78,16 @@
               "maxLength": 300
             },
             "example": "/tours/cultural/cusco-7-days/"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Página del listado de una categoría (1 por defecto).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -294,7 +304,7 @@
       },
       "PublicPage": {
         "type": "object",
-        "required": ["id", "title", "path", "template", "seo", "components", "url", "alternates"],
+        "required": ["id", "title", "path", "template", "seo", "components", "url", "alternates", "topics"],
         "properties": {
           "id": {
             "type": "integer"
@@ -370,6 +380,57 @@
                 "url": {
                   "type": "string"
                 }
+              }
+            }
+          },
+          "author": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              }
+            }
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "topics": {
+            "type": "array",
+            "description": "Otras secciones del sitio con las que se relaciona la página.",
+            "items": {
+              "type": "object",
+              "required": ["title", "path"],
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "description": "Solo en listados con más de una página; la página N se pide con `page=N`.",
+            "required": ["page", "totalPages"],
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": 1
               }
             }
           }

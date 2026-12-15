@@ -1,6 +1,7 @@
 import type { SiteLocale } from '../../../../../packages/contracts/content.ts'
 import { vistadome as vistadomePage, whatToBring as whatToBringPage } from './blog.ts'
 import { whatsappUrl } from './company.ts'
+import { cuscoHub, sacsayhuaman } from './destinations.ts'
 import { home as homePage } from './home.ts'
 import { shared } from './shared.ts'
 import { cusco7 as cusco7Page, salkantay as salkantayPage } from './tours.ts'
@@ -24,6 +25,9 @@ export function contentFor(locale: SiteLocale): SeedContent {
   const vistadome = vistadomePage(p, common)
   const whatToBring = whatToBringPage(p, common)
   const home = homePage(p, common)
+  const destinations = p(t('Destinations', 'Destinos', 'Destinos'))
+  // Los temas no cambian la dirección de la página: la enlazan sola desde su destino.
+  for (const page of [cusco7, salkantay, vistadome, whatToBring]) page.topics = ['cusco']
 
   const cultural = p(t('Cultural tours', 'Tours culturales', 'Passeios culturais')),
     trekking = p(t('Trekking tours', 'Tours de trekking', 'Passeios de trekking'))
@@ -59,6 +63,20 @@ export function contentFor(locale: SiteLocale): SeedContent {
       },
       { key: 'trekking', title: trekking, slug: 'trekking', parent: 'tours', image: 'citadel' },
       {
+        key: 'destinations',
+        title: destinations,
+        slug: p(t('destinations', 'destinos', 'destinos')),
+        image: 'machuPicchu',
+        description: p(
+          t(
+            'The places we travel to, with what to see and how to visit each one.',
+            'Los lugares a los que viajamos, con qué ver y cómo visitar cada uno.',
+            'Os lugares para onde viajamos, com o que ver e como visitar cada um.',
+          ),
+        ),
+      },
+      { key: 'cusco', title: 'Cusco', slug: 'cusco', parent: 'destinations', image: 'cusco' },
+      {
         key: 'blog',
         title: guide,
         slug: 'blog',
@@ -90,6 +108,7 @@ export function contentFor(locale: SiteLocale): SeedContent {
           ),
         ),
       },
+      { label: destinations, url: '', category: 'destinations', children: [{ label: 'Cusco', category: 'cusco' }] },
       { label: cultural, url: '', category: 'cultural' },
       { label: trekking, url: '', category: 'trekking' },
       { label: guide, url: '', category: 'blog' },
@@ -132,6 +151,6 @@ export function contentFor(locale: SiteLocale): SeedContent {
         },
       ],
     },
-    pages: [cusco7, salkantay, vistadome, whatToBring, home],
+    pages: [cusco7, salkantay, vistadome, whatToBring, sacsayhuaman(p, common), cuscoHub(p, common), home],
   }
 }

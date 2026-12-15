@@ -41,7 +41,7 @@ function ContactForm({ id, context }: { id: string; context: BlockContext }) {
  */
 export const Contact: Block<'contact'> = ({ data, context }) => {
   const { text, page, market } = context
-  const facts = page.template === 'tour' ? page.facts : undefined
+  const facts = page.kind === 'tour' ? page.facts : undefined
   return (
     <section className={`contact contact--${context.placement}`} id="contact">
       <div className="contact__card">

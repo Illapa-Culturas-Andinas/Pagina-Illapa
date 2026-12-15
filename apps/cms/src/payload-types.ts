@@ -299,6 +299,11 @@ export interface Page {
             style: 'tours' | 'posts';
             layout: 'grid' | 'carousel';
             badge?: string | null;
+            source: 'manual' | 'auto';
+            autoFrom?: ('related' | 'category') | null;
+            autoCategory?: (number | null) | Category;
+            autoTemplate?: (number | null) | Template;
+            autoLimit?: number | null;
             /**
              * Shown in this order. Only published pages of this site.
              */
@@ -618,6 +623,14 @@ export interface Page {
    */
   excerpt?: string | null;
   image?: (number | null) | Media;
+  /**
+   * Who signs the content and when it was last reviewed. Shown on the page and declared to search engines.
+   */
+  byline?: {
+    author?: string | null;
+    role?: string | null;
+    reviewedAt?: string | null;
+  };
   seo?: {
     title?: string | null;
     description?: string | null;
@@ -626,6 +639,14 @@ export interface Page {
   site: number | Site;
   home?: boolean | null;
   category?: (number | null) | Category;
+  /**
+   * The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.
+   */
+  categoryIndex?: boolean | null;
+  /**
+   * Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.
+   */
+  topics?: (number | Category)[] | null;
   /**
    * Generated from the title when left empty.
    */
@@ -896,7 +917,7 @@ export interface Category {
   createdAt: string;
 }
 /**
- * When the path of a published page changes, the old one is kept here so it keeps leading to the new one.
+ * When the path of a published page changes, the old one is kept here so it keeps leading to the new one. You can also bulk-load the addresses of a previous site.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
@@ -904,6 +925,9 @@ export interface Category {
 export interface Redirect {
   id: number;
   from: string;
+  /**
+   * A path on this site (/tours/) or a full address on another domain (https://…).
+   */
   to: string;
   site: number | Site;
   updatedAt: string;
@@ -1224,6 +1248,11 @@ export interface PagesSelect<T extends boolean = true> {
               style?: T;
               layout?: T;
               badge?: T;
+              source?: T;
+              autoFrom?: T;
+              autoCategory?: T;
+              autoTemplate?: T;
+              autoLimit?: T;
               pages?: T;
               more?:
                 | T
@@ -1499,6 +1528,13 @@ export interface PagesSelect<T extends boolean = true> {
       };
   excerpt?: T;
   image?: T;
+  byline?:
+    | T
+    | {
+        author?: T;
+        role?: T;
+        reviewedAt?: T;
+      };
   seo?:
     | T
     | {
@@ -1509,6 +1545,8 @@ export interface PagesSelect<T extends boolean = true> {
   site?: T;
   home?: T;
   category?: T;
+  categoryIndex?: T;
+  topics?: T;
   slug?: T;
   path?: T;
   reviewRequested?: T;

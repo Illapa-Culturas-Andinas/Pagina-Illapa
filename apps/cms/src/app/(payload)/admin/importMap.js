@@ -27,6 +27,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { CopyToSite as CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e } from '../../../admin/pages/CopyToSite'
 import { TemplatePreview as TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44 } from '../../../admin/templates/TemplatePreview'
 import { SlotLabel as SlotLabel_cddd7a18f656d947cc3696b53bc564e8 } from '../../../admin/templates/SlotLabel'
+import { ImportRedirects as ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd } from '../../../admin/redirects/ImportRedirects'
 import { TwoFactor as TwoFactor_a0f4687aeef6d8865d695df1aef4a149 } from '../../../admin/account/TwoFactor'
 import { UserActivity as UserActivity_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
 import { ActivityPanel as ActivityPanel_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
@@ -70,6 +71,7 @@ export const importMap = {
   "/admin/pages/CopyToSite#CopyToSite": CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e,
   "/admin/templates/TemplatePreview#TemplatePreview": TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44,
   "/admin/templates/SlotLabel#SlotLabel": SlotLabel_cddd7a18f656d947cc3696b53bc564e8,
+  "/admin/redirects/ImportRedirects#ImportRedirects": ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd,
   "/admin/account/TwoFactor#TwoFactor": TwoFactor_a0f4687aeef6d8865d695df1aef4a149,
   "/admin/activity/ActivityPanel#UserActivity": UserActivity_36296f4dde4e126aa40ea84e9606b875,
   "/admin/activity/ActivityPanel#ActivityPanel": ActivityPanel_36296f4dde4e126aa40ea84e9606b875,

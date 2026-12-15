@@ -79,8 +79,31 @@ export const componentBlocks: Block[] = componentTypes.map(type => ({
   fields: [...catalog[type].fields, ...instanceFields],
 }))
 
-type StoredBlock = { blockType: string; hidden?: boolean | null; id?: string | null; slotId?: string | null }
 const isKnown = (type: string): type is ComponentType => (componentTypes as readonly string[]).includes(type)
+
+/** Valores por defecto declarados en los campos de un componente (también dentro de sus filas). */
+function defaultsOf(fields: Field[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const field of fields) {
+    if (field.type === 'row') Object.assign(out, defaultsOf(field.fields))
+    else if ('name' in field && 'defaultValue' in field && typeof field.defaultValue !== 'function') {
+      if (field.defaultValue !== undefined) out[field.name] = field.defaultValue
+    }
+  }
+  return out
+}
+
+const defaults = Object.fromEntries(
+  componentTypes.map(type => [type, defaultsOf([...catalog[type].fields, ...instanceFields])]),
+) as Record<ComponentType, Record<string, unknown>>
+
+/**
+ * Valores iniciales de un componente recién añadido por la plantilla. El panel los pone solo al
+ * crear un bloque; cuando el bloque lo crea el servidor, hay que dárselos aquí.
+ */
+export const componentDefaults = (type: string): Record<string, unknown> => (isKnown(type) ? { ...defaults[type] } : {})
+
+type StoredBlock = { blockType: string; hidden?: boolean | null; id?: string | null; slotId?: string | null }
 
 /** Componentes visibles y con contenido, en el orden recibido (el de la plantilla). */
 export function projectComponents(blocks: readonly StoredBlock[] | null | undefined, context: Context): Component[] {

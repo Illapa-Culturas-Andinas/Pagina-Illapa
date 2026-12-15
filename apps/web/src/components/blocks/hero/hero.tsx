@@ -12,12 +12,12 @@ import './hero.css'
 export const Hero: Block<'hero'> = ({ data, context }) => {
   const Title = context.first ? 'h1' : 'h2'
   const { page, text, market } = context
-  const facts = page.template === 'tour' ? page.facts : undefined
+  const facts = page.kind === 'tour' ? page.facts : undefined
   return (
-    <section className={`hero hero--${page.template ?? 'free'}${data.image ? '' : ' hero--plain'}`}>
+    <section className={`hero hero--${page.kind}${data.image ? '' : ' hero--plain'}`}>
       {data.image && <Picture image={data.image} priority={context.first} className="hero__image" />}
       <div className="hero__content wrap">
-        {page.template === 'blog' && page.category && (
+        {page.kind === 'article' && page.category && (
           <p className="hero__tag">
             <Icon name="tag" />
             {page.category.title}

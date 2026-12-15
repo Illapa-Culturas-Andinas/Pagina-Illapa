@@ -31,6 +31,17 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 - En el menú junto a «Publicar cambios», **Programar publicación** publica la página en la fecha y hora que indique.
 - Si cambia el slug o la categoría de una página publicada, la dirección antigua redirige sola a la nueva. Las redirecciones se ven en **Redirecciones**.
 
+## Destinos, temas y enlaces automáticos
+
+- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar del destino.
+- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos temas. No cambian su dirección.
+- **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…).
+- **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
+
+## Redirecciones desde el sitio anterior
+
+En **Redirecciones**, «Cargar redirecciones en bloque» admite una lista con una redirección por línea: dirección antigua, coma, dirección nueva. La nueva puede ser una ruta de este sitio o una dirección completa de otro dominio. Elija antes el sitio en el selector de arriba.
+
 ## Aprobación antes de publicar
 
 Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio), el editor no puede publicar: marca **Lista para revisar** y guarda el borrador. El administrador ve esas páginas en su inicio, bajo «Listas para revisar», y las publica.

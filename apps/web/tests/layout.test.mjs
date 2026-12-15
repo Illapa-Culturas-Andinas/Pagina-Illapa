@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { anchorsOf, factsOf, layoutOf } from '../src/components/page/layout.ts'
+import { anchorsOf, factsOf, kindOf, layoutOf } from '../src/components/page/layout.ts'
 
 const block = (type, id = type) => ({ type, id })
 const types = list => list.map(component => component.id)
@@ -50,4 +50,29 @@ test('un componente de ancho completo en medio del contenido se queda en la colu
 test('los datos del tour se leen de su componente', () => {
   assert.equal(factsOf([block('hero')]), undefined)
   assert.equal(factsOf([block('hero'), { type: 'tour-facts', id: 'f', days: 7, currency: 'USD' }]).days, 7)
+})
+
+test('cualquier plantilla nueva del CMS tiene una maquetación: las de lectura, con barra lateral', () => {
+  assert.deepEqual(
+    [
+      'home',
+      'tour',
+      'category',
+      'destination',
+      'blog',
+      'guide',
+      'attraction',
+      'culture',
+      'festivity',
+      'una-nueva',
+      null,
+    ].map(kindOf),
+    ['home', 'tour', 'listing', 'listing', 'article', 'article', 'article', 'article', 'article', 'article', 'free'],
+  )
+  const layout = layoutOf({ template: 'attraction', components: [block('hero'), block('rich-text'), block('contact')] })
+  assert.deepEqual([types(layout.main), types(layout.aside)], [['rich-text'], ['contact']])
+  assert.deepEqual(types(layoutOf({ template: 'destination', components: [block('hero'), block('faq')] }).top), [
+    'hero',
+    'faq',
+  ])
 })

@@ -5,7 +5,7 @@ import { apiUrl, type Market } from '../../lib/site'
 import { Blocks } from '../blocks'
 import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
-import { anchorsOf, factsOf, layoutOf } from './layout'
+import { anchorsOf, factsOf, kindOf, layoutOf } from './layout'
 import './page.css'
 
 function Breadcrumbs({ page, text }: { page: PublicPage; text: Messages }) {
@@ -52,6 +52,81 @@ function SectionTabs({ anchors, text }: { anchors: ReturnType<typeof anchorsOf>;
   )
 }
 
+/** Quién firma un artículo y cuándo se publicó y se revisó: lo ven las personas y lo leen los buscadores. */
+function Byline({ page, text, locale }: { page: PublicPage; text: Messages; locale: Market['locale'] }) {
+  if (!page.author && !page.publishedAt && !page.reviewedAt) return null
+  return (
+    <p className="page__byline">
+      {page.author && (
+        <span>
+          {text.by} <strong>{page.author.name}</strong>
+          {page.author.role ? `, ${page.author.role}` : ''}
+        </span>
+      )}
+      {page.publishedAt && (
+        <span>
+          <Icon name="clock" />
+          <time dateTime={page.publishedAt}>{longDate(page.publishedAt, locale)}</time>
+        </span>
+      )}
+      {page.reviewedAt && (
+        <span>
+          {text.reviewed} <time dateTime={page.reviewedAt}>{longDate(page.reviewedAt, locale)}</time>
+        </span>
+      )}
+    </p>
+  )
+}
+
+/** Secciones del sitio con las que se relaciona la página: enlaces internos hacia sus destinos y temas. */
+function Topics({ page, text }: { page: PublicPage; text: Messages }) {
+  if (!page.topics.length) return null
+  return (
+    <nav className="page__topics" aria-label={text.relatedTopics}>
+      <h2>{text.relatedTopics}</h2>
+      <ul>
+        {page.topics.map(topic => (
+          <li key={topic.path}>
+            <a href={topic.path}>{topic.title}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** Paginación de un listado. Cada página es una dirección propia (`?page=2`) que se puede enlazar e indexar. */
+function Pagination({ page, text }: { page: PublicPage; text: Messages }) {
+  const { page: current, totalPages } = page.pagination!
+  const href = (number: number) => (number === 1 ? page.path : `${page.path}?page=${number}`)
+  const numbers = Array.from({ length: totalPages }, (_, index) => index + 1).filter(
+    number => number === 1 || number === totalPages || Math.abs(number - current) <= 2,
+  )
+  return (
+    <nav className="pagination wrap" aria-label={text.pagination}>
+      {current > 1 && (
+        <a rel="prev" href={href(current - 1)}>
+          {text.previous}
+        </a>
+      )}
+      <ol>
+        {numbers.map((number, index) => (
+          <li key={number} className={index > 0 && number - numbers[index - 1] > 1 ? 'pagination__gap' : undefined}>
+            <a href={href(number)} {...(number === current ? { 'aria-current': 'page' as const } : {})}>
+              {number}
+            </a>
+          </li>
+        ))}
+      </ol>
+      {current < totalPages && (
+        <a rel="next" href={href(current + 1)}>
+          {text.next}
+        </a>
+      )}
+    </nav>
+  )
+}
+
 /**
  * Una página del CMS. Sus componentes llegan en el orden de la plantilla; aquí se reparten
  * según la maquetación de esa plantilla (page/layout.ts) y se añaden las migas y la fecha.
@@ -59,6 +134,7 @@ function SectionTabs({ anchors, text }: { anchors: ReturnType<typeof anchorsOf>;
 export function PageView({ page, site, market }: { page: PublicPage; site: PublicSite | null; market: Market }) {
   const text = messagesFor(market.locale)
   const layout = layoutOf(page)
+  const kind = kindOf(page.template)
   const startsWithHero = page.components[0]?.type === 'hero'
   const columns = layout.main.length > 0 || layout.aside.length > 0
   const context: Omit<BlockContext, 'first' | 'placement'> = {
@@ -68,6 +144,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
     site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email },
     page: {
       template: page.template,
+      kind,
       title: page.title,
       category: page.category,
       publishedAt: page.publishedAt,
@@ -77,7 +154,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
   const h1 = startsWithHero ? page.components[0].id : undefined
 
   return (
-    <article className={`page page--${page.template ?? 'free'}${startsWithHero ? ' page--with-hero' : ''}`}>
+    <article className={`page page--${kind}${startsWithHero ? ' page--with-hero' : ''}`}>
       {!startsWithHero && (
         <header className="page__header wrap">
           <Breadcrumbs page={page} text={text} />
@@ -94,14 +171,10 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
         <div className="page__columns wrap">
           <div className="page__main">
             {startsWithHero && <Breadcrumbs page={page} text={text} />}
-            {page.template === 'blog' && page.publishedAt && (
-              <p className="page__date">
-                <Icon name="clock" />
-                <time dateTime={page.publishedAt}>{longDate(page.publishedAt, market.locale)}</time>
-              </p>
-            )}
-            {page.template === 'tour' && <SectionTabs anchors={anchorsOf(layout.main)} text={text} />}
+            {kind === 'article' && <Byline page={page} text={text} locale={market.locale} />}
+            {kind === 'tour' && <SectionTabs anchors={anchorsOf(layout.main)} text={text} />}
             <Blocks components={layout.main} context={{ ...context, placement: 'column' }} />
+            <Topics page={page} text={text} />
           </div>
           <aside className="page__aside">
             <Blocks components={layout.aside} context={{ ...context, placement: 'aside' }} />
@@ -113,6 +186,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
         <Blocks components={layout.bottom} context={{ ...context, placement: 'full' }} />
       </div>
 
+      {page.pagination && <Pagination page={page} text={text} />}
       {page.components.length === 0 && <p className="wrap page__empty">{text.empty}</p>}
     </article>
   )
