@@ -70,4 +70,10 @@ export const templates: { key: string; name: string; description: string; slots:
     description: 'Artículo práctico de la guía de viaje: responde una pregunta concreta.',
     slots: ['hero', 'rich-text', 'image', 'rich-text', 'table', 'faq', 'cta', 'contact', 'page-cards'],
   },
+  {
+    key: 'page',
+    name: 'Página',
+    description: 'Página sencilla de texto con contacto: legales, quiénes somos, proyectos.',
+    slots: ['rich-text', 'contact'],
+  },
 ]
