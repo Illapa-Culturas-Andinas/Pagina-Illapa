@@ -11,6 +11,10 @@ export const templates: { key: string; name: string; description: string; slots:
       'rich-text',
       'stats',
       'logos',
+      // Más vendidos, destinos, trekking y paquetes.
+      'page-cards',
+      'page-cards',
+      'page-cards',
       'page-cards',
       'cta',
       'features',
