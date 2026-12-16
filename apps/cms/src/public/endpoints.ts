@@ -152,7 +152,19 @@ const pageEndpoint = publicGet(publicPaths.page, async req => {
       limit: listingSize,
       page: number,
       sort: ['-publishedAt', 'title'],
-      where: { and: [inSite, { category: { in: [category.id, ...children.docs.map(child => child.id)] } }, published] },
+      // Las páginas de la categoría y de sus subcategorías, y las que la llevan como tema.
+      where: {
+        and: [
+          inSite,
+          {
+            or: [
+              { category: { in: [category.id, ...children.docs.map(child => child.id)] } },
+              { topics: { in: [category.id] } },
+            ],
+          },
+          published,
+        ],
+      },
     })
     if (number > Math.max(1, listed.totalPages)) return notFound()
     return json(categoryPage(category, listed.docs, site, { page: number, totalPages: listed.totalPages }))

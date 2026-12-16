@@ -29,13 +29,13 @@ Administradores y editores
 
 El sitio se organiza por **destinos**, no por silos. Cada tipo de página es una plantilla, y la web las pinta con una de cinco maquetaciones (`components/page/layout.ts`): portada, tour, listado o página pilar, artículo (guía, atractivo, cultura, festividad y cualquier plantilla nueva) y página libre.
 
-| Tipo                      | Ejemplo de ruta                       | Cómo se forma                                                                       |
-| ------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------- |
-| Destino (página pilar)    | `/destinos/cusco/`                    | Página marcada como **portada de su categoría**: ocupa la dirección de la categoría |
-| Atractivo                 | `/destinos/cusco/sacsayhuaman/`       | Página de la categoría del destino                                                  |
-| Tour                      | `/tours/trekking/camino-inca-2-dias/` | Página de su categoría principal, que no cambia                                     |
-| Listado                   | `/tours/trekking/`                    | Automático por categoría, paginado (`?page=2`)                                      |
-| Guía, cultura, festividad | `/blog/…`                             | Página de su categoría                                                              |
+| Tipo                      | Ejemplo de ruta                       | Cómo se forma                                                                               |
+| ------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Destino (página pilar)    | `/destinos/cusco/`                    | Página marcada como **portada de su categoría**: ocupa la dirección de la categoría         |
+| Atractivo                 | `/destinos/cusco/sacsayhuaman/`       | Página de la categoría del destino                                                          |
+| Tour                      | `/tours/trekking/camino-inca-2-dias/` | Página de su categoría principal, que no cambia                                             |
+| Listado                   | `/tours/trekking/`                    | Automático: las páginas de la categoría y las que la llevan como tema; paginado (`?page=2`) |
+| Guía, cultura, festividad | `/blog/…`                             | Página de su categoría                                                                      |
 
 **Enlazado automático.** Una página tiene una categoría (que forma su dirección) y **temas**: otras categorías con las que se relaciona, que no tocan la dirección. El componente «Tarjetas de páginas» en modo automático muestra las páginas publicadas que comparten categoría o tema con la actual, filtradas por plantilla. Así la página de Cusco reúne sola sus tours, atractivos y guías, y cada uno enlaza de vuelta a su destino; publicar un tour nuevo con el tema «Cusco» lo hace aparecer sin editar nada más (`apps/cms/src/public/related.ts`).
 

@@ -793,6 +793,36 @@ test('arquitectura por destinos: la página pilar reúne sola lo que se relacion
     await call(`/api/pages/${fresh.json.doc.id}`, { token: admin.token, method: 'DELETE' })
   }
 
+  // El listado de una categoría incluye también las páginas que la llevan como tema.
+  const topic = await call('/api/categories', {
+    token: admin.token,
+    method: 'POST',
+    body: { title: 'Tema de prueba', site: sites['illapa-es'] },
+  })
+  const tagged = await call('/api/pages', {
+    token: editor.token,
+    method: 'POST',
+    body: {
+      title: 'Guía con tema de prueba',
+      site: sites['illapa-es'],
+      topics: [topic.json.doc.id],
+      _status: 'published',
+    },
+  })
+  try {
+    const listing = (await publicPage('illapa-es', '/tema-de-prueba/')).json
+    assert.deepEqual(
+      listing.components.find(c => c.type === 'page-cards').items.map(item => item.path),
+      ['/guia-con-tema-de-prueba/'],
+      'la página aparece en el listado de su tema sin cambiar de dirección',
+    )
+    const tours = (await publicPage('illapa-es', '/tours/')).json.components.find(c => c.type === 'page-cards')
+    assert.ok(!tours.items.some(item => item.path === '/guia-con-tema-de-prueba/'), 'y no se cuela en otros listados')
+  } finally {
+    await call(`/api/pages/${tagged.json.doc.id}`, { token: admin.token, method: 'DELETE' })
+    await call(`/api/categories/${topic.json.doc.id}`, { token: admin.token, method: 'DELETE' })
+  }
+
   const html = await (await fetch(`${web}/destinos/cusco/sacsayhuaman/`)).text()
   for (const type of ['TouristAttraction', 'GeoCoordinates', 'Article', 'Person', 'FAQPage']) {
     assert.match(html, new RegExp(`"@type":"${type}"`), type)

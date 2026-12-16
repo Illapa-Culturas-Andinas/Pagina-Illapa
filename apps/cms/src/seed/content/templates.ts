@@ -68,6 +68,6 @@ export const templates: { key: string; name: string; description: string; slots:
     key: 'blog',
     name: 'Guía de viaje',
     description: 'Artículo práctico de la guía de viaje: responde una pregunta concreta.',
-    slots: ['hero', 'rich-text', 'image', 'rich-text', 'table', 'cta', 'contact', 'page-cards'],
+    slots: ['hero', 'rich-text', 'image', 'rich-text', 'table', 'faq', 'cta', 'contact', 'page-cards'],
   },
 ]
