@@ -26,7 +26,14 @@ export type PageLayout = {
  *   free     página sin plantilla
  */
 export type PageKind = 'home' | 'tour' | 'listing' | 'article' | 'free'
-const kinds: Record<string, PageKind> = { home: 'home', tour: 'tour', category: 'listing', destination: 'listing' }
+// `claims` (libro de reclamaciones) va a lo ancho: su formulario lo pone la propia página.
+const kinds: Record<string, PageKind> = {
+  home: 'home',
+  tour: 'tour',
+  category: 'listing',
+  destination: 'listing',
+  claims: 'listing',
+}
 export const kindOf = (template: string | null): PageKind => (template ? (kinds[template] ?? 'article') : 'free')
 
 /** Formas de página con columna de contenido y barra lateral. */

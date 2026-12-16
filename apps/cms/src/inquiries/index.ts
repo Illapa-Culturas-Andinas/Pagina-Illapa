@@ -14,7 +14,8 @@ export type InquiryItem = {
   createdAt: string
 }
 
-const api = () => {
+/** Acceso a la API con el token que comparten; `null` si no está configurada. */
+export const api = () => {
   const base = process.env.INQUIRY_API_URL,
     token = process.env.INQUIRY_ADMIN_TOKEN
   return base && token ? { base: base.replace(/\/+$/, ''), headers: { Authorization: `Bearer ${token}` } } : null

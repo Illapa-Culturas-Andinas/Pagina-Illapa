@@ -178,6 +178,17 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 
 El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base: la vista «Consultas» del panel (solo administradores) las lee de la API con un token compartido (`INQUIRY_ADMIN_TOKEN`). Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
 
+## Libro de reclamaciones
+
+Una página con la plantilla «Libro de reclamaciones» (clave `claims`) muestra, bajo su texto, el formulario de la hoja de reclamación, encabezado con el nombre de la empresa, el RUC y la dirección del sitio. La web la envía a la API (`POST /v1/claims`), que aplica los mismos controles que a las consultas y la guarda en el esquema `claim` de su base de datos:
+
+- **Número correlativo por año** (`2026-000001`), sin saltos ni repeticiones aunque lleguen varias a la vez.
+- **Registro permanente**: no existe borrado ni edición, y la limpieza por antigüedad de las consultas no lo toca.
+- **Copia al consumidor**: la web muestra la hoja registrada para imprimirla y la API se la envía por correo, con copia oculta a la empresa; si el correo falla, se reintenta.
+- **Respuesta del proveedor**: se registra una sola vez desde la vista «Libro de reclamaciones» del panel (solo administradores) y se envía al consumidor.
+
+El contrato está en `packages/contracts/claim-v1.openapi.json`.
+
 ## Base de datos
 
 Roles de PostgreSQL (`infrastructure/database/roles.sql`): `cms_owner` ejecuta las migraciones del CMS, `cms_app` es el del CMS en ejecución (lee y escribe datos, no puede cambiar el esquema), `cms_readonly` sirve para respaldos e `inquiry_api` es el de la API, que solo puede conectarse a su base. El esquema solo cambia con migraciones versionadas en `apps/cms/src/migrations`.

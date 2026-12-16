@@ -80,4 +80,10 @@ export const templates: { key: string; name: string; description: string; slots:
     description: 'Página sencilla de texto con contacto: legales, quiénes somos, proyectos.',
     slots: ['rich-text', 'contact'],
   },
+  {
+    key: 'claims',
+    name: 'Libro de reclamaciones',
+    description: 'Texto de presentación; la web añade debajo el formulario de la hoja de reclamación.',
+    slots: ['rich-text'],
+  },
 ]

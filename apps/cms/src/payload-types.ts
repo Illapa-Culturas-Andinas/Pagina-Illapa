@@ -816,6 +816,10 @@ export interface Site {
   legalName?: string | null;
   tagline?: string | null;
   /**
+   * Heads the claims book next to the company name and its address.
+   */
+  taxId?: string | null;
+  /**
    * With this policy, editors mark a page as "Ready for review" and an administrator publishes it.
    */
   requireReview?: boolean | null;
@@ -1689,6 +1693,7 @@ export interface SitesSelect<T extends boolean = true> {
   url?: T;
   legalName?: T;
   tagline?: T;
+  taxId?: T;
   requireReview?: T;
   logo?: T;
   menu?:

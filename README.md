@@ -72,7 +72,7 @@ Ponga delante un proxy con HTTPS y cambie en `.env` las direcciones públicas: `
 
 ### Correo
 
-Defina `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` para que «¿Olvidó su contraseña?» envíe su enlace, e `INQUIRY_NOTIFY_TO` para que ventas reciba un correo por cada consulta de la web. Sin `SMTP_HOST` no se envía nada.
+Defina `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` para que «¿Olvidó su contraseña?» envíe su enlace, e `INQUIRY_NOTIFY_TO` para que ventas reciba un correo por cada consulta de la web. Sin `SMTP_HOST` no se envía nada. El libro de reclamaciones usa el mismo servidor para enviar al consumidor la copia de su hoja y la respuesta, con copia oculta a `INQUIRY_NOTIFY_TO`; `CLAIM_PROVIDER` pone en ese correo la razón social, el RUC y el domicilio.
 
 ### Respaldos
 

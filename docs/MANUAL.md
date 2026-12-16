@@ -92,6 +92,16 @@ En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (co
 
 **Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
 
+## Libro de reclamaciones (solo administrador)
+
+**Libro de reclamaciones**, en el menú lateral, lista las hojas que los consumidores registran desde la página del libro en la web, cada una con su número correlativo, los datos del consumidor, el servicio, el detalle y el pedido. Las marcadas **Sin responder** están pendientes: el plazo legal es de 15 días hábiles.
+
+- **Responder** abre un cuadro para escribir la respuesta. Al pulsar **Registrar y enviar** queda guardada en la hoja y se envía al consumidor por correo. Solo se puede responder una vez y la respuesta no se cambia después: revísela antes.
+- Las hojas no se pueden borrar ni editar: el libro se conserva completo.
+- Si una hoja avisa de que no se pudo enviar la copia por correo, escriba al consumidor directamente.
+
+Para que la página del libro exista en un sitio, cree una página con la plantilla **Libro de reclamaciones** y enlácela en el pie. En **Sitios → Identidad**, complete el **Número de contribuyente (RUC)**, el nombre de la empresa y, en **Contacto**, la dirección: encabezan cada hoja.
+
 ## Políticas (solo administrador)
 
 En **Políticas** se decide si los editores pueden reordenar las plantillas. Como las plantillas son comunes a todos los sitios, un cambio de orden afecta a todos los mercados.

@@ -28,6 +28,17 @@ export function readNotifyConfig(env = process.env): NotifyConfig | undefined {
   }
 }
 
+/** Conexión con el servidor de correo. */
+export const smtp = (config: NotifyConfig) =>
+  nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.port === 465,
+    auth: config.user ? { user: config.user, pass: config.password } : undefined,
+    connectionTimeout: 4000,
+    socketTimeout: 4000,
+  })
+
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').slice(0, 120)
 
 /** El mensaje que recibe ventas. Texto plano: lo que escribió la persona nunca se interpreta como HTML. */
@@ -41,14 +52,7 @@ export function inquiryMail(inquiry: Inquiry, id: string) {
 
 /** Entrega por SMTP. Si el servidor no responde, la cola de entrega lo reintenta más tarde. */
 export function mailDelivery(config: NotifyConfig): InquiryDelivery {
-  const transport = nodemailer.createTransport({
-    host: config.host,
-    port: config.port,
-    secure: config.port === 465,
-    auth: config.user ? { user: config.user, pass: config.password } : undefined,
-    connectionTimeout: 4000,
-    socketTimeout: 4000,
-  })
+  const transport = smtp(config)
   return {
     async deliver(id, inquiry) {
       await transport.sendMail({ from: config.from, to: config.to, ...inquiryMail(inquiry, id) })

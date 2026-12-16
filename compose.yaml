@@ -172,6 +172,8 @@ services:
       INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
       # Aviso a ventas por correo de cada consulta (opcional): destinatarios separados por comas.
       INQUIRY_NOTIFY_TO: ${INQUIRY_NOTIFY_TO:-}
+      # Libro de reclamaciones: razón social, RUC y domicilio que encabezan la copia por correo de cada hoja.
+      CLAIM_PROVIDER: ${CLAIM_PROVIDER:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

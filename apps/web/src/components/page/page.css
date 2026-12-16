@@ -15,6 +15,10 @@
     color: var(--green);
   }
 
+  .page__claims {
+    padding-block: 1rem 3rem;
+  }
+
   .page__empty {
     padding-block: 3rem;
     text-align: center;

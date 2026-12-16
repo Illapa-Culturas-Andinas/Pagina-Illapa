@@ -182,6 +182,8 @@ export type PublicSite = {
   social: { network: string; url: string }[]
   /** Razón social o nombre de marca para el pie y los datos estructurados. */
   legalName?: string
+  /** Número de contribuyente (RUC): encabeza el libro de reclamaciones. */
+  taxId?: string
   /** Todos los mercados de la plataforma (este incluido), cada uno con su dirección pública. */
   markets: { siteId: string; locale: SiteLocale; name: string; url: string }[]
 }
@@ -228,6 +230,40 @@ export type PublicPaths = {
 
 /** Consulta que la web envía a la API (packages/contracts/inquiry-v1.openapi.json). */
 export type Inquiry = { siteId: string; name: string; email: string; message: string; website: '' }
+
+/** Hoja del libro de reclamaciones, tal como la envía el formulario (claim-v1.openapi.json). */
+export type Claim = {
+  siteId: string
+  language: SiteLocale
+  firstName: string
+  lastName: string
+  documentType: 'dni' | 'ce' | 'passport'
+  documentNumber: string
+  email: string
+  phone: string
+  address: string
+  guardian?: string
+  /** claim = reclamo (sobre el producto o servicio); complaint = queja (sobre la atención). */
+  kind: 'claim' | 'complaint'
+  goodType: 'product' | 'service'
+  service: string
+  amount?: string
+  tripDate?: string
+  detail: string
+  request: string
+  accepted: true
+  website: ''
+}
+/** Una hoja ya registrada, con su número correlativo. */
+export type ClaimRecord = {
+  id: string
+  number: string
+  createdAt: string
+  claim: Omit<Claim, 'accepted' | 'website'>
+  response?: string
+  respondedAt?: string
+  mail: 'pending' | 'sent' | 'failed'
+}
 
 export const publicPaths = {
   site: '/api/public/site',

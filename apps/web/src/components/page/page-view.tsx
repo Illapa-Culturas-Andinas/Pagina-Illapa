@@ -5,6 +5,7 @@ import { apiUrl, type Market } from '../../lib/site'
 import { Blocks } from '../blocks'
 import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
+import { ClaimForm } from '../forms/claim-form'
 import { anchorsOf, factsOf, kindOf, layoutOf } from './layout'
 import './page.css'
 
@@ -186,8 +187,28 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
         <Blocks components={layout.bottom} context={{ ...context, placement: 'full' }} />
       </div>
 
+      {page.template === 'claims' && (
+        <section className="wrap page__claims">
+          {context.apiUrl ? (
+            <ClaimForm
+              apiUrl={context.apiUrl}
+              siteId={market.siteId}
+              locale={market.locale}
+              provider={{
+                name: site?.legalName ?? site?.name ?? '',
+                taxId: site?.taxId,
+                address: site?.contact.address,
+              }}
+              text={text}
+            />
+          ) : (
+            <p>{text.claimUnavailable}</p>
+          )}
+        </section>
+      )}
+
       {page.pagination && <Pagination page={page} text={text} />}
-      {page.components.length === 0 && <p className="wrap page__empty">{text.empty}</p>}
+      {page.components.length === 0 && page.template !== 'claims' && <p className="wrap page__empty">{text.empty}</p>}
     </article>
   )
 }
