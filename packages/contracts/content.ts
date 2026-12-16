@@ -31,6 +31,7 @@ export const componentTypes = [
   'video',
   'table',
   'data-list',
+  'team',
 ] as const
 export type ComponentType = (typeof componentTypes)[number]
 
@@ -110,6 +111,7 @@ export type Component =
   | Base<'rich-text', Titled & { body: RichTextNode[] }>
   | Base<'stats', Titled & { items: { value: string; label: string; text?: string; icon?: IconName }[] }>
   | Base<'logos', Titled & { items: { name: string; image?: Image }[] }>
+  | Base<'team', Titled & { items: { name: string; role?: string; image?: Image }[] }>
   | Base<
       'features',
       Titled & {

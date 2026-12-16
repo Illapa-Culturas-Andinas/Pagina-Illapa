@@ -21,6 +21,7 @@ import type { Definition } from './shared/define.ts'
 import type { Context } from './shared/values.ts'
 import { stats } from './stats.ts'
 import { table } from './table.ts'
+import { team } from './team.ts'
 import { testimonials } from './testimonials.ts'
 import { tourFacts } from './tour-facts.ts'
 import { video } from './video.ts'
@@ -54,6 +55,7 @@ const catalog: { [T in ComponentType]: Definition<T> } = {
   video,
   table,
   'data-list': dataList,
+  team,
 }
 
 /** Campos comunes a toda instancia: la ranura de plantilla que ocupa y su visibilidad en esta página. */

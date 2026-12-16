@@ -17,6 +17,7 @@ import { Pricing } from './pricing/pricing'
 import { RichTextBlock } from './rich-text/rich-text'
 import { Stats } from './stats/stats'
 import { Table } from './table/table'
+import { Team } from './team/team'
 import { Testimonials } from './testimonials/testimonials'
 import { TourFacts } from './tour-facts/tour-facts'
 import type { Block, BlockContext } from './types'
@@ -51,6 +52,7 @@ const registry: { [T in ComponentType]: Block<T> } = {
   video: Video,
   table: Table,
   'data-list': DataList,
+  team: Team,
 }
 
 /** Pinta una lista de componentes en el orden recibido. `h1` es el que lleva el título principal de la página. */

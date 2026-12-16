@@ -81,6 +81,12 @@ export const templates: { key: string; name: string; description: string; slots:
     slots: ['rich-text', 'contact'],
   },
   {
+    key: 'about',
+    name: 'Nosotros',
+    description: 'Presentación de la empresa: texto, equipo con fotos y contacto.',
+    slots: ['rich-text', 'team', 'contact'],
+  },
+  {
     key: 'claims',
     name: 'Libro de reclamaciones',
     description: 'Texto de presentación; la web añade debajo el formulario de la hoja de reclamación.',

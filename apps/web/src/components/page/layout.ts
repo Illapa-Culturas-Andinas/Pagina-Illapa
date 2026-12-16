@@ -39,7 +39,7 @@ export const kindOf = (template: string | null): PageKind => (template ? (kinds[
 /** Formas de página con columna de contenido y barra lateral. */
 const withSidebar: PageKind[] = ['tour', 'article']
 const leading: ComponentType[] = ['hero', 'tour-facts']
-const fullWidth: ComponentType[] = ['page-cards', 'testimonials', 'logos', 'cta', 'features', 'stats']
+const fullWidth: ComponentType[] = ['page-cards', 'testimonials', 'logos', 'cta', 'features', 'stats', 'team']
 
 export function layoutOf(page: Pick<PublicPage, 'template' | 'components'>): PageLayout {
   const { components } = page

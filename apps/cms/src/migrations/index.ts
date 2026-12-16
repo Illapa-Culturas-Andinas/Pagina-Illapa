@@ -5,6 +5,7 @@ import * as migration_20261214_153846_titulos_cabecera_y_presentacion from './20
 import * as migration_20261214_170031_papelera_medios_y_dos_pasos from './20261214_170031_papelera_medios_y_dos_pasos';
 import * as migration_20261215_220816_destinos_temas_y_autoria from './20261215_220816_destinos_temas_y_autoria';
 import * as migration_20261216_180755_ruc_del_sitio from './20261216_180755_ruc_del_sitio';
+import * as migration_20261216_201917_componente_equipo from './20261216_201917_componente_equipo';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261216_180755_ruc_del_sitio.up,
     down: migration_20261216_180755_ruc_del_sitio.down,
-    name: '20261216_180755_ruc_del_sitio'
+    name: '20261216_180755_ruc_del_sitio',
+  },
+  {
+    up: migration_20261216_201917_componente_equipo.up,
+    down: migration_20261216_201917_componente_equipo.down,
+    name: '20261216_201917_componente_equipo'
   },
 ];

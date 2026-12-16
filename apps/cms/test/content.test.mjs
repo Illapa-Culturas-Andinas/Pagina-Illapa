@@ -393,6 +393,29 @@ test('componentes nuevos: vídeo solo de YouTube o Vimeo, tabla cuadrada, precio
   assert.equal(map.zoom, 11)
 })
 
+test('equipo: cada persona con su nombre; el cargo y la foto son opcionales', () => {
+  const [team, ...rest] = project.components(
+    [
+      {
+        blockType: 'team',
+        heading: 'Nuestro equipo',
+        items: [{ name: 'Ada Ejemplo', role: 'Gerente' }, { name: ' ', role: 'Sin nombre' }, { name: 'Sin Cargo' }],
+      },
+      { blockType: 'team', heading: 'Vacío', items: [] },
+    ],
+    site,
+  )
+  assert.equal(team.type, 'team')
+  assert.deepEqual(
+    team.items.map(person => [person.name, person.role]),
+    [
+      ['Ada Ejemplo', 'Gerente'],
+      ['Sin Cargo', undefined],
+    ],
+  )
+  assert.equal(rest.length, 0, 'un equipo sin personas no se publica')
+})
+
 test('título en dos líneas, iconos del catálogo y presentación por defecto', () => {
   const context = { locale: 'es' }
   const [stats, features, cards] = project.components(

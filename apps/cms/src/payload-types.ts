@@ -616,6 +616,26 @@ export interface Page {
             blockName?: string | null;
             blockType: 'data-list';
           }
+        | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
+            heading?: string | null;
+            items?:
+              | {
+                  name: string;
+                  role?: string | null;
+                  image?: (number | null) | Media;
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'team';
+          }
       )[]
     | null;
   /**
@@ -702,7 +722,8 @@ export interface Template {
       | 'map'
       | 'video'
       | 'table'
-      | 'data-list';
+      | 'data-list'
+      | 'team';
     id?: string | null;
   }[];
   updatedAt: string;
@@ -1522,6 +1543,24 @@ export interface PagesSelect<T extends boolean = true> {
                 | {
                     label?: T;
                     value?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        team?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              items?:
+                | T
+                | {
+                    name?: T;
+                    role?: T;
+                    image?: T;
                     id?: T;
                   };
               slotId?: T;
