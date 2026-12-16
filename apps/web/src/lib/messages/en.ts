@@ -40,6 +40,7 @@ export const en = {
   day: 'day',
   dayLabel: 'Day',
   nights: 'nights',
+  night: 'night',
   accommodation: 'Accommodation',
   group: 'Group size',
   altitude: 'Maximum altitude',

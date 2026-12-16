@@ -38,6 +38,7 @@ export const es: Messages = {
   day: 'día',
   dayLabel: 'Día',
   nights: 'noches',
+  night: 'noche',
   accommodation: 'Alojamiento',
   group: 'Tamaño del grupo',
   altitude: 'Altitud máxima',

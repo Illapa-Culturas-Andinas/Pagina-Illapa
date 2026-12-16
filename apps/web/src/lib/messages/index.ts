@@ -23,3 +23,6 @@ export function longDate(value: string, locale: SiteLocale): string {
 
 /** «7 días», «1 día». */
 export const dayCount = (days: number, text: Messages) => `${days} ${days === 1 ? text.day : text.days}`
+
+/** «6 noches», «1 noche». */
+export const nightCount = (nights: number, text: Messages) => `${nights} ${nights === 1 ? text.night : text.nights}`

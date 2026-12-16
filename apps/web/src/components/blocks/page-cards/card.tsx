@@ -1,5 +1,5 @@
 import type { PageCard } from '../../../../../../packages/contracts/content.ts'
-import { dayCount, price, type Messages } from '../../../lib/messages'
+import { dayCount, nightCount, price, type Messages } from '../../../lib/messages'
 import type { Market } from '../../../lib/site'
 import { Icon } from '../../ui/icon'
 import { Picture } from '../../ui/picture'
@@ -38,7 +38,7 @@ export function TourCard({ card, market, text, badge }: Props) {
           {facts?.nights ? (
             <li>
               <Icon name="bed" />
-              {facts.nights} {text.nights}
+              {nightCount(facts.nights, text)}
             </li>
           ) : null}
         </ul>

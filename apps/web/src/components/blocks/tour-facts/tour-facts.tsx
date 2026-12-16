@@ -1,3 +1,4 @@
+import { nightCount } from '../../../lib/messages'
 import type { IconName } from '../../../../../../packages/contracts/content.ts'
 import { Icon } from '../../ui/icon'
 import type { Block } from '../types'
@@ -7,7 +8,7 @@ import './tour-facts.css'
 export const TourFacts: Block<'tour-facts'> = ({ data, context }) => {
   const { text, site } = context
   const items: { icon: IconName; value?: string; label: string }[] = [
-    { icon: 'bed', value: data.nights ? `${data.nights} ${text.nights}` : undefined, label: text.accommodation },
+    { icon: 'bed', value: data.nights ? nightCount(data.nights, text) : undefined, label: text.accommodation },
     { icon: 'travelers', value: data.groupSize, label: text.group },
     { icon: 'mountain', value: data.maxAltitude, label: text.altitude },
     { icon: 'hiker', value: data.difficulty, label: text.difficulty },
