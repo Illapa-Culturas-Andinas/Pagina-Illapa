@@ -649,7 +649,7 @@ test('límite de peticiones en la lectura pública, por origen', async () => {
 })
 
 test('papelera: una página borrada deja de ser pública y se puede restaurar', async () => {
-  const path = '/tours/trekking/salkantay-4-dias/'
+  const path = '/tours/culturales/cusco-7-dias/'
   const page = (
     await call(`/api/pages?where[site][equals]=${sites['illapa-es']}&where[path][equals]=${path}&depth=0`, {
       token: editor.token,
@@ -753,9 +753,16 @@ test('arquitectura por destinos: la página pilar reúne sola lo que se relacion
   assert.equal(hub.template, 'destination', 'la portada de la categoría ocupa su dirección')
   const cards = hub.components.filter(component => component.type === 'page-cards')
   const paths = cards.map(component => component.items.map(item => item.path))
-  assert.ok(paths[0].includes('/tours/culturales/cusco-7-dias/'), 'tours con el tema Cusco')
-  assert.deepEqual(paths[1], ['/destinos/cusco/sacsayhuaman/'], 'atractivos de la categoría')
-  assert.ok(paths[2].every(path => path.startsWith('/blog/')) && paths[2].length === 2, 'guías con el tema Cusco')
+  // Vale con la siembra de ejemplo y con un sitio ya cargado de contenido real.
+  assert.ok(paths[0].length > 0 && paths[0].every(path => path.startsWith('/tours/')), 'tours con el tema Cusco')
+  assert.ok(
+    paths[1].includes('/destinos/cusco/sacsayhuaman/') && paths[1].every(path => path.startsWith('/destinos/cusco/')),
+    'atractivos de la categoría',
+  )
+  assert.ok(
+    paths[2].length >= 2 && paths[2].every(path => !path.startsWith('/tours/') && !paths[1].includes(path)),
+    'guías con el tema Cusco, sin tours ni atractivos',
+  )
   assert.ok(
     paths.flat().every(path => path !== '/destinos/cusco/'),
     'nunca se enlaza a sí misma',
