@@ -102,7 +102,7 @@ export const pageCards = define<'page-cards'>({
           label: l('Cuántas, como máximo', 'How many, at most', 'Quantas, no máximo'),
           type: 'number',
           min: 1,
-          max: 24,
+          max: 48,
           defaultValue: 8,
         },
       ],

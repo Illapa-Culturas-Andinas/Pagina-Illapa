@@ -112,6 +112,7 @@ export function cuscoHub(p: Localize, common: Shared): SeedPage {
         source: 'auto',
         autoFrom: 'related',
         autoTemplate: 'attraction',
+        autoLimit: 48,
         style: 'posts',
         layout: 'grid',
         kicker: p(t('What to see', 'Qué ver', 'O que ver')),

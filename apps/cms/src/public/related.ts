@@ -37,7 +37,7 @@ export async function resolveAutoCards(req: PayloadRequest, page: Page, draft = 
       req,
       overrideAccess: true,
       depth: 1,
-      limit: Math.min(24, Math.max(1, block.autoLimit ?? 8)),
+      limit: Math.min(48, Math.max(1, block.autoLimit ?? 8)),
       sort: ['-publishedAt', 'title'],
       where,
     })
