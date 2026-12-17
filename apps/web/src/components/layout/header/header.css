@@ -290,6 +290,14 @@
       display: grid;
     }
 
+    /* El botón de la cabecera cabe en una línea junto al menú. */
+    .site-header__action {
+      min-height: 2.5rem;
+      padding: 0.5rem 1rem;
+      font-size: var(--text-xs);
+      white-space: nowrap;
+    }
+
     /* El menú pasa a ser un panel a pantalla completa. */
     .site-nav {
       position: fixed;

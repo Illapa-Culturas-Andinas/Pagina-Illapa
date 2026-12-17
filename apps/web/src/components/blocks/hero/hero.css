@@ -176,6 +176,19 @@
     content: none;
   }
 
+  /* En móvil la duración y el precio van uno debajo del otro, sin filete. */
+  @media (width < 36rem) {
+    .hero__facts {
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .hero__facts span + span {
+      padding-inline-start: 0;
+      border-inline-start: 0;
+    }
+  }
+
   @keyframes hero-rise {
     from {
       translate: 0 1.25rem;

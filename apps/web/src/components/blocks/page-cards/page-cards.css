@@ -250,5 +250,10 @@
     .cards-carousel {
       --carousel-item: 80%;
     }
+
+    /* A todo lo ancho, la foto vertical haría la tarjeta demasiado alta. */
+    .card__media {
+      aspect-ratio: 4 / 3;
+    }
   }
 }
