@@ -16,10 +16,17 @@
     margin: 0;
     font-family: var(--font-body);
     font-size: var(--text-base);
-    line-height: 1.6;
+    line-height: 1.65;
     color: var(--text);
-    background: var(--white);
+    background: var(--paper);
     overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--white);
   }
 
   h1,
@@ -28,10 +35,21 @@
   h4 {
     margin: 0;
     font-family: var(--font-heading);
-    font-weight: 700;
-    line-height: 1.25;
+    font-weight: 500;
+    font-variation-settings: 'SOFT' 50;
+    line-height: 1.1;
+    letter-spacing: var(--tracking-tight);
     color: var(--ink);
     text-wrap: balance;
+  }
+
+  h3,
+  h4 {
+    line-height: 1.2;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   p,
@@ -74,8 +92,8 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--orange-strong);
-    outline-offset: 2px;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
   }
 
   @media (prefers-reduced-motion: reduce) {

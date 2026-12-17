@@ -1,40 +1,56 @@
-/* Decisiones de diseño de la marca: se cambian aquí y afectan a todo el sitio. */
+/* Decisiones de diseño de la marca: se cambian aquí y afectan a todo el sitio.
+ * Dirección «editorial andino»: papel cálido, verde de altura, terracota y oro viejo. */
 @layer tokens {
   :root {
-    /* Color */
-    --green: #01642e;
-    --green-dark: #014a22;
-    --orange: #f68f35;
-    --orange-strong: #ff6b15;
-    --red: #c9302c;
-    --blue: #0074db;
-    --ink: #101010;
-    --text: #505050;
-    --muted: #6a6b6b;
-    --line: #e4e4e4;
-    --surface: #f7f7f7;
-    --white: #fff;
+    /* Paleta */
+    --paper: #f6f1e7;
+    --paper-deep: #ece3d2;
+    --brand: #1f4d3a;
+    --brand-deep: #123426;
+    --accent: #b4532e;
+    --accent-strong: #8f3f20;
+    --gold: #b38a3a;
+    --ink: #1d1a15;
+    --text: #48423a;
+    --muted: #6e665b;
+    --line: #ddd2bf;
+    --surface: #efe7d8;
+    --white: #fffcf6;
+    --red: #b3261e;
     --whatsapp: #1fa855;
 
+    /* Nombres heredados que usan los bloques: apuntan a la paleta nueva */
+    --green: var(--brand);
+    --green-dark: var(--brand-deep);
+    --orange: var(--accent);
+    --orange-strong: var(--accent-strong);
+    --blue: var(--accent-strong);
+
     /* Tipografía: las familias las carga layout/fonts.ts */
-    --font-body: var(--font-montserrat), system-ui, sans-serif;
-    --font-heading: var(--font-roboto), system-ui, sans-serif;
-    --text-xs: 0.75rem;
-    --text-sm: 0.8125rem;
-    --text-base: 0.9375rem;
-    --text-lg: 1.125rem;
-    --text-xl: 1.375rem;
-    --text-2xl: 1.75rem;
-    --text-hero: clamp(1.75rem, 1.1rem + 2.6vw, 2.7rem);
+    --font-body: var(--font-inter), system-ui, sans-serif;
+    --font-heading: var(--font-fraunces), Georgia, serif;
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-base: 1.0625rem;
+    --text-lg: clamp(1.2rem, 1.1rem + 0.4vw, 1.4rem);
+    --text-xl: clamp(1.6rem, 1.3rem + 1.3vw, 2.4rem);
+    --text-2xl: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
+    --text-hero: clamp(2.75rem, 1.6rem + 5vw, 6rem);
+    --tracking-tight: -0.02em;
+    --tracking-wide: 0.14em;
 
     /* Espacio y forma */
-    --wrap: 82.5rem;
-    --gutter: clamp(1rem, 4vw, 2.5rem);
-    --section: clamp(2.5rem, 5vw, 4rem);
-    --radius: 0.625rem;
-    --radius-lg: 0.875rem;
-    --shadow: 0 0.25rem 1rem rgb(0 0 0 / 10%);
-    --shadow-soft: 0 0.125rem 0.5rem rgb(0 0 0 / 8%);
-    --nav-height: 3.5rem;
+    --wrap: 80rem;
+    --gutter: clamp(1.25rem, 4vw, 3rem);
+    --section: clamp(5rem, 3rem + 7vw, 10rem);
+    --radius: 0.375rem;
+    --radius-lg: 0.75rem;
+    --shadow: 0 1px 2px rgb(45 32 15 / 6%), 0 1.25rem 2.5rem -1rem rgb(45 32 15 / 28%);
+    --shadow-soft: 0 1px 2px rgb(45 32 15 / 5%), 0 0.5rem 1.25rem -0.5rem rgb(45 32 15 / 16%);
+    --nav-height: 4.25rem;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Motivo escalonado inspirado en los tocapus textiles (divisores y detalles) */
+    --tocapu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 12V8h4V4h4V0h8v4h4v4h4v4h-4V8h-4V4H8v4H4v4z' fill='%23b38a3a'/%3E%3C/svg%3E");
   }
 }

@@ -21,7 +21,7 @@
   .includes__yes .icon {
     padding: 0.3rem;
     border-radius: 0.4rem;
-    background: #fde3cc;
+    background: var(--paper-deep);
     font-size: 1.6rem;
     stroke-width: 3;
     color: var(--orange-strong);
