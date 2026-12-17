@@ -50,8 +50,12 @@ export const getPreview = (id: string, token: string, order?: string) =>
   read<PreviewPage>(publicPaths.preview, { id, token, ...(order ? { order } : {}) }, true)
 
 /** La página publicada; o, si la ruta cambió, a dónde redirigir; o nada. */
-export async function getPage(path: string): Promise<{ page: PublicPage } | { redirect: string } | null> {
-  const { status, body } = await request(publicPaths.page, { site: siteId(), path })
+export async function getPage(path: string, page = 1): Promise<{ page: PublicPage } | { redirect: string } | null> {
+  const { status, body } = await request(publicPaths.page, {
+    site: siteId(),
+    path,
+    ...(page > 1 ? { page: String(page) } : {}),
+  })
   if (status === 200) return { page: body as PublicPage }
   const redirect = (body as PageNotFound | null)?.redirect
   return redirect ? { redirect } : null

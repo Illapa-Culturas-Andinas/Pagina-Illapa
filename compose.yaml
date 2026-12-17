@@ -44,6 +44,9 @@ x-web-env: &web-env
   # Con él, el CMS pide a la web descartar su caché en cuanto se publica algo.
   REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
   SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
+  # Rastreadores de asistentes de IA: permitidos salvo que se indique lo contrario.
+  ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
+  INDEXNOW_KEY: ${INDEXNOW_KEY:-}
 
 services:
   postgres:
@@ -119,6 +122,8 @@ services:
       # Webs a las que avisar (por la red interna) cuando cambia el contenido publicado.
       WEB_REVALIDATE_URLS: http://web-en:3000,http://web-es:3000,http://web-pt:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
+      # Aviso a los buscadores de cada publicación (IndexNow). Sin clave no se avisa.
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.
       PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-600}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
@@ -167,6 +172,8 @@ services:
       INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
       # Aviso a ventas por correo de cada consulta (opcional): destinatarios separados por comas.
       INQUIRY_NOTIFY_TO: ${INQUIRY_NOTIFY_TO:-}
+      # Libro de reclamaciones: razón social, RUC y domicilio que encabezan la copia por correo de cada hoja.
+      CLAIM_PROVIDER: ${CLAIM_PROVIDER:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

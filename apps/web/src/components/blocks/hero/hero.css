@@ -98,15 +98,15 @@
   }
 
   /* Artículo: franja oscura con la categoría y el título. */
-  .hero--blog {
+  .hero--article {
     min-height: 20rem;
   }
 
-  .hero--blog::after {
+  .hero--article::after {
     background: rgb(0 0 0 / 60%);
   }
 
-  .hero--blog .hero__title {
+  .hero--article .hero__title {
     max-width: 40ch;
     padding-bottom: 0.9rem;
     font-size: var(--text-2xl);
@@ -125,20 +125,20 @@
   }
 
   /* Listado de categoría: todo centrado. */
-  .hero--category {
+  .hero--listing {
     min-height: 26rem;
   }
 
-  .hero--category::after {
+  .hero--listing::after {
     background: rgb(0 0 0 / 35%);
   }
 
-  .hero--category .hero__content {
+  .hero--listing .hero__content {
     justify-items: center;
     text-align: center;
   }
 
-  .hero--category .hero__text {
+  .hero--listing .hero__text {
     max-width: 60rem;
     font-size: var(--text-base);
   }

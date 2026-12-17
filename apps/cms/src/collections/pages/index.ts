@@ -3,7 +3,14 @@ import { idOf, inMySites, signedIn } from '../../shared/access.ts'
 import { componentBlocks } from '../../catalog/index.ts'
 import { tracked } from '../../shared/activity.ts'
 import { composed } from './compose.ts'
-import { composeFromTemplate, derivePath, pruneEmptyDrafts, redirectOldPath, requireApproval } from './hooks.ts'
+import {
+  announce,
+  composeFromTemplate,
+  derivePath,
+  pruneEmptyDrafts,
+  redirectOldPath,
+  requireApproval,
+} from './hooks.ts'
 import { copyToSite } from './copy.ts'
 import { previewUrl } from './preview.ts'
 import { activeSiteFilter, requireOwnSite, siteField } from '../../shared/siteScope.ts'
@@ -30,7 +37,7 @@ export const Pages: CollectionConfig = {
   access: { read: inMySites, create: signedIn, update: inMySites, delete: inMySites },
   hooks: {
     afterDelete: tracked('pages').afterDelete,
-    afterChange: [...tracked('pages').afterChange, redirectOldPath, pruneEmptyDrafts],
+    afterChange: [...tracked('pages').afterChange, redirectOldPath, pruneEmptyDrafts, announce],
     beforeValidate: [requireOwnSite, derivePath],
     // Al guardar, la página queda con un bloque por componente de su plantilla.
     beforeChange: [requireApproval, composeFromTemplate],
@@ -102,6 +109,37 @@ export const Pages: CollectionConfig = {
               relationTo: 'media',
             },
             {
+              name: 'byline',
+              label: l('Autoría', 'Byline', 'Autoria'),
+              type: 'group',
+              admin: {
+                description: l(
+                  'Quién firma el contenido y cuándo se revisó por última vez. Se muestra en la página y se declara a los buscadores.',
+                  'Who signs the content and when it was last reviewed. Shown on the page and declared to search engines.',
+                  'Quem assina o conteúdo e quando foi revisado pela última vez. Exibido na página e declarado aos buscadores.',
+                ),
+              },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'author', label: l('Autor', 'Author', 'Autor'), type: 'text' },
+                    {
+                      name: 'role',
+                      label: l('Cargo o especialidad', 'Role or expertise', 'Cargo ou especialidade'),
+                      type: 'text',
+                    },
+                    {
+                      name: 'reviewedAt',
+                      label: l('Revisado el', 'Reviewed on', 'Revisado em'),
+                      type: 'date',
+                      admin: { date: { pickerAppearance: 'dayOnly' } },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
               name: 'seo',
               label: 'SEO',
               type: 'group',
@@ -147,13 +185,45 @@ export const Pages: CollectionConfig = {
       admin: { position: 'sidebar', condition: data => !data?.home },
     },
     {
+      name: 'categoryIndex',
+      type: 'checkbox',
+      defaultValue: false,
+      label: l('Es la portada de su categoría', 'This is the front page of its category', 'É a capa da sua categoria'),
+      admin: {
+        position: 'sidebar',
+        condition: data => !data?.home && Boolean(data?.category),
+        description: l(
+          'La página ocupa la dirección de la categoría (por ejemplo /destinos/cusco/) y sustituye a su listado automático.',
+          'The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.',
+          'A página ocupa o endereço da categoria (por exemplo /destinos/cusco/) e substitui a listagem automática.',
+        ),
+      },
+    },
+    {
+      name: 'topics',
+      label: l('También se relaciona con', 'Also related to', 'Também se relaciona com'),
+      type: 'relationship',
+      relationTo: 'categories',
+      hasMany: true,
+      maxRows: 12,
+      filterOptions: ({ data }) => ({ site: { equals: idOf(data?.site) ?? 0 } }),
+      admin: {
+        position: 'sidebar',
+        description: l(
+          'Otras categorías con las que guarda relación (un tour de trekking que pasa por Cusco y Machu Picchu). No cambian su dirección: sirven para enlazarla sola desde esas secciones.',
+          'Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.',
+          'Outras categorias relacionadas (um trekking que passa por Cusco e Machu Picchu). Não mudam o endereço: servem para vinculá-la automaticamente a essas seções.',
+        ),
+      },
+    },
+    {
       name: 'slug',
       label: 'Slug',
       type: 'text',
       index: true,
       admin: {
         position: 'sidebar',
-        condition: data => !data?.home,
+        condition: data => !data?.home && !data?.categoryIndex,
         description: l(
           'Se genera a partir del título si lo deja vacío.',
           'Generated from the title when left empty.',

@@ -16,15 +16,34 @@ export type PageLayout = {
   bottom: Component[]
 }
 
-/** Plantillas con columna de contenido y barra lateral. */
-const withSidebar = ['tour', 'blog']
+/**
+ * Tipo de maquetación de una plantilla. Las plantillas las crea el equipo en el CMS; la web
+ * solo distingue cinco formas de página:
+ *   home     portada del sitio, todo a lo ancho
+ *   tour     ficha de venta: contenido en columna y contacto lateral
+ *   listing  listado o página pilar (una categoría, un destino): todo a lo ancho
+ *   article  cualquier otra plantilla (guía, atractivo, cultura, festividad…): lectura con barra lateral
+ *   free     página sin plantilla
+ */
+export type PageKind = 'home' | 'tour' | 'listing' | 'article' | 'free'
+// `claims` (libro de reclamaciones) va a lo ancho: su formulario lo pone la propia página.
+const kinds: Record<string, PageKind> = {
+  home: 'home',
+  tour: 'tour',
+  category: 'listing',
+  destination: 'listing',
+  claims: 'listing',
+}
+export const kindOf = (template: string | null): PageKind => (template ? (kinds[template] ?? 'article') : 'free')
+
+/** Formas de página con columna de contenido y barra lateral. */
+const withSidebar: PageKind[] = ['tour', 'article']
 const leading: ComponentType[] = ['hero', 'tour-facts']
-const fullWidth: ComponentType[] = ['page-cards', 'testimonials', 'logos', 'cta', 'features', 'stats']
+const fullWidth: ComponentType[] = ['page-cards', 'testimonials', 'logos', 'cta', 'features', 'stats', 'team']
 
 export function layoutOf(page: Pick<PublicPage, 'template' | 'components'>): PageLayout {
   const { components } = page
-  if (!page.template || !withSidebar.includes(page.template))
-    return { top: components, main: [], aside: [], bottom: [] }
+  if (!withSidebar.includes(kindOf(page.template))) return { top: components, main: [], aside: [], bottom: [] }
 
   const firstBody = components.findIndex(component => !leading.includes(component.type))
   const split = firstBody < 0 ? components.length : firstBody

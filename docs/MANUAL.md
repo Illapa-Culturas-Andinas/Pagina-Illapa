@@ -31,6 +31,17 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 - En el menú junto a «Publicar cambios», **Programar publicación** publica la página en la fecha y hora que indique.
 - Si cambia el slug o la categoría de una página publicada, la dirección antigua redirige sola a la nueva. Las redirecciones se ven en **Redirecciones**.
 
+## Destinos, temas y enlaces automáticos
+
+- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar del destino.
+- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos temas. No cambian su dirección.
+- **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…).
+- **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
+
+## Redirecciones desde el sitio anterior
+
+En **Redirecciones**, «Cargar redirecciones en bloque» admite una lista con una redirección por línea: dirección antigua, coma, dirección nueva. La nueva puede ser una ruta de este sitio o una dirección completa de otro dominio. Elija antes el sitio en el selector de arriba.
+
 ## Aprobación antes de publicar
 
 Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio), el editor no puede publicar: marca **Lista para revisar** y guarda el borrador. El administrador ve esas páginas en su inicio, bajo «Listas para revisar», y las publica.
@@ -80,6 +91,16 @@ En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (co
 ## Consultas (solo administrador)
 
 **Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+
+## Libro de reclamaciones (solo administrador)
+
+**Libro de reclamaciones**, en el menú lateral, lista las hojas que los consumidores registran desde la página del libro en la web, cada una con su número correlativo, los datos del consumidor, el servicio, el detalle y el pedido. Las marcadas **Sin responder** están pendientes: el plazo legal es de 15 días hábiles.
+
+- **Responder** abre un cuadro para escribir la respuesta. Al pulsar **Registrar y enviar** queda guardada en la hoja y se envía al consumidor por correo. Solo se puede responder una vez y la respuesta no se cambia después: revísela antes.
+- Las hojas no se pueden borrar ni editar: el libro se conserva completo.
+- Si una hoja avisa de que no se pudo enviar la copia por correo, escriba al consumidor directamente.
+
+Para que la página del libro exista en un sitio, cree una página con la plantilla **Libro de reclamaciones** y enlácela en el pie. En **Sitios → Identidad**, complete el **Número de contribuyente (RUC)**, el nombre de la empresa y, en **Contacto**, la dirección: encabezan cada hoja.
 
 ## Políticas (solo administrador)
 

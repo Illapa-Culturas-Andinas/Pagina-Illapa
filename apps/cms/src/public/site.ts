@@ -37,6 +37,7 @@ export function site(doc: Site, all: Market[] = [doc]): PublicSite {
       return item.network && url ? [{ network: item.network, url }] : []
     }),
     legalName: str(doc.legalName),
+    taxId: str(doc.taxId),
     markets: all.flatMap(other =>
       str(other.siteId) && str(other.url)
         ? [{ siteId: other.siteId, locale: other.locale as SiteLocale, name: other.name, url: other.url }]

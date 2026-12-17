@@ -15,6 +15,10 @@
     color: var(--green);
   }
 
+  .page__claims {
+    padding-block: 1rem 3rem;
+  }
+
   .page__empty {
     padding-block: 3rem;
     text-align: center;
@@ -118,6 +122,103 @@
     font-size: var(--text-sm);
     text-align: center;
     color: var(--white);
+  }
+
+  /* Firma y fechas de un artículo */
+  .page__byline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-bottom: 0.5rem;
+    font-size: var(--text-sm);
+  }
+
+  .page__byline span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  /* Enlaces a las secciones relacionadas */
+  .page__topics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .page__topics h2 {
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .page__topics ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .page__topics a {
+    display: block;
+    padding: 0.2rem 0.8rem;
+    border: 1px solid var(--green);
+    border-radius: 2rem;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--green);
+  }
+
+  .page__topics a:hover {
+    background: var(--green);
+    color: var(--white);
+  }
+
+  /* Paginación de un listado */
+  .pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-block: 1rem 2rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .pagination ol {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .pagination a {
+    display: grid;
+    place-items: center;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--green);
+  }
+
+  .pagination a:hover {
+    border-color: var(--green);
+  }
+
+  .pagination a[aria-current] {
+    border-color: var(--green);
+    background: var(--green);
+    color: var(--white);
+  }
+
+  .pagination__gap::before {
+    content: '…';
+    margin-inline-end: 0.35rem;
+    color: var(--muted);
   }
 
   @media (width < 62rem) {

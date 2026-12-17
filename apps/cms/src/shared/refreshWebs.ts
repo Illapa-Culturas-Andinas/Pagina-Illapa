@@ -26,15 +26,20 @@ async function notify(url: string, secret: string): Promise<void> {
   console.warn(`[web] ${url} no confirmó el aviso de contenido nuevo; lo verá al caducar su caché.`)
 }
 
+let pending = false
+
 export function refreshWebs() {
   const secret = process.env.REVALIDATE_SECRET
   const urls = (process.env.WEB_REVALIDATE_URLS ?? '')
     .split(',')
     .map(url => url.trim().replace(/\/+$/, ''))
     .filter(Boolean)
-  if (!secret || !urls.length) return
+  // Muchos cambios seguidos (una carga en bloque) producen un solo aviso.
+  if (!secret || !urls.length || pending) return
+  pending = true
   // Tras un instante: el hook corre antes de que la transacción del cambio quede confirmada.
   setTimeout(() => {
+    pending = false
     for (const url of urls) void notify(url, secret)
   }, 400).unref()
 }

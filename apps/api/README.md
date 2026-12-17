@@ -21,6 +21,11 @@ El contrato está en `packages/contracts/inquiry-v1.openapi.json`: la API valida
 
 Con `INQUIRY_NOTIFY_TO` y los datos `SMTP_*`, cada consulta se envía además por correo; si el envío falla, la cola lo reintenta.
 
+Libro de reclamaciones (`src/modules/claim`, contrato en `packages/contracts/claim-v1.openapi.json`):
+
+- `POST /v1/claims` registra una hoja y devuelve su número correlativo.
+- `GET /v1/claims` y `PUT /v1/claims/:id/response` son del panel (token `INQUIRY_ADMIN_TOKEN`): leer las hojas y registrar la respuesta, una sola vez. No hay borrado.
+
 ```sh
 pnpm --filter @platform/api dev        # puerto 3002
 pnpm --filter @platform/api migrate    # crea o actualiza el esquema

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { ComponentOf, ComponentType, PublicPage, TourFacts } from '../../../../../packages/contracts/content.ts'
 import type { Messages } from '../../lib/messages'
 import type { Market } from '../../lib/site'
+import type { PageKind } from '../page/layout'
 
 /** Dónde se pinta un componente: a todo el ancho, en la columna de contenido o en la barra lateral. */
 export type Placement = 'full' | 'column' | 'aside'
@@ -17,6 +18,8 @@ export type BlockContext = {
   /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp. */
   apiUrl?: string
   page: Pick<PublicPage, 'template' | 'title' | 'category' | 'publishedAt'> & {
+    /** Forma de la página (portada, tour, artículo, listado…): de ella depende el aspecto de algunos componentes. */
+    kind: PageKind
     /** Datos del tour de esta página, si los tiene: los reutilizan la portada y el contacto. */
     facts?: TourFacts
   }

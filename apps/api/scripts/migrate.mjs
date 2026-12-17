@@ -42,6 +42,17 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       )
       if (missing.rows.length) throw new Error('Inconsistent schema')
     }
+    // Versión 2: el libro de reclamaciones, en su propio esquema.
+    const claims = await client.query("SELECT to_regclass('claim.schema_version') AS version")
+    if (direction === 'down' ? claims.rows[0].version : !claims.rows[0].version) {
+      await client.query(await readFile(new URL(`../migrations/002-claim.${direction}.sql`, import.meta.url), 'utf8'))
+    } else if (direction === 'up') {
+      const missing = await client.query(
+        "SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass('claim.' || name) IS NULL",
+        [['counters', 'records', 'records_mail_due']],
+      )
+      if (missing.rows.length) throw new Error('Inconsistent schema')
+    }
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK')

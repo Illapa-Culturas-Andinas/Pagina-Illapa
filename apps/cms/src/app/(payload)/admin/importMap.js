@@ -27,6 +27,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { CopyToSite as CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e } from '../../../admin/pages/CopyToSite'
 import { TemplatePreview as TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44 } from '../../../admin/templates/TemplatePreview'
 import { SlotLabel as SlotLabel_cddd7a18f656d947cc3696b53bc564e8 } from '../../../admin/templates/SlotLabel'
+import { ImportRedirects as ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd } from '../../../admin/redirects/ImportRedirects'
 import { TwoFactor as TwoFactor_a0f4687aeef6d8865d695df1aef4a149 } from '../../../admin/account/TwoFactor'
 import { UserActivity as UserActivity_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
 import { ActivityPanel as ActivityPanel_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
@@ -34,9 +35,11 @@ import { Icon as Icon_ec298851184c767319c5c35fb0da74bf } from '../../../admin/sh
 import { Logo as Logo_ec298851184c767319c5c35fb0da74bf } from '../../../admin/shared/Brand'
 import { SiteSelector as SiteSelector_8110bb17eac7c3f97a755178b5248136 } from '../../../admin/site/SiteSelector'
 import { InquiriesLink as InquiriesLink_0b6aa2c211fe385bd6b003eaf8cff160 } from '../../../admin/inquiries/Inquiries'
+import { ClaimsLink as ClaimsLink_7b18944d83e7be963724c1f638f8ef68 } from '../../../admin/claims/Claims'
 import { Welcome as Welcome_b57939aefc6cf3549a50c0e109efd0e7 } from '../../../admin/dashboard/Welcome'
 import { TotpLoginField as TotpLoginField_e07d73e54568c6af948917d3db5c1ab3 } from '../../../admin/account/TotpLoginField'
 import { InquiriesView as InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160 } from '../../../admin/inquiries/Inquiries'
+import { ClaimsView as ClaimsView_7b18944d83e7be963724c1f638f8ef68 } from '../../../admin/claims/Claims'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -70,6 +73,7 @@ export const importMap = {
   "/admin/pages/CopyToSite#CopyToSite": CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e,
   "/admin/templates/TemplatePreview#TemplatePreview": TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44,
   "/admin/templates/SlotLabel#SlotLabel": SlotLabel_cddd7a18f656d947cc3696b53bc564e8,
+  "/admin/redirects/ImportRedirects#ImportRedirects": ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd,
   "/admin/account/TwoFactor#TwoFactor": TwoFactor_a0f4687aeef6d8865d695df1aef4a149,
   "/admin/activity/ActivityPanel#UserActivity": UserActivity_36296f4dde4e126aa40ea84e9606b875,
   "/admin/activity/ActivityPanel#ActivityPanel": ActivityPanel_36296f4dde4e126aa40ea84e9606b875,
@@ -77,8 +81,10 @@ export const importMap = {
   "/admin/shared/Brand#Logo": Logo_ec298851184c767319c5c35fb0da74bf,
   "/admin/site/SiteSelector#SiteSelector": SiteSelector_8110bb17eac7c3f97a755178b5248136,
   "/admin/inquiries/Inquiries#InquiriesLink": InquiriesLink_0b6aa2c211fe385bd6b003eaf8cff160,
+  "/admin/claims/Claims#ClaimsLink": ClaimsLink_7b18944d83e7be963724c1f638f8ef68,
   "/admin/dashboard/Welcome#Welcome": Welcome_b57939aefc6cf3549a50c0e109efd0e7,
   "/admin/account/TotpLoginField#TotpLoginField": TotpLoginField_e07d73e54568c6af948917d3db5c1ab3,
   "/admin/inquiries/Inquiries#InquiriesView": InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160,
+  "/admin/claims/Claims#ClaimsView": ClaimsView_7b18944d83e7be963724c1f638f8ef68,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

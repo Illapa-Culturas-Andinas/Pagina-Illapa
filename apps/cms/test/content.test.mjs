@@ -5,7 +5,17 @@ import { componentTypes } from '../../../packages/contracts/content.ts'
 import { activeSite, cookieSite } from '../src/shared/activeSite.ts'
 import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/shared/access.ts'
 import { arrange, slotsOf } from '../src/collections/pages/composition.ts'
-import { categoryPath, normalizePath, pagePath, slugify } from '../src/shared/paths.ts'
+import {
+  categoryPath,
+  normalizePath,
+  pageNumber,
+  pagePath,
+  redirectSource,
+  redirectTarget,
+  slugify,
+} from '../src/shared/paths.ts'
+import { parseRedirects } from '../src/collections/redirects/import.ts'
+import { indexNowPayload } from '../src/shared/indexNow.ts'
 import { previewToken, validPreviewToken } from '../src/collections/pages/previewToken.ts'
 import { projectComponents } from '../src/catalog/index.ts'
 import { errors } from '../src/shared/errors.ts'
@@ -383,6 +393,29 @@ test('componentes nuevos: vídeo solo de YouTube o Vimeo, tabla cuadrada, precio
   assert.equal(map.zoom, 11)
 })
 
+test('equipo: cada persona con su nombre; el cargo y la foto son opcionales', () => {
+  const [team, ...rest] = project.components(
+    [
+      {
+        blockType: 'team',
+        heading: 'Nuestro equipo',
+        items: [{ name: 'Ada Ejemplo', role: 'Gerente' }, { name: ' ', role: 'Sin nombre' }, { name: 'Sin Cargo' }],
+      },
+      { blockType: 'team', heading: 'Vacío', items: [] },
+    ],
+    site,
+  )
+  assert.equal(team.type, 'team')
+  assert.deepEqual(
+    team.items.map(person => [person.name, person.role]),
+    [
+      ['Ada Ejemplo', 'Gerente'],
+      ['Sin Cargo', undefined],
+    ],
+  )
+  assert.equal(rest.length, 0, 'un equipo sin personas no se publica')
+})
+
 test('título en dos líneas, iconos del catálogo y presentación por defecto', () => {
   const context = { locale: 'es' }
   const [stats, features, cards] = project.components(
@@ -484,4 +517,62 @@ test('la clave de dos pasos se guarda cifrada y solo se abre con el secreto del 
   assert.equal(unseal(sealed, 'otro-secreto'), null)
   assert.equal(unseal(sealed.slice(0, -2) + 'xx', 'secreto-del-cms'), null, 'manipulada, no se abre')
   for (const bad of [null, undefined, '', 'a.b', 42]) assert.equal(unseal(bad, 'secreto-del-cms'), null)
+})
+
+test('redirecciones heredadas: cualquier dirección antigua, hacia este sitio o hacia otro dominio', () => {
+  assert.equal(redirectSource('https://old.example/es/blog/Danzas-Tipicas/?utm=1#x'), '/es/blog/Danzas-Tipicas/')
+  assert.equal(
+    redirectSource('/wp-content/uploads/2022/04/reglamento-interno-es.pdf'),
+    '/wp-content/uploads/2022/04/reglamento-interno-es.pdf/',
+  )
+  assert.equal(redirectSource('/a/../b/'), null)
+  assert.equal(redirectSource('/con espacio/'), null)
+  assert.equal(redirectTarget('/tours/cusco'), '/tours/cusco/')
+  assert.equal(redirectTarget('https://nuevo.example/guia/x/'), 'https://nuevo.example/guia/x/')
+  for (const bad of ['javascript:alert(1)', '//evil.example', 'ftp://x.example/a', 'https://'])
+    assert.equal(redirectTarget(bad), null, bad)
+  assert.deepEqual(
+    [pageNumber('3'), pageNumber('0'), pageNumber('x'), pageNumber(undefined), pageNumber('2.5')],
+    [3, 1, 1, 1, 1],
+  )
+})
+
+test('carga en bloque de redirecciones: una por línea, con las que no se entienden aparte', () => {
+  const { rows, rejected } = parseRedirects(
+    [
+      'origen,destino',
+      'https://old.example/es/blog/danzas/, https://es.example/cultura/danzas/',
+      '/tours/vieja/;/tours/nueva/',
+      '"/pt/passeios/x/"\t"https://pt.example/passeios/x/"',
+      '# comentario',
+      '',
+      '/sin-destino/',
+      '/igual/,/igual/',
+      '/tours/vieja/,/tours/otra/',
+      '/a/,javascript:alert(1)',
+    ].join('\n'),
+  )
+  assert.deepEqual(rows, [
+    { from: '/es/blog/danzas/', to: 'https://es.example/cultura/danzas/' },
+    { from: '/tours/vieja/', to: '/tours/otra/' },
+    { from: '/pt/passeios/x/', to: 'https://pt.example/passeios/x/' },
+  ])
+  assert.deepEqual(
+    rejected.map(item => item.line),
+    [7, 8, 10],
+    'la cabecera y los comentarios no cuentan como error; la última línea de un mismo origen gana',
+  )
+})
+
+test('aviso a buscadores (IndexNow): solo con clave, por https y para direcciones del propio sitio', () => {
+  const urls = ['https://acme.example/tours/a/', 'https://otro.example/x/', 'https://acme.example/tours/a/']
+  assert.deepEqual(indexNowPayload('https://acme.example', urls, 'clave-de-prueba-123'), {
+    host: 'acme.example',
+    key: 'clave-de-prueba-123',
+    keyLocation: 'https://acme.example/indexnow.txt',
+    urlList: ['https://acme.example/tours/a/'],
+  })
+  assert.equal(indexNowPayload('https://acme.example', urls, null), null, 'sin clave no se avisa')
+  assert.equal(indexNowPayload('http://localhost:3000', ['http://localhost:3000/a/'], 'clave-de-prueba-123'), null)
+  assert.equal(indexNowPayload('no-es-una-url', urls, 'clave-de-prueba-123'), null)
 })

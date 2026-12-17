@@ -107,7 +107,8 @@ export function installInquiryHooks(server: FastifyInstance, config: InquiryConf
   const limiter = new InstanceLimiter(config.rateLimit)
   server.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'no-store').header('X-Content-Type-Options', 'nosniff')
-    if (request.url.split('?')[0] !== '/v1/inquiries') return
+    // Los dos registros públicos pasan los mismos controles: consultas y libro de reclamaciones.
+    if (!['/v1/inquiries', '/v1/claims'].includes(request.url.split('?')[0])) return
     // La lectura del panel no viene de un navegador: la protege su token, no el origen.
     if (request.method === 'GET') return
     const fail = (code: string, status: number) => reply.code(status).send({ code })

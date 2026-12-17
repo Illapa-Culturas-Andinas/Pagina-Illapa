@@ -9,6 +9,8 @@ import { readConfig } from '../dist/modules/inquiry/config.js'
 import { openapi } from '../dist/modules/inquiry/contract.js'
 import { InquiryStore } from '../dist/modules/inquiry/store.js'
 import { OutboxWorker } from '../dist/modules/inquiry/delivery.js'
+import { ClaimStore } from '../dist/modules/claim/store.js'
+import { openapi as claimApi } from '../dist/modules/claim/contract.js'
 import { migrate } from '../scripts/migrate.mjs'
 
 // The suite restarts listeners on one mandated port. Do not reuse sockets from a closed server.
@@ -56,6 +58,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
       INQUIRY_SITE_IDS: 'fixture,other',
       INQUIRY_ORIGINS: 'http://127.0.0.1:3200',
       INQUIRY_RATE_LIMIT: '1000',
+      INQUIRY_ADMIN_TOKEN: 'synthetic-test-only-token-with-32-characters',
     })
     app = await createApp(config)
     await app.listen(3202, '127.0.0.1')
@@ -216,6 +219,113 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     await pool.query("UPDATE inquiry.outbox SET next_attempt_at=now() WHERE state='retry'")
     assert.equal(await new OutboxWorker(pool, adapter).runOne(), true)
     assert.equal((await pool.query("SELECT attempts FROM inquiry.outbox WHERE state='delivered'")).rows[0].attempts, 2)
+    // ---- Libro de reclamaciones: mismos controles, numeración correlativa y una sola respuesta ----
+    const claimsUrl = 'http://127.0.0.1:3202/v1/claims'
+    const claim = {
+      siteId: 'fixture',
+      language: 'es',
+      firstName: 'Synthetic',
+      lastName: "O'Brien",
+      documentType: 'passport',
+      documentNumber: 'X1234567',
+      email: 'test@example.invalid',
+      phone: '+51 900 000 000',
+      address: 'Calle Falsa 123',
+      kind: 'claim',
+      goodType: 'service',
+      service: 'Tour; DROP TABLE records;',
+      detail: 'Detalle',
+      request: 'Pedido',
+      accepted: true,
+      website: '',
+    }
+    const file = (payload = claim, key = randomUUID(), overrides = {}) =>
+      fetch(claimsUrl, {
+        method: 'POST',
+        headers: {
+          origin: config.origins[0],
+          'content-type': 'application/json',
+          'idempotency-key': key,
+          ...overrides,
+        },
+        body: JSON.stringify(payload),
+      })
+    assert.equal((await file(claim, randomUUID(), { origin: 'https://denied.invalid' })).status, 403)
+    assert.equal((await file({ ...claim, siteId: 'denied' })).status, 403)
+    for (const payload of [
+      { ...claim, website: 'bot' },
+      { ...claim, accepted: false },
+      { ...claim, kind: 'other' },
+      { ...claim, extra: 1 },
+    ])
+      assert.equal((await file(payload)).status, 400)
+    assert.equal((await pool.query('SELECT count(*) FROM claim.records')).rows[0].count, '0')
+    // Doce envíos de la misma hoja a la vez: una sola hoja y un solo número.
+    const claimKey = randomUUID()
+    const filed = await Promise.all(Array.from({ length: 12 }, () => file(claim, claimKey)))
+    for (const response of filed) assert.equal(response.status, 201)
+    const sheets = await Promise.all(filed.map(r => r.json()))
+    assert.equal(new Set(sheets.map(s => s.number)).size, 1)
+    assert.match(sheets[0].number, /^\d{4}-000001$/)
+    assert.equal(
+      new Ajv2020({ strict: false, logger: false }).compile(claimApi.components.schemas.Registered)(sheets[0]),
+      true,
+    )
+    assert.equal((await file({ ...claim, detail: 'otro' }, claimKey)).status, 409)
+    // Hojas distintas a la vez: números consecutivos, sin repetir ni saltar.
+    const more = await Promise.all(
+      Array.from({ length: 8 }, () => file({ ...claim, siteId: 'other' }).then(r => r.json())),
+    )
+    assert.deepEqual(
+      more.map(s => Number(s.number.slice(5))).sort((a, b) => a - b),
+      [2, 3, 4, 5, 6, 7, 8, 9],
+    )
+    // Lectura y respuesta: solo con el token del panel.
+    const admin = { authorization: `Bearer ${config.adminToken}` }
+    assert.equal((await fetch(claimsUrl)).status, 403)
+    assert.equal((await fetch(claimsUrl, { headers: { authorization: 'Bearer wrong' } })).status, 403)
+    const listed = await (await fetch(`${claimsUrl}?siteId=fixture`, { headers: admin })).json()
+    assert.equal(listed.items.length, 1)
+    assert.equal(listed.items[0].claim.service, claim.service)
+    assert.equal('website' in listed.items[0].claim, false)
+    const answer = (id, text, headers = admin) =>
+      fetch(`${claimsUrl}/${id}/response`, {
+        method: 'PUT',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+    assert.equal((await answer(sheets[0].id, 'Respuesta', {})).status, 403)
+    assert.equal((await answer(randomUUID(), 'Respuesta')).status, 404)
+    assert.equal((await answer(sheets[0].id, ' ')).status, 400)
+    assert.equal((await answer(sheets[0].id, 'Respuesta')).status, 204)
+    assert.equal((await answer(sheets[0].id, 'Otra')).status, 409)
+    assert.equal(
+      (await fetch(`${claimsUrl}/${sheets[0].id}`, { method: 'DELETE', headers: admin })).status,
+      404,
+      'el libro no se borra',
+    )
+    // Correos: primero la copia de cada hoja y después la respuesta; un fallo se reintenta.
+    const claims = new ClaimStore(pool, value => store.hash(value))
+    const mails = []
+    while (await claims.mailOne(async mail => void mails.push(`${mail.what} ${mail.record.number.slice(5)}`)));
+    assert.equal(mails.filter(m => m.startsWith('copy')).length, 9)
+    assert.deepEqual(
+      mails.filter(m => m.startsWith('answer')),
+      ['answer 000001'],
+    )
+    assert.equal((await pool.query("SELECT count(*) FROM claim.records WHERE mail_state<>'sent'")).rows[0].count, '0')
+    await file()
+    assert.equal(
+      await claims.mailOne(async () => {
+        throw new Error('smtp down')
+      }),
+      true,
+    )
+    assert.equal(await claims.mailOne(async () => {}), false, 'el reintento espera su turno')
+    assert.equal(
+      (await pool.query("SELECT mail_attempts FROM claim.records WHERE mail_state='pending'")).rows[0].mail_attempts,
+      1,
+    )
     await app.close()
     app = undefined
     app = await createApp({ ...config, sites: [] })

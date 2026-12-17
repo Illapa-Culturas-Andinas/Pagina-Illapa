@@ -93,34 +93,40 @@ async function uploadImages(payload: Payload): Promise<Partial<Record<ImageKey, 
   return media
 }
 
-/** Convierte un bloque de siembra en datos de Payload: claves de imagen → medios, texto → editor. */
-function blockData(block: Row, media: Partial<Record<ImageKey, Id>>, pages: Record<string, Id>): Row {
+/** Lo que un bloque de siembra nombra por su clave y hay que cambiar por su identificador. */
+type Refs = {
+  media: Partial<Record<ImageKey, Id>>
+  pages: Record<string, Id>
+  templates: Record<string, Id>
+  categories: Record<string, Id>
+}
+
+/** Convierte un bloque de siembra en datos de Payload: claves → identificadores, texto → editor. */
+function blockData(block: Row, refs: Refs): Row {
+  const { media, pages } = refs
   const out: Row = {}
   for (const [key, value] of Object.entries(block)) {
     if (key === 'image' || key === 'advisorImage') out[key] = media[value as ImageKey]
     else if (key === 'images') out[key] = (value as ImageKey[]).flatMap(item => media[item] ?? [])
     else if (key === 'body') out[key] = lexical(...(value as Parameters<typeof lexical>))
     else if (key === 'pages') out[key] = (value as string[]).flatMap(item => pages[item] ?? [])
+    else if (key === 'autoTemplate') out[key] = refs.templates[value as string]
+    else if (key === 'autoCategory') out[key] = refs.categories[value as string]
     else if (Array.isArray(value))
-      out[key] = value.map(item => (item && typeof item === 'object' ? blockData(item as Row, media, pages) : item))
+      out[key] = value.map(item => (item && typeof item === 'object' ? blockData(item as Row, refs) : item))
     else out[key] = value
   }
   return out
 }
 
 /** Asigna cada bloque a la ranura de su plantilla (por tipo y en orden). */
-function inSlots(
-  blocks: SeedBlock[],
-  slots: { id?: string | null; component: string }[],
-  media: Partial<Record<ImageKey, Id>>,
-  pages: Record<string, Id>,
-) {
+function inSlots(blocks: SeedBlock[], slots: { id?: string | null; component: string }[], refs: Refs) {
   const pending = [...blocks]
   return slots.flatMap(slot => {
     const index = pending.findIndex(block => block.blockType === slot.component)
     if (index < 0) return []
     const [block] = pending.splice(index, 1)
-    return [{ ...blockData(block, media, pages), slotId: slot.id }]
+    return [{ ...blockData(block, refs), slotId: slot.id }]
   })
 }
 
@@ -170,6 +176,12 @@ async function seedSite(
   // Primero las páginas sin sus tarjetas (se enlazan entre sí); después, las tarjetas.
   const pages: Record<string, Id> = {},
     paths: Record<string, string> = {}
+  const refs = (known: Record<string, Id>): Refs => ({
+    media,
+    pages: known,
+    templates: Object.fromEntries(Object.entries(templateDocs).map(([key, doc]) => [key, doc.id])),
+    categories: Object.fromEntries(Object.entries(categories).map(([key, doc]) => [key, doc.id])),
+  })
   for (const page of content.pages) {
     const template = templateDocs[page.template]
     const doc = await payload.create({
@@ -183,12 +195,17 @@ async function seedSite(
         site: site.id,
         template: template.id,
         category: page.category ? categories[page.category].id : undefined,
+        categoryIndex: Boolean(page.categoryIndex),
+        topics: (page.topics ?? []).map(key => categories[key].id),
+        byline: page.byline
+          ? { ...page.byline, reviewedAt: page.byline.reviewedAt && new Date(page.byline.reviewedAt).toISOString() }
+          : undefined,
         excerpt: page.excerpt,
         image: media[page.image],
         publishedAt: page.publishedAt ? new Date(page.publishedAt).toISOString() : undefined,
         // Misma clave en los tres sitios: son la misma página en distinto idioma (hreflang).
         translationKey: page.key,
-        components: inSlots(page.blocks, template.slots, media, {}),
+        components: inSlots(page.blocks, template.slots, refs({})),
         _status: 'published',
       } as RequiredDataFromCollectionSlug<'pages'>,
     })
@@ -203,7 +220,7 @@ async function seedSite(
       overrideAccess: true,
       draft: false,
       data: {
-        components: inSlots(page.blocks, templateDocs[page.template].slots, media, pages),
+        components: inSlots(page.blocks, templateDocs[page.template].slots, refs(pages)),
         _status: 'published',
       } as RequiredDataFromCollectionSlug<'pages'>,
     })

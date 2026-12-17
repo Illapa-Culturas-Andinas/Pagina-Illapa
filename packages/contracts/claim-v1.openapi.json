@@ -1,0 +1,234 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Claims book API",
+    "version": "1.0.0",
+    "description": "Libro de reclamaciones virtual. Cada hoja recibe un número correlativo por año, se guarda de forma permanente (no hay borrado) y admite una única respuesta del proveedor. El registro pasa los mismos controles que las consultas: origen permitido, sitio permitido, límite por instancia y clave de idempotencia."
+  },
+  "servers": [{ "url": "/" }],
+  "security": [],
+  "paths": {
+    "/v1/claims": {
+      "post": {
+        "operationId": "registerClaimV1",
+        "summary": "Registrar una hoja de reclamación",
+        "parameters": [
+          { "in": "header", "name": "Origin", "required": true, "schema": { "type": "string", "maxLength": 2048 } },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{16,128}$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Claim" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Hoja registrada. Repetir la misma clave con el mismo cuerpo devuelve la misma hoja.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Registered" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "get": {
+        "operationId": "listClaimsV1",
+        "summary": "Hojas registradas, de la más reciente a la más antigua (panel de administración)",
+        "security": [{ "adminToken": [] }],
+        "parameters": [
+          { "in": "query", "name": "siteId", "required": false, "schema": { "type": "string" } },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hojas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["version", "items"],
+                  "properties": {
+                    "version": { "const": "1" },
+                    "items": { "type": "array", "items": { "$ref": "#/components/schemas/Record" } }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/claims/{id}/response": {
+      "put": {
+        "operationId": "answerClaimV1",
+        "summary": "Registrar la respuesta del proveedor (una sola vez; se envía al consumidor por correo)",
+        "security": [{ "adminToken": [] }],
+        "parameters": [
+          { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "pattern": "^[0-9a-f-]{36}$" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Answer" } } }
+        },
+        "responses": {
+          "204": { "description": "Respuesta registrada" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Claim": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "siteId",
+          "language",
+          "firstName",
+          "lastName",
+          "documentType",
+          "documentNumber",
+          "email",
+          "phone",
+          "address",
+          "kind",
+          "goodType",
+          "service",
+          "detail",
+          "request",
+          "accepted",
+          "website"
+        ],
+        "properties": {
+          "siteId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "language": {
+            "enum": ["en", "es", "pt"],
+            "description": "Idioma del formulario: en él se escribe la copia al consumidor."
+          },
+          "firstName": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S" },
+          "lastName": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S" },
+          "documentType": { "enum": ["dni", "ce", "passport"] },
+          "documentNumber": { "type": "string", "minLength": 5, "maxLength": 20, "pattern": "^[A-Za-z0-9-]+$" },
+          "email": { "type": "string", "minLength": 3, "maxLength": 254, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
+          "phone": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[+0-9][0-9 ()-]+$" },
+          "address": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
+          "guardian": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Padre, madre o apoderado, si el consumidor es menor de edad."
+          },
+          "kind": {
+            "enum": ["claim", "complaint"],
+            "description": "claim = reclamo (sobre el producto o servicio); complaint = queja (sobre la atención)."
+          },
+          "goodType": { "enum": ["product", "service"] },
+          "service": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
+          "amount": { "type": "string", "maxLength": 40, "description": "Monto reclamado, con su moneda." },
+          "tripDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "detail": { "type": "string", "minLength": 1, "maxLength": 3000, "pattern": "\\S" },
+          "request": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "pattern": "\\S",
+            "description": "Pedido del consumidor."
+          },
+          "accepted": { "const": true, "description": "Declara ser el titular y que lo escrito es cierto." },
+          "website": { "type": "string", "maxLength": 256, "description": "Campo trampa: debe llegar vacío." }
+        }
+      },
+      "Registered": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "id", "number", "createdAt", "mailed"],
+        "properties": {
+          "version": { "const": "1" },
+          "id": { "type": "string", "pattern": "^[0-9a-f-]{36}$" },
+          "number": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{6}$",
+            "description": "Número correlativo de la hoja: año y orden."
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "mailed": { "type": "boolean", "description": "Si el servicio envía la copia por correo al consumidor." }
+        }
+      },
+      "Answer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S" } }
+      },
+      "Record": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "number", "createdAt", "claim", "mail"],
+        "properties": {
+          "id": { "type": "string" },
+          "number": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "claim": { "$ref": "#/components/schemas/Claim" },
+          "response": { "type": "string" },
+          "respondedAt": { "type": "string", "format": "date-time" },
+          "mail": {
+            "enum": ["pending", "sent", "failed"],
+            "description": "Estado de la copia por correo al consumidor."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "enum": [
+              "invalid_request",
+              "origin_denied",
+              "site_denied",
+              "idempotency_conflict",
+              "rate_limited",
+              "capture_disabled",
+              "temporarily_unavailable",
+              "forbidden",
+              "not_found",
+              "already_answered"
+            ]
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Petición rechazada",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "securitySchemes": {
+      "adminToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token compartido con el panel de administración (INQUIRY_ADMIN_TOKEN)."
+      }
+    }
+  }
+}

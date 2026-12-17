@@ -649,7 +649,7 @@ test('límite de peticiones en la lectura pública, por origen', async () => {
 })
 
 test('papelera: una página borrada deja de ser pública y se puede restaurar', async () => {
-  const path = '/tours/trekking/salkantay-4-dias/'
+  const path = '/tours/culturales/cusco-7-dias/'
   const page = (
     await call(`/api/pages?where[site][equals]=${sites['illapa-es']}&where[path][equals]=${path}&depth=0`, {
       token: editor.token,
@@ -745,5 +745,184 @@ test('verificación en dos pasos: una vez activa, la contraseña sola no basta',
     assert.equal((await signIn()).status, 200, 'restablecida, vuelve a entrar con su contraseña')
   } finally {
     await call(`/api/users/${id}`, { token: admin.token, method: 'DELETE' })
+  }
+})
+
+test('arquitectura por destinos: la página pilar reúne sola lo que se relaciona con ella', async () => {
+  const hub = (await publicPage('illapa-es', '/destinos/cusco/')).json
+  assert.equal(hub.template, 'destination', 'la portada de la categoría ocupa su dirección')
+  const cards = hub.components.filter(component => component.type === 'page-cards')
+  const paths = cards.map(component => component.items.map(item => item.path))
+  // Vale con la siembra de ejemplo y con un sitio ya cargado de contenido real.
+  assert.ok(paths[0].length > 0 && paths[0].every(path => path.startsWith('/tours/')), 'tours con el tema Cusco')
+  assert.ok(
+    paths[1].includes('/destinos/cusco/sacsayhuaman/') && paths[1].every(path => path.startsWith('/destinos/cusco/')),
+    'atractivos de la categoría',
+  )
+  assert.ok(
+    paths[2].length >= 2 && paths[2].every(path => !path.startsWith('/tours/') && !paths[1].includes(path)),
+    'guías con el tema Cusco, sin tours ni atractivos',
+  )
+  assert.ok(
+    paths.flat().every(path => path !== '/destinos/cusco/'),
+    'nunca se enlaza a sí misma',
+  )
+
+  // Un tour nuevo con el tema Cusco aparece en la página pilar sin editarla; al borrarlo, desaparece.
+  const cusco = (
+    await call(
+      `/api/categories?where[site][equals]=${sites['illapa-es']}&where[path][equals]=/destinos/cusco/&depth=0`,
+      {
+        token: admin.token,
+      },
+    )
+  ).json.docs[0]
+  const fresh = await call('/api/pages', {
+    token: editor.token,
+    method: 'POST',
+    body: {
+      title: 'Tour enlazado de prueba',
+      site: sites['illapa-es'],
+      template: tour.id,
+      topics: [cusco.id],
+      _status: 'published',
+    },
+  })
+  assert.equal(fresh.status, 201, JSON.stringify(fresh.json))
+  try {
+    const listed = (await publicPage('illapa-es', '/destinos/cusco/')).json.components.find(
+      c => c.type === 'page-cards',
+    )
+    assert.ok(listed.items.some(item => item.path === '/tour-enlazado-de-prueba/'))
+    const own = (await publicPage('illapa-es', '/tour-enlazado-de-prueba/')).json
+    assert.deepEqual(own.topics, [{ title: 'Cusco', path: '/destinos/cusco/' }], 'y enlaza de vuelta a su destino')
+  } finally {
+    await call(`/api/pages/${fresh.json.doc.id}`, { token: admin.token, method: 'DELETE' })
+  }
+
+  // El listado de una categoría incluye también las páginas que la llevan como tema.
+  const topic = await call('/api/categories', {
+    token: admin.token,
+    method: 'POST',
+    body: { title: 'Tema de prueba', site: sites['illapa-es'] },
+  })
+  const tagged = await call('/api/pages', {
+    token: editor.token,
+    method: 'POST',
+    body: {
+      title: 'Guía con tema de prueba',
+      site: sites['illapa-es'],
+      topics: [topic.json.doc.id],
+      _status: 'published',
+    },
+  })
+  try {
+    const listing = (await publicPage('illapa-es', '/tema-de-prueba/')).json
+    assert.deepEqual(
+      listing.components.find(c => c.type === 'page-cards').items.map(item => item.path),
+      ['/guia-con-tema-de-prueba/'],
+      'la página aparece en el listado de su tema sin cambiar de dirección',
+    )
+    const tours = (await publicPage('illapa-es', '/tours/')).json.components.find(c => c.type === 'page-cards')
+    assert.ok(!tours.items.some(item => item.path === '/guia-con-tema-de-prueba/'), 'y no se cuela en otros listados')
+  } finally {
+    await call(`/api/pages/${tagged.json.doc.id}`, { token: admin.token, method: 'DELETE' })
+    await call(`/api/categories/${topic.json.doc.id}`, { token: admin.token, method: 'DELETE' })
+  }
+
+  const html = await (await fetch(`${web}/destinos/cusco/sacsayhuaman/`)).text()
+  for (const type of ['TouristAttraction', 'GeoCoordinates', 'Article', 'Person', 'FAQPage']) {
+    assert.match(html, new RegExp(`"@type":"${type}"`), type)
+  }
+  assert.match(html, /hrefLang="x-default"/i)
+  assert.match(html, /Jhosep/, 'el autor se muestra en la página')
+})
+
+test('carga en bloque de redirecciones: direcciones heredadas, también hacia otro dominio', async () => {
+  const text = [
+    'origen,destino',
+    'https://old.example/Ruta-Vieja-De-Prueba/, https://es.example.org/guia/nueva/',
+    '/wp-content/uploads/2022/04/prueba-reglamento.pdf,/tours/',
+    '/linea-mala/',
+  ].join('\n')
+  const load = token =>
+    call('/api/redirects/import', { token, method: 'POST', body: { site: sites['illapa-es'], text } })
+  const done = await load(admin.token)
+  assert.equal(done.status, 200, JSON.stringify(done.json))
+  assert.deepEqual(
+    [done.json.created, done.json.updated, done.json.rejected.map(item => item.line)],
+    [2, 0, [4]],
+    'la cabecera se ignora y la línea incompleta se devuelve',
+  )
+  try {
+    assert.deepEqual([(await load(admin.token)).json.created, (await load(admin.token)).json.unchanged], [0, 2])
+    assert.equal(
+      (
+        await call('/api/redirects/import', {
+          token: editor.token,
+          method: 'POST',
+          body: { site: sites['illapa-en'], text },
+        })
+      ).status,
+      403,
+      'un editor no carga redirecciones en un sitio ajeno',
+    )
+    const moved = async path => {
+      const response = await eventually(
+        () => fetch(`${web}${path}`, { redirect: 'manual' }),
+        found => found.status === 308,
+      )
+      return [response.status, response.headers.get('location')]
+    }
+    assert.deepEqual(await moved('/Ruta-Vieja-De-Prueba/'), [308, 'https://es.example.org/guia/nueva/'])
+    const [status, location] = await moved('/wp-content/uploads/2022/04/prueba-reglamento.pdf')
+    assert.equal(status, 308)
+    assert.match(location, /\/tours\/$/, 'un PDF del sitio anterior lleva a su página nueva')
+  } finally {
+    const created = (
+      await call(`/api/redirects?where[site][equals]=${sites['illapa-es']}&where[from][like]=prueba&depth=0`, {
+        token: admin.token,
+      })
+    ).json.docs
+    for (const redirect of created)
+      await call(`/api/redirects/${redirect.id}`, { token: admin.token, method: 'DELETE' })
+  }
+})
+
+test('listados paginados: cada página del listado tiene su dirección y su canónica', async () => {
+  const site = sites['illapa-es']
+  const category = await call('/api/categories', {
+    token: admin.token,
+    method: 'POST',
+    body: { title: 'Paginación de prueba', site },
+  })
+  assert.equal(category.status, 201, JSON.stringify(category.json))
+  const created = []
+  try {
+    for (let index = 1; index <= 26; index++) {
+      const page = await call('/api/pages', {
+        token: admin.token,
+        method: 'POST',
+        body: { title: `Página de prueba ${index}`, site, category: category.json.doc.id, _status: 'published' },
+      })
+      assert.equal(page.status, 201)
+      created.push(page.json.doc.id)
+    }
+    const path = '/paginacion-de-prueba/'
+    const first = (await publicPage('illapa-es', path)).json
+    const cards = page => page.components.find(component => component.type === 'page-cards').items
+    assert.deepEqual([cards(first).length, first.pagination], [24, { page: 1, totalPages: 2 }])
+    const second = (await call(`/api/public/page?site=illapa-es&path=${encodeURIComponent(path)}&page=2`)).json
+    assert.equal(cards(second).length, 2)
+    assert.match(second.url, /\/paginacion-de-prueba\/\?page=2$/)
+    assert.equal((await call(`/api/public/page?site=illapa-es&path=${encodeURIComponent(path)}&page=3`)).status, 404)
+
+    const html = await (await fetch(`${web}${path}?page=2`)).text()
+    assert.match(html, /<link rel="canonical" href="[^"]*\/paginacion-de-prueba\/\?page=2"/)
+    assert.match(html, /rel="prev"/)
+    assert.match(html, /aria-current="page"[^>]*>2</)
+  } finally {
+    for (const id of created) await call(`/api/pages/${id}?trash=true`, { token: admin.token, method: 'DELETE' })
+    await call(`/api/categories/${category.json.doc.id}`, { token: admin.token, method: 'DELETE' })
   }
 })

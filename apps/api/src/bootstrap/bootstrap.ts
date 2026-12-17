@@ -14,6 +14,9 @@ import {
   InquiryFault,
   installInquiryHooks,
 } from '../modules/inquiry/http.js'
+import { ClaimController, CLAIM_MAIL, CLAIM_STORE } from '../modules/claim/http.js'
+import { claimMailer, readProvider } from '../modules/claim/notify.js'
+import { ClaimStore } from '../modules/claim/store.js'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 
 export async function createApp(config: InquiryConfig = readConfig()) {
@@ -23,12 +26,16 @@ export async function createApp(config: InquiryConfig = readConfig()) {
   // Idle pool failures must not become unhandled errors containing database metadata.
   pool?.on('error', () => {})
   const store = pool ? new InquiryStore(pool, config.hashSecret!) : null
+  const notify = pool ? readNotifyConfig() : undefined
+  const claims = pool && store ? new ClaimStore(pool, value => store.hash(value)) : null
   @Module({
     imports: [AppModule],
-    controllers: [InquiryController],
+    controllers: [InquiryController, ClaimController],
     providers: [
       { provide: INQUIRY_CONFIG, useValue: config },
       { provide: INQUIRY_STORE, useValue: store },
+      { provide: CLAIM_STORE, useValue: claims },
+      { provide: CLAIM_MAIL, useValue: Boolean(notify) },
     ],
   })
   class ApiModule {}
@@ -45,13 +52,15 @@ export async function createApp(config: InquiryConfig = readConfig()) {
   const server = app.getHttpAdapter().getInstance() as FastifyInstance
   installInquiryHooks(server, config, store)
   // Aviso a ventas: un trabajador vacía la cola de entrega cada pocos segundos y reintenta lo que falle.
-  const notify = pool ? readNotifyConfig() : undefined
   if (pool && notify) {
     const worker = new OutboxWorker(pool, mailDelivery(notify))
+    // El libro de reclamaciones envía por el mismo servidor la copia de cada hoja y su respuesta.
+    const send = claimMailer(notify, readProvider())
     const timer = setInterval(() => {
       void (async () => {
         try {
           while (await worker.runOne());
+          while (claims && (await claims.mailOne(send)));
         } catch {
           /* se reintenta en la siguiente vuelta */
         }

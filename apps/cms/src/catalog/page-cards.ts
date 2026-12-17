@@ -45,6 +45,69 @@ export const pageCards = define<'page-cards'>({
       ],
     },
     {
+      name: 'source',
+      label: l('Qué páginas mostrar', 'Which pages to show', 'Quais páginas mostrar'),
+      type: 'select',
+      defaultValue: 'manual',
+      required: true,
+      options: [
+        { value: 'manual', label: l('Las que elija aquí', 'The ones chosen here', 'As escolhidas aqui') },
+        {
+          value: 'auto',
+          label: l('Automático: páginas relacionadas', 'Automatic: related pages', 'Automático: páginas relacionadas'),
+        },
+      ],
+    },
+    {
+      type: 'row',
+      admin: { condition: (_, block) => block?.source === 'auto' },
+      fields: [
+        {
+          name: 'autoFrom',
+          label: l('Relacionadas con', 'Related to', 'Relacionadas com'),
+          type: 'select',
+          defaultValue: 'related',
+          options: [
+            {
+              value: 'related',
+              label: l(
+                'Esta página (misma categoría o temas)',
+                'This page (same category or topics)',
+                'Esta página (mesma categoria ou temas)',
+              ),
+            },
+            {
+              value: 'category',
+              label: l('Una categoría concreta', 'A specific category', 'Uma categoria específica'),
+            },
+          ],
+        },
+        {
+          name: 'autoCategory',
+          label: l('Categoría', 'Category', 'Categoria'),
+          type: 'relationship',
+          relationTo: 'categories',
+          filterOptions: ({ data }) =>
+            data?.site ? { site: { equals: typeof data.site === 'object' ? data.site.id : data.site } } : true,
+          admin: { condition: (_, block) => block?.autoFrom === 'category' },
+        },
+        {
+          name: 'autoTemplate',
+          label: l('Solo de la plantilla', 'Only of template', 'Somente do modelo'),
+          type: 'relationship',
+          relationTo: 'templates',
+        },
+        {
+          name: 'autoLimit',
+          label: l('Cuántas, como máximo', 'How many, at most', 'Quantas, no máximo'),
+          type: 'number',
+          min: 1,
+          max: 48,
+          defaultValue: 8,
+        },
+      ],
+    },
+    {
       name: 'pages',
       label: l('Páginas', 'Pages', 'Páginas'),
       type: 'relationship',
@@ -55,6 +118,7 @@ export const pageCards = define<'page-cards'>({
       filterOptions: ({ data }) =>
         data?.site ? { site: { equals: typeof data.site === 'object' ? data.site.id : data.site } } : true,
       admin: {
+        condition: (_, block) => block?.source !== 'auto',
         description: l(
           'Se muestran en este orden. Solo páginas publicadas de este sitio.',
           'Shown in this order. Only published pages of this site.',

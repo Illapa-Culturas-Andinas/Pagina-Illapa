@@ -1,0 +1,130 @@
+@layer ui {
+  /* Libro de reclamaciones: la hoja que se rellena y la hoja ya registrada. */
+  .claim-form,
+  .claim-sheet {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+
+  .claim-form fieldset {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .claim-form legend {
+    padding-inline: 0.5rem;
+    font-weight: 700;
+    color: var(--green-dark);
+  }
+
+  .claim-form__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.9rem;
+  }
+
+  .claim-form__optional {
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .claim-form__choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  .claim-form__choice {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    font-size: var(--text-sm);
+  }
+
+  .claim-form__choice input {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.15rem;
+    accent-color: var(--green);
+  }
+
+  .claim-form__choice small {
+    display: block;
+    color: var(--muted);
+  }
+
+  .claim-form__note {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .claim-form > .button,
+  .claim-sheet__print {
+    justify-self: start;
+  }
+
+  .claim-sheet__paper {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--white);
+  }
+
+  .claim-sheet__paper h2 {
+    font-size: var(--text-lg);
+    color: var(--green-dark);
+  }
+
+  .claim-sheet__provider {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-size: var(--text-sm);
+  }
+
+  .claim-sheet__paper dl {
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) 1fr;
+    gap: 0.4rem 1rem;
+    font-size: var(--text-sm);
+  }
+
+  .claim-sheet__paper dt {
+    color: var(--muted);
+  }
+
+  .claim-sheet__paper dd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .claim-sheet__done {
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius);
+    background: #e7f4ec;
+    font-weight: 600;
+    color: var(--green-dark);
+  }
+
+  /* Al imprimir queda solo la hoja. */
+  @media print {
+    .site-header,
+    .site-footer,
+    .site-nav,
+    .whatsapp-float,
+    .page__header,
+    .page__full,
+    .claim-sheet__done,
+    .claim-sheet__print {
+      display: none !important;
+    }
+  }
+}

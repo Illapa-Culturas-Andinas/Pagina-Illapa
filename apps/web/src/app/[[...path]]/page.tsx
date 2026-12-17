@@ -1,20 +1,25 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
-import { Notice } from '../../components/ui/notice'
 import { PageView } from '../../components/page/page-view'
+import { kindOf } from '../../components/page/layout'
+import { Notice } from '../../components/ui/notice'
 import { CmsUnavailable, getPage, getSite } from '../../lib/cms'
 import { imageSrc } from '../../lib/image'
 import { messagesFor } from '../../lib/messages'
 import { marketOf, pathOf } from '../../lib/site'
 import { jsonLd, structuredData } from '../../lib/structured-data'
 
-type Props = { params: Promise<{ path?: string[] }> }
+type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<{ page?: string | string[] }> }
 // Hasta aprobar dominios e indexación, toda la web se sirve con noindex.
 const indexable = process.env.SITE_INDEXABLE === 'true'
+/** Idioma que se ofrece a quien no habla ninguno de los del sitio (`hreflang="x-default"`). */
+const defaultLocale = 'en'
 
 async function load(props: Props) {
   try {
-    const [found, site] = await Promise.all([getPage(pathOf((await props.params).path)), getSite()])
+    const [{ path }, { page: listingPage }] = await Promise.all([props.params, props.searchParams])
+    const number = Math.max(1, Math.trunc(Number(Array.isArray(listingPage) ? listingPage[0] : listingPage)) || 1)
+    const [found, site] = await Promise.all([getPage(pathOf(path), number), getSite()])
     return {
       site,
       market: marketOf(site),
@@ -31,26 +36,30 @@ async function load(props: Props) {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { page, site, market } = await load(props)
   if (!page) return { title: messagesFor(market.locale).notFound, robots: { index: false } }
+  // La misma página en cada idioma (hreflang), cada una en su dominio, y la de quien no habla ninguno.
+  const languages = Object.fromEntries([
+    [market.locale, page.url],
+    ...page.alternates.map(other => [other.locale, other.url]),
+  ])
+  const fallback = languages[defaultLocale] ?? page.url
   return {
     title: page.path === '/' || !site ? page.seo.title : `${page.seo.title} | ${site.legalName ?? site.name}`,
     description: page.seo.description,
     robots: { index: indexable && !page.seo.noindex, follow: indexable },
-    // Canónica propia y la misma página en los otros idiomas (hreflang).
-    alternates: {
-      canonical: page.url,
-      languages: Object.fromEntries([
-        [market.locale, page.url],
-        ...page.alternates.map(other => [other.locale, other.url]),
-      ]),
-    },
+    authors: page.author ? [{ name: page.author.name }] : undefined,
+    alternates: { canonical: page.url, languages: { ...languages, 'x-default': fallback } },
     openGraph: {
       title: page.seo.title,
       description: page.seo.description,
       url: page.url,
       images: page.image ? [imageSrc(page.image)] : undefined,
       locale: market.locale,
-      type: page.template === 'blog' ? 'article' : 'website',
+      type: kindOf(page.template) === 'article' ? 'article' : 'website',
+      ...(kindOf(page.template) === 'article'
+        ? { publishedTime: page.publishedAt, modifiedTime: page.reviewedAt ?? page.updatedAt }
+        : {}),
     },
+    twitter: { card: page.image ? 'summary_large_image' : 'summary' },
   }
 }
 
@@ -58,7 +67,7 @@ export default async function Page(props: Props) {
   const { page, site, market, redirect, unavailable } = await load(props)
   const text = messagesFor(market.locale)
   if (unavailable) return <Notice title={text.unavailable} text={text.unavailableText} />
-  if (redirect) permanentRedirect(redirect) // la página cambió de ruta
+  if (redirect) permanentRedirect(redirect) // la página cambió de ruta, quizá a otro dominio
   if (!page) notFound() // responde 404; el aviso lo pinta not-found.tsx
   return (
     <>

@@ -6,7 +6,8 @@ export type T = Record<SiteLocale, string>
 export const t = (en: string, es: string, pt: string): T => ({ en, es, pt })
 export type Localize = (value: T) => string
 
-/** Bloque de siembra: datos de un componente. `image`/`images` nombran imágenes; `pages`, claves de páginas. */
+/** Bloque de siembra: datos de un componente. `image`/`images` nombran imágenes; `pages`, claves de
+ * páginas; `autoTemplate` y `autoCategory`, claves de plantilla y de categoría. */
 export type SeedBlock = { blockType: ComponentType; [field: string]: unknown }
 export type SeedPage = {
   key: string
@@ -15,6 +16,11 @@ export type SeedPage = {
   slug?: string
   home?: boolean
   category?: string
+  /** La página es la portada de su categoría (ocupa su dirección). */
+  categoryIndex?: boolean
+  /** Claves de otras categorías con las que se relaciona. */
+  topics?: string[]
+  byline?: { author: string; role?: string; reviewedAt?: string }
   excerpt: string
   image: ImageKey
   publishedAt?: string

@@ -55,15 +55,25 @@ test('un tour declara su ruta de migas, el viaje con precio y sus preguntas', ()
   assert.equal(things[1].itinerary.itemListElement.length, 2)
 })
 
-test('la portada no lleva migas, un artículo es Article y nada se inventa', () => {
-  assert.deepEqual(
-    structuredData(
-      { ...base, path: '/', url: 'https://acme.example/es/', template: 'home', category: undefined, components: [] },
-      null,
-      absolute,
-    ),
-    [],
+test('la portada declara la organización; un artículo es Article con su autor; nada se inventa', () => {
+  const home = structuredData(
+    { ...base, path: '/', url: 'https://acme.example/es/', template: 'home', category: undefined, components: [] },
+    {
+      name: 'Acme · Español',
+      legalName: 'Acme Viajes',
+      locale: 'es',
+      contact: { email: 'hola@acme.example' },
+      social: [{ network: 'instagram', url: 'https://instagram.com/acme' }],
+    },
+    absolute,
   )
+  assert.deepEqual(
+    home.map(thing => thing['@type']),
+    ['TravelAgency', 'WebSite'],
+    'sin migas en la portada',
+  )
+  assert.deepEqual(home[0].sameAs, ['https://instagram.com/acme'], 'las redes identifican a la organización')
+  assert.equal(home[0].telephone, undefined, 'sin teléfono en el sitio, no se declara')
   const article = structuredData(
     { ...base, template: 'blog', publishedAt: '2025-05-30T00:00:00.000Z', components: [] },
     null,
@@ -74,6 +84,21 @@ test('la portada no lleva migas, un artículo es Article y nada se inventa', () 
     ['BreadcrumbList', 'Article'],
   )
   assert.equal(article[1].datePublished, '2025-05-30T00:00:00.000Z')
+  assert.equal(article[1].author['@type'], 'Organization', 'sin autor, firma la organización')
+  const signed = structuredData(
+    {
+      ...base,
+      template: 'guide',
+      publishedAt: '2025-05-30T00:00:00.000Z',
+      reviewedAt: '2026-01-10T00:00:00.000Z',
+      author: { name: 'Ana Quispe', role: 'Guía oficial de turismo' },
+      components: [],
+    },
+    null,
+    absolute,
+  )[1]
+  assert.deepEqual(signed.author, { '@type': 'Person', name: 'Ana Quispe', jobTitle: 'Guía oficial de turismo' })
+  assert.equal(signed.dateModified, '2026-01-10T00:00:00.000Z', 'la fecha de revisión es la de modificación')
   const noPrice = structuredData(
     { ...base, components: [{ type: 'tour-facts', id: 'f', currency: 'USD', days: 2 }] },
     null,
@@ -81,4 +106,52 @@ test('la portada no lleva migas, un artículo es Article y nada se inventa', () 
   )
   assert.equal('offers' in noPrice[1], false, 'sin precio no hay oferta')
   assert.equal(jsonLd({ name: '</script><script>alert(1)' }).includes('</script>'), false)
+})
+
+test('un atractivo es un lugar con coordenadas; un listado es una lista; cada página del listado tiene su dirección', () => {
+  const place = structuredData(
+    {
+      ...base,
+      template: 'attraction',
+      components: [{ type: 'map', id: 'm', latitude: -13.5, longitude: -71.9, zoom: 12 }],
+    },
+    null,
+    absolute,
+  )
+  assert.deepEqual(
+    place.map(thing => thing['@type']),
+    ['BreadcrumbList', 'TouristAttraction', 'Article'],
+  )
+  assert.deepEqual(place[1].geo, { '@type': 'GeoCoordinates', latitude: -13.5, longitude: -71.9 })
+
+  const listing = structuredData(
+    {
+      ...base,
+      template: 'category',
+      path: '/tours/',
+      url: 'https://acme.example/es/tours/?page=2',
+      category: undefined,
+      components: [
+        {
+          type: 'page-cards',
+          id: 'c',
+          style: 'tours',
+          layout: 'grid',
+          items: [{ title: 'Cusco', path: '/tours/cusco/' }],
+        },
+      ],
+    },
+    null,
+    absolute,
+  )
+  assert.deepEqual(
+    listing.map(thing => thing['@type']),
+    ['BreadcrumbList', 'ItemList'],
+  )
+  assert.equal(listing[1].itemListElement[0].url, 'https://acme.example/es/tours/cusco/')
+  assert.equal(
+    listing[0].itemListElement.at(-1).item,
+    'https://acme.example/es/tours/',
+    'las migas no llevan el número de página',
+  )
 })

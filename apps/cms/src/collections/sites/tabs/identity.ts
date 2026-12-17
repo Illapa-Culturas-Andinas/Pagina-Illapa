@@ -94,6 +94,20 @@ export const identity: Tab = {
       ],
     },
     {
+      name: 'taxId',
+      label: l('Número de contribuyente (RUC)', 'Tax ID (RUC)', 'Número de contribuinte (RUC)'),
+      type: 'text',
+      maxLength: 20,
+      admin: {
+        width: '50%',
+        description: l(
+          'Encabeza el libro de reclamaciones junto al nombre de la empresa y su dirección.',
+          'Heads the claims book next to the company name and its address.',
+          'Encabeça o livro de reclamações junto ao nome da empresa e seu endereço.',
+        ),
+      },
+    },
+    {
       name: 'requireReview',
       type: 'checkbox',
       defaultValue: false,
