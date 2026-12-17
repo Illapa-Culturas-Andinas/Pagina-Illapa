@@ -1,11 +1,12 @@
 @layer blocks {
+  /* Franja de llamada a la acción: verde de altura con luz terracota o foto velada. */
   .cta {
     position: relative;
     margin-block: calc(var(--section) / 2);
-    padding-block: 3.5rem;
+    padding-block: clamp(4rem, 3rem + 5vw, 7.5rem);
     overflow: hidden;
-    background: var(--green);
-    color: var(--white);
+    background: radial-gradient(48rem 24rem at 15% 100%, rgb(180 83 46 / 28%), transparent 65%), var(--brand-deep);
+    color: rgb(255 252 246 / 85%);
     isolation: isolate;
   }
 
@@ -23,27 +24,43 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: rgb(0 0 0 / 55%);
+    background: linear-gradient(0deg, rgb(18 14 8 / 70%), rgb(18 14 8 / 45%));
   }
 
   .cta__content {
     display: grid;
-    gap: 0.75rem;
+    gap: 1.1rem;
     justify-items: center;
     text-align: center;
   }
 
+  .cta__content::before {
+    content: '';
+    width: 3rem;
+    height: 1.5rem;
+    background: var(--tocapu) center / contain no-repeat;
+  }
+
   .cta h2 {
+    max-width: 20ch;
     font-size: var(--text-2xl);
+    font-weight: 400;
     color: var(--white);
   }
 
   .cta p {
-    max-width: 44rem;
+    max-width: 40rem;
+    font-size: var(--text-lg);
+    line-height: 1.5;
   }
 
   /* Dentro de una columna de contenido es una tarjeta, no una franja. */
   .page__main .cta {
-    border-radius: var(--radius);
+    padding: clamp(2.5rem, 5vw, 3.5rem) 1.5rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .page__main .cta h2 {
+    font-size: var(--text-xl);
   }
 }
