@@ -1,21 +1,23 @@
 /* Decisiones de diseño de la marca: se cambian aquí y afectan a todo el sitio.
- * Dirección «editorial andino»: papel cálido, verde de altura, terracota y oro viejo. */
+ * Dirección «editorial andino»: fondo claro neutro, verde de altura, terracota y oro viejo. */
 @layer tokens {
   :root {
     /* Paleta */
-    --paper: #f6f1e7;
-    --paper-deep: #ece3d2;
+    --paper: #f4f4f1;
+    --paper-deep: #ebeae6;
     --brand: #1f4d3a;
     --brand-deep: #123426;
     --accent: #b4532e;
     --accent-strong: #8f3f20;
+    --accent-bright: #e8671f;
+    --accent-bright-strong: #c9531a;
     --gold: #b38a3a;
     --ink: #1d1a15;
     --text: #48423a;
     --muted: #6e665b;
-    --line: #ddd2bf;
-    --surface: #efe7d8;
-    --white: #fffcf6;
+    --line: #e2e0da;
+    --surface: #efeeea;
+    --white: #ffffff;
     --red: #b3261e;
     --whatsapp: #1fa855;
 

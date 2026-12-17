@@ -70,7 +70,7 @@
     left: 0.85rem;
     padding: 0.3rem 0.75rem;
     border-radius: 999px;
-    background: rgb(255 252 246 / 92%);
+    background: rgb(255 255 255 / 92%);
     backdrop-filter: blur(6px);
     font-size: 0.6875rem;
     font-weight: 600;
@@ -88,7 +88,7 @@
     font-size: var(--text-xs);
     letter-spacing: 0.04em;
     line-height: 1.2;
-    color: rgb(255 252 246 / 85%);
+    color: rgb(255 255 255 / 85%);
   }
 
   .card__price strong {

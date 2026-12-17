@@ -6,7 +6,7 @@
     padding-block: clamp(4rem, 3rem + 5vw, 7.5rem);
     overflow: hidden;
     background: radial-gradient(48rem 24rem at 15% 100%, rgb(180 83 46 / 28%), transparent 65%), var(--brand-deep);
-    color: rgb(255 252 246 / 85%);
+    color: rgb(255 255 255 / 85%);
     isolation: isolate;
   }
 

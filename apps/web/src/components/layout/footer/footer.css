@@ -5,7 +5,7 @@
     margin-top: var(--section);
     padding-block: 5rem 2rem;
     background: radial-gradient(60rem 30rem at 85% 0%, rgb(180 83 46 / 22%), transparent 60%), var(--brand-deep);
-    color: rgb(255 252 246 / 78%);
+    color: rgb(255 255 255 / 78%);
     font-size: var(--text-sm);
   }
 
@@ -103,9 +103,9 @@
     gap: 1rem;
     margin-top: 4rem;
     padding-top: 1.5rem;
-    border-top: 1px solid rgb(255 252 246 / 14%);
+    border-top: 1px solid rgb(255 255 255 / 14%);
     font-size: var(--text-xs);
-    color: rgb(255 252 246 / 60%);
+    color: rgb(255 255 255 / 60%);
   }
 
   .site-footer__bottom .social-links {

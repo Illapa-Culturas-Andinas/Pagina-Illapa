@@ -50,12 +50,12 @@
 
   .inquiry-form--compact .field input,
   .inquiry-form--compact .field textarea {
-    border-color: rgb(255 252 246 / 25%);
-    background: rgb(255 252 246 / 8%);
+    border-color: rgb(255 255 255 / 25%);
+    background: rgb(255 255 255 / 8%);
     color: var(--white);
   }
 
   .inquiry-form--compact ::placeholder {
-    color: rgb(255 252 246 / 60%);
+    color: rgb(255 255 255 / 60%);
   }
 }

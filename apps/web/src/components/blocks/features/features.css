@@ -63,7 +63,7 @@
     max-width: 38ch;
     font-size: var(--text-sm);
     line-height: 1.55;
-    color: rgb(255 252 246 / 85%);
+    color: rgb(255 255 255 / 85%);
   }
 
   .feature-mosaic__plain::after {
