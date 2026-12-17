@@ -67,7 +67,6 @@
 
   .contact__title span {
     display: block;
-    font-style: italic;
     color: var(--accent);
   }
 

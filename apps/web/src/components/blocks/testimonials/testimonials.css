@@ -43,7 +43,6 @@
   .testimonials blockquote {
     font-family: var(--font-heading);
     font-size: var(--text-lg);
-    font-style: italic;
     line-height: 1.45;
     color: var(--ink);
   }

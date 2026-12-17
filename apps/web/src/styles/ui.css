@@ -161,8 +161,8 @@
   }
 
   .button--ghost {
-    border-color: rgb(255 252 246 / 60%);
-    background: rgb(20 16 10 / 30%);
+    border-color: rgb(255 252 246 / 55%);
+    background: rgb(255 252 246 / 8%);
     color: var(--white);
     backdrop-filter: blur(6px);
   }
@@ -170,6 +170,25 @@
   .button--ghost:hover {
     background: var(--white);
     color: var(--ink);
+  }
+
+  /* Botón claro sobre fotos (portada) */
+  .button--light {
+    background: var(--white);
+    color: var(--ink);
+  }
+
+  .button--light:hover {
+    background: var(--paper);
+    box-shadow: 0 0.5rem 1.5rem -0.5rem rgb(0 0 0 / 45%);
+  }
+
+  .button .icon {
+    transition: translate 0.2s var(--ease);
+  }
+
+  .button:hover .icon {
+    translate: 0.2em 0;
   }
 
   .button--block {
@@ -347,14 +366,13 @@
     border-inline-start: 2px solid var(--gold);
     font-family: var(--font-heading);
     font-size: var(--text-lg);
-    font-style: italic;
     line-height: 1.45;
     color: var(--ink);
   }
 
   /* Aviso a página completa */
   .notice {
-    padding-block: calc(var(--nav-height) + 4rem) 5rem;
+    padding-block: 4rem 5rem;
     text-align: center;
   }
 

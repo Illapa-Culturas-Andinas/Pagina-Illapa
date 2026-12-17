@@ -1,11 +1,14 @@
 @layer blocks {
-  /* Portada editorial: foto a sangre, título serif grande abajo a la izquierda. */
+  /* Portada: tarjeta de foto con esquinas amplias, enmarcada bajo la cabecera flotante;
+   * título grande sin serifa a la izquierda. */
   .hero {
     position: relative;
     display: grid;
-    align-items: end;
-    min-height: clamp(32rem, 92vh, 56rem);
-    padding-block: calc(var(--nav-height) + 3rem) clamp(3rem, 8vh, 6rem);
+    align-items: center;
+    min-height: clamp(32rem, calc(100svh - var(--nav-height) - var(--top-height) - 2rem), 52rem);
+    margin-inline: var(--frame);
+    padding-block: clamp(3rem, 8vh, 6rem);
+    border-radius: var(--radius-xl);
     overflow: hidden;
     background: var(--brand-deep);
     color: var(--white);
@@ -29,8 +32,8 @@
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(0deg, rgb(18 14 8 / 78%) 0%, rgb(18 14 8 / 25%) 45%, rgb(18 14 8 / 5%) 70%),
-      linear-gradient(90deg, rgb(18 14 8 / 35%), transparent 60%);
+      linear-gradient(90deg, rgb(12 22 16 / 62%) 0%, rgb(12 22 16 / 30%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(12 22 16 / 40%), transparent 40%);
   }
 
   .hero__content {
@@ -56,21 +59,18 @@
   }
 
   .hero__title {
-    max-width: 16ch;
+    max-width: 15ch;
     font-size: var(--text-hero);
-    font-weight: 400;
-    font-variation-settings:
-      'SOFT' 100,
-      'opsz' 144;
-    line-height: 0.98;
-    letter-spacing: -0.03em;
+    font-weight: 500;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
     color: var(--white);
   }
 
   .hero__text {
-    max-width: 36rem;
-    font-size: var(--text-lg);
-    line-height: 1.5;
+    max-width: 32rem;
+    font-size: var(--text-base);
+    line-height: 1.6;
     color: rgb(255 252 246 / 88%);
   }
 
@@ -78,12 +78,13 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: 0.75rem;
+    margin-top: 0.5rem;
   }
 
-  /* Tour: título con la duración y el precio como ficha. */
+  /* Tour: título abajo, con la duración y el precio como ficha. */
   .hero--tour {
-    min-height: clamp(28rem, 80vh, 48rem);
+    align-items: end;
+    min-height: clamp(28rem, 74vh, 46rem);
   }
 
   .hero--tour .hero__title {
@@ -110,17 +111,19 @@
   .hero__facts strong {
     font-family: var(--font-heading);
     font-size: var(--text-xl);
-    font-weight: 400;
+    font-weight: 500;
     color: var(--white);
   }
 
   /* Artículo: portada más baja con la categoría encima del título. */
   .hero--article {
+    align-items: end;
     min-height: clamp(24rem, 60vh, 34rem);
   }
 
-  .hero--article::after {
-    background: linear-gradient(0deg, rgb(18 14 8 / 82%), rgb(18 14 8 / 30%));
+  .hero--article::after,
+  .hero--tour::after {
+    background: linear-gradient(0deg, rgb(12 22 16 / 80%), rgb(12 22 16 / 20%) 70%);
   }
 
   .hero--article .hero__title {
@@ -147,7 +150,7 @@
   }
 
   .hero--listing::after {
-    background: rgb(18 14 8 / 45%);
+    background: rgb(12 22 16 / 45%);
   }
 
   .hero--listing .hero__content {
@@ -168,12 +171,19 @@
   /* Sin foto: fondo de altura con luz terracota (el menú sigue siendo legible encima). */
   .hero--plain {
     min-height: auto;
-    padding-block: calc(var(--nav-height) + 5rem) 4rem;
+    padding-block: 5rem 4rem;
     background: radial-gradient(50rem 26rem at 80% 10%, rgb(180 83 46 / 30%), transparent 65%), var(--brand-deep);
   }
 
   .hero--plain::after {
     content: none;
+  }
+
+  /* En pantallas estrechas el texto ocupa todo el ancho: velo parejo para que se lea. */
+  @media (width < 48rem) {
+    .hero--home::after {
+      background: linear-gradient(0deg, rgb(12 22 16 / 70%), rgb(12 22 16 / 45%));
+    }
   }
 
   /* En móvil la duración y el precio van uno debajo del otro, sin filete. */

@@ -28,14 +28,14 @@
 
     /* Tipografía: las familias las carga layout/fonts.ts */
     --font-body: var(--font-inter), system-ui, sans-serif;
-    --font-heading: var(--font-fraunces), Georgia, serif;
+    --font-heading: var(--font-manrope), system-ui, sans-serif;
     --text-xs: 0.8125rem;
     --text-sm: 0.9375rem;
     --text-base: 1.0625rem;
     --text-lg: clamp(1.2rem, 1.1rem + 0.4vw, 1.4rem);
     --text-xl: clamp(1.6rem, 1.3rem + 1.3vw, 2.4rem);
     --text-2xl: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
-    --text-hero: clamp(2.75rem, 1.6rem + 5vw, 6rem);
+    --text-hero: clamp(2.5rem, 1.5rem + 3.6vw, 4.75rem);
     --tracking-tight: -0.02em;
     --tracking-wide: 0.14em;
 
@@ -44,10 +44,14 @@
     --gutter: clamp(1.25rem, 4vw, 3rem);
     --section: clamp(5rem, 3rem + 7vw, 10rem);
     --radius: 0.375rem;
-    --radius-lg: 0.75rem;
+    --radius-lg: 1rem;
     --shadow: 0 1px 2px rgb(45 32 15 / 6%), 0 1.25rem 2.5rem -1rem rgb(45 32 15 / 28%);
     --shadow-soft: 0 1px 2px rgb(45 32 15 / 5%), 0 0.5rem 1.25rem -0.5rem rgb(45 32 15 / 16%);
     --nav-height: 4.25rem;
+    --top-height: 2.25rem;
+    /* Margen del marco: separa la cabecera flotante y la portada del borde de la pantalla */
+    --frame: clamp(0.75rem, 1.6vw, 1.5rem);
+    --radius-xl: clamp(1.25rem, 2.5vw, 2rem);
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
     /* Motivo escalonado inspirado en los tocapus textiles (divisores y detalles) */

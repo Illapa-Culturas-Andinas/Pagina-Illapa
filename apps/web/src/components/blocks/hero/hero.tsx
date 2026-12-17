@@ -43,7 +43,7 @@ export const Hero: Block<'hero'> = ({ data, context }) => {
         {data.buttons.length > 0 && (
           <p className="hero__actions">
             {data.buttons.map((button, index) => (
-              <Action key={index} link={button} variant={index ? 'ghost' : 'solid'} className="button--upper" />
+              <Action key={index} link={button} variant={index ? 'ghost' : 'light'} arrow={!index} />
             ))}
           </p>
         )}

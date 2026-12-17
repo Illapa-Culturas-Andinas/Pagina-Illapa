@@ -1,7 +1,7 @@
 @layer page {
-  /* Sin portada, el contenido empieza debajo del menú. */
+  /* Sin portada, el contenido deja aire bajo la cabecera. */
   .page:not(.page--with-hero) {
-    padding-top: calc(var(--nav-height) + 3rem);
+    padding-top: 3rem;
   }
 
   .page__header {
