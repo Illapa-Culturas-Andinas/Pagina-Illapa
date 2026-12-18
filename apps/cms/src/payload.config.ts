@@ -18,6 +18,7 @@ import { Settings } from './collections/settings/index.ts'
 import { Sites } from './collections/sites/index.ts'
 import { Templates } from './collections/templates/index.ts'
 import { Users } from './collections/users/index.ts'
+import { assistantEndpoints } from './assistant/index.ts'
 import { claimEndpoints } from './claims/index.ts'
 import { inquiryEndpoints } from './inquiries/index.ts'
 import { publicEndpoints } from './public/endpoints.ts'
@@ -37,10 +38,15 @@ export default buildConfig({
       actions: ['/admin/site/SiteSelector#SiteSelector'],
       beforeLogin: ['/admin/account/TotpLoginField#TotpLoginField'],
       beforeDashboard: ['/admin/dashboard/Welcome#Welcome'],
-      afterNavLinks: ['/admin/inquiries/Inquiries#InquiriesLink', '/admin/claims/Claims#ClaimsLink'],
+      afterNavLinks: [
+        '/admin/assistant/Assistant#AssistantLink',
+        '/admin/inquiries/Inquiries#InquiriesLink',
+        '/admin/claims/Claims#ClaimsLink',
+      ],
       views: {
         inquiries: { Component: '/admin/inquiries/Inquiries#InquiriesView', path: '/consultas' },
         claims: { Component: '/admin/claims/Claims#ClaimsView', path: '/reclamaciones' },
+        assistant: { Component: '/admin/assistant/Assistant#AssistantView', path: '/asistente' },
       },
       graphics: { Logo: '/admin/shared/Brand#Logo', Icon: '/admin/shared/Brand#Icon' },
     },
@@ -51,7 +57,7 @@ export default buildConfig({
   globals: [Settings],
   // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },
-  endpoints: [...publicEndpoints, ...inquiryEndpoints, ...claimEndpoints],
+  endpoints: [...publicEndpoints, ...inquiryEndpoints, ...claimEndpoints, ...assistantEndpoints],
   // Correo (recuperación de contraseña). Sin SMTP_HOST no se envía nada: Payload lo deja en el registro.
   email: process.env.SMTP_HOST
     ? nodemailerAdapter({
