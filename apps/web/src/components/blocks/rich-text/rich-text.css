@@ -1,7 +1,6 @@
 @layer blocks {
   /* A todo el ancho es una introducción: centrada y de lectura cómoda. */
   .page__full > .block-rich-text .prose,
-  .page--home .block-rich-text .prose,
   .page--listing .block-rich-text .prose {
     max-width: 68rem;
     margin-inline: auto;
@@ -9,7 +8,49 @@
     font-size: var(--text-sm);
   }
 
+  /* Portada: presentación en dos columnas, título a la izquierda y texto a la derecha. */
+  .page--home .page__full > .block-rich-text .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: end;
+    gap: 1.5rem clamp(2rem, 6vw, 6rem);
+  }
+
+  .page--home .page__full > .block-rich-text .section-title {
+    max-width: 16ch;
+    margin: 0;
+    text-align: start;
+    font-size: var(--text-2xl);
+  }
+
+  .page--home .page__full > .block-rich-text .section-title__kicker {
+    justify-content: flex-start;
+  }
+
+  .page--home .page__full > .block-rich-text .section-title__kicker::after {
+    content: none;
+  }
+
+  .page--home .page__full > .block-rich-text .prose {
+    max-width: 36rem;
+    margin: 0;
+    text-align: start;
+    font-size: var(--text-base);
+    color: var(--muted);
+  }
+
+  /* Y la franja de cifras justo debajo, pegada a la presentación. */
+  .page--home .block-rich-text + .block-stats {
+    padding-top: 0;
+  }
+
   .page__main .block-rich-text .prose {
     text-align: justify;
+  }
+
+  @media (width < 48rem) {
+    .page--home .page__full > .block-rich-text .wrap {
+      grid-template-columns: 1fr;
+    }
   }
 }
