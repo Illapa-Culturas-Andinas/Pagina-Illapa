@@ -89,13 +89,6 @@
     color: var(--brand);
   }
 
-  /* El formulario breve va en una tarjeta blanca. */
-  .site-footer__form {
-    padding: 1.5rem;
-    border-radius: 1.5rem;
-    background: var(--white);
-  }
-
   .site-footer__bottom {
     display: flex;
     flex-wrap: wrap;

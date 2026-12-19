@@ -143,29 +143,46 @@
     color: var(--gold);
   }
 
-  /* Listado de categoría: centrado. */
+  /* Listado de categoría: tarjeta de foto más baja, título grande abajo a la izquierda y
+   * espacio al pie para que los filtros se apoyen en ella. */
   .hero--listing {
-    align-items: center;
-    min-height: clamp(24rem, 62vh, 36rem);
+    align-items: end;
+    min-height: clamp(22rem, 52vh, 30rem);
+    padding-block: 3rem 6rem;
   }
 
   .hero--listing::after {
-    background: rgb(12 22 16 / 45%);
+    background:
+      linear-gradient(25deg, rgb(12 22 16 / 78%) 0%, rgb(12 22 16 / 35%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(12 22 16 / 35%), transparent 50%);
   }
 
   .hero--listing .hero__content {
-    justify-items: center;
-    text-align: center;
+    gap: 0.9rem;
+  }
+
+  .hero--listing .hero__content::before {
+    content: '';
+    width: 3rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent-bright);
   }
 
   .hero--listing .hero__title {
-    max-width: 20ch;
-    font-size: var(--text-2xl);
+    max-width: 18ch;
+    font-size: var(--text-hero);
   }
 
   .hero--listing .hero__text {
-    max-width: 44rem;
+    max-width: 38rem;
     font-size: var(--text-base);
+  }
+
+  @media (width < 36rem) {
+    .hero--listing {
+      padding-block: 2.5rem 4.5rem;
+    }
   }
 
   /* Sin foto: fondo de altura con luz terracota (el menú sigue siendo legible encima). */
