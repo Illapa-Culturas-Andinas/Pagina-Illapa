@@ -211,3 +211,114 @@
     }
   }
 }
+
+@layer blocks {
+  /* Buscador de la portada: tarjeta blanca que se apoya en el borde inferior de la foto. */
+  .trip-search {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    width: min(100% - 2 * var(--gutter), var(--wrap));
+    margin: -3.75rem auto 0;
+    min-height: 7rem;
+    padding: 1.75rem 1.75rem 1.75rem 2.5rem;
+    border-radius: 1.5rem;
+    background: var(--white);
+    box-shadow: 0 16px 40px rgb(20 41 31 / 8%);
+  }
+
+  .trip-search__field {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto 1fr;
+    column-gap: 1rem;
+    row-gap: 0.3rem;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .trip-search__field .icon {
+    grid-row: span 2;
+    font-size: 1.6rem;
+    stroke-width: 1.5;
+    color: var(--brand-deep);
+  }
+
+  .trip-search__field label {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .trip-search__field input,
+  .trip-search__field select {
+    width: 100%;
+    min-height: 0;
+    padding: 0.1rem 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--brand-deep);
+    cursor: pointer;
+  }
+
+  .trip-search__field select,
+  .trip-search__field input[type='date'] {
+    justify-self: start;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .trip-search__field input::placeholder {
+    color: var(--brand-deep);
+    opacity: 1;
+  }
+
+  .trip-search__field input:focus-visible,
+  .trip-search__field select:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 4px;
+    border-radius: 0.25rem;
+  }
+
+  .trip-search__submit {
+    flex: none;
+    min-height: 3.5rem;
+    padding-inline: 1.75rem;
+    background: var(--brand-deep);
+    color: var(--white);
+  }
+
+  .trip-search__submit:hover {
+    background: var(--brand);
+  }
+
+  /* Con buscador, la foto deja sitio para que la tarjeta entre en la primera pantalla. */
+  .hero--home:has(+ .trip-search) {
+    min-height: clamp(30rem, calc(100svh - var(--nav-height) - var(--top-height) - 6rem), 48rem);
+  }
+
+  /* Debajo, el resto de la portada respira. */
+  .trip-search + * {
+    margin-top: 1rem;
+  }
+
+  @media (width < 56rem) {
+    .trip-search {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+      margin-top: -2rem;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .trip-search__submit {
+      justify-content: center;
+    }
+  }
+}

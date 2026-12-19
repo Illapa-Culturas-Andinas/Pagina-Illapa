@@ -127,4 +127,12 @@ export const es: Messages = {
   claimDate: 'Fecha',
   claimConsumer: 'Consumidor',
   claimPrint: 'Imprimir o guardar como PDF',
+  tripWhere: '¿A dónde quieres ir?',
+  tripWhereHint: 'Elige tu destino',
+  tripWhen: '¿Cuándo viajamos?',
+  tripWho: '¿Con quién vienes?',
+  tripTraveler: 'viajero',
+  tripTravelers: 'viajeros',
+  tripExplore: 'Explorar',
+  tripHello: '¡Hola! Quiero planificar un viaje.',
 }

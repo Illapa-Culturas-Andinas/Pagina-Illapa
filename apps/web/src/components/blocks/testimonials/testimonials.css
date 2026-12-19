@@ -5,7 +5,7 @@
     gap: 1.5rem;
   }
 
-  /* Cita de revista: comilla grande en oro, texto en serif cursiva. */
+  /* Tarjeta blanca de esquinas amplias con comilla grande en oro. */
   .testimonials figure {
     position: relative;
     display: grid;
@@ -13,8 +13,7 @@
     gap: 1rem;
     height: 100%;
     padding: 2rem 1.75rem 1.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
+    border-radius: 1.5rem;
     background: var(--white);
   }
 

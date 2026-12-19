@@ -1,12 +1,13 @@
 @layer blocks {
-  /* Franja de llamada a la acción: verde de altura con luz terracota o foto velada. */
+  /* Invitación: panel verde de esquinas amplias, enmarcado como la portada. */
   .cta {
     position: relative;
-    margin-block: calc(var(--section) / 2);
-    padding-block: clamp(4rem, 3rem + 5vw, 7.5rem);
+    margin: calc(var(--section) / 2) var(--frame);
+    padding-block: clamp(2.75rem, 2rem + 3vw, 3.75rem);
     overflow: hidden;
-    background: radial-gradient(48rem 24rem at 15% 100%, rgb(180 83 46 / 28%), transparent 65%), var(--brand-deep);
-    color: rgb(255 255 255 / 85%);
+    border-radius: var(--radius-xl);
+    background: var(--brand-deep);
+    color: rgb(255 255 255 / 80%);
     isolation: isolate;
   }
 
@@ -19,48 +20,71 @@
     object-fit: cover;
   }
 
+  /* Con foto, un velo verde la deja como textura detrás del texto. */
   .cta--image::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(0deg, rgb(18 14 8 / 70%), rgb(18 14 8 / 45%));
+    background: linear-gradient(90deg, rgb(18 52 38 / 94%) 35%, rgb(18 52 38 / 70%));
   }
 
   .cta__content {
     display: grid;
-    gap: 1.1rem;
-    justify-items: center;
-    text-align: center;
-  }
-
-  .cta__content::before {
-    content: '';
-    width: 3rem;
-    height: 1.5rem;
-    background: var(--tocapu) center / contain no-repeat;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.75rem 2.5rem;
   }
 
   .cta h2 {
-    max-width: 20ch;
-    font-size: var(--text-2xl);
+    grid-column: 1;
+    max-width: 24ch;
+    font-size: var(--text-xl);
     font-weight: 400;
+    line-height: 1.15;
     color: var(--white);
   }
 
   .cta p {
+    grid-column: 1;
     max-width: 40rem;
-    font-size: var(--text-lg);
-    line-height: 1.5;
+    font-size: var(--text-sm);
+    line-height: 1.6;
   }
 
-  /* Dentro de una columna de contenido es una tarjeta, no una franja. */
+  .cta .button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  @media (width < 48rem) {
+    .cta__content {
+      grid-template-columns: 1fr;
+    }
+
+    .cta .button {
+      grid-column: 1;
+      grid-row: auto;
+      justify-self: start;
+      margin-top: 0.75rem;
+    }
+  }
+
+  /* Dentro de una columna de contenido es una tarjeta: todo en una columna. */
   .page__main .cta {
-    padding: clamp(2.5rem, 5vw, 3.5rem) 1.5rem;
-    border-radius: var(--radius-lg);
+    margin-inline: 0;
+    padding: clamp(2rem, 4vw, 2.75rem) 1.75rem;
+    border-radius: 1.5rem;
   }
 
-  .page__main .cta h2 {
-    font-size: var(--text-xl);
+  .page__main .cta__content {
+    grid-template-columns: 1fr;
+    padding: 0;
+  }
+
+  .page__main .cta .button {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
   }
 }

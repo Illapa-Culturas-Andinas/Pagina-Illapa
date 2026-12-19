@@ -129,6 +129,14 @@ export const en = {
   claimDate: 'Date',
   claimConsumer: 'Consumer',
   claimPrint: 'Print or save as PDF',
+  tripWhere: 'Where do you want to go?',
+  tripWhereHint: 'Choose your destination',
+  tripWhen: 'When are we traveling?',
+  tripWho: 'Who is coming with you?',
+  tripTraveler: 'traveler',
+  tripTravelers: 'travelers',
+  tripExplore: 'Explore',
+  tripHello: 'Hello! I would like to plan a trip.',
 }
 
 export type Messages = Record<keyof typeof en, string>

@@ -31,9 +31,12 @@
     content: none;
   }
 
+  /* El texto, separado del título por un filete vertical. */
   .page--home .page__full > .block-rich-text .prose {
     max-width: 36rem;
     margin: 0;
+    padding-inline-start: clamp(1.25rem, 2.5vw, 2rem);
+    border-inline-start: 2px solid color-mix(in srgb, var(--brand) 18%, var(--line));
     text-align: start;
     font-size: var(--text-base);
     color: var(--muted);
@@ -52,5 +55,11 @@
     .page--home .page__full > .block-rich-text .wrap {
       grid-template-columns: 1fr;
     }
+  }
+
+  /* Cifras de la portada: el número, más grande. */
+  .page--home .block-rich-text + .block-stats .stats__value {
+    font-size: var(--text-xl);
+    font-weight: 600;
   }
 }
