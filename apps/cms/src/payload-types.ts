@@ -636,6 +636,68 @@ export interface Page {
             blockName?: string | null;
             blockType: 'team';
           }
+        | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
+            heading?: string | null;
+            text?: string | null;
+            items?:
+              | {
+                  image?: (number | null) | Media;
+                  name: string;
+                  /**
+                   * For example: Offer, Last spots, New.
+                   */
+                  badge?: string | null;
+                  /**
+                   * For example: Cusco · Sacred Valley · Machu Picchu
+                   */
+                  destinations?: string | null;
+                  days?: number | null;
+                  nights?: number | null;
+                  departure?: string | null;
+                  price?: number | null;
+                  currency?: string | null;
+                  /**
+                   * For example: Group, Private.
+                   */
+                  modality?: string | null;
+                  /**
+                   * For example: 6 spots left.
+                   */
+                  availability?: string | null;
+                  rating?: number | null;
+                  included?:
+                    | {
+                        text: string;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  primary?: {
+                    label?: string | null;
+                    /**
+                     * Site path (/tours/) or https:// address
+                     */
+                    url?: string | null;
+                  };
+                  secondary?: {
+                    label?: string | null;
+                    /**
+                     * Site path (/tours/) or https:// address
+                     */
+                    url?: string | null;
+                  };
+                  id?: string | null;
+                }[]
+              | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'campaigns';
+          }
       )[]
     | null;
   /**
@@ -723,7 +785,8 @@ export interface Template {
       | 'video'
       | 'table'
       | 'data-list'
-      | 'team';
+      | 'team'
+      | 'campaigns';
     id?: string | null;
   }[];
   updatedAt: string;
@@ -1561,6 +1624,52 @@ export interface PagesSelect<T extends boolean = true> {
                     name?: T;
                     role?: T;
                     image?: T;
+                    id?: T;
+                  };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        campaigns?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              items?:
+                | T
+                | {
+                    image?: T;
+                    name?: T;
+                    badge?: T;
+                    destinations?: T;
+                    days?: T;
+                    nights?: T;
+                    departure?: T;
+                    price?: T;
+                    currency?: T;
+                    modality?: T;
+                    availability?: T;
+                    rating?: T;
+                    included?:
+                      | T
+                      | {
+                          text?: T;
+                          id?: T;
+                        };
+                    primary?:
+                      | T
+                      | {
+                          label?: T;
+                          url?: T;
+                        };
+                    secondary?:
+                      | T
+                      | {
+                          label?: T;
+                          url?: T;
+                        };
                     id?: T;
                   };
               slotId?: T;

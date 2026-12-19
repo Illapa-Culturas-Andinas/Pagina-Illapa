@@ -64,6 +64,9 @@ export const en = {
   tabFaq: 'FAQ',
   map: 'Open in map',
   rating: 'out of 5',
+  departure: 'Departure',
+  modality: 'Mode',
+  availability: 'Availability',
   // Buscador de tours
   search: 'Search',
   searchHint: 'Machu Picchu, trekking…',

@@ -10,6 +10,7 @@ export const templates: { key: string; name: string; description: string; slots:
       'hero',
       'rich-text',
       'stats',
+      'campaigns',
       'logos',
       // Más vendidos, destinos, trekking y paquetes.
       'page-cards',
