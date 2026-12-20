@@ -1,0 +1,13 @@
+# Integraciones
+
+Cada servicio externo con el que habla la plataforma, en una página: qué se usa, quién lo llama, qué datos salen, cómo se configura y qué pasa si falla. Las integraciones viven en la API (`apps/api`); la web y el CMS no llaman a terceros desde el servidor.
+
+| Integración                                      | Para qué                                         | Quién la llama             |
+| ------------------------------------------------ | ------------------------------------------------ | -------------------------- |
+| [Reseñas de Google](resenas-google.md)           | Opiniones de Google Maps en las páginas          | API                        |
+| [Reseñas de Tripadvisor](resenas-tripadvisor.md) | Opiniones de Tripadvisor en las páginas          | API                        |
+| [Asistente de contenidos](asistente.md)          | Chat del panel que redacta borradores            | API                        |
+| [Correo saliente](correo.md)                     | Contraseñas, avisos de consultas y reclamaciones | CMS y API                  |
+| [Almacén de respaldos](respaldo-externo.md)      | Copia cifrada de los respaldos                   | Contenedor `backup`        |
+| [Observabilidad](observabilidad.md)              | Métricas y trazas de la API                      | API y Prometheus           |
+| [Contenido incrustado](contenido-incrustado.md)  | Mapas, vídeos y WhatsApp en la web               | El navegador del visitante |
