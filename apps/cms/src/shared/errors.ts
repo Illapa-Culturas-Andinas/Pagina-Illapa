@@ -18,6 +18,11 @@ export const errors = {
     'A category cannot be its own parent.',
     'Uma categoria não pode ser sua própria superior.',
   ),
+  assistantDraftsOnly: l(
+    'El asistente solo puede guardar borradores.',
+    'The assistant can only save drafts.',
+    'O assistente só pode salvar rascunhos.',
+  ),
   needsApproval: l(
     'Este sitio requiere aprobación: marque «Lista para revisar», guarde el borrador y un administrador la publicará.',
     'This site requires approval: tick "Ready for review", save the draft and an administrator will publish it.',

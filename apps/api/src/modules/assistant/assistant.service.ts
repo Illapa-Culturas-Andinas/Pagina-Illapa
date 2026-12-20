@@ -1,0 +1,88 @@
+import { ApiFault } from '../../core/fault.js'
+import { AssistantTimeout, type AssistantClient } from './assistant.client.js'
+import type { Action, Caller, Message } from './assistant.contract.js'
+import type { AssistantAuditRepository } from './assistant.repository.js'
+
+export const ASSISTANT_CLIENT = Symbol('ASSISTANT_CLIENT')
+export const ASSISTANT_AUDIT = Symbol('ASSISTANT_AUDIT')
+
+const quickMs = 15_000
+/** Una respuesta del modelo puede tardar: se espera hasta 5 minutos. */
+const replyMs = 300_000
+/** Códigos del asistente que el panel sabe explicar; el resto sale como fallo del asistente. */
+const passed: Record<number, string> = { 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'busy' }
+
+type Audit = Pick<AssistantAuditRepository, 'begin' | 'end'>
+
+/**
+ * Conversaciones con el asistente de contenidos. Cada petición se anota antes de salir (sin
+ * constancia no hay llamada) y se cierra con su resultado.
+ */
+export class AssistantService {
+  constructor(
+    private readonly client: AssistantClient | null,
+    private readonly audit: Audit | null,
+  ) {}
+
+  /** Disponible solo con el servicio configurado y con base de datos donde dejar constancia. */
+  get enabled(): boolean {
+    return Boolean(this.client && this.audit)
+  }
+
+  list(who: Caller) {
+    return this.run(who, 'list', '/v1/conversations', { timeoutMs: quickMs })
+  }
+
+  create(who: Caller) {
+    return this.run(who, 'create', '/v1/conversations', { method: 'POST', timeoutMs: quickMs })
+  }
+
+  read(who: Caller, id: string) {
+    return this.run(who, 'read', `/v1/conversations/${id}/messages`, { timeoutMs: quickMs }, id)
+  }
+
+  send(who: Caller, id: string, message: Message) {
+    const body = { text: message.text.trim(), pageId: message.pageId }
+    const init = { method: 'POST' as const, body, timeoutMs: replyMs }
+    return this.run(who, 'message', `/v1/conversations/${id}/messages`, init, id, message.pageId)
+  }
+
+  private async run(
+    who: Caller,
+    action: Action,
+    path: string,
+    init: { method?: 'GET' | 'POST'; body?: unknown; timeoutMs: number },
+    conversationId?: string,
+    pageId?: number,
+  ): Promise<unknown> {
+    const { client, audit } = this
+    if (!client || !audit) throw new ApiFault('assistant_off', 503)
+    const entry = await audit.begin(who, action, conversationId, pageId).catch(() => {
+      throw new ApiFault('temporarily_unavailable', 503)
+    })
+    const started = Date.now()
+    let status = 502
+    let saved: boolean | undefined
+    try {
+      const reply = await client.call(path, who.delegation, init)
+      const ok = reply.status >= 200 && reply.status < 300 && reply.body !== null && typeof reply.body === 'object'
+      if (!ok) throw new ApiFault(passed[reply.status] ?? 'assistant_failed', passed[reply.status] ? reply.status : 502)
+      status = reply.status
+      if (action === 'message') saved = (reply.body as { saved?: unknown }).saved === true
+      return reply.body
+    } catch (error) {
+      const fault =
+        error instanceof ApiFault
+          ? error
+          : error instanceof AssistantTimeout
+            ? new ApiFault('timeout', 504)
+            : new ApiFault('assistant_failed', 502)
+      // El panel recibe 403 tanto si el asistente dice 401 como 403: en ambos casos el permiso ya no vale.
+      status = fault.code === 'forbidden' ? 403 : fault.getStatus()
+      throw status === fault.getStatus() ? fault : new ApiFault(fault.code, status)
+    } finally {
+      // Si no se puede cerrar la anotación queda como «en curso»: la petición ya consta.
+      await audit.end(entry, status, Date.now() - started, saved).catch(() => {})
+    }
+  }
+}

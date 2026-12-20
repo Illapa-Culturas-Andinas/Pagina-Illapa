@@ -1,6 +1,6 @@
 # @platform/api
 
-API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Capacidades: las **consultas** que envía el formulario de la web, el **libro de reclamaciones** y los **avisos del CMS** (webhooks).
+API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Capacidades: las **consultas** que envía el formulario de la web, el **libro de reclamaciones**, los **avisos del CMS** (webhooks) y el **asistente de contenidos** del panel.
 
 ```text
 src/
@@ -11,6 +11,7 @@ src/
     inquiry/            consultas
     claim/              libro de reclamaciones
     webhooks/           avisos del CMS: descartar la caché de las webs y avisar a los buscadores
+    assistant/          asistente de contenidos del panel: única puerta al agente, con constancia de cada uso
     health/             comprobación de estado
 migrations/             esquema de la base (SQL versionado)
 scripts/                migrar y purgar consultas antiguas
@@ -44,6 +45,8 @@ Libro de reclamaciones (`src/modules/claim`, contrato en `packages/contracts/cla
 - `GET /v1/claims` y `PUT /v1/claims/:id/response` son del panel: leer las hojas y registrar la respuesta, una sola vez. No hay borrado.
 
 **Avisos del CMS** (`src/modules/webhooks`, contrato en `packages/contracts/webhooks-v1.openapi.json`): `POST /v1/webhooks/content` — «el contenido público cambió». La API pide a cada web de `WEB_REVALIDATE_URLS` que descarte su caché (con `REVALIDATE_SECRET`, tres intentos) y, con `INDEXNOW_KEY`, avisa a los buscadores de las direcciones recién publicadas. Cada aviso llega firmado en `X-Platform-Signature`: un token de un minuto ligado al cuerpo exacto, firmado con `PLATFORM_TOKEN_SECRET`.
+
+**Asistente de contenidos** (`src/modules/assistant`, contrato en `packages/contracts/assistant-v1.openapi.json`): el chat del panel llama a `/v1/assistant/conversations` y la API reenvía cada petición al agente (`ASSISTANT_URL`, servicio illapa-agent). Pasa cualquier cuenta del panel, siempre en su propio nombre: su token (`GET /api/platform/token?scope=assistant`) lleva el permiso de minutos que el CMS emite para el agente, y la API se lo entrega tal cual; nunca ve ni reenvía una sesión. Cada petición se anota en `assistant.audit` **antes** de salir (quién, qué acción, sobre qué conversación y página) y se cierra con su resultado (estado, duración y si se guardó un borrador); el texto de los mensajes no se guarda. Sin `ASSISTANT_URL` o sin base de datos donde dejar constancia, el asistente responde `assistant_off`. `pnpm purge` borra las anotaciones con más de `INQUIRY_RETENTION_DAYS` días.
 
 **Panel.** Las rutas del panel piden `Authorization: Bearer <token>`: un token de cinco minutos que el CMS firma para quien tiene la sesión abierta (`GET /api/platform/token`), con su identificador y su rol. La API comprueba la firma con `PLATFORM_TOKEN_SECRET`, el destinatario y la caducidad, y solo deja pasar a administradores. El navegador del panel llama a la API directamente, así que la API responde a su consulta previa (CORS) solo para los orígenes de `PANEL_ORIGINS` (la dirección pública del CMS).
 

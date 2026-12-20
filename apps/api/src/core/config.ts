@@ -42,6 +42,8 @@ export interface ApiConfig {
   revalidateSecret?: string
   /** Clave de IndexNow; sin ella no se avisa a los buscadores. */
   indexNowKey?: string
+  /** Servicio del asistente de contenidos (illapa-agent), por la red interna. Sin él, desactivado. */
+  assistantUrl?: string
 }
 
 export function readConfig(env = process.env): ApiConfig {
@@ -65,10 +67,11 @@ export function readConfig(env = process.env): ApiConfig {
     panelOrigins: list('PANEL_ORIGINS'),
     webUrls: list('WEB_REVALIDATE_URLS').map(withoutTrailingSlash),
     revalidateSecret: (env.REVALIDATE_SECRET?.length ?? 0) >= 32 ? env.REVALIDATE_SECRET : undefined,
+    assistantUrl: withoutTrailingSlash(env.ASSISTANT_URL ?? '') || undefined,
     // La forma que exige el protocolo: 8 a 128 letras, números o guiones.
     indexNowKey: /^[a-zA-Z0-9-]{8,128}$/.test(env.INDEXNOW_KEY?.trim() ?? '') ? env.INDEXNOW_KEY!.trim() : undefined,
   }
-  for (const url of config.webUrls)
+  for (const url of [...config.webUrls, ...(config.assistantUrl ? [config.assistantUrl] : [])])
     if (!['https:', 'http:'].includes(new URL(url).protocol)) throw new Error('Invalid inquiry configuration')
   for (const origin of [...config.origins, ...config.panelOrigins]) {
     const url = new URL(origin)

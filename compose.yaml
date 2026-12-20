@@ -119,8 +119,6 @@ services:
       WEB_URL_EN: ${WEB_URL_EN:-http://localhost:3000}
       WEB_URL_ES: ${WEB_URL_ES:-http://localhost:3003}
       WEB_URL_PT: ${WEB_URL_PT:-http://localhost:3004}
-      # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
-      ASSISTANT_URL: ${ASSISTANT_URL:-}
       # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.
       PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-600}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
@@ -177,6 +175,8 @@ services:
       WEB_REVALIDATE_URLS: http://web-en:3000,http://web-es:3000,http://web-pt:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+      # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
+      ASSISTANT_URL: ${ASSISTANT_URL:-}
       # Aviso a ventas por correo de cada consulta (opcional): destinatarios separados por comas.
       INQUIRY_NOTIFY_TO: ${INQUIRY_NOTIFY_TO:-}
       # Libro de reclamaciones: razón social, RUC y domicilio que encabezan la copia por correo de cada hoja.

@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { browserApi } from '../shared/browserApi'
 
 type Text = {
   assistant: string
@@ -21,13 +22,11 @@ type Message = { role: 'user' | 'assistant'; text: string }
 type Conversation = { id: string; createdAt: string; preview?: string | null }
 type Thread = { id: string; messages: Message[]; saved?: boolean }
 
-const api = '/api/assistant'
-
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${api}${path}`, { credentials: 'include', ...init })
-  const body = (await response.json().catch(() => null)) as (T & { error?: string }) | null
-  if (!response.ok || !body) throw new Error(body?.error ?? 'error')
-  return body
+/** Lo que devolvió la API, o un error con el código que dio (`timeout`, `busy`…). */
+async function result<T>(call: Promise<{ data?: T; error?: { code?: string } }>): Promise<T> {
+  const { data, error } = await call
+  if (!data) throw new Error(error?.code ?? 'error')
+  return data
 }
 
 /** Negritas (**texto**) dentro de una línea. Sin HTML: el texto del modelo nunca se inyecta. */
@@ -67,7 +66,16 @@ function Markdown({ source }: { source: string }) {
   return <>{blocks}</>
 }
 
-export function Chat({ page, text }: { page: { id: number; title: string } | null; text: Text }) {
+export function Chat({
+  apiUrl,
+  page,
+  text,
+}: {
+  apiUrl: string
+  page: { id: number; title: string } | null
+  text: Text
+}) {
+  const api = useMemo(() => browserApi(apiUrl, 'assistant'), [apiUrl])
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [thread, setThread] = useState<Thread | null>(null)
   const [draft, setDraft] = useState('')
@@ -77,10 +85,10 @@ export function Chat({ page, text }: { page: { id: number; title: string } | nul
 
   const loadConversations = useCallback(
     () =>
-      call<{ conversations: Conversation[] }>('/conversations')
+      result(api.GET('/v1/assistant/conversations'))
         .then(body => setConversations(body.conversations))
         .catch(() => setConversations([])),
-    [],
+    [api],
   )
 
   useEffect(() => {
@@ -93,7 +101,7 @@ export function Chat({ page, text }: { page: { id: number; title: string } | nul
   async function open(id: string) {
     setError(null)
     try {
-      setThread(await call<Thread>(`/conversations/${id}`))
+      setThread(await result(api.GET('/v1/assistant/conversations/{id}/messages', { params: { path: { id } } })))
     } catch {
       setError(text.assistantError)
     }
@@ -108,12 +116,13 @@ export function Chat({ page, text }: { page: { id: number; title: string } | nul
     const current = thread ?? { id: '', messages: [] }
     setThread({ ...current, messages: [...current.messages, { role: 'user', text: message }] })
     try {
-      const id = current.id || (await call<{ id: string }>('/conversations', { method: 'POST' })).id
-      const reply = await call<Thread>(`/conversations/${id}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: message, pageId: page?.id }),
-      })
+      const id = current.id || (await result(api.POST('/v1/assistant/conversations'))).id
+      const reply = await result(
+        api.POST('/v1/assistant/conversations/{id}/messages', {
+          params: { path: { id } },
+          body: { text: message, ...(page ? { pageId: page.id } : {}) },
+        }),
+      )
       setThread(reply)
       if (!current.id) void loadConversations()
     } catch (failure) {

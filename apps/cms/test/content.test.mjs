@@ -555,7 +555,10 @@ test('la clave de dos pasos se guarda cifrada y solo se abre con el secreto del 
   assert.notEqual(sealed, seal('JBSWY3DPEHPK3PXP', 'secreto-del-cms'), 'cada cifrado es distinto')
   assert.equal(unseal(sealed, 'secreto-del-cms'), 'JBSWY3DPEHPK3PXP')
   assert.equal(unseal(sealed, 'otro-secreto'), null)
-  assert.equal(unseal(sealed.slice(0, -2) + 'xx', 'secreto-del-cms'), null, 'manipulada, no se abre')
+  // Se cambia un carácter del interior: los del final pueden no alterar ningún byte al decodificar.
+  const at = sealed.length - 5
+  const tampered = sealed.slice(0, at) + (sealed[at] === 'A' ? 'B' : 'A') + sealed.slice(at + 1)
+  assert.equal(unseal(tampered, 'secreto-del-cms'), null, 'manipulada, no se abre')
   for (const bad of [null, undefined, '', 'a.b', 42]) assert.equal(unseal(bad, 'secreto-del-cms'), null)
 })
 

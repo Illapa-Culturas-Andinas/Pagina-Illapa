@@ -53,6 +53,16 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       )
       if (missing.rows.length) throw new Error('Inconsistent schema')
     }
+    // Versión 3: constancia de cada uso del asistente de contenidos.
+    const assistant = await client.query("SELECT to_regclass('assistant.schema_version') AS version")
+    if (direction === 'down' ? assistant.rows[0].version : !assistant.rows[0].version) {
+      await client.query(
+        await readFile(new URL(`../migrations/003-assistant.${direction}.sql`, import.meta.url), 'utf8'),
+      )
+    } else if (direction === 'up') {
+      const missing = await client.query("SELECT to_regclass('assistant.audit') AS audit")
+      if (!missing.rows[0].audit) throw new Error('Inconsistent schema')
+    }
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK')

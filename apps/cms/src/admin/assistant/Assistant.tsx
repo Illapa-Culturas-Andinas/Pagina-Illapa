@@ -1,5 +1,5 @@
 import type { AdminViewServerProps } from 'payload'
-import { assistantUrl } from '../../assistant/index'
+import { apiPublicUrl, panelApi } from '../../shared/platform'
 import { messagesFor } from '../shared/messages'
 import { PanelLink, panelSession, PanelView } from '../shared/PanelView'
 import { Chat } from './Chat'
@@ -23,12 +23,19 @@ export async function AssistantView(props: AdminViewServerProps) {
         })
         .catch(() => null)
     : null
+  // La API dice si el asistente está disponible; el navegador habla con ella directamente.
+  const apiUrl = apiPublicUrl()
+  const enabled = await panelApi(req.user!)
+    ?.GET('/v1/assistant/status', { signal: AbortSignal.timeout(6000) })
+    .then(({ data }) => data?.enabled === true)
+    .catch(() => false)
   return (
     <PanelView view={props} className="cms-assistant">
       <h1>{text.assistant}</h1>
       <p className="cms-assistant__lead">{text.assistantLead}</p>
-      {assistantUrl() ? (
+      {apiUrl && enabled ? (
         <Chat
+          apiUrl={apiUrl}
           page={page ? { id: page.id as number, title: String(page.title ?? '') } : null}
           text={{
             assistantNew: text.assistantNew,
