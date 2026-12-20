@@ -1,6 +1,6 @@
 # Retención de datos personales
 
-Qué datos personales guarda la plataforma, dónde, cuánto tiempo y cómo se borran. Describe lo que hace el código hoy; los plazos marcados como **por decidir** los fija el responsable del tratamiento.
+Qué datos personales guarda la plataforma, dónde, cuánto tiempo y cómo se borran. Describe lo que hace el código hoy y los plazos decididos el 2026-12-20.
 
 Este documento no es asesoría legal. Las referencias a la Ley N.º 29733 (Ley de Protección de Datos Personales del Perú), a su reglamento y a las normas del Libro de Reclamaciones deben confirmarse con un asesor legal antes de publicarse en una política de privacidad.
 
@@ -10,18 +10,18 @@ La ley pide conservar los datos solo el tiempo necesario para la finalidad con q
 
 ## Qué se guarda y cuánto
 
-| Dato                            | Qué contiene                                                                     | Dónde                          | Plazo                                                 | Cómo se borra                                                |
-| ------------------------------- | -------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------ |
-| Consultas de la web             | Nombre, correo y mensaje                                                         | Base de la API (`inquiry`)     | **Por decidir** (`INQUIRY_RETENTION_DAYS`)            | Sola, cada hora, pasado el plazo; o a mano desde «Consultas» |
-| Constancia de uso del asistente | Quién, cuándo, qué acción y sobre qué página; nunca el texto                     | Base de la API (`assistant`)   | El mismo que las consultas                            | Sola, cada hora                                              |
-| Libro de reclamaciones          | Datos de identificación y contacto del consumidor, la reclamación y la respuesta | Base de la API (`claim`)       | Sin plazo: no se borra                                | No hay borrado; ver abajo                                    |
-| Cuentas del panel               | Nombre, correo, contraseña cifrada y clave de verificación en dos pasos          | Base del CMS                   | Mientras la cuenta exista                             | El administrador elimina la cuenta                           |
-| Registro de actividad           | Qué cuenta inició sesión, creó, editó, publicó o borró, y cuándo                 | Base del CMS                   | Sin plazo                                             | No hay borrado                                               |
-| Versiones de páginas            | Quién guardó cada versión                                                        | Base del CMS                   | Las 25 últimas por página                             | Solas, al superar ese número                                 |
-| Límites de peticiones           | Una huella de la IP del visitante, nunca la IP                                   | Base de la API y del CMS       | Minutos u horas (lo que dura la ventana)              | Solas, cada minuto                                           |
-| Registros de los servicios      | Rutas, tiempos y códigos; sin IP ni cuerpos de peticiones                        | Disco del servidor             | Hasta 50 MB por servicio                              | Rotación automática                                          |
-| Respaldos locales               | Copia de todo lo anterior                                                        | Volumen `backups` del servidor | Los 7 últimos (`BACKUP_KEEP`)                         | Solos                                                        |
-| Respaldos externos              | Copia cifrada de todo lo anterior                                                | Almacén S3                     | **Por decidir** (regla de ciclo de vida del depósito) | La regla del depósito                                        |
+| Dato                            | Qué contiene                                                                     | Dónde                          | Plazo                                         | Cómo se borra                                                |
+| ------------------------------- | -------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ------------------------------------------------------------ |
+| Consultas de la web             | Nombre, correo y mensaje                                                         | Base de la API (`inquiry`)     | 365 días (`INQUIRY_RETENTION_DAYS`)           | Sola, cada hora, pasado el plazo; o a mano desde «Consultas» |
+| Constancia de uso del asistente | Quién, cuándo, qué acción y sobre qué página; nunca el texto                     | Base de la API (`assistant`)   | El mismo que las consultas                    | Sola, cada hora                                              |
+| Libro de reclamaciones          | Datos de identificación y contacto del consumidor, la reclamación y la respuesta | Base de la API (`claim`)       | Indefinido: no se borra                       | No hay borrado; ver abajo                                    |
+| Cuentas del panel               | Nombre, correo, contraseña cifrada y clave de verificación en dos pasos          | Base del CMS                   | Mientras la cuenta exista                     | El administrador elimina la cuenta                           |
+| Registro de actividad           | Qué cuenta inició sesión, creó, editó, publicó o borró, y cuándo                 | Base del CMS                   | Sin plazo                                     | No hay borrado                                               |
+| Versiones de páginas            | Quién guardó cada versión                                                        | Base del CMS                   | Las 25 últimas por página                     | Solas, al superar ese número                                 |
+| Límites de peticiones           | Una huella de la IP del visitante, nunca la IP                                   | Base de la API y del CMS       | Minutos u horas (lo que dura la ventana)      | Solas, cada minuto                                           |
+| Registros de los servicios      | Rutas, tiempos y códigos; sin IP ni cuerpos de peticiones                        | Disco del servidor             | Hasta 50 MB por servicio                      | Rotación automática                                          |
+| Respaldos locales               | Copia de todo lo anterior                                                        | Volumen `backups` del servidor | Los 7 últimos (`BACKUP_KEEP`)                 | Solos                                                        |
+| Respaldos externos              | Copia cifrada de todo lo anterior                                                | Almacén S3                     | 90 días (regla de ciclo de vida del depósito) | La regla del depósito                                        |
 
 Las reseñas de Google y de Tripadvisor no se guardan en ningún sitio.
 
@@ -40,10 +40,15 @@ Para atender una solicitud de acceso, rectificación o supresión:
 - **Cuenta del panel:** el administrador la edita o la elimina en «Usuarios». Sus entradas en el registro de actividad se conservan sin vínculo a la cuenta; las que tratan de la propia cuenta (su alta, sus cambios) pueden conservar su nombre en el título.
 - **Reclamación:** no se suprime mientras dure la obligación de conservarla; sí se puede entregar copia a su titular.
 
-## Por decidir
+## Plazos decididos y por qué
 
-1. Días que se conservan las consultas (`INQUIRY_RETENTION_DAYS`). Mientras esté vacío, no se borra ninguna.
-2. Días que se conservan los respaldos externos (regla del depósito).
-3. Plazo legal exacto de conservación del libro de reclamaciones y qué se hace al vencer.
-4. Si el registro de actividad debe tener plazo.
-5. Si corresponde inscribir los bancos de datos personales ante la autoridad de protección de datos.
+- **Consultas: 365 días.** Cubre una temporada completa de viajes: quien consulta puede reservar meses después y ventas necesita el hilo. Pasado un año, la consulta ya no sirve a la finalidad con que se recogió.
+- **Respaldos externos: 90 días.** Bastante para descubrir un daño tardío en los datos y volver atrás, sin alargar más de tres meses la vida de un dato ya borrado.
+- **Libro de reclamaciones: indefinido.** Conservar siempre cumple cualquier plazo mínimo que fije la norma. Antes de introducir un borrado hay que confirmar ese plazo con un asesor legal.
+- **Registro de actividad: indefinido.** Son datos de personal propio y sirven para auditar quién publicó qué.
+
+## Pendiente de asesoría legal
+
+1. El plazo mínimo exacto de conservación del libro de reclamaciones y si conviene borrar al vencer.
+2. Si corresponde inscribir los bancos de datos personales ante la autoridad de protección de datos.
+3. El texto de la política de privacidad pública, que debe decir estos mismos plazos.
