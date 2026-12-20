@@ -105,4 +105,6 @@ pnpm dev:api   # puerto 3002
 | Dependencias con avisos de seguridad                | `pnpm audit --prod`                                                                                     |
 | Extremo a extremo (plataforma en marcha y sembrada) | `node --test apps/cms/test/platform.integration.mjs` con las variables `SEED_ADMIN_*` y `SEED_EDITOR_*` |
 
+`pnpm test` mide además la cobertura y falla si baja del umbral de cada paquete (en su `package.json`: líneas, ramas y funciones). Cuenta el código que cargan las pruebas unitarias; los componentes de la web, las pantallas del panel y el acceso a la base se prueban con el recorrido de extremo a extremo y con la integración de la API, que no entran en esa cifra.
+
 Al cambiar una colección del CMS: `pnpm --filter @platform/cms generate:types` y `pnpm --filter @platform/cms migrate:create <nombre>`. El esquema solo cambia con migraciones versionadas.

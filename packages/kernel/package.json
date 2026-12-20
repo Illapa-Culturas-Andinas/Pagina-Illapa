@@ -17,7 +17,7 @@
     "prepare": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "test": "pnpm build && node --test tests/*.test.mjs"
+    "test": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/** --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 tests/*.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.16.0",
