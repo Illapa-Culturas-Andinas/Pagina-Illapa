@@ -32,6 +32,8 @@ export default buildConfig({
   csrf: [cmsPublicUrl()],
   admin: {
     user: Users.slug,
+    // Sin Gravatar: el panel no envía a un tercero la huella del correo de cada cuenta.
+    avatar: 'default',
     importMap: { baseDir: dirname },
     meta: { titleSuffix: ` · ${brandName()} CMS` },
     // El selector de sitio vive en la cabecera, junto al perfil.

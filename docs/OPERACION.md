@@ -2,6 +2,24 @@
 
 Cómo saber qué le pasa a la plataforma en marcha. Hoy cubre la API (`apps/api`); el CMS y las webs escriben sus registros por la salida estándar de sus contenedores, sin métricas ni trazas propias.
 
+## Entrada desde Internet (TLS)
+
+En el servidor, `compose.edge.yaml` pone delante un proxy inverso (Caddy) que termina TLS, redirige HTTP a HTTPS y reparte cada dominio a su servicio:
+
+```
+docker compose -f compose.yaml -f compose.edge.yaml up -d
+```
+
+Antes de arrancarlo:
+
+1. Los cinco dominios (`DOMAIN_EN`, `DOMAIN_ES`, `DOMAIN_PT`, `DOMAIN_CMS`, `DOMAIN_API`) apuntan al servidor y los puertos 80 y 443 están abiertos.
+2. `ACME_EMAIL` es el correo de la cuenta de certificados (Let's Encrypt avisa ahí si uno va a caducar).
+3. Las direcciones públicas del `.env` (`WEB_URL_EN`, `WEB_URL_ES`, `WEB_URL_PT`, `CMS_PUBLIC_URL`, `API_PUBLIC_URL`) son las `https://` de esos dominios.
+
+Los certificados se piden y se renuevan solos, y se guardan en el volumen `certificates`. El proxy es el único salto de confianza: la API y el CMS toman de él la dirección real del visitante para sus límites de peticiones. `/metrics` no se sirve hacia Internet.
+
+Las webs y el panel envían su política de contenido (CSP) con un nonce por respuesta: un guion en línea que no lo lleve no se ejecuta. Con HTTPS, las tres piezas envían HSTS.
+
 ## Registros
 
 La API escribe una línea JSON por suceso en la salida estándar (`docker compose logs api`). `LOG_LEVEL` fija el nivel (`info` por defecto).

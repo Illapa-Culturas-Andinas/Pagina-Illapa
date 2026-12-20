@@ -119,3 +119,18 @@ test('firma de un aviso: ligada al cuerpo exacto, a su destinatario y a un minut
   assert.equal(verifyBody(signature, body, secret, webhookAudience, now + 100_000), false, 'pasado el minuto')
   assert.equal(verifyBody('', body, secret, webhookAudience, now), false)
 })
+
+test('política de contenido: origen, nonce irrepetible, guiones solo con nonce y cabecera en la petición', async () => {
+  const { newNonce, originOf, scriptSource, withPolicy } = await import('../dist/csp.js')
+  assert.equal(originOf('https://cms.example/admin?x=1'), 'https://cms.example')
+  assert.deepEqual([originOf('no es una dirección'), originOf(''), originOf(undefined)], [null, null, null])
+  const nonces = new Set(Array.from({ length: 50 }, newNonce))
+  assert.equal(nonces.size, 50)
+  assert.ok([...nonces].every(nonce => /^[A-Za-z0-9+/]{24}$/.test(nonce)))
+  assert.equal(scriptSource('abc', false), "script-src 'self' 'nonce-abc' 'strict-dynamic'")
+  assert.ok(scriptSource('abc', true).endsWith(" 'unsafe-eval'"))
+  const original = new globalThis.Headers({ cookie: 'a=1' })
+  const sent = withPolicy(original, "default-src 'self'")
+  assert.deepEqual([sent.get('cookie'), sent.get('content-security-policy')], ['a=1', "default-src 'self'"])
+  assert.equal(original.has('content-security-policy'), false, 'no toca las cabeceras recibidas')
+})

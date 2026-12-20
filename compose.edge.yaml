@@ -1,0 +1,62 @@
+# Entrada desde Internet, para el servidor: un proxy inverso con TLS delante de las webs, el panel
+# y la API. Se suma a compose.yaml:
+#   docker compose -f compose.yaml -f compose.edge.yaml up -d
+# Los cinco dominios deben apuntar ya al servidor (registros A/AAAA) y los puertos 80 y 443 estar
+# abiertos. En .env, las direcciones públicas (WEB_URL_*, CMS_PUBLIC_URL, API_PUBLIC_URL) son las https.
+x-edge: &edge
+  networks: [default, edge]
+
+services:
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    # Los registros rotan: como mucho 5 archivos de 10 MB.
+    logging: { driver: json-file, options: { max-size: 10m, max-file: '5' } }
+    # Mínimo privilegio: solo la capacidad de abrir los puertos 80 y 443, y el sistema de archivos en lectura.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    depends_on:
+      cms: { condition: service_healthy }
+      api: { condition: service_healthy }
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?Define ACME_EMAIL, el correo de la cuenta de certificados}
+      DOMAIN_EN: ${DOMAIN_EN:?Define DOMAIN_EN}
+      DOMAIN_ES: ${DOMAIN_ES:?Define DOMAIN_ES}
+      DOMAIN_PT: ${DOMAIN_PT:?Define DOMAIN_PT}
+      DOMAIN_CMS: ${DOMAIN_CMS:?Define DOMAIN_CMS}
+      DOMAIN_API: ${DOMAIN_API:?Define DOMAIN_API}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./infrastructure/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados y claves: si se pierden se vuelven a pedir, pero Let's Encrypt limita cuántos por semana.
+      - certificates:/data
+      - proxy-config:/config
+    networks:
+      edge: { ipv4_address: 172.31.250.2 }
+
+  # El proxy es el único salto de confianza: la API toma de él la dirección real del visitante.
+  api:
+    <<: *edge
+    environment:
+      INQUIRY_TRUSTED_PROXIES: 172.31.250.2
+  cms: *edge
+  web-en: *edge
+  web-es: *edge
+  web-pt: *edge
+
+networks:
+  edge:
+    ipam:
+      config:
+        # El proxy tiene dirección fija (.2); las demás se reparten de la mitad alta, para que nadie la ocupe.
+        - subnet: 172.31.250.0/28
+          ip_range: 172.31.250.8/29
+
+volumes:
+  certificates:
+  proxy-config:

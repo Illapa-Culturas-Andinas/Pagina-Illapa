@@ -1,0 +1,34 @@
+# Proxy inverso de la plataforma: termina TLS (certificados de Let's Encrypt, pedidos y renovados
+# solos), redirige HTTP a HTTPS y reparte cada dominio a su servicio. Lo arranca compose.edge.yaml.
+{
+	email {$ACME_EMAIL}
+}
+
+(app) {
+	encode zstd gzip
+	reverse_proxy {args[0]}
+}
+
+{$DOMAIN_EN} {
+	import app web-en:3000
+}
+
+{$DOMAIN_ES} {
+	import app web-es:3000
+}
+
+{$DOMAIN_PT} {
+	import app web-pt:3000
+}
+
+{$DOMAIN_CMS} {
+	import app cms:3001
+}
+
+{$DOMAIN_API} {
+	# Las métricas se leen desde la red interna (Prometheus), nunca desde Internet.
+	@metrics path /metrics
+	respond @metrics 404
+	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	import app api:3002
+}

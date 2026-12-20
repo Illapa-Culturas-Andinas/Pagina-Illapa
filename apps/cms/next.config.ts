@@ -18,7 +18,7 @@ const config: NextConfig = {
     return webpackConfig
   },
   turbopack: { root: path.resolve(dirname, '../..') },
-  // Cabeceras de seguridad: el panel no se puede enmarcar desde otros sitios y los archivos
+  // Cabeceras de seguridad (la política de contenido del panel está en src/proxy.ts): el panel no se puede enmarcar desde otros sitios y los archivos
   // subidos nunca se interpretan como páginas (ni aunque alguien subiera HTML disfrazado).
   headers: async () => [
     {
@@ -29,6 +29,12 @@ const config: NextConfig = {
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       ],
+    },
+    {
+      // Servido por HTTPS (tras el proxy inverso), el navegador ya no vuelve a pedirlo por HTTP.
+      source: '/:path*',
+      has: [{ type: 'header', key: 'x-forwarded-proto', value: 'https' }],
+      headers: [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }],
     },
     {
       source: '/api/media/file/:path*',
