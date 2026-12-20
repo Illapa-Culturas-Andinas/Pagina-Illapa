@@ -25,7 +25,7 @@ La ley pide conservar los datos solo el tiempo necesario para la finalidad con q
 
 Las reseñas de Google y de Tripadvisor no se guardan en ningún sitio.
 
-## Lo que hay que saber antes de fijar los plazos
+## Lo que hay que saber de estos plazos
 
 - **Las consultas solo se borran solas si ya se entregaron.** El borrado automático alcanza a las consultas cuyo aviso por correo salió bien. Sin servidor de correo configurado, o si un aviso falló, la consulta se queda hasta que un administrador la borre en el panel: la plataforma nunca borra en silencio algo que ventas quizá no ha visto.
 - **Un dato borrado sigue en los respaldos** hasta que caduca el último que lo contiene. El plazo real de borrado es el de la tabla más el de los respaldos. Con 7 respaldos diarios locales, una semana más; con los externos, lo que diga la regla del depósito.

@@ -111,7 +111,7 @@ Lo que impide que la base o el disco crezcan sin control:
 - **Memoria**: cada servicio tiene un tope (`POSTGRES_MEMORY`, `CMS_MEMORY`, `API_MEMORY`, `WEB_MEMORY`); si lo supera, se reinicia él y no cae el servidor. Los valores por defecto suman unos 5 GB con Prometheus.
 - **Consultas**: una consulta de la API se corta a los 10 segundos y una del CMS a los 30; una transacción abandonada, al minuto. Las de más de 2 segundos quedan en el registro de PostgreSQL.
 - **Conexiones**: la API y el CMS abren como mucho 10 cada uno, de las 100 que admite PostgreSQL.
-- **Consultas de clientes**: con `INQUIRY_RETENTION_DAYS`, la API borra cada hora las ya entregadas con más de esos días, y con ellas la constancia de uso del asistente. **Sin valor no se borra nada**: el plazo es una decisión de la empresa.
+- **Consultas de clientes**: con `INQUIRY_RETENTION_DAYS`, la API borra cada hora las ya entregadas con más de esos días, y con ellas la constancia de uso del asistente. **Sin valor no se borra nada**; el plazo decidido es de 365 días (ver [RETENCION.md](RETENCION.md)).
 - **Libro de reclamaciones**: no se borra; la ley obliga a conservarlo.
 - **Versiones de páginas**: 25 por página como máximo.
 - **Caché de la web**: cada lectura del CMS se reutiliza 60 segundos (`CMS_CACHE_SECONDS`) y se descarta al publicar. Solo se guardan respuestas correctas.
@@ -132,7 +132,7 @@ Cada respaldo se cifra en el servidor con una clave pública ([age](https://age-
    age-keygen -o clave-privada.txt   # la línea «public key: age1…» es la pública
    ```
 
-2. En el almacén, cree un depósito privado y una clave de acceso limitada a él, **sin permiso de borrado**: así un intruso en el servidor no puede destruir los respaldos. Los antiguos los caduca una regla de ciclo de vida del depósito (por ejemplo, 90 días).
+2. En el almacén, cree un depósito privado y una clave de acceso limitada a él, **sin permiso de borrado**: así un intruso en el servidor no puede destruir los respaldos. Los antiguos los caduca una regla de ciclo de vida del depósito: 90 días (ver [RETENCION.md](RETENCION.md)).
 3. En el `.env` del servidor:
 
    | Variable                                                 | Valor                                                                     |
