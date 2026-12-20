@@ -2,7 +2,8 @@
   "name": "platform",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@11.28.11",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@11.29.1",
   "engines": {
     "node": ">=24.22.3 <25",
     "pnpm": ">=11 <12"

@@ -16,3 +16,6 @@ autoInstallPeers: true
 overrides:
   dompurify: '>=3.5.0'
   happy-dom: '>=21.0.4'
+  # esbuild: GHSA-67mh-4wv8-2f99 y los avisos de la biblioteca de Go con la que se compila su binario.
+  esbuild: '>=0.28.2'
+  cross-spawn: '^7.1.1'
