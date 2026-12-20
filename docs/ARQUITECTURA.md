@@ -69,10 +69,10 @@ TypeScript falla si falta algún paso: el catálogo del CMS y el registro de la 
 
 Lo que sirve a más de una aplicación vive una sola vez en `packages/` y se importa por su nombre:
 
-| Paquete               | Qué contiene                                                                                                                                                                      |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@platform/kernel`    | Utilidades puras (`packages/kernel/src`): comparación de secretos y token `Bearer`, límite de peticiones, lectura de variables y del servidor de correo.                          |
-| `@platform/contracts` | Los contratos: tipos (`packages/contracts/content.ts`), las descripciones OpenAPI y el cliente tipado de la API (`client.ts`, con tipos generados por `pnpm contracts:generate`). |
+| Paquete               | Qué contiene                                                                                                                                                                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@platform/kernel`    | Utilidades puras (`packages/kernel/src`): comparación de secretos y token `Bearer`, tokens de servicio, límite de peticiones (en memoria y compartido), política de contenido, lectura de variables y del servidor de correo. |
+| `@platform/contracts` | Los contratos: tipos (`packages/contracts/content.ts`), las descripciones OpenAPI y el cliente tipado de la API (`client.ts`, con tipos generados por `pnpm contracts:generate`).                                             |
 
 Las dependencias van en una sola dirección: las aplicaciones dependen de los paquetes, y `kernel` no depende de nadie. Ambos paquetes se compilan al instalar; tras cambiar su código, `pnpm --filter @platform/kernel build` (o `@platform/contracts`).
 
@@ -159,7 +159,7 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 
 ## Roles y permisos
 
-Solo dos roles (`apps/cms/src/access/roles.ts`):
+Solo dos roles (`apps/cms/src/shared/access.ts`):
 
 |                                    | Administrador global    | Editor                                |
 | ---------------------------------- | ----------------------- | ------------------------------------- |
@@ -229,7 +229,4 @@ Roles de PostgreSQL (`infrastructure/database/roles.sql`): `cms_owner` ejecuta l
 
 ## Decisiones
 
-- **Payload nativo.** El CMS usa las piezas propias de Payload —colecciones, bloques, borradores y versiones, control de acceso, vista previa, traducciones— en lugar de un motor editorial propio. Menos código que mantener y un panel que cualquier persona con experiencia en Payload reconoce.
-- **Plantillas resueltas al leer.** Guardar el orden en un solo sitio (la plantilla) evita reescribir cientos de páginas y hace imposible que queden desfasadas.
-- **Un sitio por mercado, no campos traducidos.** Cada mercado tiene sus propias páginas, rutas y calendario de publicación; comparten diseño (plantillas y componentes), no contenido.
-- **HTML nativo en la web.** Menú (`popover`), preguntas frecuentes (`<details name>`) y contacto (formulario a WhatsApp) funcionan sin JavaScript de cliente.
+Cada decisión de arquitectura, con su porqué y lo que se aceptó a cambio, está en [`docs/adr/`](adr/README.md).
