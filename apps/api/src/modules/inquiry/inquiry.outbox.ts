@@ -1,7 +1,7 @@
 import type { Pool } from 'pg'
 import type { Inquiry } from './inquiry.contract.js'
 
-/** Implement only after Sales destination approval. Must honor AbortSignal and deduplicate id. */
+/** Se implementa cuando ventas apruebe el destino. Debe respetar AbortSignal y no entregar dos veces el mismo id. */
 export interface InquiryDelivery {
   deliver(id: string, inquiry: Inquiry, signal: AbortSignal): Promise<void>
 }

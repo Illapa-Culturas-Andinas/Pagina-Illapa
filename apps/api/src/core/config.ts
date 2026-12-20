@@ -10,7 +10,7 @@ function isProxy(value: string) {
   return /^[1-9]\d{0,2}$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128)
 }
 
-/** Same server and database name, whatever the credentials or options. */
+/** Mismo servidor y misma base, sean cuales sean las credenciales o las opciones. */
 function sameDatabase(first: string, second: string) {
   const identity = (value: string) => {
     const url = new URL(value)

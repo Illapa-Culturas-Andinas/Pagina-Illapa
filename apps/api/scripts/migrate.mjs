@@ -3,7 +3,7 @@ import { pathToFileURL, URL } from 'node:url'
 import process from 'node:process'
 import pg from 'pg'
 
-// Every relation version 1 creates, including the idempotency constraint index.
+// Todas las relaciones que crea la versión 1, incluido el índice de la restricción de idempotencia.
 const relations = ['schema_version', 'requests', 'requests_site_id_key_hash_key', 'outbox', 'outbox_due', 'events']
 
 export async function migrate(pool, direction = 'up', disposableDatabase) {
@@ -24,7 +24,7 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
         throw new Error('Rollback requires attested disposable database')
       }
     }
-    // The API owns its database: never create or drop tables beside Payload's.
+    // La API es dueña de su base: nunca crea ni borra tablas junto a las de Payload.
     const cms =
       await client.query(`SELECT 1 FROM unnest(ARRAY['payload_migrations','payload_preferences','payload_kv']) AS name
       WHERE to_regclass('public.' || name) IS NOT NULL`)

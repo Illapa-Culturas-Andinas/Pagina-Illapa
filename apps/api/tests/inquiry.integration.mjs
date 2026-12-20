@@ -16,10 +16,10 @@ import { openapi as claimApi } from '../dist/modules/claim/claim.contract.js'
 import { apiAudience, signToken } from '@platform/kernel/token'
 import { migrate } from '../scripts/migrate.mjs'
 
-// The suite restarts listeners on one mandated port. Do not reuse sockets from a closed server.
+// La batería reinicia el servidor en un puerto fijo: no se reutilizan conexiones de uno ya cerrado.
 const fetch = (url, init = {}) => globalThis.fetch(url, { ...init, headers: { ...init.headers, connection: 'close' } })
 
-test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox and disposable rollback', async () => {
+test('HTTP y PostgreSQL reales: peticiones inválidas, captura duradera, carreras, cola de salida y vuelta atrás en una base desechable', async () => {
   assert.equal(process.env.INQUIRY_DISPOSABLE_DATABASE, 'api_ter32_test', 'Explicit disposable attestation required')
   assert.ok(process.env.INQUIRY_DATABASE_URL)
   const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL })
@@ -33,7 +33,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     await assert.rejects(migrate(pool, 'down', process.env.INQUIRY_DISPOSABLE_DATABASE))
     await pool.query("COMMENT ON DATABASE api_ter32_test IS 'api:ter32:disposable'")
     await pool.query('TRUNCATE inquiry.requests CASCADE')
-    // A damaged or foreign database never reports a successful upgrade.
+    // Una base dañada o ajena nunca da por buena una actualización.
     await pool.query('ALTER TABLE inquiry.events RENAME TO events_damaged')
     await assert.rejects(migrate(pool), /Inconsistent schema/)
     await pool.query('ALTER TABLE inquiry.events_damaged RENAME TO events')
@@ -171,7 +171,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     )
     await app.close()
     app = undefined
-    // Restart with strict rate; spoofed XFF must not bypass the socket IP bucket.
+    // Reinicio con un límite estricto: un X-Forwarded-For falsificado no esquiva el cupo de la IP de la conexión.
     // La cuenta del visitante vive en la base y sobrevive al reinicio: se parte de cero.
     await pool.query('TRUNCATE limits.windows')
     app = await createApp({ ...config, rateLimit: 1 })
@@ -193,7 +193,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     await migrate(pool)
     app = await createApp(config)
     await app.listen(3202, '127.0.0.1')
-    // Database failure must never acknowledge or expose SQL/body/configuration.
+    // Un fallo de la base nunca da la consulta por recibida ni enseña SQL, el cuerpo o la configuración.
     await pool.query('ALTER TABLE inquiry.requests RENAME TO unavailable_requests')
     const unavailable = await send()
     assert.equal(unavailable.status, 503)
@@ -211,7 +211,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     const raceKey = randomUUID()
     const race = await Promise.all([send(body, raceKey), send({ ...body, message: 'different' }, raceKey)])
     assert.deepEqual(race.map(r => r.status).sort(), [202, 409])
-    // A future adapter must abort: actual timeout leaves a durable retry, never a false delivery.
+    // Un adaptador futuro tiene que abortar: un tiempo agotado deja un reintento guardado, nunca una entrega falsa.
     const timeoutWorker = new OutboxWorker(pool, {
       deliver(_id, _body, signal) {
         return new Promise((_, reject) =>
@@ -221,7 +221,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     })
     assert.equal(await timeoutWorker.runOne(), true)
     assert.equal((await pool.query("SELECT attempts FROM inquiry.outbox WHERE state='retry'")).rows[0].attempts, 1)
-    // Recovery after a failed attempt is auditable.
+    // La recuperación tras un intento fallido queda registrada.
     await pool.query("UPDATE inquiry.outbox SET next_attempt_at=now() WHERE state='retry'")
     assert.equal(await new OutboxWorker(pool, adapter).runOne(), true)
     assert.equal((await pool.query("SELECT attempts FROM inquiry.outbox WHERE state='delivered'")).rows[0].attempts, 2)
