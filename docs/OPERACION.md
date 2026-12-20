@@ -190,42 +190,50 @@ Los límites de peticiones y la caché no se respaldan: se reconstruyen solos.
 
 ## Versiones y despliegue
 
-Una versión es una etiqueta `vX.Y.Z` ([SemVer](https://semver.org/lang/es/)): `X` si rompe algo que usaba quien opera o integra, `Y` si añade, `Z` si corrige. Lo que se despliega son las imágenes de esa etiqueta, las mismas en preproducción y en producción; nunca se construye en el servidor.
+**Cada cambio que entra en `main` llega solo a producción.** Cuando el CI de ese cambio termina bien, el flujo `Publicación` (`.github/workflows/release.yml`) publica sus imágenes y las despliega en el servidor. Lo que se despliega son siempre imágenes publicadas y firmadas; nunca se construye en el servidor.
 
-### Publicar una versión
+### Qué versión lleva cada despliegue
 
-1. En un PR: ponga la versión en el `package.json` de la raíz y, en `CHANGELOG.md`, convierta «Sin publicar» en `## [X.Y.Z] - AAAA-MM-DD`.
-2. Con el PR fusionado, etiquete ese commit de `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+- Un cambio en `main` se publica como `<versión en curso>-main.<número>.<commit>` (por ejemplo `0.1.0-main.57.1a2b3c4`): la versión del `package.json` de la raíz, el número de la publicación y el commit.
+- Una versión numerada es una etiqueta `vX.Y.Z` ([SemVer](https://semver.org/lang/es/)): `X` si rompe algo que usaba quien opera o integra, `Y` si añade, `Z` si corrige. Para publicarla: en un PR, ponga la versión en el `package.json` de la raíz y convierta «Sin publicar» de `CHANGELOG.md` en `## [X.Y.Z] - AAAA-MM-DD`; con el PR fusionado, `git tag vX.Y.Z && git push origin vX.Y.Z`. El flujo comprueba que la etiqueta, `package.json` y el registro de cambios dicen lo mismo.
 
-El flujo `Publicación` (`.github/workflows/release.yml`) comprueba que la etiqueta, `package.json` y el registro de cambios dicen lo mismo y ejecuta `infrastructure/release/publish.sh`, que:
+### Qué hace la publicación
 
-- construye las cuatro imágenes (`cms`, `web`, `api`, `backup`) con su inventario de componentes (SBOM) y su procedencia, y las sube a `ghcr.io/<organización>/<repositorio>/<imagen>:X.Y.Z`;
+`infrastructure/release/publish.sh`:
+
+- construye las cuatro imágenes (`cms`, `web`, `api`, `backup`) con su inventario de componentes (SBOM) y su procedencia, y las sube a `ghcr.io/<organización>/<repositorio>/<imagen>:<versión>`;
 - escanea lo subido con las mismas reglas que el CI;
 - firma por digest las que pasan. Una imagen sin firma no pasó el escaneo o no salió de este flujo, y el despliegue la rechaza.
 
 El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen>@<digest> --format '{{ json .SBOM }}'`.
 
-**Clave de firma.** Se genera una vez, fuera del repositorio: `cosign generate-key-pair`. La privada (`cosign.key`) y su contraseña van a los secretos `COSIGN_PRIVATE_KEY` y `COSIGN_PASSWORD` del repositorio; la pública (`cosign.pub`) se guarda en el repositorio, en `infrastructure/release/`. La firma no se anota en el registro público de transparencia de Sigstore: el repositorio es privado y ese registro publicaría su nombre.
+**Clave de firma.** La privada y su contraseña están en los secretos `COSIGN_PRIVATE_KEY` y `COSIGN_PASSWORD` del repositorio; la pública (`cosign.pub`), en `infrastructure/release/`. Para cambiarla: `cosign generate-key-pair`, sustituir los dos secretos y el archivo. La firma no se anota en el registro público de transparencia de Sigstore: el repositorio es privado y ese registro publicaría su nombre.
 
-### Desplegar
+### Qué hace el despliegue
 
-Al publicar, la versión se despliega sola en preproducción si está configurada. Producción se despliega a mano: en GitHub, Actions → Publicación → «Run workflow», con la versión y el entorno `production`. Lanzarlo es la aprobación; solo puede quien tiene permiso de escritura en el repositorio.
-
-El flujo entra por SSH y ejecuta en el servidor `infrastructure/release/deploy.sh X.Y.Z`, que también se puede lanzar a mano allí. En este orden:
+`infrastructure/release/ship.sh` entra por SSH con el usuario de despliegue. El servidor no tiene el repositorio ni credenciales propias: recibe `compose.yaml`, `compose.edge.yaml`, `.env.example` y la carpeta `infrastructure/` de esa versión, y un permiso para bajar las imágenes que caduca con la ejecución y se retira al terminar. Después ejecuta allí `infrastructure/release/deploy.sh`, que:
 
 1. Baja las cuatro imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
 2. Hace un respaldo (y su copia externa, si está configurada).
 3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`) y guarda el anterior en `.env.previous`.
 4. Recrea los servicios y espera a que estén sanos. Las migraciones se aplican antes de arrancar.
-5. Si no arrancan sanos, vuelve a las imágenes anteriores y termina con error.
+5. Si no arrancan sanos, vuelve a las imágenes anteriores y el flujo termina con error.
 
-**Volver atrás** a una versión anterior es desplegarla de nuevo: `sh infrastructure/release/deploy.sh <versión anterior>`. Cambia las imágenes, no la base: una migración ya aplicada se queda. Si la versión nueva migró la base de forma incompatible con la anterior, la vuelta atrás completa es restaurar el respaldo del paso 2 (ver «Recuperar los datos en un servidor que funciona»).
+Un cambio en `infrastructure/proxy/Caddyfile` necesita además `docker compose restart proxy` en el servidor.
+
+### Volver atrás
+
+En GitHub: Actions → Publicación → «Run workflow», con una versión ya publicada (la que estaba antes aparece en `RELEASE_VERSION` de `.env.previous` y en el historial del flujo). Cambia las imágenes, no la base: una migración ya aplicada se queda. Si la versión nueva migró la base de forma incompatible con la anterior, la vuelta atrás completa es restaurar el respaldo del paso 2 (ver «Recuperar los datos en un servidor que funciona»).
+
+El siguiente cambio en `main` volverá a desplegar lo último: para que la vuelta atrás dure, revierta también el cambio en `main`.
 
 ### Preparar un servidor
 
-1. Docker, y el repositorio clonado con una clave de solo lectura (`git clone`), con su `.env` (incluido `RELEASE_REGISTRY=ghcr.io/<organización>/<repositorio>`, en minúsculas).
-2. `docker login ghcr.io` con un token que solo pueda leer paquetes.
-3. Un usuario para el despliegue, con acceso a Docker y entrada solo por clave SSH.
-4. En GitHub, por entorno (`STAGING_` o `PRODUCTION_`): las variables `…_SSH_HOST`, `…_SSH_USER`, `…_SSH_PATH` (carpeta del repositorio en el servidor) y `…_SSH_KNOWN_HOSTS` (salida de `ssh-keyscan <servidor>`, comprobada), y el secreto `…_SSH_KEY` (la clave privada de ese usuario).
+1. Como root, en un Debian o Ubuntu nuevo, con el contenido de `infrastructure/release/server-setup.sh`: `sh server-setup.sh "<clave pública del usuario de despliegue>"`. Instala Docker, crea el usuario `deploy` (entra solo con esa clave) y la carpeta `/srv/platform`, y deja abiertos solo SSH, HTTP y HTTPS.
+2. En GitHub, las variables `PRODUCTION_SSH_HOST`, `PRODUCTION_SSH_USER` (`deploy`), `PRODUCTION_SSH_PATH` (`/srv/platform`) y `PRODUCTION_SSH_KNOWN_HOSTS` (salida de `ssh-keyscan <servidor>`, comprobada), y el secreto `PRODUCTION_SSH_KEY` (la clave privada de ese usuario). Con el prefijo `STAGING_` se configura un segundo servidor, al que solo se despliega a mano.
+3. El primer despliegue falla a propósito porque aún no hay `.env`: ya ha dejado los archivos en el servidor. Créelo allí, en `/srv/platform`: `sh infrastructure/release/init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo>`. Genera los secretos y las direcciones públicas; complete a mano el correo saliente, los respaldos externos y las claves de las reseñas. Guarde una copia del `.env` fuera del servidor.
+4. Apunte los dominios al servidor y vuelva a lanzar el flujo.
 
-En local nada cambia: sin esas variables `*_IMAGE`, `docker compose up -d --build` construye y usa las imágenes `platform-*:local`.
+Sin las variables `PRODUCTION_SSH_*`, el flujo publica las imágenes y no despliega.
+
+En local nada cambia: sin las variables `*_IMAGE`, `docker compose up -d --build` construye y usa las imágenes `platform-*:local`.

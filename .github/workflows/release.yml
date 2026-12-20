@@ -1,53 +1,74 @@
 name: Publicación
 
-# Una etiqueta vX.Y.Z publica esa versión (imágenes firmadas, con su inventario de componentes) y la
-# despliega en preproducción si está configurada. Producción se despliega a mano, eligiendo una versión
-# ya publicada: lanzar el flujo es la aprobación. Ver «Versiones y despliegue» en docs/OPERACION.md.
+# Cada cambio en `main` que pasa el CI se publica (imágenes firmadas, con su inventario de componentes)
+# y se despliega en producción. Una etiqueta vX.Y.Z hace lo mismo con una versión numerada. A mano se
+# vuelve a desplegar una versión ya publicada, para volver atrás. Ver «Versiones y despliegue» en
+# docs/OPERACION.md.
 on:
+  workflow_run:
+    workflows: [Illapa CI]
+    types: [completed]
+    branches: [main]
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   workflow_dispatch:
     inputs:
       version:
-        description: Versión ya publicada, sin la «v» (por ejemplo 1.4.0)
+        description: Versión ya publicada, sin la «v» (por ejemplo 1.4.0 o 0.1.0-main.57.1a2b3c4)
         required: true
       environment:
         description: Dónde se despliega
         type: choice
-        options: [staging, production]
-        default: staging
+        options: [production, staging]
+        default: production
 
 permissions:
   contents: read
 
-# Una publicación o un despliegue cada vez, y ninguno se corta a medias.
+# Una publicación o un despliegue cada vez, en orden, y ninguno se corta a medias.
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
   publish:
-    if: github.event_name == 'push'
+    # Tras un CI correcto de un cambio en `main`, o al etiquetar una versión.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     permissions:
       contents: read
       packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
-      - name: La etiqueta, package.json y el registro de cambios dicen la misma versión
+      - name: Versión
+        id: version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          RUN: ${{ github.run_number }}
         run: |
-          version="${TAG#v}"
-          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
-          grep -Fq "\"version\": \"$version\"," package.json || { echo "::error::package.json no dice $version"; exit 1; }
-          grep -Fq "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md no tiene la sección [$version]"; exit 1; }
-          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          base="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)"
+          if [ -n "$TAG" ]; then
+            # Versión numerada: la etiqueta, package.json y el registro de cambios dicen lo mismo.
+            version="${TAG#v}"
+            [ "$version" = "$base" ] || { echo "::error::package.json dice $base y la etiqueta, $version"; exit 1; }
+            grep -Fq "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md no tiene la sección [$version]"; exit 1; }
+          else
+            # Cambio en `main`: la versión en curso, el número de publicación y el commit.
+            version="$base-main.$RUN.$(git rev-parse --short=7 HEAD)"
+          fi
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "::error::Versión no válida: $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Construir, subir, escanear y firmar
         env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
@@ -68,16 +89,19 @@ jobs:
 
   deploy:
     needs: [publish]
-    # Tras publicar (preproducción) o a mano, sin publicar de nuevo.
+    # Tras publicar, o a mano sin publicar de nuevo.
     if: always() && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     env:
-      VERSION: ${{ inputs.version || github.ref_name }}
-      SSH_HOST: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_HOST || vars.STAGING_SSH_HOST }}
-      SSH_USER: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_USER || vars.STAGING_SSH_USER }}
-      SSH_PATH: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_PATH || vars.STAGING_SSH_PATH }}
-      SSH_KNOWN_HOSTS: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_KNOWN_HOSTS || vars.STAGING_SSH_KNOWN_HOSTS }}
+      VERSION: ${{ inputs.version || needs.publish.outputs.version }}
+      SSH_HOST: ${{ inputs.environment == 'staging' && vars.STAGING_SSH_HOST || vars.PRODUCTION_SSH_HOST }}
+      SSH_USER: ${{ inputs.environment == 'staging' && vars.STAGING_SSH_USER || vars.PRODUCTION_SSH_USER }}
+      SSH_PATH: ${{ inputs.environment == 'staging' && vars.STAGING_SSH_PATH || vars.PRODUCTION_SSH_PATH }}
+      SSH_KNOWN_HOSTS: ${{ inputs.environment == 'staging' && vars.STAGING_SSH_KNOWN_HOSTS || vars.PRODUCTION_SSH_KNOWN_HOSTS }}
     steps:
       - name: Sin servidor configurado no hay despliegue
         if: env.SSH_HOST == ''
@@ -86,18 +110,29 @@ jobs:
         run: |
           echo '::notice::No hay servidor configurado para este entorno (variables *_SSH_HOST, *_SSH_USER, *_SSH_PATH y *_SSH_KNOWN_HOSTS).'
           [ "$MANUAL" != true ]
+      - name: Commit de esa versión
+        if: env.SSH_HOST != ''
+        id: ref
+        run: |
+          version="${VERSION#v}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo '::error::Versión no válida'; exit 1; }
+          # Una versión de `main` termina en su commit; una numerada tiene su etiqueta.
+          case "$version" in
+            *-main.*) echo "ref=${version##*.}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "ref=v$version" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: env.SSH_HOST != ''
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          persist-credentials: false
       - name: Desplegar por SSH
         if: env.SSH_HOST != ''
         env:
-          SSH_KEY: ${{ inputs.environment == 'production' && secrets.PRODUCTION_SSH_KEY || secrets.STAGING_SSH_KEY }}
-        run: |
-          version="${VERSION#v}"
-          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "::error::Versión no válida"; exit 1; }
-          dir="$RUNNER_TEMP/ssh"
-          mkdir -p "$dir" && chmod 700 "$dir"
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$dir/key" && chmod 600 "$dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
-          # El servidor se identifica con la huella guardada: nunca se acepta una desconocida.
-          ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
-            "$SSH_USER@$SSH_HOST" "cd '$SSH_PATH' && git fetch --quiet --tags origin && git checkout --quiet 'v$version' && sh infrastructure/release/deploy.sh '$version'"
+          RELEASE_VERSION: ${{ steps.ref.outputs.version }}
+          SSH_KEY: ${{ inputs.environment == 'staging' && secrets.STAGING_SSH_KEY || secrets.PRODUCTION_SSH_KEY }}
+          REGISTRY_USER: ${{ github.actor }}
+          # Permiso de esta ejecución para bajar las imágenes: caduca al terminar.
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: RELEASE_REGISTRY="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" sh infrastructure/release/ship.sh

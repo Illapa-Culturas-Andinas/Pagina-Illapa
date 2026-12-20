@@ -1,9 +1,9 @@
 #!/bin/sh
 # Despliega una versión publicada en este servidor: baja sus imágenes, comprueba su firma, hace un
 # respaldo, las fija por digest en el .env y recrea los servicios. Si no arrancan sanos, vuelve a las
-# imágenes anteriores. Se ejecuta en la carpeta del repositorio, en la etiqueta de esa versión:
-#   sh infrastructure/release/deploy.sh 1.4.0
-# El .env necesita RELEASE_REGISTRY, y el servidor, `docker login` en ese registro.
+# imágenes anteriores. Lo lanza el flujo de publicación por SSH, que antes envía estos archivos; a mano:
+#   RELEASE_REGISTRY=ghcr.io/organizacion/repositorio sh infrastructure/release/deploy.sh 1.4.0
+# Necesita el .env del servidor y una sesión de `docker login` en ese registro.
 # Volver atrás cambia las imágenes, no la base: las migraciones ya aplicadas se quedan (ver docs/OPERACION.md).
 set -eu
 version="${1:?Indique la versión, p. ej. 1.4.0}"
@@ -13,8 +13,9 @@ cd "$(dirname "$0")/../.."
 env_file="${RELEASE_ENV_FILE:-.env}"
 public_key="${RELEASE_PUBLIC_KEY:-infrastructure/release/cosign.pub}"
 [ -f "$public_key" ] || { echo "falta la clave pública de firma ($public_key)" >&2; exit 1; }
-registry="$(sed -n 's/^RELEASE_REGISTRY=//p' "$env_file" | tail -1)"
-[ -n "$registry" ] || { echo "defina RELEASE_REGISTRY en $env_file" >&2; exit 1; }
+[ -f "$env_file" ] || { echo "falta $env_file: cree la configuración del servidor antes de desplegar" >&2; exit 1; }
+registry="${RELEASE_REGISTRY:-$(sed -n 's/^RELEASE_REGISTRY=//p' "$env_file" | tail -1)}"
+[ -n "$registry" ] || { echo "defina RELEASE_REGISTRY (en el entorno o en $env_file)" >&2; exit 1; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
