@@ -7,6 +7,7 @@ import type { IconName } from '../../../../../packages/contracts/content.ts'
  */
 export type UiIcon =
   | 'arrow'
+  | 'arrow-up-right'
   | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'
@@ -18,6 +19,7 @@ export type UiIcon =
   | 'phone'
   | 'tag'
   | 'menu'
+  | 'search'
   | 'info'
   | 'whatsapp'
   | 'facebook'
@@ -87,6 +89,7 @@ const shapes: Record<IconName | UiIcon, ReactNode> = {
     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" />
   ),
   arrow: <path d="M5 12h14M12 5l7 7-7 7" />,
+  'arrow-up-right': <path d="M7 17 17 7M8 7h9v9" />,
   'chevron-left': <path d="m15 18-6-6 6-6" />,
   'chevron-right': <path d="m9 18 6-6-6-6" />,
   'chevron-down': <path d="m6 9 6 6 6-6" />,
@@ -104,6 +107,12 @@ const shapes: Record<IconName | UiIcon, ReactNode> = {
     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
   ),
   tag: <path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </>
+  ),
   menu: <path d="M3 6h18M3 12h18M3 18h18" />,
   info: (
     <>

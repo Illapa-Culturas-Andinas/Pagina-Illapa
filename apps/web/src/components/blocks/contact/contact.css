@@ -4,7 +4,7 @@
   }
 
   .contact--full .contact__card {
-    width: min(100% - 2 * var(--gutter), 34rem);
+    width: min(100% - 2 * var(--gutter), 36rem);
     margin-inline: auto;
   }
 
@@ -12,58 +12,82 @@
     padding-block: 0;
   }
 
+  /* Ficha de contacto: papel blanco con filete dorado arriba. */
   .contact__card {
+    position: relative;
     display: grid;
-    gap: 0.9rem;
-    padding: 1.5rem;
-    border-radius: var(--radius);
+    gap: 1rem;
+    padding: 2rem 1.75rem 1.75rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
     background: var(--white);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .contact__card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 0.5rem;
+    background: var(--tocapu) 0 0 / 1rem 0.5rem repeat-x;
+    opacity: 0.8;
   }
 
   .contact__advisor {
     display: grid;
     justify-items: center;
+    gap: 0.1rem;
     font-size: var(--text-xs);
+    color: var(--muted);
   }
 
   .contact__advisor img {
     width: 4.5rem;
     height: 4.5rem;
-    margin-bottom: 0.4rem;
-    border: 2px solid var(--green);
+    margin-bottom: 0.5rem;
+    border: 2px solid var(--white);
     border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--gold);
     object-fit: cover;
   }
 
   .contact__advisor strong {
     font-size: var(--text-sm);
+    font-weight: 600;
     color: var(--ink);
   }
 
   .contact__title {
     text-align: center;
     font-size: var(--text-xl);
-    color: var(--green);
+    font-weight: 400;
+    color: var(--ink);
   }
 
   .contact__title span {
     display: block;
-    color: var(--orange);
+    color: var(--accent);
   }
 
   .contact__price {
+    padding-block: 0.75rem;
+    border-block: 1px solid var(--line);
     text-align: center;
     font-size: var(--text-sm);
+    color: var(--muted);
   }
 
   .contact__price strong {
+    font-family: var(--font-heading);
     font-size: var(--text-xl);
-    color: var(--green);
+    font-weight: 400;
+    color: var(--ink);
   }
 
   .contact__text {
     text-align: center;
     font-size: var(--text-sm);
+    color: var(--muted);
   }
 }

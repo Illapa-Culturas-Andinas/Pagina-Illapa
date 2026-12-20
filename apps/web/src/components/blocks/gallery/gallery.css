@@ -17,8 +17,8 @@
 
   .gallery img {
     width: 100%;
-    aspect-ratio: 1;
-    border-radius: var(--radius);
+    aspect-ratio: 4 / 5;
+    border-radius: var(--radius-lg);
     object-fit: cover;
   }
 
