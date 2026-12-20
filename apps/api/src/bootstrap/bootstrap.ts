@@ -5,6 +5,7 @@ import { AppModule } from '../app.module.js'
 import { readConfig, type ApiConfig } from '../core/config.js'
 import { faultFilter } from '../core/fault.js'
 import type { Hasher } from '../core/hasher.js'
+import { installPanelGate } from '../core/panel.policy.js'
 import { installSubmissionGate } from '../core/submission.policy.js'
 import { HASHER } from '../core/tokens.js'
 import { claimPath } from '../modules/claim/claim.controller.js'
@@ -21,9 +22,12 @@ export async function createApp(config: ApiConfig = readConfig()) {
     }),
     { logger: false },
   )
+  const server = app.getHttpAdapter().getInstance() as FastifyInstance
+  // Primero el panel: su consulta previa (CORS) no pasa por la puerta de los formularios.
+  installPanelGate(server, config)
   // Los dos registros públicos pasan la misma puerta: consultas y libro de reclamaciones.
   installSubmissionGate(
-    app.getHttpAdapter().getInstance() as FastifyInstance,
+    server,
     config,
     app.get<Hasher | null>(HASHER),
     [inquiryPath, claimPath].map(path => `/${path}`),

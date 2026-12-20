@@ -1,14 +1,17 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
+import { browserApi } from '../shared/browserApi'
 import type { Messages } from '../shared/messages'
 
 /** Respuesta del proveedor a una hoja. Se registra una sola vez y se envía al consumidor. */
 export function ClaimAnswer({
   id,
+  apiUrl,
   text,
 }: {
   id: string
+  apiUrl: string
   text: Pick<Messages, 'claimAnswer' | 'claimAnswerHelp' | 'claimAnswerSend' | 'claimAnswerFailed' | 'no'>
 }) {
   const router = useRouter()
@@ -17,14 +20,12 @@ export function ClaimAnswer({
     event.preventDefault()
     const answer = String(new FormData(event.currentTarget).get('answer') ?? '')
     setState('busy')
-    const response = await fetch(`/api/claims/${id}/response`, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: answer }),
-    }).catch(() => null)
+    const status = await browserApi(apiUrl)
+      .PUT('/v1/claims/{id}/response', { params: { path: { id } }, body: { text: answer.trim() } })
+      .then(result => result.response.status)
+      .catch(() => 0)
     // 409: otra persona la respondió mientras tanto; al refrescar se ve su respuesta.
-    if (response?.status === 204 || response?.status === 409) return router.refresh()
+    if (status === 204 || status === 409) return router.refresh()
     setState('error')
   }
   if (state === 'idle')

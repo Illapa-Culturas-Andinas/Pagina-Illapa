@@ -90,12 +90,15 @@ test('worker sanitizes acquisition and rollback failures and releases connection
   assert.equal(released, true)
 })
 
-test('inquiry reading requires the admin token and returns only the submitted fields', async () => {
+test('inquiry reading requires a panel token of an administrator and returns only the submitted fields', async () => {
   const { InquiryController } = await import('../dist/modules/inquiry/inquiry.controller.js')
   const { InquiryService } = await import('../dist/modules/inquiry/inquiry.service.js')
   const { ApiFault: InquiryFault } = await import('../dist/core/fault.js')
   const { readConfig } = await import('../dist/core/config.js')
-  const token = 't'.repeat(40)
+  const { signToken, apiAudience } = await import('@platform/kernel/token')
+  const secret = 't'.repeat(40)
+  const sign = (claims, key = secret, now) => signToken({ aud: apiAudience, sub: '1', ...claims }, key, 300, now)
+  const token = sign({ role: 'admin' })
   const store = {
     list: async (siteId, limit) => [
       {
@@ -110,28 +113,44 @@ test('inquiry reading requires the admin token and returns only the submitted fi
     ],
   }
   const request = authorization => ({ headers: authorization ? { authorization } : {} })
-  const open = new InquiryController({ adminToken: token }, new InquiryService(store))
-  for (const bad of [undefined, 'Bearer', 'Bearer wrong', `Bearer ${token}x`, token]) {
+  const open = new InquiryController({ tokenSecret: secret }, new InquiryService(store))
+  const refused = {
+    'no header': undefined,
+    'no token': 'Bearer',
+    'not a token': 'Bearer wrong',
+    'altered token': `Bearer ${token}x`,
+    'token without scheme': token,
+    'the secret itself': `Bearer ${secret}`,
+    'an editor': `Bearer ${sign({ role: 'editor' })}`,
+    'expired an hour ago': `Bearer ${sign({ role: 'admin' }, secret, Date.now() - 3_600_000)}`,
+    'issued for another service': `Bearer ${sign({ role: 'admin', aud: 'cms-assistant' })}`,
+    'signed with another secret': `Bearer ${sign({ role: 'admin' }, 'x'.repeat(40))}`,
+  }
+  for (const bad of Object.values(refused)) {
     await assert.rejects(open.list(request(bad)), error => error instanceof InquiryFault && error.getStatus() === 403)
   }
   const result = await open.list(request(`Bearer ${token}`), 'illapa-es', '5000')
   assert.equal(result.items[0].name, 'Ana')
   assert.equal(result.items[0].limit, 200, 'limit is capped')
   await assert.rejects(open.list(request(`Bearer ${token}`), '../etc'), error => error.getStatus() === 400)
-  // Without a configured token (or with a short one) reading stays closed.
+  // Without a configured secret (or with a short one) reading stays closed, even for a well-formed token.
   await assert.rejects(
-    new InquiryController({}, new InquiryService(store)).list(request('Bearer ')),
+    new InquiryController({}, new InquiryService(store)).list(request(`Bearer ${token}`)),
     error => error.getStatus() === 403,
   )
-  assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: 'short' }).adminToken, undefined)
-  assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: token }).adminToken, token)
+  assert.equal(readConfig({ PLATFORM_TOKEN_SECRET: 'short' }).tokenSecret, undefined)
+  assert.equal(readConfig({ PLATFORM_TOKEN_SECRET: secret }).tokenSecret, secret)
+  assert.throws(() => readConfig({ PANEL_ORIGINS: 'cms.example.test' }), 'an origin needs its scheme')
+  assert.deepEqual(readConfig({ PANEL_ORIGINS: 'https://cms.example.test' }).panelOrigins, ['https://cms.example.test'])
 })
 
-test('deleting an inquiry requires the admin token and a valid id', async () => {
+test('deleting an inquiry requires a panel token of an administrator and a valid id', async () => {
   const { InquiryController } = await import('../dist/modules/inquiry/inquiry.controller.js')
   const { InquiryService } = await import('../dist/modules/inquiry/inquiry.service.js')
   const { ApiFault: InquiryFault } = await import('../dist/core/fault.js')
-  const token = 't'.repeat(40),
+  const { signToken, apiAudience } = await import('@platform/kernel/token')
+  const secret = 't'.repeat(40),
+    token = signToken({ aud: apiAudience, sub: '1', role: 'admin' }, secret, 300),
     id = '0f8fad5b-d9cb-469f-a165-70867728950e'
   const removed = []
   const store = {
@@ -140,7 +159,7 @@ test('deleting an inquiry requires the admin token and a valid id', async () => 
       return value === id
     },
   }
-  const controller = new InquiryController({ adminToken: token }, new InquiryService(store))
+  const controller = new InquiryController({ tokenSecret: secret }, new InquiryService(store))
   const request = authorization => ({ headers: authorization ? { authorization } : {} })
   await assert.rejects(
     controller.remove(request(), id),

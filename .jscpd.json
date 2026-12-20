@@ -12,6 +12,7 @@
     "**/*.json",
     "**/migrations/**",
     "**/payload-types.ts",
+    "**/generated/**",
     "**/app/(payload)/**",
     "**/seed/**"
   ]

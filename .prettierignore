@@ -4,6 +4,7 @@ pnpm-lock.yaml
 **/dist/
 **/node_modules/
 apps/cms/src/payload-types.ts
+packages/contracts/generated/
 apps/cms/src/migrations/
 apps/cms/src/app/(payload)/
 *.pdf

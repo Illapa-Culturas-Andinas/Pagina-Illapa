@@ -69,10 +69,10 @@ TypeScript falla si falta algún paso: el catálogo del CMS y el registro de la 
 
 Lo que sirve a más de una aplicación vive una sola vez en `packages/` y se importa por su nombre:
 
-| Paquete               | Qué contiene                                                                                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@platform/kernel`    | Utilidades puras (`packages/kernel/src`): comparación de secretos y token `Bearer`, límite de peticiones, lectura de variables y del servidor de correo. |
-| `@platform/contracts` | Los contratos: tipos (`packages/contracts/content.ts`) y las descripciones OpenAPI.                                                                      |
+| Paquete               | Qué contiene                                                                                                                                                                      |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@platform/kernel`    | Utilidades puras (`packages/kernel/src`): comparación de secretos y token `Bearer`, límite de peticiones, lectura de variables y del servidor de correo.                          |
+| `@platform/contracts` | Los contratos: tipos (`packages/contracts/content.ts`), las descripciones OpenAPI y el cliente tipado de la API (`client.ts`, con tipos generados por `pnpm contracts:generate`). |
 
 Las dependencias van en una sola dirección: las aplicaciones dependen de los paquetes, y `kernel` no depende de nadie. Ambos paquetes se compilan al instalar; tras cambiar su código, `pnpm --filter @platform/kernel build` (o `@platform/contracts`).
 
@@ -195,7 +195,7 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 
 ## Consultas
 
-El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base: la vista «Consultas» del panel (solo administradores) las lee de la API con un token compartido (`INQUIRY_ADMIN_TOKEN`). Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
+El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
 
 ## Libro de reclamaciones
 

@@ -25,7 +25,7 @@ Requiere Docker Engine con Compose. En Windows, Docker Engine corre dentro de WS
 
    ```sh
    cp .env.example .env
-   for v in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_READONLY_PASSWORD DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET INQUIRY_ADMIN_TOKEN REVALIDATE_SECRET; do
+   for v in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_READONLY_PASSWORD DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET PLATFORM_TOKEN_SECRET REVALIDATE_SECRET; do
      sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
    done
    ```
@@ -95,14 +95,14 @@ pnpm dev:web   # puerto 3000; sirve el sitio de SITE_ID (apps/web/.env.example)
 pnpm dev:api   # puerto 3002
 ```
 
-| Comprobación                                        | Comando                                                                                                                        |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Formato                                             | `pnpm format:check` (`pnpm format` lo corrige)                                                                                 |
-| Estilo y tipos                                      | `pnpm lint` · `pnpm typecheck`                                                                                                 |
-| Pruebas unitarias                                   | `pnpm test`                                                                                                                    |
-| Contratos OpenAPI                                   | `pnpm openapi:validate`                                                                                                        |
-| Compilación                                         | `pnpm build`                                                                                                                   |
-| Dependencias con avisos de seguridad                | `pnpm audit --prod`                                                                                                            |
-| Extremo a extremo (plataforma en marcha y sembrada) | `node --test apps/cms/test/platform.integration.mjs` con las variables `SEED_ADMIN_*`, `SEED_EDITOR_*` e `INQUIRY_ADMIN_TOKEN` |
+| Comprobación                                        | Comando                                                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Formato                                             | `pnpm format:check` (`pnpm format` lo corrige)                                                          |
+| Estilo y tipos                                      | `pnpm lint` · `pnpm typecheck`                                                                          |
+| Pruebas unitarias                                   | `pnpm test`                                                                                             |
+| Contratos OpenAPI                                   | `pnpm openapi:validate`                                                                                 |
+| Compilación                                         | `pnpm build`                                                                                            |
+| Dependencias con avisos de seguridad                | `pnpm audit --prod`                                                                                     |
+| Extremo a extremo (plataforma en marcha y sembrada) | `node --test apps/cms/test/platform.integration.mjs` con las variables `SEED_ADMIN_*` y `SEED_EDITOR_*` |
 
 Al cambiar una colección del CMS: `pnpm --filter @platform/cms generate:types` y `pnpm --filter @platform/cms migrate:create <nombre>`. El esquema solo cambia con migraciones versionadas.

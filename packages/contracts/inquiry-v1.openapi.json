@@ -157,7 +157,7 @@
         "summary": "Consultas recibidas, de la más reciente a la más antigua (panel de administración)",
         "security": [
           {
-            "adminToken": []
+            "panelToken": []
           }
         ],
         "parameters": [
@@ -239,7 +239,7 @@
         "summary": "Borra una consulta (panel de administración)",
         "security": [
           {
-            "adminToken": []
+            "panelToken": []
           }
         ],
         "parameters": [
@@ -404,10 +404,11 @@
       }
     },
     "securitySchemes": {
-      "adminToken": {
+      "panelToken": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Token compartido con el panel de administración (INQUIRY_ADMIN_TOKEN)."
+        "bearerFormat": "JWT",
+        "description": "Token de cinco minutos que el CMS firma para quien usa el panel (GET /api/platform/token). Solo los administradores pasan."
       }
     }
   }

@@ -438,13 +438,40 @@ test('una consulta de la web se guarda en la API y el administrador la lee', asy
   assert.equal((await send(web, { ...inquiry, email: 'no-es-correo' })).status, 400)
   assert.equal((await send(web, inquiry)).status, 202)
   assert.equal((await fetch(`${api}/v1/inquiries`)).status, 403, 'leer exige el token del panel')
-  const token = process.env.INQUIRY_ADMIN_TOKEN
-  if (token) {
-    const list = await (
-      await fetch(`${api}/v1/inquiries?siteId=illapa-es`, { headers: { Authorization: `Bearer ${token}` } })
-    ).json()
-    assert.ok(list.items.some(item => item.message === message && item.email === 'prueba@example.test'))
-  }
+
+  // El panel: el CMS firma un token de minutos para quien tiene la sesión; la API solo atiende a administradores.
+  assert.equal((await call('/api/platform/token')).status, 401, 'sin sesión no hay token')
+  const tokenOf = async session => (await call('/api/platform/token', { token: session.token })).json.token
+  const read = token => fetch(`${api}/v1/inquiries?siteId=illapa-es`, { headers: { Authorization: `Bearer ${token}` } })
+  assert.equal((await read(admin.token)).status, 403, 'la sesión del CMS no sirve en la API')
+  assert.equal((await read(await tokenOf(editor))).status, 403, 'un editor no lee las consultas')
+  const adminToken = await tokenOf(admin)
+  const found = (await (await read(adminToken)).json()).items.find(item => item.message === message)
+  assert.equal(found?.email, 'prueba@example.test')
+
+  // El navegador del panel borra la consulta en la API: solo se le permite desde el origen del CMS.
+  const preflight = origin =>
+    fetch(`${api}/v1/inquiries/${found.id}`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: origin,
+        'Access-Control-Request-Method': 'DELETE',
+        'Access-Control-Request-Headers': 'authorization',
+      },
+    })
+  const allowed = await preflight(cms)
+  assert.equal(allowed.status, 204)
+  assert.equal(allowed.headers.get('access-control-allow-origin'), cms)
+  assert.match(allowed.headers.get('access-control-allow-headers'), /Authorization/)
+  assert.equal((await preflight('https://otro-sitio.example')).headers.get('access-control-allow-origin'), null)
+  const remove = token =>
+    fetch(`${api}/v1/inquiries/${found.id}`, {
+      method: 'DELETE',
+      headers: { Origin: cms, Authorization: `Bearer ${token}` },
+    })
+  assert.equal((await remove(await tokenOf(editor))).status, 403, 'un editor no borra consultas')
+  assert.equal((await remove(adminToken)).status, 204)
+  assert.equal((await remove(adminToken)).status, 404, 'ya no existe')
 })
 
 test('política de publicación: con aprobación obligatoria el editor no publica; el administrador sí', async () => {

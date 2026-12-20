@@ -1,14 +1,13 @@
 import type { AdminViewServerProps } from 'payload'
-import { loadClaims } from '../../claims/index'
 import { messagesFor } from '../shared/messages'
-import { activeAdminSite, PanelLink, panelDate, panelSession, PanelView, RemoteList } from '../shared/PanelView'
+import { adminRecords, PanelLink, panelDate, PanelView, RemoteList } from '../shared/PanelView'
 import { ClaimAnswer } from './ClaimAnswer'
 
 /** Libro de reclamaciones: las hojas recibidas, con su número, y la respuesta a cada una. */
 export async function ClaimsView(props: AdminViewServerProps) {
-  const { language, text, isAdmin } = panelSession(props)
-  const site = await activeAdminSite(props)
-  const items = isAdmin ? await loadClaims(site?.siteId) : []
+  const { language, text, isAdmin, apiUrl, items } = await adminRecords(props, (api, signal, siteId) =>
+    api.GET('/v1/claims', { params: { query: { siteId, limit: 200 } }, signal }),
+  )
   const date = panelDate(language)
   return (
     <PanelView view={props} className="cms-inquiries">
@@ -70,6 +69,7 @@ export async function ClaimsView(props: AdminViewServerProps) {
                 {!response && (
                   <ClaimAnswer
                     id={id}
+                    apiUrl={apiUrl}
                     text={{
                       claimAnswer: text.claimAnswer,
                       claimAnswerHelp: text.claimAnswerHelp,

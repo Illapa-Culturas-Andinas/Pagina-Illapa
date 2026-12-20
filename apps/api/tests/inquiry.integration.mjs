@@ -12,6 +12,7 @@ import { Hasher } from '../dist/core/hasher.js'
 import { OutboxWorker } from '../dist/modules/inquiry/inquiry.outbox.js'
 import { ClaimRepository } from '../dist/modules/claim/claim.repository.js'
 import { openapi as claimApi } from '../dist/modules/claim/claim.contract.js'
+import { apiAudience, signToken } from '@platform/kernel/token'
 import { migrate } from '../scripts/migrate.mjs'
 
 // The suite restarts listeners on one mandated port. Do not reuse sockets from a closed server.
@@ -59,7 +60,8 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
       INQUIRY_SITE_IDS: 'fixture,other',
       INQUIRY_ORIGINS: 'http://127.0.0.1:3200',
       INQUIRY_RATE_LIMIT: '1000',
-      INQUIRY_ADMIN_TOKEN: 'synthetic-test-only-token-with-32-characters',
+      PLATFORM_TOKEN_SECRET: 'synthetic-test-only-secret-with-32-characters',
+      PANEL_ORIGINS: 'https://cms.example.test',
     })
     app = await createApp(config)
     await app.listen(3202, '127.0.0.1')
@@ -282,7 +284,9 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
       [2, 3, 4, 5, 6, 7, 8, 9],
     )
     // Lectura y respuesta: solo con el token del panel.
-    const admin = { authorization: `Bearer ${config.adminToken}` }
+    const admin = {
+      authorization: `Bearer ${signToken({ aud: apiAudience, sub: '1', role: 'admin' }, config.tokenSecret, 300)}`,
+    }
     assert.equal((await fetch(claimsUrl)).status, 403)
     assert.equal((await fetch(claimsUrl, { headers: { authorization: 'Bearer wrong' } })).status, 403)
     const listed = await (await fetch(`${claimsUrl}?siteId=fixture`, { headers: admin })).json()

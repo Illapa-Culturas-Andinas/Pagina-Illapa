@@ -133,9 +133,11 @@ services:
       # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.
       PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-600}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
-      # Consultas de la web: el CMS las lee de la API con este token compartido.
-      INQUIRY_API_URL: http://api:3002
-      INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
+      # API de la plataforma (consultas, libro de reclamaciones): su dirección en la red interna y para el
+      # navegador del panel, y el secreto con el que el CMS firma el token de minutos de quien usa el panel.
+      PLATFORM_API_URL: http://api:3002
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
+      PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?Defina PLATFORM_TOKEN_SECRET en .env}
       # Correo saliente (opcional). Sin SMTP_HOST no se envía ningún correo.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -175,7 +177,9 @@ services:
       # Solo acepta consultas enviadas desde las webs de los mercados.
       INQUIRY_ORIGINS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004}
       INQUIRY_HASH_SECRET: ${INQUIRY_HASH_SECRET:?Defina INQUIRY_HASH_SECRET en .env}
-      INQUIRY_ADMIN_TOKEN: ${INQUIRY_ADMIN_TOKEN:?Defina INQUIRY_ADMIN_TOKEN en .env}
+      # Panel de administración: comprueba el token que firma el CMS y solo atiende a su navegador.
+      PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?Defina PLATFORM_TOKEN_SECRET en .env}
+      PANEL_ORIGINS: ${CMS_PUBLIC_URL:-http://localhost:3001}
       # Aviso a ventas por correo de cada consulta (opcional): destinatarios separados por comas.
       INQUIRY_NOTIFY_TO: ${INQUIRY_NOTIFY_TO:-}
       # Libro de reclamaciones: razón social, RUC y domicilio que encabezan la copia por correo de cada hoja.

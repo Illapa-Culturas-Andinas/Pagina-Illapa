@@ -37,7 +37,7 @@ export function installSubmissionGate(
   server.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'no-store').header('X-Content-Type-Options', 'nosniff')
     if (!paths.includes(request.url.split('?')[0])) return
-    // La lectura del panel no viene de un navegador: la protege su token, no el origen.
+    // La lectura es del panel: la protege su token, no el origen de las webs.
     if (request.method === 'GET') return
     const fail = (code: string, status: number) => reply.code(status).send({ code })
     if (!config.enabled || !hasher || !config.sites.length || !config.origins.length)

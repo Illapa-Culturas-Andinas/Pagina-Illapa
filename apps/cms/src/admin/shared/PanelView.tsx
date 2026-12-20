@@ -1,3 +1,4 @@
+import type { PlatformApi } from '@platform/contracts/client'
 import { DefaultTemplate } from '@payloadcms/next/templates'
 import { cookies } from 'next/headers'
 import Link from 'next/link'
@@ -6,6 +7,7 @@ import type { AdminViewServerProps } from 'payload'
 import type { ReactNode } from 'react'
 import { isAdmin } from '../../shared/access'
 import { activeSiteCookie } from '../../shared/activeSite'
+import { apiPublicUrl, listFromApi, panelApi } from '../../shared/platform'
 import { messagesFor } from './messages'
 
 /** Sesión de una vista propia del panel: sin ella se va al inicio de sesión. */
@@ -22,6 +24,24 @@ export async function activeAdminSite(props: AdminViewServerProps) {
   const chosen = Number((await cookies()).get(activeSiteCookie)?.value) || null
   if (!isAdmin || !chosen) return null
   return req.payload.findByID({ collection: 'sites', id: chosen, overrideAccess: true, depth: 0, disableErrors: true })
+}
+
+/**
+ * Lo que necesita una vista que lista un registro de la API (consultas, reclamaciones): la sesión,
+ * el sitio activo, la dirección de la API para los botones y la lista, que solo se pide para
+ * administradores. `apiUrl` existe siempre que haya elementos que mostrar.
+ */
+export async function adminRecords<Item>(
+  props: AdminViewServerProps,
+  read: (api: PlatformApi, signal: AbortSignal, siteId?: string) => Promise<{ data?: { items: Item[] } }>,
+) {
+  const session = panelSession(props)
+  const site = await activeAdminSite(props)
+  const apiUrl = apiPublicUrl() ?? ''
+  const items = session.isAdmin
+    ? await listFromApi(apiUrl ? panelApi(session.req.user!) : null, (api, signal) => read(api, signal, site?.siteId))
+    : []
+  return { ...session, site, apiUrl, items }
 }
 
 /** Fecha y hora breves en el idioma del panel. */
