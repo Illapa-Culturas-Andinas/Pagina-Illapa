@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import test from 'node:test'
 import { csv, withoutTrailingSlash } from '../dist/env.js'
 import { FixedWindowLimiter } from '../dist/rate-limit.js'
@@ -73,4 +74,33 @@ test('readSmtp: sin servidor no hay correo; el puerto 465 usa TLS directo', () =
   const direct = smtpTransport(readSmtp({ SMTP_HOST: 'h', SMTP_PORT: '465' }))
   assert.equal(direct.secure, true)
   assert.equal(direct.auth, undefined)
+})
+
+test('token de servicio: solo vale para su destinatario, sin alterar y hasta que caduca', async () => {
+  const { signToken, verifyToken } = await import('../dist/token.js')
+  const secret = 's'.repeat(40)
+  const now = Date.UTC(2026, 0, 1)
+  const token = signToken({ aud: 'api', sub: '7', role: 'admin' }, secret, 300, now)
+  assert.equal(token.split('.').length, 3)
+  const claims = verifyToken(token, secret, 'api', now)
+  assert.deepEqual({ aud: claims.aud, sub: claims.sub, role: claims.role }, { aud: 'api', sub: '7', role: 'admin' })
+  assert.equal(claims.exp, now / 1000 + 300)
+
+  assert.equal(verifyToken(token, secret, 'cms', now), null, 'otro destinatario')
+  assert.equal(verifyToken(token, 'x'.repeat(40), 'api', now), null, 'otro secreto')
+  assert.equal(verifyToken(token, undefined, 'api', now), null, 'sin secreto, cerrado')
+  assert.equal(verifyToken(token, 'corto', 'api', now), null)
+  assert.ok(verifyToken(token, secret, 'api', now + 320_000), 'margen de reloj')
+  assert.equal(verifyToken(token, secret, 'api', now + 331_000), null, 'caducado')
+
+  // Cambiar los datos invalida la firma, aunque se reutilice la original.
+  const [head, , sign] = token.split('.')
+  const forged = Buffer.from(JSON.stringify({ aud: 'api', sub: '1', role: 'admin', exp: 9e9 })).toString('base64url')
+  assert.equal(verifyToken(`${head}.${forged}.${sign}`, secret, 'api', now), null)
+  // Ni otro algoritmo ni «none».
+  const none = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')
+  assert.equal(verifyToken(`${none}.${forged}.`, secret, 'api', now), null)
+  for (const bad of ['', 'a.b', 'a.b.c.d', `${head}.%%%.${sign}`])
+    assert.equal(verifyToken(bad, secret, 'api', now), null)
+  assert.throws(() => signToken({ aud: 'api', sub: '7' }, 'corto', 300), /too short/)
 })

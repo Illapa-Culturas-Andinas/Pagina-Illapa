@@ -21,6 +21,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- **Variable nueva obligatoria:** `PLATFORM_TOKEN_SECRET` sustituye a `INQUIRY_ADMIN_TOKEN`. El panel habla con la API directamente, con un token de cinco minutos por persona y un cliente tipado generado desde los contratos OpenAPI; el CMS ya no reenvía peticiones de consultas ni de reclamaciones.
+- API organizada en módulos de Nest, con un archivo por capa.
 - Código compartido en los paquetes `@platform/kernel` y `@platform/contracts`; el CI impide que una aplicación importe de otra y que el código duplicado supere el 0,5 %.
 - CMS reconstruido sobre Payload nativo y web por componentes (#30).
 - Acciones de GitHub e imágenes base fijadas por hash.

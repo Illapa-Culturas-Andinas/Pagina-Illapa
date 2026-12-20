@@ -5,11 +5,11 @@ CMS de la plataforma: Payload 3 + Next.js 16 sobre PostgreSQL 17. Arquitectura e
 ```text
 src/
   payload.config.ts     configuración: colecciones, idiomas del panel, endpoints
-  shared/               lo global: roles, sitio activo, idiomas y errores, rutas, actividad, límite de peticiones
+  shared/               lo global: roles, sitio activo, idiomas y errores, rutas, actividad, límite de peticiones,
+                        token y acceso a la API de la plataforma
   catalog/              catálogo de componentes: un archivo por tipo (campos y proyección)
   collections/          una carpeta por colección: pages, templates, sites, categories, media, redirects, users…
   public/               lectura pública: endpoints y proyección de página y de sitio
-  inquiries/            consultas de la web, a través de la API
   assistant/            puente con el asistente de contenidos (illapa-agent): esquema y chat
   admin/                interfaz propia del panel, por ámbito (sitio, páginas, plantillas, consultas, actividad)
   seed/                 administrador y contenido de demostración

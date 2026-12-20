@@ -20,9 +20,8 @@ import { Sites } from './collections/sites/index.ts'
 import { Templates } from './collections/templates/index.ts'
 import { Users } from './collections/users/index.ts'
 import { assistantEndpoints } from './assistant/index.ts'
-import { claimEndpoints } from './claims/index.ts'
-import { inquiryEndpoints } from './inquiries/index.ts'
 import { publicEndpoints } from './public/endpoints.ts'
+import { platformEndpoints } from './shared/platform.ts'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const smtp = readSmtp()
@@ -59,7 +58,7 @@ export default buildConfig({
   globals: [Settings],
   // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },
-  endpoints: [...publicEndpoints, ...inquiryEndpoints, ...claimEndpoints, ...assistantEndpoints],
+  endpoints: [...publicEndpoints, ...platformEndpoints, ...assistantEndpoints],
   // Correo (recuperación de contraseña). Sin SMTP_HOST no se envía nada: Payload lo deja en el registro.
   email: smtp
     ? nodemailerAdapter({

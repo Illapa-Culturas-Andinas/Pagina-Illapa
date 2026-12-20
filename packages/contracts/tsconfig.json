@@ -11,5 +11,5 @@
     "declarationMap": true,
     "sourceMap": true
   },
-  "include": ["content.ts"]
+  "include": ["content.ts", "client.ts", "generated/*.ts"]
 }

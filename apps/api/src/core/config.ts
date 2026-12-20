@@ -32,8 +32,10 @@ export interface ApiConfig {
   trustedProxies: string[]
   rateLimit: number
   retentionDays?: number
-  /** Token del panel de administración para leer las consultas. Sin él, la lectura está cerrada. */
-  adminToken?: string
+  /** Secreto con el que el CMS firma los tokens del panel. Sin él, las rutas del panel están cerradas. */
+  tokenSecret?: string
+  /** Orígenes del panel (la dirección pública del CMS) desde los que su navegador llama a la API. */
+  panelOrigins: string[]
 }
 
 export function readConfig(env = process.env): ApiConfig {
@@ -53,9 +55,10 @@ export function readConfig(env = process.env): ApiConfig {
     trustedProxies: list('INQUIRY_TRUSTED_PROXIES'),
     rateLimit: positive(env.INQUIRY_RATE_LIMIT, 10)!,
     retentionDays: positive(env.INQUIRY_RETENTION_DAYS),
-    adminToken: (env.INQUIRY_ADMIN_TOKEN?.length ?? 0) >= 32 ? env.INQUIRY_ADMIN_TOKEN : undefined,
+    tokenSecret: (env.PLATFORM_TOKEN_SECRET?.length ?? 0) >= 32 ? env.PLATFORM_TOKEN_SECRET : undefined,
+    panelOrigins: list('PANEL_ORIGINS'),
   }
-  for (const origin of config.origins) {
+  for (const origin of [...config.origins, ...config.panelOrigins]) {
     const url = new URL(origin)
     if (!['https:', 'http:'].includes(url.protocol) || url.origin !== origin)
       throw new Error('Invalid inquiry configuration')

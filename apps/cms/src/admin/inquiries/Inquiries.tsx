@@ -1,13 +1,12 @@
 import type { AdminViewServerProps } from 'payload'
-import { loadInquiries } from '../../inquiries/index'
 import { InquiryDelete } from './InquiryDelete'
 import { messagesFor } from '../shared/messages'
-import { activeAdminSite, PanelLink, panelDate, panelSession, PanelView, RemoteList } from '../shared/PanelView'
+import { adminRecords, PanelLink, panelDate, PanelView, RemoteList } from '../shared/PanelView'
 
 export async function InquiriesView(props: AdminViewServerProps) {
-  const { language, text, isAdmin } = panelSession(props)
-  const site = await activeAdminSite(props)
-  const items = isAdmin ? await loadInquiries(site?.siteId) : []
+  const { language, text, isAdmin, site, apiUrl, items } = await adminRecords(props, (api, signal, siteId) =>
+    api.GET('/v1/inquiries', { params: { query: { siteId, limit: 100 } }, signal }),
+  )
   const date = panelDate(language)
   return (
     <PanelView view={props} className="cms-inquiries">
@@ -36,6 +35,7 @@ export async function InquiriesView(props: AdminViewServerProps) {
               <footer>
                 <InquiryDelete
                   id={item.id}
+                  apiUrl={apiUrl}
                   text={{
                     remove: text.remove,
                     removeConfirm: text.removeConfirm,

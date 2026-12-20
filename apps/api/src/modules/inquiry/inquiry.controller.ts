@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common'
 import type { FastifyRequest } from 'fastify'
-import { assertAdmin, listQuery, recordId } from '../../core/admin.policy.js'
+import { assertAdmin, panelList, recordId } from '../../core/panel.policy.js'
 import type { ApiConfig } from '../../core/config.js'
 import { ApiFault } from '../../core/fault.js'
 import { submissionKey } from '../../core/submission.policy.js'
@@ -29,7 +29,7 @@ export class InquiryController {
   @Delete(':id')
   @HttpCode(204)
   async remove(@Req() request: FastifyRequest, @Param('id') id: string) {
-    assertAdmin(request, this.config.adminToken)
+    assertAdmin(request, this.config)
     this.inquiries.assertOpen()
     return this.inquiries.remove(recordId(id))
   }
@@ -37,9 +37,6 @@ export class InquiryController {
   /** Lectura para el panel de administración. */
   @Get()
   async list(@Req() request: FastifyRequest, @Query('siteId') siteId?: string, @Query('limit') limit?: string) {
-    assertAdmin(request, this.config.adminToken)
-    this.inquiries.assertOpen()
-    const query = listQuery({ siteId, limit }, 50)
-    return this.inquiries.list(query.siteId, query.limit)
+    return panelList(request, this.config, this.inquiries, { siteId, limit }, 50)
   }
 }

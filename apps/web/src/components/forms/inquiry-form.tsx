@@ -1,5 +1,6 @@
 'use client'
 import { useId, useState, type FormEvent } from 'react'
+import { platformApi, submission } from '@platform/contracts/client'
 import type { Inquiry } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import './inquiry-form.css'
@@ -44,11 +45,7 @@ export function InquiryForm({
     try {
       // La clave evita duplicados si la persona pulsa dos veces o la red reintenta.
       const key = (form.dataset.key ??= crypto.randomUUID().replaceAll('-', ''))
-      const response = await fetch(`${apiUrl}/v1/inquiries`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-        body: JSON.stringify(body),
-      })
+      const { response } = await platformApi(apiUrl).POST('/v1/inquiries', { params: submission(key), body })
       if (response.status !== 202) throw new Error(String(response.status))
       form.reset()
       delete form.dataset.key

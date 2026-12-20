@@ -1,5 +1,6 @@
 'use client'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { platformApi, submission } from '@platform/contracts/client'
 import type { Claim, SiteLocale } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import './inquiry-form.css'
@@ -64,13 +65,9 @@ export function ClaimForm({
     try {
       // La clave evita que un doble clic o un reintento de la red registre dos hojas.
       const key = (form.dataset.key ??= crypto.randomUUID().replaceAll('-', ''))
-      const response = await fetch(`${apiUrl}/v1/claims`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-        body: JSON.stringify(claim),
-      })
-      if (response.status !== 201) throw new Error(String(response.status))
-      const { number, createdAt, mailed } = (await response.json()) as Omit<Registered, 'claim'>
+      const { data, response } = await platformApi(apiUrl).POST('/v1/claims', { params: submission(key), body: claim })
+      if (response.status !== 201 || !data) throw new Error(String(response.status))
+      const { number, createdAt, mailed } = data
       setDone({ number, createdAt, mailed, claim })
       setState('idle')
     } catch {

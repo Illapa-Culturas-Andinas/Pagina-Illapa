@@ -1,0 +1,40 @@
+import createClient from 'openapi-fetch'
+import type { paths as ClaimPaths } from './generated/claim-v1.js'
+import type { paths as InquiryPaths } from './generated/inquiry-v1.js'
+
+/** Todas las rutas de la API de la plataforma, tal como las describen sus contratos OpenAPI. */
+export type ApiPaths = InquiryPaths & ClaimPaths
+
+/**
+ * Cliente de la API de la plataforma. Es el único: la web y el panel lo usan en vez de escribir
+ * `fetch` a mano, así que rutas, parámetros, cuerpos y respuestas se comprueban contra los contratos
+ * (`generated/` sale de los archivos OpenAPI con `pnpm contracts:generate`).
+ *
+ * `token` es para las rutas del panel: se pide en cada llamada, porque caduca en minutos.
+ */
+export function platformApi(
+  baseUrl: string,
+  options: { token?: () => string | Promise<string>; fetch?: typeof fetch } = {},
+) {
+  const client = createClient<ApiPaths>({ baseUrl, fetch: options.fetch })
+  const { token } = options
+  if (token)
+    client.use({
+      async onRequest({ request }) {
+        request.headers.set('Authorization', `Bearer ${await token()}`)
+        return request
+      },
+    })
+  return client
+}
+
+export type PlatformApi = ReturnType<typeof platformApi>
+
+/**
+ * Cabeceras de un envío público (consulta u hoja de reclamación) con su clave de idempotencia.
+ * El origen lo pone el navegador y no se puede cambiar desde el código; fuera de un navegador
+ * (pruebas) se pasa el de la web.
+ */
+export const submission = (key: string, origin: string = globalThis.location?.origin ?? '') => ({
+  header: { Origin: origin, 'Idempotency-Key': key },
+})
