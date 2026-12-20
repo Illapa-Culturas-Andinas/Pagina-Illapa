@@ -6,7 +6,7 @@
 # El contexto es el monorepo completo: comparten lockfile y contratos.
 
 # --- Ejecución: Node y nada más (la web y la API no necesitan gestor de paquetes) --------
-FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runtime
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS runtime
 ENV NEXT_TELEMETRY_DISABLED=1
 # Sin npm (nada lo usa y arrastra sus propias dependencias). Todo se construye y se ejecuta
 # con el usuario sin privilegios `node`.
