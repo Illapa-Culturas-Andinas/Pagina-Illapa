@@ -1,7 +1,8 @@
-# Una construcción y tres imágenes, una por pieza:
+# Una construcción y cuatro imágenes, una por pieza:
 #   cms  CMS (Payload + Next): panel compilado y su código (lo leen las migraciones y la siembra).
 #   web  Solo el servidor ya compilado de la web (un contenedor por mercado).
 #   api  Solo la API compilada con sus dependencias de producción.
+#   backup  Las herramientas de respaldo; no lleva código de la plataforma.
 # El contexto es el monorepo completo: comparten lockfile y contratos.
 
 # --- Ejecución: Node y nada más (la web y la API no necesitan gestor de paquetes) --------
@@ -62,3 +63,7 @@ COPY --from=build --chown=node:node /workspace/packages ./packages
 COPY --from=build --chown=node:node /workspace/apps/cms ./apps/cms
 WORKDIR /workspace/apps/cms
 CMD ["pnpm", "start"]
+
+# --- Respaldos: las herramientas de PostgreSQL, cifrado (age) y copia a un almacén S3 (rclone) ---
+FROM postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 AS backup
+RUN apk add --no-cache age rclone

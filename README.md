@@ -76,7 +76,7 @@ Defina `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` para
 
 ### Respaldos
 
-El contenedor `backup` guarda cada `BACKUP_INTERVAL_HOURS` (24) las dos bases y las imágenes, y conserva los últimos `BACKUP_KEEP` (7).
+El contenedor `backup` guarda cada `BACKUP_INTERVAL_HOURS` (24) las dos bases y las imágenes, y conserva los últimos `BACKUP_KEEP` (7). Con `BACKUP_S3_*` y `BACKUP_AGE_RECIPIENT`, además cifra cada respaldo y lo copia fuera del servidor. La configuración, el simulacro y los pasos para recuperar los datos están en [docs/OPERACION.md](docs/OPERACION.md#respaldos-y-recuperación).
 
 ```sh
 docker compose exec backup sh /scripts/backup.sh             # respaldo ahora
