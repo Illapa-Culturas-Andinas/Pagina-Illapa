@@ -1,0 +1,56 @@
+# Alertas de la API, en el formato de reglas de Prometheus (lo aceptan también Grafana, Mimir y
+# VictoriaMetrics). Cada una dice qué pasa y qué mirar primero; el detalle está en docs/OPERACION.md.
+groups:
+  - name: api
+    rules:
+      - alert: ApiCaida
+        expr: up{job="api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: La API no responde a la lectura de métricas desde hace 2 minutos.
+          action: Estado y registros del contenedor `api`; formularios y panel están afectados.
+
+      - alert: ApiErrores5xx
+        expr: |
+          sum(rate(http_server_request_duration_count{http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_count[5m])) > 0.05
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: Más del 5 % de las peticiones a la API terminan en error desde hace 10 minutos.
+          action: Buscar en los registros las líneas `"level":"error"` y agrupar por `route`.
+
+      - alert: ApiLenta
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_bucket[5m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: El 5 % de las peticiones más lentas tarda más de 2 segundos desde hace 10 minutos.
+          action: Mirar `outbound_request_duration` por servicio y el retraso del bucle de eventos.
+
+      - alert: ServicioExternoFalla
+        expr: |
+          sum by (target) (rate(outbound_request_duration_count{outcome!="ok"}[10m]))
+            / sum by (target) (rate(outbound_request_duration_count[10m])) > 0.5
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Más de la mitad de las llamadas a {{ $labels.target }} fallan desde hace 15 minutos.'
+          action: Ver el `outcome` (timeout, open, status) y el estado del servicio. Las reseñas se ocultan solas.
+
+      - alert: TrabajoFalla
+        expr: increase(job_failures_total[15m]) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: 'El trabajo {{ $labels.job }} ha fallado más de 3 veces en 15 minutos.'
+          action: Registros con `"msg":"job failed"`; lo habitual es el servidor de correo.
+
+      - alert: BucleDeEventosRetrasado
+        expr: nodejs_eventloop_delay_p99 > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: El proceso de la API va con más de 200 ms de retraso desde hace 10 minutos.
+          action: Carga de CPU del contenedor y peticiones por minuto; valorar otra réplica.

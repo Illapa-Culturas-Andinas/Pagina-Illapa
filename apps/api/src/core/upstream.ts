@@ -1,3 +1,5 @@
+import { unobserved, type Observe } from './telemetry.js'
+
 /** Por qué falló una llamada a un servicio externo. `status` lleva su código cuando respondió. */
 export class UpstreamError extends Error {
   constructor(
@@ -12,6 +14,9 @@ export class UpstreamError extends Error {
 
 export interface UpstreamOptions {
   request?: typeof fetch
+  /** Nombre del servicio en métricas y trazas, y cómo observarlo. */
+  target?: string
+  observe?: Observe
   /** Espera máxima de cada intento. */
   timeoutMs?: number
   /** Intentos por llamada ante fallos de red, esperas agotadas o errores 5xx. */
@@ -41,6 +46,8 @@ export class Upstream {
   private readonly failures: number
   private readonly coolMs: number
   private readonly now: () => number
+  private readonly target: string
+  private readonly observe: Observe
   private failed = 0
   private openUntil = 0
   private probing = false
@@ -53,9 +60,15 @@ export class Upstream {
     this.failures = options.failures ?? 5
     this.coolMs = options.coolMs ?? 60_000
     this.now = options.now ?? Date.now
+    this.target = options.target ?? 'upstream'
+    this.observe = options.observe ?? unobserved
   }
 
-  async json(url: string, headers: Record<string, string>): Promise<unknown> {
+  json(url: string, headers: Record<string, string>): Promise<unknown> {
+    return this.observe(this.target, () => this.guarded(url, headers))
+  }
+
+  private async guarded(url: string, headers: Record<string, string>): Promise<unknown> {
     if (this.failed >= this.failures) {
       if (this.now() < this.openUntil || this.probing) throw new UpstreamError('open')
       this.probing = true

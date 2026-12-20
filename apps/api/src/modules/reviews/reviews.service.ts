@@ -1,6 +1,7 @@
 import { FixedWindowLimiter } from '@platform/kernel/rate-limit'
 import type { ReviewsConfig } from '../../core/config.js'
 import { ApiFault } from '../../core/fault.js'
+import { log } from '../../core/log.js'
 import { UpstreamError } from '../../core/upstream.js'
 import type { GooglePlacesClient } from './google.client.js'
 import type { ReviewsPage, ReviewsQuery } from './reviews.contract.js'
@@ -75,7 +76,7 @@ export class ReviewsService {
       // Nunca sale el motivo ni el estado de la fuente: un 401 o 403 suyo es una clave mal puesta.
       if (error instanceof UpstreamError && error.status === 404) throw new ApiFault('not_found', 404)
       if (error instanceof UpstreamError && error.status && error.status < 500 && error.status !== 429)
-        console.warn(`[reviews] ${query.source} rechazó la consulta (${error.status})`)
+        log().warn({ source: query.source, status: error.status }, 'reviews source rejected the request')
       throw new ApiFault('temporarily_unavailable', 503)
     }
   }

@@ -5,6 +5,7 @@ import { setImmediate } from 'node:timers'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
 import { readConfig } from '../dist/core/config.js'
+import { setLog } from '../dist/core/log.js'
 import { Upstream, UpstreamError } from '../dist/core/upstream.js'
 import { GooglePlacesClient } from '../dist/modules/reviews/google.client.js'
 import { fromGoogle, fromTripadvisor } from '../dist/modules/reviews/reviews.mapper.js'
@@ -381,9 +382,8 @@ test('servicio: un fallo de la fuente sale como 503 sin detalles, y un lugar que
     },
   })
   const config = readConfig({ GOOGLE_PLACES_API_KEY: 'k', REVIEWS_GOOGLE_PLACE_IDS: query('google').place }).reviews
-  const warn = globalThis.console.warn
   const warnings = []
-  globalThis.console.warn = message => warnings.push(message)
+  setLog({ info() {}, error() {}, warn: (fields, message) => warnings.push({ ...fields, message }) })
   try {
     for (const reason of [new UpstreamError('timeout'), new UpstreamError('open'), new UpstreamError('status', 403)])
       await assert.rejects(
@@ -399,10 +399,10 @@ test('servicio: un fallo de la fuente sale como 503 sin detalles, y un lugar que
       error => error.code === 'temporarily_unavailable',
     )
   } finally {
-    globalThis.console.warn = warn
+    setLog(null)
   }
   assert.equal(warnings.length, 1, 'una clave rechazada deja aviso para quien opera')
-  assert.match(warnings[0], /google rechazó la consulta \(403\)/)
+  assert.deepEqual(warnings[0], { source: 'google', status: 403, message: 'reviews source rejected the request' })
 })
 
 test('configuración: una fuente sin clave o sin lugares está apagada; identificadores raros se rechazan', () => {
@@ -515,8 +515,6 @@ test('GET /v1/reviews: sin claves responde apagado, y si la fuente cae, 503 sin 
   const realFetch = globalThis.fetch
   globalThis.fetch = async () => reply(401, { error: { message: 'API key not valid: clave-google' } })
   const web = 'https://acme.example'
-  const warn = globalThis.console.warn
-  globalThis.console.warn = () => {}
   const off = await createApp(readConfig({ INQUIRY_ORIGINS: web }))
   const on = await createApp(
     readConfig({ INQUIRY_ORIGINS: web, GOOGLE_PLACES_API_KEY: 'clave-google', REVIEWS_GOOGLE_PLACE_IDS: 'ChIJa' }),
@@ -535,7 +533,6 @@ test('GET /v1/reviews: sin claves responde apagado, y si la fuente cae, 503 sin 
     assert.deepEqual(failed.json(), { code: 'temporarily_unavailable' })
     assert.ok(!failed.body.includes('clave'))
   } finally {
-    globalThis.console.warn = warn
     await off.close()
     await on.close()
     globalThis.fetch = realFetch

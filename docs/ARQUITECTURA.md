@@ -133,6 +133,8 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 
 **Caché.** La web reutiliza lo leído del CMS durante `CMS_CACHE_SECONDS`. Cuando se publica o cambia algo, el CMS envía un aviso firmado a la API (`POST /v1/webhooks/content`) y esta pide a cada web que descarte su caché (`POST /api/revalidate`, con un secreto compartido): lo publicado se ve al instante y las visitas no consultan el CMS cada vez. La vista previa nunca se cachea.
 
+**Observabilidad.** La API escribe registros JSON con el identificador de cada petición, entrega métricas en formato Prometheus y envía trazas por OTLP a cualquier colector; las alertas están en `infrastructure/observability`. Cómo leerlo todo: `docs/OPERACION.md`.
+
 **Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes; `verify-restore.sh` ensaya la restauración en una base temporal.
 
 ## Seguridad
