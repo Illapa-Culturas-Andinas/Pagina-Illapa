@@ -1,4 +1,4 @@
-import type { Component, ComponentType } from '../../../../../packages/contracts/content.ts'
+import type { Component, ComponentType } from '@platform/contracts/content'
 import { Campaigns } from './campaigns/campaigns'
 import { Contact } from './contact/contact'
 import { Cta } from './cta/cta'

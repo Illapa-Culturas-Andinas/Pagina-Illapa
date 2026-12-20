@@ -65,6 +65,22 @@ Una página sin plantilla es libre: sus componentes se añaden y ordenan en la p
 
 TypeScript falla si falta algún paso: el catálogo del CMS y el registro de la web exigen todos los tipos del contrato.
 
+## Código compartido y límites entre servicios
+
+Lo que sirve a más de una aplicación vive una sola vez en `packages/` y se importa por su nombre:
+
+| Paquete               | Qué contiene                                                                                                                                             |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@platform/kernel`    | Utilidades puras (`packages/kernel/src`): comparación de secretos y token `Bearer`, límite de peticiones, lectura de variables y del servidor de correo. |
+| `@platform/contracts` | Los contratos: tipos (`packages/contracts/content.ts`) y las descripciones OpenAPI.                                                                      |
+
+Las dependencias van en una sola dirección: las aplicaciones dependen de los paquetes, y `kernel` no depende de nadie. Ambos paquetes se compilan al instalar; tras cambiar su código, `pnpm --filter @platform/kernel build` (o `@platform/contracts`).
+
+El CI lo hace cumplir:
+
+- **Límites** (`eslint.boundaries.mjs`, dentro de `pnpm lint`): ninguna aplicación importa código de otra ni entra en `packages/` por ruta relativa.
+- **Duplicados** (`pnpm duplicates`, configurado en `.jscpd.json`): falla si el código repetido supera el 0,5 %.
+
 ## Organización del código
 
 La misma regla en las tres aplicaciones: **lo que es global o reutilizable vive aparte; lo especializado, en su propia carpeta**.

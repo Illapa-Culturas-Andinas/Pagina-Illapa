@@ -1,5 +1,5 @@
 import type { PayloadRequest, Tab } from 'payload'
-import { siteLocales } from '../../../../../../packages/contracts/content.ts'
+import { siteLocales } from '@platform/contracts/content'
 import { adminField } from '../../../shared/access.ts'
 import { errors } from '../../../shared/errors.ts'
 import { l, say } from '../../../shared/i18n.ts'

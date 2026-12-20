@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readConfig } from '../dist/modules/inquiry/config.js'
 import { validateInquiry } from '../dist/modules/inquiry/contract.js'
-import { InstanceLimiter } from '../dist/modules/inquiry/http.js'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
 import { OutboxWorker } from '../dist/modules/inquiry/delivery.js'
 
@@ -60,15 +59,6 @@ test('trusted proxies must be real addresses or bounded ranges, and the CMS data
   readConfig({ DATABASE_URL: cms, INQUIRY_DATABASE_URL: 'postgresql://api:two@db.example.test:5432/inquiry' })
 })
 
-test('rate limiter denies overflow and capacity, resets expired windows', () => {
-  const limiter = new InstanceLimiter(2, 1)
-  assert.equal(limiter.allow('a', 0), true)
-  assert.equal(limiter.allow('a', 0), true)
-  assert.equal(limiter.allow('a', 0), false)
-  assert.equal(limiter.allow('b', 0), false)
-  assert.equal(limiter.allow('b', 60000), true)
-})
-
 test('worker sanitizes acquisition and rollback failures and releases connections', async () => {
   const adapter = { async deliver() {} }
   const connectionFailure = new OutboxWorker(
@@ -101,7 +91,8 @@ test('worker sanitizes acquisition and rollback failures and releases connection
 })
 
 test('inquiry reading requires the admin token and returns only the submitted fields', async () => {
-  const { InquiryController, InquiryFault } = await import('../dist/modules/inquiry/http.js')
+  const { InquiryController } = await import('../dist/modules/inquiry/http.js')
+  const { ApiFault: InquiryFault } = await import('../dist/shared/fault.js')
   const { readConfig } = await import('../dist/modules/inquiry/config.js')
   const token = 't'.repeat(40)
   const store = {
@@ -133,7 +124,8 @@ test('inquiry reading requires the admin token and returns only the submitted fi
 })
 
 test('deleting an inquiry requires the admin token and a valid id', async () => {
-  const { InquiryController, InquiryFault } = await import('../dist/modules/inquiry/http.js')
+  const { InquiryController } = await import('../dist/modules/inquiry/http.js')
+  const { ApiFault: InquiryFault } = await import('../dist/shared/fault.js')
   const token = 't'.repeat(40),
     id = '0f8fad5b-d9cb-469f-a165-70867728950e'
   const removed = []

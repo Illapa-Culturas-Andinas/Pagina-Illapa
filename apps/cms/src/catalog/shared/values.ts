@@ -1,4 +1,4 @@
-import type { Image, Link, SiteLocale, Titled } from '../../../../../packages/contracts/content.ts'
+import type { Image, Link, SiteLocale, Titled } from '@platform/contracts/content'
 import type { Media } from '../../payload-types.ts'
 import { safeUrl } from './richText.ts'
 

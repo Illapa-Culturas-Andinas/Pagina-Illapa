@@ -1,10 +1,6 @@
 @layer blocks {
+  /* La tipografía de los rótulos (día y etiqueta) está en styles/ui.css. */
   .itinerary__day {
-    font-family: var(--font-body);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
     color: var(--accent);
   }
 
@@ -92,11 +88,6 @@
   }
 
   .itinerary__label {
-    font-family: var(--font-body);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
     color: var(--muted);
   }
 

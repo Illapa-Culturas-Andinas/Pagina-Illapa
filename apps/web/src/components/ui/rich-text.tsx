@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { RichTextInline, RichTextNode } from '../../../../../packages/contracts/content.ts'
+import type { RichTextInline, RichTextNode } from '@platform/contracts/content'
 import { isExternal } from '../../lib/site'
 
 function inline(nodes: RichTextInline[]): ReactNode[] {

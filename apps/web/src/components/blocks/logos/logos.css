@@ -26,14 +26,9 @@
     opacity: 1;
   }
 
-  /* Título pequeño en versalitas, centrado. */
+  /* Título pequeño en versalitas (tipografía en styles/ui.css), centrado. */
   .logos__title {
     margin: 0 auto 2rem;
-    font-family: var(--font-body);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
     text-align: center;
     color: var(--muted);
   }

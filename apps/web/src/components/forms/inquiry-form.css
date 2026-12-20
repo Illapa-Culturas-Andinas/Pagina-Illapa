@@ -30,14 +30,6 @@
     text-decoration: underline;
   }
 
-  .inquiry-form__sent {
-    padding: 0.9rem 1rem;
-    border-radius: var(--radius-lg);
-    background: rgb(31 77 58 / 10%);
-    font-weight: 600;
-    color: var(--green-dark);
-  }
-
   /* Versión del pie: campos translúcidos sobre el fondo oscuro. */
   .inquiry-form--compact {
     gap: 0.5rem;

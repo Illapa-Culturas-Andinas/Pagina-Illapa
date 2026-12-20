@@ -1,4 +1,4 @@
-import type { PublicPage, PublicSite } from '../../../../packages/contracts/content.ts'
+import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { kindOf } from '../components/page/layout.ts'
 
 /**

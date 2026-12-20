@@ -1,6 +1,6 @@
 'use client'
 import { useMemo, useState } from 'react'
-import type { PageCard } from '../../../../../../packages/contracts/content.ts'
+import type { PageCard } from '@platform/contracts/content'
 import type { Messages } from '../../../lib/messages'
 import type { Market } from '../../../lib/site'
 import { Icon } from '../../ui/icon'

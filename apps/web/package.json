@@ -12,6 +12,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@platform/contracts": "workspace:*",
+    "@platform/kernel": "workspace:*",
     "next": "16.4.6",
     "react": "19.2.9",
     "react-dom": "19.2.9"

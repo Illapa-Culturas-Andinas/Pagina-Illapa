@@ -29,6 +29,8 @@ COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY --chown=node:node apps/cms/package.json apps/cms/
 COPY --chown=node:node apps/web/package.json apps/web/
 COPY --chown=node:node apps/api/package.json apps/api/
+# Los paquetes compartidos se compilan al instalar (`prepare`): hace falta su código.
+COPY --chown=node:node packages packages
 RUN pnpm install --frozen-lockfile
 COPY --chown=node:node . .
 # El build no se conecta a la base de datos; los valores reales llegan al arrancar.
@@ -57,7 +59,7 @@ FROM base AS cms
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /workspace/package.json /workspace/pnpm-lock.yaml /workspace/pnpm-workspace.yaml ./
 COPY --from=build --chown=node:node /workspace/node_modules ./node_modules
-COPY --from=build --chown=node:node /workspace/packages/contracts ./packages/contracts
+COPY --from=build --chown=node:node /workspace/packages ./packages
 COPY --from=build --chown=node:node /workspace/apps/cms ./apps/cms
 WORKDIR /workspace/apps/cms
 CMD ["pnpm", "start"]

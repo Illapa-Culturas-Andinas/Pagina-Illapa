@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { componentTypes } from '../../../../../packages/contracts/content.ts'
+import { componentTypes } from '@platform/contracts/content'
 import { adminOnly, isAdmin, signedIn } from '../../shared/access.ts'
 import { componentLabels } from '../../catalog/index.ts'
 import { slugify } from '../../shared/paths.ts'

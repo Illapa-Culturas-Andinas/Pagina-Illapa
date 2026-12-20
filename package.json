@@ -17,11 +17,13 @@
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
     "openapi:validate": "redocly lint packages/contracts/openapi.json packages/contracts/inquiry-v1.openapi.json packages/contracts/claim-v1.openapi.json",
+    "duplicates": "jscpd",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@redocly/cli": "2.64.1",
+    "jscpd": "5.4.4",
     "prettier": "^3.10.1"
   }
 }

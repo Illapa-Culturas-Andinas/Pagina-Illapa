@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Titled } from '../../../../../packages/contracts/content.ts'
+import type { Titled } from '@platform/contracts/content'
 
 /** Título de sección en dos líneas: entradilla ligera y título destacado. */
 export function SectionTitle({ kicker, heading, align = 'center' }: Titled & { align?: 'center' | 'start' }) {

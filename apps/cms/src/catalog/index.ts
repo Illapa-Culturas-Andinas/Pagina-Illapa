@@ -1,5 +1,5 @@
 import type { Block, Field } from 'payload'
-import { componentTypes, type Component, type ComponentType } from '../../../../packages/contracts/content.ts'
+import { componentTypes, type Component, type ComponentType } from '@platform/contracts/content'
 import { l, type Label } from '../shared/i18n.ts'
 import { campaigns } from './campaigns.ts'
 import { contact } from './contact.ts'

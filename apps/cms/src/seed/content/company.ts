@@ -1,4 +1,4 @@
-import type { SiteLocale } from '../../../../../packages/contracts/content.ts'
+import type { SiteLocale } from '@platform/contracts/content'
 
 /**
  * Datos de la empresa para la que se siembra la demostración. Es el único lugar del

@@ -106,14 +106,6 @@
     overflow-wrap: anywhere;
   }
 
-  .claim-sheet__done {
-    padding: 0.9rem 1rem;
-    border-radius: var(--radius-lg);
-    background: rgb(31 77 58 / 10%);
-    font-weight: 600;
-    color: var(--green-dark);
-  }
-
   /* Al imprimir queda solo la hoja. */
   @media print {
     .site-header,

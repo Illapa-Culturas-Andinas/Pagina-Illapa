@@ -1,6 +1,6 @@
 import { APIError, type CollectionConfig, type PayloadRequest } from 'payload'
 import { adminField, adminOnly, isAdmin, selfOrAdmin } from '../../shared/access.ts'
-import { brandName } from '../../shared/brand.ts'
+import { brandName, cmsPublicUrl } from '../../shared/brand.ts'
 import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
@@ -22,7 +22,7 @@ export const Users: CollectionConfig = {
     forgotPassword: {
       generateEmailSubject: () => `${brandName()} · restablecer contraseña / reset password / redefinir senha`,
       generateEmailHTML: args => {
-        const link = `${(process.env.CMS_PUBLIC_URL || 'http://localhost:3001').replace(/\/+$/, '')}/admin/reset/${args?.token}`
+        const link = `${cmsPublicUrl()}/admin/reset/${args?.token}`
         return `<p>Para elegir una contraseña nueva, abra este enlace (caduca en una hora):</p><p><a href="${link}">${link}</a></p><p>To choose a new password, open the link above (it expires in one hour).</p><p>Para escolher uma nova senha, abra o link acima (expira em uma hora).</p><p>Si no lo solicitó, ignore este mensaje.</p>`
       },
     },

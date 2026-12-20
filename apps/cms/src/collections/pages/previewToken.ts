@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac } from 'node:crypto'
+import { safeEqual } from '@platform/kernel/secret'
 
 /** Enlace de vista previa: firma `id.caducidad` con el secreto del CMS. La web lo
  * reenvía tal cual y nunca conoce el secreto; caduca solo. */
@@ -18,7 +19,5 @@ export function validPreviewToken(secret: string, id: number, token: unknown, no
   const [rawExpires, signature, ...rest] = token.split('.')
   const expires = Number(rawExpires)
   if (rest.length || !signature || !Number.isSafeInteger(expires) || expires * 1000 < now) return false
-  const expected = Buffer.from(sign(secret, id, expires))
-  const given = Buffer.from(signature)
-  return expected.length === given.length && timingSafeEqual(expected, given)
+  return safeEqual(sign(secret, id, expires), signature)
 }

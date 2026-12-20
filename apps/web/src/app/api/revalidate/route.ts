@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { bearerMatches } from '@platform/kernel/secret'
 import { revalidateTag } from 'next/cache'
 import { cmsCacheTag } from '../../../lib/cms'
 
@@ -7,11 +7,7 @@ import { cmsCacheTag } from '../../../lib/cms'
  * y la siguiente visita ya ve el contenido nuevo. Exige el secreto que comparten.
  */
 export async function POST(request: Request) {
-  const secret = process.env.REVALIDATE_SECRET ?? ''
-  const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? ''
-  const expected = Buffer.from(secret),
-    received = Buffer.from(given)
-  if (secret.length < 32 || expected.length !== received.length || !timingSafeEqual(expected, received))
+  if (!bearerMatches(request.headers.get('authorization'), process.env.REVALIDATE_SECRET, 32))
     return new Response(null, { status: 404 })
   revalidateTag(cmsCacheTag, { expire: 0 })
   return new Response(null, { status: 204 })

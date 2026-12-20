@@ -1,4 +1,4 @@
-import type { Campaign } from '../../../../../../packages/contracts/content.ts'
+import type { Campaign } from '@platform/contracts/content'
 import { dayCount, longDate, nightCount, price, type Messages } from '../../../lib/messages'
 import type { Market } from '../../../lib/site'
 import { Action } from '../../ui/action'

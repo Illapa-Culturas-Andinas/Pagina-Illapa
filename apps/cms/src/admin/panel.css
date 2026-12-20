@@ -245,16 +245,22 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   margin: 0;
 }
 .cms-copy select,
-.cms-template-preview select {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.5rem;
+/* Campos propios del panel, con el aspecto de los de Payload. */
+.cms-template-preview select,
+.cms-totp-login input,
+.cms-import textarea,
+.cms-assistant__form textarea {
   border: 1px solid var(--theme-elevation-150);
   border-radius: var(--style-radius-s);
   background: var(--theme-input-bg);
   color: var(--theme-text);
   font: inherit;
+}
+.cms-template-preview select {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
 }
 .cms-copy__error {
   color: var(--theme-error-500) !important;
@@ -463,11 +469,6 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   width: 8rem;
   min-height: 2.25rem;
   padding: 0.25rem 0.6rem;
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: var(--style-radius-s);
-  background: var(--theme-input-bg);
-  color: var(--theme-text);
-  font: inherit;
   letter-spacing: 0.2em;
 }
 .cms-two-factor .btn {
@@ -511,10 +512,6 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   width: 100%;
   margin-bottom: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: var(--style-radius-s);
-  background: var(--theme-input-bg);
-  color: var(--theme-text);
   font:
     0.8125rem/1.5 ui-monospace,
     monospace;
@@ -657,11 +654,6 @@ body[data-cms-template] #field-components .clipboard-action__popup {
 .cms-assistant__form textarea {
   flex: 1;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--theme-elevation-150);
-  border-radius: var(--style-radius-s);
-  background: var(--theme-input-bg);
-  color: inherit;
-  font: inherit;
   resize: vertical;
 }
 .cms-assistant-open {

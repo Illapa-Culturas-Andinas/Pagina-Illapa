@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { PublicPage, PublicSite } from '../../../../../packages/contracts/content.ts'
+import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { longDate, messagesFor, type Messages } from '../../lib/messages'
 import { apiUrl, type Market } from '../../lib/site'
 import { Blocks } from '../blocks'

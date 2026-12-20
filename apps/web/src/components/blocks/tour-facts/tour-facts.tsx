@@ -1,5 +1,5 @@
 import { nightCount } from '../../../lib/messages'
-import type { IconName } from '../../../../../../packages/contracts/content.ts'
+import type { IconName } from '@platform/contracts/content'
 import { Icon } from '../../ui/icon'
 import type { Block } from '../types'
 import './tour-facts.css'

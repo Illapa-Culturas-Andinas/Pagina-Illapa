@@ -1,6 +1,6 @@
 'use client'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import type { Claim, SiteLocale } from '../../../../../packages/contracts/content.ts'
+import type { Claim, SiteLocale } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import './inquiry-form.css'
 import './claim-form.css'
@@ -100,7 +100,7 @@ export function ClaimForm({
       ) : null
     return (
       <section className="claim-sheet" aria-live="polite">
-        <p className="claim-sheet__done" role="status">
+        <p className="claim-sheet__done form-done" role="status">
           {text.claimDone} {done.mailed ? text.claimDoneMail : text.claimDoneSave}
         </p>
         <div className="claim-sheet__paper">

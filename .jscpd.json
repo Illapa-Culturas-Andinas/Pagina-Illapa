@@ -1,0 +1,18 @@
+{
+  "path": ["apps/web/src", "apps/cms/src", "apps/api/src", "packages"],
+  "format": ["typescript", "tsx", "javascript", "css"],
+  "minTokens": 50,
+  "minLines": 5,
+  "threshold": 0.5,
+  "reporters": ["console"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/*.json",
+    "**/migrations/**",
+    "**/payload-types.ts",
+    "**/app/(payload)/**",
+    "**/seed/**"
+  ]
+}

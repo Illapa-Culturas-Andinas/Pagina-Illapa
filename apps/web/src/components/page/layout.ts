@@ -1,4 +1,4 @@
-import type { Component, ComponentType, PublicPage, TourFacts } from '../../../../../packages/contracts/content.ts'
+import type { Component, ComponentType, PublicPage, TourFacts } from '@platform/contracts/content'
 
 /**
  * Maquetación de una página según su plantilla. El CMS entrega los componentes en orden; la

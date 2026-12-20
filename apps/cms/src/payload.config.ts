@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readSmtp, smtpTransport } from '@platform/kernel/smtp'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
@@ -8,7 +9,7 @@ import { es } from 'payload/i18n/es'
 import { pt } from 'payload/i18n/pt'
 import { buildConfig } from 'payload'
 import sharp from 'sharp'
-import { brandName } from './shared/brand.ts'
+import { brandName, cmsPublicUrl } from './shared/brand.ts'
 import { Activity } from './collections/activity/index.ts'
 import { Categories } from './collections/categories/index.ts'
 import { Media } from './collections/media/index.ts'
@@ -24,11 +25,12 @@ import { inquiryEndpoints } from './inquiries/index.ts'
 import { publicEndpoints } from './public/endpoints.ts'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
+const smtp = readSmtp()
 
 export default buildConfig({
   secret: process.env.PAYLOAD_SECRET || '',
   // La sesión por cookie solo se acepta en peticiones que nacen del propio panel.
-  csrf: [(process.env.CMS_PUBLIC_URL || 'http://localhost:3001').replace(/\/+$/, '')],
+  csrf: [cmsPublicUrl()],
   admin: {
     user: Users.slug,
     importMap: { baseDir: dirname },
@@ -59,17 +61,12 @@ export default buildConfig({
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },
   endpoints: [...publicEndpoints, ...inquiryEndpoints, ...claimEndpoints, ...assistantEndpoints],
   // Correo (recuperación de contraseña). Sin SMTP_HOST no se envía nada: Payload lo deja en el registro.
-  email: process.env.SMTP_HOST
+  email: smtp
     ? nodemailerAdapter({
-        defaultFromAddress: process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@localhost',
+        defaultFromAddress: smtp.from ?? 'no-reply@localhost',
         defaultFromName: `${brandName()} CMS`,
         skipVerify: true, // el CMS arranca aunque el servidor de correo no responda en ese momento
-        transportOptions: {
-          host: process.env.SMTP_HOST,
-          port: Number(process.env.SMTP_PORT || 587),
-          secure: process.env.SMTP_PORT === '465',
-          auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
-        },
+        transportOptions: smtpTransport(smtp),
       })
     : undefined,
   editor: lexicalEditor(),

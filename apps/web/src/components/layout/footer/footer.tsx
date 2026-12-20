@@ -1,4 +1,4 @@
-import type { PublicSite } from '../../../../../../packages/contracts/content.ts'
+import type { PublicSite } from '@platform/contracts/content'
 import type { Messages } from '../../../lib/messages'
 import { externalProps } from '../../ui/action'
 import { Icon } from '../../ui/icon'
