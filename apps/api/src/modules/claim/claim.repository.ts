@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Pool } from 'pg'
-import { IdempotencyConflict } from '../inquiry/store.js'
-import type { Claim, ClaimRecord } from './contract.js'
+import { IdempotencyConflict } from '../../core/database.js'
+import type { Hasher } from '../../core/hasher.js'
+import type { Claim, ClaimRecord } from './claim.contract.js'
 
 /** Orden fijo de los campos: el orden de las propiedades del JSON no forma parte de la identidad. */
 const fields: (keyof Claim)[] = [
@@ -54,15 +55,15 @@ export type ClaimMail = { record: ClaimRecord; what: 'copy' | 'answer' }
  * El libro de reclamaciones. Cada hoja recibe un número correlativo por año y no se borra;
  * la respuesta del proveedor se registra una sola vez.
  */
-export class ClaimStore {
+export class ClaimRepository {
   constructor(
     private readonly pool: Pool,
-    private readonly hash: (value: string) => string,
+    private readonly hasher: Hasher,
   ) {}
 
   async capture(body: Claim, key: string): Promise<Pick<ClaimRecord, 'id' | 'number' | 'createdAt'>> {
-    const keyHash = this.hash(key)
-    const bodyHash = this.hash(JSON.stringify(fields.map(field => body[field] ?? null)))
+    const keyHash = this.hasher.hash(key)
+    const bodyHash = this.hasher.hash(JSON.stringify(fields.map(field => body[field] ?? null)))
     const client = await this.pool.connect()
     try {
       await client.query('BEGIN')

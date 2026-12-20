@@ -1,5 +1,5 @@
 import type { Pool } from 'pg'
-import type { Inquiry } from './contract.js'
+import type { Inquiry } from './inquiry.contract.js'
 
 /** Implement only after Sales destination approval. Must honor AbortSignal and deduplicate id. */
 export interface InquiryDelivery {

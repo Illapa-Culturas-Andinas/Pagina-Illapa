@@ -5,12 +5,13 @@ import pg from 'pg'
 import { randomUUID } from 'node:crypto'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
-import { readConfig } from '../dist/modules/inquiry/config.js'
-import { openapi } from '../dist/modules/inquiry/contract.js'
-import { InquiryStore } from '../dist/modules/inquiry/store.js'
-import { OutboxWorker } from '../dist/modules/inquiry/delivery.js'
-import { ClaimStore } from '../dist/modules/claim/store.js'
-import { openapi as claimApi } from '../dist/modules/claim/contract.js'
+import { readConfig } from '../dist/core/config.js'
+import { openapi } from '../dist/modules/inquiry/inquiry.contract.js'
+import { InquiryRepository } from '../dist/modules/inquiry/inquiry.repository.js'
+import { Hasher } from '../dist/core/hasher.js'
+import { OutboxWorker } from '../dist/modules/inquiry/inquiry.outbox.js'
+import { ClaimRepository } from '../dist/modules/claim/claim.repository.js'
+import { openapi as claimApi } from '../dist/modules/claim/claim.contract.js'
 import { migrate } from '../scripts/migrate.mjs'
 
 // The suite restarts listeners on one mandated port. Do not reuse sockets from a closed server.
@@ -128,7 +129,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
       (await pool.query("SELECT count(*) FROM inquiry.outbox WHERE state='pending' AND attempts=0")).rows[0].count,
       '2',
     )
-    const store = new InquiryStore(pool, config.hashSecret)
+    const store = new InquiryRepository(pool, new Hasher(config.hashSecret))
     const delivered = new Set()
     // Test-only adapter: no production network transport exists.
     const adapter = {
@@ -305,7 +306,7 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
       'el libro no se borra',
     )
     // Correos: primero la copia de cada hoja y después la respuesta; un fallo se reintenta.
-    const claims = new ClaimStore(pool, value => store.hash(value))
+    const claims = new ClaimRepository(pool, new Hasher(config.hashSecret))
     const mails = []
     while (await claims.mailOne(async mail => void mails.push(`${mail.what} ${mail.record.number.slice(5)}`)));
     assert.equal(mails.filter(m => m.startsWith('copy')).length, 9)

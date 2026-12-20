@@ -1,6 +1,6 @@
-import { smtp, type NotifyConfig } from '../inquiry/notify.js'
-import type { ClaimRecord } from './contract.js'
-import type { ClaimMail } from './store.js'
+import { mailTransport, type MailConfig } from '../../core/mail.client.js'
+import type { ClaimRecord } from './claim.contract.js'
+import type { ClaimMail } from './claim.repository.js'
 
 /** Datos del proveedor que encabezan la hoja: razón social, RUC y domicilio, en una línea. */
 export const readProvider = (env = process.env) => env.CLAIM_PROVIDER?.trim() || undefined
@@ -119,8 +119,8 @@ export function claimMessage({ record, what }: ClaimMail, provider?: string) {
 }
 
 /** Envío por SMTP al consumidor, con copia oculta a la empresa. */
-export function claimMailer(config: NotifyConfig, provider?: string) {
-  const transport = smtp(config)
+export function claimMailer(config: MailConfig, provider?: string) {
+  const transport = mailTransport(config)
   return async (mail: ClaimMail) => {
     await transport.sendMail({
       from: config.from,

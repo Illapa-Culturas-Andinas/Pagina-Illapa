@@ -112,8 +112,11 @@ apps/web/src/
   app/             Rutas
 
 apps/api/src/
-  bootstrap/       Arranque y cabeceras
-  modules/         Un módulo por capacidad: inquiry/, health/
+  bootstrap/       Arranque del servidor
+  core/            Global: configuración, base de datos, errores, correo y las políticas comunes
+                   (token del panel, puerta de los formularios públicos)
+  modules/         Un módulo por capacidad: inquiry/, claim/, health/. Dentro, un archivo por capa:
+                   contrato, controlador, servicio, repositorio, cliente de correo y trabajo periódico
 ```
 
 Cambiar un color, una tipografía o un espaciado de toda la web es editar `styles/tokens.css`. Cambiar cómo se ve un componente es editar su carpeta; nada más depende de ella.

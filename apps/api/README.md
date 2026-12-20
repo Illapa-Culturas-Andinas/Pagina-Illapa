@@ -1,17 +1,32 @@
 # @platform/api
 
-API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Hoy tiene una capacidad: las **consultas** que envía el formulario de la web.
+API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Tiene dos capacidades: las **consultas** que envía el formulario de la web y el **libro de reclamaciones**.
 
 ```text
 src/
-  bootstrap/            arranque: servidor, cola de entrega y respuesta uniforme de errores
+  bootstrap/            arranque del servidor
+  core/                 común a todos los módulos: configuración, base de datos, respuesta uniforme de
+                        errores, correo saliente y políticas (token del panel, puerta de los formularios)
   modules/
-    inquiry/            consultas: validación, almacenamiento, lectura para el panel y aviso por correo
+    inquiry/            consultas
+    claim/              libro de reclamaciones
     health/             comprobación de estado
 migrations/             esquema de la base (SQL versionado)
 scripts/                migrar y purgar consultas antiguas
 tests/                  unitarias y de integración
 ```
+
+Cada módulo tiene un archivo por capa, con el mismo nombre en todos:
+
+| Archivo           | Qué hace                                                                 |
+| ----------------- | ------------------------------------------------------------------------ |
+| `*.contract.ts`   | Tipos y validación contra el contrato OpenAPI de `@platform/contracts`   |
+| `*.controller.ts` | Rutas HTTP: valida la petición, aplica las políticas y llama al servicio |
+| `*.service.ts`    | Reglas de la capacidad y traducción de fallos a códigos estables         |
+| `*.repository.ts` | Acceso a PostgreSQL; nada más ejecuta SQL                                |
+| `*.mail.ts`       | Cliente de correo: qué mensaje se envía                                  |
+| `*.job.ts`        | Trabajo periódico (entregar y reintentar correos)                        |
+| `*.module.ts`     | Módulo de Nest que une lo anterior                                       |
 
 El contrato está en `packages/contracts/inquiry-v1.openapi.json`: la API valida cada consulta contra él.
 
@@ -30,6 +45,7 @@ Libro de reclamaciones (`src/modules/claim`, contrato en `packages/contracts/cla
 pnpm --filter @platform/api dev        # puerto 3002
 pnpm --filter @platform/api migrate    # crea o actualiza el esquema
 pnpm --filter @platform/api test
+pnpm --filter @platform/api test:integration   # contra un PostgreSQL desechable (ver el paso del CI)
 ```
 
 Las variables están descritas en `apps/api/.env.example`.

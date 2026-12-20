@@ -1,41 +1,18 @@
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify'
+import type { FastifyInstance } from 'fastify'
 import { AppModule } from '../app.module.js'
-import { HttpException, Module, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common'
-import { Pool } from 'pg'
-import { readConfig, type InquiryConfig } from '../modules/inquiry/config.js'
-import { OutboxWorker } from '../modules/inquiry/delivery.js'
-import { mailDelivery, readNotifyConfig } from '../modules/inquiry/notify.js'
-import { InquiryStore } from '../modules/inquiry/store.js'
-import { INQUIRY_CONFIG, INQUIRY_STORE, InquiryController, installInquiryHooks } from '../modules/inquiry/http.js'
-import { ApiFault } from '../shared/fault.js'
-import { ClaimController, CLAIM_MAIL, CLAIM_STORE } from '../modules/claim/http.js'
-import { claimMailer, readProvider } from '../modules/claim/notify.js'
-import { ClaimStore } from '../modules/claim/store.js'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import { readConfig, type ApiConfig } from '../core/config.js'
+import { faultFilter } from '../core/fault.js'
+import type { Hasher } from '../core/hasher.js'
+import { installSubmissionGate } from '../core/submission.policy.js'
+import { HASHER } from '../core/tokens.js'
+import { claimPath } from '../modules/claim/claim.controller.js'
+import { inquiryPath } from '../modules/inquiry/inquiry.controller.js'
 
-export async function createApp(config: InquiryConfig = readConfig()) {
-  const pool = config.enabled
-    ? new Pool({ connectionString: config.databaseUrl, max: 10, connectionTimeoutMillis: 3000, query_timeout: 10000 })
-    : null
-  // Idle pool failures must not become unhandled errors containing database metadata.
-  pool?.on('error', () => {})
-  const store = pool ? new InquiryStore(pool, config.hashSecret!) : null
-  const notify = pool ? readNotifyConfig() : undefined
-  const claims = pool && store ? new ClaimStore(pool, value => store.hash(value)) : null
-  @Module({
-    imports: [AppModule],
-    controllers: [InquiryController, ClaimController],
-    providers: [
-      { provide: INQUIRY_CONFIG, useValue: config },
-      { provide: INQUIRY_STORE, useValue: store },
-      { provide: CLAIM_STORE, useValue: claims },
-      { provide: CLAIM_MAIL, useValue: Boolean(notify) },
-    ],
-  })
-  class ApiModule {}
+export async function createApp(config: ApiConfig = readConfig()) {
   const app = await NestFactory.create<NestFastifyApplication>(
-    ApiModule,
+    AppModule.with(config),
     new FastifyAdapter({
       bodyLimit: 16384,
       requestTimeout: 15000,
@@ -44,44 +21,14 @@ export async function createApp(config: InquiryConfig = readConfig()) {
     }),
     { logger: false },
   )
-  const server = app.getHttpAdapter().getInstance() as FastifyInstance
-  installInquiryHooks(server, config, store)
-  // Aviso a ventas: un trabajador vacía la cola de entrega cada pocos segundos y reintenta lo que falle.
-  if (pool && notify) {
-    const worker = new OutboxWorker(pool, mailDelivery(notify))
-    // El libro de reclamaciones envía por el mismo servidor la copia de cada hoja y su respuesta.
-    const send = claimMailer(notify, readProvider())
-    const timer = setInterval(() => {
-      void (async () => {
-        try {
-          while (await worker.runOne());
-          while (claims && (await claims.mailOne(send)));
-        } catch {
-          /* se reintenta en la siguiente vuelta */
-        }
-      })()
-    }, 15000)
-    timer.unref()
-    server.addHook('onClose', async () => {
-      clearInterval(timer)
-    })
-  }
-  if (pool)
-    server.addHook('onClose', async () => {
-      await pool.end()
-    })
-  const filter: ExceptionFilter = {
-    catch(error: unknown, host: ArgumentsHost) {
-      const reply = host.switchToHttp().getResponse<FastifyReply>()
-      // Never serialize framework exceptions, SQL errors or submitted values.
-      const rawStatus = error instanceof HttpException ? error.getStatus() : 503
-      const status = error instanceof ApiFault || [400, 403, 404, 413, 415].includes(rawStatus) ? rawStatus : 503
-      void reply.code(status).send({
-        code: error instanceof ApiFault ? error.code : status === 503 ? 'temporarily_unavailable' : 'invalid_request',
-      })
-    },
-  }
-  app.useGlobalFilters(filter)
+  // Los dos registros públicos pasan la misma puerta: consultas y libro de reclamaciones.
+  installSubmissionGate(
+    app.getHttpAdapter().getInstance() as FastifyInstance,
+    config,
+    app.get<Hasher | null>(HASHER),
+    [inquiryPath, claimPath].map(path => `/${path}`),
+  )
+  app.useGlobalFilters(faultFilter)
   await app.init()
   return app
 }

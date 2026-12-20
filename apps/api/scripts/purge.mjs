@@ -1,7 +1,8 @@
 import pg from 'pg'
 import process from 'node:process'
-import { readConfig } from '../dist/modules/inquiry/config.js'
-import { InquiryStore } from '../dist/modules/inquiry/store.js'
+import { readConfig } from '../dist/core/config.js'
+import { Hasher } from '../dist/core/hasher.js'
+import { InquiryRepository } from '../dist/modules/inquiry/inquiry.repository.js'
 
 let pool
 try {
@@ -10,7 +11,7 @@ try {
     process.stdout.write('Inquiry purge disabled\n')
   } else {
     pool = new pg.Pool({ connectionString: config.databaseUrl, connectionTimeoutMillis: 3000 })
-    const count = await new InquiryStore(pool, config.hashSecret).purge(config.retentionDays)
+    const count = await new InquiryRepository(pool, new Hasher(config.hashSecret)).purge(config.retentionDays)
     process.stdout.write(`Inquiry purge count: ${count}\n`)
   }
 } catch {

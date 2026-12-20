@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { validateAnswer, validateClaim } from '../dist/modules/claim/contract.js'
-import { claimMessage, claimSheet } from '../dist/modules/claim/notify.js'
+import { validateAnswer, validateClaim } from '../dist/modules/claim/claim.contract.js'
+import { claimMessage, claimSheet } from '../dist/modules/claim/claim.mail.js'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
-import { readConfig } from '../dist/modules/inquiry/config.js'
+import { readConfig } from '../dist/core/config.js'
 
 const claim = {
   siteId: 'fixture',
