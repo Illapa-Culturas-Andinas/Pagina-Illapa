@@ -8,6 +8,7 @@ import * as migration_20261216_180755_ruc_del_sitio from './20261216_180755_ruc_
 import * as migration_20261216_201917_componente_equipo from './20261216_201917_componente_equipo';
 import * as migration_20261219_155711_componente_campanas from './20261219_155711_componente_campanas';
 import * as migration_20261220_154415_componente_resenas from './20261220_154415_componente_resenas';
+import * as migration_20261220_190000_limite_de_intentos from './20261220_190000_limite_de_intentos';
 
 export const migrations = [
   {
@@ -59,5 +60,10 @@ export const migrations = [
     up: migration_20261220_154415_componente_resenas.up,
     down: migration_20261220_154415_componente_resenas.down,
     name: '20261220_154415_componente_resenas'
+  },
+  {
+    up: migration_20261220_190000_limite_de_intentos.up,
+    down: migration_20261220_190000_limite_de_intentos.down,
+    name: '20261220_190000_limite_de_intentos'
   },
 ];

@@ -83,3 +83,32 @@ Con `OTEL_EXPORTER_OTLP_ENDPOINT` la API envía trazas por OTLP (HTTP) a ese col
 | `ServicioExternoFalla`    | Más de la mitad de las llamadas a un servicio fallan.    | El `outcome` y el estado de ese servicio. Las reseñas se ocultan solas. |
 | `TrabajoFalla`            | Un trabajo falla más de 3 veces en 15 minutos.           | Líneas `job failed`; lo habitual es el servidor de correo.              |
 | `BucleDeEventosRetrasado` | El proceso va con más de 200 ms de retraso.              | CPU del contenedor y peticiones por minuto.                             |
+
+## Límites de peticiones
+
+| Qué se limita                      | Tope por defecto               | Variable                  | Dónde se cuenta            |
+| ---------------------------------- | ------------------------------ | ------------------------- | -------------------------- |
+| Formularios públicos               | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | PostgreSQL, base de la API |
+| Mensajes al asistente              | 60 por hora y persona          | `ASSISTANT_MESSAGE_LIMIT` | PostgreSQL, base de la API |
+| Consultas de reseñas a cada fuente | 200 al día                     | `REVIEWS_DAILY_LIMIT`     | PostgreSQL, base de la API |
+| Inicio de sesión del panel         | 20 cada 10 minutos y visitante | `LOGIN_RATE_LIMIT`        | PostgreSQL, base del CMS   |
+| Pedir una contraseña nueva         | 5 por hora y visitante         | —                         | PostgreSQL, base del CMS   |
+| Lectura pública del CMS            | 600 por minuto y origen        | `PUBLIC_RATE_LIMIT`       | Memoria de cada proceso    |
+| Lectura de reseñas                 | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | Memoria de cada proceso    |
+
+Los que se cuentan en PostgreSQL valen lo mismo con una réplica que con varias y sobreviven a un reinicio. Delante de cada uno va una ventana en memoria: quien ya agotó su cupo no llega a la base. Si la base no responde, decide esa ventana y queda la línea `shared limit unavailable` en el registro.
+
+La clave de un visitante es una huella de su IP, nunca la IP. Las ventanas vencidas se borran cada minuto. Además, una cuenta del panel se bloquea 10 minutos tras 5 contraseñas erróneas.
+
+## Base de datos y disco
+
+Lo que impide que la base o el disco crezcan sin control:
+
+- **Registros de los contenedores**: rotan, con 5 archivos de 10 MB por servicio como máximo.
+- **Memoria**: cada servicio tiene un tope (`POSTGRES_MEMORY`, `CMS_MEMORY`, `API_MEMORY`, `WEB_MEMORY`); si lo supera, se reinicia él y no cae el servidor. Los valores por defecto suman unos 5 GB con Prometheus.
+- **Consultas**: una consulta de la API se corta a los 10 segundos y una del CMS a los 30; una transacción abandonada, al minuto. Las de más de 2 segundos quedan en el registro de PostgreSQL.
+- **Conexiones**: la API y el CMS abren como mucho 10 cada uno, de las 100 que admite PostgreSQL.
+- **Consultas de clientes**: con `INQUIRY_RETENTION_DAYS`, la API borra cada hora las ya entregadas con más de esos días, y con ellas la constancia de uso del asistente. **Sin valor no se borra nada**: el plazo es una decisión de la empresa.
+- **Libro de reclamaciones**: no se borra; la ley obliga a conservarlo.
+- **Versiones de páginas**: 25 por página como máximo.
+- **Caché de la web**: cada lectura del CMS se reutiliza 60 segundos (`CMS_CACHE_SECONDS`) y se descarta al publicar. Solo se guardan respuestas correctas.

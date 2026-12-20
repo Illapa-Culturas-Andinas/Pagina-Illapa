@@ -5,6 +5,7 @@ import { brandName, cmsPublicUrl } from '../../shared/brand.ts'
 import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
+import { limitAttempts } from '../../shared/rateLimit.ts'
 import { requireSecondStep, twoFactorEndpoints, twoFactorFields } from './twoFactor.ts'
 
 const activity = tracked('users')
@@ -48,6 +49,7 @@ export const Users: CollectionConfig = {
     delete: adminOnly,
   },
   hooks: {
+    beforeOperation: [limitAttempts],
     beforeLogin: [requireSecondStep],
     afterLogin: [trackLogin],
     afterChange: activity.afterChange,

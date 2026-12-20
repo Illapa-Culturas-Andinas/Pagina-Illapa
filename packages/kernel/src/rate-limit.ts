@@ -42,3 +42,66 @@ export class FixedWindowLimiter {
     return ++current.count <= limit
   }
 }
+
+/** Una consulta parametrizada a PostgreSQL, como la de `pg.Pool`. */
+export type LimitQuery = (text: string, values: unknown[]) => Promise<{ rows: unknown[] }>
+
+export interface SharedLimiterOptions extends LimiterOptions {
+  /** Tabla de ventanas (`key text PRIMARY KEY, count integer, until timestamptz`), con su esquema si lo tiene. */
+  table: string
+  /** La consulta a la base; sin ella el límite es solo el del proceso. */
+  query: LimitQuery | null
+  /** Aviso de que la base no respondió: el límite sigue con la ventana del proceso. */
+  failed?: (error: unknown) => void
+}
+
+/**
+ * Límite de peticiones por clave compartido entre procesos: la cuenta vive en una tabla de
+ * PostgreSQL, así que vale lo mismo con una réplica que con varias y sobrevive a un reinicio.
+ *
+ * Delante va la ventana del proceso: quien ya la agotó no llega a la base, de modo que una
+ * avalancha no se convierte en escrituras. Si la base no responde, decide esa ventana.
+ */
+export class SharedLimiter {
+  private readonly local: FixedWindowLimiter
+  private readonly limit: number
+  private readonly windowMs: number
+  private readonly count: string
+  private readonly expired: string
+
+  constructor(private readonly options: SharedLimiterOptions) {
+    if (!/^[a-z_]+(\.[a-z_]+)?$/.test(options.table)) throw new Error('Invalid limiter table')
+    this.local = new FixedWindowLimiter(options)
+    this.limit = options.limit
+    this.windowMs = options.windowMs ?? 60_000
+    // Una sola sentencia atómica: abre la ventana, la reinicia si venció o suma una petición.
+    this.count = `INSERT INTO ${options.table} AS w (key, count, until)
+      VALUES ($1, 1, now() + $2 * interval '1 millisecond')
+      ON CONFLICT (key) DO UPDATE SET
+        count = CASE WHEN w.until <= now() THEN 1 ELSE w.count + 1 END,
+        until = CASE WHEN w.until <= now() THEN excluded.until ELSE w.until END
+      RETURNING count`
+    this.expired = `DELETE FROM ${options.table} WHERE until <= now()`
+  }
+
+  /** `true` si la petición cabe en la ventana actual de su clave. */
+  async allow(key: string, limit = this.limit): Promise<boolean> {
+    if (!this.local.allow(key, Date.now(), limit)) return false
+    const { query, failed } = this.options
+    if (!query) return true
+    try {
+      const { rows } = await query(this.count, [key, this.windowMs])
+      return Number((rows[0] as { count: unknown }).count) <= limit
+    } catch (error) {
+      failed?.(error)
+      return true
+    }
+  }
+
+  /** Borra las ventanas vencidas, para que la tabla no crezca; devuelve cuántas. */
+  async purge(): Promise<number> {
+    if (!this.options.query) return 0
+    const result = (await this.options.query(this.expired, [])) as { rowCount?: number | null }
+    return result.rowCount ?? 0
+  }
+}

@@ -1,6 +1,7 @@
-import { FixedWindowLimiter } from '@platform/kernel/rate-limit'
+import type { SharedLimiter } from '@platform/kernel/rate-limit'
 import type { ReviewsConfig } from '../../core/config.js'
 import { ApiFault } from '../../core/fault.js'
+import { Limits } from '../../core/limits.js'
 import { log } from '../../core/log.js'
 import { UpstreamError } from '../../core/upstream.js'
 import type { GooglePlacesClient } from './google.client.js'
@@ -16,11 +17,12 @@ const day = 24 * 60 * 60 * 1000
 
 /**
  * Reseñas de un lugar, pedidas a su fuente en el momento. Solo para los lugares permitidos,
- * con un tope diario de consultas por fuente; las peticiones iguales que coinciden en el tiempo
+ * con un tope diario de consultas por fuente (compartido entre réplicas y a salvo de reinicios:
+ * cada consulta se paga); las peticiones iguales que coinciden en el tiempo
  * comparten una sola consulta.
  */
 export class ReviewsService {
-  private readonly daily: FixedWindowLimiter
+  private readonly daily: SharedLimiter
   private readonly running = new Map<string, Promise<ReviewsPage>>()
 
   constructor(
@@ -28,8 +30,9 @@ export class ReviewsService {
     private readonly google: GooglePlacesClient | null,
     private readonly tripadvisor: TripadvisorClient | null,
     private readonly memory = new ReviewsMemory(),
+    limits = new Limits(),
   ) {
-    this.daily = new FixedWindowLimiter({ limit: config.dailyLimit, windowMs: day })
+    this.daily = limits.limiter({ limit: config.dailyLimit, windowMs: day })
   }
 
   async page(query: ReviewsQuery): Promise<ReviewsPage> {
@@ -45,8 +48,12 @@ export class ReviewsService {
     const running = this.running.get(key)
     if (running) return running
 
-    if (!this.daily.allow(query.source)) throw new ApiFault('rate_limited', 429)
-    const work = this.fetch(query)
+    const work = this.daily
+      .allow(`reviews:${query.source}`)
+      .then(allowed => {
+        if (!allowed) throw new ApiFault('rate_limited', 429)
+        return this.fetch(query)
+      })
       .then(page => {
         if (seconds) this.memory.keep(key, page, seconds)
         return page

@@ -94,7 +94,7 @@ export interface components {
         };
         Error: {
             /** @enum {unknown} */
-            code: "invalid_request" | "forbidden" | "not_found" | "busy" | "assistant_off" | "assistant_failed" | "timeout" | "temporarily_unavailable";
+            code: "invalid_request" | "forbidden" | "not_found" | "busy" | "rate_limited" | "assistant_off" | "assistant_failed" | "timeout" | "temporarily_unavailable";
         };
     };
     responses: {
@@ -240,6 +240,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             502: components["responses"]["Error"];
             503: components["responses"]["Error"];
             504: components["responses"]["Error"];

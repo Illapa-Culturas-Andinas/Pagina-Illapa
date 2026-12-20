@@ -75,7 +75,14 @@ export default buildConfig({
   db: postgresAdapter({
     push: false,
     migrationDir: path.resolve(dirname, 'migrations'),
-    pool: { connectionString: process.env.DATABASE_URL || '', connectionTimeoutMillis: 5000 },
+    pool: {
+      connectionString: process.env.DATABASE_URL || '',
+      connectionTimeoutMillis: 5000,
+      // Una consulta colgada o una transacción abandonada no retienen una conexión para siempre.
+      // DB_STATEMENT_TIMEOUT_MS=0 lo desactiva (las migraciones pueden tardar más).
+      statement_timeout: Math.max(0, Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? 30_000) || 0),
+      idle_in_transaction_session_timeout: 60_000,
+    },
   }),
   sharp,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },

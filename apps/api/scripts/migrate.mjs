@@ -63,6 +63,14 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       const missing = await client.query("SELECT to_regclass('assistant.audit') AS audit")
       if (!missing.rows[0].audit) throw new Error('Inconsistent schema')
     }
+    // Versión 4: ventanas de los límites de peticiones, compartidas entre réplicas.
+    const limits = await client.query("SELECT to_regclass('limits.schema_version') AS version")
+    if (direction === 'down' ? limits.rows[0].version : !limits.rows[0].version) {
+      await client.query(await readFile(new URL(`../migrations/004-limits.${direction}.sql`, import.meta.url), 'utf8'))
+    } else if (direction === 'up') {
+      const missing = await client.query("SELECT to_regclass('limits.windows') AS windows")
+      if (!missing.rows[0].windows) throw new Error('Inconsistent schema')
+    }
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK')
