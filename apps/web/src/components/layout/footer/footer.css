@@ -154,6 +154,12 @@
   }
 
   @media (width < 40rem) {
+    /* En teléfonos las columnas se apilan: la rejilla ancha no cabe y desplazaría la página. */
+    .site-footer__grid {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+
     .whatsapp-float__bubble {
       display: none;
     }
