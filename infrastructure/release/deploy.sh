@@ -1,0 +1,51 @@
+#!/bin/sh
+# Despliega una versión publicada en este servidor: baja sus imágenes, comprueba su firma, hace un
+# respaldo, las fija por digest en el .env y recrea los servicios. Si no arrancan sanos, vuelve a las
+# imágenes anteriores. Se ejecuta en la carpeta del repositorio, en la etiqueta de esa versión:
+#   sh infrastructure/release/deploy.sh 1.4.0
+# El .env necesita RELEASE_REGISTRY, y el servidor, `docker login` en ese registro.
+# Volver atrás cambia las imágenes, no la base: las migraciones ya aplicadas se quedan (ver docs/OPERACION.md).
+set -eu
+version="${1:?Indique la versión, p. ej. 1.4.0}"
+echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "versión no válida: $version" >&2; exit 1; }
+cd "$(dirname "$0")/../.."
+. infrastructure/release/tools.sh
+env_file="${RELEASE_ENV_FILE:-.env}"
+public_key="${RELEASE_PUBLIC_KEY:-infrastructure/release/cosign.pub}"
+[ -f "$public_key" ] || { echo "falta la clave pública de firma ($public_key)" >&2; exit 1; }
+registry="$(sed -n 's/^RELEASE_REGISTRY=//p' "$env_file" | tail -1)"
+[ -n "$registry" ] || { echo "defina RELEASE_REGISTRY en $env_file" >&2; exit 1; }
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# Nada cambia en el servidor hasta que las cuatro imágenes están bajadas y con firma válida.
+for target in $images; do
+  ref="$registry/$target"
+  docker pull --quiet "$ref:$version" > /dev/null
+  pinned="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref:$version" | grep -F "$ref@" | head -1)"
+  [ -n "$pinned" ] || { echo "no se pudo leer el digest de $ref:$version" >&2; exit 1; }
+  # shellcheck disable=SC2086
+  RELEASE_DOCKER_ARGS="${RELEASE_DOCKER_ARGS:-} -v $(realpath "$public_key"):/cosign.pub:ro" \
+    tool "$COSIGN_IMAGE" verify --key /cosign.pub --insecure-ignore-tlog=true ${COSIGN_FLAGS:-} "$pinned" > /dev/null 2>"$work/verify" \
+    || { cat "$work/verify" >&2; echo "firma no válida: $pinned. No se despliega." >&2; exit 1; }
+  echo "$(echo "$target" | tr '[:lower:]' '[:upper:]')_IMAGE=$pinned" >> "$work/images"
+done
+
+# Respaldo antes de cambiar nada, si la plataforma ya está en marcha.
+if [ -n "$(docker compose ps --quiet --status running backup 2> /dev/null)" ]; then
+  docker compose exec -T backup sh /scripts/backup.sh
+fi
+
+cp -p "$env_file" "$env_file.previous"
+{ grep -Ev '^(CMS|WEB|API|BACKUP)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
+cat "$work/env" > "$env_file"
+
+if docker compose up -d --no-build --wait --wait-timeout "${RELEASE_WAIT_SECONDS:-600}"; then
+  echo "desplegada la versión $version"
+else
+  echo "la versión $version no arrancó sana: se vuelve a la anterior" >&2
+  docker compose ps -a >&2 || true
+  cat "$env_file.previous" > "$env_file"
+  docker compose up -d --no-build --wait --wait-timeout "${RELEASE_WAIT_SECONDS:-600}" >&2 || echo "la versión anterior tampoco arrancó sana: revise docker compose ps" >&2
+  exit 1
+fi

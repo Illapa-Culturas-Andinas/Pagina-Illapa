@@ -11,9 +11,10 @@ x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: '5' }
 
-# Las tres imágenes salen del mismo Dockerfile; cada servicio usa la suya.
+# Las imágenes salen del mismo Dockerfile; cada servicio usa la suya. En un servidor, las variables
+# *_IMAGE fijan las publicadas (infrastructure/release/deploy.sh); en local se construyen.
 x-app: &app
-  image: platform-cms:local
+  image: ${CMS_IMAGE:-platform-cms:local}
   build: { context: ., target: cms }
   restart: unless-stopped
   logging: *logging
@@ -24,7 +25,7 @@ x-app: &app
 x-web: &web
   <<: *app
   mem_limit: ${WEB_MEMORY:-512m}
-  image: platform-web:local
+  image: ${WEB_IMAGE:-platform-web:local}
   build: { context: ., target: web }
   depends_on:
     cms: { condition: service_healthy }
@@ -95,7 +96,7 @@ services:
   # Se ejecuta en cada `up`, es idempotente y termina; nada arranca si falla. Es el único paso
   # que corre como root, y solo para dejar el volumen de imágenes a nombre del usuario `node`.
   migrate:
-    image: platform-cms:local
+    image: ${CMS_IMAGE:-platform-cms:local}
     build: { context: ., target: cms }
     restart: 'no'
     logging: *logging
@@ -117,7 +118,7 @@ services:
 
   # Esquema de la base propia de la API.
   migrate-api:
-    image: platform-api:local
+    image: ${API_IMAGE:-platform-api:local}
     build: { context: ., target: api }
     restart: 'no'
     logging: *logging
@@ -182,7 +183,7 @@ services:
   api:
     <<: *app
     mem_limit: ${API_MEMORY:-512m}
-    image: platform-api:local
+    image: ${API_IMAGE:-platform-api:local}
     build: { context: ., target: api }
     depends_on:
       migrate-api: { condition: service_completed_successfully }
@@ -265,7 +266,7 @@ services:
 
   # Respaldos programados de las dos bases y de las imágenes (infrastructure/backup).
   backup:
-    image: platform-backup:local
+    image: ${BACKUP_IMAGE:-platform-backup:local}
     build: { context: ., target: backup }
     restart: unless-stopped
     logging: *logging

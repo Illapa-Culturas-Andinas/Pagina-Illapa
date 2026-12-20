@@ -1,0 +1,103 @@
+name: Publicación
+
+# Una etiqueta vX.Y.Z publica esa versión (imágenes firmadas, con su inventario de componentes) y la
+# despliega en preproducción si está configurada. Producción se despliega a mano, eligiendo una versión
+# ya publicada: lanzar el flujo es la aprobación. Ver «Versiones y despliegue» en docs/OPERACION.md.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versión ya publicada, sin la «v» (por ejemplo 1.4.0)
+        required: true
+      environment:
+        description: Dónde se despliega
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+# Una publicación o un despliegue cada vez, y ninguno se corta a medias.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: La etiqueta, package.json y el registro de cambios dicen la misma versión
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          grep -Fq "\"version\": \"$version\"," package.json || { echo "::error::package.json no dice $version"; exit 1; }
+          grep -Fq "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md no tiene la sección [$version]"; exit 1; }
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Construir, subir, escanear y firmar
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          [ -n "$COSIGN_PRIVATE_KEY" ] || { echo '::error::Falta el secreto COSIGN_PRIVATE_KEY'; exit 1; }
+          # Credenciales y constructor propios de esta ejecución: no quedan en el runner.
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+          mkdir -p "$DOCKER_CONFIG"
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --name "release-$GITHUB_RUN_ID" --driver docker-container > /dev/null
+          export BUILDX_BUILDER="release-$GITHUB_RUN_ID"
+          RELEASE_REGISTRY="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" sh infrastructure/release/publish.sh
+      - name: Limpieza
+        if: always()
+        run: |
+          DOCKER_CONFIG="$RUNNER_TEMP/docker" docker buildx rm --force "release-$GITHUB_RUN_ID" || true
+          rm -rf "$RUNNER_TEMP/docker"
+
+  deploy:
+    needs: [publish]
+    # Tras publicar (preproducción) o a mano, sin publicar de nuevo.
+    if: always() && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch')
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+      SSH_HOST: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_HOST || vars.STAGING_SSH_HOST }}
+      SSH_USER: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_USER || vars.STAGING_SSH_USER }}
+      SSH_PATH: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_PATH || vars.STAGING_SSH_PATH }}
+      SSH_KNOWN_HOSTS: ${{ inputs.environment == 'production' && vars.PRODUCTION_SSH_KNOWN_HOSTS || vars.STAGING_SSH_KNOWN_HOSTS }}
+    steps:
+      - name: Sin servidor configurado no hay despliegue
+        if: env.SSH_HOST == ''
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          echo '::notice::No hay servidor configurado para este entorno (variables *_SSH_HOST, *_SSH_USER, *_SSH_PATH y *_SSH_KNOWN_HOSTS).'
+          [ "$MANUAL" != true ]
+      - name: Desplegar por SSH
+        if: env.SSH_HOST != ''
+        env:
+          SSH_KEY: ${{ inputs.environment == 'production' && secrets.PRODUCTION_SSH_KEY || secrets.STAGING_SSH_KEY }}
+        run: |
+          version="${VERSION#v}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "::error::Versión no válida"; exit 1; }
+          dir="$RUNNER_TEMP/ssh"
+          mkdir -p "$dir" && chmod 700 "$dir"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key" && chmod 600 "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          # El servidor se identifica con la huella guardada: nunca se acepta una desconocida.
+          ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            "$SSH_USER@$SSH_HOST" "cd '$SSH_PATH' && git fetch --quiet --tags origin && git checkout --quiet 'v$version' && sh infrastructure/release/deploy.sh '$version'"

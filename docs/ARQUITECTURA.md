@@ -127,7 +127,7 @@ El CMS entrega los componentes en el orden de la plantilla y la web decide dónd
 
 ## Despliegue
 
-Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. Un solo `Dockerfile` produce tres imágenes: la del CMS (el panel compilado, el código de sus colecciones —lo leen las migraciones y la siembra— y sus dependencias de producción), la de la web (solo el servidor compilado) y la de la API (solo el código compilado y sus dependencias de producción). La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
+Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. Un solo `Dockerfile` produce cuatro imágenes: la del CMS (el panel compilado, el código de sus colecciones —lo leen las migraciones y la siembra— y sus dependencias de producción), la de la web (solo el servidor compilado), la de la API (solo el código compilado y sus dependencias de producción) y la de respaldos (el cliente de PostgreSQL y las herramientas de cifrado y copia, sin código de la plataforma). La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
 
 Los contenedores de la aplicación corren con un usuario sin privilegios, sin capacidades de Linux y sin posibilidad de escalar. PostgreSQL no publica puertos: solo lo alcanzan los servicios de la red interna.
 
@@ -136,6 +136,8 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 **Observabilidad.** La API escribe registros JSON con el identificador de cada petición, entrega métricas en formato Prometheus y envía trazas por OTLP a cualquier colector; las alertas están en `infrastructure/observability`. Cómo leerlo todo: `docs/OPERACION.md`.
 
 **Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes y, si se configura un almacén externo, sube una copia cifrada con una clave pública cuya privada no está en el servidor. `restore-drill.sh` ensaya la restauración desde esa copia en bases temporales y `restore.sh` la hace de verdad (ver [OPERACION.md](OPERACION.md#respaldos-y-recuperación)).
+
+**Versiones.** Una etiqueta `vX.Y.Z` publica las imágenes en el registro, con su inventario de componentes y firmadas; el servidor solo despliega imágenes con firma válida, fijadas por digest, y vuelve a las anteriores si la versión no arranca sana (ver [OPERACION.md](OPERACION.md#versiones-y-despliegue)).
 
 ## Seguridad
 
