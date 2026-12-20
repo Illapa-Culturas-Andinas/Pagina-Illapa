@@ -22,3 +22,5 @@ overrides:
   # esbuild: GHSA-67mh-4wv8-2f99 y los avisos de la biblioteca de Go con la que se compila su binario.
   esbuild: '>=0.28.2'
   cross-spawn: '^7.1.1'
+  # Una sola copia de Fastify: la API y el adaptador de Nest deben compartirla (el adaptador fija 5.12.8).
+  fastify: 5.12.9

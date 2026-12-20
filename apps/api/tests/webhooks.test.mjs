@@ -3,6 +3,7 @@ import test from 'node:test'
 import { signBody, webhookAudience } from '@platform/kernel/token'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
 import { readConfig } from '../dist/core/config.js'
+import { setLog } from '../dist/core/log.js'
 import { indexNowPayload } from '../dist/modules/webhooks/indexnow.client.js'
 import { WebhooksService } from '../dist/modules/webhooks/webhooks.service.js'
 
@@ -32,8 +33,7 @@ test('el contenido cambió: cada web descarta su caché (con reintentos) y los b
     return { ok: !url.startsWith('http://web-pt') }
   }
   const warnings = []
-  const warn = globalThis.console.warn
-  globalThis.console.warn = message => warnings.push(message)
+  setLog({ info() {}, error() {}, warn: (fields, message) => warnings.push({ ...fields, message }) })
   try {
     const config = readConfig({
       WEB_REVALIDATE_URLS: 'http://web-en:3000/, http://web-es:3000, http://web-pt:3000',
@@ -48,7 +48,7 @@ test('el contenido cambió: cada web descarta su caché (con reintentos) y los b
       ],
     })
   } finally {
-    globalThis.console.warn = warn
+    setLog(null)
   }
   const to = prefix => calls.filter(call => call.url.startsWith(prefix))
   assert.equal(to('http://web-en:3000/api/revalidate/').length, 1)
@@ -56,7 +56,7 @@ test('el contenido cambió: cada web descarta su caché (con reintentos) y los b
   assert.equal(to('http://web-pt').length, 3, 'tres intentos y se rinde')
   assert.ok(to('http://web').every(call => call.authorization === `Bearer ${secret}`))
   assert.equal(warnings.length, 1)
-  assert.match(warnings[0], /web-pt/)
+  assert.deepEqual(warnings[0], { web: 'http://web-pt:3000', message: 'web did not confirm the content notice' })
   const engines = to('https://api.indexnow.org')
   assert.equal(engines.length, 1, 'solo el sitio servido por https')
   assert.deepEqual(engines[0].body.urlList, ['https://acme.example/tours/a/'])

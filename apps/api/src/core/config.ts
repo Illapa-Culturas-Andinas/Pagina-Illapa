@@ -45,7 +45,24 @@ export interface ApiConfig {
   /** Servicio del asistente de contenidos (illapa-agent), por la red interna. Sin él, desactivado. */
   assistantUrl?: string
   reviews: ReviewsConfig
+  telemetry: TelemetryConfig
 }
+
+/** Registros, métricas y trazas. */
+export interface TelemetryConfig {
+  /** Nivel del registro. Sin él, una aplicación creada para pruebas no escribe; el arranque real usa `info`. */
+  logLevel?: LogLevel
+  /** Con él (32 caracteres o más) se sirve `GET /metrics` a quien lo presente; sin él, la ruta no existe. */
+  metricsToken?: string
+  /** Colector OTLP (HTTP) al que enviar las trazas. Sin él, no se generan. */
+  tracesUrl?: string
+  /** Parte de las peticiones que se traza cuando quien llama no lo decide (de 0 a 1). */
+  sampleRatio: number
+  serviceName: string
+}
+
+export const logLevels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const
+export type LogLevel = (typeof logLevels)[number]
 
 /** Reseñas de terceros. Una fuente sin clave o sin lugares permitidos está desactivada. */
 export interface ReviewsConfig {
@@ -75,6 +92,11 @@ export function readConfig(env = process.env): ApiConfig {
     list('REVIEWS_TRIPADVISOR_LOCATION_IDS'),
     env.REVIEWS_TRIPADVISOR_URL,
   )
+  const ratio = env.OTEL_TRACES_SAMPLER_ARG === undefined ? 1 : Number(env.OTEL_TRACES_SAMPLER_ARG)
+  if (!(ratio >= 0 && ratio <= 1)) throw new Error('Invalid inquiry configuration')
+  if (env.LOG_LEVEL !== undefined && !logLevels.includes(env.LOG_LEVEL as LogLevel))
+    throw new Error('Invalid inquiry configuration')
+  const collector = withoutTrailingSlash(env.OTEL_EXPORTER_OTLP_ENDPOINT ?? '')
   const config: ApiConfig = {
     enabled: env.INQUIRY_CAPTURE_ENABLED === 'true',
     sites: list('INQUIRY_SITE_IDS'),
@@ -97,10 +119,22 @@ export function readConfig(env = process.env): ApiConfig {
       },
       dailyLimit: positive(env.REVIEWS_DAILY_LIMIT, 200)!,
     },
+    telemetry: {
+      logLevel: env.LOG_LEVEL as LogLevel | undefined,
+      metricsToken: (env.METRICS_TOKEN?.length ?? 0) >= 32 ? env.METRICS_TOKEN : undefined,
+      tracesUrl: env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || (collector ? `${collector}/v1/traces` : undefined),
+      sampleRatio: ratio,
+      serviceName: env.OTEL_SERVICE_NAME || 'platform-api',
+    },
     // La forma que exige el protocolo: 8 a 128 letras, números o guiones.
     indexNowKey: /^[a-zA-Z0-9-]{8,128}$/.test(env.INDEXNOW_KEY?.trim() ?? '') ? env.INDEXNOW_KEY!.trim() : undefined,
   }
-  const upstreams = [config.assistantUrl, config.reviews.google?.url, config.reviews.tripadvisor?.url]
+  const upstreams = [
+    config.assistantUrl,
+    config.reviews.google?.url,
+    config.reviews.tripadvisor?.url,
+    config.telemetry.tracesUrl,
+  ]
   for (const url of [...config.webUrls, ...upstreams.filter(url => url !== undefined)])
     if (!['https:', 'http:'].includes(new URL(url).protocol)) throw new Error('Invalid inquiry configuration')
   for (const origin of [...config.origins, ...config.panelOrigins]) {

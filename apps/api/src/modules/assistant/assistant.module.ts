@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common'
 import type { Pool } from 'pg'
 import type { ApiConfig } from '../../core/config.js'
-import { API_CONFIG, DATABASE } from '../../core/tokens.js'
+import type { Telemetry } from '../../core/telemetry.js'
+import { API_CONFIG, DATABASE, TELEMETRY } from '../../core/tokens.js'
 import { AssistantClient } from './assistant.client.js'
 import { AssistantController } from './assistant.controller.js'
 import { AssistantAuditRepository } from './assistant.repository.js'
@@ -12,8 +13,9 @@ import { ASSISTANT_AUDIT, ASSISTANT_CLIENT, AssistantService } from './assistant
   providers: [
     {
       provide: ASSISTANT_CLIENT,
-      useFactory: (config: ApiConfig) => (config.assistantUrl ? new AssistantClient(config.assistantUrl) : null),
-      inject: [API_CONFIG],
+      useFactory: (config: ApiConfig, { observe }: Telemetry) =>
+        config.assistantUrl ? new AssistantClient(config.assistantUrl, fetch, observe) : null,
+      inject: [API_CONFIG, TELEMETRY],
     },
     {
       provide: ASSISTANT_AUDIT,

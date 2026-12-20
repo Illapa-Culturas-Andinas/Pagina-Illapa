@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Observabilidad de la API: registros JSON con identificador de petición (`X-Request-Id`), métricas en `GET /metrics` (con `METRICS_TOKEN`), trazas por OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`) y alertas en formato Prometheus. Guía en `docs/OPERACION.md`.
 - Componente «Reseñas»: opiniones de Google Maps y de Tripadvisor, pedidas a su fuente en el momento por la API (`GET /v1/reviews`) y mostradas con la atribución que cada una exige. Apagado mientras no se definan las claves y los lugares permitidos (`docs/integraciones`).
 - Nuevo diseño de la web: cabecera flotante, tipografías Manrope e Inter, listado de tours con
   filtros, buscador de viaje en la portada y pie sin formulario (#35).

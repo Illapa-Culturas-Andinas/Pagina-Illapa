@@ -2,7 +2,8 @@ import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@ne
 import type { Pool } from 'pg'
 import { every } from '../../core/job.js'
 import type { MailConfig } from '../../core/mail.client.js'
-import { DATABASE, MAIL } from '../../core/tokens.js'
+import type { Telemetry } from '../../core/telemetry.js'
+import { DATABASE, MAIL, TELEMETRY } from '../../core/tokens.js'
 import { mailDelivery } from './inquiry.mail.js'
 import { OutboxWorker } from './inquiry.outbox.js'
 
@@ -14,14 +15,19 @@ export class InquiryDeliveryJob implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(DATABASE) private readonly pool: Pool | null,
     @Inject(MAIL) private readonly mail: MailConfig | undefined,
+    @Inject(TELEMETRY) private readonly telemetry: Telemetry,
   ) {}
 
   onModuleInit() {
     if (!this.pool || !this.mail) return
     const worker = new OutboxWorker(this.pool, mailDelivery(this.mail))
-    this.stop = every(15000, async () => {
-      while (await worker.runOne());
-    })
+    this.stop = every(
+      15000,
+      async () => {
+        while (await worker.runOne());
+      },
+      this.telemetry.jobFailed('inquiry-delivery'),
+    )
   }
 
   onModuleDestroy() {

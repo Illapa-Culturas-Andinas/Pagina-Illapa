@@ -1,0 +1,16 @@
+# Prometheus lee las métricas de la API cada 15 segundos y evalúa las alertas de alerts.yml.
+# El token es METRICS_TOKEN; el contenedor lo escribe en un archivo al arrancar (ver compose.yaml).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: api
+    metrics_path: /metrics
+    authorization:
+      credentials_file: /tmp/metrics-token
+    static_configs:
+      - targets: ['api:3002']

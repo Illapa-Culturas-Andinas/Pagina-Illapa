@@ -1,9 +1,11 @@
 import type { ApiConfig } from '../../core/config.js'
+import { log } from '../../core/log.js'
+import type { Observe } from '../../core/telemetry.js'
 import { indexNowPayload, notifyIndexNow } from './indexnow.client.js'
 import { revalidateWeb } from './web.client.js'
 import type { ContentChanged } from './webhooks.contract.js'
 
-type Options = { request?: typeof fetch; pauseMs?: number }
+type Options = { request?: typeof fetch; pauseMs?: number; observe?: Observe }
 
 /** Lo que se deriva de un aviso del CMS: aquí vive el trabajo, no en el CMS. */
 export class WebhooksService {
@@ -20,8 +22,9 @@ export class WebhooksService {
     const { webUrls, revalidateSecret, indexNowKey } = this.config
     const webs = revalidateSecret
       ? webUrls.map(async url => {
+          // No confirmó: esa web verá el cambio al caducar su caché.
           if (!(await revalidateWeb(url, revalidateSecret, this.options)))
-            console.warn(`[web] ${url} no confirmó el aviso de contenido nuevo; lo verá al caducar su caché.`)
+            log().warn({ web: url }, 'web did not confirm the content notice')
         })
       : []
     const engines = event.published.map(async site => {
