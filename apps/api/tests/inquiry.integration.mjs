@@ -526,6 +526,19 @@ test('límites con PostgreSQL real: la cuenta es de todas las réplicas, las ven
       for (const app of apps) await app.close()
     }
 
+    // Las conexiones de la API llevan su tiempo máximo: una consulta colgada se corta sola.
+    const { openPool } = await import('../dist/core/database.js')
+    const guarded = openPool(readConfig(env))
+    try {
+      const settings = await guarded.query(
+        "SELECT current_setting('statement_timeout') AS statement, current_setting('idle_in_transaction_session_timeout') AS idle",
+      )
+      assert.deepEqual(settings.rows[0], { statement: '10s', idle: '30s' })
+      await assert.rejects(guarded.query('SELECT pg_sleep(12)'), /timeout/i)
+    } finally {
+      await guarded.end()
+    }
+
     // Sin base de datos el límite sigue: decide la ventana del proceso.
     await pool.query('ALTER TABLE limits.windows RENAME TO windows_damaged')
     await assert.rejects(migrate(pool), /Inconsistent schema/)

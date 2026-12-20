@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
 import { readConfig } from '../dist/core/config.js'
@@ -202,4 +203,28 @@ test('sin colector no hay trazas, pero las llamadas se miden y los trabajos fall
     [['inquiry-delivery', 1]],
   )
   assert.deepEqual([errors[0].message, errors[0].job, errors[0].error], ['job failed', 'inquiry-delivery', 'Error'])
+})
+
+test('un trabajo de limpieza corre con su módulo, anota sus fallos y se detiene con él', async () => {
+  const { recurring } = await import('../dist/core/job.js')
+  let runs = 0
+  const failures = []
+  const job = recurring(
+    20,
+    async () => {
+      if (++runs === 2) throw new Error('falló la segunda')
+      return runs
+    },
+    error => failures.push(error.message),
+  )
+  job.onModuleInit()
+  await sleep(110)
+  job.onModuleDestroy()
+  const seen = runs
+  await sleep(60)
+  assert.ok(seen >= 3 && runs === seen, `vueltas: ${seen}, después de detenerlo: ${runs}`)
+  assert.deepEqual(failures, ['falló la segunda'])
+  const idle = recurring(10, null, () => {})
+  idle.onModuleInit()
+  idle.onModuleDestroy()
 })
