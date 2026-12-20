@@ -41,7 +41,7 @@ El sitio se organiza por **destinos**, no por silos. Cada tipo de página es una
 
 **Lo que lee un buscador o un asistente de IA** (`apps/web/src/lib/structured-data.ts`): la organización en la portada; migas en todas las demás; viaje con precio en un tour; lugar con coordenadas en un atractivo o destino; artículo con autor, fecha de publicación y de revisión; lista en los listados; y preguntas frecuentes donde las haya. Cada página declara su canónica, sus equivalentes en los otros dominios (`hreflang`) y el idioma por defecto (`x-default`).
 
-**Avisos y rastreo.** Con `INDEXNOW_KEY`, cada publicación se avisa a Bing y a los buscadores que usan su índice. `robots.txt` permite de forma explícita a los rastreadores de asistentes de IA (`ALLOW_AI_CRAWLERS=false` los cierra).
+**Avisos y rastreo.** Con `INDEXNOW_KEY`, la API avisa de cada publicación a Bing y a los buscadores que usan su índice (el CMS solo le dice qué dirección se publicó). `robots.txt` permite de forma explícita a los rastreadores de asistentes de IA (`ALLOW_AI_CRAWLERS=false` los cierra).
 
 **Migración desde un sitio anterior.** Las redirecciones admiten como origen cualquier dirección antigua (también con mayúsculas o `.pdf`) y como destino una ruta del sitio o una dirección de otro dominio; se cargan en bloque desde la lista de redirecciones. La web responde con una redirección permanente (308).
 
@@ -115,7 +115,7 @@ apps/api/src/
   bootstrap/       Arranque del servidor
   core/            Global: configuración, base de datos, errores, correo y las políticas comunes
                    (token del panel, puerta de los formularios públicos)
-  modules/         Un módulo por capacidad: inquiry/, claim/, health/. Dentro, un archivo por capa:
+  modules/         Un módulo por capacidad: inquiry/, claim/, webhooks/, health/. Dentro, un archivo por capa:
                    contrato, controlador, servicio, repositorio, cliente de correo y trabajo periódico
 ```
 
@@ -131,7 +131,7 @@ Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `
 
 Los contenedores de la aplicación corren con un usuario sin privilegios, sin capacidades de Linux y sin posibilidad de escalar. PostgreSQL no publica puertos: solo lo alcanzan los servicios de la red interna.
 
-**Caché.** La web reutiliza lo leído del CMS durante `CMS_CACHE_SECONDS`. Cuando se publica o cambia algo, el CMS avisa a cada web (`POST /api/revalidate`, con un secreto compartido) y esta descarta su caché: lo publicado se ve al instante y las visitas no consultan el CMS cada vez. La vista previa nunca se cachea.
+**Caché.** La web reutiliza lo leído del CMS durante `CMS_CACHE_SECONDS`. Cuando se publica o cambia algo, el CMS envía un aviso firmado a la API (`POST /v1/webhooks/content`) y esta pide a cada web que descarte su caché (`POST /api/revalidate`, con un secreto compartido): lo publicado se ve al instante y las visitas no consultan el CMS cada vez. La vista previa nunca se cachea.
 
 **Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes; `verify-restore.sh` ensaya la restauración en una base temporal.
 

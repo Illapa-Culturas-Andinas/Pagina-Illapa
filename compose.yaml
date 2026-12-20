@@ -119,18 +119,14 @@ services:
       WEB_URL_EN: ${WEB_URL_EN:-http://localhost:3000}
       WEB_URL_ES: ${WEB_URL_ES:-http://localhost:3003}
       WEB_URL_PT: ${WEB_URL_PT:-http://localhost:3004}
-      # Webs a las que avisar (por la red interna) cuando cambia el contenido publicado.
-      WEB_REVALIDATE_URLS: http://web-en:3000,http://web-es:3000,http://web-pt:3000
-      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
       # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
       ASSISTANT_URL: ${ASSISTANT_URL:-}
-      # Aviso a los buscadores de cada publicación (IndexNow). Sin clave no se avisa.
-      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.
       PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-600}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       # API de la plataforma (consultas, libro de reclamaciones): su dirección en la red interna y para el
-      # navegador del panel, y el secreto con el que el CMS firma el token de minutos de quien usa el panel.
+      # navegador del panel, y el secreto con el que el CMS firma el token de minutos de quien usa el panel
+      # y los avisos de que cambió el contenido.
       PLATFORM_API_URL: http://api:3002
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
       PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?Defina PLATFORM_TOKEN_SECRET en .env}
@@ -176,6 +172,11 @@ services:
       # Panel de administración: comprueba el token que firma el CMS y solo atiende a su navegador.
       PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?Defina PLATFORM_TOKEN_SECRET en .env}
       PANEL_ORIGINS: ${CMS_PUBLIC_URL:-http://localhost:3001}
+      # Cuando el CMS avisa de que cambió el contenido: webs a las que pedir (por la red interna) que
+      # descarten su caché, y clave para avisar a los buscadores (IndexNow; sin clave no se avisa).
+      WEB_REVALIDATE_URLS: http://web-en:3000,http://web-es:3000,http://web-pt:3000
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Aviso a ventas por correo de cada consulta (opcional): destinatarios separados por comas.
       INQUIRY_NOTIFY_TO: ${INQUIRY_NOTIFY_TO:-}
       # Libro de reclamaciones: razón social, RUC y domicilio que encabezan la copia por correo de cada hoja.

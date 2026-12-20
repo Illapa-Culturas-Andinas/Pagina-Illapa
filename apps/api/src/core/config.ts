@@ -1,5 +1,5 @@
 import { isIP } from 'node:net'
-import { csv } from '@platform/kernel/env'
+import { csv, withoutTrailingSlash } from '@platform/kernel/env'
 
 /** A single address or a CIDR range; `/0` would trust every peer. */
 function isProxy(value: string) {
@@ -36,6 +36,12 @@ export interface ApiConfig {
   tokenSecret?: string
   /** Orígenes del panel (la dirección pública del CMS) desde los que su navegador llama a la API. */
   panelOrigins: string[]
+  /** Despliegues de la web (por la red interna) a los que pedir que descarten su caché. */
+  webUrls: string[]
+  /** Secreto que comparten la API y las webs para ese aviso. */
+  revalidateSecret?: string
+  /** Clave de IndexNow; sin ella no se avisa a los buscadores. */
+  indexNowKey?: string
 }
 
 export function readConfig(env = process.env): ApiConfig {
@@ -57,7 +63,13 @@ export function readConfig(env = process.env): ApiConfig {
     retentionDays: positive(env.INQUIRY_RETENTION_DAYS),
     tokenSecret: (env.PLATFORM_TOKEN_SECRET?.length ?? 0) >= 32 ? env.PLATFORM_TOKEN_SECRET : undefined,
     panelOrigins: list('PANEL_ORIGINS'),
+    webUrls: list('WEB_REVALIDATE_URLS').map(withoutTrailingSlash),
+    revalidateSecret: (env.REVALIDATE_SECRET?.length ?? 0) >= 32 ? env.REVALIDATE_SECRET : undefined,
+    // La forma que exige el protocolo: 8 a 128 letras, números o guiones.
+    indexNowKey: /^[a-zA-Z0-9-]{8,128}$/.test(env.INDEXNOW_KEY?.trim() ?? '') ? env.INDEXNOW_KEY!.trim() : undefined,
   }
+  for (const url of config.webUrls)
+    if (!['https:', 'http:'].includes(new URL(url).protocol)) throw new Error('Invalid inquiry configuration')
   for (const origin of [...config.origins, ...config.panelOrigins]) {
     const url = new URL(origin)
     if (!['https:', 'http:'].includes(url.protocol) || url.origin !== origin)

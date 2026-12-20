@@ -1,0 +1,99 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Platform webhooks API",
+    "version": "1.0.0",
+    "description": "Avisos que el CMS envía a la API cuando ocurre algo. El CMS solo cuenta qué pasó; la API hace el trabajo que se deriva (descartar la caché de las webs, avisar a los buscadores). Cada aviso va firmado: la cabecera X-Platform-Signature lleva un token de un minuto ligado al cuerpo exacto de la petición."
+  },
+  "servers": [{ "url": "/" }],
+  "security": [],
+  "paths": {
+    "/v1/webhooks/content": {
+      "post": {
+        "operationId": "contentChangedV1",
+        "summary": "El contenido público cambió",
+        "description": "La API pide a cada web que descarte su caché y, si hay direcciones recién publicadas, avisa de ellas a los buscadores (IndexNow). Responde en cuanto acepta el aviso: el trabajo sigue en segundo plano.",
+        "security": [{ "webhookSignature": [] }],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Platform-Signature",
+            "required": true,
+            "schema": { "type": "string", "maxLength": 2048 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContentChanged" } } }
+        },
+        "responses": {
+          "202": {
+            "description": "Aviso aceptado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Accepted" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ContentChanged": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event", "published"],
+        "properties": {
+          "event": { "const": "content.changed" },
+          "published": {
+            "description": "Direcciones recién publicadas, agrupadas por sitio. Vacío si solo hay que descartar la caché.",
+            "type": "array",
+            "maxItems": 20,
+            "items": { "$ref": "#/components/schemas/PublishedSite" }
+          }
+        }
+      },
+      "PublishedSite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["siteUrl", "urls"],
+        "properties": {
+          "siteUrl": { "type": "string", "maxLength": 200 },
+          "urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": { "type": "string", "maxLength": 500 }
+          }
+        }
+      },
+      "Accepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "accepted"],
+        "properties": { "version": { "const": "1" }, "accepted": { "const": true } }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": { "code": { "enum": ["invalid_request", "forbidden", "temporarily_unavailable"] } }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Aviso rechazado",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "securitySchemes": {
+      "webhookSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Platform-Signature",
+        "description": "Token de un minuto que el CMS firma con PLATFORM_TOKEN_SECRET para este destinatario y que incluye la huella SHA-256 del cuerpo."
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { safeEqual } from './secret.js'
 
 /**
@@ -69,3 +69,25 @@ export function verifyToken(
 export const apiAudience = 'platform-api'
 /** Vida de esos tokens: se piden justo antes de cada llamada. */
 export const apiTokenSeconds = 300
+
+/** Destinatario de los avisos (webhooks) que el CMS envía a la API. */
+export const webhookAudience = 'platform-webhooks'
+
+const digestOf = (body: string | Uint8Array) => createHash('sha256').update(body).digest('base64url')
+
+/** Firma de un aviso: un token de un minuto ligado al cuerpo exacto que se envía. */
+export function signBody(body: string, secret: string, audience: string, sender: string, now = Date.now()): string {
+  return signToken({ aud: audience, sub: sender, digest: digestOf(body) }, secret, 60, now)
+}
+
+/** `true` si la firma es válida para `audience` y corresponde a ese cuerpo, byte a byte. */
+export function verifyBody(
+  token: string,
+  body: string | Uint8Array,
+  secret: string | null | undefined,
+  audience: string,
+  now = Date.now(),
+): boolean {
+  const claims = verifyToken(token, secret, audience, now)
+  return typeof claims?.digest === 'string' && safeEqual(claims.digest, digestOf(body))
+}
