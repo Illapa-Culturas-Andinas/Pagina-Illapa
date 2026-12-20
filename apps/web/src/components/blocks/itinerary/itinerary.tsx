@@ -1,4 +1,4 @@
-import type { IconName, ItineraryDay } from '../../../../../../packages/contracts/content.ts'
+import type { IconName, ItineraryDay } from '@platform/contracts/content'
 import type { Messages } from '../../../lib/messages'
 import { Icon } from '../../ui/icon'
 import { Picture } from '../../ui/picture'

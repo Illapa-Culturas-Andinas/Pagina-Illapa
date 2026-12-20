@@ -7,13 +7,8 @@ import { readConfig, type InquiryConfig } from '../modules/inquiry/config.js'
 import { OutboxWorker } from '../modules/inquiry/delivery.js'
 import { mailDelivery, readNotifyConfig } from '../modules/inquiry/notify.js'
 import { InquiryStore } from '../modules/inquiry/store.js'
-import {
-  INQUIRY_CONFIG,
-  INQUIRY_STORE,
-  InquiryController,
-  InquiryFault,
-  installInquiryHooks,
-} from '../modules/inquiry/http.js'
+import { INQUIRY_CONFIG, INQUIRY_STORE, InquiryController, installInquiryHooks } from '../modules/inquiry/http.js'
+import { ApiFault } from '../shared/fault.js'
 import { ClaimController, CLAIM_MAIL, CLAIM_STORE } from '../modules/claim/http.js'
 import { claimMailer, readProvider } from '../modules/claim/notify.js'
 import { ClaimStore } from '../modules/claim/store.js'
@@ -80,10 +75,9 @@ export async function createApp(config: InquiryConfig = readConfig()) {
       const reply = host.switchToHttp().getResponse<FastifyReply>()
       // Never serialize framework exceptions, SQL errors or submitted values.
       const rawStatus = error instanceof HttpException ? error.getStatus() : 503
-      const status = error instanceof InquiryFault || [400, 403, 404, 413, 415].includes(rawStatus) ? rawStatus : 503
+      const status = error instanceof ApiFault || [400, 403, 404, 413, 415].includes(rawStatus) ? rawStatus : 503
       void reply.code(status).send({
-        code:
-          error instanceof InquiryFault ? error.code : status === 503 ? 'temporarily_unavailable' : 'invalid_request',
+        code: error instanceof ApiFault ? error.code : status === 503 ? 'temporarily_unavailable' : 'invalid_request',
       })
     },
   }

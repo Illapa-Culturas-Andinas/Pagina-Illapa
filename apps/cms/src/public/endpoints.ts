@@ -1,13 +1,9 @@
 import type { Endpoint, PayloadHandler, PayloadRequest } from 'payload'
-import {
-  publicPaths,
-  type PageNotFound,
-  type PreviewPage,
-  type PublicPaths,
-} from '../../../../packages/contracts/content.ts'
+import { publicPaths, type PageNotFound, type PreviewPage, type PublicPaths } from '@platform/contracts/content'
 import { validPreviewToken } from '../collections/pages/previewToken.ts'
 import { idOf } from '../shared/access.ts'
 import { normalizePath, pageNumber, redirectSource } from '../shared/paths.ts'
+import { json } from '../shared/http.ts'
 import { clientKey, withinLimit } from '../shared/rateLimit.ts'
 import { categoryPage, page as projectPage } from './page.ts'
 import { resolveAutoCards } from './related.ts'
@@ -20,7 +16,6 @@ const listingSize = 24
  * Lectura pública para la web: solo GET, solo contenido publicado y solo los campos del
  * contrato. La vista previa es la única que lee borradores, y exige un enlace firmado.
  */
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 const notFound = (redirect?: string) =>
   json({ error: 'not_found', ...(redirect ? { redirect } : {}) } satisfies PageNotFound, 404)
 const param = (req: PayloadRequest, name: string) => new URL(req.url ?? '', 'http://cms').searchParams.get(name) ?? ''

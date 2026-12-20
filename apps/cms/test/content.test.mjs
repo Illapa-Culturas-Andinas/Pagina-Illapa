@@ -1,7 +1,7 @@
 // Reglas puras del CMS: composición por plantilla, rutas, vista previa, permisos y proyección pública.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { componentTypes } from '../../../packages/contracts/content.ts'
+import { componentTypes } from '@platform/contracts/content'
 import { activeSite, cookieSite } from '../src/shared/activeSite.ts'
 import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/shared/access.ts'
 import { arrange, slotsOf } from '../src/collections/pages/composition.ts'

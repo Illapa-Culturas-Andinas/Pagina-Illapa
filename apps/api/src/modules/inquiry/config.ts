@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { csv } from '@platform/kernel/env'
 
 /** A single address or a CIDR range; `/0` would trust every peer. */
 function isProxy(value: string) {
@@ -36,11 +37,7 @@ export interface InquiryConfig {
 }
 
 export function readConfig(env = process.env): InquiryConfig {
-  const list = (key: string) =>
-    (env[key] ?? '')
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
+  const list = (key: string) => csv(env[key])
   const positive = (value: string | undefined, fallback?: number) => {
     if (value === undefined) return fallback
     const n = Number(value)

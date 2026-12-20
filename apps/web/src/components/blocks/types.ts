@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ComponentOf, ComponentType, PublicPage, TourFacts } from '../../../../../packages/contracts/content.ts'
+import type { ComponentOf, ComponentType, PublicPage, TourFacts } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import type { Market } from '../../lib/site'
 import type { PageKind } from '../page/layout'

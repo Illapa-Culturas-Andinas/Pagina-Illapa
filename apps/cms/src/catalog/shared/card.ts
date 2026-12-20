@@ -1,4 +1,4 @@
-import type { PageCard, TourFacts } from '../../../../../packages/contracts/content.ts'
+import type { PageCard, TourFacts } from '@platform/contracts/content'
 import type { Category, Page } from '../../payload-types.ts'
 import { image, list, num, str, type Context } from './values.ts'
 

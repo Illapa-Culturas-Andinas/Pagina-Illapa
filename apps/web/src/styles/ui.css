@@ -380,4 +380,27 @@
   .notice p + p {
     margin-top: 1.5rem;
   }
+
+  /* Aviso de envío correcto de un formulario. */
+  .form-done {
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-lg);
+    background: rgb(31 77 58 / 10%);
+    font-weight: 600;
+    color: var(--green-dark);
+  }
+}
+
+/* Rótulo pequeño en versalitas de varios bloques, en la capa de estos; el color lo pone cada uno. */
+@layer blocks {
+  .itinerary__day,
+  .itinerary__label,
+  .logos__title,
+  .page__topics h2 {
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+  }
 }

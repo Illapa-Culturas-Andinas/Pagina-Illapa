@@ -1,6 +1,8 @@
+import { withoutTrailingSlash } from '@platform/kernel/env'
 import type { Endpoint, PayloadRequest } from 'payload'
 import { componentBlocks } from '../catalog/index.ts'
 import { Pages } from '../collections/pages/index.ts'
+import { json } from '../shared/http.ts'
 import { describePages } from './schema.ts'
 import { sessionToken } from './session.ts'
 
@@ -12,13 +14,11 @@ import { sessionToken } from './session.ts'
  *
  * Sin ASSISTANT_URL el asistente está desactivado.
  */
-export const assistantUrl = () => process.env.ASSISTANT_URL?.replace(/\/+$/, '') || null
+export const assistantUrl = () => withoutTrailingSlash(process.env.ASSISTANT_URL ?? '') || null
 
 /** Una respuesta del modelo puede tardar: se espera hasta 5 minutos. */
 const replyTimeout = 300_000
 const maxMessageLength = 8000
-
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
 function session(req: PayloadRequest): string | null {
   if (!req.user) return null

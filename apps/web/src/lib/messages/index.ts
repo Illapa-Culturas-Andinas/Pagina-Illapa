@@ -1,4 +1,4 @@
-import type { SiteLocale } from '../../../../../packages/contracts/content.ts'
+import type { SiteLocale } from '@platform/contracts/content'
 import { en, type Messages } from './en.ts'
 import { es } from './es.ts'
 import { pt } from './pt.ts'

@@ -1,5 +1,5 @@
 import type { Field } from 'payload'
-import type { ComponentBody, ComponentType } from '../../../../../packages/contracts/content.ts'
+import type { ComponentBody, ComponentType } from '@platform/contracts/content'
 import type { Page } from '../../payload-types.ts'
 import type { Label } from '../../shared/i18n.ts'
 import type { Context } from './values.ts'

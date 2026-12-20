@@ -1,6 +1,6 @@
 'use client'
 import { useId, useState, type FormEvent } from 'react'
-import type { Inquiry } from '../../../../../packages/contracts/content.ts'
+import type { Inquiry } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import './inquiry-form.css'
 
@@ -60,7 +60,7 @@ export function InquiryForm({
 
   if (state === 'sent') {
     return (
-      <p className="inquiry-form__sent" role="status">
+      <p className="form-done" role="status">
         {text.inquirySent}
       </p>
     )

@@ -1,3 +1,5 @@
+import { csv, withoutTrailingSlash } from '@platform/kernel/env'
+
 /**
  * Avisa a cada despliegue de la web de que el contenido público cambió, para que descarte su
  * caché. No bloquea a quien guarda: se hace en segundo plano y, si una web tarda o no responde,
@@ -30,10 +32,7 @@ let pending = false
 
 export function refreshWebs() {
   const secret = process.env.REVALIDATE_SECRET
-  const urls = (process.env.WEB_REVALIDATE_URLS ?? '')
-    .split(',')
-    .map(url => url.trim().replace(/\/+$/, ''))
-    .filter(Boolean)
+  const urls = csv(process.env.WEB_REVALIDATE_URLS).map(withoutTrailingSlash)
   // Muchos cambios seguidos (una carga en bloque) producen un solo aviso.
   if (!secret || !urls.length || pending) return
   pending = true

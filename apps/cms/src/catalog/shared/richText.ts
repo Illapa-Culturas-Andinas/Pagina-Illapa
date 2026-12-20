@@ -1,4 +1,4 @@
-import type { RichTextInline, RichTextNode } from '../../../../../packages/contracts/content.ts'
+import type { RichTextInline, RichTextNode } from '@platform/contracts/content'
 
 /** Reduce el árbol del editor (Lexical) a los nodos del contrato. Lo que no se
  * reconoce se descarta: la web nunca recibe HTML ni nodos desconocidos. */

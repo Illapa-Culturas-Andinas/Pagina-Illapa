@@ -1,4 +1,4 @@
-import { iconNames, type IconName } from '../../../../packages/contracts/content.ts'
+import { iconNames, type IconName } from '@platform/contracts/content'
 import { l } from '../shared/i18n.ts'
 import { define } from './shared/define.ts'
 import { rows, text, title } from './shared/fields.ts'

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { PublicSite } from '../../../../../packages/contracts/content.ts'
+import type { PublicSite } from '@platform/contracts/content'
 import '../../styles/index.css'
 import { messagesFor } from '../../lib/messages'
 import type { Market } from '../../lib/site'

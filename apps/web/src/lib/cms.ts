@@ -5,14 +5,13 @@ import {
   type PublicPage,
   type PublicPaths,
   type PublicSite,
-} from '../../../../packages/contracts/content.ts'
-import { siteId } from './site'
+} from '@platform/contracts/content'
+import { cmsBaseUrl, siteId } from './site'
 
 /**
  * Único punto de contacto con el CMS: las lecturas del contrato público. La web no
  * conoce el esquema interno del CMS ni su base de datos.
  */
-const base = () => (process.env.CMS_BASE_URL || 'http://localhost:3001').replace(/\/+$/, '')
 /** Segundos que una lectura publicada se reutiliza antes de volver a pedirla al CMS. */
 const cacheSeconds = () => Math.max(0, Number(process.env.CMS_CACHE_SECONDS ?? 60) || 0)
 /** Etiqueta de todo lo leído del CMS: el CMS pide descartarla cuando publica (api/revalidate). */
@@ -26,7 +25,7 @@ async function request(
 ): Promise<{ status: number; body: unknown }> {
   try {
     const seconds = fresh ? 0 : cacheSeconds()
-    const response = await fetch(`${base()}${path}?${new URLSearchParams(query)}`, {
+    const response = await fetch(`${cmsBaseUrl()}${path}?${new URLSearchParams(query)}`, {
       signal: AbortSignal.timeout(8000),
       ...(seconds ? { next: { revalidate: seconds, tags: [cmsCacheTag] } } : { cache: 'no-store' as const }),
     })

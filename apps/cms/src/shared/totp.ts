@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto'
+import { safeEqual } from '@platform/kernel/secret'
 
 /**
  * Verificación en dos pasos con códigos de un solo uso por tiempo (TOTP, RFC 6238): los que
@@ -55,8 +56,7 @@ export function totp(secret: string, now = Date.now()): string {
 /** Acepta el código vigente y los de un periodo antes y después, por el desfase de reloj del teléfono. */
 export function verifyTotp(secret: string, code: unknown, now = Date.now()): boolean {
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return false
-  const given = Buffer.from(code)
-  return [-1, 0, 1].some(step => timingSafeEqual(given, Buffer.from(totp(secret, now + step * period * 1000))))
+  return [-1, 0, 1].some(step => safeEqual(totp(secret, now + step * period * 1000), code))
 }
 
 /** Dirección que entienden las aplicaciones de autenticación para añadir la cuenta. */

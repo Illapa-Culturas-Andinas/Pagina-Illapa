@@ -1,4 +1,4 @@
-import type { Image } from '../../../../../packages/contracts/content.ts'
+import type { Image } from '@platform/contracts/content'
 import { imageSrc } from '../../lib/image'
 
 /** Imagen del CMS con dimensiones reservadas (sin saltos de maquetación). `priority`

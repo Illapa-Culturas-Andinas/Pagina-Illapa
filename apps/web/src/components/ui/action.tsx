@@ -1,4 +1,4 @@
-import type { Link } from '../../../../../packages/contracts/content.ts'
+import type { Link } from '@platform/contracts/content'
 import { isExternal } from '../../lib/site'
 import { Icon } from './icon'
 

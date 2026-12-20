@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { IconName } from '../../../../../packages/contracts/content.ts'
+import type { IconName } from '@platform/contracts/content'
 
 /**
  * Iconos del sitio, dibujados en línea (sin fuentes ni peticiones externas). Los del

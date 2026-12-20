@@ -22,6 +22,8 @@
     "@payloadcms/next": "3.96.0",
     "@payloadcms/richtext-lexical": "3.96.0",
     "@payloadcms/ui": "3.96.0",
+    "@platform/contracts": "workspace:*",
+    "@platform/kernel": "workspace:*",
     "next": "16.4.6",
     "payload": "3.96.0",
     "react": "19.2.9",

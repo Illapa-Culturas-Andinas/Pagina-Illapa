@@ -1,4 +1,4 @@
-import type { SiteLocale } from '../../../../../packages/contracts/content.ts'
+import type { SiteLocale } from '@platform/contracts/content'
 import { vistadome as vistadomePage, whatToBring as whatToBringPage } from './blog.ts'
 import { whatsappUrl } from './company.ts'
 import { cuscoHub, sacsayhuaman } from './destinations.ts'

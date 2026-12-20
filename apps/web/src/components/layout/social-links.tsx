@@ -1,4 +1,4 @@
-import type { PublicSite } from '../../../../../packages/contracts/content.ts'
+import type { PublicSite } from '@platform/contracts/content'
 import { hasIcon, Icon } from '../ui/icon'
 
 /** Redes sociales del sitio, con su icono; el nombre de la red es su texto accesible. */

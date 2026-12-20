@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef } from 'react'
-import type { PublicSite } from '../../../../../packages/contracts/content.ts'
+import type { PublicSite } from '@platform/contracts/content'
 
 const names = { en: 'English', es: 'Español', pt: 'Português' } as const
 

@@ -1,4 +1,4 @@
-import type { Component, PublicPage, SiteLocale } from '../../../../packages/contracts/content.ts'
+import type { Component, PublicPage, SiteLocale } from '@platform/contracts/content'
 import { projectComponents } from '../catalog/index.ts'
 import { card } from '../catalog/shared/card.ts'
 import { image, str, type Context } from '../catalog/shared/values.ts'

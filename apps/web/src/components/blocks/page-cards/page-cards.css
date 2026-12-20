@@ -231,8 +231,8 @@
 
   /* En cuadrícula a todo el ancho (destinos), mosaico de fotos con el texto encima. */
   .page__full .cards.cards--posts {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    grid-auto-rows: clamp(14rem, 12rem + 6vw, 17rem);
+    grid-template-columns: var(--mosaic-columns);
+    grid-auto-rows: var(--mosaic-rows);
     gap: 1.25rem;
   }
 
@@ -265,7 +265,7 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(180deg, rgb(13 42 34 / 2%) 30%, rgb(13 42 34 / 80%));
+    background: var(--photo-veil);
   }
 
   .page__full .cards.cards--posts .card__body {

@@ -1,4 +1,4 @@
-import type { ComponentType } from '../../../../../packages/contracts/content.ts'
+import type { ComponentType } from '@platform/contracts/content'
 
 /** Plantillas globales: qué componentes lleva cada tipo de página y en qué orden. */
 export const templates: { key: string; name: string; description: string; slots: ComponentType[] }[] = [

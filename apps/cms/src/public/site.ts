@@ -1,4 +1,4 @@
-import type { PublicSite, SiteLocale } from '../../../../packages/contracts/content.ts'
+import type { PublicSite, SiteLocale } from '@platform/contracts/content'
 import { safeUrl } from '../catalog/shared/richText.ts'
 import { image, link, links, list, str, type Context } from '../catalog/shared/values.ts'
 import type { Site } from '../payload-types.ts'

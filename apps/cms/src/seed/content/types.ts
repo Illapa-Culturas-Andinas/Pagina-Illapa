@@ -1,4 +1,4 @@
-import type { ComponentType, SiteLocale } from '../../../../../packages/contracts/content.ts'
+import type { ComponentType, SiteLocale } from '@platform/contracts/content'
 import type { ImageKey } from './images.ts'
 
 /** Un texto en los tres idiomas; `Localize` elige el del sitio que se siembra. */
