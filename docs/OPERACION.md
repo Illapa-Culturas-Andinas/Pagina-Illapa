@@ -1,6 +1,6 @@
 # Operación
 
-Cómo saber qué le pasa a la plataforma en marcha. Hoy cubre la API (`apps/api`); el CMS y las webs escriben sus registros por la salida estándar de sus contenedores, sin métricas ni trazas propias.
+Cómo saber qué le pasa a la plataforma en marcha y cómo recuperarla. Hoy cubre la API (`apps/api`); el CMS y las webs escriben sus registros por la salida estándar de sus contenedores, sin métricas ni trazas propias.
 
 ## Entrada desde Internet (TLS)
 
@@ -115,3 +115,75 @@ Lo que impide que la base o el disco crezcan sin control:
 - **Libro de reclamaciones**: no se borra; la ley obliga a conservarlo.
 - **Versiones de páginas**: 25 por página como máximo.
 - **Caché de la web**: cada lectura del CMS se reutiliza 60 segundos (`CMS_CACHE_SECONDS`) y se descarta al publicar. Solo se guardan respuestas correctas.
+
+## Respaldos y recuperación
+
+El contenedor `backup` vuelca cada `BACKUP_INTERVAL_HOURS` (24) la base del CMS, la de la API y las imágenes subidas, y guarda los últimos `BACKUP_KEEP` (7) en el volumen `backups`. Ese volumen está en el mismo servidor: sirve para deshacer un error, no para perder el servidor. Para eso está la copia externa.
+
+**Objetivos.** Se pierde como mucho lo hecho desde el último respaldo: 24 horas con el intervalo por defecto (baje `BACKUP_INTERVAL_HOURS` si es demasiado). El tiempo de recuperación de los datos lo mide el simulacro, que lo dice al terminar; a él hay que sumar el de preparar un servidor nuevo. Objetivo para la pérdida completa del servidor: 4 horas. No está medido en un servidor real.
+
+### Copia externa cifrada
+
+Cada respaldo se cifra en el servidor con una clave pública ([age](https://age-encryption.org)) y se sube ya cifrado a un almacén S3 (Backblaze B2 u otro). El servidor no tiene la clave privada: quien entre en él no puede leer los respaldos anteriores, y el proveedor del almacén tampoco.
+
+1. Genere el par de claves **fuera del servidor** y guarde la privada en un gestor de contraseñas, con una segunda copia en otro sitio. Sin ella los respaldos externos no se pueden leer; nadie puede recuperarla.
+
+   ```sh
+   age-keygen -o clave-privada.txt   # la línea «public key: age1…» es la pública
+   ```
+
+2. En el almacén, cree un depósito privado y una clave de acceso limitada a él, **sin permiso de borrado**: así un intruso en el servidor no puede destruir los respaldos. Los antiguos los caduca una regla de ciclo de vida del depósito (por ejemplo, 90 días).
+3. En el `.env` del servidor:
+
+   | Variable                                                 | Valor                                                                     |
+   | -------------------------------------------------------- | ------------------------------------------------------------------------- |
+   | `BACKUP_S3_BUCKET`                                       | nombre del depósito; vacío, no se sube nada                               |
+   | `BACKUP_S3_ENDPOINT`                                     | en Backblaze B2, `https://s3.<región>.backblazeb2.com`                    |
+   | `BACKUP_S3_REGION`                                       | la región del depósito (en B2, por ejemplo `us-west-004`)                 |
+   | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | la clave de acceso                                                        |
+   | `BACKUP_AGE_RECIPIENT`                                   | la clave pública (`age1…`)                                                |
+   | `BACKUP_S3_PREFIX`                                       | carpeta dentro del depósito (`platform`)                                  |
+   | `BACKUP_REMOTE_KEEP_DAYS`                                | solo si la clave puede borrar: días que se conservan. Mejor dejarlo vacío |
+
+4. `docker compose up -d --build backup` y compruebe: `docker compose exec backup sh /scripts/backup.sh` debe terminar con «cifrado y copiado a …».
+
+Con depósito y sin clave pública, el respaldo se niega: nada sale sin cifrar. En el almacén, cada respaldo es una carpeta con su marca de tiempo; el archivo `complete` se sube el último y un respaldo sin él se ignora.
+
+### Vigilancia
+
+`docker compose ps backup` muestra `unhealthy` si el último respaldo correcto (local y, si está configurada, la copia externa) tiene más del doble del intervalo. El motivo está en `docker compose logs backup`.
+
+### Simulacro de restauración
+
+Un respaldo que no se ha restaurado nunca no es un respaldo. Una vez al mes, y después de cambiar algo de esta sección:
+
+```sh
+docker compose run --rm -e AGE_IDENTITY="$(cat clave-privada.txt)" -e POSTGRES_PASSWORD backup sh /scripts/restore-drill.sh
+```
+
+Baja el último respaldo externo completo, lo descifra, restaura las dos bases en bases temporales, compara sus cuentas con las vivas, cuenta las imágenes, lo borra todo y dice cuánto tardó. No toca los datos reales. La clave privada se pasa solo para ese comando y no queda en el servidor. Las cuentas restauradas pueden ser menores que las vivas (el respaldo es anterior), nunca mayores.
+
+Sin copia externa, `docker compose exec postgres sh /scripts/verify-restore.sh` hace el ensayo con el último respaldo local del CMS.
+
+### Recuperar los datos en un servidor que funciona
+
+Para volver al último respaldo externo tras un borrado o un daño en los datos. **Sustituye las dos bases y las imágenes actuales.**
+
+```sh
+docker compose stop cms api web-en web-es web-pt
+docker compose run --rm --user 1000:1000 -v platform_media:/restore-media -e RESTORE_CONFIRM=yes \
+  -e AGE_IDENTITY="$(cat clave-privada.txt)" -e POSTGRES_PASSWORD backup sh /scripts/restore.sh
+docker compose up -d
+```
+
+Cada base se restaura en una sola transacción: o queda la del respaldo entera, o queda como estaba. El guion se niega si el CMS, la API o alguna web siguen en marcha, y se ejecuta con el usuario dueño de las imágenes (`1000`, el del CMS) para dejarlas con su mismo dueño. Para volver a un respaldo local en vez del externo, use `pg_restore` con las mismas opciones sobre el archivo de `/backups`.
+
+### Recuperar tras perder el servidor
+
+1. Servidor nuevo con Docker, el repositorio en la versión que estaba desplegada y el `.env` (guárdelo también fuera del servidor: contiene `PAYLOAD_SECRET`, sin el cual las sesiones y las claves guardadas dejan de valer).
+2. `docker compose up -d --build`: crea las bases vacías y aplica las migraciones.
+3. Restaure los datos con los tres comandos del apartado anterior.
+4. Apunte los dominios al servidor nuevo y arranque la entrada con TLS (ver «Entrada desde Internet»).
+5. Compruebe: entrar al panel, abrir una página con imágenes en cada web y enviar una consulta de prueba.
+
+Los límites de peticiones y la caché no se respaldan: se reconstruyen solos.

@@ -135,7 +135,7 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 
 **Observabilidad.** La API escribe registros JSON con el identificador de cada petición, entrega métricas en formato Prometheus y envía trazas por OTLP a cualquier colector; las alertas están en `infrastructure/observability`. Cómo leerlo todo: `docs/OPERACION.md`.
 
-**Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes; `verify-restore.sh` ensaya la restauración en una base temporal.
+**Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes y, si se configura un almacén externo, sube una copia cifrada con una clave pública cuya privada no está en el servidor. `restore-drill.sh` ensaya la restauración desde esa copia en bases temporales y `restore.sh` la hace de verdad (ver [OPERACION.md](OPERACION.md#respaldos-y-recuperación)).
 
 ## Seguridad
 

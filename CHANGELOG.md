@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Copia cifrada de los respaldos fuera del servidor (almacén S3, pensado para Backblaze B2), simulacro de restauración que mide el tiempo de recuperación y guion de restauración real. El contenedor de respaldos se marca enfermo si lleva demasiado sin un respaldo correcto.
 - Proxy inverso con TLS para el servidor (`compose.edge.yaml`): certificados automáticos, HTTP redirigido a HTTPS y un dominio por pieza.
 - Política de contenido (CSP) y HSTS en el panel del CMS.
 - Límites de peticiones compartidos entre réplicas, contados en PostgreSQL: formularios públicos, mensajes al asistente (`ASSISTANT_MESSAGE_LIMIT`), consultas diarias de reseñas e intentos de acceso al panel (`LOGIN_RATE_LIMIT`).

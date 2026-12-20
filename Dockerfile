@@ -1,7 +1,8 @@
-# Una construcción y tres imágenes, una por pieza:
+# Una construcción y cuatro imágenes, una por pieza:
 #   cms  CMS (Payload + Next): panel compilado y su código (lo leen las migraciones y la siembra).
 #   web  Solo el servidor ya compilado de la web (un contenedor por mercado).
 #   api  Solo la API compilada con sus dependencias de producción.
+#   backup  Las herramientas de respaldo; no lleva código de la plataforma.
 # El contexto es el monorepo completo: comparten lockfile y contratos.
 
 # --- Ejecución: Node y nada más (la web y la API no necesitan gestor de paquetes) --------
@@ -62,3 +63,9 @@ COPY --from=build --chown=node:node /workspace/packages ./packages
 COPY --from=build --chown=node:node /workspace/apps/cms ./apps/cms
 WORKDIR /workspace/apps/cms
 CMD ["pnpm", "start"]
+
+# --- Respaldos: el cliente de PostgreSQL, cifrado (age) y copia a un almacén S3 (rclone) ---
+# Sobre Alpine y no sobre la imagen del servidor de PostgreSQL: esta solo necesita el cliente, y la del
+# servidor arrastra herramientas que aquí no se usan. El cliente es de la misma versión mayor que el servidor.
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS backup
+RUN apk upgrade --no-cache && apk add --no-cache postgresql17-client age rclone
