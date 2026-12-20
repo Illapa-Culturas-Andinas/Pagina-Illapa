@@ -21,6 +21,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- Código compartido en los paquetes `@platform/kernel` y `@platform/contracts`; el CI impide que una aplicación importe de otra y que el código duplicado supere el 0,5 %.
 - CMS reconstruido sobre Payload nativo y web por componentes (#30).
 - Acciones de GitHub e imágenes base fijadas por hash.
 

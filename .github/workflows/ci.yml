@@ -55,6 +55,8 @@ jobs:
           test -z "$(git ls-files --others --exclude-standard -- apps/cms/src/migrations)"
       - run: pnpm openapi:validate
       - run: pnpm format:check
+      - name: Sin código duplicado por encima del umbral (.jscpd.json)
+        run: pnpm duplicates
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

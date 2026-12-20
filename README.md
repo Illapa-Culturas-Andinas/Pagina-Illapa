@@ -13,7 +13,7 @@ El CMS gobierna la estructura y el contenido; el frontend decide cómo se ve. No
 | API           | `apps/api` | NestJS + Fastify    | Consultas de la web e integraciones, con su propia base de datos                             |
 | Base de datos | —          | PostgreSQL 17       | Persistencia; una base para el CMS y otra para la API                                        |
 
-Los servicios se comunican solo por los contratos de `packages/contracts` (tipos en `content.ts`, OpenAPI en `openapi.json` e `inquiry-v1.openapi.json`). La web no importa código del CMS ni accede a PostgreSQL.
+Los servicios se comunican solo por los contratos de `packages/contracts` (tipos en `content.ts`, OpenAPI en `openapi.json` e `inquiry-v1.openapi.json`). Lo que usan varias aplicaciones vive en `packages/kernel`; ninguna aplicación importa código de otra, y el CI lo comprueba. La web no accede a PostgreSQL.
 
 Un **catálogo global de componentes** se combina en **plantillas globales** (Home, Tour, Blog…) que usan las **páginas** de cada sitio: la plantilla fija qué componentes hay y en qué orden, y cada página guarda sus propios datos. Detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); uso del panel en [docs/MANUAL.md](docs/MANUAL.md).
 
