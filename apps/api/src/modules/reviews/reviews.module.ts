@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common'
 import type { ApiConfig } from '../../core/config.js'
 import type { Telemetry } from '../../core/telemetry.js'
-import { API_CONFIG, TELEMETRY } from '../../core/tokens.js'
+import type { Limits } from '../../core/limits.js'
+import { API_CONFIG, LIMITS, TELEMETRY } from '../../core/tokens.js'
 import { Upstream } from '../../core/upstream.js'
 import { GooglePlacesClient } from './google.client.js'
 import { ReviewsController } from './reviews.controller.js'
@@ -40,9 +41,13 @@ import { TripadvisorClient } from './tripadvisor.client.js'
     },
     {
       provide: ReviewsService,
-      useFactory: (config: ApiConfig, google: GooglePlacesClient | null, tripadvisor: TripadvisorClient | null) =>
-        new ReviewsService(config.reviews, google, tripadvisor),
-      inject: [API_CONFIG, GOOGLE_CLIENT, TRIPADVISOR_CLIENT],
+      useFactory: (
+        config: ApiConfig,
+        google: GooglePlacesClient | null,
+        tripadvisor: TripadvisorClient | null,
+        limits: Limits,
+      ) => new ReviewsService(config.reviews, google, tripadvisor, undefined, limits),
+      inject: [API_CONFIG, GOOGLE_CLIENT, TRIPADVISOR_CLIENT, LIMITS],
     },
   ],
 })

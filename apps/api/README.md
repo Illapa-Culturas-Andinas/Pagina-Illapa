@@ -52,6 +52,8 @@ Libro de reclamaciones (`src/modules/claim`, contrato en `packages/contracts/cla
 
 **Observabilidad** (`src/core/log.ts`, `telemetry.ts` y `telemetry.gate.ts`; guía en `docs/OPERACION.md`): cada petición recibe un identificador (`X-Request-Id`) que acompaña a todas sus líneas del registro, escrito en JSON por la salida estándar (`LOG_LEVEL`). `GET /metrics` entrega métricas en formato Prometheus a quien presenta `METRICS_TOKEN`, y con `OTEL_EXPORTER_OTLP_ENDPOINT` se envían trazas por OTLP. Un fallo inesperado, una vuelta fallida de un trabajo o un arranque fallido ya no se pierden: quedan escritos.
 
+**Límites** (`src/core/limits.ts`): los formularios, los mensajes al asistente y el tope diario de reseñas se cuentan en la tabla `limits.windows` (migración 004), compartida por todas las réplicas; la lógica está en `@platform/kernel/rate-limit`. Tabla completa en `docs/OPERACION.md`.
+
 **Panel.** Las rutas del panel piden `Authorization: Bearer <token>`: un token de cinco minutos que el CMS firma para quien tiene la sesión abierta (`GET /api/platform/token`), con su identificador y su rol. La API comprueba la firma con `PLATFORM_TOKEN_SECRET`, el destinatario y la caducidad, y solo deja pasar a administradores. El navegador del panel llama a la API directamente, así que la API responde a su consulta previa (CORS) solo para los orígenes de `PANEL_ORIGINS` (la dirección pública del CMS).
 
 ```sh

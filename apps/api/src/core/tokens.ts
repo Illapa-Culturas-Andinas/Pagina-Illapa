@@ -6,5 +6,7 @@ export const DATABASE = Symbol('database')
 export const HASHER = Symbol('hasher')
 /** Configuración del correo saliente; `undefined` si no hay servidor o destinatarios. */
 export const MAIL = Symbol('mail')
+/** Límites de peticiones compartidos entre réplicas. */
+export const LIMITS = Symbol('limits')
 /** Métricas y trazas del proceso. */
 export const TELEMETRY = Symbol('telemetry')

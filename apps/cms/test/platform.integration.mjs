@@ -675,6 +675,31 @@ test('límite de peticiones en la lectura pública, por origen', async () => {
   assert.equal((await call('/api/public/site?site=illapa-es')).status, 200, 'otro origen no se ve afectado')
 })
 
+test('intentos de acceso: tope por visitante al entrar y al pedir una contraseña nueva', async () => {
+  const attempt = (path, ip, body) =>
+    fetch(cms + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+      body: JSON.stringify(body),
+    }).then(response => response.status)
+  const nobody = { email: 'nadie@example.invalid', password: 'no-es-la-contraseña' }
+  // Pedir una contraseña nueva envía un correo: 5 por hora y visitante.
+  const forgot = []
+  for (let index = 0; index < 6; index++)
+    forgot.push(await attempt('/api/users/forgot-password', '203.0.113.50', { email: nobody.email }))
+  assert.deepEqual(forgot, [200, 200, 200, 200, 200, 429])
+  assert.equal(await attempt('/api/users/forgot-password', '203.0.113.51', { email: nobody.email }), 200)
+  // Entrar: 20 intentos cada 10 minutos por visitante, sea cual sea la cuenta.
+  const logins = []
+  for (let index = 0; index < 21; index++) logins.push(await attempt('/api/users/login', '203.0.113.52', nobody))
+  assert.ok(
+    logins.slice(0, 20).every(status => status === 401),
+    logins.join(' '),
+  )
+  assert.equal(logins[20], 429)
+  assert.equal(await attempt('/api/users/login', '203.0.113.53', credentials('EDITOR')), 200, 'otro visitante entra')
+})
+
 test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo guarda borradores y muere con la sesión', async () => {
   const api = process.env.API_URL ?? 'http://localhost:3002'
   const session = await login('EDITOR')

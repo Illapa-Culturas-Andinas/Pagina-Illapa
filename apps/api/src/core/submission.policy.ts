@@ -1,8 +1,8 @@
-import { FixedWindowLimiter } from '@platform/kernel/rate-limit'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ApiConfig } from './config.js'
 import { ApiFault } from './fault.js'
 import type { Hasher } from './hasher.js'
+import type { Limits } from './limits.js'
 
 const idempotency = /^[a-zA-Z0-9_-]{16,128}$/
 
@@ -24,16 +24,17 @@ export function submissionKey(
 
 /**
  * Puerta de los formularios públicos, antes de leer el cuerpo: origen permitido, límite de
- * peticiones por instancia y respuesta a la consulta previa del navegador (CORS).
+ * peticiones por visitante (compartido entre réplicas) y respuesta a la consulta previa del navegador (CORS).
  */
 export function installSubmissionGate(
   server: FastifyInstance,
   config: ApiConfig,
   hasher: Hasher | null,
   paths: string[],
+  limits: Limits,
 ) {
-  // Ventanas por proceso, con tope de claves y sin guardar la IP: la clave es su huella.
-  const limiter = new FixedWindowLimiter({ limit: config.rateLimit })
+  // Sin guardar la IP: la clave es su huella.
+  const limiter = limits.limiter({ limit: config.rateLimit })
   server.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'no-store').header('X-Content-Type-Options', 'nosniff')
     if (!paths.includes(request.url.split('?')[0])) return
@@ -45,7 +46,7 @@ export function installSubmissionGate(
     const origin = request.headers.origin
     if (!origin || !config.origins.includes(origin)) return fail('origin_denied', 403)
     reply.header('Access-Control-Allow-Origin', origin).header('Vary', 'Origin')
-    if (!limiter.allow(hasher.hash(request.ip))) {
+    if (!(await limiter.allow(`form:${hasher.hash(request.ip)}`))) {
       reply.header('Retry-After', '60')
       return fail('rate_limited', 429)
     }

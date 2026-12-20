@@ -1,3 +1,4 @@
+import type { SharedLimiter } from '@platform/kernel/rate-limit'
 import { ApiFault } from '../../core/fault.js'
 import { AssistantTimeout, type AssistantClient } from './assistant.client.js'
 import type { Action, Caller, Message } from './assistant.contract.js'
@@ -22,6 +23,8 @@ export class AssistantService {
   constructor(
     private readonly client: AssistantClient | null,
     private readonly audit: Audit | null,
+    /** Mensajes por persona y hora: cada uno es una llamada al modelo, que se paga. */
+    private readonly limiter?: Pick<SharedLimiter, 'allow'>,
   ) {}
 
   /** Disponible solo con el servicio configurado y con base de datos donde dejar constancia. */
@@ -41,7 +44,8 @@ export class AssistantService {
     return this.run(who, 'read', `/v1/conversations/${id}/messages`, { timeoutMs: quickMs }, id)
   }
 
-  send(who: Caller, id: string, message: Message) {
+  async send(who: Caller, id: string, message: Message) {
+    if (this.limiter && !(await this.limiter.allow(`assistant:${who.userId}`))) throw new ApiFault('rate_limited', 429)
     const body = { text: message.text.trim(), pageId: message.pageId }
     const init = { method: 'POST' as const, body, timeoutMs: replyMs }
     return this.run(who, 'message', `/v1/conversations/${id}/messages`, init, id, message.pageId)

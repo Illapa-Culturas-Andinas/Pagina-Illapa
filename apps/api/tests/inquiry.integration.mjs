@@ -3,6 +3,7 @@ import process from 'node:process'
 import test from 'node:test'
 import pg from 'pg'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
 import { readConfig } from '../dist/core/config.js'
@@ -171,6 +172,8 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     await app.close()
     app = undefined
     // Restart with strict rate; spoofed XFF must not bypass the socket IP bucket.
+    // La cuenta del visitante vive en la base y sobrevive al reinicio: se parte de cero.
+    await pool.query('TRUNCATE limits.windows')
     app = await createApp({ ...config, rateLimit: 1 })
     await app.listen(3202, '127.0.0.1')
     assert.equal((await send(body, randomUUID(), { 'x-forwarded-for': '192.0.2.1' })).status, 202)
@@ -454,6 +457,97 @@ test('asistente con PostgreSQL real: cada uso queda anotado, con su resultado y 
   } finally {
     await app?.close()
     await new Promise(resolve => agent.close(resolve))
+    await pool.end()
+  }
+})
+
+test('límites con PostgreSQL real: la cuenta es de todas las réplicas, las ventanas vencen y la tabla se limpia', async () => {
+  const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL })
+  try {
+    await migrate(pool)
+    const { Limits } = await import('../dist/core/limits.js')
+    await pool.query('TRUNCATE limits.windows')
+    const persistence = await pool.query("SELECT relpersistence FROM pg_class WHERE oid = 'limits.windows'::regclass")
+    assert.equal(persistence.rows[0].relpersistence, 'u', 'sin registro de escritura: contar es barato')
+
+    // Dos réplicas de la API comparten la cuenta de una misma clave.
+    const one = new Limits(pool).limiter({ limit: 3 })
+    const two = new Limits(pool).limiter({ limit: 3 })
+    assert.deepEqual(
+      [await one.allow('a'), await one.allow('a'), await two.allow('a'), await two.allow('a'), await one.allow('b')],
+      [true, true, true, false, true],
+    )
+
+    // A la vez, desde las dos, nunca pasan más que el límite.
+    const first = new Limits(pool).limiter({ limit: 5 })
+    const second = new Limits(pool).limiter({ limit: 5 })
+    const burst = await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? first : second).allow('ráfaga')))
+    assert.equal(burst.filter(Boolean).length, 5)
+
+    // Vencida la ventana, la clave vuelve a empezar.
+    const short = new Limits(pool).limiter({ limit: 1, windowMs: 300 })
+    assert.equal(await short.allow('breve'), true)
+    assert.equal(await new Limits(pool).limiter({ limit: 1, windowMs: 300 }).allow('breve'), false)
+    await sleep(400)
+    assert.equal(await new Limits(pool).limiter({ limit: 1, windowMs: 300 }).allow('breve'), true)
+
+    // La limpieza borra solo lo vencido.
+    await sleep(400)
+    await new Limits(pool).purge()
+    const left = (await pool.query('SELECT key FROM limits.windows ORDER BY key')).rows.map(row => row.key)
+    assert.deepEqual(left, ['a', 'b', 'ráfaga'])
+
+    // Los formularios usan ese límite: dos procesos de la API suman sus peticiones.
+    const env = {
+      INQUIRY_CAPTURE_ENABLED: 'true',
+      INQUIRY_SITE_IDS: 'site-en',
+      INQUIRY_ORIGINS: 'https://acme.example',
+      INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL,
+      INQUIRY_HASH_SECRET: 'h'.repeat(32),
+      INQUIRY_RATE_LIMIT: '3',
+    }
+    const apps = [await createApp(readConfig(env)), await createApp(readConfig(env))]
+    try {
+      const statuses = []
+      for (const index of [0, 1, 0, 1, 0]) {
+        const reply = await apps[index]
+          .getHttpAdapter()
+          .getInstance()
+          .inject({
+            method: 'OPTIONS',
+            url: '/v1/inquiries',
+            headers: { origin: 'https://acme.example', 'access-control-request-method': 'POST' },
+          })
+        statuses.push(reply.statusCode)
+      }
+      assert.deepEqual(statuses, [204, 204, 204, 429, 429])
+      const kept = (await pool.query("SELECT key FROM limits.windows WHERE key LIKE 'form:%'")).rows
+      assert.equal(kept.length, 1)
+      assert.match(kept[0].key, /^form:[0-9a-f]{64}$/, 'la clave es una huella, nunca la IP')
+    } finally {
+      for (const app of apps) await app.close()
+    }
+
+    // Las conexiones de la API llevan su tiempo máximo: una consulta colgada se corta sola.
+    const { openPool } = await import('../dist/core/database.js')
+    const guarded = openPool(readConfig(env))
+    try {
+      const settings = await guarded.query(
+        "SELECT current_setting('statement_timeout') AS statement, current_setting('idle_in_transaction_session_timeout') AS idle",
+      )
+      assert.deepEqual(settings.rows[0], { statement: '10s', idle: '30s' })
+      await assert.rejects(guarded.query('SELECT pg_sleep(12)'), /timeout/i)
+    } finally {
+      await guarded.end()
+    }
+
+    // Sin base de datos el límite sigue: decide la ventana del proceso.
+    await pool.query('ALTER TABLE limits.windows RENAME TO windows_damaged')
+    await assert.rejects(migrate(pool), /Inconsistent schema/)
+    const alone = new Limits(pool).limiter({ limit: 1 })
+    assert.deepEqual([await alone.allow('sola'), await alone.allow('sola')], [true, false])
+    await pool.query('ALTER TABLE limits.windows_damaged RENAME TO windows')
+  } finally {
     await pool.end()
   }
 })

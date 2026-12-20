@@ -134,3 +134,55 @@ test('política de contenido: origen, nonce irrepetible, guiones solo con nonce 
   assert.deepEqual([sent.get('cookie'), sent.get('content-security-policy')], ['a=1', "default-src 'self'"])
   assert.equal(original.has('content-security-policy'), false, 'no toca las cabeceras recibidas')
 })
+
+test('límite compartido: cuenta en la base, la ventana del proceso va delante y un fallo no lo abre del todo', async () => {
+  const { SharedLimiter } = await import('../dist/rate-limit.js')
+  // Otra réplica ya gastó dos peticiones de esta clave: la base lo sabe, este proceso no.
+  const counts = new Map([['visitante', 2]])
+  const calls = []
+  const query = async (text, values) => {
+    calls.push([text, values])
+    if (text.startsWith('DELETE')) return { rows: [], rowCount: 4 }
+    counts.set(values[0], (counts.get(values[0]) ?? 0) + 1)
+    return { rows: [{ count: counts.get(values[0]) }] }
+  }
+  const limiter = new SharedLimiter({ table: 'limits.windows', limit: 3, windowMs: 5000, query })
+  assert.equal(await limiter.allow('visitante'), true, 'la tercera en total')
+  assert.equal(await limiter.allow('visitante'), false, 'la cuarta la niega la base')
+  assert.deepEqual(calls[0][1], ['visitante', 5000])
+  assert.match(calls[0][0], /INSERT INTO limits\.windows .*ON CONFLICT \(key\) DO UPDATE .*RETURNING count/s)
+  assert.equal(await limiter.allow('visitante'), false)
+  const before = calls.length
+  assert.equal(await limiter.allow('visitante'), false, 'agotada la ventana del proceso…')
+  assert.equal(calls.length, before, '…ya no se escribe en la base')
+  assert.equal(await limiter.allow('otra', 1), true)
+  assert.equal(await limiter.allow('otra', 1), false, 'límite propio de la llamada')
+  assert.equal(await limiter.purge(), 4)
+
+  const errors = []
+  const down = new SharedLimiter({
+    table: 'rate_limit_windows',
+    limit: 2,
+    query: async () => {
+      throw new Error('sin base')
+    },
+    failed: error => errors.push(error.message),
+  })
+  assert.deepEqual([await down.allow('k'), await down.allow('k'), await down.allow('k')], [true, true, false])
+  assert.deepEqual(errors, ['sin base', 'sin base'])
+
+  const alone = new SharedLimiter({ table: 'limits.windows', limit: 1, query: null })
+  assert.deepEqual([await alone.allow('k'), await alone.allow('k'), await alone.purge()], [true, false, 0])
+  assert.throws(() => new SharedLimiter({ table: 'x; DROP TABLE y', limit: 1, query }))
+})
+
+test('origen de una petición: la IP que añadió el último proxy de confianza', async () => {
+  const { clientKey, trustedProxyHops } = await import('../dist/rate-limit.js')
+  const chain = new globalThis.Headers({ 'x-forwarded-for': '6.6.6.6, 9.9.9.9, 10.0.0.1' })
+  assert.deepEqual([clientKey(chain, 1), clientKey(chain, 2), clientKey(chain, 0)], ['10.0.0.1', '9.9.9.9', '10.0.0.1'])
+  assert.deepEqual([clientKey(new globalThis.Headers(), 1), clientKey(undefined, 1)], ['direct', 'direct'])
+  assert.deepEqual(
+    [trustedProxyHops(undefined), trustedProxyHops('2'), trustedProxyHops('-3'), trustedProxyHops('x')],
+    [1, 2, 0, 0],
+  )
+})

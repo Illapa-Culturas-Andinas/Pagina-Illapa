@@ -30,7 +30,7 @@ import {
   unseal,
   verifyTotp,
 } from '../src/shared/totp.ts'
-import { clientKey, withinLimit } from '../src/shared/rateLimit.ts'
+import { attemptRules, clientKey, isPlatformReader, limitAttempts, withinLimit } from '../src/shared/rateLimit.ts'
 import { parseVideo } from '../src/catalog/video.ts'
 import { categoryPage, page as projectPage } from '../src/public/page.ts'
 import { site as projectSite } from '../src/public/site.ts'
@@ -556,6 +556,51 @@ test('límite de peticiones: por origen y por minuto', () => {
   assert.equal(clientKey(chain, 2), '9.9.9.9')
   assert.equal(clientKey(chain, 0), '10.0.0.1', 'sin proxy, la que pone el propio servidor')
   assert.equal(clientKey(new Headers(), 1), 'direct')
+  // Las webs de la plataforma se identifican con su secreto y no cuentan como visitante.
+  const secret = 'w'.repeat(40)
+  const reader = value => isPlatformReader(new Headers(value ? { 'x-platform-reader': value } : {}), secret)
+  assert.deepEqual([reader(secret), reader('w'.repeat(39)), reader(''), reader(undefined)], [true, false, false, false])
+  assert.equal(
+    isPlatformReader(new Headers({ 'x-platform-reader': 'corto' }), 'corto'),
+    false,
+    'un secreto corto no vale',
+  )
+  assert.equal(isPlatformReader(new Headers({ 'x-platform-reader': '' }), ''), false, 'sin secreto, nadie es la web')
+})
+
+test('intentos de acceso: tope por visitante compartido en la base, con la IP hecha huella', async () => {
+  const counts = new Map()
+  const keys = []
+  const pool = {
+    query: async (text, values) => {
+      if (text.startsWith('DELETE')) return { rows: [], rowCount: 0 }
+      keys.push(values)
+      counts.set(values[0], (counts.get(values[0]) ?? 0) + 1)
+      return { rows: [{ count: counts.get(values[0]) }] }
+    },
+  }
+  const req = (ip, payloadAPI = 'REST') => ({
+    payloadAPI,
+    headers: new Headers({ 'x-forwarded-for': ip }),
+    i18n: { language: 'en' },
+    payload: { secret: 'secreto-del-cms', db: { pool }, logger: { warn() {} } },
+  })
+  const args = { data: {} }
+  const forgot = ip => limitAttempts({ args, operation: 'forgotPassword', req: req(ip) })
+  for (let index = 0; index < attemptRules.forgotPassword.limit; index++) assert.equal(await forgot('7.7.7.7'), args)
+  await assert.rejects(forgot('7.7.7.7'), error => error.status === 429 && /Too many attempts/.test(error.message))
+  assert.equal(await forgot('8.8.8.8'), args, 'otro visitante tiene su propio cupo')
+  assert.equal(await limitAttempts({ args, operation: 'login', req: req('7.7.7.7') }), args, 'cada operación, su cupo')
+  assert.equal(await limitAttempts({ args, operation: 'read', req: req('7.7.7.7') }), args, 'leer no se limita')
+  const before = keys.length
+  await limitAttempts({ args, operation: 'login', req: req('7.7.7.7', 'local') })
+  assert.equal(keys.length, before, 'el propio servidor no cuenta')
+  assert.ok(
+    keys.every(([key]) => /^(forgotPassword|login):[0-9a-f]{64}$/.test(key)),
+    'la clave no lleva la IP',
+  )
+  assert.deepEqual(keys[0][1], 60 * 60_000)
+  assert.equal(attemptRules.login.limit, 20)
 })
 
 test('los errores del servidor se dan en el idioma del panel', () => {

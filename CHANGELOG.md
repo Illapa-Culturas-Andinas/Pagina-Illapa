@@ -10,6 +10,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - Proxy inverso con TLS para el servidor (`compose.edge.yaml`): certificados automáticos, HTTP redirigido a HTTPS y un dominio por pieza.
 - Política de contenido (CSP) y HSTS en el panel del CMS.
+- Límites de peticiones compartidos entre réplicas, contados en PostgreSQL: formularios públicos, mensajes al asistente (`ASSISTANT_MESSAGE_LIMIT`), consultas diarias de reseñas e intentos de acceso al panel (`LOGIN_RATE_LIMIT`).
+- La API borra sola las consultas ya entregadas pasado `INQUIRY_RETENTION_DAYS` (si se define).
+- Rotación de los registros de los contenedores, tope de memoria por servicio y tiempo máximo por consulta a la base.
 - Observabilidad de la API: registros JSON con identificador de petición (`X-Request-Id`), métricas en `GET /metrics` (con `METRICS_TOKEN`), trazas por OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`) y alertas en formato Prometheus. Guía en `docs/OPERACION.md`.
 - Componente «Reseñas»: opiniones de Google Maps y de Tripadvisor, pedidas a su fuente en el momento por la API (`GET /v1/reviews`) y mostradas con la atribución que cada una exige. Apagado mientras no se definan las claves y los lugares permitidos (`docs/integraciones`).
 - Nuevo diseño de la web: cabecera flotante, tipografías Manrope e Inter, listado de tours con
@@ -35,6 +38,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- Un robot que pedía muchas direcciones distintas agotaba el cupo de lecturas del CMS y dejaba las tres webs sin contenido durante un minuto: las webs se identifican ahora ante el CMS (`CMS_READER_SECRET`) y cada una limita las páginas por visitante (`WEB_RATE_LIMIT`).
 - El contenedor de migración del CMS ya no descarga ni reinstala las dependencias en cada arranque (ocurría desde pnpm 11.29.1) y ejecuta la migración sin privilegios de root.
 - Contraste del naranja de botones y etiquetas (WCAG AA) y desbordes de la cabecera y el pie en
   teléfonos (#35).
@@ -44,4 +48,5 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - El panel ya no pide el avatar de cada cuenta a Gravatar: no sale hacia un tercero la huella del correo.
 - La política de contenido de la web usa un nonce por respuesta en lugar de admitir cualquier guion o estilo en línea.
 - Las tipografías (Inter y Manrope) están en el repositorio con su licencia: la compilación ya no las descarga de Google.
+- Pedir una contraseña nueva e iniciar sesión tienen un tope por visitante: ya no sirven para inundar un buzón ni para probar contraseñas sin freno.
 - `esbuild` transitivo actualizado por el aviso GHSA-67mh-4wv8-2f99.

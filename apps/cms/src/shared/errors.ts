@@ -100,6 +100,11 @@ export const errors = {
     'This site has content: delete its pages, categories and redirects first.',
     'Este site tem conteúdo: exclua antes suas páginas, categorias e redirecionamentos.',
   ),
+  tooManyAttempts: l(
+    'Demasiados intentos. Espere unos minutos y vuelva a probar.',
+    'Too many attempts. Wait a few minutes and try again.',
+    'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
+  ),
   totpRequired: l(
     'Escriba el código de verificación de su aplicación de autenticación.',
     'Enter the verification code from your authenticator app.',

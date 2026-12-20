@@ -4,7 +4,7 @@ import { validPreviewToken } from '../collections/pages/previewToken.ts'
 import { idOf } from '../shared/access.ts'
 import { normalizePath, pageNumber, redirectSource } from '../shared/paths.ts'
 import { json } from '../shared/http.ts'
-import { clientKey, withinLimit } from '../shared/rateLimit.ts'
+import { clientKey, isPlatformReader, withinLimit } from '../shared/rateLimit.ts'
 import { categoryPage, page as projectPage } from './page.ts'
 import { resolveAutoCards } from './related.ts'
 import { site as projectSite } from './site.ts'
@@ -29,7 +29,7 @@ function publicGet(path: string, handler: PayloadHandler): Endpoint {
     path: path.replace('/api', ''),
     method: 'get',
     handler: req => {
-      if (!withinLimit(clientKey(req.headers))) {
+      if (!isPlatformReader(req.headers) && !withinLimit(clientKey(req.headers))) {
         return Response.json({ error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': '60' } })
       }
       return handler(req)

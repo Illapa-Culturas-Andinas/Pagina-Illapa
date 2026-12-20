@@ -13,6 +13,7 @@ type Text = {
   assistantThinking: string
   assistantError: string
   assistantTimeout: string
+  assistantLimit: string
   assistantYou: string
   assistantPage: string
   assistantOpenPage: string
@@ -128,7 +129,14 @@ export function Chat({
     } catch (failure) {
       setThread(current.id ? current : null)
       setDraft(message)
-      setError(failure instanceof Error && failure.message === 'timeout' ? text.assistantTimeout : text.assistantError)
+      const code = failure instanceof Error ? failure.message : ''
+      setError(
+        code === 'timeout'
+          ? text.assistantTimeout
+          : code === 'rate_limited'
+            ? text.assistantLimit
+            : text.assistantError,
+      )
     } finally {
       setBusy(false)
     }

@@ -6,17 +6,24 @@
 # Volúmenes: la base de datos, las imágenes subidas y los respaldos.
 name: platform
 
+# Los registros de cada contenedor rotan: como mucho 5 archivos de 10 MB. Sin tope, llenan el disco.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+
 # Las tres imágenes salen del mismo Dockerfile; cada servicio usa la suya.
 x-app: &app
   image: platform-cms:local
   build: { context: ., target: cms }
   restart: unless-stopped
+  logging: *logging
   # Mínimo privilegio: usuario sin root (lo fija la imagen), sin capacidades y sin escalada.
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']
 
 x-web: &web
   <<: *app
+  mem_limit: ${WEB_MEMORY:-512m}
   image: platform-web:local
   build: { context: ., target: web }
   depends_on:
@@ -41,6 +48,11 @@ x-web-env: &web-env
   CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-http://localhost:3001}
   API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
   CMS_CACHE_SECONDS: ${CMS_CACHE_SECONDS:-60}
+  # Con él la web se identifica ante el CMS, que no le aplica el límite de los visitantes.
+  CMS_READER_SECRET: ${CMS_READER_SECRET:-}
+  # Páginas por visitante y minuto, y proxies de confianza delante de la web.
+  WEB_RATE_LIMIT: ${WEB_RATE_LIMIT:-300}
+  TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
   # Con él, el CMS pide a la web descartar su caché en cuanto se publica algo.
   REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
   SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
@@ -52,6 +64,11 @@ services:
   postgres:
     image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
+    logging: *logging
+    # Tope de memoria de cada servicio: uno desbocado se reinicia él, no tumba el servidor.
+    mem_limit: ${POSTGRES_MEMORY:-1g}
+    # Las consultas de más de 2 segundos quedan en el registro.
+    command: ['postgres', '-c', 'log_min_duration_statement=2000']
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: cms
@@ -81,10 +98,13 @@ services:
     image: platform-cms:local
     build: { context: ., target: cms }
     restart: 'no'
+    logging: *logging
     user: root
     depends_on:
       postgres: { condition: service_healthy }
     environment:
+      # Una migración puede tardar más que una consulta del panel.
+      DB_STATEMENT_TIMEOUT_MS: '0'
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Defina PAYLOAD_SECRET en .env}
       DATABASE_URL: postgresql://cms_owner:${DB_OWNER_PASSWORD}@postgres:5432/cms
     volumes:
@@ -100,6 +120,7 @@ services:
     image: platform-api:local
     build: { context: ., target: api }
     restart: 'no'
+    logging: *logging
     depends_on:
       postgres: { condition: service_healthy }
     environment:
@@ -108,6 +129,7 @@ services:
 
   cms:
     <<: *app
+    mem_limit: ${CMS_MEMORY:-1536m}
     depends_on:
       migrate: { condition: service_completed_successfully }
     environment:
@@ -125,6 +147,8 @@ services:
       WEB_URL_PT: ${WEB_URL_PT:-http://localhost:3004}
       # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.
       PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-600}
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-20}
+      CMS_READER_SECRET: ${CMS_READER_SECRET:-}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       # API de la plataforma (consultas, libro de reclamaciones): su dirección en la red interna y para el
       # navegador del panel, y el secreto con el que el CMS firma el token de minutos de quien usa el panel
@@ -157,6 +181,7 @@ services:
 
   api:
     <<: *app
+    mem_limit: ${API_MEMORY:-512m}
     image: platform-api:local
     build: { context: ., target: api }
     depends_on:
@@ -181,6 +206,10 @@ services:
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
       ASSISTANT_URL: ${ASSISTANT_URL:-}
+      ASSISTANT_MESSAGE_LIMIT: ${ASSISTANT_MESSAGE_LIMIT:-60}
+      # Días que se conservan las consultas ya entregadas; vacío, no se borran.
+      INQUIRY_RETENTION_DAYS: ${INQUIRY_RETENTION_DAYS:-}
+      INQUIRY_RATE_LIMIT: ${INQUIRY_RATE_LIMIT:-10}
       # Reseñas de Google Maps y de Tripadvisor (docs/integraciones). Sin clave o sin lugares, apagadas.
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
       REVIEWS_GOOGLE_PLACE_IDS: ${REVIEWS_GOOGLE_PLACE_IDS:-}
@@ -238,6 +267,8 @@ services:
   backup:
     image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
     depends_on:
       postgres: { condition: service_healthy }
     environment:
@@ -266,6 +297,8 @@ services:
     profiles: [observability]
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     depends_on:

@@ -217,3 +217,28 @@ test('las rutas del asistente piden el token del panel con su permiso y validan 
     await app.close()
   }
 })
+
+test('mensajes al asistente: un tope por persona; pasado, 429 sin llamar al asistente ni dejar constancia', async () => {
+  const { Limits } = await import('../dist/core/limits.js')
+  const calls = []
+  const client = {
+    call: async path => {
+      calls.push(path)
+      return { status: 200, body: { id: thread, messages: [] } }
+    },
+  }
+  const audit = memoryAudit()
+  const service = new AssistantService(client, audit, new Limits().limiter({ limit: 2, windowMs: 60_000 }))
+  const message = { text: 'hola' }
+  await service.send(who, thread, message)
+  await service.send(who, thread, message)
+  await fault(service.send(who, thread, message), 'rate_limited', 429)
+  assert.equal(calls.length, 2)
+  assert.equal(audit.rows.length, 2)
+  await service.send({ ...who, userId: '8' }, thread, message)
+  assert.equal(calls.length, 3, 'el tope es de cada persona')
+  await service.read(who, thread)
+  assert.equal(calls.length, 4, 'leer no cuenta')
+  assert.equal(readConfig({}).assistantMessageLimit, 60)
+  assert.equal(readConfig({ ASSISTANT_MESSAGE_LIMIT: '5' }).assistantMessageLimit, 5)
+})

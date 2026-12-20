@@ -1,18 +1,31 @@
-import { Global, Inject, Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common'
+import {
+  Global,
+  Inject,
+  Module,
+  type DynamicModule,
+  type OnApplicationShutdown,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common'
 import type { Pool } from 'pg'
 import type { ApiConfig } from './config.js'
 import { openPool } from './database.js'
 import { Hasher } from './hasher.js'
+import { every } from './job.js'
+import { Limits } from './limits.js'
 import { readMailConfig } from './mail.client.js'
 import { Telemetry } from './telemetry.js'
-import { API_CONFIG, DATABASE, HASHER, MAIL, TELEMETRY } from './tokens.js'
+import { API_CONFIG, DATABASE, HASHER, LIMITS, MAIL, TELEMETRY } from './tokens.js'
 
-/** Núcleo común a todos los módulos: configuración, base de datos, huellas, correo y observabilidad. */
+/** Núcleo común a todos los módulos: configuración, base de datos, huellas, correo, límites y observabilidad. */
 @Global()
 @Module({})
-export class CoreModule implements OnApplicationShutdown {
+export class CoreModule implements OnModuleInit, OnModuleDestroy, OnApplicationShutdown {
+  private stop?: () => void
+
   constructor(
     @Inject(DATABASE) private readonly pool: Pool | null,
+    @Inject(LIMITS) private readonly limits: Limits,
     @Inject(TELEMETRY) private readonly telemetry: Telemetry,
   ) {}
 
@@ -25,9 +38,19 @@ export class CoreModule implements OnApplicationShutdown {
         { provide: HASHER, useFactory: () => (config.enabled ? new Hasher(config.hashSecret!) : null) },
         { provide: MAIL, useFactory: () => (config.enabled ? readMailConfig() : undefined) },
         { provide: TELEMETRY, useFactory: () => new Telemetry(config.telemetry) },
+        { provide: LIMITS, useFactory: (pool: Pool | null) => new Limits(pool), inject: [DATABASE] },
       ],
-      exports: [API_CONFIG, DATABASE, HASHER, MAIL, TELEMETRY],
+      exports: [API_CONFIG, DATABASE, HASHER, LIMITS, MAIL, TELEMETRY],
     }
+  }
+
+  /** Cada minuto se borran las ventanas vencidas: la tabla de límites no crece. */
+  onModuleInit() {
+    if (this.pool) this.stop = every(60_000, () => this.limits.purge(), this.telemetry.jobFailed('limit-cleanup'))
+  }
+
+  onModuleDestroy() {
+    this.stop?.()
   }
 
   /** Después de que los módulos detengan sus trabajos. */

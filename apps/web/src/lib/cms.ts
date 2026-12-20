@@ -27,6 +27,8 @@ async function request(
     const seconds = fresh ? 0 : cacheSeconds()
     const response = await fetch(`${cmsBaseUrl()}${path}?${new URLSearchParams(query)}`, {
       signal: AbortSignal.timeout(8000),
+      // La web se identifica ante el CMS: su límite público es para visitantes, no para ella.
+      ...(process.env.CMS_READER_SECRET ? { headers: { 'X-Platform-Reader': process.env.CMS_READER_SECRET } } : {}),
       ...(seconds ? { next: { revalidate: seconds, tags: [cmsCacheTag] } } : { cache: 'no-store' as const }),
     })
     if (!response.ok && response.status !== 404) throw new Error(`CMS ${response.status}`)

@@ -46,6 +46,7 @@ export async function AssistantView(props: AdminViewServerProps) {
             assistantThinking: text.assistantThinking,
             assistantError: text.assistantError,
             assistantTimeout: text.assistantTimeout,
+            assistantLimit: text.assistantLimit,
             assistantYou: text.assistantYou,
             assistant: text.assistant,
             assistantPage: text.assistantPage,

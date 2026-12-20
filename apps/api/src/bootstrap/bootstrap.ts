@@ -6,12 +6,13 @@ import { AppModule } from '../app.module.js'
 import { readConfig, type ApiConfig } from '../core/config.js'
 import { faultFilter } from '../core/fault.js'
 import type { Hasher } from '../core/hasher.js'
+import type { Limits } from '../core/limits.js'
 import { setLog } from '../core/log.js'
 import { installPanelGate } from '../core/panel.policy.js'
 import { installSubmissionGate } from '../core/submission.policy.js'
 import type { Telemetry } from '../core/telemetry.js'
 import { installTelemetry, requestIdOf } from '../core/telemetry.gate.js'
-import { HASHER, TELEMETRY } from '../core/tokens.js'
+import { HASHER, LIMITS, TELEMETRY } from '../core/tokens.js'
 import { claimPath } from '../modules/claim/claim.controller.js'
 import { inquiryPath } from '../modules/inquiry/inquiry.controller.js'
 
@@ -53,6 +54,7 @@ export async function createApp(
     config,
     app.get<Hasher | null>(HASHER),
     [inquiryPath, claimPath].map(path => `/${path}`),
+    app.get<Limits>(LIMITS),
   )
   app.useGlobalFilters(faultFilter)
   await app.init()

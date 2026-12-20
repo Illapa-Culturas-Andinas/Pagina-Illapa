@@ -31,6 +31,7 @@ export interface ApiConfig {
   hashSecret?: string
   trustedProxies: string[]
   rateLimit: number
+  /** Días que se conservan las consultas entregadas y la constancia del asistente; sin valor, no se borran. */
   retentionDays?: number
   /** Secreto con el que el CMS firma los tokens del panel. Sin él, las rutas del panel están cerradas. */
   tokenSecret?: string
@@ -44,6 +45,8 @@ export interface ApiConfig {
   indexNowKey?: string
   /** Servicio del asistente de contenidos (illapa-agent), por la red interna. Sin él, desactivado. */
   assistantUrl?: string
+  /** Mensajes al asistente que cada persona puede enviar por hora. */
+  assistantMessageLimit: number
   reviews: ReviewsConfig
   telemetry: TelemetryConfig
 }
@@ -76,7 +79,8 @@ export interface ReviewsConfig {
 export function readConfig(env = process.env): ApiConfig {
   const list = (key: string) => csv(env[key])
   const positive = (value: string | undefined, fallback?: number) => {
-    if (value === undefined) return fallback
+    // Vacía cuenta como ausente: así llega una variable sin valor desde Compose.
+    if (value === undefined || value === '') return fallback
     const n = Number(value)
     if (!Number.isSafeInteger(n) || n < 1 || n > 36500) throw new Error('Invalid inquiry configuration')
     return n
@@ -111,6 +115,7 @@ export function readConfig(env = process.env): ApiConfig {
     webUrls: list('WEB_REVALIDATE_URLS').map(withoutTrailingSlash),
     revalidateSecret: (env.REVALIDATE_SECRET?.length ?? 0) >= 32 ? env.REVALIDATE_SECRET : undefined,
     assistantUrl: withoutTrailingSlash(env.ASSISTANT_URL ?? '') || undefined,
+    assistantMessageLimit: positive(env.ASSISTANT_MESSAGE_LIMIT, 60)!,
     reviews: {
       google: source(env.GOOGLE_PLACES_API_KEY, list('REVIEWS_GOOGLE_PLACE_IDS'), env.REVIEWS_GOOGLE_URL),
       tripadvisor: tripadvisor && {
