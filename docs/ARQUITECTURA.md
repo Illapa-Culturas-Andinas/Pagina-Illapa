@@ -99,7 +99,7 @@ apps/cms/src/
                    templates/, inquiries/, activity/
 
 apps/cms/seed/     Siembra de demostración, fuera del código de producción: run.ts y content/
-                   (un archivo por tipo de página). Solo la usa `pnpm seed`.
+                   (un archivo por tipo de página). Solo la usa la siembra.
 
 apps/web/src/
   styles/          Global: tokens de diseño (color, tipografía, espacio), base y piezas comunes
