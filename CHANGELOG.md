@@ -41,6 +41,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Seguridad
 
+- El panel ya no pide el avatar de cada cuenta a Gravatar: no sale hacia un tercero la huella del correo.
 - La política de contenido de la web usa un nonce por respuesta en lugar de admitir cualquier guion o estilo en línea.
 - Las tipografías (Inter y Manrope) están en el repositorio con su licencia: la compilación ya no las descarga de Google.
 - `esbuild` transitivo actualizado por el aviso GHSA-67mh-4wv8-2f99.
