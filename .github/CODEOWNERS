@@ -1,3 +1,9 @@
-# Pending: replace with VERIFIED individual or team handles.
-# A placeholder is deliberately not an effective code ownership policy.
-# Enable required approvals and protected main only after corporate owners are assigned.
+# Dueños del código: GitHub les pide revisión automáticamente en cada PR que toque sus rutas.
+# La última regla que coincide es la que vale.
+
+# Por defecto, todo el repositorio.
+* @leonardo007-code
+
+# Diseño de la web: estilos y componentes.
+/apps/web/src/styles/ @RoyerQD @leonardo007-code
+/apps/web/src/components/ @RoyerQD @leonardo007-code

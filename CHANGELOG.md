@@ -1,0 +1,34 @@
+# Registro de cambios
+
+Cambios que nota quien usa la web, el panel o la API, del más reciente al más antiguo.
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones,
+[SemVer](https://semver.org/lang/es/). Aún no hay ninguna versión publicada.
+
+## Sin publicar
+
+### Añadido
+
+- Nuevo diseño de la web: cabecera flotante, tipografías Manrope e Inter, listado de tours con
+  filtros, buscador de viaje en la portada y pie sin formulario (#35).
+- Componente «Campañas»: paquetes con salida, precio, servicios y disponibilidad (#35).
+- Chat del asistente de contenidos en el panel, desactivado mientras no se defina `ASSISTANT_URL` (#35).
+- Arquitectura por destinos, enlazado automático, libro de reclamaciones, plantillas de página y
+  componente «Equipo» (#33).
+- Verificación en dos pasos, papelera y medios con dueño en el CMS (#32).
+- Un despliegue de la web por mercado (#31).
+- Escaneo de seguridad en el CI (dependencias, secretos e imágenes), Dependabot y documentos de
+  gobernanza.
+
+### Cambiado
+
+- CMS reconstruido sobre Payload nativo y web por componentes (#30).
+- Acciones de GitHub e imágenes base fijadas por hash.
+
+### Corregido
+
+- Contraste del naranja de botones y etiquetas (WCAG AA) y desbordes de la cabecera y el pie en
+  teléfonos (#35).
+
+### Seguridad
+
+- `esbuild` transitivo actualizado por el aviso GHSA-67mh-4wv8-2f99.
