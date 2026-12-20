@@ -7,14 +7,15 @@
     --paper-deep: #ebeae6;
     --brand: #1f4d3a;
     --brand-deep: #123426;
-    --accent: #b4532e;
+    --accent: #a84e2b;
     --accent-strong: #8f3f20;
-    --accent-bright: #e8671f;
-    --accent-bright-strong: #c9531a;
+    /* El naranja de botones y etiquetas lleva texto blanco: no aclararlo por debajo de 4,5:1 (WCAG AA). */
+    --accent-bright: #bf551a;
+    --accent-bright-strong: #ae4816;
     --gold: #b38a3a;
     --ink: #173f35;
     --text: #48534c;
-    --muted: #65706a;
+    --muted: #606a65;
     --line: #dfe3d9;
     --surface: #efeeea;
     --white: #ffffff;
