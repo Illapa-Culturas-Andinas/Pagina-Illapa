@@ -8,8 +8,8 @@ import {
 import { idOf, isAdmin } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
-import { indexNowKey, notifyIndexNow } from '../../shared/indexNow.ts'
 import { pagePath, reservedSegments, slugify } from '../../shared/paths.ts'
+import { contentChanged } from '../../shared/platformEvents.ts'
 import { composed } from './compose.ts'
 
 const system = { skipActivity: true } // trabajo del sistema: no es una acción de la persona
@@ -38,7 +38,7 @@ export const requireApproval: CollectionBeforeChangeHook = async ({ data, origin
 export const announce: CollectionAfterChangeHook = async ({ doc, req }) => {
   if (doc._status !== 'published' || !doc.path || req.query?.autosave) return doc
   const site = idOf(doc.site)
-  if (!site || !indexNowKey()) return doc
+  if (!site) return doc
   const { url } = await req.payload.findByID({
     collection: 'sites',
     id: site,
@@ -47,7 +47,7 @@ export const announce: CollectionAfterChangeHook = async ({ doc, req }) => {
     depth: 0,
     select: { url: true },
   })
-  notifyIndexNow(url, [url.replace(/\/+$/, '') + doc.path])
+  contentChanged({ siteUrl: url, url: url.replace(/\/+$/, '') + doc.path })
   return doc
 }
 

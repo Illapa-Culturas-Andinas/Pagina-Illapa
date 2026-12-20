@@ -1,9 +1,10 @@
 import createClient from 'openapi-fetch'
 import type { paths as ClaimPaths } from './generated/claim-v1.js'
 import type { paths as InquiryPaths } from './generated/inquiry-v1.js'
+import type { paths as WebhookPaths } from './generated/webhooks-v1.js'
 
 /** Todas las rutas de la API de la plataforma, tal como las describen sus contratos OpenAPI. */
-export type ApiPaths = InquiryPaths & ClaimPaths
+export type ApiPaths = InquiryPaths & ClaimPaths & WebhookPaths
 
 /**
  * Cliente de la API de la plataforma. Es el único: la web y el panel lo usan en vez de escribir

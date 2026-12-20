@@ -1,6 +1,6 @@
 # @platform/api
 
-API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Tiene dos capacidades: las **consultas** que envía el formulario de la web y el **libro de reclamaciones**.
+API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Capacidades: las **consultas** que envía el formulario de la web, el **libro de reclamaciones** y los **avisos del CMS** (webhooks).
 
 ```text
 src/
@@ -10,6 +10,7 @@ src/
   modules/
     inquiry/            consultas
     claim/              libro de reclamaciones
+    webhooks/           avisos del CMS: descartar la caché de las webs y avisar a los buscadores
     health/             comprobación de estado
 migrations/             esquema de la base (SQL versionado)
 scripts/                migrar y purgar consultas antiguas
@@ -25,6 +26,7 @@ Cada módulo tiene un archivo por capa, con el mismo nombre en todos:
 | `*.service.ts`    | Reglas de la capacidad y traducción de fallos a códigos estables         |
 | `*.repository.ts` | Acceso a PostgreSQL; nada más ejecuta SQL                                |
 | `*.mail.ts`       | Cliente de correo: qué mensaje se envía                                  |
+| `*.client.ts`     | Cliente de un servicio externo (las webs, IndexNow), con tiempo límite   |
 | `*.job.ts`        | Trabajo periódico (entregar y reintentar correos)                        |
 | `*.module.ts`     | Módulo de Nest que une lo anterior                                       |
 
@@ -40,6 +42,8 @@ Libro de reclamaciones (`src/modules/claim`, contrato en `packages/contracts/cla
 
 - `POST /v1/claims` registra una hoja y devuelve su número correlativo.
 - `GET /v1/claims` y `PUT /v1/claims/:id/response` son del panel: leer las hojas y registrar la respuesta, una sola vez. No hay borrado.
+
+**Avisos del CMS** (`src/modules/webhooks`, contrato en `packages/contracts/webhooks-v1.openapi.json`): `POST /v1/webhooks/content` — «el contenido público cambió». La API pide a cada web de `WEB_REVALIDATE_URLS` que descarte su caché (con `REVALIDATE_SECRET`, tres intentos) y, con `INDEXNOW_KEY`, avisa a los buscadores de las direcciones recién publicadas. Cada aviso llega firmado en `X-Platform-Signature`: un token de un minuto ligado al cuerpo exacto, firmado con `PLATFORM_TOKEN_SECRET`.
 
 **Panel.** Las rutas del panel piden `Authorization: Bearer <token>`: un token de cinco minutos que el CMS firma para quien tiene la sesión abierta (`GET /api/platform/token`), con su identificador y su rol. La API comprueba la firma con `PLATFORM_TOKEN_SECRET`, el destinatario y la caducidad, y solo deja pasar a administradores. El navegador del panel llama a la API directamente, así que la API responde a su consulta previa (CORS) solo para los orígenes de `PANEL_ORIGINS` (la dirección pública del CMS).
 

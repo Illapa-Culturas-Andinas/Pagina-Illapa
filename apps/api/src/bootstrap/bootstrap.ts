@@ -20,7 +20,8 @@ export async function createApp(config: ApiConfig = readConfig()) {
       trustProxy: config.trustedProxies.length ? config.trustedProxies : false,
       logger: false,
     }),
-    { logger: false },
+    // El cuerpo tal como llegó: la firma de los avisos del CMS se comprueba sobre él.
+    { logger: false, rawBody: true },
   )
   const server = app.getHttpAdapter().getInstance() as FastifyInstance
   // Primero el panel: su consulta previa (CORS) no pasa por la puerta de los formularios.

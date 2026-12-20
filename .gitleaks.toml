@@ -5,4 +5,4 @@ useDefault = true
 # Las pruebas usan claves y contraseñas de mentira.
 [[allowlists]]
 description = "Datos de prueba"
-paths = ['''apps/[^/]+/test/''']
+paths = ['''apps/[^/]+/tests?/''']

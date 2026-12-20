@@ -104,3 +104,18 @@ test('token de servicio: solo vale para su destinatario, sin alterar y hasta que
     assert.equal(verifyToken(bad, secret, 'api', now), null)
   assert.throws(() => signToken({ aud: 'api', sub: '7' }, 'corto', 300), /too short/)
 })
+
+test('firma de un aviso: ligada al cuerpo exacto, a su destinatario y a un minuto', async () => {
+  const { signBody, verifyBody, webhookAudience } = await import('../dist/token.js')
+  const secret = 's'.repeat(40)
+  const now = Date.UTC(2026, 0, 1)
+  const body = JSON.stringify({ event: 'content.changed', published: [] })
+  const signature = signBody(body, secret, webhookAudience, 'cms', now)
+  assert.equal(verifyBody(signature, body, secret, webhookAudience, now), true)
+  assert.equal(verifyBody(signature, Buffer.from(body), secret, webhookAudience, now), true, 'también como bytes')
+  assert.equal(verifyBody(signature, body + ' ', secret, webhookAudience, now), false, 'otro cuerpo')
+  assert.equal(verifyBody(signature, body, secret, 'platform-api', now), false, 'otro destinatario')
+  assert.equal(verifyBody(signature, body, 'x'.repeat(40), webhookAudience, now), false, 'otro secreto')
+  assert.equal(verifyBody(signature, body, secret, webhookAudience, now + 100_000), false, 'pasado el minuto')
+  assert.equal(verifyBody('', body, secret, webhookAudience, now), false)
+})

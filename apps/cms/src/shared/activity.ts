@@ -4,7 +4,7 @@ import type {
   CollectionAfterLoginHook,
   PayloadRequest,
 } from 'payload'
-import { refreshWebs } from './refreshWebs.ts'
+import { contentChanged } from './platformEvents.ts'
 
 /** Registro de actividad: quién hizo qué y cuándo. Lo escriben estos hooks y nadie más;
  * la colección no admite altas, cambios ni bajas por la API. */
@@ -37,8 +37,8 @@ const titleOf = (doc: Record<string, unknown>) => String(doc.title ?? doc.name ?
 export function tracked(collection: string) {
   const afterChange: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
     if (req.query?.autosave === 'true' || req.query?.autosave === true) return doc
-    // Lo que cambia el sitio público (no un borrador ni una cuenta) refresca la caché de las webs.
-    if (collection !== 'users' && doc._status !== 'draft') refreshWebs()
+    // Lo que cambia el sitio público (no un borrador ni una cuenta) se avisa a la API, que refresca las webs.
+    if (collection !== 'users' && doc._status !== 'draft') contentChanged()
     const action: ActivityAction =
       doc._status === 'published' ? 'publish' : operation === 'create' ? 'create' : 'update'
     await record(req, {
@@ -51,7 +51,7 @@ export function tracked(collection: string) {
     return doc
   }
   const afterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
-    if (collection !== 'users') refreshWebs()
+    if (collection !== 'users') contentChanged()
     await record(req, {
       action: 'delete',
       collection,

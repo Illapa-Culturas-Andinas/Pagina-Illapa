@@ -6,13 +6,8 @@
  */
 const endpoint = 'https://api.indexnow.org/indexnow'
 
-export const indexNowKey = () => {
-  const key = process.env.INDEXNOW_KEY?.trim() ?? ''
-  return /^[a-zA-Z0-9-]{8,128}$/.test(key) ? key : null
-}
-
 /** Cuerpo del aviso para unas direcciones de un mismo sitio; `null` si no procede avisar. */
-export function indexNowPayload(siteUrl: string, urls: string[], key = indexNowKey()) {
+export function indexNowPayload(siteUrl: string, urls: string[], key: string | null) {
   let origin: URL
   try {
     origin = new URL(siteUrl)
@@ -24,15 +19,12 @@ export function indexNowPayload(siteUrl: string, urls: string[], key = indexNowK
   return { host: origin.host, key, keyLocation: `${origin.origin}/indexnow.txt`, urlList: own.slice(0, 10_000) }
 }
 
-export function notifyIndexNow(siteUrl: string, urls: string[]): void {
-  const payload = indexNowPayload(siteUrl, urls)
-  if (!payload) return
-  void fetch(endpoint, {
+/** Envía el aviso. Es de cortesía: si falla, el buscador encontrará la página por el sitemap. */
+export async function notifyIndexNow(payload: NonNullable<ReturnType<typeof indexNowPayload>>, request = fetch) {
+  await request(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(10_000),
-  }).catch(() => {
-    /* es un aviso de cortesía: si falla, el buscador lo encontrará por el sitemap */
-  })
+  }).catch(() => {})
 }

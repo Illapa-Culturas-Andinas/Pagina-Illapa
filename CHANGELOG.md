@@ -23,6 +23,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - **Variable nueva obligatoria:** `PLATFORM_TOKEN_SECRET` sustituye a `INQUIRY_ADMIN_TOKEN`. El panel habla con la API directamente, con un token de cinco minutos por persona y un cliente tipado generado desde los contratos OpenAPI; el CMS ya no reenvía peticiones de consultas ni de reclamaciones.
 - API organizada en módulos de Nest, con un archivo por capa.
+- El CMS avisa a la API con un webhook firmado cuando cambia el contenido; descartar la caché de las webs y avisar a los buscadores (IndexNow) pasa a la API. `WEB_REVALIDATE_URLS`, `REVALIDATE_SECRET` e `INDEXNOW_KEY` se configuran ahora en la API, no en el CMS (en Docker Compose no cambia nada).
 - Código compartido en los paquetes `@platform/kernel` y `@platform/contracts`; el CI impide que una aplicación importe de otra y que el código duplicado supere el 0,5 %.
 - CMS reconstruido sobre Payload nativo y web por componentes (#30).
 - Acciones de GitHub e imágenes base fijadas por hash.

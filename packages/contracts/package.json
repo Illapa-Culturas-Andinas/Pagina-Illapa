@@ -22,7 +22,7 @@
     "build": "tsc -p tsconfig.json",
     "prepare": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "generate": "openapi-typescript inquiry-v1.openapi.json -o generated/inquiry-v1.ts && openapi-typescript claim-v1.openapi.json -o generated/claim-v1.ts"
+    "generate": "openapi-typescript inquiry-v1.openapi.json -o generated/inquiry-v1.ts && openapi-typescript claim-v1.openapi.json -o generated/claim-v1.ts && openapi-typescript webhooks-v1.openapi.json -o generated/webhooks-v1.ts"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"

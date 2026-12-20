@@ -15,7 +15,7 @@ import {
   slugify,
 } from '../src/shared/paths.ts'
 import { parseRedirects } from '../src/collections/redirects/import.ts'
-import { indexNowPayload } from '../src/shared/indexNow.ts'
+import { contentEvents } from '../src/shared/platformEvents.ts'
 import { previewToken, validPreviewToken } from '../src/collections/pages/previewToken.ts'
 import { projectComponents } from '../src/catalog/index.ts'
 import { errors } from '../src/shared/errors.ts'
@@ -604,15 +604,29 @@ test('carga en bloque de redirecciones: una por línea, con las que no se entien
   )
 })
 
-test('aviso a buscadores (IndexNow): solo con clave, por https y para direcciones del propio sitio', () => {
-  const urls = ['https://acme.example/tours/a/', 'https://otro.example/x/', 'https://acme.example/tours/a/']
-  assert.deepEqual(indexNowPayload('https://acme.example', urls, 'clave-de-prueba-123'), {
-    host: 'acme.example',
-    key: 'clave-de-prueba-123',
-    keyLocation: 'https://acme.example/indexnow.txt',
-    urlList: ['https://acme.example/tours/a/'],
-  })
-  assert.equal(indexNowPayload('https://acme.example', urls, null), null, 'sin clave no se avisa')
-  assert.equal(indexNowPayload('http://localhost:3000', ['http://localhost:3000/a/'], 'clave-de-prueba-123'), null)
-  assert.equal(indexNowPayload('no-es-una-url', urls, 'clave-de-prueba-123'), null)
+test('avisos a la API: lo publicado se reparte en avisos que caben en el contrato', () => {
+  assert.deepEqual(
+    contentEvents(new Map()),
+    [{ event: 'content.changed', published: [] }],
+    'sin nada publicado, un aviso vacío',
+  )
+  const urls = count => new Set(Array.from({ length: count }, (_, i) => `https://acme.example/p${i}/`))
+  const [one] = contentEvents(new Map([['https://acme.example', urls(2)]]))
+  assert.deepEqual(one.published, [
+    { siteUrl: 'https://acme.example', urls: ['https://acme.example/p0/', 'https://acme.example/p1/'] },
+  ])
+  // 250 direcciones de un sitio: tres grupos de hasta 100.
+  const [bulk] = contentEvents(new Map([['https://acme.example', urls(250)]]))
+  assert.deepEqual(
+    bulk.published.map(site => site.urls.length),
+    [100, 100, 50],
+  )
+  // Más de 20 grupos: varios avisos.
+  const many = contentEvents(
+    new Map(Array.from({ length: 45 }, (_, i) => [`https://s${i}.example`, new Set([`https://s${i}.example/`])])),
+  )
+  assert.deepEqual(
+    many.map(event => event.published.length),
+    [20, 20, 5],
+  )
 })
