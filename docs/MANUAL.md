@@ -56,6 +56,22 @@ Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio)
 
 La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Sitios › Cabecera**.
 
+## Campañas
+
+El componente **Campañas** muestra paquetes con salida fija. De cada uno se rellenan la imagen, el nombre, una etiqueta comercial opcional («Oferta», «Últimos cupos»), los destinos principales, los días y noches, la fecha de salida, el precio por persona, la modalidad, la disponibilidad, la valoración (de 1 a 5), los servicios incluidos y dos botones (principal y secundario).
+
+Solo el nombre es obligatorio: lo que se deja vacío no aparece. Una campaña **no se oculta sola cuando pasa su fecha de salida**: hay que quitarla o actualizarla.
+
+## Asistente de contenidos
+
+El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla.
+
+- Todo lo que cambia queda **como borrador**: nada se publica hasta que usted lo revise y lo publique.
+- Trabaja con sus permisos: solo ve y edita las páginas de sus sitios.
+- Hay un máximo de mensajes por persona y hora; al alcanzarlo, el chat lo indica y vuelve a estar disponible más tarde.
+- Si quien administra la plataforma no lo ha activado, el chat aparece desactivado.
+- Queda constancia de quién lo usó, cuándo y sobre qué página; el texto de los mensajes no se guarda.
+
 ## Reseñas de Google Maps y de Tripadvisor
 
 El componente **Reseñas** muestra en la página las opiniones que su empresa tiene en Google Maps o en Tripadvisor. Solo se elige la fuente, se escribe el identificador del lugar y cuántas mostrar:

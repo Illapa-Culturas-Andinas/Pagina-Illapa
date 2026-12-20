@@ -19,6 +19,7 @@
     "openapi:validate": "redocly lint packages/contracts/openapi.json packages/contracts/inquiry-v1.openapi.json packages/contracts/claim-v1.openapi.json packages/contracts/webhooks-v1.openapi.json packages/contracts/assistant-v1.openapi.json packages/contracts/reviews-v1.openapi.json",
     "contracts:generate": "pnpm --filter @platform/contracts generate",
     "duplicates": "jscpd",
+    "docs:check": "node scripts/check-docs.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

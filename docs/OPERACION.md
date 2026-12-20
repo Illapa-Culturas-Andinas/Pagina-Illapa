@@ -205,7 +205,7 @@ El flujo `Publicación` (`.github/workflows/release.yml`) comprueba que la etiqu
 
 El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen>@<digest> --format '{{ json .SBOM }}'`.
 
-**Clave de firma.** Se genera una vez, fuera del repositorio: `cosign generate-key-pair`. La privada (`cosign.key`) y su contraseña van a los secretos `COSIGN_PRIVATE_KEY` y `COSIGN_PASSWORD` del repositorio; la pública se guarda en `infrastructure/release/cosign.pub`. La firma no se anota en el registro público de transparencia de Sigstore: el repositorio es privado y ese registro publicaría su nombre.
+**Clave de firma.** Se genera una vez, fuera del repositorio: `cosign generate-key-pair`. La privada (`cosign.key`) y su contraseña van a los secretos `COSIGN_PRIVATE_KEY` y `COSIGN_PASSWORD` del repositorio; la pública (`cosign.pub`) se guarda en el repositorio, en `infrastructure/release/`. La firma no se anota en el registro público de transparencia de Sigstore: el repositorio es privado y ese registro publicaría su nombre.
 
 ### Desplegar
 
