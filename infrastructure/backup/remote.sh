@@ -18,7 +18,8 @@ remote="offsite:$BACKUP_S3_BUCKET/${BACKUP_S3_PREFIX:-platform}"
 fetch_latest() {
   : "${AGE_IDENTITY:?Pase la clave privada en AGE_IDENTITY}"
   last="$(rclone lsf "$remote" --dirs-only | tr -d / | sort -r | while read -r stamp; do
-    rclone lsf "$remote/$stamp/complete" > /dev/null 2>&1 && echo "$stamp" && break
+    # En un almacén S3 no hay carpetas: preguntar por algo que no existe no es un error, da una lista vacía.
+    rclone lsf "$remote/$stamp" --files-only 2> /dev/null | grep -qx complete && echo "$stamp" && break
   done)"
   [ -n "$last" ] || { echo "no hay ningún respaldo completo en el almacén externo" >&2; return 1; }
   rclone copy "$remote/$last" "$1" --quiet

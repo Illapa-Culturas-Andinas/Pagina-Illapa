@@ -171,12 +171,12 @@ Para volver al último respaldo externo tras un borrado o un daño en los datos.
 
 ```sh
 docker compose stop cms api web-en web-es web-pt
-docker compose run --rm -v platform_media:/restore-media -e RESTORE_CONFIRM=yes \
+docker compose run --rm --user 1000:1000 -v platform_media:/restore-media -e RESTORE_CONFIRM=yes \
   -e AGE_IDENTITY="$(cat clave-privada.txt)" -e POSTGRES_PASSWORD backup sh /scripts/restore.sh
 docker compose up -d
 ```
 
-Cada base se restaura en una sola transacción: o queda la del respaldo entera, o queda como estaba. El guion se niega si queda alguna conexión abierta a las bases. Para volver a un respaldo local en vez del externo, use `pg_restore` con las mismas opciones sobre el archivo de `/backups`.
+Cada base se restaura en una sola transacción: o queda la del respaldo entera, o queda como estaba. El guion se niega si el CMS, la API o alguna web siguen en marcha, y se ejecuta con el usuario dueño de las imágenes (`1000`, el del CMS) para dejarlas con su mismo dueño. Para volver a un respaldo local en vez del externo, use `pg_restore` con las mismas opciones sobre el archivo de `/backups`.
 
 ### Recuperar tras perder el servidor
 

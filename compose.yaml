@@ -290,11 +290,10 @@ services:
       - backups:/backups
       - media:/media:ro
       - ./infrastructure/backup:/scripts:ro
-    # La imagen declara un volumen para datos de PostgreSQL que este servicio no usa: en memoria, sin volumen anónimo.
-    tmpfs: [/var/lib/postgresql/data]
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
-    entrypoint:
+    # Como orden y no como punto de entrada: `docker compose run backup sh /scripts/…` la sustituye.
+    command:
       [
         'sh',
         '-c',

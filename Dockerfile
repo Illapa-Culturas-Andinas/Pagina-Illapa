@@ -64,6 +64,8 @@ COPY --from=build --chown=node:node /workspace/apps/cms ./apps/cms
 WORKDIR /workspace/apps/cms
 CMD ["pnpm", "start"]
 
-# --- Respaldos: las herramientas de PostgreSQL, cifrado (age) y copia a un almacén S3 (rclone) ---
-FROM postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 AS backup
-RUN apk add --no-cache age rclone
+# --- Respaldos: el cliente de PostgreSQL, cifrado (age) y copia a un almacén S3 (rclone) ---
+# Sobre Alpine y no sobre la imagen del servidor de PostgreSQL: esta solo necesita el cliente, y la del
+# servidor arrastra herramientas que aquí no se usan. El cliente es de la misma versión mayor que el servidor.
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS backup
+RUN apk upgrade --no-cache && apk add --no-cache postgresql17-client age rclone
