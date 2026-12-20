@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readConfig } from '../dist/modules/inquiry/config.js'
-import { validateInquiry } from '../dist/modules/inquiry/contract.js'
+import { readConfig } from '../dist/core/config.js'
+import { validateInquiry } from '../dist/modules/inquiry/inquiry.contract.js'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
-import { OutboxWorker } from '../dist/modules/inquiry/delivery.js'
+import { OutboxWorker } from '../dist/modules/inquiry/inquiry.outbox.js'
 
 test('closed runtime contract validates required fields, lengths and types', () => {
   const valid = { siteId: 'fixture', name: 'Example', email: 'example@example.invalid', message: 'Hello', website: '' }
@@ -91,9 +91,10 @@ test('worker sanitizes acquisition and rollback failures and releases connection
 })
 
 test('inquiry reading requires the admin token and returns only the submitted fields', async () => {
-  const { InquiryController } = await import('../dist/modules/inquiry/http.js')
-  const { ApiFault: InquiryFault } = await import('../dist/shared/fault.js')
-  const { readConfig } = await import('../dist/modules/inquiry/config.js')
+  const { InquiryController } = await import('../dist/modules/inquiry/inquiry.controller.js')
+  const { InquiryService } = await import('../dist/modules/inquiry/inquiry.service.js')
+  const { ApiFault: InquiryFault } = await import('../dist/core/fault.js')
+  const { readConfig } = await import('../dist/core/config.js')
   const token = 't'.repeat(40)
   const store = {
     list: async (siteId, limit) => [
@@ -109,7 +110,7 @@ test('inquiry reading requires the admin token and returns only the submitted fi
     ],
   }
   const request = authorization => ({ headers: authorization ? { authorization } : {} })
-  const open = new InquiryController({ adminToken: token }, store)
+  const open = new InquiryController({ adminToken: token }, new InquiryService(store))
   for (const bad of [undefined, 'Bearer', 'Bearer wrong', `Bearer ${token}x`, token]) {
     await assert.rejects(open.list(request(bad)), error => error instanceof InquiryFault && error.getStatus() === 403)
   }
@@ -118,14 +119,18 @@ test('inquiry reading requires the admin token and returns only the submitted fi
   assert.equal(result.items[0].limit, 200, 'limit is capped')
   await assert.rejects(open.list(request(`Bearer ${token}`), '../etc'), error => error.getStatus() === 400)
   // Without a configured token (or with a short one) reading stays closed.
-  await assert.rejects(new InquiryController({}, store).list(request('Bearer ')), error => error.getStatus() === 403)
+  await assert.rejects(
+    new InquiryController({}, new InquiryService(store)).list(request('Bearer ')),
+    error => error.getStatus() === 403,
+  )
   assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: 'short' }).adminToken, undefined)
   assert.equal(readConfig({ INQUIRY_ADMIN_TOKEN: token }).adminToken, token)
 })
 
 test('deleting an inquiry requires the admin token and a valid id', async () => {
-  const { InquiryController } = await import('../dist/modules/inquiry/http.js')
-  const { ApiFault: InquiryFault } = await import('../dist/shared/fault.js')
+  const { InquiryController } = await import('../dist/modules/inquiry/inquiry.controller.js')
+  const { InquiryService } = await import('../dist/modules/inquiry/inquiry.service.js')
+  const { ApiFault: InquiryFault } = await import('../dist/core/fault.js')
   const token = 't'.repeat(40),
     id = '0f8fad5b-d9cb-469f-a165-70867728950e'
   const removed = []
@@ -135,7 +140,7 @@ test('deleting an inquiry requires the admin token and a valid id', async () => 
       return value === id
     },
   }
-  const controller = new InquiryController({ adminToken: token }, store)
+  const controller = new InquiryController({ adminToken: token }, new InquiryService(store))
   const request = authorization => ({ headers: authorization ? { authorization } : {} })
   await assert.rejects(
     controller.remove(request(), id),
@@ -154,7 +159,8 @@ test('deleting an inquiry requires the admin token and a valid id', async () => 
 })
 
 test('sales notification: configured only with a server and recipients; the message is plain text', async () => {
-  const { readNotifyConfig, inquiryMail } = await import('../dist/modules/inquiry/notify.js')
+  const { readMailConfig: readNotifyConfig } = await import('../dist/core/mail.client.js')
+  const { inquiryMail } = await import('../dist/modules/inquiry/inquiry.mail.js')
   assert.equal(readNotifyConfig({}), undefined)
   assert.equal(readNotifyConfig({ SMTP_HOST: 'smtp.example.test' }), undefined, 'no recipients')
   assert.equal(readNotifyConfig({ INQUIRY_NOTIFY_TO: 'ventas@example.test' }), undefined, 'no server')

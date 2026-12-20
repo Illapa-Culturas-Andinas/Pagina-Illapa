@@ -23,7 +23,7 @@ function sameDatabase(first: string, second: string) {
   }
 }
 
-export interface InquiryConfig {
+export interface ApiConfig {
   enabled: boolean
   sites: string[]
   origins: string[]
@@ -36,7 +36,7 @@ export interface InquiryConfig {
   adminToken?: string
 }
 
-export function readConfig(env = process.env): InquiryConfig {
+export function readConfig(env = process.env): ApiConfig {
   const list = (key: string) => csv(env[key])
   const positive = (value: string | undefined, fallback?: number) => {
     if (value === undefined) return fallback
@@ -44,7 +44,7 @@ export function readConfig(env = process.env): InquiryConfig {
     if (!Number.isSafeInteger(n) || n < 1 || n > 36500) throw new Error('Invalid inquiry configuration')
     return n
   }
-  const config: InquiryConfig = {
+  const config: ApiConfig = {
     enabled: env.INQUIRY_CAPTURE_ENABLED === 'true',
     sites: list('INQUIRY_SITE_IDS'),
     origins: list('INQUIRY_ORIGINS'),

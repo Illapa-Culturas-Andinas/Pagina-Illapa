@@ -49,7 +49,6 @@ CMD ["node", "apps/web/server.js"]
 FROM runtime AS api
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /tmp/api ./apps/api
-COPY --from=build --chown=node:node /workspace/packages/contracts ./packages/contracts
 CMD ["node", "apps/api/dist/main.js"]
 
 # --- CMS: panel compilado y código de las colecciones ----------------------------------

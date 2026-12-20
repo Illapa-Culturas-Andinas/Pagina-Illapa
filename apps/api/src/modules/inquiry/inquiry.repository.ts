@@ -1,18 +1,14 @@
-import { createHmac, randomUUID } from 'node:crypto'
-import { Pool } from 'pg'
-import type { Inquiry } from './contract.js'
+import { randomUUID } from 'node:crypto'
+import type { Pool } from 'pg'
+import { IdempotencyConflict } from '../../core/database.js'
+import type { Hasher } from '../../core/hasher.js'
+import type { Inquiry, InquiryItem } from './inquiry.contract.js'
 
-export class IdempotencyConflict extends Error {}
-
-export class InquiryStore {
+export class InquiryRepository {
   constructor(
-    readonly pool: Pool,
-    private readonly hashSecret: string,
+    private readonly pool: Pool,
+    private readonly hasher: Hasher,
   ) {}
-
-  hash(value: string): string {
-    return createHmac('sha256', this.hashSecret).update(value).digest('hex')
-  }
 
   async capture(body: Inquiry, key: string): Promise<string> {
     const client = await this.pool.connect()
@@ -21,16 +17,16 @@ export class InquiryStore {
       const id = randomUUID()
       // Fixed order canonicalization: JSON object property order is not part of identity.
       const canonical = JSON.stringify([body.siteId, body.name, body.email, body.message, body.website])
-      const hash = this.hash(canonical)
+      const hash = this.hasher.hash(canonical)
       const inserted = await client.query(
         'INSERT INTO inquiry.requests(id,site_id,key_hash,body_hash,payload) VALUES($1,$2,$3,$4,$5) ON CONFLICT(site_id,key_hash) DO NOTHING RETURNING id',
-        [id, body.siteId, this.hash(key), hash, JSON.stringify(body)],
+        [id, body.siteId, this.hasher.hash(key), hash, JSON.stringify(body)],
       )
       let result = id
       if (inserted.rowCount === 0) {
         const existing = await client.query(
           'SELECT id,body_hash FROM inquiry.requests WHERE site_id=$1 AND key_hash=$2',
-          [body.siteId, this.hash(key)],
+          [body.siteId, this.hasher.hash(key)],
         )
         if (existing.rows[0].body_hash !== hash) throw new IdempotencyConflict()
         result = existing.rows[0].id
@@ -49,10 +45,7 @@ export class InquiryStore {
   }
 
   /** Consultas recibidas, de la más reciente a la más antigua. Solo los campos que escribió la persona. */
-  async list(
-    siteId: string | undefined,
-    limit: number,
-  ): Promise<{ id: string; siteId: string; name: string; email: string; message: string; createdAt: string }[]> {
+  async list(siteId: string | undefined, limit: number): Promise<InquiryItem[]> {
     const result = await this.pool.query(
       `SELECT id, site_id, payload, created_at FROM inquiry.requests WHERE ($1::text IS NULL OR site_id = $1) ORDER BY created_at DESC LIMIT $2`,
       [siteId ?? null, limit],
