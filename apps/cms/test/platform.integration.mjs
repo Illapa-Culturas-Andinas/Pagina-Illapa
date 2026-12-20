@@ -675,6 +675,88 @@ test('límite de peticiones en la lectura pública, por origen', async () => {
   assert.equal((await call('/api/public/site?site=illapa-es')).status, 200, 'otro origen no se ve afectado')
 })
 
+test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo guarda borradores y muere con la sesión', async () => {
+  const api = process.env.API_URL ?? 'http://localhost:3002'
+  const session = await login('EDITOR')
+  const claimsOf = token => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'))
+  assert.equal((await call('/api/platform/token?scope=assistant')).status, 401, 'sin sesión no hay permiso')
+  const plain = (await call('/api/platform/token', { token: session.token })).json.token
+  assert.equal(claimsOf(plain).cms, undefined, 'el token de consultas y hojas no lleva el permiso')
+  const scoped = (await call('/api/platform/token?scope=assistant', { token: session.token })).json.token
+  const permit = claimsOf(scoped).cms
+  assert.equal(typeof permit, 'string')
+  assert.notEqual(permit, session.token, 'el permiso no es la sesión')
+  assert.ok(claimsOf(permit).exp - Date.now() / 1000 <= 600, 'dura diez minutos como mucho')
+  const as = (path, init) => call(path, { token: permit, ...init })
+
+  const page = await call('/api/pages', {
+    token: session.token,
+    method: 'POST',
+    body: { title: 'Borrador para el asistente', site: sites['illapa-es'], _status: 'draft' },
+  })
+  assert.equal(page.status, 201, JSON.stringify(page.json))
+  const id = page.json.doc.id
+  try {
+    // Las cinco rutas del asistente, con los permisos de esa persona.
+    assert.equal((await as('/api/users/me')).json.user.id, session.user.id)
+    const mine = await as('/api/pages?draft=true&depth=0&limit=200&select[site]=true')
+    assert.equal(mine.status, 200)
+    assert.ok(mine.json.docs.length > 0)
+    const own = new Set(session.user.sites.map(site => (typeof site === 'object' ? site.id : site)))
+    assert.ok(
+      mine.json.docs.every(doc => own.has(doc.site)),
+      'solo ve las páginas de sus sitios',
+    )
+    assert.equal((await as(`/api/pages/${id}?draft=true&depth=0`)).json.title, 'Borrador para el asistente')
+    assert.ok((await as('/api/assistant/schema')).json.page.length > 0)
+    const saved = await as(`/api/pages/${id}?draft=true&depth=0`, {
+      method: 'PATCH',
+      body: { title: 'Borrador mejorado por el asistente', _status: 'draft' },
+    })
+    assert.equal(saved.status, 200, JSON.stringify(saved.json))
+    assert.equal(saved.json.doc._status, 'draft')
+
+    // Todo lo demás, cerrado: publicar, borrar, crear, otras colecciones, renovar el permiso.
+    const publish = await as(`/api/pages/${id}?draft=true`, { method: 'PATCH', body: { _status: 'published' } })
+    assert.equal(publish.status, 403, 'el asistente no publica')
+    const refused = [
+      [`/api/pages/${id}`, { method: 'PATCH', body: { title: 'x' } }],
+      [`/api/pages/${id}`, { method: 'DELETE' }],
+      ['/api/pages', { method: 'POST', body: { title: 'x', site: sites['illapa-es'] } }],
+      ['/api/pages/versions', {}],
+      ['/api/users', {}],
+      [`/api/users/${session.user.id}`, {}],
+      ['/api/sites', {}],
+      ['/api/templates', {}],
+      ['/api/redirects', {}],
+      ['/api/globals/settings', {}],
+      ['/api/platform/token', {}],
+      ['/api/platform/token?scope=assistant', {}],
+    ]
+    for (const [path, init] of refused)
+      assert.ok([401, 403].includes((await as(path, init)).status), `${init.method ?? 'GET'} ${path}`)
+    const still = await call(`/api/pages/${id}?draft=true&depth=0`, { token: session.token })
+    assert.deepEqual([still.json.title, still.json._status], ['Borrador mejorado por el asistente', 'draft'])
+
+    // En la API: el asistente pide el token con el permiso; el de consultas y hojas no sirve.
+    const ask = (path, token) => fetch(`${api}${path}`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal((await fetch(`${api}/v1/assistant/status`)).status, 403)
+    assert.equal((await ask('/v1/assistant/conversations', plain)).status, 403)
+    assert.equal((await ask('/v1/assistant/conversations', session.token)).status, 403, 'la sesión no sirve en la API')
+    const { enabled } = await (await ask('/v1/assistant/status', scoped)).json()
+    const listed = await ask('/v1/assistant/conversations', scoped)
+    if (enabled) assert.ok(Array.isArray((await listed.json()).conversations))
+    else assert.deepEqual([listed.status, await listed.json()], [503, { code: 'assistant_off' }])
+
+    // Al cerrar sesión, el permiso deja de valer aunque no haya caducado.
+    assert.equal((await call('/api/users/logout', { token: session.token, method: 'POST' })).status, 200)
+    assert.equal((await as('/api/users/me')).json.user, null)
+    assert.ok([401, 403].includes((await as(`/api/pages/${id}?draft=true`)).status))
+  } finally {
+    await call(`/api/pages/${id}`, { token: admin.token, method: 'DELETE' })
+  }
+})
+
 test('papelera: una página borrada deja de ser pública y se puede restaurar', async () => {
   const path = '/tours/culturales/cusco-7-dias/'
   const page = (

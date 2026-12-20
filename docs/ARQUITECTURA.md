@@ -115,7 +115,7 @@ apps/api/src/
   bootstrap/       Arranque del servidor
   core/            Global: configuración, base de datos, errores, correo y las políticas comunes
                    (token del panel, puerta de los formularios públicos)
-  modules/         Un módulo por capacidad: inquiry/, claim/, webhooks/, health/. Dentro, un archivo por capa:
+  modules/         Un módulo por capacidad: inquiry/, claim/, webhooks/, assistant/, health/. Dentro, un archivo por capa:
                    contrato, controlador, servicio, repositorio, cliente de correo y trabajo periódico
 ```
 

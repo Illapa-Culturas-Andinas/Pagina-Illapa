@@ -341,3 +341,119 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     await pool.end()
   }
 })
+
+test('asistente con PostgreSQL real: cada uso queda anotado, con su resultado y sin el texto de los mensajes', async () => {
+  const { createServer } = await import('node:http')
+  const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL })
+  const thread = randomUUID()
+  // Un asistente de mentira: anota con qué credencial lo llaman y responde como el de verdad.
+  const seen = []
+  let failing = false
+  const agent = createServer((request, response) => {
+    seen.push({ method: request.method, url: request.url, authorization: request.headers.authorization })
+    const reply = (status, body) =>
+      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+    request.resume().on('end', () => {
+      if (failing) return reply(500, { detail: 'boom' })
+      if (request.headers.authorization !== 'JWT permiso-de-minutos') return reply(401, { detail: 'unauthorized' })
+      if (request.url === '/v1/conversations' && request.method === 'POST')
+        return reply(201, { id: thread, createdAt: 'hoy' })
+      if (request.url === '/v1/conversations')
+        return reply(200, { conversations: [{ id: thread, createdAt: 'hoy', preview: null }] })
+      if (request.url !== `/v1/conversations/${thread}/messages`) return reply(404, { detail: 'not_found' })
+      reply(200, { id: thread, messages: [{ role: 'assistant', text: 'Listo.' }], saved: request.method === 'POST' })
+    })
+  })
+  await new Promise(resolve => agent.listen(3203, '127.0.0.1', resolve))
+  let app
+  try {
+    await migrate(pool)
+    await migrate(pool)
+    await pool.query('TRUNCATE assistant.audit')
+    const config = readConfig({
+      INQUIRY_CAPTURE_ENABLED: 'true',
+      INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL,
+      INQUIRY_HASH_SECRET: 'h'.repeat(40),
+      INQUIRY_SITE_IDS: 'fixture',
+      PLATFORM_TOKEN_SECRET: 't'.repeat(40),
+      ASSISTANT_URL: 'http://127.0.0.1:3203',
+    })
+    app = await createApp(config)
+    await app.listen(3202, '127.0.0.1')
+    const base = 'http://127.0.0.1:3202/v1/assistant'
+    const token = (claims = {}) =>
+      signToken(
+        { aud: apiAudience, sub: '7', role: 'editor', cms: 'permiso-de-minutos', ...claims },
+        config.tokenSecret,
+        300,
+      )
+    const ask = (path, { method = 'GET', body, claims } = {}) =>
+      fetch(base + path, {
+        method,
+        headers: { authorization: `Bearer ${token(claims)}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    assert.deepEqual(await (await ask('/status')).json(), { enabled: true })
+    assert.equal((await ask('/conversations')).status, 200)
+    assert.equal((await ask('/conversations', { method: 'POST' })).status, 201)
+    assert.equal((await ask(`/conversations/${thread}/messages`)).status, 200)
+    const sent = await ask(`/conversations/${thread}/messages`, {
+      method: 'POST',
+      body: { text: 'texto privado del editor', pageId: 12 },
+    })
+    assert.deepEqual(await sent.json(), { id: thread, messages: [{ role: 'assistant', text: 'Listo.' }], saved: true })
+    // El asistente solo vio el permiso: nunca el token de la API ni otra credencial.
+    assert.ok(seen.length === 4 && seen.every(call => call.authorization === 'JWT permiso-de-minutos'))
+
+    assert.equal((await ask(`/conversations/${randomUUID()}/messages`)).status, 404)
+    assert.equal(
+      (await ask('/conversations', { claims: { sub: '8', role: 'admin', cms: 'permiso-caducado' } })).status,
+      403,
+    )
+    failing = true
+    const failed = await ask('/conversations')
+    assert.deepEqual([failed.status, await failed.json()], [502, { code: 'assistant_failed' }])
+    // Lo que no llega al asistente tampoco se anota: sin permiso, con cuerpo inválido.
+    assert.equal((await ask('/conversations', { claims: { cms: undefined } })).status, 403)
+    assert.equal((await ask(`/conversations/${thread}/messages`, { method: 'POST', body: { text: '' } })).status, 400)
+
+    const rows = (
+      await pool.query(
+        'SELECT user_id, role, action, conversation_id, page_id, status, saved, duration_ms FROM assistant.audit ORDER BY id',
+      )
+    ).rows
+    assert.deepEqual(
+      rows.map(row => [row.user_id, row.role, row.action, row.status, row.saved]),
+      [
+        ['7', 'editor', 'list', 200, null],
+        ['7', 'editor', 'create', 201, null],
+        ['7', 'editor', 'read', 200, null],
+        ['7', 'editor', 'message', 200, true],
+        ['7', 'editor', 'read', 404, null],
+        ['8', 'admin', 'list', 403, null],
+        ['7', 'editor', 'list', 502, null],
+      ],
+    )
+    assert.deepEqual([rows[3].conversation_id, rows[3].page_id], [thread, 12])
+    assert.ok(rows.every(row => row.duration_ms >= 0))
+    const dump = JSON.stringify((await pool.query('SELECT * FROM assistant.audit')).rows)
+    assert.ok(!dump.includes('texto privado') && !dump.includes('permiso-de-minutos'), 'ni mensajes ni credenciales')
+
+    // Conservación: las anotaciones antiguas se borran con la misma regla que las consultas.
+    const { AssistantAuditRepository } = await import('../dist/modules/assistant/assistant.repository.js')
+    await pool.query("UPDATE assistant.audit SET at = now() - interval '40 days' WHERE action = 'list'")
+    assert.equal(await new AssistantAuditRepository(pool).purge(30), 3)
+    assert.equal((await pool.query('SELECT count(*) FROM assistant.audit')).rows[0].count, '4')
+
+    // Una base sin la tabla de constancia no pasa por migrada.
+    await pool.query('ALTER TABLE assistant.audit RENAME TO audit_damaged')
+    await assert.rejects(migrate(pool), /Inconsistent schema/)
+    assert.equal((await ask('/conversations')).status, 503, 'sin constancia no hay llamada')
+    assert.equal(seen.length, 7)
+    await pool.query('ALTER TABLE assistant.audit_damaged RENAME TO audit')
+  } finally {
+    await app?.close()
+    await new Promise(resolve => agent.close(resolve))
+    await pool.end()
+  }
+})

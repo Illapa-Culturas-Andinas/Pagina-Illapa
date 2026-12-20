@@ -1,0 +1,181 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Platform assistant API",
+    "version": "1.0.0",
+    "description": "Asistente de contenidos del panel. La API es la única puerta al servicio del asistente: comprueba quién llama, deja constancia de cada uso y le pasa un permiso de minutos, emitido por el CMS, con el que el asistente solo puede leer páginas y guardar borradores en nombre de esa persona."
+  },
+  "servers": [{ "url": "/" }],
+  "security": [{ "panelToken": [] }],
+  "paths": {
+    "/v1/assistant/status": {
+      "get": {
+        "operationId": "assistantStatusV1",
+        "summary": "Si el asistente está disponible",
+        "responses": {
+          "200": {
+            "description": "Estado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Status" } } }
+          },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/assistant/conversations": {
+      "get": {
+        "operationId": "listConversationsV1",
+        "summary": "Conversaciones de quien llama, de la más reciente a la más antigua",
+        "responses": {
+          "200": {
+            "description": "Conversaciones",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Conversations" } } }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "createConversationV1",
+        "summary": "Empezar una conversación",
+        "responses": {
+          "201": {
+            "description": "Conversación creada",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Conversation" } } }
+          },
+          "403": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/assistant/conversations/{id}/messages": {
+      "parameters": [
+        { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }
+      ],
+      "get": {
+        "operationId": "readConversationV1",
+        "summary": "Mensajes de una conversación",
+        "responses": {
+          "200": {
+            "description": "Conversación",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Thread" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "operationId": "sendMessageV1",
+        "summary": "Enviar un mensaje y esperar la respuesta (puede tardar minutos)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Message" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Conversación con la respuesta",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Thread" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Status": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enabled"],
+        "properties": { "enabled": { "type": "boolean" } }
+      },
+      "Conversation": {
+        "type": "object",
+        "required": ["id", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "createdAt": { "type": "string" },
+          "preview": { "type": ["string", "null"], "description": "Comienzo del primer mensaje" }
+        }
+      },
+      "Conversations": {
+        "type": "object",
+        "required": ["conversations"],
+        "properties": {
+          "conversations": { "type": "array", "items": { "$ref": "#/components/schemas/Conversation" } }
+        }
+      },
+      "Thread": {
+        "type": "object",
+        "required": ["id", "messages"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "text"],
+              "properties": { "role": { "enum": ["user", "assistant"] }, "text": { "type": "string" } }
+            }
+          },
+          "saved": { "type": "boolean", "description": "La respuesta guardó un borrador en el CMS" }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 8000, "pattern": "\\S" },
+          "pageId": { "type": "integer", "minimum": 1, "description": "Página sobre la que se trabaja" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "enum": [
+              "invalid_request",
+              "forbidden",
+              "not_found",
+              "busy",
+              "assistant_off",
+              "assistant_failed",
+              "timeout",
+              "temporarily_unavailable"
+            ]
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Petición rechazada o asistente no disponible",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "securitySchemes": {
+      "panelToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token de cinco minutos que el CMS firma para quien usa el panel (GET /api/platform/token?scope=assistant). Lleva el permiso de minutos con el que el asistente actúa en el CMS en nombre de esa persona. Pasa cualquier cuenta con sesión."
+      }
+    }
+  }
+}

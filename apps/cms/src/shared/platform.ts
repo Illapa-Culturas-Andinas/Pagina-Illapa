@@ -2,6 +2,7 @@ import { platformApi, type PlatformApi } from '@platform/contracts/client'
 import { withoutTrailingSlash } from '@platform/kernel/env'
 import { apiAudience, apiTokenSeconds, signToken } from '@platform/kernel/token'
 import type { Endpoint } from 'payload'
+import { delegationToken } from '../assistant/delegation.ts'
 import { json } from './http.ts'
 
 /**
@@ -11,11 +12,15 @@ import { json } from './http.ts'
  */
 type PanelUser = { id: number | string; role?: string | null }
 
-/** Token de la API para quien usa el panel; `null` si falta el secreto compartido. */
-export function platformToken(user: PanelUser): string | null {
+/**
+ * Token de la API para quien usa el panel; `null` si falta el secreto compartido. `cms` es el
+ * permiso que la API pasa al asistente para que actúe en el CMS en nombre de esa persona.
+ */
+export function platformToken(user: PanelUser, cms?: string): string | null {
   const secret = process.env.PLATFORM_TOKEN_SECRET ?? ''
   if (secret.length < 32) return null
-  return signToken({ aud: apiAudience, sub: String(user.id), role: user.role ?? 'editor' }, secret, apiTokenSeconds)
+  const claims = { aud: apiAudience, sub: String(user.id), role: user.role ?? 'editor', ...(cms ? { cms } : {}) }
+  return signToken(claims, secret, apiTokenSeconds)
 }
 
 /** Dirección de la API para el navegador del panel; `null` si no está configurada. */
@@ -41,13 +46,19 @@ export async function listFromApi<Item>(
   }
 }
 
-/** GET /api/platform/token — el token de la API de quien tiene la sesión abierta. */
+/**
+ * GET /api/platform/token — el token de la API de quien tiene la sesión abierta.
+ * Con `?scope=assistant` incluye el permiso del asistente para esa sesión.
+ */
 const token: Endpoint = {
   path: '/platform/token',
   method: 'get',
   handler: req => {
     if (!req.user) return json({ error: 'unauthorized' }, 401)
-    const value = platformToken(req.user)
+    const forAssistant = req.searchParams.get('scope') === 'assistant'
+    const cms = forAssistant ? delegationToken(req) : null
+    if (forAssistant && !cms) return json({ error: 'unauthorized' }, 401)
+    const value = platformToken(req.user, cms ?? undefined)
     return value ? json({ token: value, expiresIn: apiTokenSeconds }) : json({ error: 'platform_off' }, 503)
   },
 }

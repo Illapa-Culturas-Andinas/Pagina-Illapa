@@ -1,4 +1,5 @@
 import { APIError, type CollectionConfig, type PayloadRequest } from 'payload'
+import { assistantStrategy } from '../../assistant/delegation.ts'
 import { adminField, adminOnly, isAdmin, selfOrAdmin } from '../../shared/access.ts'
 import { brandName, cmsPublicUrl } from '../../shared/brand.ts'
 import { tracked, trackLogin } from '../../shared/activity.ts'
@@ -14,6 +15,8 @@ export const Users: CollectionConfig = {
   labels: { singular: l('Usuario', 'User', 'Usuário'), plural: l('Usuarios', 'Users', 'Usuários') },
   auth: {
     useSessions: true,
+    // El asistente de contenidos se identifica con un permiso de minutos, nunca con la sesión.
+    strategies: [assistantStrategy],
     maxLoginAttempts: 5,
     lockTime: 10 * 60 * 1000,
     // Con HTTPS, la cookie de sesión solo viaja cifrada y nunca en peticiones de otros sitios.

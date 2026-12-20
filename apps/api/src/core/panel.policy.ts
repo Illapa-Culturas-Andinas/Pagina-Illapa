@@ -8,12 +8,19 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const site = /^[a-z][a-z0-9-]{1,39}$/
 
 /**
- * Quien usa el panel de administración se identifica con un token de minutos que el CMS firma
- * para esa persona. Devuelve sus datos; sin token válido de un administrador, 403.
+ * Quien usa el panel se identifica con un token de minutos que el CMS firma para esa persona.
+ * Devuelve sus datos; sin token válido, 403.
  */
-export function assertAdmin(request: FastifyRequest, config: Pick<ApiConfig, 'tokenSecret'>): TokenClaims {
+export function assertPanel(request: FastifyRequest, config: Pick<ApiConfig, 'tokenSecret'>): TokenClaims {
   const claims = verifyToken(bearerToken(String(request.headers.authorization ?? '')), config.tokenSecret, apiAudience)
-  if (claims?.role !== 'admin') throw new ApiFault('forbidden', 403)
+  if (!claims) throw new ApiFault('forbidden', 403)
+  return claims
+}
+
+/** Lo mismo, pero solo pasa un administrador. */
+export function assertAdmin(request: FastifyRequest, config: Pick<ApiConfig, 'tokenSecret'>): TokenClaims {
+  const claims = assertPanel(request, config)
+  if (claims.role !== 'admin') throw new ApiFault('forbidden', 403)
   return claims
 }
 
@@ -40,7 +47,7 @@ export async function panelList<Result>(
   return source.list(query.siteId, Math.min(200, Math.max(1, Number(query.limit) || defaultSize)))
 }
 
-const panelMethods = ['GET', 'PUT', 'DELETE']
+const panelMethods = ['GET', 'POST', 'PUT', 'DELETE']
 
 /**
  * El navegador del panel llama a la API desde el origen del CMS: se le permite leer la respuesta
