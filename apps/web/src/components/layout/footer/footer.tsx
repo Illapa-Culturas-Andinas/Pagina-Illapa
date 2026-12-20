@@ -1,14 +1,13 @@
 import type { PublicSite } from '../../../../../../packages/contracts/content.ts'
 import type { Messages } from '../../../lib/messages'
-import { InquiryForm } from '../../forms/inquiry-form'
 import { externalProps } from '../../ui/action'
 import { Icon } from '../../ui/icon'
 import { Picture } from '../../ui/picture'
 import { SocialLinks } from '../social-links'
 import './footer.css'
 
-/** Pie del sitio: la empresa, sus columnas de enlaces, el contacto y un formulario breve. */
-export function Footer({ site, text, apiUrl }: { site: PublicSite; text: Messages; apiUrl?: string }) {
+/** Pie del sitio: la empresa, sus columnas de enlaces y el contacto. */
+export function Footer({ site, text }: { site: PublicSite; text: Messages }) {
   const { contact } = site
   const name = site.legalName ?? site.name
   return (
@@ -62,13 +61,6 @@ export function Footer({ site, text, apiUrl }: { site: PublicSite; text: Message
             )}
           </address>
         </div>
-
-        {apiUrl && (
-          <div className="site-footer__form">
-            <h2>{text.writeToUs}</h2>
-            <InquiryForm apiUrl={apiUrl} siteId={site.siteId} whatsapp={contact.whatsapp} text={text} compact />
-          </div>
-        )}
       </div>
 
       <div className="wrap site-footer__bottom">

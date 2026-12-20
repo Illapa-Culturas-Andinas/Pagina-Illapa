@@ -122,6 +122,8 @@ services:
       # Webs a las que avisar (por la red interna) cuando cambia el contenido publicado.
       WEB_REVALIDATE_URLS: http://web-en:3000,http://web-es:3000,http://web-pt:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
+      # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
+      ASSISTANT_URL: ${ASSISTANT_URL:-}
       # Aviso a los buscadores de cada publicación (IndexNow). Sin clave no se avisa.
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.

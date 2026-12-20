@@ -1,11 +1,13 @@
 @layer blocks {
+  /* Invitación: panel verde de esquinas amplias, enmarcado como la portada. */
   .cta {
     position: relative;
-    margin-block: calc(var(--section) / 2);
-    padding-block: 3.5rem;
+    margin: calc(var(--section) / 2) var(--frame);
+    padding-block: clamp(2.75rem, 2rem + 3vw, 3.75rem);
     overflow: hidden;
-    background: var(--green);
-    color: var(--white);
+    border-radius: var(--radius-xl);
+    background: var(--brand-deep);
+    color: rgb(255 255 255 / 80%);
     isolation: isolate;
   }
 
@@ -18,32 +20,71 @@
     object-fit: cover;
   }
 
+  /* Con foto, un velo verde la deja como textura detrás del texto. */
   .cta--image::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: rgb(0 0 0 / 55%);
+    background: linear-gradient(90deg, rgb(18 52 38 / 94%) 35%, rgb(18 52 38 / 70%));
   }
 
   .cta__content {
     display: grid;
-    gap: 0.75rem;
-    justify-items: center;
-    text-align: center;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.75rem 2.5rem;
   }
 
   .cta h2 {
-    font-size: var(--text-2xl);
+    grid-column: 1;
+    max-width: 24ch;
+    font-size: var(--text-xl);
+    font-weight: 400;
+    line-height: 1.15;
     color: var(--white);
   }
 
   .cta p {
-    max-width: 44rem;
+    grid-column: 1;
+    max-width: 40rem;
+    font-size: var(--text-sm);
+    line-height: 1.6;
   }
 
-  /* Dentro de una columna de contenido es una tarjeta, no una franja. */
+  .cta .button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  @media (width < 48rem) {
+    .cta__content {
+      grid-template-columns: 1fr;
+    }
+
+    .cta .button {
+      grid-column: 1;
+      grid-row: auto;
+      justify-self: start;
+      margin-top: 0.75rem;
+    }
+  }
+
+  /* Dentro de una columna de contenido es una tarjeta: todo en una columna. */
   .page__main .cta {
-    border-radius: var(--radius);
+    margin-inline: 0;
+    padding: clamp(2rem, 4vw, 2.75rem) 1.75rem;
+    border-radius: 1.5rem;
+  }
+
+  .page__main .cta__content {
+    grid-template-columns: 1fr;
+    padding: 0;
+  }
+
+  .page__main .cta .button {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
   }
 }

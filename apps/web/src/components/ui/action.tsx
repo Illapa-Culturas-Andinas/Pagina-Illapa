@@ -5,7 +5,7 @@ import { Icon } from './icon'
 /** Atributos de un enlace que sale del sitio: pestaña nueva y sin referencia. */
 export const externalProps = (url: string) => (isExternal(url) ? { target: '_blank', rel: 'noopener noreferrer' } : {})
 
-type Variant = 'solid' | 'green' | 'outline' | 'ghost'
+type Variant = 'solid' | 'green' | 'outline' | 'ghost' | 'light'
 
 /** Enlace con aspecto de botón. */
 export function Action({

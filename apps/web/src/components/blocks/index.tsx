@@ -1,4 +1,5 @@
 import type { Component, ComponentType } from '../../../../../packages/contracts/content.ts'
+import { Campaigns } from './campaigns/campaigns'
 import { Contact } from './contact/contact'
 import { Cta } from './cta/cta'
 import { DataList } from './data-list/data-list'
@@ -53,6 +54,7 @@ const registry: { [T in ComponentType]: Block<T> } = {
   table: Table,
   'data-list': DataList,
   team: Team,
+  campaigns: Campaigns,
 }
 
 /** Pinta una lista de componentes en el orden recibido. `h1` es el que lleva el título principal de la página. */

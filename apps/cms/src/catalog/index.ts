@@ -1,6 +1,7 @@
 import type { Block, Field } from 'payload'
 import { componentTypes, type Component, type ComponentType } from '../../../../packages/contracts/content.ts'
 import { l, type Label } from '../shared/i18n.ts'
+import { campaigns } from './campaigns.ts'
 import { contact } from './contact.ts'
 import { cta } from './cta.ts'
 import { dataList } from './data-list.ts'
@@ -56,6 +57,7 @@ const catalog: { [T in ComponentType]: Definition<T> } = {
   table,
   'data-list': dataList,
   team,
+  campaigns,
 }
 
 /** Campos comunes a toda instancia: la ranura de plantilla que ocupa y su visibilidad en esta página. */

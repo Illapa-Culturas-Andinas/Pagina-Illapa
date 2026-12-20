@@ -35,37 +35,61 @@
   }
 
   .section--surface {
-    background: var(--surface);
+    background: var(--paper-deep);
   }
 
-  /* Título en dos líneas: entradilla ligera y título verde */
+  /* Título de sección como en el diseño: entradilla pequeña en terracota y título ligero,
+   * alineados a la izquierda. Los logotipos lo centran. */
   .section-title {
-    margin-bottom: 1rem;
-    text-align: center;
+    max-width: 28ch;
+    margin: 0 0 1.75rem;
+    text-align: start;
     font-size: var(--text-xl);
-    color: var(--green);
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--brand-deep);
   }
 
   .section-title__kicker {
-    display: block;
-    font-weight: 400;
-    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 0.6rem;
+    font-family: var(--font-body);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    color: var(--accent);
   }
 
   .section-title--start {
-    text-align: start;
+    max-width: none;
     font-size: var(--text-lg);
   }
 
   .section-lead {
-    max-width: 68rem;
-    margin: 0 auto 1.5rem;
-    text-align: center;
+    max-width: 40rem;
+    margin: -0.75rem 0 2.25rem;
+    text-align: start;
     font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .block-logos .section-title,
+  .block-logos .section-lead {
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .block-logos .section-title__kicker {
+    justify-content: center;
   }
 
   .section-more {
-    margin-top: 1.5rem;
+    margin-top: 3rem;
     text-align: center;
   }
 
@@ -74,29 +98,42 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4em;
-    min-height: 2.5rem;
-    padding: 0.4rem 1.25rem;
+    gap: 0.5em;
+    min-height: 3rem;
+    padding: 0.75rem 1.6rem;
     border: 1px solid transparent;
-    border-radius: var(--radius);
+    border-radius: 999px;
     font-size: var(--text-sm);
     font-weight: 600;
+    letter-spacing: 0.01em;
     line-height: 1.2;
     text-align: center;
     cursor: pointer;
+    touch-action: manipulation;
     transition:
-      background-color 0.15s,
-      color 0.15s,
-      border-color 0.15s;
+      background-color 0.2s var(--ease),
+      color 0.2s var(--ease),
+      border-color 0.2s var(--ease),
+      translate 0.2s var(--ease),
+      box-shadow 0.2s var(--ease);
+  }
+
+  .button:hover {
+    translate: 0 -1px;
+  }
+
+  .button:active {
+    translate: 0 0;
   }
 
   .button--solid {
-    background: var(--orange);
+    background: var(--accent-bright);
     color: var(--white);
   }
 
   .button--solid:hover {
-    background: var(--orange-strong);
+    background: var(--accent-bright-strong);
+    box-shadow: 0 0.5rem 1.25rem -0.5rem rgb(232 103 31 / 55%);
   }
 
   .button--green {
@@ -109,20 +146,21 @@
   }
 
   .button--outline {
-    border-color: var(--orange);
-    background: var(--white);
-    color: var(--orange-strong);
+    border-color: var(--ink);
+    background: transparent;
+    color: var(--ink);
   }
 
   .button--outline:hover {
-    background: var(--orange);
+    background: var(--ink);
     color: var(--white);
   }
 
   .button--ghost {
-    border-color: var(--white);
-    background: rgb(0 0 0 / 55%);
+    border-color: rgb(255 255 255 / 55%);
+    background: rgb(255 255 255 / 8%);
     color: var(--white);
+    backdrop-filter: blur(6px);
   }
 
   .button--ghost:hover {
@@ -130,13 +168,32 @@
     color: var(--ink);
   }
 
+  /* Botón claro sobre fotos (portada) */
+  .button--light {
+    background: var(--white);
+    color: var(--ink);
+  }
+
+  .button--light:hover {
+    background: var(--paper);
+    box-shadow: 0 0.5rem 1.5rem -0.5rem rgb(0 0 0 / 45%);
+  }
+
+  .button .icon {
+    transition: translate 0.2s var(--ease);
+  }
+
+  .button:hover .icon {
+    translate: 0.2em 0;
+  }
+
   .button--block {
     width: 100%;
   }
 
+  /* Antes en versalitas; el diseño actual usa texto normal en todos los botones. */
   .button--upper {
-    text-transform: uppercase;
-    font-weight: 700;
+    font-size: var(--text-sm);
   }
 
   .button[disabled] {
@@ -179,6 +236,17 @@
     border-radius: var(--radius);
     background: var(--white);
     font-weight: 400;
+    transition:
+      border-color 0.2s var(--ease),
+      box-shadow 0.2s var(--ease);
+  }
+
+  .field input:focus-visible,
+  .field textarea:focus-visible,
+  .field select:focus-visible {
+    border-color: var(--brand);
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(31 77 58 / 18%);
   }
 
   .field textarea {
@@ -211,10 +279,11 @@
     z-index: 2;
     display: grid;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
+    width: 2.75rem;
+    height: 2.75rem;
     border: 0;
-    border-radius: 0.25rem;
+    border-radius: 50%;
+    box-shadow: var(--shadow-soft);
     background: var(--green);
     color: var(--white);
     cursor: pointer;
@@ -239,20 +308,24 @@
     margin-top: 0.9em;
   }
 
+  .prose {
+    max-width: 68ch;
+  }
+
   .prose h2,
   .prose h3,
   .prose h4 {
-    margin-top: 1.4em;
-    color: var(--green);
+    margin-top: 1.6em;
+    color: var(--ink);
   }
 
   .prose h2 {
-    font-size: var(--text-lg);
+    font-size: var(--text-xl);
   }
 
   .prose h3,
   .prose h4 {
-    font-size: var(--text-base);
+    font-size: var(--text-lg);
   }
 
   .prose ul,
@@ -269,8 +342,14 @@
   }
 
   .prose a {
-    color: var(--blue);
+    color: var(--accent-strong);
     text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .prose a:hover {
+    text-decoration-thickness: 2px;
   }
 
   .prose strong {
@@ -278,21 +357,24 @@
   }
 
   .prose blockquote {
-    padding-inline-start: 1rem;
-    border-inline-start: 3px solid var(--orange);
-    font-style: italic;
+    padding-inline-start: 1.25rem;
+    border-inline-start: 2px solid var(--gold);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    line-height: 1.45;
+    color: var(--ink);
   }
 
   /* Aviso a página completa */
   .notice {
-    padding-block: calc(var(--nav-height) + 4rem) 5rem;
+    padding-block: 4rem 5rem;
     text-align: center;
   }
 
   .notice h1 {
     margin-bottom: 0.75rem;
     font-size: var(--text-2xl);
-    color: var(--green);
+    color: var(--ink);
   }
 
   .notice p + p {

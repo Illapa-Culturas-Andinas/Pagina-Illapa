@@ -26,7 +26,7 @@
   .pills .icon {
     padding: 0.15rem;
     border-radius: 50%;
-    background: var(--orange);
+    background: var(--accent-bright);
     font-size: 1rem;
     stroke-width: 3;
     color: var(--white);

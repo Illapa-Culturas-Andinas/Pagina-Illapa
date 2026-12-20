@@ -3,10 +3,12 @@ import { useMemo, useState } from 'react'
 import type { PageCard } from '../../../../../../packages/contracts/content.ts'
 import type { Messages } from '../../../lib/messages'
 import type { Market } from '../../../lib/site'
+import { Icon } from '../../ui/icon'
 import { TourCard } from './card'
 
 const durations = { short: [1, 3], medium: [4, 7], long: [8, 365] } as const
 type Duration = keyof typeof durations
+const durationLabels: Record<Duration, string> = { short: '1–3', medium: '4–7', long: '8+' }
 const budgetSteps = [500, 1000, 1500, 2500]
 
 /** Texto sin tildes ni mayúsculas, para buscar «machu» y encontrar «Machu Picchu». */
@@ -48,56 +50,67 @@ export function TourFilter({ cards, market, text }: { cards: PageCard[]; market:
   return (
     <>
       <form className="filters" role="search" onSubmit={event => event.preventDefault()}>
-        <label className="field">
-          {text.search}
-          <input
-            type="search"
-            value={filters.query}
-            onChange={event => set({ query: event.target.value })}
-            placeholder={text.searchHint}
-          />
-        </label>
-        <label className="field">
-          {text.duration}
-          <select value={filters.duration} onChange={event => set({ duration: event.target.value as Duration | '' })}>
-            <option value="">{text.any}</option>
-            <option value="short">1–3 {text.days}</option>
-            <option value="medium">4–7 {text.days}</option>
-            <option value="long">8+ {text.days}</option>
-          </select>
-        </label>
-        {difficulties.length > 1 && (
-          <label className="field">
-            {text.difficulty}
-            <select value={filters.difficulty} onChange={event => set({ difficulty: event.target.value })}>
-              <option value="">{text.any}</option>
-              {difficulties.map(value => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
+        <div className="filters__row">
+          <label className="filters__search">
+            <Icon name="search" />
+            <span className="visually-hidden">{text.search}</span>
+            <input
+              type="search"
+              value={filters.query}
+              onChange={event => set({ query: event.target.value })}
+              placeholder={text.searchHint}
+            />
           </label>
-        )}
-        {budgets.length > 0 && (
-          <label className="field">
-            {text.maxPrice}
-            <select value={filters.budget} onChange={event => set({ budget: event.target.value })}>
-              <option value="">{text.any}</option>
-              {budgets.map(value => (
-                <option key={value} value={value}>
-                  USD {value}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {active && (
-          <button type="button" className="button button--outline" onClick={() => setFilters(noFilters)}>
-            {text.clear}
-          </button>
-        )}
+          {difficulties.length > 1 && (
+            <label className="field filters__select">
+              {text.difficulty}
+              <select value={filters.difficulty} onChange={event => set({ difficulty: event.target.value })}>
+                <option value="">{text.any}</option>
+                {difficulties.map(value => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {budgets.length > 0 && (
+            <label className="field filters__select">
+              {text.maxPrice}
+              <select value={filters.budget} onChange={event => set({ budget: event.target.value })}>
+                <option value="">{text.any}</option>
+                {budgets.map(value => (
+                  <option key={value} value={value}>
+                    USD {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        {/* La duración como fichas: se ve de un vistazo y se elige con un toque. */}
+        <div className="filters__chips" role="group" aria-label={text.duration}>
+          <span className="filters__label" aria-hidden="true">
+            {text.duration}
+          </span>
+          {(['', ...Object.keys(durations)] as (Duration | '')[]).map(value => (
+            <button
+              key={value || 'any'}
+              type="button"
+              className="filters__chip"
+              aria-pressed={filters.duration === value}
+              onClick={() => set({ duration: value })}
+            >
+              {value ? `${durationLabels[value]} ${text.days}` : text.any}
+            </button>
+          ))}
+          {active && (
+            <button type="button" className="filters__clear" onClick={() => setFilters(noFilters)}>
+              {text.clear}
+            </button>
+          )}
+        </div>
       </form>
       <p className="filters__count" role="status">
-        {shown.length} {text.results}
+        <strong>{shown.length}</strong> {text.results}
       </p>
       {shown.length ? (
         <ul className="cards cards--tours">

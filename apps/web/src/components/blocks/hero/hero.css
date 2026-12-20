@@ -1,12 +1,16 @@
 @layer blocks {
+  /* Portada: tarjeta de foto con esquinas amplias, enmarcada bajo la cabecera flotante;
+   * título grande sin serifa a la izquierda. */
   .hero {
     position: relative;
     display: grid;
     align-items: center;
-    min-height: clamp(26rem, 78vh, 47rem);
-    padding-block: calc(var(--nav-height) + 2rem) 3rem;
+    min-height: clamp(32rem, calc(100svh - var(--nav-height) - var(--top-height) - 2rem), 52rem);
+    margin-inline: var(--frame);
+    padding-block: clamp(3rem, 8vh, 6rem);
+    border-radius: var(--radius-xl);
     overflow: hidden;
-    background: var(--green-dark);
+    background: var(--brand-deep);
     color: var(--white);
     isolation: isolate;
   }
@@ -18,36 +22,56 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    animation: hero-settle 14s var(--ease) both;
   }
 
-  /* Velo para que el texto se lea sobre cualquier foto. */
+  /* Velo cálido para que el texto se lea sobre cualquier foto. */
   .hero::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 10%) 70%);
+    background:
+      linear-gradient(90deg, rgb(12 22 16 / 62%) 0%, rgb(12 22 16 / 30%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(12 22 16 / 40%), transparent 40%);
   }
 
   .hero__content {
     display: grid;
-    gap: 1rem;
+    gap: 1.25rem;
     justify-items: start;
   }
 
+  .hero__content > * {
+    animation: hero-rise 0.9s var(--ease) both;
+  }
+
+  .hero__content > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+
+  .hero__content > :nth-child(3) {
+    animation-delay: 0.16s;
+  }
+
+  .hero__content > :nth-child(4) {
+    animation-delay: 0.24s;
+  }
+
   .hero__title {
-    max-width: 22ch;
+    max-width: 15ch;
     font-size: var(--text-hero);
-    font-weight: 800;
-    text-transform: uppercase;
+    font-weight: 500;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
     color: var(--white);
-    text-shadow: 0 2px 8px rgb(0 0 0 / 45%);
   }
 
   .hero__text {
-    max-width: 34rem;
-    font-size: var(--text-lg);
-    text-shadow: 0 1px 4px rgb(0 0 0 / 55%);
+    max-width: 32rem;
+    font-size: var(--text-base);
+    line-height: 1.6;
+    color: rgb(255 255 255 / 88%);
   }
 
   .hero__actions {
@@ -57,93 +81,261 @@
     margin-top: 0.5rem;
   }
 
-  .hero__actions .button {
-    min-height: 3rem;
-    padding-inline: 1.5rem;
-    box-shadow: var(--shadow);
-  }
-
-  /* Tour: el título abajo, con la duración y el precio. */
+  /* Tour: título abajo, con la duración y el precio como ficha. */
   .hero--tour {
     align-items: end;
-    min-height: clamp(24rem, 70vh, 42rem);
-    padding-bottom: 5.5rem;
-  }
-
-  .hero--tour::after {
-    background: linear-gradient(0deg, rgb(0 0 0 / 70%), rgb(0 0 0 / 5%) 65%);
+    min-height: clamp(28rem, 74vh, 46rem);
   }
 
   .hero--tour .hero__title {
-    max-width: 28ch;
+    max-width: 22ch;
+    font-size: var(--text-2xl);
+    line-height: 1.05;
   }
 
   .hero__facts {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    font-size: var(--text-lg);
-    font-weight: 600;
+    gap: 0.5rem 1.5rem;
+    font-size: var(--text-sm);
+    letter-spacing: 0.02em;
+    color: rgb(255 255 255 / 85%);
   }
 
   .hero__facts span + span {
-    margin-inline-start: 0.75rem;
-    padding-inline-start: 0.75rem;
-    border-inline-start: 2px solid var(--white);
+    padding-inline-start: 1.5rem;
+    border-inline-start: 1px solid rgb(255 255 255 / 40%);
   }
 
   .hero__facts strong {
-    font-size: var(--text-2xl);
-    color: var(--orange);
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 500;
+    color: var(--white);
   }
 
-  /* Artículo: franja oscura con la categoría y el título. */
+  /* Artículo: portada más baja con la categoría encima del título. */
   .hero--article {
-    min-height: 20rem;
+    align-items: end;
+    min-height: clamp(24rem, 60vh, 34rem);
   }
 
-  .hero--article::after {
-    background: rgb(0 0 0 / 60%);
+  .hero--article::after,
+  .hero--tour::after {
+    background: linear-gradient(0deg, rgb(12 22 16 / 80%), rgb(12 22 16 / 20%) 70%);
   }
 
   .hero--article .hero__title {
-    max-width: 40ch;
-    padding-bottom: 0.9rem;
+    max-width: 30ch;
     font-size: var(--text-2xl);
-    background: linear-gradient(var(--orange), var(--orange)) left bottom / 4rem 0.35rem no-repeat;
+    line-height: 1.05;
   }
 
   .hero__tag {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.2rem 0.75rem;
-    border: 1px solid var(--white);
-    border-radius: 2rem;
-    font-size: var(--text-sm);
+    gap: 0.5rem;
+    font-size: var(--text-xs);
     font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--gold);
   }
 
-  /* Listado de categoría: todo centrado. */
+  /* Listado de categoría: tarjeta de foto más baja, título grande abajo a la izquierda y
+   * espacio al pie para que los filtros se apoyen en ella. */
   .hero--listing {
-    min-height: 26rem;
+    align-items: end;
+    min-height: clamp(22rem, 52vh, 30rem);
+    padding-block: 3rem 6rem;
   }
 
   .hero--listing::after {
-    background: rgb(0 0 0 / 35%);
+    background:
+      linear-gradient(25deg, rgb(12 22 16 / 78%) 0%, rgb(12 22 16 / 35%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(12 22 16 / 35%), transparent 50%);
   }
 
   .hero--listing .hero__content {
-    justify-items: center;
-    text-align: center;
+    gap: 0.9rem;
+  }
+
+  .hero--listing .hero__content::before {
+    content: '';
+    width: 3rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent-bright);
+  }
+
+  .hero--listing .hero__title {
+    max-width: 18ch;
+    font-size: var(--text-hero);
   }
 
   .hero--listing .hero__text {
-    max-width: 60rem;
+    max-width: 38rem;
     font-size: var(--text-base);
+  }
+
+  @media (width < 36rem) {
+    .hero--listing {
+      padding-block: 2.5rem 4.5rem;
+    }
+  }
+
+  /* Sin foto: fondo de altura con luz terracota (el menú sigue siendo legible encima). */
+  .hero--plain {
+    min-height: auto;
+    padding-block: 5rem 4rem;
+    background: radial-gradient(50rem 26rem at 80% 10%, rgb(180 83 46 / 30%), transparent 65%), var(--brand-deep);
   }
 
   .hero--plain::after {
     content: none;
+  }
+
+  /* En pantallas estrechas el texto ocupa todo el ancho: velo parejo para que se lea. */
+  @media (width < 48rem) {
+    .hero--home::after {
+      background: linear-gradient(0deg, rgb(12 22 16 / 70%), rgb(12 22 16 / 45%));
+    }
+  }
+
+  /* En móvil la duración y el precio van uno debajo del otro, sin filete. */
+  @media (width < 36rem) {
+    .hero__facts {
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .hero__facts span + span {
+      padding-inline-start: 0;
+      border-inline-start: 0;
+    }
+  }
+
+  @keyframes hero-rise {
+    from {
+      translate: 0 1.25rem;
+    }
+  }
+
+  @keyframes hero-settle {
+    from {
+      scale: 1.06;
+    }
+  }
+}
+
+@layer blocks {
+  /* Buscador de la portada: tarjeta blanca que se apoya en el borde inferior de la foto. */
+  .trip-search {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    width: min(100% - 2 * var(--gutter), var(--wrap));
+    margin: -3.75rem auto 0;
+    min-height: 7rem;
+    padding: 1.75rem 1.75rem 1.75rem 2.5rem;
+    border-radius: 1.5rem;
+    background: var(--white);
+    box-shadow: 0 16px 40px rgb(20 41 31 / 8%);
+  }
+
+  .trip-search__field {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto 1fr;
+    column-gap: 1rem;
+    row-gap: 0.3rem;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .trip-search__field .icon {
+    grid-row: span 2;
+    font-size: 1.6rem;
+    stroke-width: 1.5;
+    color: var(--brand-deep);
+  }
+
+  .trip-search__field label {
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  .trip-search__field input,
+  .trip-search__field select {
+    width: 100%;
+    min-height: 0;
+    padding: 0.1rem 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--brand-deep);
+    cursor: pointer;
+  }
+
+  .trip-search__field select,
+  .trip-search__field input[type='date'] {
+    justify-self: start;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .trip-search__field input::placeholder {
+    color: var(--brand-deep);
+    opacity: 1;
+  }
+
+  .trip-search__field input:focus-visible,
+  .trip-search__field select:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 4px;
+    border-radius: 0.25rem;
+  }
+
+  .trip-search__submit {
+    flex: none;
+    min-height: 3.5rem;
+    padding-inline: 1.75rem;
+    background: var(--brand-deep);
+    color: var(--white);
+  }
+
+  .trip-search__submit:hover {
+    background: var(--brand);
+  }
+
+  /* Con buscador, la foto deja sitio para que la tarjeta entre en la primera pantalla. */
+  .hero--home:has(+ .trip-search) {
+    min-height: clamp(30rem, calc(100svh - var(--nav-height) - var(--top-height) - 6rem), 48rem);
+  }
+
+  /* Debajo, el resto de la portada respira. */
+  .trip-search + * {
+    margin-top: 1rem;
+  }
+
+  @media (width < 56rem) {
+    .trip-search {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+      margin-top: -2rem;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .trip-search__submit {
+      justify-content: center;
+    }
   }
 }

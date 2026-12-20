@@ -32,6 +32,7 @@ export const componentTypes = [
   'table',
   'data-list',
   'team',
+  'campaigns',
 ] as const
 export type ComponentType = (typeof componentTypes)[number]
 
@@ -91,6 +92,30 @@ export type PageCard = {
   facts?: TourFacts
 }
 
+/** Campaña comercial: un paquete con salida fija, precio y disponibilidad. */
+export type Campaign = {
+  name: string
+  image?: Image
+  /** Etiqueta comercial: «Oferta», «Últimos cupos»… */
+  badge?: string
+  destinations?: string
+  days?: number
+  nights?: number
+  /** Fecha de salida en formato ISO (AAAA-MM-DD). */
+  departure?: string
+  price?: number
+  currency: string
+  included: string[]
+  /** Modalidad: grupal, privado… */
+  modality?: string
+  /** Disponibilidad: «Quedan 6 cupos»… */
+  availability?: string
+  /** Valoración de 1 a 5, con un decimal. */
+  rating?: number
+  primary?: Link
+  secondary?: Link
+}
+
 /** Título de sección en dos líneas: una entradilla ligera y el título destacado. */
 export type Titled = { kicker?: string; heading?: string }
 
@@ -112,6 +137,7 @@ export type Component =
   | Base<'stats', Titled & { items: { value: string; label: string; text?: string; icon?: IconName }[] }>
   | Base<'logos', Titled & { items: { name: string; image?: Image }[] }>
   | Base<'team', Titled & { items: { name: string; role?: string; image?: Image }[] }>
+  | Base<'campaigns', Titled & { text?: string; items: Campaign[] }>
   | Base<
       'features',
       Titled & {

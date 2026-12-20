@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PublicSite } from '../../../../../packages/contracts/content.ts'
 import '../../styles/index.css'
-import { apiUrl } from '../../lib/site'
 import { messagesFor } from '../../lib/messages'
 import type { Market } from '../../lib/site'
 import { Icon } from '../ui/icon'
@@ -29,7 +28,7 @@ export function SiteShell({
         </a>
         <Header site={site} text={text} />
         <main id="content">{children}</main>
-        {site && <Footer site={site} text={text} apiUrl={apiUrl()} />}
+        {site && <Footer site={site} text={text} />}
         {whatsapp && (
           <a
             className="whatsapp-float"

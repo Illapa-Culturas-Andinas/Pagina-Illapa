@@ -393,6 +393,46 @@ test('componentes nuevos: vídeo solo de YouTube o Vimeo, tabla cuadrada, precio
   assert.equal(map.zoom, 11)
 })
 
+test('campañas: nombre obligatorio, fecha al día, valoración y precio acotados', () => {
+  const [campaigns, ...rest] = project.components(
+    [
+      {
+        blockType: 'campaigns',
+        heading: 'Campañas activas',
+        items: [
+          {
+            name: 'Valle Sagrado',
+            days: 5,
+            nights: 4,
+            departure: '2027-03-15T12:00:00.000Z',
+            price: 890,
+            rating: 7,
+            included: [{ text: 'Hoteles' }, { text: ' ' }],
+            primary: { label: 'Reservar', url: 'https://wa.me/51900000000' },
+            secondary: { label: 'Ver', url: 'javascript:alert(1)' },
+          },
+          { name: ' ', price: 100 },
+          { name: 'Sin datos', price: 0, rating: 0.4 },
+        ],
+      },
+      { blockType: 'campaigns', heading: 'Vacía', items: [] },
+    ],
+    site,
+  )
+  assert.equal(campaigns.type, 'campaigns')
+  assert.equal(campaigns.items.length, 2)
+  const [first, second] = campaigns.items
+  assert.equal(first.departure, '2027-03-15')
+  assert.equal(first.rating, 5)
+  assert.equal(first.currency, 'USD')
+  assert.deepEqual(first.included, ['Hoteles'])
+  assert.equal(first.primary?.url, 'https://wa.me/51900000000')
+  assert.equal(first.secondary, undefined, 'un enlace inseguro no sale del CMS')
+  assert.equal(second.price, undefined, 'un precio de 0 no se muestra')
+  assert.equal(second.rating, 1)
+  assert.equal(rest.length, 0, 'unas campañas vacías no se publican')
+})
+
 test('equipo: cada persona con su nombre; el cargo y la foto son opcionales', () => {
   const [team, ...rest] = project.components(
     [

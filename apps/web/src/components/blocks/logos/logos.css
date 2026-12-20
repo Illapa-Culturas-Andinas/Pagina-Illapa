@@ -11,25 +11,31 @@
 
   .logos img {
     width: auto;
-    max-width: 10rem;
-    height: 4.5rem;
+    max-width: 9rem;
+    height: 3.5rem;
     object-fit: contain;
+    filter: grayscale(1);
+    opacity: 0.7;
+    transition:
+      filter 0.3s var(--ease),
+      opacity 0.3s var(--ease);
   }
 
-  /* Título pequeño con una línea y un rombo naranja debajo. */
+  .logos img:hover {
+    filter: none;
+    opacity: 1;
+  }
+
+  /* Título pequeño en versalitas, centrado. */
   .logos__title {
-    width: fit-content;
-    min-width: 12rem;
-    margin: 0 auto 1.5rem;
-    padding-bottom: 0.6rem;
-    border-bottom: 1px solid var(--line);
+    margin: 0 auto 2rem;
     font-family: var(--font-body);
-    font-size: var(--text-base);
-    font-weight: 500;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
     text-align: center;
-    color: var(--green);
-    background: linear-gradient(45deg, transparent 50%, var(--orange) 50%) center bottom -0.3rem / 0.6rem 0.6rem
-      no-repeat;
+    color: var(--muted);
   }
 
   /* Dos filas de logotipos consecutivas comparten línea en pantallas anchas. */

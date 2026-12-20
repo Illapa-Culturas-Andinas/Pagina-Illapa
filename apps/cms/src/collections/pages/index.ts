@@ -258,6 +258,11 @@ export const Pages: CollectionConfig = {
       type: 'ui',
       admin: { position: 'sidebar', components: { Field: '/admin/pages/CopyToSite#CopyToSite' } },
     },
+    {
+      name: 'assistant',
+      type: 'ui',
+      admin: { position: 'sidebar', components: { Field: '/admin/pages/AssistantButton#AssistantButton' } },
+    },
     // Enlaza la misma página en los distintos sitios (la fija la copia entre sitios).
     { name: 'translationKey', type: 'text', index: true, admin: { hidden: true } },
     {

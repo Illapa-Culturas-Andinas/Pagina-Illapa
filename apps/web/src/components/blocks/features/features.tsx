@@ -22,7 +22,7 @@ export const Features: Block<'features'> = ({ data, context }) => {
                 <h3>{item.title}</h3>
               </div>
               {item.text && <p>{item.text}</p>}
-              {item.link && <Action link={item.link} arrow className="button--upper" />}
+              {item.link && <Action link={item.link} variant="outline" arrow />}
             </li>
           ))}
         </Carousel>
