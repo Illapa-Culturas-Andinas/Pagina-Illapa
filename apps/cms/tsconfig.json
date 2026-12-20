@@ -33,6 +33,7 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "scripts/**/*.ts",
+    "seed/**/*.ts",
     "test/**/*.ts"
   ],
   "exclude": ["node_modules"]

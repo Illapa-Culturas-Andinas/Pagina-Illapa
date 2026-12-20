@@ -97,7 +97,9 @@ apps/cms/src/
   inquiries/       Consultas de la web (a través de la API)
   admin/           Interfaz del panel, por ámbito: shared/, site/, dashboard/, pages/,
                    templates/, inquiries/, activity/
-  seed/            Siembra de demostración: run.ts y content/ (un archivo por tipo de página)
+
+apps/cms/seed/     Siembra de demostración, fuera del código de producción: run.ts y content/
+                   (un archivo por tipo de página). Solo la usa `pnpm seed`.
 
 apps/web/src/
   styles/          Global: tokens de diseño (color, tipografía, espacio), base y piezas comunes
