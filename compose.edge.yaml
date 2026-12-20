@@ -12,6 +12,7 @@ services:
     restart: unless-stopped
     # Los registros rotan: como mucho 5 archivos de 10 MB.
     logging: { driver: json-file, options: { max-size: 10m, max-file: '5' } }
+    mem_limit: 256m
     # Mínimo privilegio: solo la capacidad de abrir los puertos 80 y 443, y el sistema de archivos en lectura.
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]

@@ -133,6 +133,8 @@ test('política de contenido: origen, nonce irrepetible, guiones solo con nonce 
   const sent = withPolicy(original, "default-src 'self'")
   assert.deepEqual([sent.get('cookie'), sent.get('content-security-policy')], ['a=1', "default-src 'self'"])
   assert.equal(original.has('content-security-policy'), false, 'no toca las cabeceras recibidas')
+})
+
 test('límite compartido: cuenta en la base, la ventana del proceso va delante y un fallo no lo abre del todo', async () => {
   const { SharedLimiter } = await import('../dist/rate-limit.js')
   // Otra réplica ya gastó dos peticiones de esta clave: la base lo sabe, este proceso no.

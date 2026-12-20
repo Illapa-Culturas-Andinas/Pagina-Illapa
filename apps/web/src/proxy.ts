@@ -18,20 +18,17 @@ const visitors = new FixedWindowLimiter({ limit: pagesPerMinute, capacity: 50_00
  * cabecera de la petición y lo pone en los suyos. Por eso las páginas se renderizan en cada petición.
  */
 export function proxy(request: NextRequest) {
-  const nonce = newNonce()
-  // En desarrollo la recarga en caliente inserta estilos sin nonce.
-  const development = process.env.NODE_ENV === 'development'
-  const cms = originOf(process.env.CMS_PUBLIC_URL) ?? originOf(process.env.CMS_BASE_URL)
-  const api = originOf(process.env.API_PUBLIC_URL)
   if (!visitors.allow(clientKey(request.headers, trustedProxyHops(process.env.TRUSTED_PROXY_HOPS)))) {
     return new NextResponse('Too many requests', {
       status: 429,
       headers: { 'Retry-After': '60', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
     })
   }
-  const response = NextResponse.next()
-  const cms = origin(process.env.CMS_PUBLIC_URL) ?? origin(process.env.CMS_BASE_URL)
-  const api = origin(process.env.API_PUBLIC_URL)
+  const nonce = newNonce()
+  // En desarrollo la recarga en caliente inserta estilos sin nonce.
+  const development = process.env.NODE_ENV === 'development'
+  const cms = originOf(process.env.CMS_PUBLIC_URL) ?? originOf(process.env.CMS_BASE_URL)
+  const api = originOf(process.env.API_PUBLIC_URL)
   const preview = request.nextUrl.pathname.startsWith('/preview')
   const policy = [
     "default-src 'self'",
