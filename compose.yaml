@@ -89,7 +89,11 @@ services:
       DATABASE_URL: postgresql://cms_owner:${DB_OWNER_PASSWORD}@postgres:5432/cms
     volumes:
       - media:/var/lib/cms/media
-    command: ['sh', '-c', 'chown -R node:node /var/lib/cms/media && pnpm migrate']
+    # Como root solo se entrega el volumen de medios al usuario de la aplicación; la migración ya corre sin privilegios.
+    command:
+      - sh
+      - -c
+      - chown -R node:node /var/lib/cms/media && exec setpriv --reuid=node --regid=node --init-groups env HOME=/home/node pnpm migrate
 
   # Esquema de la base propia de la API.
   migrate-api:

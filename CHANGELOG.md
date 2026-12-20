@@ -27,6 +27,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- El contenedor de migración del CMS ya no descarga ni reinstala las dependencias en cada arranque (ocurría desde pnpm 11.29.1) y ejecuta la migración sin privilegios de root.
 - Contraste del naranja de botones y etiquetas (WCAG AA) y desbordes de la cabecera y el pie en
   teléfonos (#35).
 
