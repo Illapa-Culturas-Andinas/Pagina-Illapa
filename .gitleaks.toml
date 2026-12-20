@@ -1,0 +1,8 @@
+# Escaneo de secretos (gitleaks). Parte de las reglas por defecto.
+[extend]
+useDefault = true
+
+# Las pruebas usan claves y contraseñas de mentira.
+[[allowlists]]
+description = "Datos de prueba"
+paths = ['''apps/[^/]+/test/''']

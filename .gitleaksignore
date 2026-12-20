@@ -1,0 +1,14 @@
+# Falsos positivos ya revisados en el historial: contraseñas desechables de un CI antiguo
+# (ter32_*, fixture:fixture-password). Una línea por hallazgo: commit:archivo:regla:línea.
+bd23196e7f37931a70388d3cafa9976d248fc8ca:.github/workflows/ci.yml:generic-api-key:311
+bd23196e7f37931a70388d3cafa9976d248fc8ca:docs/runbooks/inquiry-api.md:generic-api-key:29
+6cfce4d7216397fa5cf3d984a5db13e90049caee:.github/workflows/ci.yml:generic-api-key:311
+6cfce4d7216397fa5cf3d984a5db13e90049caee:docs/runbooks/inquiry-api.md:generic-api-key:29
+db92e22ce6c9fcdcb5e528de9bc6c5cf74174143:.github/workflows/ci.yml:curl-auth-user:80
+4de4a750415354f3339b35f1d1b916d258e4c7af:.github/workflows/ci.yml:curl-auth-user:80
+1fb204a0e9e03378e25b03c2760a91df6e16bfac:.github/workflows/ci.yml:curl-auth-user:72
+1fb204a0e9e03378e25b03c2760a91df6e16bfac:.github/workflows/ci.yml:curl-auth-user:78
+1fb204a0e9e03378e25b03c2760a91df6e16bfac:.github/workflows/ci.yml:curl-auth-user:79
+ba025c7effc089a8da20ff7487e9ec32274e2d20:.github/workflows/ci.yml:curl-auth-user:72
+ba025c7effc089a8da20ff7487e9ec32274e2d20:.github/workflows/ci.yml:curl-auth-user:78
+ba025c7effc089a8da20ff7487e9ec32274e2d20:.github/workflows/ci.yml:curl-auth-user:79
