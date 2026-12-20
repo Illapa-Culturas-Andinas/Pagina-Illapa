@@ -8,6 +8,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Proxy inverso con TLS para el servidor (`compose.edge.yaml`): certificados automáticos, HTTP redirigido a HTTPS y un dominio por pieza.
+- Política de contenido (CSP) y HSTS en el panel del CMS.
 - Observabilidad de la API: registros JSON con identificador de petición (`X-Request-Id`), métricas en `GET /metrics` (con `METRICS_TOKEN`), trazas por OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`) y alertas en formato Prometheus. Guía en `docs/OPERACION.md`.
 - Componente «Reseñas»: opiniones de Google Maps y de Tripadvisor, pedidas a su fuente en el momento por la API (`GET /v1/reviews`) y mostradas con la atribución que cada una exige. Apagado mientras no se definan las claves y los lugares permitidos (`docs/integraciones`).
 - Nuevo diseño de la web: cabecera flotante, tipografías Manrope e Inter, listado de tours con
@@ -39,4 +41,6 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Seguridad
 
+- La política de contenido de la web usa un nonce por respuesta en lugar de admitir cualquier guion o estilo en línea.
+- Las tipografías (Inter y Manrope) están en el repositorio con su licencia: la compilación ya no las descarga de Google.
 - `esbuild` transitivo actualizado por el aviso GHSA-67mh-4wv8-2f99.

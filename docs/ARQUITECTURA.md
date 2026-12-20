@@ -143,6 +143,8 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 - La sesión por cookie solo se acepta desde el origen del propio panel; con HTTPS la cookie es segura.
 - Contraseñas de 12 caracteres o más y bloqueo tras 5 intentos fallidos.
 - La biblioteca no admite SVG, y los archivos subidos se sirven con una política que impide ejecutar nada.
+- La web y el panel envían una política de contenido con un nonce por respuesta: un guion en línea que no lo lleve no se ejecuta (en la web, tampoco un estilo). Las tipografías están en el repositorio; el navegador no pide nada a terceros para pintarlas.
+- Con HTTPS, la web, el panel y la API envían HSTS. En el servidor el TLS lo termina el proxy inverso de `compose.edge.yaml`.
 - El panel no se puede enmarcar; la web solo carga recursos de su CMS, su API y los proveedores de mapa y vídeo, y solo el CMS puede enmarcar la vista previa.
 - Los endpoints públicos del CMS limitan las peticiones por origen (`PUBLIC_RATE_LIMIT`, 600 por minuto); pasado el límite responden 429. El origen es la IP que añadió a `X-Forwarded-For` el último proxy de confianza (`TRUSTED_PROXY_HOPS`, 1 por defecto), nunca la que escribe el cliente al principio de la lista.
 - **Verificación en dos pasos** opcional por cuenta (códigos TOTP de cualquier aplicación de autenticación). La clave se guarda cifrada con el secreto del CMS y nunca sale por la API; un administrador puede restablecer la de otra cuenta.
