@@ -50,7 +50,7 @@ x-web-env: &web-env
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -211,7 +211,7 @@ services:
 
   # Respaldos programados de las dos bases y de las imágenes (infrastructure/backup).
   backup:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }

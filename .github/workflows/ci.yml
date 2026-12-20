@@ -13,7 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 # Cada tarea usa la imagen de GitHub salvo que la variable de repositorio CI_LINUX_RUNNER
-# nombre un runner propio.
+# nombre un runner propio. Las acciones y las imágenes de las herramientas van fijadas por hash;
+# Dependabot propone sus actualizaciones.
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
+  TRIVY_IMAGE: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # 0.77.0
+
 jobs:
   # Código: lo que no necesita la plataforma en marcha.
   verify:
@@ -24,15 +29,23 @@ jobs:
       PAYLOAD_SECRET: ci-only
       DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          version: 11.28.11
-      - uses: actions/setup-node@v4
+          # Historial completo: el escaneo de secretos revisa todos los commits.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sin secretos en el código ni en el historial
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo "$GITLEAKS_IMAGE" git . --redact --no-banner --log-opts=--all
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.29.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.24.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Sin avisos de seguridad en las dependencias de producción
+        run: pnpm audit --prod
       - name: Los archivos generados están al día (tipos, import map y migraciones)
         run: |
           pnpm --filter @platform/cms generate:types
@@ -57,8 +70,10 @@ jobs:
       SEED_ADMIN_EMAIL: admin@example.test
       SEED_EDITOR_EMAIL: editor@example.test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.24.0'
       - name: Secretos desechables de esta ejecución
@@ -74,6 +89,12 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose up -d --build --wait --wait-timeout 600
+      - name: Imágenes sin vulnerabilidades altas ni críticas que ya tengan arreglo
+        run: |
+          for image in platform-cms:local platform-web:local platform-api:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" image \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
+          done
       - name: Sembrar el contenido inicial
         run: docker compose run --rm -T -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD -e SEED_EDITOR_EMAIL -e SEED_EDITOR_PASSWORD cms pnpm seed
       - name: Recorrido de extremo a extremo

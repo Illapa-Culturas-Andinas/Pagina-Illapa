@@ -85,7 +85,7 @@ docker compose exec postgres sh /scripts/verify-restore.sh   # ensayo: restaura 
 
 ## Desarrollo sin Docker
 
-Node.js 24.24.0 y pnpm 11.28.11.
+Node.js 24.24.0 y pnpm 11.29.1.
 
 ```sh
 corepack enable

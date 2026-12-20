@@ -4,14 +4,22 @@
 #   api  Solo la API compilada con sus dependencias de producción.
 # El contexto es el monorepo completo: comparten lockfile y contratos.
 
-FROM node:24.24.0-bookworm-slim AS base
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    COREPACK_HOME=/usr/local/share/corepack \
-    NEXT_TELEMETRY_DISABLED=1
-# Todo se construye y se ejecuta con el usuario sin privilegios `node`.
-RUN corepack enable && corepack prepare pnpm@11.28.11 --activate && chmod -R a+rX "$COREPACK_HOME" \
+# --- Ejecución: Node y nada más (la web y la API no necesitan gestor de paquetes) --------
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runtime
+ENV NEXT_TELEMETRY_DISABLED=1
+# Sin npm (nada lo usa y arrastra sus propias dependencias). Todo se construye y se ejecuta
+# con el usuario sin privilegios `node`.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
     && mkdir -p /workspace /var/lib/cms/media && chown node:node /workspace /var/lib/cms/media
 WORKDIR /workspace
+USER node
+
+# --- Base con pnpm: la construcción y el CMS (migraciones y siembra) -------------------
+FROM runtime AS base
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    COREPACK_HOME=/usr/local/share/corepack
+USER root
+RUN corepack enable && corepack prepare pnpm@11.29.1 --activate && chmod -R a+rX "$COREPACK_HOME"
 USER node
 
 # --- Construcción común ---------------------------------------------------------------
@@ -29,14 +37,14 @@ RUN PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:54
 RUN pnpm --filter @platform/api deploy --prod --legacy /tmp/api
 
 # --- Web: el servidor autónomo de Next y sus estáticos --------------------------------
-FROM base AS web
+FROM runtime AS web
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /workspace/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /workspace/apps/web/.next/static ./apps/web/.next/static
 CMD ["node", "apps/web/server.js"]
 
 # --- API: código compilado, migraciones y contrato -------------------------------------
-FROM base AS api
+FROM runtime AS api
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /tmp/api ./apps/api
 COPY --from=build --chown=node:node /workspace/packages/contracts ./packages/contracts
