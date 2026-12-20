@@ -173,3 +173,14 @@ test('límite compartido: cuenta en la base, la ventana del proceso va delante y
   assert.deepEqual([await alone.allow('k'), await alone.allow('k'), await alone.purge()], [true, false, 0])
   assert.throws(() => new SharedLimiter({ table: 'x; DROP TABLE y', limit: 1, query }))
 })
+
+test('origen de una petición: la IP que añadió el último proxy de confianza', async () => {
+  const { clientKey, trustedProxyHops } = await import('../dist/rate-limit.js')
+  const chain = new globalThis.Headers({ 'x-forwarded-for': '6.6.6.6, 9.9.9.9, 10.0.0.1' })
+  assert.deepEqual([clientKey(chain, 1), clientKey(chain, 2), clientKey(chain, 0)], ['10.0.0.1', '9.9.9.9', '10.0.0.1'])
+  assert.deepEqual([clientKey(new globalThis.Headers(), 1), clientKey(undefined, 1)], ['direct', 'direct'])
+  assert.deepEqual(
+    [trustedProxyHops(undefined), trustedProxyHops('2'), trustedProxyHops('-3'), trustedProxyHops('x')],
+    [1, 2, 0, 0],
+  )
+})

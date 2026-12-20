@@ -94,9 +94,12 @@ Con `OTEL_EXPORTER_OTLP_ENDPOINT` la API envía trazas por OTLP (HTTP) a ese col
 | Inicio de sesión del panel         | 20 cada 10 minutos y visitante | `LOGIN_RATE_LIMIT`        | PostgreSQL, base del CMS   |
 | Pedir una contraseña nueva         | 5 por hora y visitante         | —                         | PostgreSQL, base del CMS   |
 | Lectura pública del CMS            | 600 por minuto y origen        | `PUBLIC_RATE_LIMIT`       | Memoria de cada proceso    |
+| Páginas de cada web                | 300 por minuto y visitante     | `WEB_RATE_LIMIT`          | Memoria de cada proceso    |
 | Lectura de reseñas                 | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | Memoria de cada proceso    |
 
 Los que se cuentan en PostgreSQL valen lo mismo con una réplica que con varias y sobreviven a un reinicio. Delante de cada uno va una ventana en memoria: quien ya agotó su cupo no llega a la base. Si la base no responde, decide esa ventana y queda la línea `shared limit unavailable` en el registro.
+
+Las webs leen del CMS por la red interna y se identifican con `CMS_READER_SECRET`: el límite público del CMS es para quien llega de fuera, no para ellas. **Sin ese secreto el CMS cuenta a las tres webs como un único visitante**, y un robot que pida muchas direcciones distintas las deja un minuto sin contenido. A los visitantes los limita cada web.
 
 La clave de un visitante es una huella de su IP, nunca la IP. Las ventanas vencidas se borran cada minuto. Además, una cuenta del panel se bloquea 10 minutos tras 5 contraseñas erróneas.
 

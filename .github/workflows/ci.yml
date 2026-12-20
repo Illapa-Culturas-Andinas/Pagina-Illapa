@@ -98,7 +98,7 @@ jobs:
       - name: Secretos desechables de esta ejecución
         run: |
           cp .env.example .env
-          for v in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_READONLY_PASSWORD DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET PLATFORM_TOKEN_SECRET REVALIDATE_SECRET; do
+          for v in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_READONLY_PASSWORD DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET PLATFORM_TOKEN_SECRET REVALIDATE_SECRET CMS_READER_SECRET; do
             sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
           done
           echo "SEED_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"

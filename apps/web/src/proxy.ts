@@ -1,5 +1,13 @@
 import { newNonce, originOf, scriptSource, withPolicy } from '@platform/kernel/csp'
+import { clientKey, FixedWindowLimiter, trustedProxyHops } from '@platform/kernel/rate-limit'
 import { NextResponse, type NextRequest } from 'next/server'
+
+/**
+ * Páginas por visitante y minuto. Cada página nueva es una lectura del CMS y de su base: sin tope,
+ * un robot que inventa direcciones la carga sin límite. Los archivos estáticos no pasan por aquí.
+ */
+const pagesPerMinute = Math.max(1, Number(process.env.WEB_RATE_LIMIT ?? 300) || 300)
+const visitors = new FixedWindowLimiter({ limit: pagesPerMinute, capacity: 50_000 })
 
 /**
  * Cabeceras de seguridad de todas las respuestas. Se calculan en ejecución porque dependen
@@ -15,6 +23,15 @@ export function proxy(request: NextRequest) {
   const development = process.env.NODE_ENV === 'development'
   const cms = originOf(process.env.CMS_PUBLIC_URL) ?? originOf(process.env.CMS_BASE_URL)
   const api = originOf(process.env.API_PUBLIC_URL)
+  if (!visitors.allow(clientKey(request.headers, trustedProxyHops(process.env.TRUSTED_PROXY_HOPS)))) {
+    return new NextResponse('Too many requests', {
+      status: 429,
+      headers: { 'Retry-After': '60', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+    })
+  }
+  const response = NextResponse.next()
+  const cms = origin(process.env.CMS_PUBLIC_URL) ?? origin(process.env.CMS_BASE_URL)
+  const api = origin(process.env.API_PUBLIC_URL)
   const preview = request.nextUrl.pathname.startsWith('/preview')
   const policy = [
     "default-src 'self'",

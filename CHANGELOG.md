@@ -38,6 +38,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- Un robot que pedía muchas direcciones distintas agotaba el cupo de lecturas del CMS y dejaba las tres webs sin contenido durante un minuto: las webs se identifican ahora ante el CMS (`CMS_READER_SECRET`) y cada una limita las páginas por visitante (`WEB_RATE_LIMIT`).
 - El contenedor de migración del CMS ya no descarga ni reinstala las dependencias en cada arranque (ocurría desde pnpm 11.29.1) y ejecuta la migración sin privilegios de root.
 - Contraste del naranja de botones y etiquetas (WCAG AA) y desbordes de la cabecera y el pie en
   teléfonos (#35).

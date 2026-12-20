@@ -30,7 +30,7 @@ import {
   unseal,
   verifyTotp,
 } from '../src/shared/totp.ts'
-import { attemptRules, clientKey, limitAttempts, withinLimit } from '../src/shared/rateLimit.ts'
+import { attemptRules, clientKey, isPlatformReader, limitAttempts, withinLimit } from '../src/shared/rateLimit.ts'
 import { parseVideo } from '../src/catalog/video.ts'
 import { categoryPage, page as projectPage } from '../src/public/page.ts'
 import { site as projectSite } from '../src/public/site.ts'
@@ -556,6 +556,16 @@ test('límite de peticiones: por origen y por minuto', () => {
   assert.equal(clientKey(chain, 2), '9.9.9.9')
   assert.equal(clientKey(chain, 0), '10.0.0.1', 'sin proxy, la que pone el propio servidor')
   assert.equal(clientKey(new Headers(), 1), 'direct')
+  // Las webs de la plataforma se identifican con su secreto y no cuentan como visitante.
+  const secret = 'w'.repeat(40)
+  const reader = value => isPlatformReader(new Headers(value ? { 'x-platform-reader': value } : {}), secret)
+  assert.deepEqual([reader(secret), reader('w'.repeat(39)), reader(''), reader(undefined)], [true, false, false, false])
+  assert.equal(
+    isPlatformReader(new Headers({ 'x-platform-reader': 'corto' }), 'corto'),
+    false,
+    'un secreto corto no vale',
+  )
+  assert.equal(isPlatformReader(new Headers({ 'x-platform-reader': '' }), ''), false, 'sin secreto, nadie es la web')
 })
 
 test('intentos de acceso: tope por visitante compartido en la base, con la IP hecha huella', async () => {

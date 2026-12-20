@@ -48,6 +48,11 @@ x-web-env: &web-env
   CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-http://localhost:3001}
   API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
   CMS_CACHE_SECONDS: ${CMS_CACHE_SECONDS:-60}
+  # Con él la web se identifica ante el CMS, que no le aplica el límite de los visitantes.
+  CMS_READER_SECRET: ${CMS_READER_SECRET:-}
+  # Páginas por visitante y minuto, y proxies de confianza delante de la web.
+  WEB_RATE_LIMIT: ${WEB_RATE_LIMIT:-300}
+  TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
   # Con él, el CMS pide a la web descartar su caché en cuanto se publica algo.
   REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
   SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
@@ -143,6 +148,7 @@ services:
       # Lectura pública: peticiones por minuto y origen, y proxies de confianza delante del CMS.
       PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-600}
       LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-20}
+      CMS_READER_SECRET: ${CMS_READER_SECRET:-}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       # API de la plataforma (consultas, libro de reclamaciones): su dirección en la red interna y para el
       # navegador del panel, y el secreto con el que el CMS firma el token de minutos de quien usa el panel

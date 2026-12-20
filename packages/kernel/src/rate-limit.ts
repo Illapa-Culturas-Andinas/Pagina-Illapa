@@ -105,3 +105,19 @@ export class SharedLimiter {
     return result.rowCount ?? 0
   }
 }
+
+/**
+ * Origen de una petición. `X-Forwarded-For` es una lista que cada salto alarga por la derecha;
+ * lo que hay a la izquierda lo puede escribir el propio cliente. Por eso se toma la IP que
+ * añadió el último salto de confianza, contando desde el final, y nunca la primera.
+ */
+export function clientKey(headers: Headers | undefined, hops: number): string {
+  const chain = (headers?.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean)
+  return chain[chain.length - Math.max(1, hops)] ?? 'direct'
+}
+
+/** Proxies de confianza delante del servicio (variable TRUSTED_PROXY_HOPS). Cada uno añade una IP al final de `X-Forwarded-For`. */
+export const trustedProxyHops = (value: string | undefined): number => Math.max(0, Math.trunc(Number(value ?? 1)) || 0)

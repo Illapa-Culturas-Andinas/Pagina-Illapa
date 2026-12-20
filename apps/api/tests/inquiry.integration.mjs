@@ -172,6 +172,8 @@ test('real HTTP/PostgreSQL: negative requests, durable capture, races, outbox an
     await app.close()
     app = undefined
     // Restart with strict rate; spoofed XFF must not bypass the socket IP bucket.
+    // La cuenta del visitante vive en la base y sobrevive al reinicio: se parte de cero.
+    await pool.query('TRUNCATE limits.windows')
     app = await createApp({ ...config, rateLimit: 1 })
     await app.listen(3202, '127.0.0.1')
     assert.equal((await send(body, randomUUID(), { 'x-forwarded-for': '192.0.2.1' })).status, 202)
