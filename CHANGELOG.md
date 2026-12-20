@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Publicación de versiones: una etiqueta `vX.Y.Z` construye las imágenes, las sube al registro con su inventario de componentes (SBOM), las escanea y las firma. El despliegue comprueba la firma, hace un respaldo, fija las imágenes por digest y vuelve a las anteriores si la versión no arranca sana.
 - Copia cifrada de los respaldos fuera del servidor (almacén S3, pensado para Backblaze B2), simulacro de restauración que mide el tiempo de recuperación y guion de restauración real. El contenedor de respaldos se marca enfermo si lleva demasiado sin un respaldo correcto.
 - Proxy inverso con TLS para el servidor (`compose.edge.yaml`): certificados automáticos, HTTP redirigido a HTTPS y un dominio por pieza.
 - Política de contenido (CSP) y HSTS en el panel del CMS.

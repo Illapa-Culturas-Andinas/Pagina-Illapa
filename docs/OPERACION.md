@@ -1,6 +1,6 @@
 # Operación
 
-Cómo saber qué le pasa a la plataforma en marcha y cómo recuperarla. Hoy cubre la API (`apps/api`); el CMS y las webs escriben sus registros por la salida estándar de sus contenedores, sin métricas ni trazas propias.
+Cómo saber qué le pasa a la plataforma en marcha, cómo recuperarla y cómo se publica y despliega una versión. Hoy cubre la API (`apps/api`); el CMS y las webs escriben sus registros por la salida estándar de sus contenedores, sin métricas ni trazas propias.
 
 ## Entrada desde Internet (TLS)
 
@@ -187,3 +187,45 @@ Cada base se restaura en una sola transacción: o queda la del respaldo entera, 
 5. Compruebe: entrar al panel, abrir una página con imágenes en cada web y enviar una consulta de prueba.
 
 Los límites de peticiones y la caché no se respaldan: se reconstruyen solos.
+
+## Versiones y despliegue
+
+Una versión es una etiqueta `vX.Y.Z` ([SemVer](https://semver.org/lang/es/)): `X` si rompe algo que usaba quien opera o integra, `Y` si añade, `Z` si corrige. Lo que se despliega son las imágenes de esa etiqueta, las mismas en preproducción y en producción; nunca se construye en el servidor.
+
+### Publicar una versión
+
+1. En un PR: ponga la versión en el `package.json` de la raíz y, en `CHANGELOG.md`, convierta «Sin publicar» en `## [X.Y.Z] - AAAA-MM-DD`.
+2. Con el PR fusionado, etiquete ese commit de `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+El flujo `Publicación` (`.github/workflows/release.yml`) comprueba que la etiqueta, `package.json` y el registro de cambios dicen lo mismo y ejecuta `infrastructure/release/publish.sh`, que:
+
+- construye las cuatro imágenes (`cms`, `web`, `api`, `backup`) con su inventario de componentes (SBOM) y su procedencia, y las sube a `ghcr.io/<organización>/<repositorio>/<imagen>:X.Y.Z`;
+- escanea lo subido con las mismas reglas que el CI;
+- firma por digest las que pasan. Una imagen sin firma no pasó el escaneo o no salió de este flujo, y el despliegue la rechaza.
+
+El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen>@<digest> --format '{{ json .SBOM }}'`.
+
+**Clave de firma.** Se genera una vez, fuera del repositorio: `cosign generate-key-pair`. La privada (`cosign.key`) y su contraseña van a los secretos `COSIGN_PRIVATE_KEY` y `COSIGN_PASSWORD` del repositorio; la pública se guarda en `infrastructure/release/cosign.pub`. La firma no se anota en el registro público de transparencia de Sigstore: el repositorio es privado y ese registro publicaría su nombre.
+
+### Desplegar
+
+Al publicar, la versión se despliega sola en preproducción si está configurada. Producción se despliega a mano: en GitHub, Actions → Publicación → «Run workflow», con la versión y el entorno `production`. Lanzarlo es la aprobación; solo puede quien tiene permiso de escritura en el repositorio.
+
+El flujo entra por SSH y ejecuta en el servidor `infrastructure/release/deploy.sh X.Y.Z`, que también se puede lanzar a mano allí. En este orden:
+
+1. Baja las cuatro imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
+2. Hace un respaldo (y su copia externa, si está configurada).
+3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`) y guarda el anterior en `.env.previous`.
+4. Recrea los servicios y espera a que estén sanos. Las migraciones se aplican antes de arrancar.
+5. Si no arrancan sanos, vuelve a las imágenes anteriores y termina con error.
+
+**Volver atrás** a una versión anterior es desplegarla de nuevo: `sh infrastructure/release/deploy.sh <versión anterior>`. Cambia las imágenes, no la base: una migración ya aplicada se queda. Si la versión nueva migró la base de forma incompatible con la anterior, la vuelta atrás completa es restaurar el respaldo del paso 2 (ver «Recuperar los datos en un servidor que funciona»).
+
+### Preparar un servidor
+
+1. Docker, y el repositorio clonado con una clave de solo lectura (`git clone`), con su `.env` (incluido `RELEASE_REGISTRY=ghcr.io/<organización>/<repositorio>`, en minúsculas).
+2. `docker login ghcr.io` con un token que solo pueda leer paquetes.
+3. Un usuario para el despliegue, con acceso a Docker y entrada solo por clave SSH.
+4. En GitHub, por entorno (`STAGING_` o `PRODUCTION_`): las variables `…_SSH_HOST`, `…_SSH_USER`, `…_SSH_PATH` (carpeta del repositorio en el servidor) y `…_SSH_KNOWN_HOSTS` (salida de `ssh-keyscan <servidor>`, comprobada), y el secreto `…_SSH_KEY` (la clave privada de ese usuario).
+
+En local nada cambia: sin esas variables `*_IMAGE`, `docker compose up -d --build` construye y usa las imágenes `platform-*:local`.
