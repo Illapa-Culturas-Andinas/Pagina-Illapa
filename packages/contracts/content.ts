@@ -33,6 +33,7 @@ export const componentTypes = [
   'data-list',
   'team',
   'campaigns',
+  'reviews',
 ] as const
 export type ComponentType = (typeof componentTypes)[number]
 
@@ -183,6 +184,7 @@ export type Component =
       }
     >
   | Base<'map', Titled & { text?: string; latitude: number; longitude: number; zoom: number; label?: string }>
+  | Base<'reviews', Titled & { text?: string; source: 'google' | 'tripadvisor'; place: string; count: number }>
   | Base<'video', Titled & { provider: 'youtube' | 'vimeo'; videoId: string; title: string }>
   | Base<'table', Titled & { caption?: string; columns: string[]; rows: string[][] }>
   | Base<'data-list', Titled & { items: { label: string; value: string }[] }>

@@ -698,6 +698,28 @@ export interface Page {
             blockName?: string | null;
             blockType: 'campaigns';
           }
+        | {
+            /**
+             * Light line above the heading (optional).
+             */
+            kicker?: string | null;
+            heading?: string | null;
+            text?: string | null;
+            source: 'google' | 'tripadvisor';
+            /**
+             * On Google, the place ID (starts with ChIJ). On Tripadvisor, the number after "-d" in the listing address.
+             */
+            place?: string | null;
+            /**
+             * Google returns 5 at most.
+             */
+            count?: number | null;
+            slotId?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'reviews';
+          }
       )[]
     | null;
   /**
@@ -786,7 +808,8 @@ export interface Template {
       | 'table'
       | 'data-list'
       | 'team'
-      | 'campaigns';
+      | 'campaigns'
+      | 'reviews';
     id?: string | null;
   }[];
   updatedAt: string;
@@ -1672,6 +1695,20 @@ export interface PagesSelect<T extends boolean = true> {
                         };
                     id?: T;
                   };
+              slotId?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        reviews?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              source?: T;
+              place?: T;
+              count?: T;
               slotId?: T;
               hidden?: T;
               id?: T;

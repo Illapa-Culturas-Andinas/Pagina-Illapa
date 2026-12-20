@@ -2,10 +2,15 @@ import createClient from 'openapi-fetch'
 import type { paths as AssistantPaths } from './generated/assistant-v1.js'
 import type { paths as ClaimPaths } from './generated/claim-v1.js'
 import type { paths as InquiryPaths } from './generated/inquiry-v1.js'
+import type { components as ReviewComponents, paths as ReviewPaths } from './generated/reviews-v1.js'
 import type { paths as WebhookPaths } from './generated/webhooks-v1.js'
 
 /** Todas las rutas de la API de la plataforma, tal como las describen sus contratos OpenAPI. */
-export type ApiPaths = InquiryPaths & ClaimPaths & WebhookPaths & AssistantPaths
+export type ApiPaths = InquiryPaths & ClaimPaths & WebhookPaths & AssistantPaths & ReviewPaths
+
+/** Reseñas de un lugar tal como las entrega `/v1/reviews`. */
+export type ReviewsPage = ReviewComponents['schemas']['ReviewsPage']
+export type Review = ReviewComponents['schemas']['Review']
 
 /**
  * Cliente de la API de la plataforma. Es el único: la web y el panel lo usan en vez de escribir

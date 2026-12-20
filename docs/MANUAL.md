@@ -56,6 +56,21 @@ Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio)
 
 La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Sitios › Cabecera**.
 
+## Reseñas de Google Maps y de Tripadvisor
+
+El componente **Reseñas** muestra en la página las opiniones que su empresa tiene en Google Maps o en Tripadvisor. Solo se elige la fuente, se escribe el identificador del lugar y cuántas mostrar:
+
+- **Google Maps:** el «place ID» de su ficha (empieza por `ChIJ`). Google entrega cinco reseñas como máximo, las que considera más relevantes.
+- **Tripadvisor:** el número que sigue a `-d` en la dirección de su ficha (`…-d123456-…` → `123456`). Se muestran las más recientes.
+
+Las reseñas no se guardan ni se pueden elegir, ordenar o retocar: lo prohíben las condiciones de las dos fuentes. Se piden a la fuente cada vez que alguien las ve, y aparecen con su marca, su autor y el enlace a la original. Tenga en cuenta que:
+
+- El lugar tiene que estar autorizado por quien administra la plataforma; si no lo está, o la fuente no responde, el recuadro no aparece.
+- Las reseñas de Google Maps no se muestran en una página que lleve el componente «Mapa».
+- Para mezclar fuentes, use un componente por fuente: nunca se combinan en un mismo recuadro.
+
+El componente **Testimonios** es otra cosa: opiniones que escribe usted en el panel.
+
 ## Datos personalizados
 
 El componente **Datos personalizados** permite añadir a una página cualquier dato con su etiqueta (por ejemplo «Temporada: abril a octubre») sin pedir un cambio de código.

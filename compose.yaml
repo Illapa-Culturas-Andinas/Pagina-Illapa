@@ -181,6 +181,15 @@ services:
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
       ASSISTANT_URL: ${ASSISTANT_URL:-}
+      # Reseñas de Google Maps y de Tripadvisor (docs/integraciones). Sin clave o sin lugares, apagadas.
+      GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
+      REVIEWS_GOOGLE_PLACE_IDS: ${REVIEWS_GOOGLE_PLACE_IDS:-}
+      TRIPADVISOR_API_KEY: ${TRIPADVISOR_API_KEY:-}
+      REVIEWS_TRIPADVISOR_LOCATION_IDS: ${REVIEWS_TRIPADVISOR_LOCATION_IDS:-}
+      REVIEWS_TRIPADVISOR_CACHE_SECONDS: ${REVIEWS_TRIPADVISOR_CACHE_SECONDS:-}
+      REVIEWS_DAILY_LIMIT: ${REVIEWS_DAILY_LIMIT:-200}
+      REVIEWS_GOOGLE_URL: ${REVIEWS_GOOGLE_URL:-}
+      REVIEWS_TRIPADVISOR_URL: ${REVIEWS_TRIPADVISOR_URL:-}
       # Aviso a ventas por correo de cada consulta (opcional): destinatarios separados por comas.
       INQUIRY_NOTIFY_TO: ${INQUIRY_NOTIFY_TO:-}
       # Libro de reclamaciones: razón social, RUC y domicilio que encabezan la copia por correo de cada hoja.

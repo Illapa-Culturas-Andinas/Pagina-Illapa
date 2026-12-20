@@ -17,6 +17,7 @@ import { logos } from './logos.ts'
 import { map } from './map.ts'
 import { pageCards } from './page-cards.ts'
 import { pricing } from './pricing.ts'
+import { reviews } from './reviews.ts'
 import { richTextComponent } from './rich-text.ts'
 import type { Definition } from './shared/define.ts'
 import type { Context } from './shared/values.ts'
@@ -58,6 +59,7 @@ const catalog: { [T in ComponentType]: Definition<T> } = {
   'data-list': dataList,
   team,
   campaigns,
+  reviews,
 }
 
 /** Campos comunes a toda instancia: la ranura de plantilla que ocupa y su visibilidad en esta página. */

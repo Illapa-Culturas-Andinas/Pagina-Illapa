@@ -10,7 +10,7 @@ const origin = (value: string | undefined) => {
 
 /**
  * Cabeceras de seguridad de todas las respuestas. Se calculan en ejecución porque dependen
- * del entorno: de dónde vienen las imágenes (CMS), a dónde escribe el formulario (API) y
+ * del entorno: de dónde vienen las imágenes (CMS), con quién habla el navegador (API) y
  * quién puede enmarcar la vista previa (solo el panel del CMS).
  */
 export function proxy(request: NextRequest) {
@@ -22,7 +22,8 @@ export function proxy(request: NextRequest) {
     'Content-Security-Policy',
     [
       "default-src 'self'",
-      `img-src 'self' data: ${cms ?? ''}`,
+      // Las fotos de autor y los iconos de valoración de las reseñas se cargan de su fuente: no se pueden copiar.
+      `img-src 'self' data: ${cms ?? ''} https://*.googleusercontent.com https://*.tripadvisor.com https://*.tacdn.com`,
       // Next inserta estilos y guiones en línea para hidratar la página.
       "style-src 'self' 'unsafe-inline'",
       "script-src 'self' 'unsafe-inline'",

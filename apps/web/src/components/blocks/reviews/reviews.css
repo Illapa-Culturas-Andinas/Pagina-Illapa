@@ -1,0 +1,171 @@
+@layer blocks {
+  /* Recuadro propio: el contenido de cada fuente debe distinguirse del resto de la página. */
+  .reviews {
+    display: grid;
+    gap: 1.5rem;
+    padding: 1.75rem;
+    border: 1px solid var(--line);
+    border-radius: 1.5rem;
+    background: var(--white);
+    text-align: start;
+  }
+
+  .reviews--waiting {
+    min-height: 16rem;
+    place-items: center;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .reviews a {
+    color: var(--blue);
+    text-decoration: underline;
+  }
+
+  .reviews__header {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  /* Atribución en texto: una sola línea, sin traducir, en el gris que pide Google Maps. */
+  .reviews__brand {
+    font-family: Roboto, var(--font-body, sans-serif);
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    white-space: nowrap;
+    color: #5e5e5e;
+  }
+
+  .reviews__place {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+  }
+
+  .reviews__summary,
+  .reviews__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .reviews__summary strong {
+    font-size: var(--text-lg);
+    color: var(--ink);
+  }
+
+  .reviews__order,
+  .reviews__meta,
+  .reviews__links,
+  .reviews__footer p {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .reviews__stars {
+    letter-spacing: 0.1em;
+    color: var(--gold);
+  }
+
+  .reviews__stars span {
+    color: var(--line);
+  }
+
+  .reviews__rating-image {
+    width: auto;
+    height: 1.1rem;
+  }
+
+  .reviews__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1.25rem;
+  }
+
+  .reviews__item {
+    display: grid;
+    align-content: start;
+    gap: 0.6rem;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .reviews__author {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: var(--text-sm);
+  }
+
+  .reviews__author img {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .reviews__author > span {
+    display: grid;
+  }
+
+  .reviews__author span span {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .reviews__title {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* Las reseñas largas se recortan; debajo va siempre el enlace a la original. */
+  .reviews__item blockquote {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 8;
+    line-clamp: 8;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--ink);
+  }
+
+  .reviews__subratings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .reviews__subratings li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .reviews__reply {
+    padding-inline-start: 0.85rem;
+    border-inline-start: 2px solid var(--line);
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .reviews__links,
+  .reviews__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1rem;
+  }
+
+  .reviews__footer {
+    font-size: var(--text-sm);
+  }
+
+  .reviews__footer p {
+    flex-basis: 100%;
+  }
+}

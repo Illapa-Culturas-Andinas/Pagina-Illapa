@@ -137,6 +137,25 @@ export const en = {
   tripTravelers: 'travelers',
   tripExplore: 'Explore',
   tripHello: 'Hello! I would like to plan a trip.',
+  // Reseñas de terceros
+  reviewsLoading: 'Loading reviews…',
+  reviewsCount: 'reviews',
+  reviewsRelevant: 'Most relevant first, as ordered by',
+  reviewsRecent: 'Most recent first, as ordered by',
+  reviewsMore: 'More on',
+  reviewsWrite: 'Write a review',
+  reviewsUnverified:
+    'Reviews are not verified by Google, but Google checks for and removes fake content when it is identified.',
+  reviewRead: 'Read on',
+  reviewFlag: 'Report',
+  reviewTranslated: 'Translated by',
+  reviewVisited: 'Visited',
+  reviewReply: 'Owner response:',
+  reviewTripBusiness: 'Business',
+  reviewTripCouples: 'Couples',
+  reviewTripFamily: 'Family',
+  reviewTripFriends: 'Friends',
+  reviewTripSolo: 'Solo',
 }
 
 export type Messages = Record<keyof typeof en, string>

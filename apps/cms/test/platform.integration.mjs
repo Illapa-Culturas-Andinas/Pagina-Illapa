@@ -757,6 +757,69 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
   }
 })
 
+test('reseñas: el CMS guarda solo de qué lugar son, la web no las lleva en su HTML y la API las cierra a buscadores', async () => {
+  const api = process.env.API_URL ?? 'http://localhost:3002'
+  const page = await call('/api/pages', {
+    token: editor.token,
+    method: 'POST',
+    body: {
+      title: 'Opiniones de prueba',
+      site: sites['illapa-es'],
+      components: [
+        { blockType: 'reviews', heading: 'Lo que dicen', source: 'tripadvisor', place: '123456', count: 3 },
+        { blockType: 'reviews', source: 'google', place: 'no es un identificador' },
+      ],
+      _status: 'published',
+    },
+  })
+  assert.equal(page.status, 201, JSON.stringify(page.json))
+  try {
+    const path = page.json.doc.path
+    const published = (await publicPage('illapa-es', path)).json
+    assert.deepEqual(
+      published.components.map(component => ({ ...component, id: undefined })),
+      [{ id: undefined, type: 'reviews', heading: 'Lo que dicen', source: 'tripadvisor', place: '123456', count: 3 }],
+      'solo la configuración, y solo con un identificador válido',
+    )
+
+    const html = await eventually(
+      () => fetch(web + path).then(response => response.text()),
+      text => text.includes('block-reviews'),
+    )
+    assert.match(html, /block-reviews/, 'la página reserva el recuadro')
+    assert.match(html, /reviews--waiting/, 'pero sin reseñas: las pide el navegador')
+    assert.doesNotMatch(html, /reviews__item/)
+
+    const robots = await fetch(`${api}/robots.txt`)
+    assert.equal(robots.status, 200)
+    assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n')
+
+    const read = origin =>
+      fetch(`${api}/v1/reviews?source=tripadvisor&place=123456&language=es&count=3`, {
+        headers: origin ? { Origin: origin } : {},
+      })
+    for (const origin of [null, 'https://otro-sitio.example']) {
+      const denied = await read(origin)
+      assert.equal(denied.status, 403)
+      assert.deepEqual(await denied.json(), { code: 'origin_denied' })
+      assert.equal(denied.headers.get('access-control-allow-origin'), null)
+    }
+    const allowed = await read(web)
+    assert.equal(allowed.headers.get('access-control-allow-origin'), web)
+    assert.equal(allowed.headers.get('x-robots-tag'), 'noindex, nofollow')
+    assert.equal(allowed.headers.get('cache-control'), 'no-store')
+    // Sin clave de la fuente (como en el CI) están apagadas; con ella, responden con la forma del contrato.
+    const body = await allowed.json()
+    if (allowed.status === 503) assert.deepEqual(body, { code: 'reviews_off' })
+    else {
+      assert.equal(allowed.status, 200)
+      assert.deepEqual([body.version, body.source, body.order], ['1', 'tripadvisor', 'recent'])
+    }
+  } finally {
+    await call(`/api/pages/${page.json.doc.id}`, { token: admin.token, method: 'DELETE' })
+  }
+})
+
 test('papelera: una página borrada deja de ser pública y se puede restaurar', async () => {
   const path = '/tours/culturales/cusco-7-dias/'
   const page = (

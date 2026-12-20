@@ -42,6 +42,7 @@ const leading: ComponentType[] = ['hero', 'tour-facts']
 const fullWidth: ComponentType[] = [
   'page-cards',
   'testimonials',
+  'reviews',
   'logos',
   'cta',
   'features',
