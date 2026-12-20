@@ -39,10 +39,17 @@ test('un tour reparte sus componentes: portada y datos arriba, contenido, contac
 test('un componente de ancho completo en medio del contenido se queda en la columna', () => {
   const layout = layoutOf({
     template: 'blog',
-    components: [block('hero'), block('rich-text', 'a'), block('cta'), block('rich-text', 'b'), block('page-cards')],
+    components: [
+      block('hero'),
+      block('rich-text', 'a'),
+      block('cta'),
+      block('rich-text', 'b'),
+      block('reviews'),
+      block('page-cards'),
+    ],
   })
   assert.deepEqual(types(layout.main), ['a', 'cta', 'b'])
-  assert.deepEqual(types(layout.bottom), ['page-cards'])
+  assert.deepEqual(types(layout.bottom), ['reviews', 'page-cards'])
   assert.deepEqual(layout.aside, [], 'sin contacto no hay barra lateral')
   assert.deepEqual(anchorsOf(layout.main), ['details'], 'un ancla por tipo, sin repetir')
 })

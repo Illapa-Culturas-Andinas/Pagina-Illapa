@@ -1,12 +1,13 @@
-import * as migration_20261213_232017_inicial from './20261213_232017_inicial'
-import * as migration_20261214_005026_componentes_seo_redirecciones from './20261214_005026_componentes_seo_redirecciones'
-import * as migration_20261214_023451_politicas_y_datos from './20261214_023451_politicas_y_datos'
-import * as migration_20261214_153846_titulos_cabecera_y_presentacion from './20261214_153846_titulos_cabecera_y_presentacion'
-import * as migration_20261214_170031_papelera_medios_y_dos_pasos from './20261214_170031_papelera_medios_y_dos_pasos'
-import * as migration_20261215_220816_destinos_temas_y_autoria from './20261215_220816_destinos_temas_y_autoria'
-import * as migration_20261216_180755_ruc_del_sitio from './20261216_180755_ruc_del_sitio'
-import * as migration_20261216_201917_componente_equipo from './20261216_201917_componente_equipo'
-import * as migration_20261219_155711_componente_campanas from './20261219_155711_componente_campanas'
+import * as migration_20261213_232017_inicial from './20261213_232017_inicial';
+import * as migration_20261214_005026_componentes_seo_redirecciones from './20261214_005026_componentes_seo_redirecciones';
+import * as migration_20261214_023451_politicas_y_datos from './20261214_023451_politicas_y_datos';
+import * as migration_20261214_153846_titulos_cabecera_y_presentacion from './20261214_153846_titulos_cabecera_y_presentacion';
+import * as migration_20261214_170031_papelera_medios_y_dos_pasos from './20261214_170031_papelera_medios_y_dos_pasos';
+import * as migration_20261215_220816_destinos_temas_y_autoria from './20261215_220816_destinos_temas_y_autoria';
+import * as migration_20261216_180755_ruc_del_sitio from './20261216_180755_ruc_del_sitio';
+import * as migration_20261216_201917_componente_equipo from './20261216_201917_componente_equipo';
+import * as migration_20261219_155711_componente_campanas from './20261219_155711_componente_campanas';
+import * as migration_20261220_154415_componente_resenas from './20261220_154415_componente_resenas';
 
 export const migrations = [
   {
@@ -54,4 +55,9 @@ export const migrations = [
     down: migration_20261219_155711_componente_campanas.down,
     name: '20261219_155711_componente_campanas',
   },
-]
+  {
+    up: migration_20261220_154415_componente_resenas.up,
+    down: migration_20261220_154415_componente_resenas.down,
+    name: '20261220_154415_componente_resenas'
+  },
+];

@@ -150,6 +150,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
       category: page.category,
       publishedAt: page.publishedAt,
       facts: factsOf(page.components),
+      otherMap: page.components.some(component => component.type === 'map'),
     },
   }
   const h1 = startsWithHero ? page.components[0].id : undefined

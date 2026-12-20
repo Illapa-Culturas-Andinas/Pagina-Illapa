@@ -197,6 +197,14 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 
 El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
 
+## Reseñas de terceros
+
+Reseñas de Google Maps (Places API) y de Tripadvisor (Terra). Las condiciones de uso de las dos fuentes mandan en el diseño; su resumen, con lo que queda por decidir, está en `docs/integraciones/`.
+
+- **CMS:** el componente «Reseñas» guarda solo la fuente, el identificador del lugar y cuántas mostrar.
+- **API** (`apps/api/src/modules/reviews`, contrato `packages/contracts/reviews-v1.openapi.json`): `GET /v1/reviews` pide las reseñas a la fuente en el momento y las entrega con una forma común. No las guarda: ni base de datos, ni disco, ni trabajos que las precarguen. Solo atiende a los orígenes de las webs y a los lugares permitidos por configuración, con límite por visitante y tope diario de consultas por fuente. Cada fuente tiene su cliente con tiempo límite, reintentos con espera creciente y cortacircuitos (`src/core/upstream.ts`). Su `robots.txt` cierra la API a los rastreadores.
+- **Web:** el servidor no pinta las reseñas. El navegador las pide a la API cuando el recuadro se acerca a la pantalla, así que su texto nunca está en el HTML ni lo ve un buscador (Tripadvisor lo exige). El recuadro lleva la atribución de la fuente y, si la API no responde, no se muestra.
+
 ## Libro de reclamaciones
 
 Una página con la plantilla «Libro de reclamaciones» (clave `claims`) muestra, bajo su texto, el formulario de la hoja de reclamación, encabezado con el nombre de la empresa, el RUC y la dirección del sitio. La web la envía a la API (`POST /v1/claims`), que aplica los mismos controles que a las consultas y la guarda en el esquema `claim` de su base de datos:

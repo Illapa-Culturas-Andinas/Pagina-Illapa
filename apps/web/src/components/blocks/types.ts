@@ -22,6 +22,8 @@ export type BlockContext = {
     kind: PageKind
     /** Datos del tour de esta página, si los tiene: los reutilizan la portada y el contacto. */
     facts?: TourFacts
+    /** La página lleva un mapa que no es de Google: junto a él no pueden ir reseñas de Google Maps. */
+    otherMap: boolean
   }
 }
 

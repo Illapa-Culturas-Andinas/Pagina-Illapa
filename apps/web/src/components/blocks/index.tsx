@@ -15,6 +15,7 @@ import { Logos } from './logos/logos'
 import { MapBlock } from './map/map'
 import { PageCards } from './page-cards/page-cards'
 import { Pricing } from './pricing/pricing'
+import { Reviews } from './reviews/reviews'
 import { RichTextBlock } from './rich-text/rich-text'
 import { Stats } from './stats/stats'
 import { Table } from './table/table'
@@ -55,6 +56,7 @@ const registry: { [T in ComponentType]: Block<T> } = {
   'data-list': DataList,
   team: Team,
   campaigns: Campaigns,
+  reviews: Reviews,
 }
 
 /** Pinta una lista de componentes en el orden recibido. `h1` es el que lleva el título principal de la página. */

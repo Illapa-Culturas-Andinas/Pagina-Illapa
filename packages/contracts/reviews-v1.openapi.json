@@ -1,0 +1,165 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Platform reviews API",
+    "version": "1.0.0",
+    "description": "Reseñas de un lugar en Google Maps o en Tripadvisor, pedidas a su fuente en el momento. La API no guarda el contenido: las condiciones de las dos fuentes lo prohíben. La respuesta nunca debe incluirse en el HTML de una página ni indexarse; la pide el navegador del visitante. Quien la muestre debe poner la atribución que cada fuente exige (docs/integraciones)."
+  },
+  "servers": [{ "url": "/" }],
+  "security": [],
+  "paths": {
+    "/v1/reviews": {
+      "get": {
+        "operationId": "readReviewsV1",
+        "summary": "Reseñas de un lugar",
+        "description": "Solo para los lugares que la API tiene permitidos y desde los orígenes de las webs. Tiene límite por visitante y tope diario de consultas a cada fuente.",
+        "parameters": [
+          { "in": "query", "name": "source", "required": true, "schema": { "$ref": "#/components/schemas/Source" } },
+          {
+            "in": "query",
+            "name": "place",
+            "required": true,
+            "description": "Identificador del lugar en la fuente: «place ID» de Google o «location ID» de Tripadvisor.",
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,255}$" }
+          },
+          { "in": "query", "name": "language", "required": true, "schema": { "enum": ["en", "es", "pt"] } },
+          {
+            "in": "query",
+            "name": "count",
+            "description": "Cuántas reseñas pedir. Google entrega 5 como máximo.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+          },
+          { "in": "header", "name": "Origin", "required": true, "schema": { "type": "string", "maxLength": 255 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reseñas, en el orden de la fuente",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReviewsPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Source": { "enum": ["google", "tripadvisor"] },
+      "ReviewsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "source", "order", "place", "reviews"],
+        "properties": {
+          "version": { "const": "1" },
+          "source": { "$ref": "#/components/schemas/Source" },
+          "order": {
+            "description": "Cómo ordena la fuente las reseñas; hay que decírselo al visitante.",
+            "enum": ["relevance", "recent"]
+          },
+          "place": { "$ref": "#/components/schemas/Place" },
+          "reviews": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/Review" } }
+        }
+      },
+      "Place": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "url"],
+        "properties": {
+          "name": { "type": "string" },
+          "url": { "description": "Ficha del lugar en la fuente.", "type": "string", "format": "uri" },
+          "rating": { "description": "Valoración media, de 1 a 5.", "type": "number" },
+          "ratingImage": {
+            "description": "Icono de la valoración que entrega la fuente (Tripadvisor exige usar el suyo).",
+            "type": "string",
+            "format": "uri"
+          },
+          "count": { "description": "Número de reseñas del lugar.", "type": "integer" },
+          "reviewsUrl": { "type": "string", "format": "uri" },
+          "writeUrl": { "type": "string", "format": "uri" }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "author", "rating", "text"],
+        "properties": {
+          "id": { "type": "string" },
+          "author": { "$ref": "#/components/schemas/Author" },
+          "rating": { "type": "number" },
+          "ratingImage": { "type": "string", "format": "uri" },
+          "title": { "type": "string" },
+          "text": { "type": "string" },
+          "translated": { "description": "El texto es una traducción hecha por la fuente.", "type": "boolean" },
+          "publishedAt": { "type": "string", "format": "date-time" },
+          "relativeTime": { "description": "«Hace 2 semanas», ya redactado por la fuente.", "type": "string" },
+          "visited": { "description": "Mes de la visita (AAAA-MM).", "type": "string" },
+          "tripType": { "enum": ["business", "couples", "family", "friends", "solo"] },
+          "url": { "description": "La reseña en su fuente.", "type": "string", "format": "uri" },
+          "flagUrl": { "description": "Dónde denunciar la reseña.", "type": "string", "format": "uri" },
+          "subratings": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "rating"],
+              "properties": {
+                "name": { "type": "string" },
+                "rating": { "type": "number" },
+                "image": { "type": "string", "format": "uri" }
+              }
+            }
+          },
+          "reply": {
+            "description": "Respuesta del propietario.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "text": { "type": "string" },
+              "publishedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "Author": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "url": { "type": "string", "format": "uri" },
+          "image": { "type": "string", "format": "uri" },
+          "origin": { "description": "De dónde es, si la fuente lo dice.", "type": "string" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "enum": [
+              "invalid_request",
+              "origin_denied",
+              "place_denied",
+              "not_found",
+              "rate_limited",
+              "reviews_off",
+              "temporarily_unavailable"
+            ]
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Petición rechazada o fuente no disponible",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}

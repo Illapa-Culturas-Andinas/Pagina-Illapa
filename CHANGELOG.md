@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Componente «Reseñas»: opiniones de Google Maps y de Tripadvisor, pedidas a su fuente en el momento por la API (`GET /v1/reviews`) y mostradas con la atribución que cada una exige. Apagado mientras no se definan las claves y los lugares permitidos (`docs/integraciones`).
 - Nuevo diseño de la web: cabecera flotante, tipografías Manrope e Inter, listado de tours con
   filtros, buscador de viaje en la portada y pie sin formulario (#35).
 - Componente «Campañas»: paquetes con salida, precio, servicios y disponibilidad (#35).

@@ -16,7 +16,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
-    "openapi:validate": "redocly lint packages/contracts/openapi.json packages/contracts/inquiry-v1.openapi.json packages/contracts/claim-v1.openapi.json packages/contracts/webhooks-v1.openapi.json packages/contracts/assistant-v1.openapi.json",
+    "openapi:validate": "redocly lint packages/contracts/openapi.json packages/contracts/inquiry-v1.openapi.json packages/contracts/claim-v1.openapi.json packages/contracts/webhooks-v1.openapi.json packages/contracts/assistant-v1.openapi.json packages/contracts/reviews-v1.openapi.json",
     "contracts:generate": "pnpm --filter @platform/contracts generate",
     "duplicates": "jscpd",
     "format": "prettier --write .",

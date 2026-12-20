@@ -456,6 +456,45 @@ test('equipo: cada persona con su nombre; el cargo y la foto son opcionales', ()
   assert.equal(rest.length, 0, 'un equipo sin personas no se publica')
 })
 
+test('reseñas: solo sale la configuración (fuente, lugar y cuántas), y solo con un identificador válido', () => {
+  const components = project.components(
+    [
+      { blockType: 'reviews', heading: 'Opiniones', source: 'google', place: ' ChIJprueba0000000000000000 ', count: 3 },
+      { blockType: 'reviews', source: 'tripadvisor', place: '123456', count: 50 },
+      { blockType: 'reviews', source: 'tripadvisor', place: 'ChIJprueba0000000000000000' },
+      { blockType: 'reviews', source: 'google', place: 'https://maps.google.com/?cid=1' },
+      { blockType: 'reviews', source: 'google' },
+    ],
+    site,
+  )
+  assert.deepEqual(
+    components.map(component => ({ ...component, id: undefined })),
+    [
+      {
+        id: undefined,
+        type: 'reviews',
+        kicker: undefined,
+        heading: 'Opiniones',
+        text: undefined,
+        source: 'google',
+        place: 'ChIJprueba0000000000000000',
+        count: 3,
+      },
+      {
+        id: undefined,
+        type: 'reviews',
+        kicker: undefined,
+        heading: undefined,
+        text: undefined,
+        source: 'tripadvisor',
+        place: '123456',
+        count: 10,
+      },
+    ],
+    'sin lugar, o con un identificador que no es de esa fuente, no se publica',
+  )
+})
+
 test('título en dos líneas, iconos del catálogo y presentación por defecto', () => {
   const context = { locale: 'es' }
   const [stats, features, cards] = project.components(
