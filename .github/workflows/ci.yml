@@ -97,6 +97,11 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose up -d --build --wait --wait-timeout 600
+      - name: Ningún contenedor instala dependencias al arrancar
+        run: |
+          if docker compose logs --no-color migrate cms | grep -E 'has to be recreated|Recreating|Progress: resolved'; then
+            echo '::error::Un contenedor reinstaló dependencias al arrancar'; exit 1
+          fi
       - name: Imágenes sin vulnerabilidades altas ni críticas que ya tengan arreglo
         run: |
           for image in platform-cms:local platform-web:local platform-api:local; do

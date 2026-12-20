@@ -10,6 +10,9 @@ allowBuilds:
   '@scarf/scarf': false
 
 engineStrict: true
+# pnpm no instala nada por su cuenta antes de ejecutar un script: las dependencias se instalan solo
+# con `pnpm install` (en las imágenes, una vez, al construirlas; nunca al arrancar un contenedor).
+verifyDepsBeforeRun: false
 autoInstallPeers: true
 
 # Versiones corregidas de dependencias transitivas con avisos de seguridad abiertos.
