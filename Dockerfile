@@ -5,8 +5,21 @@
 #   backup  Las herramientas de respaldo; no lleva código de la plataforma.
 # El contexto es el monorepo completo: comparten lockfile y contratos.
 
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
+
+# --- pnpm sin corepack (Node 26 ya no lo incluye) --------------------------------------
+# El paquete de npm de pnpm no tiene dependencias. Se descarga una versión exacta y se comprueba su
+# SHA-512 (el `integrity` del registro) antes de desempaquetarlo; npm se queda en esta etapa.
+FROM node AS pnpm
+ARG PNPM_VERSION=11.29.1
+ARG PNPM_SHA512=c13adfdbf6ba9addb9714ca4dc9538819d49c16ed3f142ff1d509c259df825378f6884aa6c673b0c67ded5d08e7ca5e052393a4d638f72ef3981472989836c73
+WORKDIR /tmp/pnpm
+RUN npm pack --silent "pnpm@$PNPM_VERSION" \
+    && echo "$PNPM_SHA512  pnpm-$PNPM_VERSION.tgz" | sha512sum -c - \
+    && mkdir /opt/pnpm && tar -xzf "pnpm-$PNPM_VERSION.tgz" -C /opt/pnpm --strip-components=1 --no-same-owner
+
 # --- Ejecución: Node y nada más (la web y la API no necesitan gestor de paquetes) --------
-FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runtime
+FROM node AS runtime
 ENV NEXT_TELEMETRY_DISABLED=1
 # Sin npm (nada lo usa y arrastra sus propias dependencias). Todo se construye y se ejecuta
 # con el usuario sin privilegios `node`.
@@ -17,10 +30,9 @@ USER node
 
 # --- Base con pnpm: la construcción y el CMS (migraciones y siembra) -------------------
 FROM runtime AS base
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    COREPACK_HOME=/usr/local/share/corepack
+COPY --from=pnpm /opt/pnpm /opt/pnpm
 USER root
-RUN corepack enable && corepack prepare pnpm@11.29.1 --activate && chmod -R a+rX "$COREPACK_HOME"
+RUN chmod -R a+rX /opt/pnpm && ln -s /opt/pnpm/bin/pnpm.mjs /usr/local/bin/pnpm && chmod a+x /opt/pnpm/bin/pnpm.mjs
 USER node
 
 # --- Construcción común ---------------------------------------------------------------

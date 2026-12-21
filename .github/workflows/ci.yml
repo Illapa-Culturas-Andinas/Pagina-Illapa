@@ -42,7 +42,7 @@ jobs:
           version: 11.29.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.24.0'
+          node-version: '26.15.1'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Sin avisos de seguridad en las dependencias de producción
@@ -93,7 +93,7 @@ jobs:
           version: 11.29.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.24.0'
+          node-version: '26.15.1'
           cache: pnpm
       # El recorrido de extremo a extremo importa código del CMS, que usa los paquetes compartidos.
       - run: pnpm install --frozen-lockfile
