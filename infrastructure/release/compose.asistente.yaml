@@ -1,0 +1,56 @@
+# Asistente de contenidos (repositorio Illapa-agent) en la red interna de la plataforma: la API lo
+# alcanza en http://assistant:8100 y su puerto no se publica. Se suma a compose.yaml desde el .env:
+#   COMPOSE_FILE=compose.yaml:infrastructure/release/compose.asistente.yaml
+#   ASSISTANT_IMAGE=illapa-agent:<versión>     imagen construida con el Dockerfile de Illapa-agent
+#   ASSISTANT_URL=http://assistant:8100
+#   DB_AGENT_PASSWORD=...                      contraseña de su base (openssl rand -hex 32)
+#   ANTHROPIC_API_KEY=...                      clave del proveedor del modelo
+# Las conversaciones viven en su propia base (illapa_agent), fuera de los respaldos de la plataforma.
+# Si el asistente no arranca, la plataforma sigue: el chat del panel responde que no está disponible.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+
+x-agent-db: &agent-db
+  ILLAPA_DATABASE_URL: postgresql://illapa_agent:${DB_AGENT_PASSWORD:?Defina DB_AGENT_PASSWORD en .env}@postgres:5432/illapa_agent
+
+services:
+  # Rol y base del asistente; idempotente, en cada arranque.
+  assistant-db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: 'no'
+    logging: *logging
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DB_AGENT_PASSWORD: ${DB_AGENT_PASSWORD:?Defina DB_AGENT_PASSWORD en .env}
+    volumes:
+      - ./infrastructure/database/asistente.sql:/sql/asistente.sql:ro
+    command: ['psql', '-q', '-h', 'postgres', '-U', 'postgres', '-d', 'postgres', '-f', '/sql/asistente.sql']
+
+  # Esquema de su base (checkpoints de LangGraph y conversaciones).
+  assistant-migrate:
+    image: ${ASSISTANT_IMAGE:?Defina ASSISTANT_IMAGE en .env}
+    restart: 'no'
+    logging: *logging
+    depends_on:
+      assistant-db: { condition: service_completed_successfully }
+    environment: *agent-db
+    command: ['illapa-agent-migrate']
+
+  assistant:
+    image: ${ASSISTANT_IMAGE:?Defina ASSISTANT_IMAGE en .env}
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: ${ASSISTANT_MEMORY:-768m}
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    depends_on:
+      assistant-migrate: { condition: service_completed_successfully }
+      cms: { condition: service_healthy }
+    environment:
+      <<: *agent-db
+      ILLAPA_CMS_BASE_URL: http://cms:3001
+      ILLAPA_LLM_MODEL: ${ASSISTANT_MODEL:-anthropic:claude-sonnet-5-5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Defina ANTHROPIC_API_KEY en .env}
