@@ -7,7 +7,8 @@
 #   ASSISTANT_MODEL=openai:gpt-6.2-sol         modelo (por defecto anthropic:claude-sonnet-5-5)
 #   OPENAI_API_KEY=... o ANTHROPIC_API_KEY=... clave del proveedor de ese modelo
 #   ASSISTANT_TEMPERATURE=none                 con los modelos de razonamiento de OpenAI (no la admiten)
-# Sin clave, la plataforma arranca igual y el chat responde con un error hasta que se defina.
+# Sin clave el asistente no arranca y el despliegue, que espera a todos los servicios sanos, fallaría:
+# añada este archivo a COMPOSE_FILE solo con la clave ya definida.
 # Las conversaciones viven en su propia base (illapa_agent), fuera de los respaldos de la plataforma.
 # Si el asistente no arranca, la plataforma sigue: el chat del panel responde que no está disponible.
 x-logging: &logging

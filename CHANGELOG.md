@@ -37,7 +37,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
-- El asistente se despliega con OpenAI o con Anthropic (`ASSISTANT_MODEL`, `OPENAI_API_KEY` o `ANTHROPIC_API_KEY`, `ASSISTANT_TEMPERATURE`). Sin clave, la plataforma arranca igual y el chat responde con un error.
+- El asistente se despliega con OpenAI o con Anthropic (`ASSISTANT_MODEL`, `OPENAI_API_KEY` o `ANTHROPIC_API_KEY`, `ASSISTANT_TEMPERATURE`). Sin clave el asistente no arranca: se añade a `COMPOSE_FILE` solo con la clave definida.
 - TypeScript 7.1 compila y comprueba los tipos (`tsc`, también el chequeo de `next build`). La API de TypeScript 6 sigue instalada como `typescript` para typescript-eslint y openapi-typescript, que aún no admiten TypeScript 7.
 - Node 26.15.1 (LTS) en las imágenes, el CI y el desarrollo. Node 26 ya no incluye corepack: las imágenes instalan una versión exacta de pnpm, con su SHA-512 comprobado.
 - Dependencias al día: Payload 3.97, Next 16.5, React 19.3, NestJS 12.7, Fastify 5.12.10 y ESLint 10; el CI usa `actions/checkout` 7, `actions/setup-node` 7 y `pnpm/action-setup` 6.
