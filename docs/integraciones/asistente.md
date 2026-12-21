@@ -35,11 +35,17 @@ COMPOSE_FILE=compose.yaml:infrastructure/release/compose.asistente.yaml
 ASSISTANT_IMAGE=illapa-agent:<commit>     # docker build -t illapa-agent:<commit> . en Illapa-agent
 ASSISTANT_URL=http://assistant:8100
 DB_AGENT_PASSWORD=<openssl rand -hex 32>
-ANTHROPIC_API_KEY=<clave del proveedor del modelo>
+ASSISTANT_MODEL=openai:gpt-6.2-sol
+ASSISTANT_TEMPERATURE=none
+OPENAI_API_KEY=<clave de platform.openai.com>
 ```
 
-`ASSISTANT_MODEL` cambia el modelo (por defecto `anthropic:claude-sonnet-5-5`) y `ASSISTANT_MEMORY` su tope
-de memoria (768 MB). Sus conversaciones no entran en los respaldos de la plataforma.
+`ASSISTANT_MODEL` elige el modelo en formato `proveedor:modelo` (por defecto `anthropic:claude-sonnet-5-5`, con
+`ANTHROPIC_API_KEY`). Los modelos de razonamiento de OpenAI no admiten temperatura: con ellos,
+`ASSISTANT_TEMPERATURE=none`. La clave no es obligatoria para arrancar: sin ella la plataforma funciona y el chat
+responde con un error. Una suscripción de ChatGPT Plus no sirve: hace falta una clave de API con su propia
+facturación. `ASSISTANT_MEMORY` es su tope de memoria (768 MB). Sus conversaciones no entran en los respaldos de
+la plataforma.
 
 ## Si falla
 

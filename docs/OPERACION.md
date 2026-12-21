@@ -108,6 +108,7 @@ La clave de un visitante es una huella de su IP, nunca la IP. Las ventanas venci
 Lo que impide que la base o el disco crezcan sin control:
 
 - **Registros de los contenedores**: rotan, con 5 archivos de 10 MB por servicio como máximo.
+- **Imágenes**: cada despliegue borra las de versiones anteriores a la previa (ver «Qué hace el despliegue»).
 - **Memoria**: cada servicio tiene un tope (`POSTGRES_MEMORY`, `CMS_MEMORY`, `API_MEMORY`, `WEB_MEMORY`); si lo supera, se reinicia él y no cae el servidor. Los valores por defecto suman unos 5 GB con Prometheus.
 - **Consultas**: una consulta de la API se corta a los 10 segundos y una del CMS a los 30; una transacción abandonada, al minuto. Las de más de 2 segundos quedan en el registro de PostgreSQL.
 - **Conexiones**: la API y el CMS abren como mucho 10 cada uno, de las 100 que admite PostgreSQL.
@@ -218,6 +219,8 @@ El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen
 3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`) y guarda el anterior en `.env.previous`.
 4. Recrea los servicios y espera a que estén sanos. Las migraciones se aplican antes de arrancar.
 5. Si no arrancan sanos, vuelve a las imágenes anteriores y el flujo termina con error.
+6. Si arrancan sanos, borra las imágenes de versiones más antiguas: conserva la desplegada y la anterior, y nunca
+   las que use un contenedor. Cada versión ocupa unos 2,8 GB.
 
 Un cambio en `infrastructure/proxy/Caddyfile` necesita además `docker compose restart proxy` en el servidor.
 
