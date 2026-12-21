@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Despliegue continuo: cada cambio en `main` que pasa el CI se publica firmado y se despliega solo en el servidor, que no necesita el repositorio ni credenciales propias. Guiones para preparar un servidor nuevo y crear su configuración.
 - Documentación: una decisión de arquitectura por archivo (`docs/adr/`), una página por integración (`docs/integraciones/`), Campañas y el asistente en el manual, y una comprobación en el CI que falla si un documento cita una ruta, un enlace o un comando que no existe.
 - Publicación de versiones: una etiqueta `vX.Y.Z` construye las imágenes, las sube al registro con su inventario de componentes (SBOM), las escanea y las firma. El despliegue comprueba la firma, hace un respaldo, fija las imágenes por digest y vuelve a las anteriores si la versión no arranca sana.
 - Copia cifrada de los respaldos fuera del servidor (almacén S3, pensado para Backblaze B2), simulacro de restauración que mide el tiempo de recuperación y guion de restauración real. El contenedor de respaldos se marca enfermo si lleva demasiado sin un respaldo correcto.
@@ -41,6 +42,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- La firma y la comprobación de firma de las imágenes usan la sesión del registro: contra un registro privado fallaban por falta de credenciales.
 - El botón flotante de WhatsApp incluye su texto visible en el nombre que leen los lectores de pantalla y el control por voz (WCAG 2.5.3).
 - Un robot que pedía muchas direcciones distintas agotaba el cupo de lecturas del CMS y dejaba las tres webs sin contenido durante un minuto: las webs se identifican ahora ante el CMS (`CMS_READER_SECRET`) y cada una limita las páginas por visitante (`WEB_RATE_LIMIT`).
 - El contenedor de migración del CMS ya no descarga ni reinstala las dependencias en cada arranque (ocurría desde pnpm 11.29.1) y ejecuta la migración sin privilegios de root.

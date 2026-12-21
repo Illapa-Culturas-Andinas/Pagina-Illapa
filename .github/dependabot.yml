@@ -1,9 +1,12 @@
 # Actualizaciones automáticas de dependencias: un PR semanal por grupo, para revisar de una vez.
+# No se rebasan solos tras cada cambio en `main`: cada rebase ocupa el runner y retrasa el despliegue.
+# Para ponerlos al día, comente `@dependabot rebase` en el PR.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: monday }
+    rebase-strategy: disabled
     open-pull-requests-limit: 5
     groups:
       payload: { patterns: ['payload', '@payloadcms/*'] }
@@ -13,10 +16,13 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
+    rebase-strategy: disabled
   # Imágenes base fijadas por digest en el Dockerfile y en compose.yaml.
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly, day: monday }
+    rebase-strategy: disabled
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly, day: monday }
+    rebase-strategy: disabled

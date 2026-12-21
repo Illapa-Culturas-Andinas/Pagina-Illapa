@@ -11,6 +11,9 @@ docker_config="${DOCKER_CONFIG:-$HOME/.docker}"
 [ -f "$docker_config/config.json" ] || { mkdir -p "$docker_config" && echo '{}' > "$docker_config/config.json"; }
 tool() { # imagen, argumentos
   image="$1" && shift
+  # Como root y con DOCKER_CONFIG explícito: cada herramienta trae su usuario y su carpeta personal, y
+  # sin esto la que no corre como root no encuentra (o no puede leer) la sesión del registro.
   # shellcheck disable=SC2086
-  docker run --rm -v "$docker_config/config.json:/root/.docker/config.json:ro" ${RELEASE_DOCKER_ARGS:-} "$image" "$@"
+  docker run --rm --user 0:0 -e DOCKER_CONFIG=/docker-config -v "$docker_config/config.json:/docker-config/config.json:ro" \
+    ${RELEASE_DOCKER_ARGS:-} "$image" "$@"
 }
