@@ -30,14 +30,10 @@ export function SiteShell({
         <main id="content">{children}</main>
         {site && <Footer site={site} text={text} />}
         {whatsapp && (
-          <a
-            className="whatsapp-float"
-            href={`https://wa.me/${whatsapp}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={text.whatsapp}
-          >
+          <a className="whatsapp-float" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer">
+            {/* El nombre accesible incluye el texto visible (WCAG 2.5.3); en móvil, donde el globo no se muestra, queda el oculto. */}
             <span className="whatsapp-float__bubble">{text.whatsappHelp}</span>
+            <span className="visually-hidden">{text.whatsapp}</span>
             <span className="whatsapp-float__icon">
               <Icon name="whatsapp" />
             </span>
