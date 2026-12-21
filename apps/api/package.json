@@ -9,7 +9,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "pnpm build && node --test tests/*.test.mjs",
+    "test": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/** --test-coverage-lines=85 --test-coverage-branches=78 --test-coverage-functions=80 tests/*.test.mjs",
     "test:integration": "pnpm build && node --test tests/inquiry.integration.mjs",
     "migrate": "node scripts/migrate.mjs up",
     "migrate:down": "node scripts/migrate.mjs down",

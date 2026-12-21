@@ -1,5 +1,5 @@
-/* Based on the official Payload v3 blank template. Generated routes should not
-   contain Illapa business logic. */
+/* Basado en la plantilla en blanco oficial de Payload v3. Las rutas generadas no llevan
+   lógica propia de la plataforma. */
 import config from '@payload-config'
 import '@payloadcms/next/css'
 import './custom.css'

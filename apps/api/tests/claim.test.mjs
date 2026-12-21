@@ -24,7 +24,7 @@ const claim = {
   website: '',
 }
 
-test('the claim contract requires every legal field and the acceptance', () => {
+test('el contrato de la reclamación exige todos los campos legales y la aceptación', () => {
   assert.equal(validateClaim(claim), true)
   assert.equal(validateClaim({ ...claim, guardian: 'Parent', amount: 'USD 100', tripDate: '2026-05-01' }), true)
   for (const invalid of [
@@ -42,7 +42,7 @@ test('the claim contract requires every legal field and the acceptance', () => {
   assert.equal(validateAnswer({ text: '' }), false)
 })
 
-test('the sheet carries number, provider, consumer, claim and the answer once it exists', () => {
+test('la hoja lleva número, proveedor, consumidor, reclamación y la respuesta cuando existe', () => {
   const record = { id: 'x', number: '2026-000007', createdAt: '2026-03-01T15:00:00.000Z', claim, mail: 'pending' }
   const sheet = claimSheet(record, 'Example S.A.C. · RUC 00000000000')
   for (const part of [
@@ -65,7 +65,7 @@ test('the sheet carries number, provider, consumer, claim and the answer once it
   assert.ok(claimSheet({ ...record, claim: { ...claim, language: 'es' } }).includes('LIBRO DE RECLAMACIONES'))
 })
 
-test('with capture disabled the book answers 503 and never 500', async () => {
+test('con la captura desactivada el libro responde 503 y nunca 500', async () => {
   const app = await createApp(readConfig({}))
   try {
     for (const request of [

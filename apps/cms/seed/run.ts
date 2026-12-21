@@ -1,6 +1,6 @@
 import { getPayload, type Payload, type RequiredDataFromCollectionSlug } from 'payload'
-import config from '../payload.config.ts'
-import { lexical } from '../catalog/shared/richText.ts'
+import config from '../src/payload.config.ts'
+import { lexical } from '../src/catalog/shared/richText.ts'
 import {
   company,
   contentFor,

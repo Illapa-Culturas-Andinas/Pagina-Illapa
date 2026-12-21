@@ -69,7 +69,7 @@ export class InquiryRepository {
   async purge(retentionDays?: number): Promise<number> {
     if (retentionDays === undefined) return 0
     if (!Number.isSafeInteger(retentionDays) || retentionDays < 1) throw new Error('Invalid retention')
-    // Pending/retry/failed work is never silently deleted by retention.
+    // La retención nunca borra en silencio lo pendiente, lo que se reintenta ni lo fallido.
     const result = await this.pool.query(
       `DELETE FROM inquiry.requests r USING inquiry.outbox o
       WHERE r.id=o.id AND o.state='delivered' AND o.updated_at < now()-($1 * interval '1 day')`,

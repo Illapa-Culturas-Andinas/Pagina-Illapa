@@ -218,7 +218,8 @@ test('un trabajo de limpieza corre con su módulo, anota sus fallos y se detiene
     error => failures.push(error.message),
   )
   job.onModuleInit()
-  await sleep(110)
+  // Se espera a las vueltas, no a un tiempo fijo: con la máquina cargada los temporizadores se retrasan.
+  for (let waited = 0; runs < 3 && waited < 5000; waited += 10) await sleep(10)
   job.onModuleDestroy()
   const seen = runs
   await sleep(60)

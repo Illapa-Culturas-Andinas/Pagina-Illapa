@@ -5,7 +5,7 @@ import { validateInquiry } from '../dist/modules/inquiry/inquiry.contract.js'
 import { createApp } from '../dist/bootstrap/bootstrap.js'
 import { OutboxWorker } from '../dist/modules/inquiry/inquiry.outbox.js'
 
-test('closed runtime contract validates required fields, lengths and types', () => {
+test('el contrato cerrado valida en ejecución los campos obligatorios, las longitudes y los tipos', () => {
   const valid = { siteId: 'fixture', name: 'Example', email: 'example@example.invalid', message: 'Hello', website: '' }
   assert.equal(validateInquiry(valid), true)
   for (const invalid of [
@@ -19,7 +19,7 @@ test('closed runtime contract validates required fields, lengths and types', () 
     assert.equal(validateInquiry(invalid), false)
 })
 
-test('fail-closed configuration and disabled HTTP capture', async () => {
+test('ante una configuración incompleta todo queda cerrado y la captura por HTTP, desactivada', async () => {
   assert.equal(readConfig({}).enabled, false)
   assert.throws(() => readConfig({ INQUIRY_CAPTURE_ENABLED: 'true' }))
   assert.throws(() => readConfig({ INQUIRY_ORIGINS: '*' }))
@@ -36,7 +36,7 @@ test('fail-closed configuration and disabled HTTP capture', async () => {
   }
 })
 
-test('trusted proxies must be real addresses or bounded ranges, and the CMS database is refused', () => {
+test('los proxies de confianza son direcciones reales o rangos acotados, y la base del CMS se rechaza', () => {
   const proxies = value => readConfig({ INQUIRY_TRUSTED_PROXIES: value }).trustedProxies
   assert.deepEqual(proxies('10.0.0.1,10.0.0.0/8,::1,fd00::/8'), ['10.0.0.1', '10.0.0.0/8', '::1', 'fd00::/8'])
   for (const value of [
@@ -59,7 +59,7 @@ test('trusted proxies must be real addresses or bounded ranges, and the CMS data
   readConfig({ DATABASE_URL: cms, INQUIRY_DATABASE_URL: 'postgresql://api:two@db.example.test:5432/inquiry' })
 })
 
-test('worker sanitizes acquisition and rollback failures and releases connections', async () => {
+test('el trabajo de entrega no filtra los fallos de conexión ni de reversión y libera las conexiones', async () => {
   const adapter = { async deliver() {} }
   const connectionFailure = new OutboxWorker(
     {
@@ -90,7 +90,7 @@ test('worker sanitizes acquisition and rollback failures and releases connection
   assert.equal(released, true)
 })
 
-test('inquiry reading requires a panel token of an administrator and returns only the submitted fields', async () => {
+test('leer las consultas exige un token del panel de un administrador y devuelve solo los campos enviados', async () => {
   const { InquiryController } = await import('../dist/modules/inquiry/inquiry.controller.js')
   const { InquiryService } = await import('../dist/modules/inquiry/inquiry.service.js')
   const { ApiFault: InquiryFault } = await import('../dist/core/fault.js')
@@ -133,7 +133,7 @@ test('inquiry reading requires a panel token of an administrator and returns onl
   assert.equal(result.items[0].name, 'Ana')
   assert.equal(result.items[0].limit, 200, 'limit is capped')
   await assert.rejects(open.list(request(`Bearer ${token}`), '../etc'), error => error.getStatus() === 400)
-  // Without a configured secret (or with a short one) reading stays closed, even for a well-formed token.
+  // Sin secreto configurado (o con uno corto) la lectura sigue cerrada, incluso con un token bien formado.
   await assert.rejects(
     new InquiryController({}, new InquiryService(store)).list(request(`Bearer ${token}`)),
     error => error.getStatus() === 403,
@@ -144,7 +144,7 @@ test('inquiry reading requires a panel token of an administrator and returns onl
   assert.deepEqual(readConfig({ PANEL_ORIGINS: 'https://cms.example.test' }).panelOrigins, ['https://cms.example.test'])
 })
 
-test('deleting an inquiry requires a panel token of an administrator and a valid id', async () => {
+test('borrar una consulta exige un token del panel de un administrador y un identificador válido', async () => {
   const { InquiryController } = await import('../dist/modules/inquiry/inquiry.controller.js')
   const { InquiryService } = await import('../dist/modules/inquiry/inquiry.service.js')
   const { ApiFault: InquiryFault } = await import('../dist/core/fault.js')
@@ -177,7 +177,7 @@ test('deleting an inquiry requires a panel token of an administrator and a valid
   assert.deepEqual(removed, ['0f8fad5b-d9cb-469f-a165-000000000000', id], 'only well-formed ids reach the store')
 })
 
-test('sales notification: configured only with a server and recipients; the message is plain text', async () => {
+test('aviso a ventas: solo con servidor y destinatarios configurados; el mensaje es texto plano', async () => {
   const { readMailConfig: readNotifyConfig } = await import('../dist/core/mail.client.js')
   const { inquiryMail } = await import('../dist/modules/inquiry/inquiry.mail.js')
   assert.equal(readNotifyConfig({}), undefined)

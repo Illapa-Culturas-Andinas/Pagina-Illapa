@@ -12,8 +12,8 @@ src/
   public/               lectura pública: endpoints y proyección de página y de sitio
   assistant/            asistente de contenidos (illapa-agent): su permiso de minutos y el esquema de las páginas
   admin/                interfaz propia del panel, por ámbito (sitio, páginas, plantillas, consultas, actividad)
-  seed/                 administrador y contenido de demostración
   migrations/           esquema versionado (lo genera Payload)
+seed/                   siembra: administrador y contenido de demostración (fuera del código de producción)
 test/                   reglas puras (unitarias) y recorrido de extremo a extremo
 ```
 
