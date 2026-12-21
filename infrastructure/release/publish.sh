@@ -26,7 +26,8 @@ done
 
 # Escaneo de lo que se subió, no de una copia local: las mismas reglas que el CI.
 while read -r pinned; do
-  tool "$TRIVY_IMAGE" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet "$pinned"
+  # Baja la imagen del registro antes de analizarla: la del CMS supera el límite de 5 minutos de Trivy.
+  tool "$TRIVY_IMAGE" image --timeout 20m --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet "$pinned"
 done < "$work/published"
 
 # Firma por digest: cubre la imagen, su SBOM y su procedencia. Sin registro público de transparencia:
