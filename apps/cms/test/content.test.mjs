@@ -122,6 +122,16 @@ test('el enlace de vista previa solo vale para su página y caduca', () => {
     assert.equal(validPreviewToken('secreto', 6, bad, now), false)
 })
 
+test('el enlace de vista previa no cambia mientras se edita', () => {
+  // El panel recalcula el enlace en cada autoguardado: si cambiara, el marco se recargaría entero.
+  const start = Date.UTC(2026, 11, 13, 10, 5)
+  const token = previewToken('secreto', 6, start)
+  assert.equal(previewToken('secreto', 6, start + 40 * 60 * 1000), token, 'misma hora')
+  const expires = Number(token.split('.')[0]) * 1000
+  assert.ok(expires - start >= 60 * 60 * 1000, 'dura al menos una hora')
+  assert.ok(expires - start <= 2 * 60 * 60 * 1000, 'y como mucho dos')
+})
+
 test('dos roles: el administrador lo ve todo; el editor, solo sus sitios', () => {
   const admin = { req: { user: { id: 1, role: 'admin' } } },
     editor = { req: { user: { id: 2, role: 'editor', sites: [3, { id: 4 }] } } },
