@@ -15,7 +15,7 @@ El CMS gobierna la estructura y el contenido; el frontend decide cómo se ve. No
 
 Los servicios se comunican solo por los contratos de `packages/contracts` (tipos en `content.ts`, OpenAPI en `openapi.json` e `inquiry-v1.openapi.json`). Lo que usan varias aplicaciones vive en `packages/kernel`; ninguna aplicación importa código de otra, y el CI lo comprueba. La web no accede a PostgreSQL.
 
-Un **catálogo global de componentes** se combina en **plantillas globales** (Home, Tour, Blog…) que usan las **páginas** de cada sitio: la plantilla fija qué componentes hay y en qué orden, y cada página guarda sus propios datos. Detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); uso del panel en [docs/MANUAL.md](docs/MANUAL.md).
+Un **catálogo global de componentes** se combina en **plantillas globales** (Home, Tour, Blog…) que usan las **páginas** de cada sitio: la plantilla fija qué componentes hay y en qué orden, y cada página guarda sus propios datos. Detalle en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); uso del panel en [docs/MANUAL.md](docs/MANUAL.md); operación, respaldos y despliegue en [docs/OPERACION.md](docs/OPERACION.md); datos personales y plazos en [docs/RETENCION.md](docs/RETENCION.md); decisiones en [docs/adr/](docs/adr/README.md) e integraciones en [docs/integraciones/](docs/integraciones/README.md).
 
 ## Puesta en marcha con Docker
 
