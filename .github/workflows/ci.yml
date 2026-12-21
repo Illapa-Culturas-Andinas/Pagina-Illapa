@@ -118,7 +118,7 @@ jobs:
         run: |
           for image in platform-cms:local platform-web:local platform-api:local platform-backup:local; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" image \
-              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
+              --timeout 20m --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
           done
       - name: Sembrar el contenido inicial
         run: docker compose run --rm -T -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD -e SEED_EDITOR_EMAIL -e SEED_EDITOR_PASSWORD cms pnpm seed
