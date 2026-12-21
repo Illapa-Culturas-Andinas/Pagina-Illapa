@@ -44,9 +44,9 @@ OPENAI_API_KEY=<clave de platform.openai.com>
 `ANTHROPIC_API_KEY`). Los modelos de razonamiento de OpenAI no admiten temperatura: con ellos,
 `ASSISTANT_TEMPERATURE=none`. Añada `compose.asistente.yaml` a `COMPOSE_FILE` solo con la clave ya definida: sin
 ella el asistente no arranca (el cliente de OpenAI la exige al crearse) y, como el despliegue espera a que todos
-los servicios estén sanos, cada despliegue fallaría y volvería a la versión anterior. Una suscripción de ChatGPT Plus no sirve: hace falta una clave de API con su propia
-facturación. `ASSISTANT_MEMORY` es su tope de memoria (768 MB). Sus conversaciones no entran en los respaldos de
-la plataforma.
+los servicios estén sanos, cada despliegue fallaría y volvería a la versión anterior. Una suscripción de ChatGPT
+Plus no sirve: hace falta una clave de API con su propia facturación. `ASSISTANT_MEMORY` es su tope de memoria
+(768 MB). Sus conversaciones no entran en los respaldos de la plataforma.
 
 ## Si falla
 
