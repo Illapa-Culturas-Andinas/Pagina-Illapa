@@ -37,6 +37,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- Node 26.15.1 (LTS) en las imágenes, el CI y el desarrollo. Node 26 ya no incluye corepack: las imágenes instalan una versión exacta de pnpm, con su SHA-512 comprobado.
 - Dependencias al día: Payload 3.97, Next 16.5, React 19.3, NestJS 12.7, Fastify 5.12.10 y ESLint 10; el CI usa `actions/checkout` 7, `actions/setup-node` 7 y `pnpm/action-setup` 6.
 - La web usa los colores de la marca Illapa (verde `#01642e` y naranja `#f68f35`), con contraste AA en textos y botones.
 - **Variable nueva obligatoria:** `PLATFORM_TOKEN_SECRET` sustituye a `INQUIRY_ADMIN_TOKEN`. El panel habla con la API directamente, con un token de cinco minutos por persona y un cliente tipado generado desde los contratos OpenAPI; el CMS ya no reenvía peticiones de consultas ni de reclamaciones.

@@ -85,10 +85,10 @@ docker compose exec postgres sh /scripts/verify-restore.sh   # ensayo: restaura 
 
 ## Desarrollo sin Docker
 
-Node.js 24.24.0 y pnpm 11.29.1.
+Node.js 26.15.1 y pnpm 11.29.1. Node 26 ya no incluye corepack, así que hay que instalar pnpm:
 
 ```sh
-corepack enable
+npm install --global pnpm@11.29.1
 pnpm install --frozen-lockfile
 pnpm dev:cms   # puerto 3001; necesita PostgreSQL y apps/cms/.env (ver apps/cms/.env.example)
 pnpm dev:web   # puerto 3000; sirve el sitio de SITE_ID (apps/web/.env.example)
