@@ -9,6 +9,11 @@ Node 26.15.1 (`.node-version`) y pnpm 11, instalado aparte (Node 26 no trae core
 pnpm install --frozen-lockfile
 ```
 
+TypeScript 7 compila y comprueba los tipos: `tsc` sale de `@typescript/native`, un alias de `typescript@7`.
+El paquete `typescript` es a propósito la API de TypeScript 6 (`@typescript/typescript6`), porque TypeScript 7 no
+la trae y la siguen necesitando typescript-eslint y openapi-typescript. Es la configuración que documentan Next.js y
+Microsoft; no cambies ese alias por `typescript@7`.
+
 ## Flujo de trabajo
 
 1. Cree una rama desde `main`. Nadie trabaja directamente sobre `main`.
