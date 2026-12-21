@@ -24,6 +24,23 @@ Al agente llegan los mensajes del chat y el contenido de las páginas que la per
 | `ASSISTANT_URL`           | API   | Dirección del agente. Vacía: el chat aparece desactivado.    |
 | `ASSISTANT_MESSAGE_LIMIT` | API   | Mensajes por persona y hora (60). Al superarlo responde 429. |
 
+## Desplegarlo junto a la plataforma
+
+`infrastructure/release/compose.asistente.yaml` añade el agente a la red interna (sin puerto publicado):
+crea su rol y su base `illapa_agent` (`infrastructure/database/asistente.sql`), aplica su esquema y lo
+arranca. En el `.env` del servidor:
+
+```
+COMPOSE_FILE=compose.yaml:infrastructure/release/compose.asistente.yaml
+ASSISTANT_IMAGE=illapa-agent:<commit>     # docker build -t illapa-agent:<commit> . en Illapa-agent
+ASSISTANT_URL=http://assistant:8100
+DB_AGENT_PASSWORD=<openssl rand -hex 32>
+ANTHROPIC_API_KEY=<clave del proveedor del modelo>
+```
+
+`ASSISTANT_MODEL` cambia el modelo (por defecto `anthropic:claude-sonnet-5-5`) y `ASSISTANT_MEMORY` su tope
+de memoria (768 MB). Sus conversaciones no entran en los respaldos de la plataforma.
+
 ## Si falla
 
 Sin `ASSISTANT_URL`, o sin base donde dejar constancia, la API responde `assistant_off` y el chat se muestra desactivado. Si el agente no responde, el chat muestra el error y nada cambia en las páginas.
