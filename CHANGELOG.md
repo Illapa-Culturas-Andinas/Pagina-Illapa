@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
 - Servidor compartido: puertos locales configurables (`CMS_PORT`, `API_PORT`, `WEB_*_PORT`), publicación de
   solo la web en inglés (`compose.solo-en.yaml`) y proxies de confianza de la API desde el `.env`.
 - Imágenes con dirección de origen: una imagen de la biblioteca puede servirse desde su sitio original
