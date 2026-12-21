@@ -2,7 +2,7 @@
 
 ## Preparar el entorno
 
-Node 24.24.0 (`.node-version`) y pnpm 11. La puesta en marcha completa está en el
+Node 26.15.1 (`.node-version`) y pnpm 11, instalado aparte (Node 26 no trae corepack). La puesta en marcha completa está en el
 [README](README.md).
 
 ```bash
