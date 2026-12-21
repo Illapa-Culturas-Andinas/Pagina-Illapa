@@ -1,19 +1,20 @@
 /* Decisiones de diseño de la marca: se cambian aquí y afectan a todo el sitio.
- * Dirección «editorial andino»: fondo claro neutro, verde de altura, terracota y oro viejo. */
+ * Colores de la marca Illapa (illapa.com): verde #01642e y naranja #f68f35. El naranja puro solo va en
+ * adornos; en texto y en botones con texto blanco se usa el mismo tono oscurecido hasta 4,5:1 (WCAG AA). */
 @layer tokens {
   :root {
     /* Paleta */
     --paper: #f4f4f1;
     --paper-deep: #ebeae6;
-    --brand: #1f4d3a;
-    --brand-deep: #123426;
-    --accent: #a84e2b;
-    --accent-strong: #8f3f20;
+    --brand: #01642e;
+    --brand-deep: #01431f;
+    --accent: #a84b0c;
+    --accent-strong: #8f3f0a;
     /* El naranja de botones y etiquetas lleva texto blanco: no aclararlo por debajo de 4,5:1 (WCAG AA). */
-    --accent-bright: #bf551a;
-    --accent-bright-strong: #ae4816;
-    --gold: #b38a3a;
-    --ink: #173f35;
+    --accent-bright: #c2560e;
+    --accent-bright-strong: #ad4c0c;
+    --gold: #f68f35;
+    --ink: #12402a;
     --text: #48534c;
     --muted: #606a65;
     --line: #dfe3d9;
@@ -60,9 +61,9 @@
     /* Mosaico de fotos con el texto encima (bloque «features» y tarjetas de destinos) */
     --mosaic-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     --mosaic-rows: clamp(14rem, 12rem + 6vw, 17rem);
-    --photo-veil: linear-gradient(180deg, rgb(13 42 34 / 2%) 30%, rgb(13 42 34 / 80%));
+    --photo-veil: linear-gradient(180deg, rgb(1 45 22 / 2%) 30%, rgb(1 45 22 / 80%));
 
     /* Motivo escalonado inspirado en los tocapus textiles (divisores y detalles) */
-    --tocapu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 12V8h4V4h4V0h8v4h4v4h4v4h-4V8h-4V4H8v4H4v4z' fill='%23b38a3a'/%3E%3C/svg%3E");
+    --tocapu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 12V8h4V4h4V0h8v4h4v4h4v4h-4V8h-4V4H8v4H4v4z' fill='%23f68f35'/%3E%3C/svg%3E");
   }
 }

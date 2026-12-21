@@ -377,7 +377,7 @@
     border-color: var(--brand);
     outline: none;
     background: var(--white);
-    box-shadow: 0 0 0 3px rgb(31 77 58 / 14%);
+    box-shadow: 0 0 0 3px rgb(1 100 46 / 14%);
   }
 
   .filters__select {

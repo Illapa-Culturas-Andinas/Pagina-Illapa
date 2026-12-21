@@ -32,6 +32,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- La web usa los colores de la marca Illapa (verde `#01642e` y naranja `#f68f35`), con contraste AA en textos y botones.
 - **Variable nueva obligatoria:** `PLATFORM_TOKEN_SECRET` sustituye a `INQUIRY_ADMIN_TOKEN`. El panel habla con la API directamente, con un token de cinco minutos por persona y un cliente tipado generado desde los contratos OpenAPI; el CMS ya no reenvía peticiones de consultas ni de reclamaciones.
 - API organizada en módulos de Nest, con un archivo por capa.
 - El chat del asistente de contenidos pasa por la API, que deja constancia de cada uso. El asistente ya no recibe la sesión del editor: recibe un permiso de diez minutos que solo abre las cinco rutas que necesita, solo guarda borradores y deja de valer al cerrar sesión. `ASSISTANT_URL` se configura ahora en la API, no en el CMS.
