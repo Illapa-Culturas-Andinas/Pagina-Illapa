@@ -24,8 +24,8 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@redocly/cli": "2.64.1",
+    "@redocly/cli": "2.95.1",
     "jscpd": "5.4.4",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.3"
   }
 }
