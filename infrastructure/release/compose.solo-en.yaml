@@ -1,0 +1,11 @@
+# Servidor que publica solo la web en inglés (las de español y portugués no arrancan). Se suma a
+# compose.yaml desde el .env del servidor:
+#   COMPOSE_FILE=compose.yaml:infrastructure/release/compose.solo-en.yaml
+#   INQUIRY_SITE_IDS=illapa-en
+#   WEB_REVALIDATE_URLS=http://web-en:3000
+# Para volver a publicarlas basta con añadir COMPOSE_PROFILES=mercados (y sus dominios).
+services:
+  web-es:
+    profiles: [mercados]
+  web-pt:
+    profiles: [mercados]

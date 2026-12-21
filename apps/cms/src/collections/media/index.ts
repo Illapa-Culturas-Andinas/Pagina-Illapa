@@ -71,6 +71,22 @@ export const Media: CollectionConfig = {
         ),
       },
     },
+    // Mientras no haya un banco de imágenes propio, la imagen puede servirse desde su sitio de origen.
+    {
+      name: 'sourceUrl',
+      label: l('Dirección de origen', 'Source URL', 'Endereço de origem'),
+      type: 'text',
+      validate: (value: unknown) =>
+        !value || (typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/.test(value)) ? true : 'https://…',
+      admin: {
+        position: 'sidebar',
+        description: l(
+          'Si se indica (https), la web muestra la imagen desde esa dirección en lugar del archivo subido.',
+          'If set (https), the website shows the image from this address instead of the uploaded file.',
+          'Se indicado (https), o site mostra a imagem desse endereço em vez do arquivo enviado.',
+        ),
+      },
+    },
     // La biblioteca es común a los tres mercados: cada sitio usa el texto de su idioma y, si falta, el general.
     {
       name: 'altTranslations',

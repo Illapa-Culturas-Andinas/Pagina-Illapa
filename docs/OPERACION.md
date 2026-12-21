@@ -236,4 +236,21 @@ El siguiente cambio en `main` volverá a desplegar lo último: para que la vuelt
 
 Sin las variables `PRODUCTION_SSH_*`, el flujo publica las imágenes y no despliega.
 
+### Servidor compartido con otros sitios
+
+Si el servidor ya tiene su propio proxy inverso (por ejemplo, un panel de alojamiento con nginx en los
+puertos 80 y 443), no se usa `compose.edge.yaml`: ese proxy termina TLS y reenvía cada dominio al puerto
+local de su pieza. En el `.env`:
+
+- `COMPOSE_FILE=compose.yaml` (o `compose.yaml:infrastructure/release/compose.solo-en.yaml` para publicar
+  solo la web en inglés, con `INQUIRY_SITE_IDS=illapa-en` y `WEB_REVALIDATE_URLS=http://web-en:3000`).
+- Puertos libres en `CMS_PORT`, `API_PORT`, `WEB_EN_PORT`, `WEB_ES_PORT`, `WEB_PT_PORT` y
+  `PROMETHEUS_PORT`, y `COMPOSE_PROJECT_NAME` distinto si en el mismo servidor vive una segunda instancia.
+- `TRUSTED_PROXY_HOPS=1` si el proxy entrega la IP del visitante como único valor de `X-Forwarded-For`,
+  y en `INQUIRY_TRUSTED_PROXIES` la red de Docker por la que llega ese proxy.
+
+El proxy debe tomar la IP del visitante solo de quien tiene delante (con Cloudflare, `CF-Connecting-IP`
+desde sus redes), reenviarla como único valor de `X-Forwarded-For` y no añadir cabeceras de seguridad
+propias: las ponen la web, el CMS y la API.
+
 En local nada cambia: sin las variables `*_IMAGE`, `docker compose up -d --build` construye y usa las imágenes `platform-*:local`.

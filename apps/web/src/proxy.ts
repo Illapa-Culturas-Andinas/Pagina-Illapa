@@ -29,11 +29,13 @@ export function proxy(request: NextRequest) {
   const development = process.env.NODE_ENV === 'development'
   const cms = originOf(process.env.CMS_PUBLIC_URL) ?? originOf(process.env.CMS_BASE_URL)
   const api = originOf(process.env.API_PUBLIC_URL)
+  // Orígenes externos de imágenes que el CMS puede indicar (IMAGE_SOURCES, separados por comas).
+  const imageSources = (process.env.IMAGE_SOURCES ?? '').split(',').flatMap(value => originOf(value.trim()) ?? [])
   const preview = request.nextUrl.pathname.startsWith('/preview')
   const policy = [
     "default-src 'self'",
     // Las fotos de autor y los iconos de valoración de las reseñas se cargan de su fuente: no se pueden copiar.
-    `img-src 'self' data: ${cms ?? ''} https://*.googleusercontent.com https://*.tripadvisor.com https://*.tacdn.com`,
+    `img-src 'self' data: ${cms ?? ''} ${imageSources.join(' ')} https://*.googleusercontent.com https://*.tripadvisor.com https://*.tacdn.com`,
     development ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     scriptSource(nonce, development),
     "font-src 'self'",
