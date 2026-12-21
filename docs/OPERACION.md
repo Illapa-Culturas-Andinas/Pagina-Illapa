@@ -230,10 +230,27 @@ El siguiente cambio en `main` volverá a desplegar lo último: para que la vuelt
 ### Preparar un servidor
 
 1. Como root, en un Debian o Ubuntu nuevo, con el contenido de `infrastructure/release/server-setup.sh`: `sh server-setup.sh "<clave pública del usuario de despliegue>"`. Instala Docker, crea el usuario `deploy` (entra solo con esa clave) y la carpeta `/srv/platform`, y deja abiertos solo SSH, HTTP y HTTPS.
-2. En GitHub, las variables `PRODUCTION_SSH_HOST`, `PRODUCTION_SSH_USER` (`deploy`), `PRODUCTION_SSH_PATH` (`/srv/platform`) y `PRODUCTION_SSH_KNOWN_HOSTS` (salida de `ssh-keyscan <servidor>`, comprobada), y el secreto `PRODUCTION_SSH_KEY` (la clave privada de ese usuario). Con el prefijo `STAGING_` se configura un segundo servidor, al que solo se despliega a mano.
+2. En GitHub, las variables `PRODUCTION_SSH_HOST`, `PRODUCTION_SSH_USER` (`deploy`), `PRODUCTION_SSH_PATH` (`/srv/platform`) y `PRODUCTION_SSH_KNOWN_HOSTS` (salida de `ssh-keyscan <servidor>`, comprobada), y el secreto `PRODUCTION_SSH_KEY` (la clave privada de ese usuario). Si el servidor aloja varias instancias (una carpeta con su `.env` cada una), `PRODUCTION_SSH_PATH` las lista separadas por espacios y se despliegan una tras otra; si una falla, vuelve a su versión anterior y las siguientes no se tocan. Con el prefijo `STAGING_` se configura un segundo servidor, al que solo se despliega a mano.
 3. El primer despliegue falla a propósito porque aún no hay `.env`: ya ha dejado los archivos en el servidor. Créelo allí, en `/srv/platform`: `sh infrastructure/release/init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo>`. Genera los secretos y las direcciones públicas; complete a mano el correo saliente, los respaldos externos y las claves de las reseñas. Guarde una copia del `.env` fuera del servidor.
 4. Apunte los dominios al servidor y vuelva a lanzar el flujo.
 
 Sin las variables `PRODUCTION_SSH_*`, el flujo publica las imágenes y no despliega.
+
+### Servidor compartido con otros sitios
+
+Si el servidor ya tiene su propio proxy inverso (por ejemplo, un panel de alojamiento con nginx en los
+puertos 80 y 443), no se usa `compose.edge.yaml`: ese proxy termina TLS y reenvía cada dominio al puerto
+local de su pieza. En el `.env`:
+
+- `COMPOSE_FILE=compose.yaml` (o `compose.yaml:infrastructure/release/compose.solo-en.yaml` para publicar
+  solo la web en inglés, con `INQUIRY_SITE_IDS=illapa-en` y `WEB_REVALIDATE_URLS=http://web-en:3000`).
+- Puertos libres en `CMS_PORT`, `API_PORT`, `WEB_EN_PORT`, `WEB_ES_PORT`, `WEB_PT_PORT` y
+  `PROMETHEUS_PORT`, y `COMPOSE_PROJECT_NAME` distinto si en el mismo servidor vive una segunda instancia.
+- `TRUSTED_PROXY_HOPS=1` si el proxy entrega la IP del visitante como único valor de `X-Forwarded-For`,
+  y en `INQUIRY_TRUSTED_PROXIES` la red de Docker por la que llega ese proxy.
+
+El proxy debe tomar la IP del visitante solo de quien tiene delante (con Cloudflare, `CF-Connecting-IP`
+desde sus redes), reenviarla como único valor de `X-Forwarded-For` y no añadir cabeceras de seguridad
+propias: las ponen la web, el CMS y la API.
 
 En local nada cambia: sin las variables `*_IMAGE`, `docker compose up -d --build` construye y usa las imágenes `platform-*:local`.

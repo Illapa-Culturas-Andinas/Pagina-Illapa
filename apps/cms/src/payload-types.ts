@@ -826,6 +826,10 @@ export interface Media {
    * Describes the image for screen readers and search engines.
    */
   alt: string;
+  /**
+   * If set (https), the website shows the image from this address instead of the uploaded file.
+   */
+  sourceUrl?: string | null;
   altTranslations?: {
     en?: string | null;
     es?: string | null;
@@ -1785,6 +1789,7 @@ export interface TemplatesSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   uploadedBy?: T;
   alt?: T;
+  sourceUrl?: T;
   altTranslations?:
     | T
     | {

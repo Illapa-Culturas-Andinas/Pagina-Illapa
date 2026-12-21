@@ -13,11 +13,14 @@ export const list = <T>(value: readonly T[] | null | undefined): T[] => (Array.i
 
 type Upload = number | Media | null | undefined
 
-/** Imagen con el texto alternativo del idioma del sitio; si falta, el general. */
+/** Imagen con el texto alternativo del idioma del sitio; si falta, el general. Con dirección de
+ * origen (https), la web la pide allí y no al CMS. */
 export function image(media: Upload, context: Context, size: 'card' | 'large' = 'large'): Image | undefined {
   if (!media || typeof media !== 'object') return undefined
-  const sized = media.sizes?.[size]?.url ? media.sizes[size] : media
   const alt = str(media.altTranslations?.[context.locale]) ?? media.alt ?? ''
+  const source = str(media.sourceUrl)
+  if (source?.startsWith('https://')) return { url: source, alt, width: media.width ?? 0, height: media.height ?? 0 }
+  const sized = media.sizes?.[size]?.url ? media.sizes[size] : media
   return sized.url ? { url: sized.url, alt, width: sized.width ?? 0, height: sized.height ?? 0 } : undefined
 }
 

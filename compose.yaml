@@ -4,6 +4,7 @@
 #   docker compose up -d --build     arranca todo (migra las bases antes de iniciar los servicios)
 #   docker compose down              detiene y elimina los contenedores; los datos se conservan
 # Volúmenes: la base de datos, las imágenes subidas y los respaldos.
+# Los puertos (solo en 127.0.0.1) se cambian con *_PORT, para que dos instancias convivan en un servidor.
 name: platform
 
 # Los registros de cada contenedor rotan: como mucho 5 archivos de 10 MB. Sin tope, llenan el disco.
@@ -49,6 +50,8 @@ x-web-env: &web-env
   CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-http://localhost:3001}
   API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
   CMS_CACHE_SECONDS: ${CMS_CACHE_SECONDS:-60}
+  # Orígenes externos de los que la web acepta imágenes (las que el CMS sirve con dirección de origen).
+  IMAGE_SOURCES: ${IMAGE_SOURCES:-}
   # Con él la web se identifica ante el CMS, que no le aplica el límite de los visitantes.
   CMS_READER_SECRET: ${CMS_READER_SECRET:-}
   # Páginas por visitante y minuto, y proxies de confianza delante de la web.
@@ -164,7 +167,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
     ports:
-      - '127.0.0.1:3001:3001'
+      - '127.0.0.1:${CMS_PORT:-3001}:3001'
     volumes:
       - media:/var/lib/cms/media
     healthcheck:
@@ -197,12 +200,14 @@ services:
       # Solo acepta consultas enviadas desde las webs de los mercados.
       INQUIRY_ORIGINS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004}
       INQUIRY_HASH_SECRET: ${INQUIRY_HASH_SECRET:?Defina INQUIRY_HASH_SECRET en .env}
+      # Proxies de confianza delante de la API (IP o redes): de ellos se acepta la IP de X-Forwarded-For.
+      INQUIRY_TRUSTED_PROXIES: ${INQUIRY_TRUSTED_PROXIES:-}
       # Panel de administración: comprueba el token que firma el CMS y solo atiende a su navegador.
       PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?Defina PLATFORM_TOKEN_SECRET en .env}
       PANEL_ORIGINS: ${CMS_PUBLIC_URL:-http://localhost:3001}
       # Cuando el CMS avisa de que cambió el contenido: webs a las que pedir (por la red interna) que
       # descarten su caché, y clave para avisar a los buscadores (IndexNow; sin clave no se avisa).
-      WEB_REVALIDATE_URLS: http://web-en:3000,http://web-es:3000,http://web-pt:3000
+      WEB_REVALIDATE_URLS: ${WEB_REVALIDATE_URLS:-http://web-en:3000,http://web-es:3000,http://web-pt:3000}
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
@@ -237,7 +242,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
     ports:
-      - '127.0.0.1:3002:3002'
+      - '127.0.0.1:${API_PORT:-3002}:3002'
     healthcheck:
       test:
         [
@@ -254,15 +259,15 @@ services:
   web-en:
     <<: *web
     environment: { <<: *web-env, SITE_ID: illapa-en, SITE_PUBLIC_URL: '${WEB_URL_EN:-http://localhost:3000}' }
-    ports: ['127.0.0.1:3000:3000']
+    ports: ['127.0.0.1:${WEB_EN_PORT:-3000}:3000']
   web-es:
     <<: *web
     environment: { <<: *web-env, SITE_ID: illapa-es, SITE_PUBLIC_URL: '${WEB_URL_ES:-http://localhost:3003}' }
-    ports: ['127.0.0.1:3003:3000']
+    ports: ['127.0.0.1:${WEB_ES_PORT:-3003}:3000']
   web-pt:
     <<: *web
     environment: { <<: *web-env, SITE_ID: illapa-pt, SITE_PUBLIC_URL: '${WEB_URL_PT:-http://localhost:3004}' }
-    ports: ['127.0.0.1:3004:3000']
+    ports: ['127.0.0.1:${WEB_PT_PORT:-3004}:3000']
 
   # Respaldos programados de las dos bases y de las imágenes (infrastructure/backup).
   backup:
@@ -336,7 +341,7 @@ services:
       - ./infrastructure/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
       - metrics:/prometheus
     ports:
-      - '127.0.0.1:9090:9090'
+      - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
 
 volumes:
   metrics:

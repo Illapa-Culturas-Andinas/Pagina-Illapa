@@ -8,6 +8,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Servidor compartido: puertos locales configurables (`CMS_PORT`, `API_PORT`, `WEB_*_PORT`), publicación de
+  solo la web en inglés (`compose.solo-en.yaml`) y proxies de confianza de la API desde el `.env`.
+- Imágenes con dirección de origen: una imagen de la biblioteca puede servirse desde su sitio original
+  (campo «Dirección de origen», orígenes permitidos en `IMAGE_SOURCES`).
 - Despliegue continuo: cada cambio en `main` que pasa el CI se publica firmado y se despliega solo en el servidor, que no necesita el repositorio ni credenciales propias. Guiones para preparar un servidor nuevo y crear su configuración.
 - Documentación: una decisión de arquitectura por archivo (`docs/adr/`), una página por integración (`docs/integraciones/`), Campañas y el asistente en el manual, y una comprobación en el CI que falla si un documento cita una ruta, un enlace o un comando que no existe.
 - Publicación de versiones: una etiqueta `vX.Y.Z` construye las imágenes, las sube al registro con su inventario de componentes (SBOM), las escanea y las firma. El despliegue comprueba la firma, hace un respaldo, fija las imágenes por digest y vuelve a las anteriores si la versión no arranca sana.

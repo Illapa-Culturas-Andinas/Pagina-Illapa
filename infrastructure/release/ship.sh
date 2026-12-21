@@ -4,7 +4,8 @@
 # permiso para bajar las imágenes, que se retira al terminar. Lo ejecuta .github/workflows/release.yml
 # desde el commit de esa versión.
 #   RELEASE_VERSION, RELEASE_REGISTRY                versión y registro (ghcr.io/organizacion/repositorio)
-#   SSH_HOST, SSH_USER, SSH_PATH                     servidor, usuario y carpeta de la plataforma
+#   SSH_HOST, SSH_USER, SSH_PATH                     servidor, usuario y carpeta de la plataforma (varias,
+#                                                    separadas por espacios: una instancia en cada una)
 #   SSH_KEY, SSH_KNOWN_HOSTS                         clave privada del usuario y huella del servidor
 #   REGISTRY_USER, REGISTRY_TOKEN                    credencial de lectura del registro
 #   SSH_PORT                                         puerto, si no es el 22
@@ -13,7 +14,9 @@ set -eu
 : "${REGISTRY_USER:?}" "${REGISTRY_TOKEN:?}"
 echo "$RELEASE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "versión no válida: $RELEASE_VERSION" >&2; exit 1; }
 # La carpeta va entre comillas en órdenes remotas: solo se admiten rutas sin caracteres especiales.
-echo "$SSH_PATH" | grep -Eq '^/[A-Za-z0-9/_.-]+$' || { echo "carpeta no válida: $SSH_PATH" >&2; exit 1; }
+for path in $SSH_PATH; do
+  echo "$path" | grep -Eq '^/[A-Za-z0-9/_.-]+$' || { echo "carpeta no válida: $path" >&2; exit 1; }
+done
 cd "$(dirname "$0")/../.."
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
@@ -26,8 +29,18 @@ remote() {
 }
 host="${RELEASE_REGISTRY%%/*}"
 
-# Se copian sobre lo que hay, sin sustituir carpetas: los contenedores en marcha las tienen montadas.
-git archive --format=tar HEAD compose.yaml compose.edge.yaml .env.example infrastructure \
-  | remote "mkdir -p '$SSH_PATH/.incoming' && tar -x -C '$SSH_PATH/.incoming' && cd '$SSH_PATH' && cp -a .incoming/. . && rm -rf .incoming"
 printf '%s' "$REGISTRY_TOKEN" | remote "docker login '$host' -u '$REGISTRY_USER' --password-stdin > /dev/null 2>&1"
-remote "cd '$SSH_PATH' && RELEASE_REGISTRY='$RELEASE_REGISTRY' RELEASE_DOCKER_ARGS='${RELEASE_DOCKER_ARGS:-}' COSIGN_FLAGS='${COSIGN_FLAGS:-}' sh infrastructure/release/deploy.sh '$RELEASE_VERSION'; status=\$?; docker logout '$host' > /dev/null 2>&1; exit \$status"
+# Una instancia tras otra; si una falla (y vuelve a su versión anterior), las siguientes no se tocan.
+status=0
+for path in $SSH_PATH; do
+  echo "== $path"
+  # Se copian sobre lo que hay, sin sustituir carpetas: los contenedores en marcha las tienen montadas.
+  if ! { git archive --format=tar HEAD compose.yaml compose.edge.yaml .env.example infrastructure \
+    | remote "mkdir -p '$path/.incoming' && tar -x -C '$path/.incoming' && cd '$path' && cp -a .incoming/. . && rm -rf .incoming" \
+    && remote "cd '$path' && RELEASE_REGISTRY='$RELEASE_REGISTRY' RELEASE_DOCKER_ARGS='${RELEASE_DOCKER_ARGS:-}' COSIGN_FLAGS='${COSIGN_FLAGS:-}' sh infrastructure/release/deploy.sh '$RELEASE_VERSION'"; }; then
+    status=1
+    break
+  fi
+done
+remote "docker logout '$host' > /dev/null 2>&1" || true
+exit $status

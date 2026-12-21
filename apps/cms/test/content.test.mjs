@@ -221,6 +221,17 @@ test('la proyección pública solo entrega componentes visibles, con contenido y
     'Moray',
     'sin traducción, el general',
   )
+  const external = project.page(
+    { ...doc, image: { ...media, sourceUrl: 'https://illapa.com/wp-content/uploads/a.jpg' } },
+    site,
+  )
+  assert.equal(external.image.url, 'https://illapa.com/wp-content/uploads/a.jpg', 'con dirección de origen, esa')
+  assert.equal(external.image.width, 2000)
+  assert.equal(
+    project.page({ ...doc, image: { ...media, sourceUrl: 'http://illapa.com/a.jpg' } }, site).image.url,
+    '/api/media/file/a.jpg',
+    'una dirección sin https se ignora',
+  )
   assert.equal(page.url, 'https://acme.example/es/tours/cusco/')
   assert.deepEqual(
     page.alternates,
