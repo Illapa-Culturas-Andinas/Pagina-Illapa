@@ -41,7 +41,20 @@ cp -p "$env_file" "$env_file.previous"
 { grep -Ev '^(CMS|WEB|API|BACKUP)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
 cat "$work/env" > "$env_file"
 
+# Imágenes de versiones anteriores: se conservan la desplegada y la de .env.previous (la de volver atrás).
+# Sin -f: docker no borra las que use algún contenedor, también de otra instalación del mismo servidor.
+prune_old_images() {
+  keep="$(grep -hE '^(CMS|WEB|API|BACKUP)_IMAGE=' "$env_file" "$env_file.previous" | cut -d= -f2- \
+    | while read -r ref; do docker image inspect --format '{{.Id}}' "$ref" 2> /dev/null || true; done)"
+  for target in $images; do
+    docker image ls --no-trunc --format '{{.ID}}' "$registry/$target" | sort -u | while read -r id; do
+      echo "$keep" | grep -qxF "$id" || docker rmi "$id" > /dev/null 2>&1 || true
+    done
+  done
+}
+
 if docker compose up -d --no-build --wait --wait-timeout "${RELEASE_WAIT_SECONDS:-600}"; then
+  prune_old_images
   echo "desplegada la versión $version"
 else
   echo "la versión $version no arrancó sana: se vuelve a la anterior" >&2
