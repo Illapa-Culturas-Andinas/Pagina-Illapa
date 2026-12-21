@@ -113,12 +113,18 @@ jobs:
       - name: Commit de esa versión
         if: env.SSH_HOST != ''
         id: ref
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="${VERSION#v}"
           echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo '::error::Versión no válida'; exit 1; }
-          # Una versión de `main` termina en su commit; una numerada tiene su etiqueta.
+          # Una versión de `main` termina en su commit (abreviado: checkout necesita el completo); una
+          # numerada tiene su etiqueta.
           case "$version" in
-            *-main.*) echo "ref=${version##*.}" >> "$GITHUB_OUTPUT" ;;
+            *-main.*)
+              full="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.sha" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/${version##*.}")"
+              echo "$full" | grep -Eq '^[0-9a-f]{40}$' || { echo '::error::No encuentro el commit de esa versión'; exit 1; }
+              echo "ref=$full" >> "$GITHUB_OUTPUT" ;;
             *) echo "ref=v$version" >> "$GITHUB_OUTPUT" ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"

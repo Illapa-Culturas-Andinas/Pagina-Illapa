@@ -35,10 +35,12 @@ status=0
 for path in $SSH_PATH; do
   echo "== $path"
   # Se copian sobre lo que hay, sin sustituir carpetas: los contenedores en marcha las tienen montadas.
-  git archive --format=tar HEAD compose.yaml compose.edge.yaml .env.example infrastructure \
+  if ! { git archive --format=tar HEAD compose.yaml compose.edge.yaml .env.example infrastructure \
     | remote "mkdir -p '$path/.incoming' && tar -x -C '$path/.incoming' && cd '$path' && cp -a .incoming/. . && rm -rf .incoming" \
-    && remote "cd '$path' && RELEASE_REGISTRY='$RELEASE_REGISTRY' RELEASE_DOCKER_ARGS='${RELEASE_DOCKER_ARGS:-}' COSIGN_FLAGS='${COSIGN_FLAGS:-}' sh infrastructure/release/deploy.sh '$RELEASE_VERSION'" \
-    || { status=1; break; }
+    && remote "cd '$path' && RELEASE_REGISTRY='$RELEASE_REGISTRY' RELEASE_DOCKER_ARGS='${RELEASE_DOCKER_ARGS:-}' COSIGN_FLAGS='${COSIGN_FLAGS:-}' sh infrastructure/release/deploy.sh '$RELEASE_VERSION'"; }; then
+    status=1
+    break
+  fi
 done
 remote "docker logout '$host' > /dev/null 2>&1" || true
 exit $status
