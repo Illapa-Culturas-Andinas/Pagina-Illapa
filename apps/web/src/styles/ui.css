@@ -133,7 +133,7 @@
 
   .button--solid:hover {
     background: var(--accent-bright-strong);
-    box-shadow: 0 0.5rem 1.25rem -0.5rem rgb(232 103 31 / 55%);
+    box-shadow: 0 0.5rem 1.25rem -0.5rem rgb(194 86 14 / 55%);
   }
 
   .button--green {
@@ -246,7 +246,7 @@
   .field select:focus-visible {
     border-color: var(--brand);
     outline: none;
-    box-shadow: 0 0 0 3px rgb(31 77 58 / 18%);
+    box-shadow: 0 0 0 3px rgb(1 100 46 / 18%);
   }
 
   .field textarea {
@@ -385,7 +385,7 @@
   .form-done {
     padding: 0.9rem 1rem;
     border-radius: var(--radius-lg);
-    background: rgb(31 77 58 / 10%);
+    background: rgb(1 100 46 / 10%);
     font-weight: 600;
     color: var(--green-dark);
   }
