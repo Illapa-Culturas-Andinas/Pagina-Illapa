@@ -8,6 +8,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
+- La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas.
 - Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
 - Servidor compartido: puertos locales configurables (`CMS_PORT`, `API_PORT`, `WEB_*_PORT`), publicación de
   solo la web en inglés (`compose.solo-en.yaml`) y proxies de confianza de la API desde el `.env`.
@@ -37,6 +39,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- Un slug escrito a mano se respeta entero (hasta 200 caracteres); antes se recortaba a 80. El que sale del título sigue limitado a 80.
 - El asistente se despliega con OpenAI o con Anthropic (`ASSISTANT_MODEL`, `OPENAI_API_KEY` o `ANTHROPIC_API_KEY`, `ASSISTANT_TEMPERATURE`). Sin clave el asistente no arranca: se añade a `COMPOSE_FILE` solo con la clave definida.
 - TypeScript 7.1 compila y comprueba los tipos (`tsc`, también el chequeo de `next build`). La API de TypeScript 6 sigue instalada como `typescript` para typescript-eslint y openapi-typescript, que aún no admiten TypeScript 7.
 - Node 26.15.1 (LTS) en las imágenes, el CI y el desarrollo. Node 26 ya no incluye corepack: las imágenes instalan una versión exacta de pnpm, con su SHA-512 comprobado.
@@ -52,6 +55,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- `robots.txt` se genera al pedirlo. Antes quedaba fijado al construir la imagen, cerrado a los buscadores aunque se abriera la indexación.
 - La firma y la comprobación de firma de las imágenes usan la sesión del registro: contra un registro privado fallaban por falta de credenciales.
 - El botón flotante de WhatsApp incluye su texto visible en el nombre que leen los lectores de pantalla y el control por voz (WCAG 2.5.3).
 - Un robot que pedía muchas direcciones distintas agotaba el cupo de lecturas del CMS y dejaba las tres webs sin contenido durante un minuto: las webs se identifican ahora ante el CMS (`CMS_READER_SECRET`) y cada una limita las páginas por visitante (`WEB_RATE_LIMIT`).

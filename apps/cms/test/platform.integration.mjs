@@ -1041,6 +1041,8 @@ test('carga en bloque de redirecciones: direcciones heredadas, también hacia ot
     'https://old.example/Ruta-Vieja-De-Prueba/, https://es.example.org/guia/nueva/',
     '/wp-content/uploads/2022/04/prueba-reglamento.pdf,/tours/',
     '/linea-mala/',
+    '/bucle-prueba-a/,/bucle-prueba-b/',
+    '/bucle-prueba-b/,/bucle-prueba-a/',
   ].join('\n')
   const load = token =>
     call('/api/redirects/import', { token, method: 'POST', body: { site: sites['illapa-es'], text } })
@@ -1051,6 +1053,7 @@ test('carga en bloque de redirecciones: direcciones heredadas, también hacia ot
     [2, 0, [4]],
     'la cabecera se ignora y la línea incompleta se devuelve',
   )
+  assert.deepEqual(done.json.loops, [5, 6], 'un bucle no se carga')
   try {
     assert.deepEqual([(await load(admin.token)).json.created, (await load(admin.token)).json.unchanged], [0, 2])
     assert.equal(

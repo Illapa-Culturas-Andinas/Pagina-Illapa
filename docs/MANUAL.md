@@ -40,7 +40,7 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 
 ## Redirecciones desde el sitio anterior
 
-En **Redirecciones**, «Cargar redirecciones en bloque» admite una lista con una redirección por línea: dirección antigua, coma, dirección nueva. La nueva puede ser una ruta de este sitio o una dirección completa de otro dominio. Elija antes el sitio en el selector de arriba.
+En **Redirecciones**, «Cargar redirecciones en bloque» admite una lista con una redirección por línea: dirección antigua, coma, dirección nueva. La nueva puede ser una ruta de este sitio o una dirección completa de otro dominio. Elija antes el sitio en el selector de arriba. Si una redirección lleva a otra, se guarda con el destino final; las que forman un bucle no se cargan y se indica su línea.
 
 ## Aprobación antes de publicar
 

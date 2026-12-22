@@ -68,7 +68,7 @@ docker compose down -v            # detener y BORRAR bases, imágenes y respaldo
 
 ### Para pasar a dominios reales
 
-Ponga delante un proxy con HTTPS y cambie en `.env` las direcciones públicas: `CMS_PUBLIC_URL`, `API_PUBLIC_URL` e `WEB_URL_EN/ES/PT`; después actualice la «Dirección pública» de cada sitio en el panel. Con `CMS_PUBLIC_URL` en `https://` la cookie de sesión pasa a ser segura. `SITE_INDEXABLE=true` abre la indexación.
+Ponga delante un proxy con HTTPS y cambie en `.env` las direcciones públicas: `CMS_PUBLIC_URL`, `API_PUBLIC_URL` e `WEB_URL_EN/ES/PT`; después actualice la «Dirección pública» de cada sitio en el panel. Con `CMS_PUBLIC_URL` en `https://` la cookie de sesión pasa a ser segura. `SITE_INDEXABLE=true` abre la indexación de todos los mercados; `SITE_INDEXABLE_EN/ES/PT`, la de uno solo.
 
 ### Correo
 

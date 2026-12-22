@@ -59,7 +59,6 @@ x-web-env: &web-env
   TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
   # Con él, el CMS pide a la web descartar su caché en cuanto se publica algo.
   REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
-  SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
   # Rastreadores de asistentes de IA: permitidos salvo que se indique lo contrario.
   ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
   INDEXNOW_KEY: ${INDEXNOW_KEY:-}
@@ -258,15 +257,33 @@ services:
   # Un despliegue de la web por mercado. Es el mismo código; cambia el sitio que sirve.
   web-en:
     <<: *web
-    environment: { <<: *web-env, SITE_ID: illapa-en, SITE_PUBLIC_URL: '${WEB_URL_EN:-http://localhost:3000}' }
+    environment:
+      {
+        <<: *web-env,
+        SITE_ID: illapa-en,
+        SITE_INDEXABLE: '${SITE_INDEXABLE_EN:-${SITE_INDEXABLE:-false}}',
+        SITE_PUBLIC_URL: '${WEB_URL_EN:-http://localhost:3000}',
+      }
     ports: ['127.0.0.1:${WEB_EN_PORT:-3000}:3000']
   web-es:
     <<: *web
-    environment: { <<: *web-env, SITE_ID: illapa-es, SITE_PUBLIC_URL: '${WEB_URL_ES:-http://localhost:3003}' }
+    environment:
+      {
+        <<: *web-env,
+        SITE_ID: illapa-es,
+        SITE_INDEXABLE: '${SITE_INDEXABLE_ES:-${SITE_INDEXABLE:-false}}',
+        SITE_PUBLIC_URL: '${WEB_URL_ES:-http://localhost:3003}',
+      }
     ports: ['127.0.0.1:${WEB_ES_PORT:-3003}:3000']
   web-pt:
     <<: *web
-    environment: { <<: *web-env, SITE_ID: illapa-pt, SITE_PUBLIC_URL: '${WEB_URL_PT:-http://localhost:3004}' }
+    environment:
+      {
+        <<: *web-env,
+        SITE_ID: illapa-pt,
+        SITE_INDEXABLE: '${SITE_INDEXABLE_PT:-${SITE_INDEXABLE:-false}}',
+        SITE_PUBLIC_URL: '${WEB_URL_PT:-http://localhost:3004}',
+      }
     ports: ['127.0.0.1:${WEB_PT_PORT:-3004}:3000']
 
   # Respaldos programados de las dos bases y de las imágenes (infrastructure/backup).

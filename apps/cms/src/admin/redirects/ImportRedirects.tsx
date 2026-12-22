@@ -5,7 +5,13 @@ import { useState } from 'react'
 import { cookieSite } from '../../shared/activeSite'
 import { messagesFor } from '../shared/messages'
 
-type Result = { created: number; updated: number; unchanged: number; rejected: { line: number; text: string }[] }
+type Result = {
+  created: number
+  updated: number
+  unchanged: number
+  rejected: { line: number; text: string }[]
+  loops: number[]
+}
 
 /**
  * Carga en bloque de redirecciones, en la lista de redirecciones. Pensada para traer de una
@@ -31,7 +37,7 @@ export function ImportRedirects() {
     const body = (await response.json().catch(() => null)) as (Result & { errors?: { message: string }[] }) | null
     if (!response.ok || !body) return setState({ error: body?.errors?.[0]?.message ?? text.importFailed })
     setState({ result: body })
-    if (!body.rejected.length) setValue('')
+    if (!body.rejected.length && !body.loops.length) setValue('')
     router.refresh()
   }
 
@@ -66,6 +72,12 @@ export function ImportRedirects() {
                 .slice(0, 8)
                 .map(item => item.line)
                 .join(', ')}
+            </>
+          )}
+          {state.result.loops.length > 0 && (
+            <>
+              {' '}
+              · {state.result.loops.length} {text.importLoops}: {state.result.loops.slice(0, 8).join(', ')}
             </>
           )}
         </p>

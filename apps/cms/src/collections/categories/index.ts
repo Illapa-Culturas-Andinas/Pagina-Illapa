@@ -1,6 +1,6 @@
 import { ValidationError, type CollectionConfig, type Where } from 'payload'
 import { inMySites, signedIn } from '../../shared/access.ts'
-import { categoryPath, reservedSegments, slugify } from '../../shared/paths.ts'
+import { categoryPath, reservedSegments, slugFrom } from '../../shared/paths.ts'
 import { tracked } from '../../shared/activity.ts'
 import { activeSiteFilter, requireOwnSite, siteField } from '../../shared/siteScope.ts'
 import { errors } from '../../shared/errors.ts'
@@ -37,7 +37,7 @@ export const Categories: CollectionConfig = {
       async ({ data, originalDoc, req }) => {
         if (!data) return data
         const title = data.title ?? originalDoc?.title
-        data.slug = slugify(data.slug || originalDoc?.slug || title || '')
+        data.slug = slugFrom(data.slug || originalDoc?.slug, title)
         if (!data.slug) return data
         const parentId = data.parent === undefined ? originalDoc?.parent : data.parent
         const parent = parentId

@@ -1,14 +1,24 @@
 /** Rutas públicas: se derivan siempre en el servidor, nunca se escriben a mano. */
 
-export function slugify(value: string): string {
-  return value
+/** Largo de un slug sacado del título y de uno escrito a mano o traído del sitio anterior, que se respeta entero. */
+const titleSlugLength = 80
+const writtenSlugLength = 200
+
+const slugOf = (value: string, length: number) =>
+  value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-}
+    .replace(/^-+/, '')
+    .slice(0, length)
+    .replace(/-+$/, '')
+
+export const slugify = (value: string) => slugOf(value, titleSlugLength)
+
+/** El slug ya escrito tal cual; si no lo hay, uno corto a partir del título. */
+export const slugFrom = (written: string | null | undefined, title: string | null | undefined) =>
+  written ? slugOf(written, writtenSlugLength) : slugify(title ?? '')
 
 /** Primer segmento que la web reserva para sí misma. */
 export const reservedSegments = [
