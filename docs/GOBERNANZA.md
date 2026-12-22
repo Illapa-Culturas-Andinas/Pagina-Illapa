@@ -25,19 +25,11 @@ aprobación de un dueño, los jobs `verify` y `platform` en verde y prohibir el 
 
 ## Runner del CI
 
-El CI corre en un runner propio porque las tareas usan Docker y el plan gratuito limita los
-minutos de los runners de GitHub en repositorios privados. La variable de repositorio
-`CI_LINUX_RUNNER` (valor `Linux`) lo selecciona; sin ella, el CI usa `ubuntu-latest`.
+El CI, la publicación y el despliegue corren en los runners de GitHub (`ubuntu-latest`): no dependen
+de ningún equipo encendido. Cada PR y cada cambio en `main` gastan minutos de GitHub Actions (las dos tareas del
+CI y, en `main`, la publicación); el plan gratuito incluye 2000 minutos al mes en repositorios privados, y el
+consumo se ve en Settings → Billing.
 
-| Runner                | Dónde está                                                              |
-| --------------------- | ----------------------------------------------------------------------- |
-| `illapa-ci-linux-wsl` | Equipo `DESKTOP-ELSGNH4`, WSL Ubuntu, carpeta `~/actions-runner-illapa` |
-
-- Arrancar, detener y ver el estado, dentro de WSL: `~/actions-runner-illapa/illapa-runner.sh start|stop|status`.
-- No arranca solo: tras reiniciar el equipo o WSL hay que lanzarlo.
-- La tarea `platform` publica los puertos 3000 a 3004 y reconstruye las imágenes `platform-*:local`:
-  la plataforma local de ese equipo debe estar detenida (`docker compose stop`) mientras corre el CI.
-
-Para eliminarlo: Settings → Actions → Runners → `illapa-ci-linux-wsl` → Remove, y borrar la
-carpeta `~/actions-runner-illapa`. Si no queda ningún runner propio, borrar también la variable
-`CI_LINUX_RUNNER` para que el CI use los runners de GitHub.
+Para volver a un runner propio: registrarlo en Settings → Actions → Runners y crear la variable de
+repositorio `CI_LINUX_RUNNER` con una de sus etiquetas. La tarea `platform` publica los puertos 3000
+a 3004: en ese equipo no puede haber otra plataforma en marcha mientras corre el CI.
