@@ -687,6 +687,8 @@ test('redirecciones heredadas: cualquier dirección antigua, hacia este sitio o 
   )
   assert.equal(redirectSource('/a/../b/'), null)
   assert.equal(redirectSource('/con espacio/'), null)
+  for (const same of ['/atrações/raqchi', '/atrac\u0327o\u0303es/raqchi/', '/atra%c3%a7%C3%B5es/raqchi/'])
+    assert.equal(redirectSource(same), '/atra%C3%A7%C3%B5es/raqchi/', same)
   assert.equal(redirectTarget('/tours/cusco'), '/tours/cusco/')
   assert.equal(redirectTarget('https://nuevo.example/guia/x/'), 'https://nuevo.example/guia/x/')
   for (const bad of ['javascript:alert(1)', '//evil.example', 'ftp://x.example/a', 'https://'])
