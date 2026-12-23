@@ -148,13 +148,28 @@ export const Pages: CollectionConfig = {
                   name: 'title',
                   label: l('Título para buscadores', 'Search title', 'Título para buscadores'),
                   type: 'text',
-                  maxLength: 70,
+                  // Se aconseja más corto, pero un título que ya posiciona no se recorta.
+                  maxLength: 160,
+                  admin: {
+                    description: l(
+                      'Hasta unos 60 caracteres se lee entero en Google. Se usa tal cual; si lo deja vacío, sale del título de la página y se le añade la marca.',
+                      'Up to about 60 characters shows in full on Google. Used as written; when empty, the page title plus the brand is used.',
+                      'Até cerca de 60 caracteres aparece inteiro no Google. Usado como está; se ficar vazio, sai do título da página com a marca.',
+                    ),
+                  },
                 },
                 {
                   name: 'description',
                   label: l('Descripción para buscadores', 'Search description', 'Descrição para buscadores'),
                   type: 'textarea',
-                  maxLength: 170,
+                  maxLength: 400,
+                  admin: {
+                    description: l(
+                      'Hasta unos 155 caracteres se lee entera en Google.',
+                      'Up to about 155 characters shows in full on Google.',
+                      'Até cerca de 155 caracteres aparece inteira no Google.',
+                    ),
+                  },
                 },
                 {
                   name: 'noindex',

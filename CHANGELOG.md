@@ -8,6 +8,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
+- Una plantilla sin componentes deja que cada página componga los suyos.
 - Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas.
 - Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
@@ -39,6 +41,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- El título para buscadores que escribe el editor se usa tal cual, sin añadirle la marca, y admite hasta 160 caracteres; la descripción, hasta 400.
 - Un slug escrito a mano se respeta entero (hasta 200 caracteres); antes se recortaba a 80. El que sale del título sigue limitado a 80.
 - El asistente se despliega con OpenAI o con Anthropic (`ASSISTANT_MODEL`, `OPENAI_API_KEY` o `ANTHROPIC_API_KEY`, `ASSISTANT_TEMPERATURE`). Sin clave el asistente no arranca: se añade a `COMPOSE_FILE` solo con la clave definida.
 - TypeScript 7.1 compila y comprueba los tipos (`tsc`, también el chequeo de `next build`). La API de TypeScript 6 sigue instalada como `typescript` para typescript-eslint y openapi-typescript, que aún no admiten TypeScript 7.
