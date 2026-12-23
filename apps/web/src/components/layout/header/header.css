@@ -106,6 +106,7 @@
     position: static;
     display: block;
     flex: 1;
+    min-width: 0;
     width: auto;
     height: auto;
     margin: 0;
@@ -142,7 +143,10 @@
     border-radius: 999px;
     font-size: var(--text-sm);
     font-weight: 500;
-    white-space: nowrap;
+    /* Con un menú largo, los textos pasan a dos líneas antes que salirse de la píldora. */
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
     transition:
       background-color 0.2s var(--ease),
       color 0.2s var(--ease);
@@ -259,7 +263,7 @@
   }
 
   /* Si no cabe todo en la píldora, la consulta por WhatsApp queda en el botón flotante. */
-  @media (width < 88rem) {
+  @media (width < 100rem) {
     .site-header__consult {
       display: none;
     }
@@ -353,7 +357,7 @@
       border-radius: 0;
       font-family: var(--font-heading);
       font-size: var(--text-lg);
-      white-space: normal;
+      text-align: start;
     }
 
     .site-nav__list > li > a:hover,

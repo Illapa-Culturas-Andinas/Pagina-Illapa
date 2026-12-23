@@ -37,6 +37,12 @@ export const byId = (node: Element | undefined, id: string) =>
   node ? select(node, item => attribute(item, 'id') === id)[0] : undefined
 export const elements = (node?: Element) => (node ? childrenOf(node).filter(isElement) : [])
 
+/** «CONTROL DE CALIDAD» → «Control de calidad»: las mayúsculas son cosa del diseño. */
+export const calm = (value: string) =>
+  value === value.toUpperCase()
+    ? (value.charAt(0) + value.slice(1).toLowerCase()).replace(/machu picchu/gi, 'Machu Picchu')
+    : value
+
 const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 
 /** Palabras de un texto que no están en otro, contando las repetidas. */

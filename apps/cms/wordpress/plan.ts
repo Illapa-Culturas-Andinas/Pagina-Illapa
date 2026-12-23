@@ -3,6 +3,7 @@ import { slugFrom } from '../src/shared/paths.ts'
 import { builderPage, type BuilderPage } from './builder.ts'
 import { blocksText, convert, missingWords, type Converted, type Links } from './convert.ts'
 import { homeOf } from './home.ts'
+import { navigationOf, type Navigation } from './navigation.ts'
 import { tourOf } from './tour.ts'
 import type { Block, CardSource, Entry, Snapshot, SourceImage, Warning } from './types.ts'
 
@@ -30,7 +31,8 @@ export type PlannedPage = {
   blocks: Block[]
   warnings: Warning[]
 }
-export type PlannedSite = { categories: PlannedCategory[]; pages: PlannedPage[] }
+/** `navigation` falta si no hay copia de la portada: de ella salen el menú y el pie. */
+export type PlannedSite = { categories: PlannedCategory[]; pages: PlannedPage[]; navigation?: Navigation }
 /** Publicación que no se importa, y por qué. */
 export type Pending = { source: string; path: string; locale: SiteLocale; reason: string }
 export type Plan = { sites: Record<SiteLocale, PlannedSite>; pending: Pending[] }
@@ -57,7 +59,10 @@ const parentOf = (path: string) => {
   const parent = path.replace(/[^/]+\/$/, '')
   return parent === '/' ? null : parent
 }
-const titleFromSlug = (slug: string) => slug.replace(/-/g, ' ').replace(/^./, letter => letter.toUpperCase())
+/** Tramos de la dirección que en su idioma llevan tilde. */
+const accented: Record<string, string> = { atracoes: 'Atrações' }
+const titleFromSlug = (slug: string) =>
+  accented[slug] ?? slug.replace(/-/g, ' ').replace(/^./, letter => letter.toUpperCase())
 
 /** Reescribe un enlace: ruta propia dentro del idioma, dirección completa hacia otro; el resto, igual. */
 export function linker(snapshot: Snapshot, locale: SiteLocale, siteUrls: Record<SiteLocale, string>): Links {
@@ -258,6 +263,31 @@ export function planImport(
         warnings,
       })
     }
+
+    const front = own.find(item => item.path === '/')
+    const frontHtml = front && htmlOf(front.entry.id)
+    // Una página sin sección no sale en ningún listado: si tampoco la enlaza un texto, irá al pie.
+    const texts = JSON.stringify(ready.map(item => item.content.blocks))
+    const loose = ready.filter(
+      ({ path, entry, content }) =>
+        path !== '/' &&
+        !parentOf(path) &&
+        !paths.has(path) &&
+        !entry.seo?.noindex &&
+        (content.template === 'claims' || !texts.includes(`"${path}"`)),
+    )
+    const roots = sites[locale].categories.filter(category => !category.parent)
+    const published = new Set([...ready.map(item => item.path), ...paths])
+    const menuLinks: Links = href => {
+      const target = homeLinks(href)
+      return target && published.has(target.url) ? target : null
+    }
+    if (frontHtml)
+      sites[locale].navigation =
+        navigationOf(frontHtml, locale, menuLinks, {
+          sections: roots.map(({ path, slug }) => ({ label: titleFromSlug(slug), url: path })),
+          loose: loose.map(({ entry, path }) => ({ label: entry.title, url: path })),
+        }) ?? undefined
   }
   return { sites, pending }
 }

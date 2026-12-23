@@ -308,6 +308,9 @@ test('un listado se mantiene solo si muestra su propia categoría', () => {
 })
 
 const homeHtml = tour => `<!doctype html><body>
+  <section><a href="${origin}/tours/">Empresa</a><a href="${origin}/es/nada/">Rota</a><nav class="oxy-mega-menu">
+    <div class="oxy-mega-dropdown"><a href="#x"><span class="oxy-mega-dropdown_link-text">TOURS A MACHU PICCHU</span></a>
+      <a href="${tour}">Equis.</a><a href="${origin}/es/tours/">Ver todos</a></div></nav></section>
   <section class="sliderHome"><img src="${uploads}/portada.webp" alt="Portada"><h1>Descubre Perú</h1><p>Viajes.</p>
     <a class="btnHero" href="https://wa.example/1">CONTÁCTANOS</a></section>
   <section id="nextSeccion"><h2>Viaja con<span><br>Illapa</span></h2><div class="ct-text-block">Una agencia &amp; más.</div>
@@ -317,6 +320,7 @@ const homeHtml = tour => `<!doctype html><body>
   <section id="section-19156-8560"><div class="oxy-dynamic-list"><a href="${tour}">Ver</a><a href="${tour}">Ver</a></div>
     <a href="${origin}/es/tours/">Ver todos →</a></section>
   <section><div><div><div class="ct-text-block">Socios</div><img src="${uploads}/ccmp2.jpg"><img src="${uploads}/adorno.png"></div></div></section>
+  <section><a href="${tour}">Tour equis</a><a href="https://wa.me/1">+1</a><a href="${origin}/es/tours/">Guía</a></section>
 </body>`
 
 test('la portada pasa a sus componentes y enlaza las páginas de su propio mercado', () => {
@@ -332,7 +336,8 @@ test('la portada pasa a sus componentes y enlaza las páginas de su propio merca
       entry(2, 'pt', '/pt/', { pt: 2 }, ''),
       entry(10, 'en', '/tours/x/', tours),
       entry(11, 'es', '/es/tours/equis/', tours),
-      entry(12, 'es', '/es/tours/', { es: 12 }),
+      entry(12, 'es', '/es/tours/', { en: 13, es: 12 }),
+      entry(13, 'en', '/tours/', { en: 13, es: 12 }),
     ],
   }
   const urls = { en: 'https://en.example', es: 'https://es.example', pt: 'https://pt.example' }
@@ -351,6 +356,14 @@ test('la portada pasa a sus componentes y enlaza las páginas de su propio merca
     all('logos').map(block => block.items.map(item => item.name)),
     [['ISO'], ['Cámara de Comercio de Mujeres Peruanas']],
   )
+  assert.deepEqual(plan.sites.es.navigation, {
+    menu: [{ label: 'Tours a Machu Picchu', url: '/tours/', children: [{ label: 'Equis', url: '/tours/equis/' }] }],
+    secondaryMenu: [{ label: 'Empresa', url: '/tours/' }],
+    footerColumns: [
+      { title: 'Tours', links: [{ label: 'Tour equis', url: '/tours/equis/' }] },
+      { title: 'Información útil', links: [{ label: 'Guía', url: '/tours/' }] },
+    ],
+  })
   assert.match(plan.pending.find(item => item.locale === 'pt').reason, /^portada sin la copia/)
   assert.equal(homeOf('<p>Otra página</p>', 'es', same), null)
 })

@@ -17,12 +17,14 @@ import type { Block, Snapshot, SourceImage } from './types.ts'
  *   WORDPRESS_SNAPSHOT=./copia pnpm --filter @platform/cms wordpress:import
  *
  * WORDPRESS_DRY_RUN=true solo escribe el informe. WORDPRESS_ONLY=/blog/ limita la carga a las rutas
- * que empiezan así. El informe queda en la carpeta de la copia (`informe.json`).
+ * que empiezan así. WORDPRESS_NAVIGATION=true sustituye el menú y el pie de cada sitio por los de WordPress.
+ * El informe queda en la carpeta de la copia (`informe.json`).
  */
 const folder = process.env.WORDPRESS_SNAPSHOT
 if (!folder) throw new Error('Defina WORDPRESS_SNAPSHOT con la carpeta de la copia.')
 const dryRun = process.env.WORDPRESS_DRY_RUN === 'true'
 const only = process.env.WORDPRESS_ONLY
+const withNavigation = process.env.WORDPRESS_NAVIGATION === 'true'
 const system = { overrideAccess: true, context: { skipActivity: true } } as const
 /** Plantillas del contenido traído. Las que ya existan en el CMS se usan como estén. */
 const templates: Record<
@@ -324,6 +326,9 @@ try {
         page.blocks.some(block => block.blockType === 'page-cards' && block.source === 'manual')
       await create(wanted.filter(page => !linksOthers(page)))
       await create(wanted.filter(linksOthers))
+      const { navigation } = plan.sites[locale]
+      if (withNavigation && navigation)
+        await payload.update({ collection: 'sites', id: site.id, ...system, data: navigation })
     }
   }
 

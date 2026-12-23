@@ -1,7 +1,19 @@
 import { parse } from 'parse5'
 import type { IconName, Link, SiteLocale } from '@platform/contracts/content'
 import { convert, imagesOf, type Converted, type Links } from './convert.ts'
-import { attribute, byClass, byId, clean, elements, find, isElement, textOf, visible, type Element } from './html.ts'
+import {
+  attribute,
+  byClass,
+  byId,
+  calm,
+  clean,
+  elements,
+  find,
+  isElement,
+  textOf,
+  visible,
+  type Element,
+} from './html.ts'
 import type { Block, SourceImage, Warning } from './types.ts'
 
 /**
@@ -63,8 +75,6 @@ const logoNames: Record<string, string> = {
   'logo-ccc-1.png': 'Cámara de Comercio de Cusco',
 }
 
-/** «CONTROL DE CALIDAD» → «Control de calidad»: las mayúsculas son cosa del diseño. */
-const calm = (value: string) => (value === value.toUpperCase() ? value.charAt(0) + value.slice(1).toLowerCase() : value)
 const label = (node: Element) => calm(visible(node).replace(/\s*→$/, ''))
 
 /** Título en dos líneas: la primera, ligera; la segunda va en su propio `span`. */
