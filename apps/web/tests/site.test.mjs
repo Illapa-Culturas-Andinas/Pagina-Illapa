@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isExternal, marketOf, pathOf, siteId } from '../src/lib/site.ts'
+import { hrefOf, isExternal, marketOf, pathOf, siteId } from '../src/lib/site.ts'
 import { longDate, messagesFor, price } from '../src/lib/messages/index.ts'
 import { imageSrc, resolved } from '../src/lib/image.ts'
 
@@ -20,6 +20,21 @@ test('rutas e identificación de enlaces externos', () => {
   assert.equal(isExternal('https://wa.me/51'), true)
   assert.equal(isExternal('/tours/'), false)
   assert.equal(isExternal('mailto:a@b.c'), false)
+})
+
+test('un mercado publicado en una carpeta la antepone a sus enlaces internos, una sola vez', () => {
+  assert.equal(hrefOf('/tours/'), '/tours/', 'con dominio propio, nada cambia')
+  process.env.WEB_BASE_PATH = '/es'
+  try {
+    assert.equal(hrefOf('/tours/?page=2'), '/es/tours/?page=2')
+    assert.equal(hrefOf('/'), '/es/')
+    assert.equal(hrefOf('/es/tours/'), '/es/tours/')
+    assert.equal(hrefOf('/especiales/'), '/es/especiales/')
+    for (const outside of ['https://wa.me/51', '//cdn.example/a', '#faq', 'mailto:a@b.c'])
+      assert.equal(hrefOf(outside), outside)
+  } finally {
+    delete process.env.WEB_BASE_PATH
+  }
 })
 
 test('las imágenes se piden a la dirección pública del CMS', () => {

@@ -14,7 +14,7 @@ export async function previewUrl(data: { id?: unknown; site?: unknown }, req: Pa
     depth: 0,
     select: { url: true, siteId: true },
   })
-  const target = new URL(`/preview/${siteId}/`, new URL(url).origin)
+  const target = new URL(`${url.replace(/\/+$/, '')}/preview/${siteId}/`)
   target.searchParams.set('id', String(data.id))
   target.searchParams.set('token', previewToken(req.payload.secret, Number(data.id)))
   return target.toString()

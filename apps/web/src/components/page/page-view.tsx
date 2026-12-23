@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { longDate, messagesFor, type Messages } from '../../lib/messages'
-import { apiUrl, type Market } from '../../lib/site'
+import { apiUrl, hrefOf, type Market } from '../../lib/site'
 import { Blocks } from '../blocks'
 import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
@@ -21,7 +21,7 @@ function Breadcrumbs({ page, text }: { page: PublicPage; text: Messages }) {
         </li>
         {page.category && (
           <li>
-            <a href={page.category.path}>{page.category.title}</a>
+            <a href={hrefOf(page.category.path)}>{page.category.title}</a>
           </li>
         )}
         <li aria-current="page">{page.title}</li>
@@ -88,7 +88,7 @@ function Topics({ page, text }: { page: PublicPage; text: Messages }) {
       <ul>
         {page.topics.map(topic => (
           <li key={topic.path}>
-            <a href={topic.path}>{topic.title}</a>
+            <a href={hrefOf(topic.path)}>{topic.title}</a>
           </li>
         ))}
       </ul>
@@ -99,7 +99,7 @@ function Topics({ page, text }: { page: PublicPage; text: Messages }) {
 /** Paginación de un listado. Cada página es una dirección propia (`?page=2`) que se puede enlazar e indexar. */
 function Pagination({ page, text }: { page: PublicPage; text: Messages }) {
   const { page: current, totalPages } = page.pagination!
-  const href = (number: number) => (number === 1 ? page.path : `${page.path}?page=${number}`)
+  const href = (number: number) => hrefOf(number === 1 ? page.path : `${page.path}?page=${number}`)
   const numbers = Array.from({ length: totalPages }, (_, index) => index + 1).filter(
     number => number === 1 || number === totalPages || Math.abs(number - current) <= 2,
   )
@@ -138,7 +138,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
   const kind = kindOf(page.template)
   const startsWithHero = page.components[0]?.type === 'hero'
   const columns = layout.main.length > 0 || layout.aside.length > 0
-  const context: Omit<BlockContext, 'first' | 'placement'> = {
+  const context: Omit<BlockContext, 'first' | 'details' | 'placement'> = {
     market,
     text,
     apiUrl: apiUrl(),

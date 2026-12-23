@@ -33,6 +33,7 @@
     ".next/dev/types/**/*.ts",
     "scripts/**/*.ts",
     "seed/**/*.ts",
+    "wordpress/**/*.ts",
     "test/**/*.ts"
   ],
   "exclude": ["node_modules"]

@@ -1,0 +1,71 @@
+# Traer el contenido de WordPress
+
+La plataforma sustituye al sitio anterior en WordPress. Estos dos pasos traen lo publicado allí sin modificarlo:
+el primero lo copia a una carpeta y el segundo crea las páginas en el CMS.
+
+## 1. Copiar
+
+```bash
+pnpm --filter @platform/cms wordpress:snapshot https://sitio-anterior.example /ruta/copia /ruta/redirecciones.csv
+```
+
+Lee la API pública de WordPress y la cabecera de cada página; no necesita credenciales. Deja en la carpeta:
+
+- `snapshot.json`: textos, fechas, relación entre idiomas, imagen destacada, título y descripción para buscadores.
+- `html/`: cada página tal como se veía, para consultarla cuando WordPress ya no exista.
+
+El archivo de redirecciones es opcional (una por línea, `origen,destino`). Sirve para que los enlaces de los
+textos lleven directamente a la página final.
+
+## 2. Importar
+
+Hacen falta los tres sitios creados en el CMS, uno por idioma, con su «Dirección pública» definitiva: los enlaces
+entre idiomas se escriben con ella.
+
+```bash
+WORDPRESS_SNAPSHOT=/ruta/copia WORDPRESS_DRY_RUN=true pnpm --filter @platform/cms wordpress:import
+WORDPRESS_SNAPSHOT=/ruta/copia pnpm --filter @platform/cms wordpress:import
+```
+
+Con `WORDPRESS_DRY_RUN=true` solo escribe el informe. `WORDPRESS_ONLY=/blog/` limita la carga a esas rutas.
+Se puede repetir: una página que ya existe no se toca, aunque un editor la haya cambiado.
+
+Con `WORDPRESS_NAVIGATION=true` el menú, los enlaces secundarios y el pie de cada sitio se **sustituyen** por los de
+WordPress. Hace falta la primera vez: sin ellos, los atractivos, las políticas y otras páginas quedan sin ningún enlace y
+los buscadores dejan de visitarlas. Las secciones y páginas que nada enlaza se añaden al pie.
+
+- Cada página conserva su ruta sin el prefijo de idioma: `/es/blog/danzas/` pasa a `/blog/danzas/` en el sitio en español.
+- Las categorías salen de los tramos de esa ruta.
+- Las páginas hechas con el constructor visual (Oxygen) se leen de `html/`: las fichas de tour pasan a la plantilla
+  «Tour» con su precio, itinerario, incluidos y preguntas; los listados, a la plantilla «Listado»; el libro de
+  reclamaciones, a la suya; el resto, a texto e imágenes.
+- Las plantillas que falten se crean. Una «Tour» anterior necesita dos componentes «Texto» (detalles y «Antes de ir»):
+  si le falta uno, el paso se detiene antes de crear nada y dice cuál.
+- Las portadas pasan a la plantilla «Home» y sus tarjetas enlazan los tours de su propio mercado. Si el sitio ya tiene
+  portada, se queda la del CMS: para traer la de WordPress, borre antes la que hay. «Campañas» y «Testimonios» quedan
+  vacíos: el original no tenía campañas y sus opiniones eran de Tripadvisor.
+- Las páginas se publican. Que los buscadores las vean depende de `SITE_INDEXABLE`, no de este paso.
+- Las imágenes se suben una vez al CMS; ninguna queda servida desde WordPress.
+
+## Qué revisar en el informe
+
+`informe.json`, en la carpeta de la copia, enumera lo que necesita a una persona:
+
+| Aviso                                                                                | Qué hacer                                                                                                    |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `pending`                                                                            | Páginas vacías en WordPress o que no abrían al hacer la copia: no se importan                                |
+| `portada-ya-existe`                                                                  | El sitio tenía portada y no se ha tocado                                                                     |
+| `opiniones-sin-traer`                                                                | Las condiciones de Tripadvisor no dejan copiarlas: añadir el componente «Reseñas» a la plantilla             |
+| `tarjeta-omitida`                                                                    | La tarjeta de la portada llevaba a una página que no existe en ese idioma                                    |
+| `sin-precio`                                                                         | El tour no mostraba precio: se publica sin el componente «Precios» hasta que se escriba                      |
+| `precios-distintos`, `dias-no-coinciden`, `noches-dudosas`                           | La ficha original se contradice: comprobar el dato correcto                                                  |
+| `texto-perdido`                                                                      | Texto del original que no llegó a la página. En un tour, títulos del resumen distintos de los del itinerario |
+| `direccion-cambia`                                                                   | La dirección no cabe en el CMS y necesita una redirección                                                    |
+| `sin-datos-seo`                                                                      | La página no abría en WordPress: escribir su título y su descripción                                         |
+| `mapa-sin-coordenadas`                                                               | El mapa original solo tenía un nombre: poner latitud y longitud en el componente «Mapa»                      |
+| `imagen-sin-texto-alternativo`                                                       | Se usó el título de la página: escribir uno que describa la imagen                                           |
+| `enlace-roto`                                                                        | El enlace ya no llevaba a ninguna página                                                                     |
+| `imagenes-omitidas`                                                                  | La galería admite 24 imágenes; las demás quedan fuera                                                        |
+| `imagen-no-subida`, `contenido-incrustado`, `enlaces-en-tabla`, `imagenes-agrupadas` | Diferencias puntuales que conviene mirar en la página                                                        |
+
+Las redirecciones se cargan aparte, en **Redirecciones** (ver el [manual](MANUAL.md)).

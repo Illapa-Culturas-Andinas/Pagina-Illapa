@@ -12,9 +12,10 @@ import {
   pagePath,
   redirectSource,
   redirectTarget,
+  slugFrom,
   slugify,
 } from '../src/shared/paths.ts'
-import { parseRedirects } from '../src/collections/redirects/import.ts'
+import { parseRedirects, resolveRedirects } from '../src/collections/redirects/import.ts'
 import { contentEvents } from '../src/shared/platformEvents.ts'
 import { previewToken, validPreviewToken } from '../src/collections/pages/previewToken.ts'
 import { projectComponents } from '../src/catalog/index.ts'
@@ -94,6 +95,17 @@ test('quitar o cambiar una ranura no arrastra datos de otro componente; sin plan
     { id: 'a', component: 'hero' },
   ])
   assert.equal(slotsOf(null), null)
+})
+
+test('un slug escrito se respeta entero; el que sale del título se acorta', () => {
+  const long = 'como-llegar-a-machu-picchu-desde-cusco-en-tren-en-bus-o-caminando-guia-completa-para-viajeros-2025'
+  assert.equal(slugFrom(long, 'Otro título'), long)
+  assert.equal(slugFrom('', 'Cusco 7 días'), 'cusco-7-dias')
+  assert.equal(slugFrom(null, null), '')
+  const fromTitle = slugFrom(undefined, `${'a'.repeat(79)} resto del título`)
+  assert.equal(fromTitle, 'a'.repeat(79), 'sin guion al final')
+  assert.equal(slugFrom(fromTitle, 'x'), fromTitle, 'guardar de nuevo no cambia la ruta')
+  assert.equal(slugFrom('a'.repeat(300), '').length, 200)
 })
 
 test('las rutas se derivan de la categoría y el slug', () => {
@@ -675,6 +687,8 @@ test('redirecciones heredadas: cualquier dirección antigua, hacia este sitio o 
   )
   assert.equal(redirectSource('/a/../b/'), null)
   assert.equal(redirectSource('/con espacio/'), null)
+  for (const same of ['/atrações/raqchi', '/atrac\u0327o\u0303es/raqchi/', '/atra%c3%a7%C3%B5es/raqchi/'])
+    assert.equal(redirectSource(same), '/atra%C3%A7%C3%B5es/raqchi/', same)
   assert.equal(redirectTarget('/tours/cusco'), '/tours/cusco/')
   assert.equal(redirectTarget('https://nuevo.example/guia/x/'), 'https://nuevo.example/guia/x/')
   for (const bad of ['javascript:alert(1)', '//evil.example', 'ftp://x.example/a', 'https://'])
@@ -701,14 +715,41 @@ test('carga en bloque de redirecciones: una por línea, con las que no se entien
     ].join('\n'),
   )
   assert.deepEqual(rows, [
-    { from: '/es/blog/danzas/', to: 'https://es.example/cultura/danzas/' },
-    { from: '/tours/vieja/', to: '/tours/otra/' },
-    { from: '/pt/passeios/x/', to: 'https://pt.example/passeios/x/' },
+    { from: '/es/blog/danzas/', to: 'https://es.example/cultura/danzas/', line: 2 },
+    { from: '/tours/vieja/', to: '/tours/otra/', line: 9 },
+    { from: '/pt/passeios/x/', to: 'https://pt.example/passeios/x/', line: 4 },
   ])
   assert.deepEqual(
     rejected.map(item => item.line),
     [7, 8, 10],
     'la cabecera y los comentarios no cuentan como error; la última línea de un mismo origen gana',
+  )
+})
+
+test('cada redirección va directa a su destino final y las que forman un bucle no se cargan', () => {
+  const siteUrl = 'https://acme.example'
+  const resolve = (list, saved = [], published = []) => {
+    const parsed = parseRedirects(list.join('\n')).rows
+    const { rows, loops } = resolveRedirects(parsed, new Map(saved), siteUrl, new Set(published))
+    return { rows: Object.fromEntries(rows.map(row => [row.from, row.to])), loops }
+  }
+  assert.deepEqual(
+    resolve(['/a/,/b/', '/b/,https://acme.example/c/', '/c/,https://es.example/d/'], [['/x/', '/y/']]),
+    {
+      rows: { '/a/': 'https://es.example/d/', '/b/': 'https://es.example/d/', '/c/': 'https://es.example/d/' },
+      loops: [],
+    },
+    'una cadena se guarda en un solo salto, también si pasa por la dirección completa del sitio',
+  )
+  assert.deepEqual(resolve(['/a/,/b/'], [['/b/', '/c/']]).rows, { '/a/': '/c/' }, 'cuenta con las ya guardadas')
+  assert.deepEqual(resolve(['/a/,/b/', '/b/,/a/', '/ok/,/tours/']), { rows: { '/ok/': '/tours/' }, loops: [1, 2] })
+  assert.deepEqual(resolve(['/a/,/b/'], [['/b/', '/a/']]).loops, [1], 'un bucle con una ya guardada')
+  assert.deepEqual(resolve(['/a/,https://acme.example/a/']).loops, [1], 'hacia sí misma con dirección completa')
+  assert.deepEqual(resolve(['/a/,https://acme.example.org/a/']).loops, [], 'otro dominio no es este sitio')
+  assert.deepEqual(
+    resolve(['/a/,/b/'], [['/b/', '/c/']], ['/b/']).rows,
+    { '/a/': '/b/' },
+    'una página publicada es un destino final aunque quede una redirección antigua en su ruta',
   )
 })
 

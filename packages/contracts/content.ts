@@ -228,7 +228,8 @@ export type PublicPage = {
   image?: Image
   category?: { title: string; path: string }
   publishedAt?: string
-  seo: { title: string; description?: string; noindex: boolean }
+  /** `ownTitle`: el editor escribió el título para buscadores y se usa tal cual, sin añadirle la marca. */
+  seo: { title: string; ownTitle: boolean; description?: string; noindex: boolean }
   /** Quién firma el contenido y cuándo se revisó: se muestra y se declara a los buscadores. */
   author?: { name: string; role?: string }
   reviewedAt?: string

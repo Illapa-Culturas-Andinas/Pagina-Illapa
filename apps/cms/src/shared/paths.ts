@@ -1,14 +1,24 @@
 /** Rutas públicas: se derivan siempre en el servidor, nunca se escriben a mano. */
 
-export function slugify(value: string): string {
-  return value
+/** Largo de un slug sacado del título y de uno escrito a mano o traído del sitio anterior, que se respeta entero. */
+const titleSlugLength = 80
+const writtenSlugLength = 200
+
+const slugOf = (value: string, length: number) =>
+  value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-}
+    .replace(/^-+/, '')
+    .slice(0, length)
+    .replace(/-+$/, '')
+
+export const slugify = (value: string) => slugOf(value, titleSlugLength)
+
+/** El slug ya escrito tal cual; si no lo hay, uno corto a partir del título. */
+export const slugFrom = (written: string | null | undefined, title: string | null | undefined) =>
+  written ? slugOf(written, writtenSlugLength) : slugify(title ?? '')
 
 /** Primer segmento que la web reserva para sí misma. */
 export const reservedSegments = [
@@ -46,11 +56,13 @@ export function normalizePath(value: string): string | null {
 /**
  * Origen de una redirección. A diferencia de las rutas propias, admite lo que traían las
  * direcciones del sitio anterior (mayúsculas, puntos, extensiones como `.pdf`) y también una
- * dirección completa, de la que solo se toma la ruta. Siempre con barra final.
+ * dirección completa, de la que solo se toma la ruta. Las letras con acento se guardan como las
+ * envía el navegador (`ç` → `%C3%A7`), para que coincidan escritas de una forma u otra. Siempre
+ * con barra final.
  */
 export function redirectSource(value: string): string | null {
-  let path = value.trim()
-  if (path.length > 600 || /[\\\u0000-\u001f]/.test(path)) return null
+  let path = value.trim().normalize('NFC')
+  if (path.length > 600 || /[\\\u0000-\u001f\p{Surrogate}]/u.test(path)) return null
   if (/^https?:\/\//i.test(path)) {
     try {
       path = new URL(path).pathname
@@ -58,7 +70,12 @@ export function redirectSource(value: string): string | null {
       return null
     }
   }
-  const segments = path.split(/[?#]/)[0].split('/').filter(Boolean)
+  const segments = path
+    .split(/[?#]/)[0]
+    .replace(/%[0-9a-f]{2}/gi, code => code.toUpperCase())
+    .replace(/[^\s\u0000-\u007f]+/g, encodeURIComponent)
+    .split('/')
+    .filter(Boolean)
   if (segments.some(segment => segment === '.' || segment === '..' || !/^[A-Za-z0-9._~%@+,()-]+$/.test(segment))) {
     return null
   }

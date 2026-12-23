@@ -272,7 +272,7 @@ try {
           slots: template.slots.map(component => ({ component })),
         },
       })
-      templateDocs[template.key] = { id: doc.id, slots: doc.slots }
+      templateDocs[template.key] = { id: doc.id, slots: doc.slots ?? [] }
     }
     const ids: Record<string, Id> = {}
     for (const definition of siteDefinitions)

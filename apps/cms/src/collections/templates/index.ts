@@ -102,8 +102,6 @@ export const Templates: CollectionConfig = {
       name: 'slots',
       label: l('Componentes', 'Components', 'Componentes'),
       type: 'array',
-      required: true,
-      minRows: 1,
       maxRows: 40,
       labels: {
         singular: l('Componente', 'Component', 'Componente'),
@@ -112,9 +110,9 @@ export const Templates: CollectionConfig = {
       admin: {
         components: { RowLabel: '/admin/templates/SlotLabel#SlotLabel' },
         description: l(
-          'Arrastre para cambiar el orden. Quitar un componente lo retira de todas las páginas de esta plantilla.',
-          'Drag to change the order. Removing a component removes it from every page of this template.',
-          'Arraste para mudar a ordem. Remover um componente o retira de todas as páginas deste modelo.',
+          'Arrastre para cambiar el orden. Quitar un componente lo retira de todas las páginas de esta plantilla. Sin ninguno, cada página compone los suyos.',
+          'Drag to change the order. Removing a component removes it from every page of this template. With none, each page arranges its own.',
+          'Arraste para mudar a ordem. Remover um componente o retira de todas as páginas deste modelo. Sem nenhum, cada página compõe os seus.',
         ),
       },
       fields: [

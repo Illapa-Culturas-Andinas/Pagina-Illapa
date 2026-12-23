@@ -9,7 +9,7 @@ const base = {
   path: '/tours/cusco/',
   url: 'https://acme.example/es/tours/cusco/',
   template: 'tour',
-  seo: { title: 'Cusco', description: 'Siete días', noindex: false },
+  seo: { title: 'Cusco', ownTitle: false, description: 'Siete días', noindex: false },
   alternates: [],
   category: { title: 'Tours', path: '/tours/' },
   image: { url: '/m/a.webp', alt: '', width: 1, height: 1 },

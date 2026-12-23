@@ -10,13 +10,13 @@ export type Block = { blockType: string; slotId?: string | null; id?: string | n
 
 /** Un bloque por ranura, en el orden de la plantilla. Conserva los datos que la página
  * ya tenía en esa ranura; una ranura nueva (o que cambió de componente) llega vacía.
- * Sin plantilla, la página es libre y sus bloques se devuelven tal cual. */
+ * Sin plantilla, o con una que no fija componentes, la página es libre y sus bloques se devuelven tal cual. */
 export function arrange(
   blocks: readonly Block[] | null | undefined,
   slots: readonly Slot[] | null | undefined,
 ): Block[] {
   const own = blocks ?? []
-  if (!slots) return [...own]
+  if (!slots?.length) return [...own]
   const bySlot = new Map<string, Block>()
   for (const block of own) if (block.slotId && !bySlot.has(block.slotId)) bySlot.set(block.slotId, block)
   return slots.map(slot => {

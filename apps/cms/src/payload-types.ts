@@ -736,7 +736,13 @@ export interface Page {
     reviewedAt?: string | null;
   };
   seo?: {
+    /**
+     * Up to about 60 characters shows in full on Google. Used as written; when empty, the page title plus the brand is used.
+     */
     title?: string | null;
+    /**
+     * Up to about 155 characters shows in full on Google.
+     */
     description?: string | null;
     noindex?: boolean | null;
   };
@@ -782,36 +788,38 @@ export interface Template {
   key?: string | null;
   description?: string | null;
   /**
-   * Drag to change the order. Removing a component removes it from every page of this template.
+   * Drag to change the order. Removing a component removes it from every page of this template. With none, each page arranges its own.
    */
-  slots: {
-    component:
-      | 'hero'
-      | 'rich-text'
-      | 'stats'
-      | 'logos'
-      | 'features'
-      | 'page-cards'
-      | 'cta'
-      | 'tour-facts'
-      | 'list'
-      | 'itinerary'
-      | 'includes'
-      | 'gallery'
-      | 'faq'
-      | 'image'
-      | 'contact'
-      | 'testimonials'
-      | 'pricing'
-      | 'map'
-      | 'video'
-      | 'table'
-      | 'data-list'
-      | 'team'
-      | 'campaigns'
-      | 'reviews';
-    id?: string | null;
-  }[];
+  slots?:
+    | {
+        component:
+          | 'hero'
+          | 'rich-text'
+          | 'stats'
+          | 'logos'
+          | 'features'
+          | 'page-cards'
+          | 'cta'
+          | 'tour-facts'
+          | 'list'
+          | 'itinerary'
+          | 'includes'
+          | 'gallery'
+          | 'faq'
+          | 'image'
+          | 'contact'
+          | 'testimonials'
+          | 'pricing'
+          | 'map'
+          | 'video'
+          | 'table'
+          | 'data-list'
+          | 'team'
+          | 'campaigns'
+          | 'reviews';
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }

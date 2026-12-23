@@ -72,6 +72,8 @@
   .itinerary > li > p {
     max-width: 68ch;
     font-size: var(--text-base);
+    /* El editor separa los párrafos con saltos de línea. */
+    white-space: pre-line;
   }
 
   .itinerary__images {
