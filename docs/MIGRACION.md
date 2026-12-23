@@ -37,7 +37,9 @@ Se puede repetir: una página que ya existe no se toca, aunque un editor la haya
   reclamaciones, a la suya; el resto, a texto e imágenes.
 - Las plantillas que falten se crean. Una «Tour» anterior necesita dos componentes «Texto» (detalles y «Antes de ir»):
   si le falta uno, el paso se detiene antes de crear nada y dice cuál.
-- Las portadas no se importan: se componen en el panel.
+- Las portadas pasan a la plantilla «Home» y sus tarjetas enlazan los tours de su propio mercado. Si el sitio ya tiene
+  portada, se queda la del CMS: para traer la de WordPress, borre antes la que hay. «Campañas» y «Testimonios» quedan
+  vacíos: el original no tenía campañas y sus opiniones eran de Tripadvisor.
 - Las páginas se publican. Que los buscadores las vean depende de `SITE_INDEXABLE`, no de este paso.
 - Las imágenes se suben una vez al CMS; ninguna queda servida desde WordPress.
 
@@ -47,7 +49,10 @@ Se puede repetir: una página que ya existe no se toca, aunque un editor la haya
 
 | Aviso                                                                                | Qué hacer                                                                                                    |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `pending`                                                                            | Portadas, páginas vacías en WordPress y páginas que no abrían al hacer la copia: no se importan              |
+| `pending`                                                                            | Páginas vacías en WordPress o que no abrían al hacer la copia: no se importan                                |
+| `portada-ya-existe`                                                                  | El sitio tenía portada y no se ha tocado                                                                     |
+| `opiniones-sin-traer`                                                                | Las condiciones de Tripadvisor no dejan copiarlas: añadir el componente «Reseñas» a la plantilla             |
+| `tarjeta-omitida`                                                                    | La tarjeta de la portada llevaba a una página que no existe en ese idioma                                    |
 | `sin-precio`                                                                         | El tour no mostraba precio: se publica sin el componente «Precios» hasta que se escriba                      |
 | `precios-distintos`, `dias-no-coinciden`, `noches-dudosas`                           | La ficha original se contradice: comprobar el dato correcto                                                  |
 | `texto-perdido`                                                                      | Texto del original que no llegó a la página. En un tour, títulos del resumen distintos de los del itinerario |

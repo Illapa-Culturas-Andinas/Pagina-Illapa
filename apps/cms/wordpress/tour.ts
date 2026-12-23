@@ -1,19 +1,21 @@
 import { parse, serialize } from 'parse5'
 import type { SiteLocale } from '@platform/contracts/content'
-import { convert, originalImage, type Converted, type Links } from './convert.ts'
+import { convert, imagesOf, type Converted, type Links } from './convert.ts'
 import {
   attribute,
+  byClass,
+  byId,
   childrenOf,
   clean,
+  elements,
   find,
-  hasClass,
   isElement,
-  select,
   textOf,
+  visible,
   wordsLost,
   type Element,
 } from './html.ts'
-import type { Block, ItineraryDay, SourceImage, Warning } from './types.ts'
+import type { Block, ItineraryDay, Warning } from './types.ts'
 
 /**
  * Lee la ficha de un tour hecha con el constructor visual (Oxygen). Su contenido no está en el editor
@@ -62,24 +64,11 @@ const texts = {
 const maxDayImages = 6
 const maxGallery = 24
 
-const visible = (node?: Element) => (node ? clean(textOf(node)) : '')
-const byClass = (node: Element | undefined, name: string) => (node ? select(node, item => hasClass(item, name)) : [])
-const byId = (node: Element | undefined, id: string) =>
-  node ? select(node, item => attribute(item, 'id') === id)[0] : undefined
-const elements = (node?: Element) => (node ? childrenOf(node).filter(isElement) : [])
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const same = (one: string, other: string) => !wordsLost(one, other).length && !wordsLost(other, one).length
 
 /** `1.320` y `1,420` son miles: ningún precio de las fichas lleva decimales. */
 const amount = (value: string) => Number(value.replace(/[.,](?=\d{3}\b)/g, '').match(/\d+/)?.[0]) || undefined
-
-const imagesOf = (node: Element | undefined): SourceImage[] => {
-  const found = (node ? find(node, ['img']) : []).flatMap(img => {
-    const src = attribute(img, 'src') ?? ''
-    return /^https:/.test(src) ? [{ url: originalImage(src), alt: clean(attribute(img, 'alt') ?? '') }] : []
-  })
-  return found.filter((image, index) => found.findIndex(item => item.url === image.url) === index)
-}
 
 /** Texto de un bloque con formato, un párrafo por línea. */
 const paragraphs = (nodes: Element[]) =>

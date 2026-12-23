@@ -23,6 +23,15 @@ const base = { direction: 'ltr', format: '', indent: 0, version: 1 }
 /** La imagen original: WordPress enlaza copias reducidas (`foto-300x176.webp`). */
 export const originalImage = (url: string) => url.replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]+$)/i, '')
 
+/** Imágenes de un trozo de página, sin repetir. */
+export const imagesOf = (node: Element | undefined): SourceImage[] => {
+  const found = (node ? find(node, ['img']) : []).flatMap(img => {
+    const src = attribute(img, 'src') ?? ''
+    return /^https:/.test(src) ? [{ url: originalImage(src), alt: clean(attribute(img, 'alt') ?? '') }] : []
+  })
+  return found.filter((image, index) => found.findIndex(item => item.url === image.url) === index)
+}
+
 /** Una lista de un solo elemento con varios párrafos dentro no es una lista: envuelve el texto entero. */
 const isWrapper = (list: Element) => find(list, ['li']).length === 1 && find(list, ['p']).length > 2
 

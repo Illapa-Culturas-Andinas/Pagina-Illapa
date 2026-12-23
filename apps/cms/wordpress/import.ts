@@ -40,6 +40,7 @@ const templates: Record<
     name: 'Listado',
     description: 'Portada de una categoría: título, introducción y tarjetas de sus páginas.',
   },
+  home: fromSeed('home'),
   tour: fromSeed('tour'),
   claims: fromSeed('claims'),
 }
@@ -268,6 +269,8 @@ try {
                 const found = await payload.count({ collection: 'pages', ...system, where: at(page.path) })
                 if (found.totalDocs) {
                   totals.yaExistian++
+                  if (page.template === 'home')
+                    problems.push({ source: page.source, kind: 'portada-ya-existe', detail: 'se deja la del CMS' })
                   continue
                 }
                 const { id: template, slots } = ready.get(page.template)!
@@ -283,7 +286,8 @@ try {
                   draft: false,
                   data: {
                     title: page.title,
-                    slug: page.slug,
+                    slug: page.slug || undefined,
+                    home: page.template === 'home',
                     site: site.id,
                     template,
                     category: page.category ? ids.get(page.category) : undefined,

@@ -1,4 +1,4 @@
-import type { SiteLocale } from '@platform/contracts/content'
+import type { IconName, Link, SiteLocale } from '@platform/contracts/content'
 
 /** Una publicación de WordPress tal como la guarda la copia (`snapshot.ts`). */
 export type Entry = {
@@ -36,13 +36,24 @@ export type SourceImage = { url: string; alt: string }
 
 /** Bloque ya convertido. Las imágenes se nombran por su dirección; `import.ts` las cambia por su archivo. */
 export type Block =
-  | { blockType: 'rich-text'; heading?: string; body: LexicalNode[] }
+  | { blockType: 'rich-text'; kicker?: string; heading?: string; body: LexicalNode[] }
   | { blockType: 'image'; image: SourceImage; caption?: string }
   | { blockType: 'gallery'; heading?: string; images: SourceImage[] }
   | { blockType: 'table'; columns: string[]; rows: string[][] }
   | { blockType: 'video'; url: string; title?: string }
   | { blockType: 'map'; latitude: number; longitude: number; zoom: number }
-  | { blockType: 'hero'; heading: string; text?: string; image?: SourceImage }
+  | { blockType: 'hero'; heading: string; text?: string; image?: SourceImage; buttons?: Link[] }
+  | { blockType: 'stats'; items: { value: string; label: string; text?: string; icon?: IconName }[] }
+  | { blockType: 'logos'; heading?: string; items: { name: string; image: SourceImage }[] }
+  | { blockType: 'cta'; heading: string; text?: string; button?: Link; image?: SourceImage }
+  | {
+      blockType: 'features'
+      style: 'overlay' | 'cards'
+      kicker?: string
+      heading?: string
+      text?: string
+      items: { title: string; text?: string; image?: SourceImage; link?: Link }[]
+    }
   | {
       blockType: 'tour-facts'
       days?: number
@@ -67,8 +78,11 @@ export type Block =
   | { blockType: 'contact'; advisorName?: string; advisorRole?: string; advisorImage?: SourceImage }
   | ({
       blockType: 'page-cards'
+      kicker?: string
       heading?: string
       text?: string
+      badge?: string
+      more?: Link
       style: 'tours' | 'posts'
       layout: 'grid' | 'carousel'
     } & CardSource)

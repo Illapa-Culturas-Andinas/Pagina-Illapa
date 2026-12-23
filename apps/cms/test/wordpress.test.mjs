@@ -4,6 +4,7 @@ import { arrange } from '../src/collections/pages/composition.ts'
 import { richText } from '../src/catalog/shared/richText.ts'
 import { convert, missingWords, originalImage } from '../wordpress/convert.ts'
 import { builderPage } from '../wordpress/builder.ts'
+import { homeOf } from '../wordpress/home.ts'
 import { linker, locate, planImport } from '../wordpress/plan.ts'
 import { placeIn } from '../wordpress/slots.ts'
 import { tourOf } from '../wordpress/tour.ts'
@@ -304,4 +305,52 @@ test('un listado se mantiene solo si muestra su propia categoría', () => {
     plan.pending.map(item => item.path),
     ['/vacia/'],
   )
+})
+
+const homeHtml = tour => `<!doctype html><body>
+  <section class="sliderHome"><img src="${uploads}/portada.webp" alt="Portada"><h1>Descubre Perú</h1><p>Viajes.</p>
+    <a class="btnHero" href="https://wa.example/1">CONTÁCTANOS</a></section>
+  <section id="nextSeccion"><h2>Viaja con<span><br>Illapa</span></h2><div class="ct-text-block">Una agencia &amp; más.</div>
+    <div id="div_block-43786-8560"><div><div class="ct-text-block">+10</div><div class="ct-text-block">Rutas</div></div></div>
+    <div class="slide-track"><img src="${uploads}/iso.webp" alt="ISO"><img src="${uploads}/iso.webp" alt=""></div></section>
+  <section id="section-15170-8560"><h2>Tours<span>Más vendidos</span></h2></section>
+  <section id="section-19156-8560"><div class="oxy-dynamic-list"><a href="${tour}">Ver</a><a href="${tour}">Ver</a></div>
+    <a href="${origin}/es/tours/">Ver todos →</a></section>
+  <section><div><div><div class="ct-text-block">Socios</div><img src="${uploads}/ccmp2.jpg"><img src="${uploads}/adorno.png"></div></div></section>
+</body>`
+
+test('la portada pasa a sus componentes y enlaza las páginas de su propio mercado', () => {
+  const entry = (id, locale, url, translations, html = '<p>Texto</p>') => ({
+    ...{ id, type: 'page', locale, url: `${origin}${url}`, title: `P${id}`, html, publishedAt: '2026-01-01T00:00:00Z' },
+    translations,
+  })
+  const tours = { en: 10, es: 11 }
+  const snapshot = {
+    ...{ origin, takenAt: '', sections: [], redirects: [] },
+    entries: [
+      entry(1, 'es', '/es/', { es: 1 }, ''),
+      entry(2, 'pt', '/pt/', { pt: 2 }, ''),
+      entry(10, 'en', '/tours/x/', tours),
+      entry(11, 'es', '/es/tours/equis/', tours),
+      entry(12, 'es', '/es/tours/', { es: 12 }),
+    ],
+  }
+  const urls = { en: 'https://en.example', es: 'https://es.example', pt: 'https://pt.example' }
+  const plan = planImport(snapshot, urls, id => (id === 1 ? homeHtml(`${origin}/tours/x/`) : undefined))
+  const home = plan.sites.es.pages.find(page => page.path === '/')
+  assert.equal(home.template, 'home')
+  assert.equal(home.category, null)
+  const all = type => home.blocks.filter(block => block.blockType === type)
+  assert.deepEqual(all('hero')[0].buttons, [{ label: 'Contáctanos', url: 'https://wa.example/1' }])
+  assert.deepEqual([all('rich-text')[0].kicker, all('rich-text')[0].heading], ['Viaja con', 'Illapa'])
+  assert.deepEqual(all('stats')[0].items[0], { value: '+10', label: 'Rutas', text: undefined, icon: 'travelers' })
+  const [cards] = all('page-cards')
+  assert.deepEqual(cards.pages, ['/tours/equis/'], 'la tarjeta en inglés lleva al tour en español, una sola vez')
+  assert.deepEqual(cards.more, { label: 'Ver todos', url: '/tours/' })
+  assert.deepEqual(
+    all('logos').map(block => block.items.map(item => item.name)),
+    [['ISO'], ['Cámara de Comercio de Mujeres Peruanas']],
+  )
+  assert.match(plan.pending.find(item => item.locale === 'pt').reason, /^portada sin la copia/)
+  assert.equal(homeOf('<p>Otra página</p>', 'es', same), null)
 })

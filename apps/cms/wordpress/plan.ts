@@ -2,6 +2,7 @@ import type { SiteLocale } from '@platform/contracts/content'
 import { slugFrom } from '../src/shared/paths.ts'
 import { builderPage, type BuilderPage } from './builder.ts'
 import { blocksText, convert, missingWords, type Converted, type Links } from './convert.ts'
+import { homeOf } from './home.ts'
 import { tourOf } from './tour.ts'
 import type { Block, CardSource, Entry, Snapshot, SourceImage, Warning } from './types.ts'
 
@@ -10,7 +11,7 @@ import type { Block, CardSource, Entry, Snapshot, SourceImage, Warning } from '.
  * de la dirección, y una página por publicación con la misma ruta que tenía. Función pura.
  */
 export type PlannedCategory = { path: string; slug: string; parent: string | null; title: string; description?: string }
-export type TemplateKey = 'article' | 'tour' | 'category' | 'claims'
+export type TemplateKey = 'home' | 'article' | 'tour' | 'category' | 'claims'
 export type PlannedPage = {
   id: number
   locale: SiteLocale
@@ -160,16 +161,28 @@ export function planImport(
     return place ? [{ entry, ...place }] : []
   })
   const byKey = new Map(placed.map(item => [keyOf(item), item]))
+  const byId = new Map(placed.map(item => [item.entry.id, item]))
 
   for (const locale of locales) {
     const links = linker(snapshot, locale, siteUrls)
     const own = placed.filter(item => item.locale === locale)
+    /** La portada enlaza tours de otro idioma: aquí, cada tarjeta lleva a la misma página del propio mercado. */
+    const homeLinks: Links = href => {
+      const place = locate(href, snapshot.origin)
+      const translated = place && byKey.get(keyOf(place))?.entry.translations[locale]
+      return links(byId.get(translated ?? 0)?.entry.url ?? href)
+    }
+    const homeContent = (html?: string): Content | null => {
+      const home = html ? homeOf(html, locale, homeLinks) : null
+      return home && { ...home, template: 'home' }
+    }
     const ready = own.flatMap(({ entry, path }) => {
-      const content = path === '/' ? null : contentOf(entry, htmlOf(entry.id), links)
+      const html = htmlOf(entry.id)
+      const content = path === '/' ? homeContent(html) : contentOf(entry, html, links)
       if (content) return [{ entry, path, content }]
       const reason =
         path === '/'
-          ? 'es la portada'
+          ? 'portada sin la copia de su página o con otra estructura: compóngala en el panel'
           : entry.seo
             ? 'vacía: ni el editor ni la página publicada tienen contenido'
             : 'no abría al hacer la copia y su contenido no está en el editor'
@@ -220,7 +233,7 @@ export function planImport(
       })
 
     for (const { entry, path, content } of ready) {
-      const slug = path.split('/').filter(Boolean).at(-1)!
+      const slug = path.split('/').filter(Boolean).at(-1) ?? ''
       const categoryIndex = paths.has(path)
       const { warnings, template, listing } = content
       const blocks = listing ? listingOf(listing, entry, path) : content.blocks

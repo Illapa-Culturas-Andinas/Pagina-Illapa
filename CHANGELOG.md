@@ -10,7 +10,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - Un mercado puede publicarse en una carpeta de un dominio compartido (`/es/`), con su propia imagen de la web (`docs/OPERACION.md`).
 - Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
-- El importador también trae las páginas hechas con el constructor visual: fichas de tour como componentes (precio, itinerario, incluidos, preguntas), listados, legales, proyectos y libro de reclamaciones.
+- El importador también trae las páginas hechas con el constructor visual: portadas, fichas de tour como componentes (precio, itinerario, incluidos, preguntas), listados, legales, proyectos y libro de reclamaciones.
 - Una plantilla sin componentes deja que cada página componga los suyos.
 - Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas.
