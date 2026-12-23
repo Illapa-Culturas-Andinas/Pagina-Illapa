@@ -15,7 +15,7 @@
 
   /* Tarjeta: toda ella se puede pulsar gracias al enlace del título. */
   .cards--tours {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
     gap: 1.5rem;
   }
 
@@ -25,7 +25,7 @@
     grid-template-rows: auto 1fr;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
     background: var(--white);
     transition:
       translate 0.35s var(--ease),
@@ -84,7 +84,7 @@
     top: 1.1rem;
     padding: 0.4rem 0.8rem;
     border-radius: 999px;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     line-height: 1.3;
   }
@@ -113,7 +113,7 @@
   }
 
   .card__kicker {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -196,7 +196,7 @@
 
   .card--post .card__media {
     aspect-ratio: 16 / 10;
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
   }
 
   .card--post .card__body {
@@ -239,13 +239,9 @@
   .page__full .cards.cards--posts .card {
     display: flex;
     align-items: flex-end;
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
     background: var(--brand-deep);
     isolation: isolate;
-  }
-
-  .page__full .cards.cards--posts .card:first-child:nth-last-child(n + 3) {
-    grid-row: span 2;
   }
 
   .page__full .cards.cards--posts .card:hover {
@@ -270,7 +266,7 @@
 
   .page__full .cards.cards--posts .card__body {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
     gap: 0.35rem 1rem;
     width: 100%;
@@ -306,9 +302,86 @@
     font-size: 1.35rem;
   }
 
+  /* Un solo tour en la fila: tarjeta apaisada, con la foto a la izquierda. */
+  @media (width >= 48rem) {
+    .cards-carousel .card--tour:only-child {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      grid-template-rows: auto;
+    }
+
+    .cards-carousel .card--tour:only-child .card__media {
+      aspect-ratio: auto;
+      min-height: clamp(20rem, 30vw, 28rem);
+    }
+
+    .cards-carousel .card--tour:only-child .card__media img {
+      position: absolute;
+      inset: 0;
+    }
+
+    .cards-carousel .card--tour:only-child .card__body {
+      gap: 0.9rem;
+      padding: clamp(1.75rem, 3.5vw, 3.25rem);
+    }
+
+    .cards-carousel .card--tour:only-child .card__title {
+      font-size: var(--text-xl);
+      font-weight: 400;
+    }
+
+    /* Dos tours se reparten la fila (en un listado con filtros no: cambiarían de tamaño al filtrar). */
+    .page__full .cards.cards--tours:not(.filters ~ .cards) {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    }
+
+    /* Dos por fila: fotos más apaisadas para que la tarjeta no crezca demasiado. */
+    .page__full .cards.cards--tours:not(.filters ~ .cards) > .card:first-child:nth-last-child(2) .card__media,
+    .page__full .cards.cards--tours:not(.filters ~ .cards) > .card:first-child:nth-last-child(2) + .card .card__media,
+    .cards-carousel .card:first-child:nth-last-child(2) .card__media,
+    .cards-carousel .card:first-child:nth-last-child(2) + .card .card__media {
+      aspect-ratio: 16 / 9;
+    }
+
+    .page__full .cards.cards--posts:has(> :only-child) {
+      grid-auto-rows: clamp(20rem, 32vw, 30rem);
+    }
+
+    .page__full .cards.cards--posts .card:only-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Mismo reparto que el mosaico de «features»: sin huecos en tableta ni en escritorio. */
+  @media (40rem <= width < 64rem) {
+    .page__full .cards.cards--posts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .page__full .cards.cards--posts .card:first-child:nth-last-child(odd) {
+      grid-column: span 2;
+    }
+  }
+
   @media (width >= 64rem) {
     .page__full .cards.cards--posts {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .page__full .cards.cards--posts:has(> :last-child:nth-child(2)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .page__full .cards.cards--posts .card:first-child:nth-last-child(n + 3) {
+      grid-row: span 2;
+    }
+
+    .page__full .cards.cards--posts .card:first-child:nth-last-child(3),
+    .page__full .cards.cards--posts .card:last-child:nth-child(3n + 4) {
+      grid-column: span 2;
+    }
+
+    .page__full .cards.cards--posts .card:last-child:nth-child(3n + 6) {
+      grid-column: span 3;
     }
   }
 
@@ -328,7 +401,7 @@
   }
 
   /* Tras la portada del listado, la tarjeta se apoya en su borde inferior. */
-  .page--listing .hero + .block-page-cards {
+  .page--listing .hero + .block-page-cards:has(.filters) {
     padding-top: 0;
   }
 
@@ -409,7 +482,7 @@
 
   .filters__label {
     margin-inline-end: 0.5rem;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -417,6 +490,7 @@
   }
 
   .filters__chip {
+    min-height: var(--tap);
     padding: 0.55rem 1.15rem;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -449,6 +523,7 @@
   }
 
   .filters__clear {
+    min-height: var(--tap);
     margin-inline-start: auto;
     padding: 0.4rem 0;
     border: 0;
@@ -496,8 +571,19 @@
       margin-top: -2.5rem;
     }
 
-    .filters__label {
-      flex-basis: 100%;
+    /* Las duraciones se deslizan en una sola fila en vez de ocupar media pantalla. */
+    .filters__chips {
+      flex-wrap: nowrap;
+      margin-inline: -1.1rem;
+      padding-inline: 1.1rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .filters__chip,
+    .filters__label,
+    .filters__clear {
+      flex: none;
     }
 
     .filters__select {
@@ -516,7 +602,7 @@
   /* A todo el ancho: título a la izquierda y «ver todos» a la derecha, como enlace de texto. */
   .page__full > .block-page-cards > .wrap {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 2rem;
   }
 
@@ -575,8 +661,9 @@
       margin: 1.5rem 0 0;
     }
 
-    .cards-carousel {
-      --carousel-item: 80%;
+    .cards-carousel,
+    .cards-carousel.cards--tours {
+      --carousel-item: min(82%, 20rem);
     }
   }
 }

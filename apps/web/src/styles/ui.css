@@ -57,7 +57,7 @@
     justify-content: flex-start;
     margin-bottom: 0.6rem;
     font-family: var(--font-body);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.14em;
     line-height: 1.4;
@@ -231,9 +231,10 @@
   .field textarea,
   .field select {
     width: 100%;
-    padding: 0.55rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    min-height: 3rem;
+    padding: 0.65rem 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--line));
+    border-radius: 0.75rem;
     background: var(--white);
     font-weight: 400;
     transition:
@@ -303,6 +304,41 @@
     cursor: default;
   }
 
+  /* En pantallas táctiles el carrusel llega hasta los bordes y asoma la tarjeta siguiente: se desliza
+   * con el dedo, así que en teléfonos sobran los botones. */
+  @media (width < 62rem) {
+    .carousel__track {
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      scroll-padding-inline: var(--gutter);
+    }
+  }
+
+  /* Si todas las tarjetas caben, se reparten el ancho: una fila corta no deja un hueco a la derecha.
+   * Los carruseles de cuatro por vista llenan la fila con hasta cuatro; los de tres, con hasta tres. */
+  @media (width >= 48rem) {
+    .carousel__track:not(:has(> :nth-child(3))) {
+      grid-auto-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (width >= 64rem) {
+    .carousel__track:not(:has(> :nth-child(4))),
+    .feature-cards .carousel__track:not(:has(> :nth-child(5))) {
+      grid-auto-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (width < 48rem) {
+    .carousel__track:has(> :only-child) {
+      grid-auto-columns: 100%;
+    }
+
+    .carousel__button {
+      display: none;
+    }
+  }
+
   /* Texto enriquecido */
   .prose > * + * {
     margin-top: 0.9em;
@@ -320,7 +356,8 @@
   }
 
   .prose h2 {
-    font-size: var(--text-xl);
+    font-size: clamp(1.45rem, 1.25rem + 0.8vw, 2rem);
+    font-weight: 500;
   }
 
   .prose h3,

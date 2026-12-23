@@ -64,8 +64,8 @@
   }
 
   .itinerary > li > h3 {
-    font-size: var(--text-xl);
-    font-weight: 400;
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem);
+    font-weight: 500;
     color: var(--ink);
   }
 
@@ -85,6 +85,20 @@
     aspect-ratio: 4 / 3;
     border-radius: var(--radius-lg);
     object-fit: cover;
+  }
+
+  /* Una o dos fotos llenan el ancho en vez de quedar en miniatura. */
+  .itinerary__images:has(> :only-child) {
+    grid-template-columns: 1fr;
+  }
+
+  .itinerary__images > :only-child,
+  .itinerary__images > :only-child img {
+    aspect-ratio: 21 / 9;
+  }
+
+  .itinerary__images:has(> :last-child:nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .itinerary__label {
@@ -130,7 +144,29 @@
     color: var(--ink);
   }
 
+  /* Teléfono: los datos del día en dos columnas, para que cada jornada no se alargue. */
   @media (width < 40rem) {
+    .itinerary__details {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem 0.75rem;
+    }
+
+    .itinerary__details > div {
+      align-content: start;
+      column-gap: 0.55rem;
+    }
+
+    .itinerary__details .icon {
+      font-size: 1.25rem;
+    }
+
+    .itinerary__details dt {
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
     .itinerary__images {
       grid-template-columns: repeat(2, 1fr);
     }

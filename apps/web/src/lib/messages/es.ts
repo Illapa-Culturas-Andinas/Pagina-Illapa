@@ -2,6 +2,7 @@ import type { Messages } from './en.ts'
 
 export const es: Messages = {
   menu: 'Menú',
+  closeMenu: 'Cerrar menú',
   skip: 'Ir al contenido',
   home: 'Inicio',
   breadcrumb: 'Ruta de navegación',

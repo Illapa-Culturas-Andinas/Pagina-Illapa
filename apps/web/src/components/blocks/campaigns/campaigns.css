@@ -2,7 +2,7 @@
   /* Cabecera de la sección: título a la izquierda y la introducción a la derecha. */
   .block-campaigns .wrap {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
     column-gap: 2rem;
   }
@@ -40,7 +40,7 @@
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     overflow: hidden;
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--brand) 7%, var(--white));
   }
 
@@ -81,8 +81,8 @@
   }
 
   .campaign__body {
-    display: grid;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
     gap: 1.1rem;
     padding: clamp(1.25rem, 2.5vw, 1.75rem);
   }
@@ -93,7 +93,7 @@
   }
 
   .campaign__kicker {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -123,9 +123,10 @@
 
   /* Salida, modalidad y disponibilidad en columnas compactas. */
   .campaign__facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    gap: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
     margin: 0;
     padding-block: 0.9rem;
     border-block: 1px solid rgb(29 26 21 / 8%);
@@ -140,7 +141,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -190,7 +191,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    margin-top: 0.25rem;
+    margin-top: auto;
   }
 
   .campaign__price {
@@ -215,7 +216,7 @@
   }
 
   .campaign__actions .button {
-    min-height: 2.6rem;
+    min-height: var(--tap);
     padding: 0.55rem 1.1rem;
   }
 
@@ -247,6 +248,14 @@
     .campaign__media {
       min-height: 0;
       aspect-ratio: 16 / 10;
+    }
+
+    .campaign__actions {
+      width: 100%;
+    }
+
+    .campaign__actions .button {
+      flex: 1 1 8rem;
     }
   }
 }

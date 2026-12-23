@@ -2,6 +2,7 @@
 export const en = {
   // Navegación y estructura
   menu: 'Menu',
+  closeMenu: 'Close menu',
   skip: 'Skip to content',
   home: 'Home',
   breadcrumb: 'Breadcrumb',
