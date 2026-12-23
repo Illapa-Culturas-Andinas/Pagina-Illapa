@@ -36,7 +36,7 @@ x-web: &web
         'CMD',
         'node',
         '-e',
-        "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        "fetch('http://127.0.0.1:3000'+(process.env.WEB_BASE_PATH||'')+'/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
       ]
     interval: 15s
     timeout: 5s
@@ -61,6 +61,8 @@ x-web-env: &web-env
   REVALIDATE_SECRET: ${REVALIDATE_SECRET:?Defina REVALIDATE_SECRET en .env}
   # Rastreadores de asistentes de IA: permitidos salvo que se indique lo contrario.
   ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
+  # Todas las webs: la que ocupa la raíz de un dominio anuncia en su robots.txt las que están en carpetas.
+  WEB_URLS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004}
   INDEXNOW_KEY: ${INDEXNOW_KEY:-}
 
 services:
@@ -267,6 +269,9 @@ services:
     ports: ['127.0.0.1:${WEB_EN_PORT:-3000}:3000']
   web-es:
     <<: *web
+    # Publicado en una carpeta (WEB_BASE_PATH_ES=/es) necesita imagen propia: ver docs/OPERACION.md.
+    image: ${WEB_ES_IMAGE:-${WEB_IMAGE:-platform-web:local}}
+    build: { context: ., target: web, args: { WEB_BASE_PATH: '${WEB_BASE_PATH_ES:-}' } }
     environment:
       {
         <<: *web-env,
@@ -277,6 +282,8 @@ services:
     ports: ['127.0.0.1:${WEB_ES_PORT:-3003}:3000']
   web-pt:
     <<: *web
+    image: ${WEB_PT_IMAGE:-${WEB_IMAGE:-platform-web:local}}
+    build: { context: ., target: web, args: { WEB_BASE_PATH: '${WEB_BASE_PATH_PT:-}' } }
     environment:
       {
         <<: *web-env,

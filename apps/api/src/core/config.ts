@@ -104,7 +104,8 @@ export function readConfig(env = process.env): ApiConfig {
   const config: ApiConfig = {
     enabled: env.INQUIRY_CAPTURE_ENABLED === 'true',
     sites: list('INQUIRY_SITE_IDS'),
-    origins: list('INQUIRY_ORIGINS'),
+    // Las webs se dan con su dirección; si una ocupa una carpeta (https://acme.example/es), cuenta su origen.
+    origins: [...new Set(list('INQUIRY_ORIGINS').map(url => new URL(url).origin))],
     databaseUrl: env.INQUIRY_DATABASE_URL,
     hashSecret: env.INQUIRY_HASH_SECRET,
     trustedProxies: list('INQUIRY_TRUSTED_PROXIES'),

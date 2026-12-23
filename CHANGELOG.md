@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Un mercado puede publicarse en una carpeta de un dominio compartido (`/es/`), con su propia imagen de la web (`docs/OPERACION.md`).
 - Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
 - Una plantilla sin componentes deja que cada página componga los suyos.
 - Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.

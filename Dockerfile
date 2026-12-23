@@ -47,13 +47,16 @@ COPY --chown=node:node packages packages
 RUN pnpm install --frozen-lockfile
 COPY --chown=node:node . .
 # El build no se conecta a la base de datos; los valores reales llegan al arrancar.
-RUN PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build && rm -rf apps/cms/.next/cache
+# Carpeta del dominio en la que se publica la web (`/es`); vacía, el dominio entero. Queda fija en la imagen.
+ARG WEB_BASE_PATH=
+RUN WEB_BASE_PATH="$WEB_BASE_PATH" PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build && rm -rf apps/cms/.next/cache
 # La API, con solo sus dependencias de producción, lista para copiar.
 RUN pnpm --filter @platform/api deploy --prod --legacy /tmp/api
 
 # --- Web: el servidor autónomo de Next y sus estáticos --------------------------------
 FROM runtime AS web
-ENV NODE_ENV=production
+ARG WEB_BASE_PATH=
+ENV NODE_ENV=production WEB_BASE_PATH=$WEB_BASE_PATH
 COPY --from=build --chown=node:node /workspace/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /workspace/apps/web/.next/static ./apps/web/.next/static
 CMD ["node", "apps/web/server.js"]

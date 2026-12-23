@@ -20,6 +20,18 @@ Los certificados se piden y se renuevan solos, y se guardan en el volumen `certi
 
 Las webs y el panel envían su política de contenido (CSP) con un nonce por respuesta: un guion en línea que no lo lleve no se ejecuta. Con HTTPS, las tres piezas envían HSTS.
 
+### Mercados en carpetas de un mismo dominio
+
+Por defecto cada mercado ocupa un dominio. Para publicarlos en uno solo, con un mercado en la raíz y los otros en `/es/` y `/pt/`:
+
+1. En el `.env`, `WEB_URL_ES` y `WEB_URL_PT` llevan la carpeta (`https://www.ejemplo.com/es`), y `DOMAIN_ES` y `DOMAIN_PT` repiten `DOMAIN_EN`.
+2. `WEB_BASE_PATH_ES=/es` y `WEB_BASE_PATH_PT=/pt`, con una imagen para cada una (`WEB_ES_IMAGE`, `WEB_PT_IMAGE`): Next fija la carpeta al construir. `docker compose build` las crea.
+3. `WEB_REVALIDATE_URLS=http://web-en:3000,http://web-es:3000/es,http://web-pt:3000/pt`.
+4. `PROXY_CONFIG=Caddyfile.carpetas` reparte las carpetas a sus webs.
+5. En el panel, la «Dirección pública» de cada sitio lleva su carpeta. Las rutas de las páginas se escriben sin ella.
+
+Los buscadores solo leen el `robots.txt` de la raíz: lo sirve el mercado que la ocupa y anuncia los mapas de los otros. La publicación automática de versiones construye solo la web de la raíz; antes de usar carpetas en un servidor que se despliega así, hay que añadir a `infrastructure/release` las imágenes de las carpetas.
+
 ## Registros
 
 La API escribe una línea JSON por suceso en la salida estándar (`docker compose logs api`). `LOG_LEVEL` fija el nivel (`info` por defecto).

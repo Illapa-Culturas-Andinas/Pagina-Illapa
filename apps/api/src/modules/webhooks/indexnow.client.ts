@@ -14,9 +14,11 @@ export function indexNowPayload(siteUrl: string, urls: string[], key: string | n
   } catch {
     return null
   }
-  const own = [...new Set(urls)].filter(url => url.startsWith(origin.origin + '/'))
+  // Un sitio puede ocupar una carpeta del dominio (https://acme.example/es): su clave vale para ella.
+  const base = origin.origin + origin.pathname.replace(/\/+$/, '')
+  const own = [...new Set(urls)].filter(url => url.startsWith(base + '/'))
   if (!key || origin.protocol !== 'https:' || !own.length) return null
-  return { host: origin.host, key, keyLocation: `${origin.origin}/indexnow.txt`, urlList: own.slice(0, 10_000) }
+  return { host: origin.host, key, keyLocation: `${base}/indexnow.txt`, urlList: own.slice(0, 10_000) }
 }
 
 /** Envía el aviso. Es de cortesía: si falla, el buscador encontrará la página por el sitemap. */

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { RichTextInline, RichTextNode } from '@platform/contracts/content'
-import { isExternal } from '../../lib/site'
+import { hrefOf, isExternal } from '../../lib/site'
 
 function inline(nodes: RichTextInline[]): ReactNode[] {
   return nodes.map((node, index) => {
@@ -10,7 +10,7 @@ function inline(nodes: RichTextInline[]): ReactNode[] {
       return (
         <a
           key={index}
-          href={node.url}
+          href={hrefOf(node.url)}
           {...(node.newTab || external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
         >
           {inline(node.children)}
