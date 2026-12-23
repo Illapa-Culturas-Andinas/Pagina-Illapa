@@ -139,16 +139,6 @@ export function home(p: Localize, common: Shared): SeedPage {
         ],
       },
       {
-        blockType: 'logos',
-        heading: p(t('Certifications', 'Certificaciones', 'Certificações')),
-        items: [
-          { name: 'Safe Travels', image: 'safeTravel' },
-          { name: 'ISO 9001', image: 'iso9001' },
-          { name: 'TourCert', image: 'tourCert' },
-          { name: 'IATA', image: 'iata' },
-        ],
-      },
-      {
         blockType: 'page-cards',
         style: 'tours',
         layout: 'grid',
@@ -337,14 +327,6 @@ export function home(p: Localize, common: Shared): SeedPage {
         items: [
           { name: 'TourCert', image: 'tourCert' },
           { name: 'IATA', image: 'iata' },
-        ],
-      },
-      {
-        blockType: 'logos',
-        heading: p(t('Our certifications', 'Nuestras certificaciones', 'Nossas certificações')),
-        items: [
-          { name: 'ISO 9001', image: 'iso9001' },
-          { name: 'Safe Travels', image: 'safeTravel' },
         ],
       },
     ],
