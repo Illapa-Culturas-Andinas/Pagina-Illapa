@@ -10,6 +10,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - Un mercado puede publicarse en una carpeta de un dominio compartido (`/es/`), con su propia imagen de la web (`docs/OPERACION.md`).
 - Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
+- El importador también trae las páginas hechas con el constructor visual: fichas de tour como componentes (precio, itinerario, incluidos, preguntas), listados, legales, proyectos y libro de reclamaciones.
 - Una plantilla sin componentes deja que cada página componga los suyos.
 - Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas.
@@ -59,6 +60,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- El menú ya no se sale de la pantalla en español a 1280 píxeles de ancho.
+- El itinerario y las respuestas de las preguntas respetan los saltos de línea del editor.
 - `robots.txt` se genera al pedirlo. Antes quedaba fijado al construir la imagen, cerrado a los buscadores aunque se abriera la indexación.
 - La firma y la comprobación de firma de las imágenes usan la sesión del registro: contra un registro privado fallaban por falta de credenciales.
 - El botón flotante de WhatsApp incluye su texto visible en el nombre que leen los lectores de pantalla y el control por voz (WCAG 2.5.3).

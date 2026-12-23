@@ -13,6 +13,8 @@ export type BlockContext = {
   text: Messages
   /** Primer componente de la página: su título es el `h1`. */
   first: boolean
+  /** Primer texto de su columna: es la sección «Detalles» a la que lleva el índice del tour. */
+  details: boolean
   placement: Placement
   site: { whatsapp?: string; email?: string }
   /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp. */

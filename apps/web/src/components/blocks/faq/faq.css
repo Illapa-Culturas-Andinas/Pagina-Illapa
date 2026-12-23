@@ -66,5 +66,6 @@
     padding: 0 3rem 1.5rem 0;
     font-size: var(--text-base);
     color: var(--text);
+    white-space: pre-line;
   }
 }

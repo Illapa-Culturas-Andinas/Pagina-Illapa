@@ -1,13 +1,12 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5'
 import { parseVideo } from '../src/catalog/video.ts'
+import { attribute, childrenOf, clean, find, isElement, textOf, wordsLost, type Element, type Html } from './html.ts'
 import type { Block, LexicalNode, SourceImage, Warning } from './types.ts'
 
 /**
  * Convierte el HTML del editor de WordPress en componentes del catálogo. Función pura: no lee la
  * red ni la base. Lo que no tiene equivalente se devuelve como aviso, nunca se pierde en silencio.
  */
-type Html = DefaultTreeAdapterTypes.ChildNode
-type Element = DefaultTreeAdapterTypes.Element
 export type Links = (href: string) => { url: string; broken?: boolean } | null
 export type Converted = { blocks: Block[]; warnings: Warning[] }
 
@@ -21,29 +20,24 @@ const bold = 1
 const italic = 2
 const base = { direction: 'ltr', format: '', indent: 0, version: 1 }
 
-const isElement = (node: Html): node is Element => 'tagName' in node
-const attribute = (node: Element, name: string) => node.attrs.find(item => item.name === name)?.value
-const childrenOf = (node: Html): Html[] => ('childNodes' in node ? node.childNodes : [])
-const find = (node: Html, tags: string[]): Element[] =>
-  childrenOf(node).flatMap(child => (isElement(child) && tags.includes(child.tagName) ? [child] : find(child, tags)))
-const clean = (value: string) => value.replace(/\s+/g, ' ').trim()
-/** Texto visible de un nodo, con un espacio entre bloques. */
-export function textOf(node: Html): string {
-  if (node.nodeName === '#text') return (node as DefaultTreeAdapterTypes.TextNode).value
-  if (isElement(node) && ['script', 'style', 'noscript'].includes(node.tagName)) return ''
-  const inner = childrenOf(node).map(textOf).join('')
-  return isElement(node) && /^(p|div|li|h[1-6]|td|th|tr|br|figcaption)$/.test(node.tagName) ? ` ${inner} ` : inner
-}
-
 /** La imagen original: WordPress enlaza copias reducidas (`foto-300x176.webp`). */
 export const originalImage = (url: string) => url.replace(/-\d{2,4}x\d{2,4}(?=\.[a-z]+$)/i, '')
+
+/** Una lista de un solo elemento con varios párrafos dentro no es una lista: envuelve el texto entero. */
+const isWrapper = (list: Element) => find(list, ['li']).length === 1 && find(list, ['p']).length > 2
+
+/** Salto entre dos bloques: sobra si no hay texto antes o si ya hay otro salto. */
+const softBreak: LexicalNode = { type: 'softbreak' }
 
 /** Une textos seguidos con el mismo formato y quita los espacios de los extremos. */
 function tidy(nodes: LexicalNode[]): LexicalNode[] {
   const out: LexicalNode[] = []
   for (const node of nodes) {
     const last = out.at(-1)
-    if (node.type === 'text' && last?.type === 'text' && last.format === node.format) {
+    if (node.type === 'softbreak') {
+      if (last && last.type !== 'linebreak') out.push({ type: 'linebreak', version: 1 })
+    } else if (last?.type === 'linebreak' && node.type === 'text' && !String(node.text).trim()) continue
+    else if (node.type === 'text' && last?.type === 'text' && last.format === node.format) {
       last.text = `${last.text}${node.text}`.replace(/ {2,}/g, ' ')
     } else out.push({ ...node })
   }
@@ -97,7 +91,9 @@ export function convert(html: string, links: Links): Converted {
           { ...base, version: 3, type: 'link', fields: { linkType: 'custom', url: target.url, newTab }, children },
         ]
       }
-      return inline(node.childNodes, format)
+      const children = inline(node.childNodes, format)
+      // Un bloque dentro de un elemento de lista (<li><div>…</div><div>…</div></li>) va en su propia línea.
+      return /^(p|div|h[1-6]|li)$/.test(tagName) ? [softBreak, ...children, softBreak] : children
     })
   }
 
@@ -215,6 +211,7 @@ export function convert(html: string, links: Links): Converted {
         if (children.length) body.push({ ...base, type: 'heading', tag: `h${level}`, children })
       } else if (tag === 'p' && !find(node, ['img', 'iframe']).length) paragraph(node.childNodes)
       else if (tag === 'blockquote') paragraph(node.childNodes, 'quote')
+      else if ((tag === 'ul' || tag === 'ol') && isWrapper(node)) walk(find(node, ['li'])[0].childNodes)
       else if (tag === 'ul' || tag === 'ol') list(itemsOf(node), tag === 'ol')
       else if (tag === 'li')
         list(
@@ -256,7 +253,6 @@ function withinLimit(blocks: Block[], warn: (kind: string, detail: string) => vo
   return out
 }
 
-const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 const lexicalText = (nodes: LexicalNode[]): string =>
   nodes
     .map(node =>
@@ -287,12 +283,5 @@ export const blocksText = (blocks: Block[]): string =>
     .join(' ')
 
 /** Palabras del original que no llegaron a los componentes. Vacío: el texto se conserva entero. */
-export function missingWords(html: string, blocks: Block[]): string[] {
-  const left = new Map<string, number>()
-  for (const word of words(blocksText(blocks))) left.set(word, (left.get(word) ?? 0) + 1)
-  return words(parseFragment(html).childNodes.map(textOf).join(' ')).filter(word => {
-    const count = left.get(word) ?? 0
-    left.set(word, count - 1)
-    return count <= 0
-  })
-}
+export const missingWords = (html: string, blocks: Block[]): string[] =>
+  wordsLost(parseFragment(html).childNodes.map(textOf).join(' '), blocksText(blocks))

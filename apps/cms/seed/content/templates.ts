@@ -39,6 +39,8 @@ export const templates: { key: string; name: string; description: string; slots:
       'includes',
       'pricing',
       'gallery',
+      // Antes de ir: recomendaciones y qué llevar.
+      'rich-text',
       'map',
       'faq',
       'contact',

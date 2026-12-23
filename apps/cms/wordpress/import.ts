@@ -1,9 +1,13 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getPayload, type Payload, type RequiredDataFromCollectionSlug, type Where } from 'payload'
 import type { SiteLocale } from '@platform/contracts/content'
+import { slotsOf, type Slot } from '../src/collections/pages/composition.ts'
 import config from '../src/payload.config.ts'
-import { planImport, type PlannedPage } from './plan.ts'
+import { templates as seedTemplates } from '../seed/content/templates.ts'
+import { planImport, type PlannedPage, type TemplateKey } from './plan.ts'
+import { placeIn, type Placeable } from './slots.ts'
 import type { Block, Snapshot, SourceImage } from './types.ts'
 
 /**
@@ -20,11 +24,28 @@ if (!folder) throw new Error('Defina WORDPRESS_SNAPSHOT con la carpeta de la cop
 const dryRun = process.env.WORDPRESS_DRY_RUN === 'true'
 const only = process.env.WORDPRESS_ONLY
 const system = { overrideAccess: true, context: { skipActivity: true } } as const
-const template = {
-  key: 'article',
-  name: 'Artículo libre',
-  description:
-    'Artículo con sus propios componentes, en el orden que necesite. Es la del contenido traído del sitio anterior.',
+/** Plantillas del contenido traído. Las que ya existan en el CMS se usan como estén. */
+const templates: Record<
+  TemplateKey,
+  { key: string; name: string; description: string; slots?: { component: string }[] }
+> = {
+  article: {
+    key: 'article',
+    name: 'Artículo libre',
+    description:
+      'Artículo con sus propios componentes, en el orden que necesite. Es la del contenido traído del sitio anterior.',
+  },
+  category: {
+    key: 'category',
+    name: 'Listado',
+    description: 'Portada de una categoría: título, introducción y tarjetas de sus páginas.',
+  },
+  tour: fromSeed('tour'),
+  claims: fromSeed('claims'),
+}
+function fromSeed(key: string) {
+  const { slots, ...template } = seedTemplates.find(item => item.key === key)!
+  return { ...template, slots: slots.map(component => ({ component })) }
 }
 
 type Id = number
@@ -92,32 +113,63 @@ function mediaLibrary(payload: Payload, problems: Problem[]) {
   }
 }
 
-async function components(blocks: Block[], page: PlannedPage, media: ReturnType<typeof mediaLibrary>) {
-  const out: Record<string, unknown>[] = []
+type Row = Record<string, unknown>
+/** Lo que un componente nombra por su dirección y el CMS guarda por su identificador. */
+type Lookup = {
+  image: (image: SourceImage) => Promise<Id | undefined>
+  category: (path: string) => Id | undefined
+  pages: (paths: string[]) => Promise<Id[]>
+  tourTemplate: Id
+}
+
+const isImage = (value: unknown): value is SourceImage =>
+  Boolean(value) &&
+  typeof value === 'object' &&
+  Object.keys(value as object)
+    .sort()
+    .join() === 'alt,url'
+
+/** Cambia cada imagen, a cualquier profundidad, por su archivo; en una lista, sin repetir y sin las que faltan. */
+async function withMedia(value: unknown, lookup: Lookup): Promise<unknown> {
+  if (isImage(value)) return lookup.image(value)
+  if (Array.isArray(value)) {
+    const images = value.length > 0 && value.every(isImage)
+    const out: unknown[] = []
+    for (const item of value) out.push(await withMedia(item, lookup))
+    return images ? [...new Set(out.filter(Boolean))] : out
+  }
+  if (!value || typeof value !== 'object') return value
+  const out: Row = {}
+  for (const [key, item] of Object.entries(value)) out[key] = await withMedia(item, lookup)
+  return out
+}
+
+async function components(blocks: Block[], lookup: Lookup): Promise<Row[]> {
+  const out: Row[] = []
   for (const block of blocks) {
-    const { blockType } = block
-    if (blockType === 'rich-text')
+    if (block.blockType === 'rich-text') {
+      const root = { type: 'root', direction: 'ltr', format: '', indent: 0, version: 1, children: block.body }
+      out.push({ ...block, body: { root } })
+    } else if (block.blockType === 'table')
       out.push({
-        blockType,
-        body: { root: { type: 'root', direction: 'ltr', format: '', indent: 0, version: 1, children: block.body } },
-      })
-    else if (blockType === 'image') {
-      const image = await media(block.image, page)
-      if (image) out.push({ blockType, image, caption: block.caption })
-    } else if (blockType === 'gallery') {
-      const images: Id[] = []
-      for (const item of block.images) {
-        const id = await media(item, page)
-        if (id && !images.includes(id)) images.push(id)
-      }
-      if (images.length) out.push({ blockType, images })
-    } else if (blockType === 'table')
-      out.push({
-        blockType,
+        ...block,
         columns: block.columns.map(text => ({ text })),
         rows: block.rows.map(cells => ({ cells: cells.join('\n') })),
       })
-    else out.push(block)
+    else if (block.blockType === 'page-cards') {
+      if (block.source === 'manual') out.push({ ...block, pages: await lookup.pages(block.pages) })
+      else if (block.autoFrom === 'related') out.push({ ...block, autoTemplate: lookup.tourTemplate })
+      else {
+        const { category, ...rest } = block
+        out.push({ ...rest, autoCategory: lookup.category(category) })
+      }
+    } else {
+      const ready = (await withMedia(block, lookup)) as Row
+      const lost =
+        (block.blockType === 'image' && !ready.image) ||
+        (block.blockType === 'gallery' && !(ready.images as Id[]).length)
+      if (!lost) out.push(ready)
+    }
   }
   return out
 }
@@ -132,20 +184,41 @@ try {
     return found[0]
   }
   const urls = { en: siteOf('en').url, es: siteOf('es').url, pt: siteOf('pt').url }
-  const plan = planImport(snapshot, urls)
+  const plan = planImport(snapshot, urls, id => {
+    const file = path.join(folder, 'html', `${id}.html`)
+    return existsSync(file) ? readFileSync(file, 'utf8') : undefined
+  })
   const problems: Problem[] = []
   const totals = { creadas: 0, yaExistian: 0, conError: 0 }
 
   if (!dryRun) {
     const media = mediaLibrary(payload, problems)
-    const existing = await payload.find({
-      collection: 'templates',
-      ...system,
-      limit: 1,
-      where: { key: { equals: template.key } },
-    })
-    const templateId =
-      existing.docs[0]?.id ?? (await payload.create({ collection: 'templates', ...system, data: template })).id
+    const needed = [...new Set(Object.values(plan.sites).flatMap(site => site.pages.map(page => page.template)))]
+    const ready = new Map<TemplateKey, { id: Id; slots: Slot[] }>()
+    for (const key of new Set<TemplateKey>([...needed, 'tour'])) {
+      const existing = await payload.find({
+        collection: 'templates',
+        ...system,
+        limit: 1,
+        where: { key: { equals: key } },
+      })
+      const doc =
+        existing.docs[0] ??
+        (await payload.create({
+          collection: 'templates',
+          ...system,
+          data: templates[key] as RequiredDataFromCollectionSlug<'templates'>,
+        }))
+      ready.set(key, { id: doc.id, slots: slotsOf(doc) ?? [] })
+    }
+    // Antes de crear nada: una plantilla del equipo puede no tener sitio para todo lo que traen las páginas.
+    for (const page of Object.values(plan.sites).flatMap(site => site.pages)) {
+      const { homeless } = placeIn(ready.get(page.template)!.slots, page.blocks)
+      if (homeless.length)
+        throw new Error(
+          `A la plantilla «${page.template}» le falta un componente para ${page.path}: ${homeless.join(', ')}. Añádalo en Plantillas y repita.`,
+        )
+    }
 
     for (const locale of ['en', 'es', 'pt'] as const) {
       const site = siteOf(locale)
@@ -175,55 +248,78 @@ try {
         ids.set(category.path, doc.id)
       }
 
+      const pagesAt = async (paths: string[]): Promise<Id[]> => {
+        const found = await payload.find({
+          collection: 'pages',
+          ...system,
+          depth: 0,
+          limit: paths.length,
+          where: { and: [{ site: { equals: site.id } }, { path: { in: paths } }] },
+        })
+        return paths.flatMap(value => found.docs.find(doc => doc.path === value)?.id ?? [])
+      }
+
       // De cuatro en cuatro: las imágenes se convierten en el propio proceso.
-      const queue = [...wanted]
-      await Promise.all(
-        Array.from({ length: 4 }, async () => {
-          for (let page = queue.shift(); page; page = queue.shift()) {
-            try {
-              const found = await payload.count({ collection: 'pages', ...system, where: at(page.path) })
-              if (found.totalDocs) {
-                totals.yaExistian++
-                continue
+      const create = async (queue: PlannedPage[]) =>
+        Promise.all(
+          Array.from({ length: 4 }, async () => {
+            for (let page = queue.shift(); page; page = queue.shift()) {
+              try {
+                const found = await payload.count({ collection: 'pages', ...system, where: at(page.path) })
+                if (found.totalDocs) {
+                  totals.yaExistian++
+                  continue
+                }
+                const { id: template, slots } = ready.get(page.template)!
+                const own = await components(page.blocks, {
+                  image: image => media(image, page),
+                  category: value => ids.get(value),
+                  pages: pagesAt,
+                  tourTemplate: ready.get('tour')!.id,
+                })
+                await payload.create({
+                  collection: 'pages',
+                  ...system,
+                  draft: false,
+                  data: {
+                    title: page.title,
+                    slug: page.slug,
+                    site: site.id,
+                    template,
+                    category: page.category ? ids.get(page.category) : undefined,
+                    categoryIndex: page.categoryIndex,
+                    excerpt: page.seo?.description?.slice(0, 300),
+                    seo: page.seo && {
+                      title: page.seo.title,
+                      description: page.seo.description,
+                      noindex: page.seo.noindex,
+                    },
+                    image: page.image ? await media(page.image, page) : undefined,
+                    publishedAt: page.publishedAt,
+                    translationKey: page.translationKey,
+                    components: placeIn(slots, own as Placeable[]).blocks,
+                    _status: 'published',
+                  } as RequiredDataFromCollectionSlug<'pages'>,
+                })
+                totals.creadas++
+                if (totals.creadas % 50 === 0) console.log(`${totals.creadas} páginas creadas…`)
+              } catch (error) {
+                totals.conError++
+                const data = (error as { data?: unknown }).data
+                problems.push({
+                  source: page.source,
+                  kind: 'no-importada',
+                  detail: `${error instanceof Error ? error.message : error} ${data ? JSON.stringify(data).slice(0, 500) : ''}`,
+                })
               }
-              await payload.create({
-                collection: 'pages',
-                ...system,
-                draft: false,
-                data: {
-                  title: page.title,
-                  slug: page.slug,
-                  site: site.id,
-                  template: templateId,
-                  category: page.category ? ids.get(page.category) : undefined,
-                  categoryIndex: page.categoryIndex,
-                  excerpt: page.seo?.description?.slice(0, 300),
-                  seo: page.seo && {
-                    title: page.seo.title,
-                    description: page.seo.description,
-                    noindex: page.seo.noindex,
-                  },
-                  image: page.image ? await media(page.image, page) : undefined,
-                  publishedAt: page.publishedAt,
-                  translationKey: page.translationKey,
-                  components: await components(page.blocks, page, media),
-                  _status: 'published',
-                } as RequiredDataFromCollectionSlug<'pages'>,
-              })
-              totals.creadas++
-              if (totals.creadas % 50 === 0) console.log(`${totals.creadas} páginas creadas…`)
-            } catch (error) {
-              totals.conError++
-              const data = (error as { data?: unknown }).data
-              problems.push({
-                source: page.source,
-                kind: 'no-importada',
-                detail: `${error instanceof Error ? error.message : error} ${data ? JSON.stringify(data).slice(0, 500) : ''}`,
-              })
             }
-          }
-        }),
-      )
+          }),
+        )
+      // Las que enlazan otras páginas a mano van al final, cuando esas ya existen.
+      const linksOthers = (page: PlannedPage) =>
+        page.blocks.some(block => block.blockType === 'page-cards' && block.source === 'manual')
+      await create(wanted.filter(page => !linksOthers(page)))
+      await create(wanted.filter(linksOthers))
     }
   }
 

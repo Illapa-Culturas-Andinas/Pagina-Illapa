@@ -36,12 +36,59 @@ export type SourceImage = { url: string; alt: string }
 
 /** Bloque ya convertido. Las imágenes se nombran por su dirección; `import.ts` las cambia por su archivo. */
 export type Block =
-  | { blockType: 'rich-text'; body: LexicalNode[] }
+  | { blockType: 'rich-text'; heading?: string; body: LexicalNode[] }
   | { blockType: 'image'; image: SourceImage; caption?: string }
-  | { blockType: 'gallery'; images: SourceImage[] }
+  | { blockType: 'gallery'; heading?: string; images: SourceImage[] }
   | { blockType: 'table'; columns: string[]; rows: string[][] }
   | { blockType: 'video'; url: string; title?: string }
   | { blockType: 'map'; latitude: number; longitude: number; zoom: number }
+  | { blockType: 'hero'; heading: string; text?: string; image?: SourceImage }
+  | {
+      blockType: 'tour-facts'
+      days?: number
+      nights?: number
+      priceFrom?: number
+      currency: string
+      groupSize?: string
+      maxAltitude?: string
+      difficulty?: string
+      route?: string
+    }
+  | { blockType: 'list'; heading?: string; items: Line[] }
+  | { blockType: 'itinerary'; days: ItineraryDay[] }
+  | { blockType: 'includes'; text?: string; included: Line[]; excluded: Line[] }
+  | {
+      blockType: 'pricing'
+      currency: string
+      rows: { label: string; price: number; note?: string }[]
+      button: { label: string; url: string }
+    }
+  | { blockType: 'faq'; heading: string; items: { question: string; answer: string }[] }
+  | { blockType: 'contact'; advisorName?: string; advisorRole?: string; advisorImage?: SourceImage }
+  | ({
+      blockType: 'page-cards'
+      heading?: string
+      text?: string
+      style: 'tours' | 'posts'
+      layout: 'grid' | 'carousel'
+    } & CardSource)
+
+/** Qué páginas enlazan las tarjetas. `category` y `pages` son rutas: `import.ts` las cambia por su documento. */
+export type CardSource =
+  | { source: 'auto'; autoFrom: 'related'; autoLimit: number }
+  | { source: 'auto'; autoFrom: 'category'; category: string; autoLimit: number }
+  | { source: 'manual'; pages: string[] }
+
+export type Line = { text: string }
+export type ItineraryDay = {
+  title: string
+  summary?: string
+  description?: string
+  meals?: string
+  accommodation?: string
+  altitude?: string
+  images: SourceImage[]
+}
 
 export type LexicalNode = { type: string; children?: LexicalNode[]; [field: string]: unknown }
 

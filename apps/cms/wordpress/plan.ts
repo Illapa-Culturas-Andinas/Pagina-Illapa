@@ -1,19 +1,23 @@
 import type { SiteLocale } from '@platform/contracts/content'
 import { slugFrom } from '../src/shared/paths.ts'
-import { convert, missingWords, type Links } from './convert.ts'
-import type { Block, Entry, Snapshot, SourceImage, Warning } from './types.ts'
+import { builderPage, type BuilderPage } from './builder.ts'
+import { blocksText, convert, missingWords, type Converted, type Links } from './convert.ts'
+import { tourOf } from './tour.ts'
+import type { Block, CardSource, Entry, Snapshot, SourceImage, Warning } from './types.ts'
 
 /**
  * Decide qué se crea en cada sitio a partir de la copia de WordPress: categorías según los tramos
  * de la dirección, y una página por publicación con la misma ruta que tenía. Función pura.
  */
 export type PlannedCategory = { path: string; slug: string; parent: string | null; title: string; description?: string }
+export type TemplateKey = 'article' | 'tour' | 'category' | 'claims'
 export type PlannedPage = {
   id: number
   locale: SiteLocale
   source: string
   path: string
   slug: string
+  template: TemplateKey
   category: string | null
   /** La publicación está en la misma dirección que una categoría: es su portada. */
   categoryIndex: boolean
@@ -89,7 +93,63 @@ export function linker(snapshot: Snapshot, locale: SiteLocale, siteUrls: Record<
   }
 }
 
-export function planImport(snapshot: Snapshot, siteUrls: Record<SiteLocale, string>): Plan {
+type Content = Converted & { template: TemplateKey; listing?: BuilderPage }
+
+/** El libro de reclamaciones: su formulario lo pone la web en las páginas de esa plantilla. */
+const claims = /reclam|claim|queixa/i
+/** Un listado solo lleva una introducción sobre sus tarjetas; con más texto, es una página que además enlaza otras. */
+const introLength = 600
+const relatedTitle: Record<SiteLocale, string> = {
+  en: 'Related trips',
+  es: 'Viajes relacionados',
+  pt: 'Viagens relacionadas',
+}
+
+/** Contenido de una publicación: del editor si lo tiene; si no, de la página tal como se veía. */
+function contentOf(entry: Entry, html: string | undefined, links: Links): Content | null {
+  if (entry.html.trim()) {
+    const { blocks, warnings } = convert(entry.html, links)
+    const missing = missingWords(entry.html, blocks)
+    if (missing.length) warnings.push({ kind: 'texto-perdido', detail: missing.slice(0, 40).join(' ') })
+    return { blocks, warnings, template: 'article' }
+  }
+  if (!html) return null
+  const tour = tourOf(html, entry.locale, links)
+  if (tour) return { ...tour, template: 'tour' }
+  const page = builderPage(html, links)
+  if (!page) return null
+  const { blocks, warnings, cards, hasForm } = page
+  if (cards.length && blocksText(blocks).length < introLength)
+    return { blocks, warnings, template: 'category', listing: page }
+  if (claims.test(entry.url)) return { blocks, warnings, template: 'claims' }
+  const pages: Block = {
+    blockType: 'page-cards',
+    heading: relatedTitle[entry.locale],
+    style: 'tours',
+    layout: 'carousel',
+    source: 'manual',
+    pages: cards.slice(0, maxCards),
+  }
+  return {
+    blocks: [...blocks, ...(hasForm ? [{ blockType: 'contact' } as const] : []), ...(cards.length ? [pages] : [])],
+    warnings,
+    template: 'article',
+  }
+}
+
+/** Páginas elegidas a mano que admite un componente de tarjetas, y las que muestra uno automático. */
+const maxCards = 24
+const maxAuto = 48
+
+/**
+ * `htmlOf` da la página publicada de una entrada, tal como la guardó la copia: hace falta para las que se
+ * hicieron con el constructor visual, cuyo contenido no está en el editor.
+ */
+export function planImport(
+  snapshot: Snapshot,
+  siteUrls: Record<SiteLocale, string>,
+  htmlOf: (id: number) => string | undefined = () => undefined,
+): Plan {
   const sites = Object.fromEntries(
     locales.map(locale => [locale, { categories: [], pages: [] }]),
   ) as unknown as Plan['sites']
@@ -104,16 +164,43 @@ export function planImport(snapshot: Snapshot, siteUrls: Record<SiteLocale, stri
   for (const locale of locales) {
     const links = linker(snapshot, locale, siteUrls)
     const own = placed.filter(item => item.locale === locale)
-    const ready = own.filter(({ entry, path }) => {
+    const ready = own.flatMap(({ entry, path }) => {
+      const content = path === '/' ? null : contentOf(entry, htmlOf(entry.id), links)
+      if (content) return [{ entry, path, content }]
       const reason =
         path === '/'
           ? 'es la portada'
-          : !entry.html.trim()
-            ? 'hecha con el constructor visual: su contenido no está en el editor'
-            : null
-      if (reason) pending.push({ source: entry.url, path, locale, reason })
-      return !reason
+          : entry.seo
+            ? 'vacía: ni el editor ni la página publicada tienen contenido'
+            : 'no abría al hacer la copia y su contenido no está en el editor'
+      pending.push({ source: entry.url, path, locale, reason })
+      return []
     })
+    const isTour = new Set(ready.filter(item => item.content.template === 'tour').map(item => item.path))
+
+    /** Un listado se rehace con su título, su introducción y sus tarjetas. */
+    const listingOf = (page: BuilderPage, entry: Entry, path: string): Block[] => {
+      const own = ready.filter(item => parentOf(item.path) === path).length
+      // Si son las páginas de su propia categoría, el listado se mantiene solo: un tour nuevo aparece sin tocarlo.
+      const source: CardSource =
+        own >= page.cards.length
+          ? { source: 'auto', autoFrom: 'category', category: path, autoLimit: maxAuto }
+          : { source: 'manual', pages: page.cards.slice(0, maxCards) }
+      return [
+        {
+          blockType: 'hero',
+          heading: page.heading || entry.title,
+          text: blocksText(page.blocks).trim() || undefined,
+          image: entry.image && { url: entry.image.url, alt: entry.image.alt },
+        },
+        {
+          blockType: 'page-cards',
+          style: page.cards.some(card => isTour.has(card)) ? 'tours' : 'posts',
+          layout: 'grid',
+          ...source,
+        },
+      ]
+    }
 
     const paths = new Set<string>()
     for (const { path } of ready) for (let parent = parentOf(path); parent; parent = parentOf(parent)) paths.add(parent)
@@ -132,12 +219,11 @@ export function planImport(snapshot: Snapshot, siteUrls: Record<SiteLocale, stri
         }
       })
 
-    for (const { entry, path } of ready) {
+    for (const { entry, path, content } of ready) {
       const slug = path.split('/').filter(Boolean).at(-1)!
       const categoryIndex = paths.has(path)
-      const { blocks, warnings } = convert(entry.html, links)
-      const missing = missingWords(entry.html, blocks)
-      if (missing.length) warnings.push({ kind: 'texto-perdido', detail: missing.slice(0, 40).join(' ') })
+      const { warnings, template, listing } = content
+      const blocks = listing ? listingOf(listing, entry, path) : content.blocks
       if (slugFrom(slug, '') !== slug)
         warnings.push({ kind: 'direccion-cambia', detail: `${slug} → ${slugFrom(slug, '')}` })
       if (!entry.seo) warnings.push({ kind: 'sin-datos-seo', detail: 'la página no abría al hacer la copia' })
@@ -147,6 +233,7 @@ export function planImport(snapshot: Snapshot, siteUrls: Record<SiteLocale, stri
         source: entry.url,
         path,
         slug,
+        template,
         category: categoryIndex ? path : parentOf(path),
         categoryIndex,
         translationKey: `wp-${Math.min(entry.id, ...Object.values(entry.translations))}`,

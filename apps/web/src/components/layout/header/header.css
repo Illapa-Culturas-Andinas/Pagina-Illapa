@@ -259,11 +259,13 @@
   }
 
   /* Si no cabe todo en la píldora, la consulta por WhatsApp queda en el botón flotante. */
-  @media (width < 80rem) {
+  @media (width < 88rem) {
     .site-header__consult {
       display: none;
     }
+  }
 
+  @media (width < 80rem) {
     .site-nav__list {
       gap: 0;
     }
@@ -274,8 +276,7 @@
   }
 
   @media (width < 72rem) {
-    .site-header__links,
-    .site-header__consult {
+    .site-header__links {
       display: none;
     }
 

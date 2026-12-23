@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parse, type DefaultTreeAdapterTypes } from 'parse5'
 import { parseRedirects } from '../src/collections/redirects/import.ts'
-import { textOf } from './convert.ts'
+import { textOf } from './html.ts'
 import type { Entry, Section, Snapshot } from './types.ts'
 
 /**

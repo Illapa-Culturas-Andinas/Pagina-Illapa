@@ -32,6 +32,12 @@ Se puede repetir: una página que ya existe no se toca, aunque un editor la haya
 
 - Cada página conserva su ruta sin el prefijo de idioma: `/es/blog/danzas/` pasa a `/blog/danzas/` en el sitio en español.
 - Las categorías salen de los tramos de esa ruta.
+- Las páginas hechas con el constructor visual (Oxygen) se leen de `html/`: las fichas de tour pasan a la plantilla
+  «Tour» con su precio, itinerario, incluidos y preguntas; los listados, a la plantilla «Listado»; el libro de
+  reclamaciones, a la suya; el resto, a texto e imágenes.
+- Las plantillas que falten se crean. Una «Tour» anterior necesita dos componentes «Texto» (detalles y «Antes de ir»):
+  si le falta uno, el paso se detiene antes de crear nada y dice cuál.
+- Las portadas no se importan: se componen en el panel.
 - Las páginas se publican. Que los buscadores las vean depende de `SITE_INDEXABLE`, no de este paso.
 - Las imágenes se suben una vez al CMS; ninguna queda servida desde WordPress.
 
@@ -39,15 +45,18 @@ Se puede repetir: una página que ya existe no se toca, aunque un editor la haya
 
 `informe.json`, en la carpeta de la copia, enumera lo que necesita a una persona:
 
-| Aviso                                                                                | Qué hacer                                                                                                                                          |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending`                                                                            | Páginas hechas con el constructor visual (portadas, tours, legales): su contenido no está en el editor de WordPress y no se importan con este paso |
-| `texto-perdido`                                                                      | Palabras del original que no llegaron a la página                                                                                                  |
-| `direccion-cambia`                                                                   | La dirección no cabe en el CMS y necesita una redirección                                                                                          |
-| `sin-datos-seo`                                                                      | La página no abría en WordPress: escribir su título y su descripción                                                                               |
-| `mapa-sin-coordenadas`                                                               | El mapa original solo tenía un nombre: poner latitud y longitud en el componente «Mapa»                                                            |
-| `imagen-sin-texto-alternativo`                                                       | Se usó el título de la página: escribir uno que describa la imagen                                                                                 |
-| `enlace-roto`                                                                        | El enlace ya no llevaba a ninguna página                                                                                                           |
-| `imagen-no-subida`, `contenido-incrustado`, `enlaces-en-tabla`, `imagenes-agrupadas` | Diferencias puntuales que conviene mirar en la página                                                                                              |
+| Aviso                                                                                | Qué hacer                                                                                                    |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `pending`                                                                            | Portadas, páginas vacías en WordPress y páginas que no abrían al hacer la copia: no se importan              |
+| `sin-precio`                                                                         | El tour no mostraba precio: se publica sin el componente «Precios» hasta que se escriba                      |
+| `precios-distintos`, `dias-no-coinciden`, `noches-dudosas`                           | La ficha original se contradice: comprobar el dato correcto                                                  |
+| `texto-perdido`                                                                      | Texto del original que no llegó a la página. En un tour, títulos del resumen distintos de los del itinerario |
+| `direccion-cambia`                                                                   | La dirección no cabe en el CMS y necesita una redirección                                                    |
+| `sin-datos-seo`                                                                      | La página no abría en WordPress: escribir su título y su descripción                                         |
+| `mapa-sin-coordenadas`                                                               | El mapa original solo tenía un nombre: poner latitud y longitud en el componente «Mapa»                      |
+| `imagen-sin-texto-alternativo`                                                       | Se usó el título de la página: escribir uno que describa la imagen                                           |
+| `enlace-roto`                                                                        | El enlace ya no llevaba a ninguna página                                                                     |
+| `imagenes-omitidas`                                                                  | La galería admite 24 imágenes; las demás quedan fuera                                                        |
+| `imagen-no-subida`, `contenido-incrustado`, `enlaces-en-tabla`, `imagenes-agrupadas` | Diferencias puntuales que conviene mirar en la página                                                        |
 
 Las redirecciones se cargan aparte, en **Redirecciones** (ver el [manual](MANUAL.md)).

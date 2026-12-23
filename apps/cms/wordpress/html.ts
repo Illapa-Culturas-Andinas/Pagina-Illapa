@@ -1,0 +1,38 @@
+import type { DefaultTreeAdapterTypes } from 'parse5'
+
+/** Lectura del HTML de WordPress ya analizado con parse5. */
+export type Html = DefaultTreeAdapterTypes.ChildNode
+export type Element = DefaultTreeAdapterTypes.Element
+export type Document = DefaultTreeAdapterTypes.Document
+
+export const isElement = (node: Html): node is Element => 'tagName' in node
+export const attribute = (node: Element, name: string) => node.attrs.find(item => item.name === name)?.value
+export const hasClass = (node: Element, name: string) => (attribute(node, 'class') ?? '').split(/\s+/).includes(name)
+export const childrenOf = (node: Html | Document): Html[] => ('childNodes' in node ? node.childNodes : [])
+export const clean = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+/** Primeros elementos que cumplen la condición, en orden y sin buscar dentro de los hallados. */
+export const select = (node: Html | Document, matches: (element: Element) => boolean): Element[] =>
+  childrenOf(node).flatMap(child => (isElement(child) && matches(child) ? [child] : select(child, matches)))
+export const find = (node: Html, tags: string[]) => select(node, element => tags.includes(element.tagName))
+
+/** Texto visible de un nodo, con un espacio entre bloques. */
+export function textOf(node: Html): string {
+  if (node.nodeName === '#text') return (node as DefaultTreeAdapterTypes.TextNode).value
+  if (isElement(node) && ['script', 'style', 'noscript'].includes(node.tagName)) return ''
+  const inner = childrenOf(node).map(textOf).join('')
+  return isElement(node) && /^(p|div|li|h[1-6]|td|th|tr|br|figcaption)$/.test(node.tagName) ? ` ${inner} ` : inner
+}
+
+const words = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+/** Palabras de un texto que no están en otro, contando las repetidas. */
+export function wordsLost(original: string, result: string): string[] {
+  const left = new Map<string, number>()
+  for (const word of words(result)) left.set(word, (left.get(word) ?? 0) + 1)
+  return words(original).filter(word => {
+    const count = left.get(word) ?? 0
+    left.set(word, count - 1)
+    return count <= 0
+  })
+}

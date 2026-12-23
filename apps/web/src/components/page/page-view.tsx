@@ -138,7 +138,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
   const kind = kindOf(page.template)
   const startsWithHero = page.components[0]?.type === 'hero'
   const columns = layout.main.length > 0 || layout.aside.length > 0
-  const context: Omit<BlockContext, 'first' | 'placement'> = {
+  const context: Omit<BlockContext, 'first' | 'details' | 'placement'> = {
     market,
     text,
     apiUrl: apiUrl(),

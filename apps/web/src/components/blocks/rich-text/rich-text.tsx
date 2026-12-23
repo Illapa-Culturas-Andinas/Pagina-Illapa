@@ -7,7 +7,7 @@ import './rich-text.css'
 export const RichTextBlock: Block<'rich-text'> = ({ data, context }) => (
   <Section
     name="rich-text"
-    id={context.placement === 'column' ? 'details' : undefined}
+    id={context.placement === 'column' && context.details ? 'details' : undefined}
     title={data}
     align={alignOf(context)}
   >
