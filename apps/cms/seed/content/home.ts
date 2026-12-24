@@ -321,14 +321,6 @@ export function home(p: Localize, common: Shared): SeedPage {
           rating: 5,
         })),
       },
-      {
-        blockType: 'logos',
-        heading: p(t('Our partners', 'Nuestros socios', 'Nossos parceiros')),
-        items: [
-          { name: 'TourCert', image: 'tourCert' },
-          { name: 'IATA', image: 'iata' },
-        ],
-      },
     ],
   }
   return page
