@@ -67,7 +67,7 @@
     /* Mosaico de fotos con el texto encima (bloque «features» y tarjetas de destinos) */
     --mosaic-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     --mosaic-rows: clamp(14rem, 12rem + 6vw, 17rem);
-    --photo-veil: linear-gradient(180deg, rgb(1 45 22 / 4%) 25%, rgb(1 45 22 / 62%) 65%, rgb(1 45 22 / 88%));
+    --photo-veil: linear-gradient(180deg, rgb(0 0 0 / 4%) 25%, rgb(0 0 0 / 62%) 65%, rgb(0 0 0 / 88%));
 
     /* Motivo escalonado inspirado en los tocapus textiles (divisores y detalles) */
     --tocapu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 12V8h4V4h4V0h8v4h4v4h4v4h-4V8h-4V4H8v4H4v4z' fill='%23f68f35'/%3E%3C/svg%3E");

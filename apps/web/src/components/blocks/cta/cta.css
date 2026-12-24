@@ -1,5 +1,5 @@
 @layer blocks {
-  /* Invitación: panel verde de esquinas amplias, enmarcado como la portada. */
+  /* Invitación: panel de esquinas amplias, enmarcado como la portada. */
   .cta {
     position: relative;
     margin: calc(var(--section) / 2) var(--frame);
@@ -29,13 +29,13 @@
     object-fit: cover;
   }
 
-  /* Con foto, un velo verde la deja como textura detrás del texto. */
+  /* Con foto, un velo negro asegura que el texto se lea. */
   .cta--image::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, rgb(1 67 31 / 94%) 35%, rgb(1 67 31 / 55%));
+    background: linear-gradient(90deg, rgb(0 0 0 / 78%) 25%, rgb(0 0 0 / 20%));
   }
 
   .cta__content {

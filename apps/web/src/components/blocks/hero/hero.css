@@ -32,8 +32,8 @@
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(90deg, rgb(12 22 16 / 62%) 0%, rgb(12 22 16 / 30%) 45%, transparent 75%),
-      linear-gradient(0deg, rgb(12 22 16 / 40%), transparent 40%);
+      linear-gradient(90deg, rgb(0 0 0 / 62%) 0%, rgb(0 0 0 / 30%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(0 0 0 / 40%), transparent 40%);
   }
 
   .hero__content {
@@ -123,7 +123,7 @@
 
   .hero--article::after,
   .hero--tour::after {
-    background: linear-gradient(0deg, rgb(12 22 16 / 80%), rgb(12 22 16 / 20%) 70%);
+    background: linear-gradient(0deg, rgb(0 0 0 / 80%), rgb(0 0 0 / 20%) 70%);
   }
 
   .hero--article .hero__title {
@@ -153,8 +153,8 @@
 
   .hero--listing::after {
     background:
-      linear-gradient(25deg, rgb(12 22 16 / 78%) 0%, rgb(12 22 16 / 35%) 45%, transparent 75%),
-      linear-gradient(0deg, rgb(12 22 16 / 35%), transparent 50%);
+      linear-gradient(25deg, rgb(0 0 0 / 78%) 0%, rgb(0 0 0 / 35%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(0 0 0 / 35%), transparent 50%);
   }
 
   .hero--listing .hero__content {
@@ -199,7 +199,7 @@
   /* En pantallas estrechas el texto ocupa todo el ancho: velo parejo para que se lea. */
   @media (width < 48rem) {
     .hero--home::after {
-      background: linear-gradient(0deg, rgb(12 22 16 / 70%), rgb(12 22 16 / 45%));
+      background: linear-gradient(0deg, rgb(0 0 0 / 70%), rgb(0 0 0 / 45%));
     }
   }
 
