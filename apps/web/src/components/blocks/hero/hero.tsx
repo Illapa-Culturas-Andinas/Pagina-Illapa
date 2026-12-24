@@ -14,10 +14,12 @@ export const Hero: Block<'hero'> = ({ data, context }) => {
   const Title = context.first ? 'h1' : 'h2'
   const { page, text, market } = context
   const facts = page.kind === 'tour' ? page.facts : undefined
+  // El listado del blog abre con la misma portada que los demás listados.
+  const look = page.kind === 'journal' ? 'listing' : page.kind
   const search = page.kind === 'home' && context.first && context.site.whatsapp
   return (
     <>
-      <section className={`hero hero--${page.kind}${data.image ? '' : ' hero--plain'}`}>
+      <section className={`hero hero--${look}${data.image ? '' : ' hero--plain'}`}>
         {data.image && <Picture image={data.image} priority={context.first} className="hero__image" />}
         <div className="hero__content wrap">
           {page.kind === 'article' && page.category && (

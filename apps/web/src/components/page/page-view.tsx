@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { longDate, messagesFor, type Messages } from '../../lib/messages'
 import { apiUrl, type Market } from '../../lib/site'
@@ -6,29 +5,9 @@ import { Blocks } from '../blocks'
 import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
 import { ClaimForm } from '../forms/claim-form'
+import { Breadcrumbs } from './breadcrumbs'
 import { anchorsOf, factsOf, kindOf, layoutOf } from './layout'
 import './page.css'
-
-function Breadcrumbs({ page, text }: { page: PublicPage; text: Messages }) {
-  if (page.path === '/') return null
-  return (
-    <nav className="crumbs" aria-label={text.breadcrumb}>
-      <ol>
-        <li>
-          <Link href="/" prefetch={false}>
-            {text.home}
-          </Link>
-        </li>
-        {page.category && (
-          <li>
-            <a href={page.category.path}>{page.category.title}</a>
-          </li>
-        )}
-        <li aria-current="page">{page.title}</li>
-      </ol>
-    </nav>
-  )
-}
 
 /** Índice de las secciones de un tour: enlaces a las anclas de la columna de contenido. */
 function SectionTabs({ anchors, text }: { anchors: ReturnType<typeof anchorsOf>; text: Messages }) {
@@ -133,22 +112,24 @@ function Pagination({ page, text }: { page: PublicPage; text: Messages }) {
  * según la maquetación de esa plantilla (page/layout.ts) y se añaden las migas y la fecha.
  */
 export function PageView({ page, site, market }: { page: PublicPage; site: PublicSite | null; market: Market }) {
+  const kind = kindOf(page.template, page.path)
   const text = messagesFor(market.locale)
   const layout = layoutOf(page)
-  const kind = kindOf(page.template)
   const startsWithHero = page.components[0]?.type === 'hero'
   const columns = layout.main.length > 0 || layout.aside.length > 0
   const context: Omit<BlockContext, 'first' | 'placement'> = {
     market,
     text,
     apiUrl: apiUrl(),
-    site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email },
+    site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email, social: site?.social ?? [] },
     page: {
       template: page.template,
+      path: page.path,
       kind,
       title: page.title,
       category: page.category,
       publishedAt: page.publishedAt,
+      pagination: page.pagination,
       facts: factsOf(page.components),
       otherMap: page.components.some(component => component.type === 'map'),
     },

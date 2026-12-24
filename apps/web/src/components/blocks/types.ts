@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ComponentOf, ComponentType, PublicPage, TourFacts } from '@platform/contracts/content'
+import type { ComponentOf, ComponentType, PublicPage, PublicSite, TourFacts } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import type { Market } from '../../lib/site'
 import type { PageKind } from '../page/layout'
@@ -14,10 +14,10 @@ export type BlockContext = {
   /** Primer componente de la página: su título es el `h1`. */
   first: boolean
   placement: Placement
-  site: { whatsapp?: string; email?: string }
+  site: { whatsapp?: string; email?: string; social: PublicSite['social'] }
   /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp. */
   apiUrl?: string
-  page: Pick<PublicPage, 'template' | 'title' | 'category' | 'publishedAt'> & {
+  page: Pick<PublicPage, 'template' | 'path' | 'title' | 'category' | 'publishedAt' | 'pagination'> & {
     /** Forma de la página (portada, tour, artículo, listado…): de ella depende el aspecto de algunos componentes. */
     kind: PageKind
     /** Datos del tour de esta página, si los tiene: los reutilizan la portada y el contacto. */
