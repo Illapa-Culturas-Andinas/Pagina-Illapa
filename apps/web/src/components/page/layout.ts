@@ -18,14 +18,15 @@ export type PageLayout = {
 
 /**
  * Tipo de maquetación de una plantilla. Las plantillas las crea el equipo en el CMS; la web
- * solo distingue cinco formas de página:
+ * solo distingue seis formas de página:
  *   home     portada del sitio, todo a lo ancho
  *   tour     ficha de venta: contenido en columna y contacto lateral
  *   listing  listado o página pilar (una categoría, un destino): todo a lo ancho
+ *   journal  listado del blog: artículos en una columna y, al lado, tours, destinos y contacto
  *   article  cualquier otra plantilla (guía, atractivo, cultura, festividad…): lectura con barra lateral
  *   free     página sin plantilla
  */
-export type PageKind = 'home' | 'tour' | 'listing' | 'article' | 'free'
+export type PageKind = 'home' | 'tour' | 'listing' | 'journal' | 'article' | 'free'
 // `claims` (libro de reclamaciones) va a lo ancho: su formulario lo pone la propia página.
 const kinds: Record<string, PageKind> = {
   home: 'home',
@@ -34,7 +35,11 @@ const kinds: Record<string, PageKind> = {
   destination: 'listing',
   claims: 'listing',
 }
-export const kindOf = (template: string | null): PageKind => (template ? (kinds[template] ?? 'article') : 'free')
+export function kindOf(template: string | null, path = ''): PageKind {
+  // El blog es una categoría más del CMS: lo distingue su dirección, igual en todos los mercados.
+  if (template === 'category' && path.startsWith('/blog/')) return 'journal'
+  return template ? (kinds[template] ?? 'article') : 'free'
+}
 
 /** Formas de página con columna de contenido y barra lateral. */
 const withSidebar: PageKind[] = ['tour', 'article']

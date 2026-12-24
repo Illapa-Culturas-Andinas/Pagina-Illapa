@@ -2,6 +2,7 @@ import type { Messages } from './en.ts'
 
 export const pt: Messages = {
   menu: 'Menu',
+  closeMenu: 'Fechar menu',
   skip: 'Ir para o conteúdo',
   home: 'Início',
   breadcrumb: 'Trilha de navegação',
@@ -55,6 +56,11 @@ export const pt: Messages = {
   routeDetails: 'Detalhes da rota',
   details: 'Ver detalhes',
   read: 'Ler mais',
+  latestArticle: 'Mais recente',
+  popularTours: 'Passeios mais procurados',
+  destinations: 'Destinos',
+  searchArticles: 'Buscar artigos',
+  noArticles: 'Nenhum artigo corresponde à sua busca.',
   tabDetails: 'Detalhes',
   tabItinerary: 'Itinerário',
   tabIncluded: 'O que inclui',

@@ -73,7 +73,7 @@ test('cualquier plantilla nueva del CMS tiene una maquetación: las de lectura, 
       'festivity',
       'una-nueva',
       null,
-    ].map(kindOf),
+    ].map(template => kindOf(template)),
     ['home', 'tour', 'listing', 'listing', 'article', 'article', 'article', 'article', 'article', 'article', 'free'],
   )
   const layout = layoutOf({ template: 'attraction', components: [block('hero'), block('rich-text'), block('contact')] })
@@ -82,4 +82,11 @@ test('cualquier plantilla nueva del CMS tiene una maquetación: las de lectura, 
     'hero',
     'faq',
   ])
+})
+
+test('el listado del blog tiene su propia forma; las demás categorías, no', () => {
+  assert.equal(kindOf('category', '/blog/'), 'journal')
+  assert.equal(kindOf('category', '/blog/consejos/'), 'journal')
+  assert.equal(kindOf('category', '/destinations/'), 'listing')
+  assert.equal(kindOf('blog', '/blog/que-llevar/'), 'article')
 })

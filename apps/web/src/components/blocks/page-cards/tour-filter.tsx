@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import type { PageCard } from '@platform/contracts/content'
+import { fold } from '../../../lib/fold'
 import type { Messages } from '../../../lib/messages'
 import type { Market } from '../../../lib/site'
 import { Icon } from '../../ui/icon'
@@ -10,9 +11,6 @@ const durations = { short: [1, 3], medium: [4, 7], long: [8, 365] } as const
 type Duration = keyof typeof durations
 const durationLabels: Record<Duration, string> = { short: '1–3', medium: '4–7', long: '8+' }
 const budgetSteps = [500, 1000, 1500, 2500]
-
-/** Texto sin tildes ni mayúsculas, para buscar «machu» y encontrar «Machu Picchu». */
-const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 type Filters = { query: string; duration: Duration | ''; difficulty: string; budget: string }
 const noFilters: Filters = { query: '', duration: '', difficulty: '', budget: '' }

@@ -47,14 +47,14 @@
 
   .site-footer__links {
     display: grid;
-    gap: 0.7rem;
+    gap: 0.1rem;
     font-size: var(--text-sm);
   }
 
   .site-footer__links a {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.5rem;
+    display: inline-block;
+    padding-block: 0.45rem;
+    line-height: 1.4;
   }
 
   .site-footer a {
@@ -153,15 +153,41 @@
     translate: 0 -2px;
   }
 
-  @media (width < 40rem) {
-    /* En teléfonos las columnas se apilan: la rejilla ancha no cabe y desplazaría la página. */
+  /* Tableta y teléfono: la presentación a todo el ancho y debajo las columnas de dos en dos. */
+  @media (width < 64rem) {
     .site-footer__grid {
-      grid-template-columns: 1fr;
-      gap: 2rem;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: 2.25rem 2rem;
     }
 
+    .site-footer__about {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* La burbuja taparía la ficha de contacto lateral, y en tabletas las tarjetas: queda solo el botón. */
+  body:has(.page__aside) .whatsapp-float__bubble {
+    display: none;
+  }
+
+  @media (width < 64rem) {
     .whatsapp-float__bubble {
       display: none;
+    }
+  }
+
+  @media (width < 40rem) {
+    .site-footer__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .site-footer__grid > :last-child {
+      grid-column: 1 / -1;
+    }
+
+    /* Hueco para que el botón flotante no tape la línea legal. */
+    .site-footer {
+      padding-bottom: 5.5rem;
     }
   }
 }

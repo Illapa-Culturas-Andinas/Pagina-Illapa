@@ -33,26 +33,32 @@
     /* Tipografía: las familias las carga layout/fonts.ts */
     --font-body: var(--font-inter), system-ui, sans-serif;
     --font-heading: var(--font-manrope), system-ui, sans-serif;
+    --text-2xs: 0.75rem;
     --text-xs: 0.8125rem;
     --text-sm: 0.9375rem;
     --text-base: 1.0625rem;
     --text-lg: clamp(1.2rem, 1.1rem + 0.4vw, 1.4rem);
-    --text-xl: clamp(1.6rem, 1.3rem + 1.3vw, 2.4rem);
-    --text-2xl: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
-    --text-hero: clamp(2.5rem, 1.5rem + 3.6vw, 4.75rem);
+    --text-xl: clamp(1.6rem, 1.3rem + 1.3vw, 2.85rem);
+    --text-2xl: clamp(1.95rem, 1.45rem + 2.2vw, 3.75rem);
+    --text-hero: clamp(2.35rem, 1.45rem + 3.7vw, 5.5rem);
     --tracking-tight: -0.02em;
     --tracking-wide: 0.14em;
 
     /* Espacio y forma */
-    --wrap: 80rem;
+    /* Hasta 1640 px el contenido mide 80rem; en monitores grandes crece para no quedar perdido en el centro. */
+    --wrap: clamp(80rem, 78vw, 106rem);
     --gutter: clamp(1.25rem, 4vw, 3rem);
-    --section: clamp(5rem, 3rem + 7vw, 10rem);
+    --section: clamp(4.5rem, 3rem + 6vw, 10rem);
     --radius: 0.375rem;
-    --radius-lg: 1.5rem;
+    --radius-lg: clamp(1.125rem, 0.95rem + 0.8vw, 1.5rem);
     --shadow: 0 1px 2px rgb(45 32 15 / 6%), 0 1.25rem 2.5rem -1rem rgb(45 32 15 / 28%);
     --shadow-soft: 0 1px 2px rgb(45 32 15 / 5%), 0 0.5rem 1.25rem -0.5rem rgb(45 32 15 / 16%);
     --nav-height: 4.25rem;
     --top-height: 2.25rem;
+    /* Alto que ocupa la barra fija al desplazarse: lo respetan las anclas y la columna lateral */
+    --header-offset: calc(var(--nav-height) + 1.75rem);
+    /* Alto mínimo cómodo para pulsar con el dedo */
+    --tap: 2.75rem;
     /* Margen del marco: separa la cabecera flotante y la portada del borde de la pantalla */
     --frame: clamp(0.75rem, 1.6vw, 1.5rem);
     --radius-xl: clamp(1.25rem, 2.5vw, 2rem);
@@ -61,7 +67,7 @@
     /* Mosaico de fotos con el texto encima (bloque «features» y tarjetas de destinos) */
     --mosaic-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     --mosaic-rows: clamp(14rem, 12rem + 6vw, 17rem);
-    --photo-veil: linear-gradient(180deg, rgb(1 45 22 / 2%) 30%, rgb(1 45 22 / 80%));
+    --photo-veil: linear-gradient(180deg, rgb(0 0 0 / 4%) 25%, rgb(0 0 0 / 62%) 65%, rgb(0 0 0 / 88%));
 
     /* Motivo escalonado inspirado en los tocapus textiles (divisores y detalles) */
     --tocapu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 12V8h4V4h4V0h8v4h4v4h4v4h-4V8h-4V4H8v4H4v4z' fill='%23f68f35'/%3E%3C/svg%3E");

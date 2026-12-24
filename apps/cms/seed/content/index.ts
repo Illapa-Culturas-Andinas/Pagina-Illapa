@@ -80,7 +80,7 @@ export function contentFor(locale: SiteLocale): SeedContent {
         key: 'blog',
         title: guide,
         slug: 'blog',
-        image: 'blogTrain',
+        image: 'moray',
         description: p(
           t(
             'Practical advice to plan your trip to Peru.',

@@ -1,11 +1,9 @@
 @layer blocks {
-  /* A todo el ancho es una introducción: centrada y de lectura cómoda. */
+  /* A todo el ancho es una introducción: alineada con su título y de lectura cómoda. */
   .page__full > .block-rich-text .prose,
   .page--listing .block-rich-text .prose {
-    max-width: 68rem;
-    margin-inline: auto;
-    text-align: center;
-    font-size: var(--text-sm);
+    max-width: 46rem;
+    font-size: var(--text-base);
   }
 
   /* Portada: presentación en dos columnas, título a la izquierda y texto a la derecha. */
@@ -45,10 +43,6 @@
   /* Y la franja de cifras justo debajo, pegada a la presentación. */
   .page--home .block-rich-text + .block-stats {
     padding-top: 0;
-  }
-
-  .page__main .block-rich-text .prose {
-    text-align: justify;
   }
 
   @media (width < 48rem) {

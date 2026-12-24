@@ -2,6 +2,7 @@
 export const en = {
   // Navegación y estructura
   menu: 'Menu',
+  closeMenu: 'Close menu',
   skip: 'Skip to content',
   home: 'Home',
   breadcrumb: 'Breadcrumb',
@@ -57,6 +58,11 @@ export const en = {
   routeDetails: 'Route details',
   details: 'View details',
   read: 'Read more',
+  latestArticle: 'Latest article',
+  popularTours: 'Popular tours',
+  destinations: 'Destinations',
+  searchArticles: 'Search articles',
+  noArticles: 'No articles match your search.',
   tabDetails: 'Details',
   tabItinerary: 'Itinerary',
   tabIncluded: "What's included",

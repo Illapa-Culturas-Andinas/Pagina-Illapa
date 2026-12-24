@@ -13,7 +13,7 @@
   .tour-facts__bar {
     display: flex;
     align-items: stretch;
-    max-width: 72rem;
+    max-width: none;
     margin-inline: auto;
     overflow: hidden;
     border: 1px solid var(--line);
@@ -59,7 +59,7 @@
   }
 
   .tour-facts__bar dt {
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -82,7 +82,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    max-width: 72rem;
+    max-width: none;
     margin: 1.1rem auto 0;
     font-size: var(--text-sm);
     color: var(--muted);
@@ -98,12 +98,28 @@
       flex-direction: column;
     }
 
-    .tour-facts__bar dl > div:nth-child(odd) {
-      border-inline-start: 0;
+    /* Dos por fila; los filetes son la separación de la rejilla sobre el fondo de línea. */
+    .tour-facts__bar dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      border-bottom: 1px solid var(--line);
+      background: var(--line);
     }
 
     .tour-facts__bar dl > div {
-      border-bottom: 1px solid var(--line);
+      background: var(--white);
+    }
+
+    .tour-facts__bar dl > div + div {
+      border-inline-start: 0;
+    }
+
+    .tour-facts__bar dl > div:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+
+    .tour-facts__bar .button {
+      align-self: stretch;
     }
   }
 }

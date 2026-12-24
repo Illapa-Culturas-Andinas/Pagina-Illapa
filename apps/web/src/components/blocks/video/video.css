@@ -4,7 +4,7 @@
     margin-inline: auto;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     background: var(--ink);
     box-shadow: var(--shadow);
   }

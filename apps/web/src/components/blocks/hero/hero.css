@@ -5,7 +5,7 @@
     position: relative;
     display: grid;
     align-items: center;
-    min-height: clamp(32rem, calc(100svh - var(--nav-height) - var(--top-height) - 2rem), 52rem);
+    min-height: clamp(32rem, calc(100svh - var(--nav-height) - var(--top-height) - 2rem), 62rem);
     margin-inline: var(--frame);
     padding-block: clamp(3rem, 8vh, 6rem);
     border-radius: var(--radius-xl);
@@ -32,8 +32,8 @@
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(90deg, rgb(12 22 16 / 62%) 0%, rgb(12 22 16 / 30%) 45%, transparent 75%),
-      linear-gradient(0deg, rgb(12 22 16 / 40%), transparent 40%);
+      linear-gradient(90deg, rgb(0 0 0 / 62%) 0%, rgb(0 0 0 / 30%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(0 0 0 / 40%), transparent 40%);
   }
 
   .hero__content {
@@ -123,7 +123,7 @@
 
   .hero--article::after,
   .hero--tour::after {
-    background: linear-gradient(0deg, rgb(12 22 16 / 80%), rgb(12 22 16 / 20%) 70%);
+    background: linear-gradient(0deg, rgb(0 0 0 / 80%), rgb(0 0 0 / 20%) 70%);
   }
 
   .hero--article .hero__title {
@@ -153,8 +153,8 @@
 
   .hero--listing::after {
     background:
-      linear-gradient(25deg, rgb(12 22 16 / 78%) 0%, rgb(12 22 16 / 35%) 45%, transparent 75%),
-      linear-gradient(0deg, rgb(12 22 16 / 35%), transparent 50%);
+      linear-gradient(25deg, rgb(0 0 0 / 78%) 0%, rgb(0 0 0 / 35%) 45%, transparent 75%),
+      linear-gradient(0deg, rgb(0 0 0 / 35%), transparent 50%);
   }
 
   .hero--listing .hero__content {
@@ -199,7 +199,7 @@
   /* En pantallas estrechas el texto ocupa todo el ancho: velo parejo para que se lea. */
   @media (width < 48rem) {
     .hero--home::after {
-      background: linear-gradient(0deg, rgb(12 22 16 / 70%), rgb(12 22 16 / 45%));
+      background: linear-gradient(0deg, rgb(0 0 0 / 70%), rgb(0 0 0 / 45%));
     }
   }
 
@@ -235,13 +235,13 @@
     position: relative;
     z-index: 2;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 1.5rem;
     width: min(100% - 2 * var(--gutter), var(--wrap));
     margin: -3.75rem auto 0;
     min-height: 7rem;
     padding: 1.75rem 1.75rem 1.75rem 2.5rem;
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
     background: var(--white);
     box-shadow: 0 16px 40px rgb(20 41 31 / 8%);
   }
@@ -252,8 +252,14 @@
     grid-template-columns: auto 1fr;
     column-gap: 1rem;
     row-gap: 0.3rem;
+    align-content: center;
     align-items: center;
     min-width: 0;
+  }
+
+  .trip-search__field + .trip-search__field {
+    padding-inline-start: 1.5rem;
+    border-inline-start: 1px solid var(--line);
   }
 
   .trip-search__field .icon {
@@ -305,6 +311,7 @@
 
   .trip-search__submit {
     flex: none;
+    align-self: center;
     min-height: 3.5rem;
     padding-inline: 1.75rem;
     background: var(--brand-deep);
@@ -317,7 +324,7 @@
 
   /* Con buscador, la foto deja sitio para que la tarjeta entre en la primera pantalla. */
   .hero--home:has(+ .trip-search) {
-    min-height: clamp(30rem, calc(100svh - var(--nav-height) - var(--top-height) - 6rem), 48rem);
+    min-height: clamp(30rem, calc(100svh - var(--nav-height) - var(--top-height) - 6rem), 58rem);
   }
 
   /* Debajo, el resto de la portada respira. */
@@ -325,17 +332,71 @@
     margin-top: 1rem;
   }
 
-  @media (width < 56rem) {
+  /* Tableta: dos filas de dos. */
+  @media (width < 64rem) {
+    /* La foto se encuadra hacia la derecha, al lado libre de texto. */
+    .hero--home .hero__image {
+      object-position: 78% center;
+    }
+
     .trip-search {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 1.1rem;
-      margin-top: -2rem;
-      padding: 1.25rem 1.5rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+      padding: 1.75rem;
+    }
+
+    .trip-search__field:nth-of-type(3) {
+      padding-inline-start: 0;
+      border-inline-start: 0;
     }
 
     .trip-search__submit {
-      justify-content: center;
+      justify-self: stretch;
+    }
+  }
+
+  /* Teléfono: el destino arriba, fecha y viajeros a la par y el botón a todo el ancho. */
+  @media (width < 40rem) {
+    .hero--home .hero__image {
+      object-position: center;
+    }
+
+    .hero--home:has(+ .trip-search) {
+      min-height: clamp(27rem, 76svh, 38rem);
+    }
+
+    .trip-search {
+      gap: 1rem;
+      margin-top: -2.5rem;
+      padding: 1.25rem;
+    }
+
+    .trip-search__field:first-child,
+    .trip-search__submit {
+      grid-column: 1 / -1;
+    }
+
+    .trip-search__field + .trip-search__field {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: space-between;
+      padding: 1rem 0 0;
+      border-block-start: 1px solid var(--line);
+      border-inline-start: 0;
+    }
+
+    .trip-search__field + .trip-search__field .icon {
+      display: none;
+    }
+
+    .trip-search__field label {
+      font-size: var(--text-xs);
+    }
+
+    .trip-search__field input,
+    .trip-search__field select {
+      min-height: 2rem;
+      font-size: 1rem;
     }
   }
 }

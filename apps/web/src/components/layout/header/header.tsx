@@ -54,6 +54,15 @@ export function Header({ site, text }: { site: PublicSite | null; text: Messages
             )}
           </Link>
           <nav id="site-menu" className="site-nav" popover="auto" aria-label={text.menu}>
+            <button
+              className="site-nav__close"
+              type="button"
+              popoverTarget="site-menu"
+              popoverTargetAction="hide"
+              aria-label={text.closeMenu}
+            >
+              <Icon name="close" />
+            </button>
             <div className="wrap">
               <ul className="site-nav__list">
                 {(site?.menu ?? []).map((item, index) => (
