@@ -6,7 +6,7 @@ import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
 import { ClaimForm } from '../forms/claim-form'
 import { Breadcrumbs } from './breadcrumbs'
-import { anchorsOf, factsOf, kindOf, layoutOf } from './layout'
+import { anchorsOf, factsOf, kindOf, layoutOf, overviewOf } from './layout'
 import './page.css'
 
 /** Índice de las secciones de un tour: enlaces a las anclas de la columna de contenido. */
@@ -131,6 +131,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
       publishedAt: page.publishedAt,
       pagination: page.pagination,
       facts: factsOf(page.components),
+      overview: overviewOf(page),
       otherMap: page.components.some(component => component.type === 'map'),
     },
   }

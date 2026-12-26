@@ -78,19 +78,25 @@
     color: inherit;
   }
 
-  .tour-facts__route {
+  .tour-route {
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
     max-width: none;
-    margin: 1.1rem auto 0;
+    margin-block: 1.1rem 0;
     font-size: var(--text-sm);
     color: var(--muted);
   }
 
-  .tour-facts__route .icon {
+  .tour-route .icon {
+    flex: none;
     margin-top: 0.25rem;
     color: var(--accent);
+  }
+
+  /* Bajo el título del resumen, como subtítulo del texto. */
+  .block-rich-text .tour-route {
+    margin-block: 0 1rem;
   }
 
   @media (width < 48rem) {

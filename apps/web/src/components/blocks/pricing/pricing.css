@@ -86,4 +86,107 @@
     font-weight: 400;
     color: var(--muted);
   }
+
+  .pricing__note {
+    margin-top: 0.5rem;
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  /* Solicitud: fecha, viajeros y total */
+  .booking {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .booking__counter {
+    display: grid;
+    grid-template-columns: 1fr var(--tap) 2.25rem var(--tap);
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .booking__counter p {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+
+  .booking__counter small {
+    font-size: var(--text-xs);
+  }
+
+  .booking__counter button {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--line));
+    border-radius: 50%;
+    color: var(--brand);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      background-color 0.2s var(--ease),
+      color 0.2s var(--ease);
+  }
+
+  .booking__counter button:hover:not(:disabled) {
+    background: var(--brand);
+    color: var(--white);
+  }
+
+  .booking__counter button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .booking__counter output {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--ink);
+  }
+
+  .booking__result {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .booking__sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    font-size: var(--text-sm);
+  }
+
+  .booking__sum strong {
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    color: var(--brand);
+  }
+
+  .booking__note {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .booking__quote {
+    font-size: var(--text-sm);
+  }
+
+  .booking__quote strong {
+    display: block;
+    font-weight: 600;
+    color: var(--ink);
+  }
 }

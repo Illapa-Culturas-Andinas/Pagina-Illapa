@@ -82,6 +82,12 @@ export function factsOf(components: Component[]): TourFacts | undefined {
   return facts?.type === 'tour-facts' ? facts : undefined
 }
 
+/** Resumen de un tour: el `id` del primer texto de su columna de contenido. */
+export function overviewOf(page: Pick<PublicPage, 'template' | 'components'>): string | undefined {
+  if (kindOf(page.template) !== 'tour') return undefined
+  return layoutOf(page).main.find(component => component.type === 'rich-text')?.id
+}
+
 /** Ancla de cada sección de la columna de contenido, para el índice de un tour. */
 const anchors: Partial<Record<ComponentType, 'details' | 'itinerary' | 'included' | 'prices' | 'faq'>> = {
   'rich-text': 'details',

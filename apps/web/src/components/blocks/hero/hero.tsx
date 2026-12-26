@@ -16,6 +16,8 @@ export const Hero: Block<'hero'> = ({ data, context }) => {
   const facts = page.kind === 'tour' ? page.facts : undefined
   // El listado del blog abre con la misma portada que los demás listados.
   const look = page.kind === 'journal' ? 'listing' : page.kind
+  // En un tour no van botones: la reserva y el formulario ya acompañan toda la página.
+  const buttons = page.kind === 'tour' ? [] : data.buttons
   const search = page.kind === 'home' && context.first && context.site.whatsapp
   return (
     <>
@@ -45,9 +47,9 @@ export const Hero: Block<'hero'> = ({ data, context }) => {
               )}
             </p>
           )}
-          {data.buttons.length > 0 && (
+          {buttons.length > 0 && (
             <p className="hero__actions">
-              {data.buttons.map((button, index) => (
+              {buttons.map((button, index) => (
                 <Action key={index} link={button} variant={index ? 'ghost' : 'light'} arrow={!index} />
               ))}
             </p>
