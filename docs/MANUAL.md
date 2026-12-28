@@ -17,7 +17,7 @@ El administrador puede elegir «Todos los sitios». El editor solo ve los suyos.
 1. **Páginas → Crear**. Escriba el título y elija una **plantilla** (Home, Tour, Blog…).
 2. Guarde. Aparecen los componentes de la plantilla, en su orden.
 3. Abra cada componente y complete su contenido. Lo que deje vacío no se muestra en la web. Con **Ocultar en esta página** puede quitar un componente solo de esta página.
-4. En la columna derecha elija la **categoría**: junto con el slug forma la ruta pública (por ejemplo `/tours/culturales/cusco-7-dias/`). Marque **Es la portada del sitio** para la página de inicio.
+4. En la columna derecha elija la **categoría**: junto con el slug forma la ruta pública (por ejemplo `/tours-peru/cusco-7-dias/`). Marque **Es la portada del sitio** para la página de inicio.
 5. En **Resumen y SEO** escriba el resumen y la imagen que se muestran en las tarjetas, y el título y la descripción para buscadores.
 6. Pulse el **ojo** para ver la página en la web mientras edita. Se actualiza sola al guardarse el borrador.
 7. **Publicar cambios** la hace pública. Hasta entonces solo existe como borrador. En **Versiones** puede ver y restaurar versiones anteriores.
@@ -33,8 +33,8 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 
 ## Destinos, temas y enlaces automáticos
 
-- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar del destino.
-- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos temas. No cambian su dirección.
+- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar de un destino o de una experiencia.
+- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos destinos y la experiencia «Trekking». No cambian su dirección. Todo tour nuevo va en la categoría de tours y lleva como temas sus destinos y su experiencia; una guía, los lugares y experiencias de los que habla. Las portadas de destinos y experiencias no llevan temas; una selección de tours lleva solo el lugar del que trata.
 - **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…).
 - **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
 
