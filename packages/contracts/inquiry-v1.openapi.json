@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa inquiry API (proposal)",
-    "version": "1.0.1",
-    "description": "Proposal (ADR-005). Capture is disabled by default and answers 503 capture_disabled. 1.0.1 documents behavior already implemented (replay, preflight, Retry-After) and changes none."
+    "version": "1.1.0",
+    "description": "Proposal (ADR-005). Capture is disabled by default and answers 503 capture_disabled. 1.0.1 documents behavior already implemented (replay, preflight, Retry-After) and changes none. 1.1.0 adds the optional source: the page the inquiry was written on."
   },
   "servers": [
     {
@@ -218,6 +218,9 @@
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "source": {
+                            "$ref": "#/components/schemas/Source"
                           }
                         }
                       }
@@ -302,6 +305,9 @@
           "website": {
             "type": "string",
             "maxLength": 256
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
           }
         }
       },
@@ -337,6 +343,28 @@
               "capture_disabled",
               "temporarily_unavailable"
             ]
+          }
+        }
+      },
+      "Source": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "title", "tour"],
+        "description": "Página de la web desde la que se escribió. La declara el navegador: sirve para saber de qué tour viene, no como dato verificado.",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^/"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "tour": {
+            "type": "boolean",
+            "description": "La página es la ficha de un tour."
           }
         }
       }

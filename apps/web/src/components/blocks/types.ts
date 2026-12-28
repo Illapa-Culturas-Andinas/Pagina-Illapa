@@ -17,7 +17,7 @@ export type BlockContext = {
   site: { whatsapp?: string; email?: string }
   /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp. */
   apiUrl?: string
-  page: Pick<PublicPage, 'template' | 'title' | 'category' | 'publishedAt'> & {
+  page: Pick<PublicPage, 'template' | 'path' | 'title' | 'category' | 'publishedAt'> & {
     /** Forma de la página (portada, tour, artículo, listado…): de ella depende el aspecto de algunos componentes. */
     kind: PageKind
     /** Datos del tour de esta página, si los tiene: los reutilizan la portada y el contacto. */

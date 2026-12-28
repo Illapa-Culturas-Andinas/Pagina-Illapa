@@ -146,6 +146,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
     page: {
       template: page.template,
       kind,
+      path: page.path,
       title: page.title,
       category: page.category,
       publishedAt: page.publishedAt,

@@ -1,7 +1,7 @@
 'use client'
 import { useId, useState, type FormEvent } from 'react'
 import { platformApi, submission } from '@platform/contracts/client'
-import type { Inquiry } from '@platform/contracts/content'
+import type { Inquiry, InquirySource } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import './inquiry-form.css'
 
@@ -17,12 +17,15 @@ const field = (data: FormData, name: string) => String(data.get(name) ?? '').tri
 export function InquiryForm({
   apiUrl,
   siteId,
+  source,
   whatsapp,
   text,
   compact = false,
 }: {
   apiUrl: string
   siteId: string
+  /** Página donde está el formulario: así ventas y el CRM saben de qué tour viene la consulta. */
+  source: InquirySource
   whatsapp?: string
   text: Messages
   compact?: boolean
@@ -40,6 +43,7 @@ export function InquiryForm({
       email: field(data, 'email'),
       message: field(data, 'message'),
       website: field(data, 'website') as '',
+      source,
     }
     setState('sending')
     try {

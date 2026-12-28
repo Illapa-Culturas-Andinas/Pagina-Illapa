@@ -9,8 +9,17 @@ import './contact.css'
  * un formulario nativo abre WhatsApp con el mensaje escrito; y si tampoco, se escribe por correo.
  */
 function ContactForm({ id, context }: { id: string; context: BlockContext }) {
-  const { text, site, apiUrl, market } = context
-  if (apiUrl) return <InquiryForm apiUrl={apiUrl} siteId={market.siteId} whatsapp={site.whatsapp} text={text} />
+  const { text, site, apiUrl, market, page } = context
+  if (apiUrl)
+    return (
+      <InquiryForm
+        apiUrl={apiUrl}
+        siteId={market.siteId}
+        source={{ path: page.path, title: page.title.slice(0, 300), tour: page.kind === 'tour' }}
+        whatsapp={site.whatsapp}
+        text={text}
+      />
+    )
   if (site.whatsapp) {
     return (
       <form className="inquiry-form" action={`https://wa.me/${site.whatsapp}`} method="get" target="_blank">
