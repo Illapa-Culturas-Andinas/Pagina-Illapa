@@ -4,6 +4,7 @@ import { Carousel } from '../../ui/carousel'
 import { Section } from '../../ui/section'
 import { alignOf, type Block } from '../types'
 import { PostCard, TourCard } from './card'
+import { Journal } from './journal'
 import { TourFilter } from './tour-filter'
 import './page-cards.css'
 
@@ -18,6 +19,20 @@ export const PageCards: Block<'page-cards'> = ({ data, context }) => {
     <Card key={card.path} card={card} market={market} text={text} badge={data.badge} />
   ))
   const filterable = context.page.template === 'category' && data.style === 'tours'
+  const journal = context.page.kind === 'journal' && data.style === 'posts'
+  if (journal) {
+    return (
+      <Journal
+        items={data.items}
+        page={context.page.pagination?.page ?? 1}
+        totalPages={context.page.pagination?.totalPages ?? 1}
+        current={context.page}
+        site={context.site}
+        market={market}
+        text={text}
+      />
+    )
+  }
   return (
     <Section name="page-cards" title={data} lead={data.text} align={alignOf(context)}>
       {filterable ? (

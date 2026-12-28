@@ -8,25 +8,50 @@
     gap: 1.25rem;
   }
 
-  @media (width >= 64rem) {
-    .feature-mosaic {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
   .feature-mosaic > li {
     position: relative;
     display: flex;
     align-items: flex-end;
     overflow: hidden;
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
     background: var(--brand-deep);
     color: var(--white);
     isolation: isolate;
   }
 
-  .feature-mosaic > li:first-child:nth-last-child(n + 3) {
-    grid-row: span 2;
+  /* Tableta: dos columnas; si son impares, la primera ocupa toda la fila. */
+  @media (40rem <= width < 64rem) {
+    .feature-mosaic {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .feature-mosaic > li:first-child:nth-last-child(odd) {
+      grid-column: span 2;
+    }
+  }
+
+  /* Escritorio: tres columnas con la primera a doble altura; la última se estira para cerrar la fila. */
+  @media (width >= 64rem) {
+    .feature-mosaic {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .feature-mosaic:has(> :last-child:nth-child(2)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .feature-mosaic > li:first-child:nth-last-child(n + 3) {
+      grid-row: span 2;
+    }
+
+    .feature-mosaic > li:first-child:nth-last-child(3),
+    .feature-mosaic > li:last-child:nth-child(3n + 4) {
+      grid-column: span 2;
+    }
+
+    .feature-mosaic > li:last-child:nth-child(3n + 6) {
+      grid-column: span 3;
+    }
   }
 
   .feature-mosaic img {
@@ -78,7 +103,7 @@
   }
 
   .feature-mosaic .button {
-    min-height: 2.4rem;
+    min-height: var(--tap);
     margin-top: 0.5rem;
     padding: 0.45rem 1rem;
     font-size: var(--text-xs);
@@ -116,7 +141,7 @@
     flex-direction: column;
     gap: 0.85rem;
     padding: 0.75rem 0.75rem 1.5rem;
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
     background: var(--paper);
   }
 
@@ -150,7 +175,7 @@
 
   .feature-card .button {
     align-self: flex-start;
-    min-height: 0;
+    min-height: var(--tap);
     margin: auto 0.75rem 0;
     padding: 0;
     border: 0;
@@ -179,12 +204,29 @@
   }
 
   @media (width < 48rem) {
-    .feature-mosaic > li:first-child:nth-last-child(n + 3) {
-      grid-row: auto;
+    .feature-cards {
+      --carousel-item: min(82%, 20rem);
+    }
+  }
+
+  /* Teléfono: las fotos se deslizan en una fila hasta el borde, en vez de apilarse. */
+  @media (width < 40rem) {
+    .feature-mosaic {
+      grid-template-columns: none;
+      grid-template-rows: 21rem;
+      grid-auto-flow: column;
+      grid-auto-columns: min(82%, 20rem);
+      gap: 1rem;
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      overflow-x: auto;
+      scroll-padding-inline: var(--gutter);
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
     }
 
-    .feature-cards {
-      --carousel-item: 80%;
+    .feature-mosaic > li {
+      scroll-snap-align: start;
     }
   }
 }

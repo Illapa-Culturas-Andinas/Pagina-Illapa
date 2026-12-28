@@ -30,10 +30,10 @@
   /* Columna de contenido y barra lateral (tour y artículo) */
   .page__columns {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 23rem;
+    grid-template-columns: minmax(0, 1fr) clamp(19rem, 27vw, 25rem);
     align-items: start;
     gap: clamp(2rem, 4vw, 4.5rem);
-    padding-top: 2rem;
+    padding-top: clamp(1rem, 3vw, 2rem);
   }
 
   .page__main .wrap,
@@ -46,12 +46,12 @@
   }
 
   .page__main .section-title {
-    font-size: var(--text-lg);
+    font-size: clamp(1.45rem, 1.25rem + 0.8vw, 2rem);
   }
 
   .page__aside {
     position: sticky;
-    top: 1.5rem;
+    top: var(--header-offset);
   }
 
   /* Migas de pan */
@@ -178,7 +178,7 @@
 
   .page__topics a {
     display: block;
-    padding: 0.35rem 0.95rem;
+    padding: 0.6rem 1.1rem;
     border: 1px solid var(--line);
     border-radius: 999px;
     background: var(--white);
@@ -243,7 +243,13 @@
     color: var(--muted);
   }
 
+  /* Hasta tableta, el índice del tour se desliza hasta el borde de la pantalla. */
   @media (width < 62rem) {
+    .page__tabs ul {
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+    }
+
     .page__columns {
       grid-template-columns: minmax(0, 1fr);
     }

@@ -90,4 +90,82 @@
     font-size: var(--text-sm);
     color: var(--muted);
   }
+
+  /* En la barra lateral, si la pantalla es baja, el mismo diseño con menos aire: así el botón
+   * queda a la vista mientras se lee la página. */
+  @media (width >= 62rem) and (height < 64rem) {
+    .contact--aside .contact__card {
+      gap: clamp(0.5rem, 1.4vh, 1rem);
+      padding-block: clamp(1.15rem, 3.2vh, 2rem) clamp(0.9rem, 2.7vh, 1.75rem);
+    }
+
+    .contact--aside .contact__advisor {
+      line-height: 1.35;
+    }
+
+    .contact--aside .contact__advisor img {
+      width: clamp(3.25rem, 8.4vh, 4.5rem);
+      height: clamp(3.25rem, 8.4vh, 4.5rem);
+      margin-bottom: 0.25rem;
+    }
+
+    .contact--aside .contact__title {
+      font-size: clamp(1.6rem, 4.4vh, 2.6rem);
+      line-height: 1.15;
+    }
+
+    .contact--aside .contact__price {
+      padding-block: clamp(0.3rem, 0.9vh, 0.75rem);
+      line-height: 1.1;
+    }
+
+    .contact--aside .contact__price strong {
+      font-size: clamp(1.6rem, 4.4vh, 2.6rem);
+    }
+
+    .contact--aside .contact__text {
+      line-height: 1.4;
+    }
+
+    .contact--aside .inquiry-form {
+      gap: clamp(0.5rem, 1.4vh, 1rem);
+    }
+
+    .contact--aside .field {
+      gap: 0.2rem;
+      line-height: 1.35;
+    }
+
+    .contact--aside .field input {
+      min-height: clamp(2.6rem, 5.4vh, 3rem);
+      padding-block: 0.4rem;
+    }
+
+    .contact--aside .field textarea {
+      height: clamp(3.5rem, 20vh - 5.25rem, 7.6rem);
+      min-height: 3.5rem;
+      padding-block: 0.5rem;
+    }
+
+    /* La ayuda del mensaje repite el texto de la tarjeta: queda solo para lectores de pantalla. */
+    .contact--aside .contact__text ~ .inquiry-form .inquiry-form__hint {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .contact--aside .button {
+      min-height: clamp(var(--tap), 5.4vh, 3rem);
+      padding-block: 0.6rem;
+    }
+  }
+
+  /* Laptop de pantalla muy baja: el texto cede su sitio al botón. */
+  @media (width >= 62rem) and (height < 44rem) {
+    .contact--aside .contact__text {
+      display: none;
+    }
+  }
 }

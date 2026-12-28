@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { anchorsOf, factsOf, kindOf, layoutOf } from '../src/components/page/layout.ts'
+import { anchorsOf, factsOf, kindOf, layoutOf, overviewOf } from '../src/components/page/layout.ts'
 
 const block = (type, id = type) => ({ type, id })
 const types = list => list.map(component => component.id)
@@ -73,7 +73,7 @@ test('cualquier plantilla nueva del CMS tiene una maquetación: las de lectura, 
       'festivity',
       'una-nueva',
       null,
-    ].map(kindOf),
+    ].map(template => kindOf(template)),
     ['home', 'tour', 'listing', 'listing', 'article', 'article', 'article', 'article', 'article', 'article', 'free'],
   )
   const layout = layoutOf({ template: 'attraction', components: [block('hero'), block('rich-text'), block('contact')] })
@@ -82,4 +82,18 @@ test('cualquier plantilla nueva del CMS tiene una maquetación: las de lectura, 
     'hero',
     'faq',
   ])
+})
+
+test('el listado del blog tiene su propia forma; las demás categorías, no', () => {
+  assert.equal(kindOf('category', '/blog/'), 'journal')
+  assert.equal(kindOf('category', '/blog/consejos/'), 'journal')
+  assert.equal(kindOf('category', '/destinations/'), 'listing')
+  assert.equal(kindOf('blog', '/blog/que-llevar/'), 'article')
+})
+
+test('el resumen de un tour es el primer texto de su columna; sin él, o en otra página, no hay', () => {
+  const components = [block('hero'), block('tour-facts'), block('rich-text', 'a'), block('rich-text', 'b')]
+  assert.equal(overviewOf({ template: 'tour', components }), 'a')
+  assert.equal(overviewOf({ template: 'guide', components }), undefined)
+  assert.equal(overviewOf({ template: 'tour', components: components.slice(0, 2) }), undefined)
 })

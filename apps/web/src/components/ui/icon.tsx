@@ -14,6 +14,7 @@ export type UiIcon =
   | 'chevrons-down'
   | 'check'
   | 'plus'
+  | 'minus'
   | 'close'
   | 'mail'
   | 'phone'
@@ -96,6 +97,7 @@ const shapes: Record<IconName | UiIcon, ReactNode> = {
   'chevrons-down': <path d="m7 6 5 5 5-5M7 13l5 5 5-5" />,
   check: <path d="M20 6 9 17l-5-5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
   mail: (
     <>

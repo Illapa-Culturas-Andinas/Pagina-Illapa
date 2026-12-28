@@ -1,14 +1,23 @@
 @layer blocks {
-  /* Invitación: panel verde de esquinas amplias, enmarcado como la portada. */
+  /* Invitación: panel de esquinas amplias, enmarcado como la portada. */
   .cta {
     position: relative;
     margin: calc(var(--section) / 2) var(--frame);
-    padding-block: clamp(2.75rem, 2rem + 3vw, 3.75rem);
+    padding-block: clamp(2.75rem, 1.75rem + 4vw, 5.5rem);
     overflow: hidden;
     border-radius: var(--radius-xl);
     background: var(--brand-deep);
     color: rgb(255 255 255 / 80%);
     isolation: isolate;
+  }
+
+  .cta::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 0.75rem;
+    background: var(--tocapu) 0 0 / 1.5rem 0.75rem repeat-x;
+    opacity: 0.55;
   }
 
   .cta__image {
@@ -20,13 +29,13 @@
     object-fit: cover;
   }
 
-  /* Con foto, un velo verde la deja como textura detrás del texto. */
+  /* Con foto, un velo negro asegura que el texto se lea. */
   .cta--image::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, rgb(18 52 38 / 94%) 35%, rgb(18 52 38 / 70%));
+    background: linear-gradient(90deg, rgb(0 0 0 / 78%) 25%, rgb(0 0 0 / 20%));
   }
 
   .cta__content {
@@ -74,7 +83,7 @@
   .page__main .cta {
     margin-inline: 0;
     padding: clamp(2rem, 4vw, 2.75rem) 1.75rem;
-    border-radius: 1.5rem;
+    border-radius: var(--radius-lg);
   }
 
   .page__main .cta__content {

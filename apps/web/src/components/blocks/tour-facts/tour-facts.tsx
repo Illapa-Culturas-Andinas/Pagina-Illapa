@@ -2,6 +2,7 @@ import { nightCount } from '../../../lib/messages'
 import type { IconName } from '@platform/contracts/content'
 import { Icon } from '../../ui/icon'
 import type { Block } from '../types'
+import { TourRoute } from './tour-route'
 import './tour-facts.css'
 
 /** Barra de datos del tour, montada sobre el borde inferior de la portada. */
@@ -39,12 +40,8 @@ export const TourFacts: Block<'tour-facts'> = ({ data, context }) => {
             </a>
           )}
         </div>
-        {data.route && (
-          <p className="tour-facts__route">
-            <Icon name="pin" />
-            <strong>{text.route}:</strong> {data.route}
-          </p>
-        )}
+        {/* La ruta va bajo el título del resumen; aquí solo si el tour no tiene resumen. */}
+        {data.route && !context.page.overview && <TourRoute route={data.route} text={text} />}
       </div>
     </section>
   )

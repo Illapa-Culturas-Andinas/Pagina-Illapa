@@ -2,8 +2,8 @@
   /* Franja de confianza: icono en círculo, cifra en negrita y etiqueta pequeña, en una fila. */
   .stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 1.5rem 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 1.5rem clamp(1rem, 2.5vw, 2rem);
   }
 
   /* La cifra se muestra antes que su etiqueta, aunque en el HTML la etiqueta (dt) va primero. */
