@@ -10,13 +10,16 @@ import {
   delegationToken,
 } from '../src/assistant/delegation.ts'
 
-test('el permiso del asistente solo abre sus cinco rutas, y solo guarda borradores', () => {
+test('el permiso del asistente solo abre sus rutas, y solo guarda borradores', () => {
   const allowed = [
     ['GET', '/users/me', false],
     ['GET', '/pages', true],
     ['GET', '/pages', false],
     ['GET', '/pages/12', true],
     ['GET', '/assistant/schema', false],
+    ['GET', '/assistant/options', false],
+    ['POST', '/pages', true],
+    ['POST', '/pages/12/copy', false], // la copia nace siempre como borrador
     ['PATCH', '/pages/12', true],
   ]
   for (const [method, path, draft] of allowed)
@@ -25,8 +28,10 @@ test('el permiso del asistente solo abre sus cinco rutas, y solo guarda borrador
     ['PATCH', '/pages/12', false], // sin ?draft=true publicaría
     ['PATCH', '/pages', true], // edición en bloque
     ['DELETE', '/pages/12', true],
-    ['POST', '/pages', true],
+    ['POST', '/pages', false],
+    ['POST', '/pages/12', true],
     ['POST', '/pages/12/duplicate', true],
+    ['POST', '/pages/copy', true],
     ['GET', '/pages/12/versions', true],
     ['GET', '/pages/versions', true],
     ['GET', '/users', false],

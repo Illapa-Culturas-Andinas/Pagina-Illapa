@@ -722,7 +722,7 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
   assert.equal(page.status, 201, JSON.stringify(page.json))
   const id = page.json.doc.id
   try {
-    // Las cinco rutas del asistente, con los permisos de esa persona.
+    // Las rutas del asistente, con los permisos de esa persona.
     assert.equal((await as('/api/users/me')).json.user.id, session.user.id)
     const mine = await as('/api/pages?draft=true&depth=0&limit=200&select[site]=true')
     assert.equal(mine.status, 200)
@@ -741,7 +741,67 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
     assert.equal(saved.status, 200, JSON.stringify(saved.json))
     assert.equal(saved.json.doc._status, 'draft')
 
-    // Todo lo demás, cerrado: publicar, borrar, crear, otras colecciones, renovar el permiso.
+    // Crea borradores, solo en los sitios de esa persona.
+    const options = (await as('/api/assistant/options')).json
+    assert.deepEqual(new Set(options.sites.map(site => site.id)), own)
+    assert.ok(options.templates.length > 0 && options.categories.every(category => own.has(category.site)))
+    const draft = { title: `Creada por el asistente ${Date.now()}`, site: sites['illapa-es'] }
+    const made = await as('/api/pages?draft=true&depth=0', { method: 'POST', body: draft })
+    assert.equal(made.status, 201, JSON.stringify(made.json))
+    assert.equal(made.json.doc._status, 'draft')
+    await call(`/api/pages/${made.json.doc.id}`, { token: session.token, method: 'DELETE' })
+    const foreign = { ...draft, site: sites['illapa-en'] }
+    assert.equal((await as('/api/pages?draft=true', { method: 'POST', body: foreign })).status, 403, 'sitio ajeno')
+    const live = { ...draft, title: `${draft.title} (2)`, _status: 'published' }
+    const asked = await as('/api/pages?draft=true&depth=0', { method: 'POST', body: live })
+    assert.equal(asked.json.doc._status, 'draft', 'aunque pida publicarla, nace como borrador')
+    await call(`/api/pages/${asked.json.doc.id}`, { token: session.token, method: 'DELETE' })
+    assert.equal(
+      (await as(`/api/pages/${id}/copy`, { method: 'POST', body: { site: sites['illapa-en'] } })).status,
+      403,
+      'ni copia a un sitio ajeno',
+    )
+
+    // Un administrador sí llega a los otros sitios: también una página publicada, que sigue igual.
+    const bossToken = (await call('/api/platform/token?scope=assistant', { token: admin.token })).json.token
+    const bossPermit = claimsOf(bossToken).cms
+    const source = await call('/api/pages', {
+      token: admin.token,
+      method: 'POST',
+      body: { title: `Para copiar ${Date.now()}`, site: sites['illapa-es'], _status: 'published' },
+    })
+    assert.equal(source.status, 201, JSON.stringify(source.json))
+    const sourceId = source.json.doc.id
+    // Con un borrador pendiente: copiarla no debe publicarlo ni quitar de la web lo publicado.
+    await call(`/api/pages/${sourceId}?draft=true`, {
+      token: admin.token,
+      method: 'PATCH',
+      body: { excerpt: 'pendiente', _status: 'draft' },
+    })
+    const copied = await call(`/api/pages/${sourceId}/copy`, {
+      token: bossPermit,
+      method: 'POST',
+      body: { site: sites['illapa-en'] },
+    })
+    try {
+      assert.equal(copied.status, 200, JSON.stringify(copied.json))
+      const copy = (await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, { token: admin.token })).json
+      assert.deepEqual([copy._status, copy.site], ['draft', sites['illapa-en']])
+      const renamed = await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, {
+        token: bossPermit,
+        method: 'PATCH',
+        body: { title: `Copied page ${copied.json.id}`, slug: '', _status: 'draft' },
+      })
+      assert.equal(renamed.json.doc.path, `/copied-page-${copied.json.id}/`, 'la dirección sale del título traducido')
+      const original = (await call(`/api/pages/${sourceId}?depth=0`, { token: admin.token })).json
+      assert.deepEqual([original._status, original.translationKey], ['published', copy.translationKey])
+      assert.notEqual(original.excerpt, 'pendiente')
+    } finally {
+      for (const page of [sourceId, copied.json?.id].filter(Boolean))
+        await call(`/api/pages/${page}`, { token: admin.token, method: 'DELETE' })
+    }
+
+    // Todo lo demás, cerrado: publicar, borrar, otras colecciones, renovar el permiso.
     const publish = await as(`/api/pages/${id}?draft=true`, { method: 'PATCH', body: { _status: 'published' } })
     assert.equal(publish.status, 403, 'el asistente no publica')
     const refused = [

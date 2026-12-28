@@ -64,7 +64,10 @@ Solo el nombre es obligatorio: lo que se deja vacío no aparece. Una campaña **
 
 ## Asistente de contenidos
 
-El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla.
+El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla. También:
+
+- **Crea páginas nuevas**: dígale el tema, el sitio y, si la sabe, la plantilla y la categoría. Lo que no sepa (precios, horarios, qué incluye) se lo pregunta; no lo inventa.
+- **Lleva una página a otro mercado**: copia la página al otro sitio, la traduce a su idioma y la deja enlazada con la original como la misma página en otro idioma. Los enlaces a otras páginas no se copian.
 
 - Todo lo que cambia queda **como borrador**: nada se publica hasta que usted lo revise y lo publique.
 - Trabaja con sus permisos: solo ve y edita las páginas de sus sitios.
@@ -143,9 +146,12 @@ Al borrar una página, va a la papelera: deja de verse en la web y en los listad
 
 ## Verificación en dos pasos
 
-En **Mi cuenta** (el avatar, arriba a la derecha) puede activar la verificación en dos pasos: añada la clave que se muestra a su aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y confirme con un código. Desde entonces, al entrar escribirá además el código de 6 dígitos en el campo «Código de verificación» de la pantalla de acceso.
+En **Mi cuenta** (el avatar, arriba a la derecha) puede activar la verificación en dos pasos, de una de estas dos formas. Con las dos activas manda la aplicación.
 
-Si pierde el teléfono, un administrador puede restablecerla desde la ficha de su usuario.
+- **Activar por correo**: recibe un código, lo escribe y queda activa. Al entrar, escriba su correo y su contraseña con el campo «Código de verificación» vacío: le llega un código de 6 dígitos que caduca en 10 minutos y sirve una vez. Escríbalo y pulse otra vez el botón de entrar.
+- **Activar con una aplicación** (más segura, y no depende del correo): añada la clave que se muestra a su aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y confirme con un código. Desde entonces, al entrar escribirá además el código de 6 dígitos en el campo «Código de verificación» de la pantalla de acceso.
+
+Si la plataforma la exige a todos, las cuentas sin aplicación reciben siempre el código por correo. Si pierde el teléfono o el buzón, un administrador puede restablecerla desde la ficha de su usuario.
 
 ## Usuarios (solo administrador)
 
