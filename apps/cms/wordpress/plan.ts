@@ -111,12 +111,25 @@ const relatedTitle: Record<SiteLocale, string> = {
   pt: 'Viagens relacionadas',
 }
 
+/** Artículos y atractivos ofrecen tours afines, que el CMS elige solo: en el original, quien los leía no llegaba a ninguno. */
+const relatedTours = (locale: SiteLocale): Block => ({
+  blockType: 'page-cards',
+  heading: relatedTitle[locale],
+  style: 'tours',
+  layout: 'carousel',
+  source: 'auto',
+  autoFrom: 'related',
+  autoLimit: 8,
+})
+
 /** Contenido de una publicación: del editor si lo tiene; si no, de la página tal como se veía. */
-function contentOf(entry: Entry, html: string | undefined, links: Links): Content | null {
+function contentOf(entry: Entry, path: string, html: string | undefined, links: Links): Content | null {
   if (entry.html.trim()) {
     const { blocks, warnings } = convert(entry.html, links)
     const missing = missingWords(entry.html, blocks)
     if (missing.length) warnings.push({ kind: 'texto-perdido', detail: missing.slice(0, 40).join(' ') })
+    // Las páginas sin sección son legales, proyectos o contacto: ahí no se ofrecen.
+    if (parentOf(path)) blocks.push(relatedTours(entry.locale))
     return { blocks, warnings, template: 'article' }
   }
   if (!html) return null
@@ -183,7 +196,7 @@ export function planImport(
     }
     const ready = own.flatMap(({ entry, path }) => {
       const html = htmlOf(entry.id)
-      const content = path === '/' ? homeContent(html) : contentOf(entry, html, links)
+      const content = path === '/' ? homeContent(html) : contentOf(entry, path, html, links)
       if (content) return [{ entry, path, content }]
       const reason =
         path === '/'

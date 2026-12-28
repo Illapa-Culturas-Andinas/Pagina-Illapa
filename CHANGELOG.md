@@ -11,7 +11,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Los datos para buscadores y asistentes de IA presentan los dominios de todos los mercados como la misma agencia, con su razón social y su RUC, y cada tour y artículo remite a ella.
 - Un mercado puede publicarse en una carpeta de un dominio compartido (`/es/`), con su propia imagen de la web (`docs/OPERACION.md`).
 - Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
-- El importador también trae las páginas hechas con el constructor visual: portadas, menú y pie, fichas de tour como componentes (precio, itinerario, incluidos, preguntas), listados, legales, proyectos y libro de reclamaciones.
+- El importador también trae las páginas hechas con el constructor visual: portadas, menú y pie, fichas de tour como componentes (precio, itinerario, incluidos, preguntas), listados, legales, proyectos y libro de reclamaciones. Los artículos y atractivos ofrecen tours relacionados.
 - Una plantilla sin componentes deja que cada página componga los suyos.
 - Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas. Admite direcciones antiguas con acentos (`/atrações/`).
@@ -44,6 +44,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- Las tarjetas automáticas muestran primero lo más afín a la página (temas en común, título y lugares por los que pasa el tour) y, si se limitan a una plantilla y nada es afín, ofrecen unas pocas: ningún artículo se queda sin enlaces a tours.
 - El título para buscadores que escribe el editor se usa tal cual, sin añadirle la marca, y admite hasta 160 caracteres; la descripción, hasta 400.
 - Un slug escrito a mano se respeta entero (hasta 200 caracteres); antes se recortaba a 80. El que sale del título sigue limitado a 80.
 - El asistente se despliega con OpenAI o con Anthropic (`ASSISTANT_MODEL`, `OPENAI_API_KEY` o `ANTHROPIC_API_KEY`, `ASSISTANT_TEMPERATURE`). Sin clave el asistente no arranca: se añade a `COMPOSE_FILE` solo con la clave definida.

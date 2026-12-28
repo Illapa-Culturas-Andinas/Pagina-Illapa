@@ -35,7 +35,7 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 
 - **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar del destino.
 - **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos temas. No cambian su dirección.
-- **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…).
+- **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…). Salen primero las más afines. Limitada a una plantilla, si ninguna es afín muestra hasta cuatro, para que la página no se quede sin enlaces.
 - **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
 
 ## Redirecciones desde el sitio anterior

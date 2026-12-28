@@ -18,6 +18,7 @@ import {
 import { parseRedirects, resolveRedirects } from '../src/collections/redirects/import.ts'
 import { contentEvents } from '../src/shared/platformEvents.ts'
 import { previewToken, validPreviewToken } from '../src/collections/pages/previewToken.ts'
+import { closest } from '../src/public/related.ts'
 import { projectComponents } from '../src/catalog/index.ts'
 import { errors } from '../src/shared/errors.ts'
 import { say } from '../src/shared/i18n.ts'
@@ -778,4 +779,32 @@ test('avisos a la API: lo publicado se reparte en avisos que caben en el contrat
     many.map(event => event.published.length),
     [20, 20, 5],
   )
+})
+
+test('las tarjetas automáticas ponen primero lo más afín y no dejan un artículo sin tours', () => {
+  const tours = [
+    { id: 1, title: 'Lares Trek 5 días en Cusco', category: 10, topics: [20] },
+    { id: 2, title: 'Laguna Humantay en Cusco', category: 11, topics: [20] },
+    { id: 3, title: 'Montaña de 7 colores en Cusco', category: 11, topics: [{ id: 20 }, 21] },
+    { id: 4, title: 'Lago Titicaca', category: 12, topics: [] },
+    {
+      id: 5,
+      title: 'Perú 13 días',
+      category: 12,
+      topics: null,
+      components: [{ blockType: 'tour-facts', route: 'Arequipa - Colca - Puno' }],
+    },
+  ]
+  const guide = { id: 9, title: 'Guía de la laguna HUMÁNTAY, Cusco', category: 30, topics: [20] }
+  assert.deepEqual(closest(guide, tours, 8, true), [2, 1, 3], 'con los mismos temas decide el título; lo ajeno, fuera')
+  assert.deepEqual(closest({ ...guide, topics: [20, 21] }, tours, 1, true), [3], 'más temas en común, antes')
+  const dances = { id: 9, title: 'Danzas del Titicaca', category: 31, topics: [] }
+  assert.deepEqual(closest(dances, tours, 8, true), [4, 1, 2, 3], 'sin temas en común, unas pocas por título')
+  const puno = { ...dances, title: 'Danzas', path: '/puno/danzas/' }
+  assert.equal(
+    closest(puno, tours, 8, true)[0],
+    5,
+    'cuentan la ruta de la página y los lugares por los que pasa el tour',
+  )
+  assert.deepEqual(closest(dances, tours, 8, false), [])
 })
