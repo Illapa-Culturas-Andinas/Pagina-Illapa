@@ -626,7 +626,7 @@ test('intentos de acceso: tope por visitante compartido en la base, con la IP he
 
 test('los errores del servidor se dan en el idioma del panel', () => {
   assert.equal(say({ i18n: { language: 'en' } }, errors.signIn), 'Sign in first.')
-  assert.equal(say({ i18n: { language: 'pt' } }, errors.lastAdmin), 'Deve restar pelo menos um administrador global.')
+  assert.equal(say({ i18n: { language: 'pt' } }, errors.principalProtected), 'O administrador principal não pode ser excluído.')
   assert.equal(say(undefined, errors.signIn), 'Inicie sesión.', 'sin idioma, español')
   assert.match(say({ i18n: { language: 'en' } }, errors.passwordLength(12)), /12 characters/)
 })

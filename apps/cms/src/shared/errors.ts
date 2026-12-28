@@ -144,13 +144,23 @@ export const errors = {
     'A verificação em duas etapas já está ativa.',
   ),
   totpResetDenied: l(
-    'Solo un administrador puede restablecer la verificación de otra cuenta.',
-    "Only an administrator can reset another account's verification.",
-    'Somente um administrador pode redefinir a verificação de outra conta.',
+    'No puede restablecer la verificación de esa cuenta: la de un editor la restablece un administrador; la de un administrador, solo el principal.',
+    "You cannot reset that account's verification: an administrator resets an editor's, and only the main administrator resets another administrator's.",
+    'Você não pode redefinir a verificação dessa conta: a de um editor é redefinida por um administrador; a de um administrador, só pelo principal.',
   ),
-  lastAdmin: l(
-    'Debe quedar al menos un administrador global.',
-    'At least one global administrator must remain.',
-    'Deve restar pelo menos um administrador global.',
+  principalProtected: l(
+    'El administrador principal no se puede eliminar.',
+    'The main administrator cannot be deleted.',
+    'O administrador principal não pode ser excluído.',
+  ),
+  principalEmailFixed: l(
+    'El correo del administrador principal se cambia en la configuración del servidor (PRINCIPAL_ADMIN_EMAIL).',
+    "The main administrator's email is changed in the server configuration (PRINCIPAL_ADMIN_EMAIL).",
+    'O e-mail do administrador principal é alterado na configuração do servidor (PRINCIPAL_ADMIN_EMAIL).',
+  ),
+  mailDomain: l(
+    'Ese dominio no existe o no recibe correo. Revise lo que va después de la @.',
+    'That domain does not exist or does not receive email. Check the part after the @.',
+    'Esse domínio não existe ou não recebe e-mail. Verifique o que vem depois da @.',
   ),
 }

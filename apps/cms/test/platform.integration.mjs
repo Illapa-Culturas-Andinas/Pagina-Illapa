@@ -1005,6 +1005,52 @@ test('verificación en dos pasos: una vez activa, la contraseña sola no basta',
   }
 })
 
+test('jerarquía: solo el principal toca a otros administradores, y a él nadie lo elimina', async () => {
+  const password = 'clave-larga-de-prueba-jerarquia'
+  const people = {
+    second: 'segundo.admin@example.test',
+    third: 'tercer.admin@example.test',
+    ed: 'otro.editor@example.test',
+  }
+  const emails = Object.values(people).join(',')
+  const clean = async () => {
+    const { json } = await call(`/api/users?where[email][in]=${emails}&depth=0`, { token: admin.token })
+    for (const user of json.docs) await call(`/api/users/${user.id}`, { token: admin.token, method: 'DELETE' })
+  }
+  const create = (token, email, role, more = {}) =>
+    call('/api/users', { token, method: 'POST', body: { name: email, email, password, role, ...more } })
+  const users = (token, method, id, body) => call(`/api/users/${id}`, { token, method, body })
+  await clean()
+  try {
+    assert.equal((await users(admin.token, 'GET', admin.user.id)).json.principal, true, 'la primera cuenta lo es')
+    const second = (await create(admin.token, people.second, 'admin', { principal: true })).json.doc
+    assert.equal(second.principal, false, 'no se concede al crear')
+    const { token } = (await call('/api/users/login', { method: 'POST', body: { email: people.second, password } }))
+      .json
+
+    // Un administrador normal da de alta a cualquiera, pero solo gestiona a los editores.
+    const third = (await create(token, people.third, 'admin')).json.doc
+    const ed = (await create(token, people.ed, 'editor')).json.doc
+    assert.ok(third.id && ed.id)
+    for (const target of [admin.user.id, third.id]) {
+      assert.equal((await users(token, 'DELETE', target)).status, 403, 'no elimina administradores')
+      assert.equal((await users(token, 'PATCH', target, { password: 'otra-clave-muy-larga' })).status, 403)
+      assert.equal((await users(token, 'PATCH', target, { role: 'editor' })).status, 403)
+      assert.equal((await call(`/api/users/${target}/totp/reset`, { token, method: 'POST', body: {} })).status, 403)
+    }
+    const many = await call(`/api/users?where[role][equals]=admin`, { token, method: 'DELETE' })
+    assert.equal((many.json?.docs ?? []).length, 0, 'tampoco en bloque')
+    await users(token, 'PATCH', second.id, { principal: true })
+    assert.equal((await users(admin.token, 'GET', second.id)).json.principal, false, 'nadie se nombra a sí mismo')
+    assert.equal((await users(token, 'PATCH', second.id, { name: 'Segundo' })).status, 200, 'su propia ficha sí')
+    assert.equal((await users(token, 'PATCH', ed.id, { name: 'Editado' })).status, 200)
+    assert.equal((await users(token, 'DELETE', ed.id)).status, 200, 'elimina editores')
+    assert.equal((await users(admin.token, 'DELETE', third.id)).status, 200, 'el principal elimina administradores')
+  } finally {
+    await clean()
+  }
+})
+
 test('arquitectura por destinos: la página pilar reúne sola lo que se relaciona con ella', async () => {
   const hub = (await publicPage('illapa-es', '/destinos/cusco/')).json
   assert.equal(hub.template, 'destination', 'la portada de la categoría ocupa su dirección')

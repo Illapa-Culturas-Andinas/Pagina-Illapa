@@ -151,13 +151,30 @@ En **Mi cuenta** (el avatar, arriba a la derecha) puede activar la verificación
 - **Activar por correo**: recibe un código, lo escribe y queda activa. Al entrar, escriba su correo y su contraseña con el campo «Código de verificación» vacío: le llega un código de 6 dígitos que caduca en 10 minutos y sirve una vez. Escríbalo y pulse otra vez el botón de entrar.
 - **Activar con una aplicación** (más segura, y no depende del correo): añada la clave que se muestra a su aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y confirme con un código. Desde entonces, al entrar escribirá además el código de 6 dígitos en el campo «Código de verificación» de la pantalla de acceso.
 
-Si la plataforma la exige a todos, las cuentas sin aplicación reciben siempre el código por correo. Si pierde el teléfono o el buzón, un administrador puede restablecerla desde la ficha de su usuario.
+Si la plataforma la exige a todos, las cuentas sin aplicación reciben siempre el código por correo. Si pierde el teléfono, un administrador puede restablecerla desde la ficha de su usuario (la de otro administrador, solo el principal).
 
 ## Usuarios (solo administrador)
 
-La tabla muestra de cada cuenta su **rol** y sus **sitios**. Solo hay dos roles:
+La tabla muestra de cada cuenta su **rol**, sus **sitios** y cuándo **validó su correo**. Solo hay dos roles:
 
-- **Administrador global**: gestiona toda la plataforma.
+- **Administrador global**: gestiona toda la plataforma. Uno de ellos es el **administrador principal**.
 - **Editor**: crea y publica contenido en los sitios que tenga asignados, y puede reordenar plantillas.
+
+|                                            | Principal | Administrador | Editor |
+| ------------------------------------------ | --------- | ------------- | ------ |
+| Crear cuentas (editor o administrador)     | Sí        | Sí            | No     |
+| Modificar y eliminar editores              | Sí        | Sí            | No     |
+| Modificar y eliminar otros administradores | Sí        | No            | No     |
+| Cambiar sus propios datos y contraseña     | Sí        | Sí            | Sí     |
+
+Nadie puede eliminar al administrador principal, y nadie elimina su propia cuenta.
+
+**Dar de alta a una persona:**
+
+1. **Crear nuevo**: nombre, su correo, una contraseña de 12 caracteres o más, el rol y, si es editor, sus sitios. Si el dominio del correo no existe o no recibe mensajes, el panel lo avisa y no guarda.
+2. Entréguele el correo y la contraseña.
+3. La primera vez que entra, el panel le envía un código a ese buzón. Al escribirlo demuestra que la cuenta es suya y aparece la fecha en **Correo validado**. Si la columna sigue vacía, esa persona no ha entrado: revise que el correo esté bien escrito.
+
+La cuenta sigue pidiendo un código por correo en cada acceso; su dueño puede cambiar a una aplicación o desactivarlo en **Mi cuenta**. Todo esto necesita el correo saliente configurado: sin él, las cuentas nuevas entran solo con su contraseña.
 
 Debajo de la tabla, **Actividad reciente** muestra quién inició sesión, creó, editó, publicó o eliminó algo, y cuándo. En la ficha de cada cuenta aparece su propia actividad.

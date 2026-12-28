@@ -7,19 +7,19 @@ import {
   type PayloadRequest,
 } from 'payload'
 import { readSmtp } from '@platform/kernel/smtp'
-import { isAdmin } from '../../shared/access.ts'
 import { brandName } from '../../shared/brand.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
 import { generateSecret, otpauthUri, seal, unseal, verifyTotp } from '../../shared/totp.ts'
 import { checkCode, sendCode } from './emailCode.ts'
+import { outranks } from './hierarchy.ts'
 
 /**
  * Verificación en dos pasos de una cuenta. La activa cada persona desde «Mi cuenta», con su
  * aplicación de autenticación o con códigos por correo; desde entonces, entrar exige la contraseña
  * y un código. Con las dos activas manda la aplicación. `TWO_FACTOR_REQUIRED=true` la exige a todas
  * las cuentas: la que no tenga la aplicación recibe el código por correo.
- * Un administrador puede restablecer la de otra cuenta (teléfono perdido).
+ * Quien manda sobre otra cuenta (hierarchy.ts) puede restablecer la suya (teléfono perdido).
  */
 export const totpCookie = 'cms-totp'
 
@@ -65,10 +65,11 @@ async function secretOf(req: PayloadRequest, id: number | string) {
     byEmail: Boolean(user.emailCodeEnabled),
     secret: unseal(user.totpSecret, req.payload.secret),
     email: user.email,
+    verified: Boolean(user.emailVerifiedAt),
   }
 }
 
-type Saved = { totpSecret?: string | null; totpEnabled?: boolean; emailCodeEnabled?: boolean }
+type Saved = { totpSecret?: string | null; totpEnabled?: boolean; emailCodeEnabled?: boolean; emailVerifiedAt?: string }
 const save = (req: PayloadRequest, id: number | string, data: Saved) =>
   req.payload.update({ collection: 'users', id, req, overrideAccess: true, depth: 0, data })
 
@@ -95,20 +96,28 @@ export const noteMailboxProof: CollectionBeforeOperationHook = ({ args, operatio
  * primer intento (contraseña correcta, sin código) envía uno; el segundo entra con él.
  */
 export const requireSecondStep: CollectionBeforeLoginHook = async ({ req, user }) => {
-  const { enabled, secret, byEmail, email } = await secretOf(req, user.id)
+  const { enabled, secret, byEmail, email, verified } = await secretOf(req, user.id)
+  // Payload guarda después la sesión con este mismo `user`: el dato va también en él para que no se pierda.
+  const proven = async () => {
+    if (verified) return user
+    const emailVerifiedAt = new Date().toISOString()
+    await save(req, user.id, { emailVerifiedAt })
+    return Object.assign(user, { emailVerifiedAt })
+  }
   const code = loginCode(req)
   if (enabled && secret) {
     if (!verifyTotp(secret, code)) throw new APIError(say(req, errors.totpRequired), 401)
     return user
   }
+  if (req.context.mailboxProven) return proven()
   // El propio servidor (siembra, tareas) no tiene a quién preguntar.
-  if (!(byEmail || twoFactorRequired()) || req.context.mailboxProven || req.payloadAPI === 'local') return user
+  if (!(byEmail || twoFactorRequired()) || req.payloadAPI === 'local') return user
   if (!code) {
     await sendCode(req, { id: user.id, email }, 'login')
     throw new APIError(say(req, errors.codeSent), 401)
   }
   if (!(await checkCode(req, user.id, 'login', code))) throw new APIError(say(req, errors.codeWrong), 401)
-  return user
+  return proven()
 }
 
 const signedIn = (req: PayloadRequest) => {
@@ -157,16 +166,29 @@ const disable: Endpoint = {
   },
 }
 
-/** POST /api/users/:id/totp/reset — un administrador la quita a OTRA cuenta que perdió su teléfono. */
+/**
+ * POST /api/users/:id/totp/reset — se quita a OTRA cuenta que perdió su teléfono. Si su correo sigue sin
+ * validar, el código por correo se mantiene: si no, bastaría restablecerla para saltarse la prueba.
+ */
 const reset: Endpoint = {
   path: '/:id/totp/reset',
   method: 'post',
   handler: async req => {
     const user = signedIn(req)
     const id = String(req.routeParams?.id ?? '')
-    if (!isAdmin(user) || String(user.id) === id) throw new APIError(say(req, errors.totpResetDenied), 403)
-    await save(req, id, { totpSecret: null, totpEnabled: false, emailCodeEnabled: false })
-    return Response.json({ enabled: false })
+    const target = await req.payload.findByID({
+      collection: 'users',
+      id,
+      req,
+      overrideAccess: true,
+      depth: 0,
+      disableErrors: true,
+    })
+    if (!target || String(user.id) === id || !outranks(user, target))
+      throw new APIError(say(req, errors.totpResetDenied), 403)
+    const byEmail = Boolean(target.emailCodeEnabled && !target.emailVerifiedAt)
+    await save(req, id, { totpSecret: null, totpEnabled: false, emailCodeEnabled: byEmail })
+    return Response.json({ enabled: false, byEmail })
   },
 }
 
@@ -200,7 +222,8 @@ const emailSwitch = (path: string, enabled: boolean): Endpoint => ({
     const user = signedIn(req)
     if (!(await checkCode(req, user.id, 'account', await codeFrom(req))))
       throw new APIError(say(req, errors.totpInvalid), 400)
-    await save(req, user.id, { emailCodeEnabled: enabled })
+    // El código recibido demuestra, de paso, que el buzón es suyo.
+    await save(req, user.id, { emailCodeEnabled: enabled, emailVerifiedAt: new Date().toISOString() })
     return Response.json({ enabled })
   },
 })

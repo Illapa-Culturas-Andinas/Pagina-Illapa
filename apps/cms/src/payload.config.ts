@@ -19,6 +19,7 @@ import { Settings } from './collections/settings/index.ts'
 import { Sites } from './collections/sites/index.ts'
 import { Templates } from './collections/templates/index.ts'
 import { Users } from './collections/users/index.ts'
+import { ensurePrincipal } from './collections/users/hierarchy.ts'
 import { twoFactorRequired } from './collections/users/twoFactor.ts'
 import { assistantEndpoints } from './assistant/index.ts'
 import { publicEndpoints } from './public/endpoints.ts'
@@ -79,6 +80,8 @@ export default buildConfig({
         },
       })
     : undefined,
+  // PRINCIPAL_ADMIN_EMAIL: la cuenta que manda sobre las demás.
+  onInit: ensurePrincipal,
   editor: lexicalEditor(),
   // El esquema solo cambia con migraciones versionadas (`push: false`).
   db: postgresAdapter({

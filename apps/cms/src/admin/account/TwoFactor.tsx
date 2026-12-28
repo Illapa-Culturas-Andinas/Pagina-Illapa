@@ -5,7 +5,14 @@ import { messagesFor } from '../shared/messages'
 
 type Setup = { secret: string; uri: string }
 type Email = { available: boolean; required: boolean }
-type Reply = { enabled?: boolean; sent?: boolean; secret?: string; uri?: string; errors?: { message: string }[] }
+type Reply = {
+  enabled?: boolean
+  byEmail?: boolean
+  sent?: boolean
+  secret?: string
+  uri?: string
+  errors?: { message: string }[]
+}
 
 async function post(path: string, body?: unknown): Promise<{ ok: boolean; body: Reply | null }> {
   const response = await fetch(path, {
@@ -28,6 +35,7 @@ export function TwoFactor() {
   const { i18n } = useTranslation()
   const text = messagesFor(i18n.language)
   const saved = useFormFields(([fields]) => Boolean(fields.totpEnabled?.value))
+  const role = useFormFields(([fields]) => fields.role?.value)
   const savedEmail = useFormFields(([fields]) => Boolean(fields.emailCodeEnabled?.value))
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [byEmail, setByEmail] = useState<boolean | null>(null)
@@ -51,7 +59,9 @@ export function TwoFactor() {
   const chosen = byEmail ?? savedEmail
   // Con las dos activas manda la aplicación; si es obligatoria, sin aplicación el código llega por correo.
   const emailActive = !active && (chosen || (own && email.required))
-  if (!own && (user.role !== 'admin' || !(active || chosen))) return null
+  // La de un editor la restablece un administrador; la de un administrador, solo el principal.
+  const canReset = user.role === 'admin' && (user.principal || role === 'editor')
+  if (!own && !(canReset && (active || chosen))) return null
 
   async function run(path: string, body?: unknown) {
     setState({ busy: true })
@@ -122,7 +132,7 @@ export function TwoFactor() {
             void run(`/api/users/${id}/totp/reset`).then(reply => {
               if (!reply) return
               setEnabled(false)
-              setByEmail(false)
+              setByEmail(Boolean(reply.byEmail))
             }),
         )}
       {own && !active && !setup && (

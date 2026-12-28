@@ -9,8 +9,8 @@
 #   SSH_KEY, SSH_KNOWN_HOSTS                         clave privada del usuario y huella del servidor
 #   REGISTRY_USER, REGISTRY_TOKEN                    credencial de lectura del registro
 #   SSH_PORT                                         puerto, si no es el 22
-#   SMTP_ENV_FILE, SMTP_PASSWORD                     correo saliente: archivo con las variables SMTP_* y
-#                                                    contraseña del buzón. Sin contraseña no se toca el correo
+#   SMTP_ENV_FILE, SMTP_PASSWORD                     correo saliente: archivo con las variables SMTP_* (y
+#                                                    PRINCIPAL_ADMIN_EMAIL, si está) y contraseña del buzón. Sin contraseña no se toca el correo
 #                                                    que tenga el servidor
 set -eu
 : "${RELEASE_VERSION:?}" "${RELEASE_REGISTRY:?}" "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_PATH:?}" "${SSH_KEY:?}" "${SSH_KNOWN_HOSTS:?}"
@@ -40,7 +40,7 @@ if [ -n "${SMTP_PASSWORD:-}" ] && [ -f "${SMTP_ENV_FILE:-}" ]; then
     *\'* | *\\* | *"
 "*) echo "la contraseña del correo no puede llevar comillas simples, barras invertidas ni saltos de línea" >&2; exit 1 ;;
   esac
-  { grep -E '^SMTP_(HOST|PORT|USER|FROM)=' "$SMTP_ENV_FILE"; printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD"; } > "$dir/settings"
+  { grep -E '^(SMTP_(HOST|PORT|USER|FROM)|PRINCIPAL_ADMIN_EMAIL)=' "$SMTP_ENV_FILE"; printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD"; } > "$dir/settings"
   echo "correo saliente: el de $SMTP_ENV_FILE"
 fi
 
