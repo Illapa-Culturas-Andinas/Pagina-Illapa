@@ -47,6 +47,19 @@ los buscadores dejan de visitarlas. Las secciones y páginas que nada enlaza se 
 - Las páginas se publican. Que los buscadores las vean depende de `SITE_INDEXABLE`, no de este paso.
 - Las imágenes se suben una vez al CMS; ninguna queda servida desde WordPress.
 
+### Correcciones
+
+Lo que falta o está mal en WordPress se arregla en `correcciones.json`, en la misma carpeta de la copia. El importador lo
+aplica antes de crear las páginas; las que ya existan en el CMS se corrigen en el panel.
+
+```json
+{
+  "seo": { "https://sitio-anterior.example/es/pagina/": { "title": "…", "description": "…" } },
+  "links": { "es": { "https://sitio-anterior.example/es/retirada/": "https://sitio-anterior.example/es/vigente/" } },
+  "places": { "nombre que busca el mapa": [-13.1633, -72.5456] }
+}
+```
+
 ## Qué revisar en el informe
 
 `informe.json`, en la carpeta de la copia, enumera lo que necesita a una persona:

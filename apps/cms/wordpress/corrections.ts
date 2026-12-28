@@ -1,0 +1,48 @@
+import type { SiteLocale } from '@platform/contracts/content'
+import type { Entry, Snapshot } from './types.ts'
+
+/**
+ * Lo que falta o está mal en WordPress, escrito aparte para no tocar el sitio anterior ni su copia.
+ * Va en `correcciones.json`, junto a `snapshot.json`; cualquier parte puede faltar.
+ */
+export type Corrections = {
+  /** Dirección de la página → título y descripción para los buscadores. Sustituyen a los que tenga. */
+  seo?: Record<string, { title?: string; description?: string }>
+  /** Enlaces que ya no abren, según el idioma de la página que los lleva: dirección antigua → nueva. */
+  links?: Partial<Record<SiteLocale, Record<string, string>>>
+  /** Lugar que un mapa de Google busca por su nombre → latitud y longitud. */
+  places?: Record<string, [number, number]>
+}
+
+const decoded = (value: string) => {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' '))
+  } catch {
+    return value
+  }
+}
+
+export function correct(snapshot: Snapshot, { seo = {}, links = {}, places = {} }: Corrections): Snapshot {
+  const correctHtml = ({ html, locale }: Entry) =>
+    html
+      .replace(/(\shref=")([^"]+)(")/g, (whole, before: string, url: string, after: string) => {
+        const target = links[locale]?.[url]
+        return target ? before + target + after : whole
+      })
+      // Con las coordenadas en la dirección, el mapa se convierte como uno incrustado con ellas.
+      .replace(/(<iframe[^>]*\ssrc="[^"]*[?&](?:amp;)?q=)([^"&]*)/g, (whole, _before: string, query: string) => {
+        const place = places[decoded(query)]
+        return place ? `${whole}!2d${place[1]}!3d${place[0]}` : whole
+      })
+  return {
+    ...snapshot,
+    entries: snapshot.entries.map(entry => {
+      const own = seo[entry.url]
+      return {
+        ...entry,
+        html: correctHtml(entry),
+        ...(own && { seo: { title: entry.title, noindex: false, ...entry.seo, ...own } }),
+      }
+    }),
+  }
+}

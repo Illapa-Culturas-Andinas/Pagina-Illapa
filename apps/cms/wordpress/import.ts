@@ -6,6 +6,7 @@ import type { SiteLocale } from '@platform/contracts/content'
 import { slotsOf, type Slot } from '../src/collections/pages/composition.ts'
 import config from '../src/payload.config.ts'
 import { templates as seedTemplates } from '../seed/content/templates.ts'
+import { correct, type Corrections } from './corrections.ts'
 import { planImport, type PlannedPage, type TemplateKey } from './plan.ts'
 import { placeIn, type Placeable } from './slots.ts'
 import type { Block, Snapshot, SourceImage } from './types.ts'
@@ -18,6 +19,7 @@ import type { Block, Snapshot, SourceImage } from './types.ts'
  *
  * WORDPRESS_DRY_RUN=true solo escribe el informe. WORDPRESS_ONLY=/blog/ limita la carga a las rutas
  * que empiezan así. WORDPRESS_NAVIGATION=true sustituye el menú y el pie de cada sitio por los de WordPress.
+ * `correcciones.json`, si está en la carpeta, arregla lo que falta en WordPress (`corrections.ts`).
  * El informe queda en la carpeta de la copia (`informe.json`).
  */
 const folder = process.env.WORDPRESS_SNAPSHOT
@@ -179,7 +181,11 @@ async function components(blocks: Block[], lookup: Lookup): Promise<Row[]> {
 
 const payload = await getPayload({ config })
 try {
-  const snapshot = JSON.parse(await readFile(path.join(folder, 'snapshot.json'), 'utf8')) as Snapshot
+  const original = JSON.parse(await readFile(path.join(folder, 'snapshot.json'), 'utf8')) as Snapshot
+  const corrections = path.join(folder, 'correcciones.json')
+  const snapshot = existsSync(corrections)
+    ? correct(original, JSON.parse(await readFile(corrections, 'utf8')) as Corrections)
+    : original
   const sites = (await payload.find({ collection: 'sites', ...system, depth: 0, limit: 50 })).docs
   const siteOf = (locale: SiteLocale) => {
     const found = sites.filter(site => site.locale === locale)
