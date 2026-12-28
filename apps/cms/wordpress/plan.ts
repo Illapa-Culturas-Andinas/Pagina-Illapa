@@ -99,6 +99,16 @@ export function linker(snapshot: Snapshot, locale: SiteLocale, siteUrls: Record<
   }
 }
 
+/** WordPress cortaba a media frase las descripciones que nadie escribió: se dejan en su última frase entera. */
+export function wholeSentence(text: string): string {
+  const value = text.trim()
+  if (/[.!?…»")]$/.test(value)) return value
+  const whole = /^.*[^\s.]{3,}[.!?](?=\s)/s.exec(value)?.[0]
+  if (whole && whole.length >= 60) return whole
+  // Sin una frase entera que baste, se quita la última palabra, que puede estar partida, y las que quedan colgando.
+  return value.length < 140 ? value : `${value.replace(/[\s,;:]+\S*$/, '').replace(/(?:[\s,;:]+\S{1,3})+$/, '')}…`
+}
+
 type Content = Converted & { template: TemplateKey; listing?: BuilderPage }
 
 /** El libro de reclamaciones: su formulario lo pone la web en las páginas de esa plantilla. */
@@ -272,7 +282,10 @@ export function planImport(
         categoryIndex,
         translationKey: `wp-${Math.min(entry.id, ...Object.values(entry.translations))}`,
         title: entry.title,
-        seo: entry.seo,
+        seo: entry.seo && {
+          ...entry.seo,
+          description: entry.seo.description && wholeSentence(entry.seo.description),
+        },
         publishedAt: entry.publishedAt,
         image: entry.image && { url: entry.image.url, alt: entry.image.alt },
         blocks,

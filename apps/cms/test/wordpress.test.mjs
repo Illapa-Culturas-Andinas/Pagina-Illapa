@@ -6,7 +6,7 @@ import { convert, missingWords, originalImage } from '../wordpress/convert.ts'
 import { correct } from '../wordpress/corrections.ts'
 import { builderPage } from '../wordpress/builder.ts'
 import { homeOf } from '../wordpress/home.ts'
-import { linker, locate, planImport } from '../wordpress/plan.ts'
+import { linker, locate, planImport, wholeSentence } from '../wordpress/plan.ts'
 import { placeIn } from '../wordpress/slots.ts'
 import { tourOf } from '../wordpress/tour.ts'
 
@@ -400,4 +400,12 @@ test('las correcciones completan lo que falta en WordPress sin tocar el resto', 
   const map = blocks.find(block => block.blockType === 'map')
   assert.deepEqual([map.latitude, map.longitude], [-13.4, -72.1])
   assert.deepEqual(kinds(warnings), ['mapa-sin-coordenadas'])
+})
+
+test('una descripción cortada a media frase termina en una frase entera', () => {
+  const first = 'La laguna Humantay es uno de los tesoros naturales más impresionantes de la región de Cusco.'
+  assert.equal(wholeSentence(`${first} Esta laguna de aguas turquesas se encuentra ubicada en la`), first)
+  assert.equal(wholeSentence('Descubre Cusco con nosotros'), 'Descubre Cusco con nosotros')
+  const long = `${'Un recorrido por la historia de los Andes y '.repeat(3)}sus pueblos de la sier`
+  assert.match(wholeSentence(long), /sus pueblos…$/)
 })
