@@ -138,6 +138,9 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.ref.outputs.version }}
           SSH_KEY: ${{ inputs.environment == 'staging' && secrets.STAGING_SSH_KEY || secrets.PRODUCTION_SSH_KEY }}
+          # Correo saliente: con el secreto, el despliegue lo configura en el servidor (docs/integraciones/correo.md).
+          SMTP_ENV_FILE: infrastructure/release/correo.${{ inputs.environment || 'production' }}.env
+          SMTP_PASSWORD: ${{ secrets[inputs.environment == 'staging' && 'STAGING_SMTP_PASSWORD' || 'PRODUCTION_SMTP_PASSWORD'] }}
           REGISTRY_USER: ${{ github.actor }}
           # Permiso de esta ejecución para bajar las imágenes: caduca al terminar.
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}

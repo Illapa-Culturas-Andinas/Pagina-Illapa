@@ -24,7 +24,16 @@ Por el servidor de correo pasan los datos de contacto y el texto de las consulta
 Envíe desde el proveedor que ya recibe el correo del dominio (el que dice su registro MX): su SPF ya lo autoriza y no hay que tocar el DNS. Con **Titan** (`mx1.titan.email`):
 
 1. Cree un buzón solo para la plataforma y active en su configuración el acceso de aplicaciones de terceros. Si el buzón tiene verificación en dos pasos, genere una contraseña de aplicación.
-2. En el `.env` del servidor: `SMTP_HOST=smtp.titan.email`, `SMTP_PORT=587`, y el buzón y su contraseña como en el paso 3 de abajo. Las cuentas de Titan alojadas en la Unión Europea usan otro servidor: mírelo en su webmail.
+2. Configúrelo desde el despliegue (abajo) o a mano en el `.env` del servidor: `SMTP_HOST=smtp.titan.email`, `SMTP_PORT=587`, y el buzón y su contraseña como en el paso 3 de abajo. Las cuentas de Titan alojadas en la Unión Europea usan otro servidor: mírelo en su webmail.
+
+### Desde el despliegue
+
+El `.env` de verdad vive solo en el servidor y no se sube al repositorio. Para no editarlo a mano, el despliegue lo completa con dos piezas:
+
+- `infrastructure/release/correo.production.env`: servidor, puerto, buzón y remitente, con su historial en el repositorio. Nunca la contraseña.
+- El secreto `PRODUCTION_SMTP_PASSWORD` del repositorio, en GitHub: Settings → Secrets and variables → Actions → «New repository secret». Sin comillas simples ni barras invertidas.
+
+Con el secreto creado, cada despliegue escribe las cinco variables `SMTP_*` en el `.env` de cada instancia de `PRODUCTION_SSH_PATH` y sustituye las que hubiera; lo demás no cambia. Sin el secreto no se toca el correo del servidor. Si la versión no arranca sana, vuelve también el correo anterior. Para aplicar una contraseña nueva sin esperar a un cambio en `main`: Actions → Publicación → «Run workflow» con la versión en marcha. El segundo servidor usa `correo.staging.env` y `STAGING_SMTP_PASSWORD`, si existen.
 
 ### Con un buzón del hosting (cPanel)
 

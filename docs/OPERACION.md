@@ -217,7 +217,7 @@ El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen
 
 1. Baja las cuatro imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
 2. Hace un respaldo (y su copia externa, si está configurada).
-3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`) y guarda el anterior en `.env.previous`.
+3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`), incorpora el correo saliente si está el secreto `PRODUCTION_SMTP_PASSWORD` (ver [correo.md](integraciones/correo.md)) y guarda el anterior en `.env.previous`.
 4. Recrea los servicios y espera a que estén sanos. Las migraciones se aplican antes de arrancar.
 5. Si no arrancan sanos, vuelve a las imágenes anteriores y el flujo termina con error.
 6. Si arrancan sanos, borra las imágenes de versiones más antiguas: conserva la desplegada y la anterior, y nunca
