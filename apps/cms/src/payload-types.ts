@@ -741,27 +741,27 @@ export interface Page {
     noindex?: boolean | null;
   };
   site: number | Site;
-  home?: boolean | null;
+  /**
+   * If your site requires approval, an administrator will publish the page.
+   */
+  reviewRequested?: boolean | null;
   category?: (number | null) | Category;
-  /**
-   * The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.
-   */
-  categoryIndex?: boolean | null;
-  /**
-   * Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.
-   */
-  topics?: (number | Category)[] | null;
   /**
    * Generated from the title when left empty.
    */
   slug?: string | null;
   path?: string | null;
   /**
-   * If your site requires approval, an administrator will publish the page.
+   * Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.
    */
-  reviewRequested?: boolean | null;
-  translationKey?: string | null;
+  topics?: (number | Category)[] | null;
   publishedAt?: string | null;
+  home?: boolean | null;
+  /**
+   * The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.
+   */
+  categoryIndex?: boolean | null;
+  translationKey?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -1736,15 +1736,15 @@ export interface PagesSelect<T extends boolean = true> {
         noindex?: T;
       };
   site?: T;
-  home?: T;
+  reviewRequested?: T;
   category?: T;
-  categoryIndex?: T;
-  topics?: T;
   slug?: T;
   path?: T;
-  reviewRequested?: T;
-  translationKey?: T;
+  topics?: T;
   publishedAt?: T;
+  home?: T;
+  categoryIndex?: T;
+  translationKey?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;

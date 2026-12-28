@@ -3,16 +3,15 @@ import { useDocumentInfo, useTranslation } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { messagesFor } from '../shared/messages'
-import { rememberSite } from '../shared/siteCookie'
-
-type Site = { id: number; name: string; locale: 'en' | 'es' | 'pt' }
+import { useChooseSite, type SiteOption } from '../site/useChooseSite'
 
 /** Copia la página a otro sitio como borrador para traducirla, y lleva al editor a esa copia. */
 export function CopyToSite() {
   const { id, data } = useDocumentInfo()
-  const { i18n, switchLanguage } = useTranslation()
+  const { i18n } = useTranslation()
+  const chooseSite = useChooseSite()
   const router = useRouter()
-  const [sites, setSites] = useState<Site[]>([])
+  const [sites, setSites] = useState<SiteOption[]>([])
   const [target, setTarget] = useState('')
   const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
   const text = messagesFor(i18n.language)
@@ -23,7 +22,7 @@ export function CopyToSite() {
     if (!id) return
     fetch('/api/sites?depth=0&limit=50&sort=name&select[name]=true&select[locale]=true', { credentials: 'include' })
       .then(response => (response.ok ? response.json() : { docs: [] }))
-      .then(({ docs }: { docs: Site[] }) => setSites(docs))
+      .then(({ docs }: { docs: SiteOption[] }) => setSites(docs))
       .catch(() => {})
   }, [id])
 
@@ -43,8 +42,7 @@ export function CopyToSite() {
     const body = (await response.json().catch(() => null)) as { id?: number; errors?: { message: string }[] } | null
     if (!response.ok || !body?.id) return setState({ error: body?.errors?.[0]?.message ?? text.copyFailed })
     // Se pasa a trabajar en el sitio de la copia, en su idioma.
-    rememberSite(site.id)
-    if (site.locale !== i18n.language) await switchLanguage?.(site.locale)
+    await chooseSite(site)
     router.push(`/admin/collections/pages/${body.id}`)
   }
 
