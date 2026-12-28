@@ -5,6 +5,7 @@ import { idOf } from '../shared/access.ts'
 import { normalizePath, pageNumber, redirectSource } from '../shared/paths.ts'
 import { json } from '../shared/http.ts'
 import { clientKey, isPlatformReader, withinLimit } from '../shared/rateLimit.ts'
+import type { Page } from '../payload-types.ts'
 import { categoryPage, page as projectPage } from './page.ts'
 import { resolveAutoCards } from './related.ts'
 import { site as projectSite } from './site.ts'
@@ -50,9 +51,12 @@ async function findSite(req: PayloadRequest, siteId: string) {
   return docs[0] ?? null
 }
 
-/** La misma página publicada en los otros sitios (comparten `translationKey`). */
-async function translations(req: PayloadRequest, page: { translationKey?: string | null; site: unknown }) {
-  if (!page.translationKey) return []
+/**
+ * La misma página publicada en los otros sitios (comparten `translationKey`). Solo entre páginas abiertas a los
+ * buscadores: una oculta no puede ser la versión en otro idioma de ninguna.
+ */
+async function translations(req: PayloadRequest, page: Pick<Page, 'translationKey' | 'site' | 'seo'>) {
+  if (!page.translationKey || page.seo?.noindex) return []
   const { docs } = await req.payload.find({
     collection: 'pages',
     req,
@@ -61,7 +65,12 @@ async function translations(req: PayloadRequest, page: { translationKey?: string
     limit: 10,
     select: { path: true, site: true },
     where: {
-      and: [{ translationKey: { equals: page.translationKey } }, { site: { not_equals: idOf(page.site) } }, published],
+      and: [
+        { translationKey: { equals: page.translationKey } },
+        { site: { not_equals: idOf(page.site) } },
+        { 'seo.noindex': { not_equals: true } },
+        published,
+      ],
     },
   })
   return docs

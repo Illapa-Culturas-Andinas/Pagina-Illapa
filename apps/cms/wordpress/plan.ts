@@ -64,13 +64,25 @@ const accented: Record<string, string> = { atracoes: 'Atrações' }
 const titleFromSlug = (slug: string) =>
   accented[slug] ?? slug.replace(/-/g, ' ').replace(/^./, letter => letter.toUpperCase())
 
-/** Reescribe un enlace: ruta propia dentro del idioma, dirección completa hacia otro; el resto, igual. */
+/**
+ * Reescribe un enlace: ruta propia dentro del idioma, dirección completa hacia otro; el resto, igual. Si lleva a la
+ * versión en otro idioma de una página que existe en el propio, lleva a la propia: así no saca al lector de su web.
+ */
 export function linker(snapshot: Snapshot, locale: SiteLocale, siteUrls: Record<SiteLocale, string>): Links {
   const { origin } = snapshot
   const known = new Set(
     [...snapshot.entries, ...snapshot.sections].flatMap(item => {
       const place = locate(item.url, origin)
       return place ? [keyOf(place)] : []
+    }),
+  )
+  const urls = new Map(snapshot.entries.map(entry => [entry.id, entry.url]))
+  const ownVersion = new Map(
+    snapshot.entries.flatMap(entry => {
+      const place = entry.locale !== locale && locate(entry.url, origin)
+      const url = urls.get(entry.translations[locale] ?? 0)
+      const own = url && locate(url, origin)
+      return place && own ? [[keyOf(place), own] as const] : []
     }),
   )
   const redirects = new Map<string, string>()
@@ -92,6 +104,7 @@ export function linker(snapshot: Snapshot, locale: SiteLocale, siteUrls: Record<
       if (!target) return { url: next }
       place = target
     }
+    place = ownVersion.get(keyOf(place)) ?? place
     if (place.path.startsWith('/wp-content/')) return { url: new URL(href, origin).toString(), broken: true }
     const hash = /#[\w-]+$/.exec(href)?.[0] ?? ''
     const url = (place.locale === locale ? '' : siteUrls[place.locale].replace(/\/+$/, '')) + place.path + hash
@@ -189,19 +202,12 @@ export function planImport(
     return place ? [{ entry, ...place }] : []
   })
   const byKey = new Map(placed.map(item => [keyOf(item), item]))
-  const byId = new Map(placed.map(item => [item.entry.id, item]))
 
   for (const locale of locales) {
     const links = linker(snapshot, locale, siteUrls)
     const own = placed.filter(item => item.locale === locale)
-    /** La portada enlaza tours de otro idioma: aquí, cada tarjeta lleva a la misma página del propio mercado. */
-    const homeLinks: Links = href => {
-      const place = locate(href, snapshot.origin)
-      const translated = place && byKey.get(keyOf(place))?.entry.translations[locale]
-      return links(byId.get(translated ?? 0)?.entry.url ?? href)
-    }
     const homeContent = (html?: string): Content | null => {
-      const home = html ? homeOf(html, locale, homeLinks) : null
+      const home = html ? homeOf(html, locale, links) : null
       return home && { ...home, template: 'home' }
     }
     const ready = own.flatMap(({ entry, path }) => {
@@ -308,7 +314,7 @@ export function planImport(
     const roots = sites[locale].categories.filter(category => !category.parent)
     const published = new Set([...ready.map(item => item.path), ...paths])
     const menuLinks: Links = href => {
-      const target = homeLinks(href)
+      const target = links(href)
       return target && published.has(target.url) ? target : null
     }
     if (frontHtml)
