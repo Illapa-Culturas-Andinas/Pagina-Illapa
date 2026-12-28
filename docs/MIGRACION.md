@@ -50,12 +50,14 @@ los buscadores dejan de visitarlas. Las secciones y páginas que nada enlaza se 
 ### Correcciones
 
 Lo que falta o está mal en WordPress se arregla en `correcciones.json`, en la misma carpeta de la copia. El importador lo
-aplica antes de crear las páginas; las que ya existan en el CMS se corrigen en el panel.
+aplica antes de crear las páginas; las que ya existan en el CMS se corrigen en el panel. Las de `skip` no se traen y
+necesitan una redirección.
 
 ```json
 {
   "seo": { "https://sitio-anterior.example/es/pagina/": { "title": "…", "description": "…" } },
   "links": { "es": { "https://sitio-anterior.example/es/retirada/": "https://sitio-anterior.example/es/vigente/" } },
+  "skip": ["https://sitio-anterior.example/es/mapa-del-sitio/"],
   "places": { "nombre que busca el mapa": [-13.1633, -72.5456] }
 }
 ```

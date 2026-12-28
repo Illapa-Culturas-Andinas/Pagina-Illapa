@@ -144,18 +144,43 @@ test('cada publicación conserva su ruta, sin el prefijo de idioma, y sus catego
   )
 })
 
-test('los enlaces llevan a la página nueva: directa, en otro idioma o tras una redirección antigua', () => {
+test('los enlaces llevan a la página nueva: directa, desde otro idioma o tras una redirección antigua', () => {
   const [{ warnings, blocks }] = planImport(snapshot, urls).sites.es.pages.filter(item => item.path.endsWith('/tipon/'))
   const found = blocks[0].body[0].children.filter(node => node.type === 'link').map(node => node.fields.url)
   assert.deepEqual(found, [
     '/blog/danzas/#hoy',
-    'https://en.example/blog/dances/',
+    '/blog/danzas/',
     '/blog/danzas/',
     '/nada/',
     'https://www.wikipedia.org/',
   ])
   assert.deepEqual(kinds(warnings), ['enlace-roto', 'enlace-quitado'])
   assert.deepEqual(linker(snapshot, 'es', urls)(`${uploads}/a.pdf`), { url: `${uploads}/a.pdf`, broken: true })
+})
+
+test('un texto que enlaza otro idioma lleva a la página del propio, si está traducida', () => {
+  const translations = { es: 10, en: 7 }
+  const danzas = {
+    ...{ id: 10, type: 'post', locale: 'es', title: 'Danzas', publishedAt: '2026-01-01T00:00:00Z', translations },
+    url: `${origin}/es/blog/danzas/`,
+    html: `<p><a href="${origin}/blog/dances/">propia</a> <a href="${origin}/old/">movida</a>
+      <a href="${origin}/blog/only/">sin traducir</a></p>`,
+  }
+  const dances = { ...danzas, id: 7, locale: 'en', url: `${origin}/blog/dances/`, html: '<p>Dances</p>' }
+  const only = { ...dances, id: 8, url: `${origin}/blog/only/`, translations: { en: 8 } }
+  const { sites } = planImport(
+    {
+      origin,
+      takenAt: '',
+      entries: [danzas, dances, only],
+      sections: [],
+      redirects: [{ from: '/old/', to: '/blog/dances/' }],
+    },
+    { en: 'https://en.example', es: 'https://es.example', pt: 'https://pt.example' },
+  )
+  const body = JSON.stringify(sites.es.pages[0].blocks)
+  assert.equal(body.match(/"\/blog\/danzas\/"/g).length, 2, 'también si el enlace pasa por una redirección')
+  assert.match(body, /https:\/\/en\.example\/blog\/only\//)
 })
 
 test('una plantilla sin componentes deja que cada página componga los suyos', () => {
@@ -384,13 +409,18 @@ test('las correcciones completan lo que falta en WordPress sin tocar el resto', 
   }
   const untouched = { ...entry, id: 2, locale: 'pt', url: `${origin}/pt/b/`, seo: { title: 'B', noindex: true } }
   const { entries, sections } = correct(
-    { origin, takenAt: '', entries: [entry, untouched], sections: [], redirects: [] },
     {
+      ...{ origin, takenAt: '', sections: [], redirects: [] },
+      entries: [entry, untouched, { ...entry, id: 3, url: `${origin}/es/mapa/` }],
+    },
+    {
+      skip: [`${origin}/es/mapa/`],
       seo: { [entry.url]: { description: 'Descripción' }, [`${origin}/es/blog/`]: { description: 'Blog' } },
       links: { es: { [`${origin}/viejo/`]: `${origin}/es/nuevo/` } },
       places: { 'laguna azul': [-13.4, -72.1] },
     },
   )
+  assert.equal(entries.length, 2)
   assert.deepEqual(entries[0].seo, { title: 'A', noindex: false, description: 'Descripción' })
   assert.deepEqual(entries[1].seo, untouched.seo)
   assert.deepEqual(sections, [{ url: `${origin}/es/blog/`, description: 'Blog' }])

@@ -6,10 +6,12 @@ import type { Entry, Snapshot } from './types.ts'
  * Va en `correcciones.json`, junto a `snapshot.json`; cualquier parte puede faltar.
  */
 export type Corrections = {
-  /** Dirección de la página o del listado → título y descripción para los buscadores. Sustituyen a los que tenga. */
-  seo?: Record<string, { title?: string; description?: string }>
+  /** Dirección de la página o del listado → título, descripción y permiso para los buscadores. Sustituyen a los que tenga. */
+  seo?: Record<string, { title?: string; description?: string; noindex?: boolean }>
   /** Enlaces que ya no abren, según el idioma de la página que los lleva: dirección antigua → nueva. */
   links?: Partial<Record<SiteLocale, Record<string, string>>>
+  /** Direcciones que no se traen, como un mapa del sitio escrito a mano. Necesitan una redirección. */
+  skip?: string[]
   /** Lugar que un mapa de Google busca por su nombre → latitud y longitud. */
   places?: Record<string, [number, number]>
 }
@@ -22,7 +24,7 @@ const decoded = (value: string) => {
   }
 }
 
-export function correct(snapshot: Snapshot, { seo = {}, links = {}, places = {} }: Corrections): Snapshot {
+export function correct(snapshot: Snapshot, { seo = {}, links = {}, skip = [], places = {} }: Corrections): Snapshot {
   const correctHtml = ({ html, locale }: Entry) =>
     html
       .replace(/(\shref=")([^"]+)(")/g, (whole, before: string, url: string, after: string) => {
@@ -42,13 +44,15 @@ export function correct(snapshot: Snapshot, { seo = {}, links = {}, places = {} 
   return {
     ...snapshot,
     sections: [...sections.values()],
-    entries: snapshot.entries.map(entry => {
-      const own = seo[entry.url]
-      return {
-        ...entry,
-        html: correctHtml(entry),
-        ...(own && { seo: { title: entry.title, noindex: false, ...entry.seo, ...own } }),
-      }
-    }),
+    entries: snapshot.entries
+      .filter(entry => !skip.includes(entry.url))
+      .map(entry => {
+        const own = seo[entry.url]
+        return {
+          ...entry,
+          html: correctHtml(entry),
+          ...(own && { seo: { title: entry.title, noindex: false, ...entry.seo, ...own } }),
+        }
+      }),
   }
 }
