@@ -93,6 +93,7 @@ Con `OTEL_EXPORTER_OTLP_ENDPOINT` la API envía trazas por OTLP (HTTP) a ese col
 | Consultas de reseñas a cada fuente | 200 al día                     | `REVIEWS_DAILY_LIMIT`     | PostgreSQL, base de la API |
 | Inicio de sesión del panel         | 20 cada 10 minutos y visitante | `LOGIN_RATE_LIMIT`        | PostgreSQL, base del CMS   |
 | Pedir una contraseña nueva         | 5 por hora y visitante         | —                         | PostgreSQL, base del CMS   |
+| Códigos de acceso por correo       | 5 cada 15 minutos y cuenta     | —                         | PostgreSQL, base del CMS   |
 | Lectura pública del CMS            | 600 por minuto y origen        | `PUBLIC_RATE_LIMIT`       | Memoria de cada proceso    |
 | Páginas de cada web                | 300 por minuto y visitante     | `WEB_RATE_LIMIT`          | Memoria de cada proceso    |
 | Lectura de reseñas                 | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | Memoria de cada proceso    |

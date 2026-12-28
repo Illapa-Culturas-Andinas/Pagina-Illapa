@@ -1,10 +1,11 @@
 'use client'
 import { useAuth, useDocumentInfo, useFormFields, useTranslation } from '@payloadcms/ui'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { messagesFor } from '../shared/messages'
 
 type Setup = { secret: string; uri: string }
-type Reply = { enabled?: boolean; secret?: string; uri?: string; errors?: { message: string }[] }
+type Email = { available: boolean; required: boolean }
+type Reply = { enabled?: boolean; sent?: boolean; secret?: string; uri?: string; errors?: { message: string }[] }
 
 async function post(path: string, body?: unknown): Promise<{ ok: boolean; body: Reply | null }> {
   const response = await fetch(path, {
@@ -17,7 +18,8 @@ async function post(path: string, body?: unknown): Promise<{ ok: boolean; body: 
 }
 
 /**
- * Verificación en dos pasos, en la ficha de la cuenta. Cada persona activa o desactiva la suya;
+ * Verificación en dos pasos, en la ficha de la cuenta. Cada persona activa o desactiva la suya, con
+ * una aplicación o por correo;
  * un administrador puede restablecer la de otra cuenta, sin ver nunca su clave.
  */
 export function TwoFactor() {
@@ -26,15 +28,30 @@ export function TwoFactor() {
   const { i18n } = useTranslation()
   const text = messagesFor(i18n.language)
   const saved = useFormFields(([fields]) => Boolean(fields.totpEnabled?.value))
+  const savedEmail = useFormFields(([fields]) => Boolean(fields.emailCodeEnabled?.value))
   const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [byEmail, setByEmail] = useState<boolean | null>(null)
+  const [email, setEmail] = useState<Email>({ available: false, required: false })
+  const [emailSent, setEmailSent] = useState(false)
   const [setup, setSetup] = useState<Setup | null>(null)
   const [code, setCode] = useState('')
   const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
 
+  const own = Boolean(user) && String(user?.id) === String(id)
+  useEffect(() => {
+    if (!own) return
+    fetch('/api/users/email-code', { credentials: 'include' })
+      .then(response => (response.ok ? response.json() : null))
+      .then((body: Email | null) => body && setEmail(body))
+      .catch(() => {})
+  }, [own])
+
   if (!id || !user) return null
-  const own = String(user.id) === String(id)
   const active = enabled ?? saved
-  if (!own && (user.role !== 'admin' || !active)) return null
+  const chosen = byEmail ?? savedEmail
+  // Con las dos activas manda la aplicación; si es obligatoria, sin aplicación el código llega por correo.
+  const emailActive = !active && (chosen || (own && email.required))
+  if (!own && (user.role !== 'admin' || !(active || chosen))) return null
 
   async function run(path: string, body?: unknown) {
     setState({ busy: true })
@@ -44,7 +61,23 @@ export function TwoFactor() {
   }
   const start = async () => {
     const reply = await run('/api/users/totp/setup')
-    if (reply?.secret && reply.uri) setSetup({ secret: reply.secret, uri: reply.uri })
+    if (!reply?.secret || !reply.uri) return
+    setSetup({ secret: reply.secret, uri: reply.uri })
+    setEmailSent(false)
+    setCode('')
+  }
+  const sendEmail = async () => {
+    if (!(await run('/api/users/email-code/send'))) return
+    setEmailSent(true)
+    setSetup(null)
+    setCode('')
+  }
+  const finishEmail = async () => {
+    const reply = await run(`/api/users/email-code/${chosen ? 'disable' : 'enable'}`, { code })
+    if (!reply) return
+    setByEmail(Boolean(reply.enabled))
+    setEmailSent(false)
+    setCode('')
   }
   const finish = async (path: string) => {
     const reply = await run(path, { code })
@@ -78,13 +111,37 @@ export function TwoFactor() {
   return (
     <section className="cms-two-factor">
       <h3>{text.twoFactorTitle}</h3>
-      <p>{active ? text.twoFactorOn : text.twoFactorOff}</p>
+      <p>
+        {active ? text.twoFactorOn : emailActive ? text.twoFactorByEmail : text.twoFactorOff}
+        {own && email.required && ` ${text.twoFactorRequired}`}
+      </p>
       {!own &&
         button(
           text.twoFactorReset,
-          () => void run(`/api/users/${id}/totp/reset`).then(reply => reply && setEnabled(false)),
+          () =>
+            void run(`/api/users/${id}/totp/reset`).then(reply => {
+              if (!reply) return
+              setEnabled(false)
+              setByEmail(false)
+            }),
         )}
-      {own && !active && !setup && button(text.twoFactorStart, () => void start())}
+      {own && !active && !setup && (
+        <div className="cms-two-factor__row">
+          {button(text.twoFactorStart, () => void start())}
+          {email.available &&
+            !email.required &&
+            button(chosen ? text.twoFactorSendCode : text.twoFactorStartEmail, () => void sendEmail())}
+        </div>
+      )}
+      {own && !active && emailSent && (
+        <div className="cms-two-factor__setup">
+          <p role="status">{text.twoFactorEmailSent}</p>
+          <div className="cms-two-factor__row">
+            {codeInput}
+            {button(chosen ? text.twoFactorStop : text.twoFactorConfirm, () => void finishEmail(), code.length !== 6)}
+          </div>
+        </div>
+      )}
       {own && setup && (
         <div className="cms-two-factor__setup">
           <p>{text.twoFactorSteps}</p>

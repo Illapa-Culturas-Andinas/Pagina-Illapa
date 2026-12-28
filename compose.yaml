@@ -160,6 +160,8 @@ services:
       PLATFORM_API_URL: http://api:3002
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
       PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?Defina PLATFORM_TOKEN_SECRET en .env}
+      # Dos pasos obligatorios para todas las cuentas (necesita SMTP_HOST).
+      TWO_FACTOR_REQUIRED: ${TWO_FACTOR_REQUIRED:-false}
       # Correo saliente (opcional). Sin SMTP_HOST no se envía ningún correo.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

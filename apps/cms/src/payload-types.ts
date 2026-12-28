@@ -882,6 +882,7 @@ export interface User {
   sites?: (number | Site)[] | null;
   totpSecret?: string | null;
   totpEnabled?: boolean | null;
+  emailCodeEnabled?: boolean | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1854,6 +1855,7 @@ export interface UsersSelect<T extends boolean = true> {
   sites?: T;
   totpSecret?: T;
   totpEnabled?: T;
+  emailCodeEnabled?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

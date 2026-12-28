@@ -1,18 +1,36 @@
-import { APIError, type CollectionBeforeLoginHook, type Endpoint, type Field, type PayloadRequest } from 'payload'
+import {
+  APIError,
+  type CollectionBeforeLoginHook,
+  type CollectionBeforeOperationHook,
+  type Endpoint,
+  type Field,
+  type PayloadRequest,
+} from 'payload'
+import { readSmtp } from '@platform/kernel/smtp'
 import { isAdmin } from '../../shared/access.ts'
 import { brandName } from '../../shared/brand.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
 import { generateSecret, otpauthUri, seal, unseal, verifyTotp } from '../../shared/totp.ts'
+import { checkCode, sendCode } from './emailCode.ts'
 
 /**
- * Verificación en dos pasos de una cuenta. La activa cada persona desde «Mi cuenta» con su
- * aplicación de autenticación; desde entonces, entrar exige la contraseña y un código.
+ * Verificación en dos pasos de una cuenta. La activa cada persona desde «Mi cuenta», con su
+ * aplicación de autenticación o con códigos por correo; desde entonces, entrar exige la contraseña
+ * y un código. Con las dos activas manda la aplicación. `TWO_FACTOR_REQUIRED=true` la exige a todas
+ * las cuentas: la que no tenga la aplicación recibe el código por correo.
  * Un administrador puede restablecer la de otra cuenta (teléfono perdido).
  */
 export const totpCookie = 'cms-totp'
 
 const nobody = () => false
+
+/** Si la plataforma exige los dos pasos a todas las cuentas. Sin servidor de correo nadie podría entrar: no arranca. */
+export function twoFactorRequired(env: Record<string, string | undefined> = process.env): boolean {
+  if (env.TWO_FACTOR_REQUIRED !== 'true') return false
+  if (!readSmtp(env)) throw new Error('TWO_FACTOR_REQUIRED=true necesita SMTP_HOST: los códigos salen por correo')
+  return true
+}
 
 export const twoFactorFields: Field[] = [
   // La clave nunca sale por la API ni se edita a mano: solo la escriben estos endpoints.
@@ -29,16 +47,29 @@ export const twoFactorFields: Field[] = [
     access: { create: nobody, update: nobody },
     admin: { hidden: true },
   },
+  {
+    name: 'emailCodeEnabled',
+    type: 'checkbox',
+    defaultValue: false,
+    access: { create: nobody, update: nobody },
+    admin: { hidden: true },
+  },
   { name: 'twoFactor', type: 'ui', admin: { components: { Field: '/admin/account/TwoFactor#TwoFactor' } } },
 ]
 
 /** Clave de una cuenta, descifrada; `null` si no tiene. */
 async function secretOf(req: PayloadRequest, id: number | string) {
   const user = await req.payload.findByID({ collection: 'users', id, req, overrideAccess: true, depth: 0 })
-  return { enabled: Boolean(user.totpEnabled), secret: unseal(user.totpSecret, req.payload.secret), email: user.email }
+  return {
+    enabled: Boolean(user.totpEnabled),
+    byEmail: Boolean(user.emailCodeEnabled),
+    secret: unseal(user.totpSecret, req.payload.secret),
+    email: user.email,
+  }
 }
 
-const save = (req: PayloadRequest, id: number | string, data: { totpSecret?: string | null; totpEnabled: boolean }) =>
+type Saved = { totpSecret?: string | null; totpEnabled?: boolean; emailCodeEnabled?: boolean }
+const save = (req: PayloadRequest, id: number | string, data: Saved) =>
   req.payload.update({ collection: 'users', id, req, overrideAccess: true, depth: 0, data })
 
 const codeFrom = async (req: PayloadRequest) => {
@@ -53,11 +84,30 @@ function loginCode(req: PayloadRequest): string {
   return new RegExp(`(?:^|;\\s*)${totpCookie}=(\\d{6})(?:;|$)`).exec(req.headers.get('cookie') ?? '')?.[1] ?? ''
 }
 
-/** Con los dos pasos activos, la contraseña sola no basta para entrar. */
+/** Quien abre el enlace de «¿Olvidó su contraseña?» ya demostró que el buzón es suyo. */
+export const noteMailboxProof: CollectionBeforeOperationHook = ({ args, operation, req }) => {
+  if (operation === 'resetPassword') req.context.mailboxProven = true
+  return args
+}
+
+/**
+ * Con los dos pasos activos, la contraseña sola no basta para entrar. Con códigos por correo, el
+ * primer intento (contraseña correcta, sin código) envía uno; el segundo entra con él.
+ */
 export const requireSecondStep: CollectionBeforeLoginHook = async ({ req, user }) => {
-  const { enabled, secret } = await secretOf(req, user.id)
-  if (!enabled || !secret) return user
-  if (!verifyTotp(secret, loginCode(req))) throw new APIError(say(req, errors.totpRequired), 401)
+  const { enabled, secret, byEmail, email } = await secretOf(req, user.id)
+  const code = loginCode(req)
+  if (enabled && secret) {
+    if (!verifyTotp(secret, code)) throw new APIError(say(req, errors.totpRequired), 401)
+    return user
+  }
+  // El propio servidor (siembra, tareas) no tiene a quién preguntar.
+  if (!(byEmail || twoFactorRequired()) || req.context.mailboxProven || req.payloadAPI === 'local') return user
+  if (!code) {
+    await sendCode(req, { id: user.id, email }, 'login')
+    throw new APIError(say(req, errors.codeSent), 401)
+  }
+  if (!(await checkCode(req, user.id, 'login', code))) throw new APIError(say(req, errors.codeWrong), 401)
   return user
 }
 
@@ -115,9 +165,53 @@ const reset: Endpoint = {
     const user = signedIn(req)
     const id = String(req.routeParams?.id ?? '')
     if (!isAdmin(user) || String(user.id) === id) throw new APIError(say(req, errors.totpResetDenied), 403)
-    await save(req, id, { totpSecret: null, totpEnabled: false })
+    await save(req, id, { totpSecret: null, totpEnabled: false, emailCodeEnabled: false })
     return Response.json({ enabled: false })
   },
 }
 
-export const twoFactorEndpoints: Endpoint[] = [setup, enable, disable, reset]
+/** GET /api/users/email-code — si aquí se pueden enviar códigos por correo y si los dos pasos son obligatorios. */
+const emailStatus: Endpoint = {
+  path: '/email-code',
+  method: 'get',
+  handler: req => {
+    signedIn(req)
+    return Response.json({ available: Boolean(readSmtp()), required: twoFactorRequired() })
+  },
+}
+
+/** POST /api/users/email-code/send — envía un código a la propia cuenta, para activarla o desactivarla. */
+const emailSend: Endpoint = {
+  path: '/email-code/send',
+  method: 'post',
+  handler: async req => {
+    const user = signedIn(req)
+    if (!readSmtp()) throw new APIError(say(req, errors.codeNotSent), 503)
+    await sendCode(req, { id: user.id, email: String(user.email) }, 'account')
+    return Response.json({ sent: true })
+  },
+}
+
+/** POST /api/users/email-code/{enable,disable} { code } — las dos exigen el código recibido. */
+const emailSwitch = (path: string, enabled: boolean): Endpoint => ({
+  path,
+  method: 'post',
+  handler: async req => {
+    const user = signedIn(req)
+    if (!(await checkCode(req, user.id, 'account', await codeFrom(req))))
+      throw new APIError(say(req, errors.totpInvalid), 400)
+    await save(req, user.id, { emailCodeEnabled: enabled })
+    return Response.json({ enabled })
+  },
+})
+
+export const twoFactorEndpoints: Endpoint[] = [
+  setup,
+  enable,
+  disable,
+  reset,
+  emailStatus,
+  emailSend,
+  emailSwitch('/email-code/enable', true),
+  emailSwitch('/email-code/disable', false),
+]

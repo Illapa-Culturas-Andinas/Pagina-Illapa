@@ -6,7 +6,7 @@ import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
 import { limitAttempts } from '../../shared/rateLimit.ts'
-import { requireSecondStep, twoFactorEndpoints, twoFactorFields } from './twoFactor.ts'
+import { noteMailboxProof, requireSecondStep, twoFactorEndpoints, twoFactorFields } from './twoFactor.ts'
 
 const activity = tracked('users')
 const minPasswordLength = 12
@@ -49,7 +49,7 @@ export const Users: CollectionConfig = {
     delete: adminOnly,
   },
   hooks: {
-    beforeOperation: [limitAttempts],
+    beforeOperation: [limitAttempts, noteMailboxProof],
     beforeLogin: [requireSecondStep],
     afterLogin: [trackLogin],
     afterChange: activity.afterChange,
