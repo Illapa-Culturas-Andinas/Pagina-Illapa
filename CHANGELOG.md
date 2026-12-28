@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Los datos para buscadores y asistentes de IA presentan los dominios de todos los mercados como la misma agencia, con su razón social y su RUC, y cada tour y artículo remite a ella.
 - Un mercado puede publicarse en una carpeta de un dominio compartido (`/es/`), con su propia imagen de la web (`docs/OPERACION.md`).
 - Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
 - El importador también trae las páginas hechas con el constructor visual: portadas, menú y pie, fichas de tour como componentes (precio, itinerario, incluidos, preguntas), listados, legales, proyectos y libro de reclamaciones.

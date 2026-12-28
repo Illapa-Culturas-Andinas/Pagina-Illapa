@@ -19,17 +19,25 @@ const context = 'https://schema.org'
 /** Tipo de lugar de las plantillas que describen un sitio físico. */
 const places: Record<string, string> = { attraction: 'TouristAttraction', destination: 'TouristDestination' }
 
+/**
+ * La agencia, con lo que la identifica. Cada mercado tiene su dominio: `sameAs` enlaza los de los demás
+ * y las redes, para que buscadores y asistentes entiendan que todos son la misma empresa.
+ */
 function organization(site: PublicSite | null, brand: string, home: string, absolute: (url: string) => string): Thing {
+  const otherMarkets = (site?.markets ?? []).filter(market => market.siteId !== site?.siteId).map(market => market.url)
+  const sameAs = [...new Set([...otherMarkets, ...(site?.social ?? []).map(item => item.url)])]
   return {
     '@type': 'TravelAgency',
     '@id': `${home}#organization`,
     name: brand,
     url: home,
+    ...(site?.legalName ? { legalName: site.legalName } : {}),
+    ...(site?.taxId ? { taxID: site.taxId } : {}),
     ...(site?.logo ? { logo: absolute(site.logo.url) } : {}),
     ...(site?.contact.email ? { email: site.contact.email } : {}),
     ...(site?.contact.phone ? { telephone: site.contact.phone } : {}),
     ...(site?.contact.address ? { address: site.contact.address } : {}),
-    ...(site?.social.length ? { sameAs: site.social.map(item => item.url) } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
   }
 }
 
@@ -39,6 +47,8 @@ export function structuredData(page: PublicPage, site: PublicSite | null, absolu
   const home = canonical.slice(0, canonical.length - page.path.length) + '/'
   const brand = site?.legalName ?? site?.name ?? new URL(home).hostname
   const publisher = { '@id': `${home}#organization` }
+  // Fuera de la portada, la misma agencia con lo justo para reconocerla sin leer otra página.
+  const agency = { '@type': 'TravelAgency', ...publisher, name: brand, url: home }
   const image = page.image ? [absolute(page.image.url)] : undefined
   const kind = kindOf(page.template)
 
@@ -100,7 +110,7 @@ export function structuredData(page: PublicPage, site: PublicSite | null, absolu
             },
           }
         : {}),
-      provider: { '@type': 'TravelAgency', name: brand, url: home },
+      provider: agency,
     })
   }
 
@@ -134,8 +144,8 @@ export function structuredData(page: PublicPage, site: PublicSite | null, absolu
       // Con autor declarado, firma una persona; si no, la organización.
       author: page.author
         ? { '@type': 'Person', name: page.author.name, ...(page.author.role ? { jobTitle: page.author.role } : {}) }
-        : { '@type': 'Organization', name: brand, url: home },
-      publisher: { '@type': 'Organization', name: brand, url: home },
+        : { ...agency, '@type': 'Organization' },
+      publisher: { ...agency, '@type': 'Organization' },
     })
   }
 

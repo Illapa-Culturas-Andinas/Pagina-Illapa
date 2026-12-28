@@ -35,6 +35,7 @@ test('un tour declara su ruta de migas, el viaje con precio y sus preguntas', ()
     { name: 'Acme · Español', legalName: 'Acme Viajes' },
     absolute,
   )
+  assert.equal(things[1].provider['@id'], 'https://acme.example/es/#organization', 'es la agencia de la portada')
   assert.equal(things[1].provider.name, 'Acme Viajes', 'el nombre de la empresa sale del sitio, no del código')
   assert.deepEqual(
     things.map(thing => thing['@type']),
@@ -73,6 +74,24 @@ test('la portada declara la organización; un artículo es Article con su autor;
     'sin migas en la portada',
   )
   assert.deepEqual(home[0].sameAs, ['https://instagram.com/acme'], 'las redes identifican a la organización')
+  const [agency] = structuredData(
+    { ...base, path: '/', url: 'https://acme.example/', template: 'home', category: undefined, components: [] },
+    {
+      siteId: 'acme-en',
+      name: 'Acme · English',
+      legalName: 'Acme Viajes',
+      taxId: '20123456789',
+      contact: {},
+      social: [],
+      markets: [
+        { siteId: 'acme-en', locale: 'en', name: 'Acme · English', url: 'https://acme.example' },
+        { siteId: 'acme-pt', locale: 'pt', name: 'Acme · Português', url: 'https://acme-viagens.example' },
+      ],
+    },
+    absolute,
+  )
+  assert.deepEqual(agency.sameAs, ['https://acme-viagens.example'], 'los demás dominios son la misma empresa')
+  assert.deepEqual([agency.legalName, agency.taxID], ['Acme Viajes', '20123456789'])
   assert.equal(home[0].telephone, undefined, 'sin teléfono en el sitio, no se declara')
   const article = structuredData(
     { ...base, template: 'blog', publishedAt: '2025-05-30T00:00:00.000Z', components: [] },
