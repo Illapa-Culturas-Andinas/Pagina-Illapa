@@ -96,6 +96,9 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+      version: ${{ steps.ref.outputs.version }}
     env:
       VERSION: ${{ inputs.version || needs.publish.outputs.version }}
       SSH_HOST: ${{ inputs.environment == 'staging' && vars.STAGING_SSH_HOST || vars.PRODUCTION_SSH_HOST }}
@@ -142,3 +145,40 @@ jobs:
           # Permiso de esta ejecución para bajar las imágenes: caduca al terminar.
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: RELEASE_REGISTRY="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" sh infrastructure/release/ship.sh
+
+  # Las webs de los mercados en su propio alojamiento, después del CMS y la API de su misma versión.
+  webs:
+    needs: [publish, deploy]
+    if: always() && needs.deploy.result == 'success' && vars.HOSTING_SSH_HOST != '' && inputs.environment != 'staging'
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.deploy.outputs.ref }}
+          persist-credentials: false
+      - name: Desplegar las webs por SSH
+        env:
+          RELEASE_VERSION: ${{ needs.deploy.outputs.version }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOSTING_SITES: ${{ vars.HOSTING_SITES }}
+          HOSTING_INDEXABLE: ${{ vars.HOSTING_INDEXABLE }}
+          HOSTING_CMS_URL: ${{ vars.HOSTING_CMS_URL }}
+          HOSTING_API_URL: ${{ vars.HOSTING_API_URL }}
+          HOSTING_ENV: ${{ vars.HOSTING_ENV }}
+          HOSTING_PATH: ${{ vars.HOSTING_PATH }}
+          HOSTING_SSH_HOST: ${{ vars.HOSTING_SSH_HOST }}
+          HOSTING_SSH_PORT: ${{ vars.HOSTING_SSH_PORT }}
+          HOSTING_SSH_USER: ${{ vars.HOSTING_SSH_USER }}
+          HOSTING_SSH_KNOWN_HOSTS: ${{ vars.HOSTING_SSH_KNOWN_HOSTS }}
+          HOSTING_SSH_KEY: ${{ secrets.HOSTING_SSH_KEY }}
+          CMS_READER_SECRET: ${{ secrets.HOSTING_CMS_READER_SECRET }}
+          REVALIDATE_SECRET: ${{ secrets.HOSTING_REVALIDATE_SECRET }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+          mkdir -p "$DOCKER_CONFIG"
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          RELEASE_REGISTRY="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" sh infrastructure/hosting/ship.sh
