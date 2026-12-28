@@ -1,4 +1,7 @@
 import { t, type Localize, type SeedPage } from './types.ts'
+import { guideKeys } from './guides.ts'
+import { sectionUrl } from './sections.ts'
+import { storyItems } from './stories.ts'
 import type { Shared } from './shared.ts'
 
 /** Portada de cada sitio. */
@@ -37,7 +40,7 @@ export function home(p: Localize, common: Shared): SeedPage {
         ),
         buttons: [
           { label: p(t('Contact sales', 'Contactar a ventas', 'Falar com vendas')), url: whatsapp },
-          { label: p(t('View tours', 'Ver tours', 'Ver passeios')), url: '/tours/' },
+          { label: p(t('View tours', 'Ver tours', 'Ver passeios')), url: sectionUrl(p, 'tours') },
         ],
       },
       {
@@ -113,7 +116,7 @@ export function home(p: Localize, common: Shared): SeedPage {
               { text: p(t('Entrance fees', 'Entradas', 'Ingressos')) },
             ],
             primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: whatsapp },
-            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: '/tours/' },
+            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: sectionUrl(p, 'tours') },
           },
           {
             image: 'vinicunca',
@@ -134,7 +137,7 @@ export function home(p: Localize, common: Shared): SeedPage {
               { text: p(t('Guide', 'Guía', 'Guia')) },
             ],
             primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: whatsapp },
-            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: '/tours/' },
+            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: sectionUrl(p, 'tours') },
           },
         ],
       },
@@ -152,8 +155,11 @@ export function home(p: Localize, common: Shared): SeedPage {
             'Os favoritos dos viajantes: nossas experiências mais solicitadas.',
           ),
         ),
-        pages: ['cusco-7', 'salkantay-4'],
-        more: { label: p(t('View all tours', 'Ver todos los tours', 'Ver todos os passeios')), url: '/tours/' },
+        pages: ['cusco-7', 'cusco-6', 'peru-12', 'salkantay-4'],
+        more: {
+          label: p(t('View all tours', 'Ver todos los tours', 'Ver todos os passeios')),
+          url: sectionUrl(p, 'tours'),
+        },
       },
       {
         blockType: 'page-cards',
@@ -161,9 +167,14 @@ export function home(p: Localize, common: Shared): SeedPage {
         layout: 'grid',
         kicker: p(t('Where to go', 'A dónde ir', 'Para onde ir')),
         heading: p(t('Destinations in Peru', 'Destinos del Perú', 'Destinos do Peru')),
-        pages: ['cusco'],
+        // Los más buscados; los demás, en el listado de destinos. Con cinco, el mosaico queda sin huecos.
+        pages: ['machu-picchu', 'cusco', 'sacred-valley', 'rainbow-mountain', 'puno'],
+        more: {
+          label: p(t('See more destinations', 'Ver los demás destinos', 'Ver mais destinos')),
+          url: sectionUrl(p, 'destinations'),
+        },
       },
-      // Estos dos grupos se rellenan solos con los tours de su categoría.
+      // Estos dos grupos se rellenan solos con los tours de su experiencia. El de culturales queda oculto.
       {
         blockType: 'page-cards',
         source: 'auto',
@@ -173,9 +184,14 @@ export function home(p: Localize, common: Shared): SeedPage {
         layout: 'carousel',
         kicker: p(t('On foot', 'A pie', 'A pé')),
         heading: p(t('Trekking tours', 'Tours de trekking', 'Passeios de trekking')),
+        more: {
+          label: p(t('See all experiences', 'Ver todas las experiencias', 'Ver todas as experiências')),
+          url: sectionUrl(p, 'experiences'),
+        },
       },
       {
         blockType: 'page-cards',
+        hidden: true,
         source: 'auto',
         autoFrom: 'category',
         autoCategory: 'cultural',
@@ -267,32 +283,7 @@ export function home(p: Localize, common: Shared): SeedPage {
         heading: p(
           t('With society and the environment', 'Con la sociedad y el ambiente', 'Com a sociedade e o meio ambiente'),
         ),
-        items: [
-          {
-            image: 'citadel',
-            title: p(
-              t(
-                'One million trees for Machu Picchu',
-                'Un millón de árboles para Machu Picchu',
-                'Um milhão de árvores para Machu Picchu',
-              ),
-            ),
-          },
-          {
-            image: 'community',
-            title: p(t('Improved rural housing', 'Vivienda rural mejorada', 'Moradia rural melhorada')),
-          },
-          {
-            image: 'environment',
-            title: p(
-              t(
-                'Native plant botanical garden in Zurite',
-                'Jardín botánico de plantas nativas en Zurite',
-                'Jardim botânico de plantas nativas em Zurite',
-              ),
-            ),
-          },
-        ],
+        items: storyItems(p),
       },
       {
         blockType: 'page-cards',
@@ -300,8 +291,11 @@ export function home(p: Localize, common: Shared): SeedPage {
         layout: 'carousel',
         kicker: p(t('Travel guide', 'Guía de viaje', 'Guia de viagem')),
         heading: p(t('Discover Peru with Illapa', 'Descubra el Perú con Illapa', 'Descubra o Peru com a Illapa')),
-        pages: ['vistadome', 'what-to-bring'],
-        more: { label: p(t('Visit the travel guide', 'Ver la guía de viaje', 'Ver o guia de viagem')), url: '/blog/' },
+        pages: [...guideKeys, 'vistadome', 'what-to-bring'],
+        more: {
+          label: p(t('Visit the travel guide', 'Ver la guía de viaje', 'Ver o guia de viagem')),
+          url: sectionUrl(p, 'guide'),
+        },
       },
       // Testimonios de muestra: se sustituyen por opiniones reales antes de publicar el sitio.
       {

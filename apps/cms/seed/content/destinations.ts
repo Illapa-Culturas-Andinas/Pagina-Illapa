@@ -1,8 +1,9 @@
+import { experiencesBlock, guidesBlock } from './experiences.ts'
 import type { Shared } from './shared.ts'
 import { t, type Localize, type SeedPage } from './types.ts'
 
 /**
- * Un destino de ejemplo y uno de sus atractivos. Muestran la arquitectura por destinos:
+ * Un destino de ejemplo y uno de sus atractivos. Muestran el pilar de destinos:
  * la página pilar no lista nada a mano; sus tarjetas se rellenan solas con los tours, los
  * atractivos y las guías que se relacionan con el destino.
  */
@@ -20,7 +21,7 @@ export function cuscoHub(p: Localize, common: Shared): SeedPage {
     category: 'cusco',
     categoryIndex: true,
     image: 'cusco',
-    title: p(t('Cusco travel guide', 'Guía de viaje de Cusco', 'Guia de viagem de Cusco')),
+    title: 'Cusco',
     excerpt: p(
       t(
         'What to see in Cusco, how many days you need, when to go and which tours leave from the city.',
@@ -66,6 +67,13 @@ export function cuscoHub(p: Localize, common: Shared): SeedPage {
               'Plan at least four days in Cusco: one to acclimatize to 3,400 m, one for the city and its four nearby Inca sites, one for the Sacred Valley and one for Machu Picchu. With six or seven days you can add Rainbow Mountain or the Maras salt mines without rushing.',
               'Reserve al menos cuatro días en Cusco: uno para aclimatarse a los 3400 m, uno para la ciudad y sus cuatro sitios incas cercanos, uno para el Valle Sagrado y uno para Machu Picchu. Con seis o siete días puede sumar la Montaña de Colores o las salineras de Maras sin prisas.',
               'Reserve pelo menos quatro dias em Cusco: um para se aclimatar aos 3.400 m, um para a cidade e seus quatro sítios incas próximos, um para o Vale Sagrado e um para Machu Picchu. Com seis ou sete dias é possível incluir a Montanha Colorida ou as salinas de Maras sem pressa.',
+            ),
+          ),
+          p(
+            t(
+              'To plan your days, see the [Cusco travel guide](cusco-guide). To see how to go with us, compare the [tours from Cusco](cusco-tours).',
+              'Para organizar sus días, vea la [guía de viaje a Cusco](cusco-guide). Para ir con nosotros, compare los [tours desde Cusco](cusco-tours).',
+              'Para organizar seus dias, veja o [guia de viagem a Cusco](cusco-guide). Para ir conosco, compare os [passeios desde Cusco](cusco-tours).',
             ),
           ),
         ],
@@ -118,16 +126,8 @@ export function cuscoHub(p: Localize, common: Shared): SeedPage {
         kicker: p(t('What to see', 'Qué ver', 'O que ver')),
         heading: p(t('In Cusco', 'En Cusco', 'Em Cusco')),
       },
-      {
-        blockType: 'page-cards',
-        source: 'auto',
-        autoFrom: 'related',
-        autoTemplate: 'blog',
-        style: 'posts',
-        layout: 'carousel',
-        kicker: p(t('Travel guide', 'Guía de viaje', 'Guia de viagem')),
-        heading: p(t('Before you go', 'Antes de viajar', 'Antes de viajar')),
-      },
+      guidesBlock(p),
+      experiencesBlock(p, 'cusco'),
       {
         blockType: 'faq',
         heading: p(t('Questions about Cusco', 'Preguntas sobre Cusco', 'Perguntas sobre Cusco')),

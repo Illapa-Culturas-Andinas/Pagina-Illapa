@@ -43,13 +43,27 @@ export const templates: { key: string; name: string; description: string; slots:
       'faq',
       'contact',
       'page-cards',
+      // Guías de viaje relacionadas.
+      'page-cards',
     ],
   },
   {
     key: 'destination',
     name: 'Destino',
     description: 'Página pilar de un destino: reúne sola sus tours, atractivos y guías.',
+    slots: ['hero', 'rich-text', 'data-list', 'page-cards', 'page-cards', 'page-cards', 'page-cards', 'faq'],
+  },
+  {
+    key: 'experience',
+    name: 'Experiencia',
+    description: 'Página pilar de una forma de viajar: reúne sus tours, destinos y guías.',
     slots: ['hero', 'rich-text', 'data-list', 'page-cards', 'page-cards', 'page-cards', 'faq'],
+  },
+  {
+    key: 'tour-hub',
+    name: 'Selección de tours',
+    description: 'Página comercial de un lugar o tema: compara sus tours y lleva a cotizar.',
+    slots: ['hero', 'rich-text', 'page-cards', 'table', 'page-cards', 'page-cards', 'faq'],
   },
   {
     key: 'attraction',
@@ -73,7 +87,7 @@ export const templates: { key: string; name: string; description: string; slots:
     key: 'blog',
     name: 'Guía de viaje',
     description: 'Artículo práctico de la guía de viaje: responde una pregunta concreta.',
-    slots: ['hero', 'rich-text', 'image', 'rich-text', 'table', 'faq', 'cta', 'contact', 'page-cards'],
+    slots: ['hero', 'rich-text', 'image', 'rich-text', 'table', 'faq', 'cta', 'contact', 'page-cards', 'page-cards'],
   },
   {
     key: 'page',
