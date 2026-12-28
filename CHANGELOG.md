@@ -10,6 +10,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - Rediseño de la web: tipografía, espacios, cabecera, pie y tarjetas de 320 a 2560 px, menú con botón de cerrar, y listado del blog con buscador, tours y destinos al lado.
 - Los tours cuyo botón de reserva lleva a WhatsApp calculan el total por fecha, adultos y niños y envían la solicitud escrita.
+- Las webs pueden vivir en un alojamiento con cPanel y Node.js, separadas del CMS y la API: cada publicación las instala por SSH, comprueba que responden y vuelve a la versión anterior si no (`docs/OPERACION.md`).
 - Los datos para buscadores y asistentes de IA presentan los dominios de todos los mercados como la misma agencia, con su razón social y su RUC, y cada tour y artículo remite a ella.
 - Un mercado puede publicarse en una carpeta de un dominio compartido (`/es/`), con su propia imagen de la web (`docs/OPERACION.md`).
 - Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
