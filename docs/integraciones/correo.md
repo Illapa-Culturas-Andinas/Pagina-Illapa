@@ -19,7 +19,16 @@ Por el servidor de correo pasan los datos de contacto y el texto de las consulta
 
 `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM`. `INQUIRY_NOTIFY_TO` admite varios correos separados por comas. `CLAIM_PROVIDER` pone en la copia de la reclamación la razón social, el RUC y el domicilio.
 
+### Con el proveedor de correo del dominio
+
+Envíe desde el proveedor que ya recibe el correo del dominio (el que dice su registro MX): su SPF ya lo autoriza y no hay que tocar el DNS. Con **Titan** (`mx1.titan.email`):
+
+1. Cree un buzón solo para la plataforma y active en su configuración el acceso de aplicaciones de terceros. Si el buzón tiene verificación en dos pasos, genere una contraseña de aplicación.
+2. En el `.env` del servidor: `SMTP_HOST=smtp.titan.email`, `SMTP_PORT=587`, y el buzón y su contraseña como en el paso 3 de abajo. Las cuentas de Titan alojadas en la Unión Europea usan otro servidor: mírelo en su webmail.
+
 ### Con un buzón del hosting (cPanel)
+
+Solo si el correo del dominio está en ese hosting; si no, el SPF no lo autoriza.
 
 1. En cPanel, **Cuentas de correo**, cree un buzón solo para la plataforma (por ejemplo `no-reply@` su dominio) con una contraseña larga.
 2. En «Conectar dispositivos» de ese buzón está el servidor de salida. Use el puerto **587**: muchos servidores en la nube tienen cerrada la salida por los puertos 25 y 465.
