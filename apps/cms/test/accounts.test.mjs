@@ -156,7 +156,13 @@ test('solo se comprueba un correo nuevo escrito por una persona', async () => {
   const check = checkMailDomain(dns({ mx: 'ENOTFOUND' }))
   const t = key => key
   const run = (data, more = {}) =>
-    check({ data, operation: 'create', originalDoc: undefined, req: { payloadAPI: 'REST', t, i18n: { t, language: 'es' } }, ...more })
+    check({
+      data,
+      operation: 'create',
+      originalDoc: undefined,
+      req: { payloadAPI: 'REST', t, i18n: { t, language: 'es' } },
+      ...more,
+    })
   await assert.rejects(run({ email: 'ana@no-existe.test' }), { status: 400 })
   assert.ok(await run({ name: 'Ana' }))
   assert.ok(await run({ email: 'Ana@no-existe.test' }, { originalDoc: { email: 'ana@no-existe.test' } }))
