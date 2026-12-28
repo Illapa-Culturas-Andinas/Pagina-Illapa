@@ -6,7 +6,7 @@ import { convert, missingWords, originalImage } from '../wordpress/convert.ts'
 import { correct } from '../wordpress/corrections.ts'
 import { builderPage } from '../wordpress/builder.ts'
 import { homeOf } from '../wordpress/home.ts'
-import { linker, locate, planImport } from '../wordpress/plan.ts'
+import { linker, locate, planImport, wholeSentence } from '../wordpress/plan.ts'
 import { placeIn } from '../wordpress/slots.ts'
 import { tourOf } from '../wordpress/tour.ts'
 
@@ -383,20 +383,29 @@ test('las correcciones completan lo que falta en WordPress sin tocar el resto', 
     translations: {},
   }
   const untouched = { ...entry, id: 2, locale: 'pt', url: `${origin}/pt/b/`, seo: { title: 'B', noindex: true } }
-  const { entries } = correct(
+  const { entries, sections } = correct(
     { origin, takenAt: '', entries: [entry, untouched], sections: [], redirects: [] },
     {
-      seo: { [entry.url]: { description: 'Descripción' } },
+      seo: { [entry.url]: { description: 'Descripción' }, [`${origin}/es/blog/`]: { description: 'Blog' } },
       links: { es: { [`${origin}/viejo/`]: `${origin}/es/nuevo/` } },
       places: { 'laguna azul': [-13.4, -72.1] },
     },
   )
   assert.deepEqual(entries[0].seo, { title: 'A', noindex: false, description: 'Descripción' })
   assert.deepEqual(entries[1].seo, untouched.seo)
+  assert.deepEqual(sections, [{ url: `${origin}/es/blog/`, description: 'Blog' }])
   assert.match(entries[1].html, /viejo/, 'los enlaces dependen del idioma de la página')
   const { blocks, warnings } = convert(entries[0].html, same)
   assert.match(JSON.stringify(blocks), /es\/nuevo.*\/otro\//)
   const map = blocks.find(block => block.blockType === 'map')
   assert.deepEqual([map.latitude, map.longitude], [-13.4, -72.1])
   assert.deepEqual(kinds(warnings), ['mapa-sin-coordenadas'])
+})
+
+test('una descripción cortada a media frase termina en una frase entera', () => {
+  const first = 'La laguna Humantay es uno de los tesoros naturales más impresionantes de la región de Cusco.'
+  assert.equal(wholeSentence(`${first} Esta laguna de aguas turquesas se encuentra ubicada en la`), first)
+  assert.equal(wholeSentence('Descubre Cusco con nosotros'), 'Descubre Cusco con nosotros')
+  const long = `${'Un recorrido por la historia de los Andes y '.repeat(3)}sus pueblos de la sier`
+  assert.match(wholeSentence(long), /sus pueblos…$/)
 })
