@@ -1,4 +1,5 @@
 import { resolved } from '../../../lib/image'
+import { Breadcrumbs } from '../../page/breadcrumbs'
 import { Action } from '../../ui/action'
 import { Carousel } from '../../ui/carousel'
 import { Section } from '../../ui/section'
@@ -41,6 +42,7 @@ export const PageCards: Block<'page-cards'> = ({ data, context }) => {
           cards={data.items.map(card => ({ ...card, image: resolved(card.image) }))}
           market={market}
           text={text}
+          crumbs={<Breadcrumbs page={context.page} text={text} />}
         />
       ) : data.layout === 'carousel' ? (
         <Carousel

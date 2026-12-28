@@ -1,12 +1,14 @@
 import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { longDate, messagesFor, type Messages } from '../../lib/messages'
+import { contentsOf, type Heading } from '../../lib/headings'
 import { apiUrl, type Market } from '../../lib/site'
+import { trailOf } from '../../lib/trail'
 import { Blocks } from '../blocks'
 import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
 import { ClaimForm } from '../forms/claim-form'
 import { Breadcrumbs } from './breadcrumbs'
-import { anchorsOf, factsOf, kindOf, layoutOf, overviewOf } from './layout'
+import { anchorsOf, factsOf, filterable, kindOf, layoutOf, overviewOf } from './layout'
 import './page.css'
 
 /** Índice de las secciones de un tour: enlaces a las anclas de la columna de contenido. */
@@ -28,6 +30,23 @@ function SectionTabs({ anchors, text }: { anchors: ReturnType<typeof anchorsOf>;
           </li>
         ))}
       </ul>
+    </nav>
+  )
+}
+
+/** Índice de un artículo largo: enlaces a sus secciones. */
+function Contents({ headings, text }: { headings: Heading[]; text: Messages }) {
+  if (!headings.length) return null
+  return (
+    <nav className="page__contents" aria-labelledby="contents">
+      <h2 id="contents">{text.contents}</h2>
+      <ol>
+        {headings.map(heading => (
+          <li key={heading.id}>
+            <a href={`#${heading.id}`}>{heading.label}</a>
+          </li>
+        ))}
+      </ol>
     </nav>
   )
 }
@@ -117,6 +136,9 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
   const layout = layoutOf(page)
   const startsWithHero = page.components[0]?.type === 'hero'
   const columns = layout.main.length > 0 || layout.aside.length > 0
+  // En un listado las migas van bajo la portada; el del blog y el que se filtra las colocan ellos mismos.
+  const underHero = startsWithHero && !columns && page.path !== '/' && kind !== 'journal' && !filterable(page)
+  const crumbs = { path: page.path, title: page.title, trail: trailOf(page, site?.menu) }
   const context: Omit<BlockContext, 'first' | 'placement'> = {
     market,
     text,
@@ -126,6 +148,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
       template: page.template,
       path: page.path,
       kind,
+      trail: crumbs.trail,
       title: page.title,
       category: page.category,
       publishedAt: page.publishedAt,
@@ -141,22 +164,33 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
     <article className={`page page--${kind}${startsWithHero ? ' page--with-hero' : ''}`}>
       {!startsWithHero && (
         <header className="page__header wrap">
-          <Breadcrumbs page={page} text={text} />
+          <Breadcrumbs page={crumbs} text={text} />
           <h1>{page.title}</h1>
           {page.excerpt && <p>{page.excerpt}</p>}
         </header>
       )}
 
       <div className="page__full">
-        <Blocks components={layout.top} h1={h1} context={{ ...context, placement: 'full' }} />
+        {underHero ? (
+          <>
+            <Blocks components={layout.top.slice(0, 1)} h1={h1} context={{ ...context, placement: 'full' }} />
+            <div className="page__crumbs wrap">
+              <Breadcrumbs page={crumbs} text={text} />
+            </div>
+            <Blocks components={layout.top.slice(1)} context={{ ...context, placement: 'full' }} />
+          </>
+        ) : (
+          <Blocks components={layout.top} h1={h1} context={{ ...context, placement: 'full' }} />
+        )}
       </div>
 
       {columns ? (
         <div className="page__columns wrap">
           <div className="page__main">
-            {startsWithHero && <Breadcrumbs page={page} text={text} />}
+            {startsWithHero && <Breadcrumbs page={crumbs} text={text} />}
             {kind === 'article' && <Byline page={page} text={text} locale={market.locale} />}
             {kind === 'tour' && <SectionTabs anchors={anchorsOf(layout.main)} text={text} />}
+            {kind === 'article' && <Contents headings={contentsOf(layout.main)} text={text} />}
             <Blocks components={layout.main} context={{ ...context, placement: 'column' }} />
             <Topics page={page} text={text} />
           </div>

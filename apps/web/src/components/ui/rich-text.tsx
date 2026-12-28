@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { RichTextInline, RichTextNode } from '@platform/contracts/content'
+import { headingOf } from '../../lib/headings'
 import { isExternal } from '../../lib/site'
 
 function inline(nodes: RichTextInline[]): ReactNode[] {
@@ -22,14 +23,18 @@ function inline(nodes: RichTextInline[]): ReactNode[] {
   })
 }
 
-/** Texto enriquecido del contrato: solo párrafos, títulos, listas, citas y enlaces. */
-export function RichText({ nodes }: { nodes: RichTextNode[] }) {
+/** Texto enriquecido del contrato: solo párrafos, títulos, listas, citas y enlaces. `anchors`: sus títulos se pueden enlazar. */
+export function RichText({ nodes, anchors = false }: { nodes: RichTextNode[]; anchors?: boolean }) {
   return (
     <div className="prose">
       {nodes.map((node, index) => {
         if (node.type === 'heading') {
           const Tag = `h${node.level}` as 'h2' | 'h3' | 'h4'
-          return <Tag key={index}>{inline(node.children)}</Tag>
+          return (
+            <Tag key={index} id={anchors && node.level === 2 ? headingOf(node).id : undefined}>
+              {inline(node.children)}
+            </Tag>
+          )
         }
         if (node.type === 'list') {
           const Tag = node.ordered ? 'ol' : 'ul'

@@ -315,7 +315,7 @@
   }
 
   /* Si todas las tarjetas caben, se reparten el ancho: una fila corta no deja un hueco a la derecha.
-   * Los carruseles de cuatro por vista llenan la fila con hasta cuatro; los de tres, con hasta tres. */
+   * A partir de cuatro, cada carrusel decide su ancho. */
   @media (width >= 48rem) {
     .carousel__track:not(:has(> :nth-child(3))) {
       grid-auto-columns: minmax(0, 1fr);
@@ -323,8 +323,7 @@
   }
 
   @media (width >= 64rem) {
-    .carousel__track:not(:has(> :nth-child(4))),
-    .feature-cards .carousel__track:not(:has(> :nth-child(5))) {
+    .carousel__track:not(:has(> :nth-child(4))) {
       grid-auto-columns: minmax(0, 1fr);
     }
   }

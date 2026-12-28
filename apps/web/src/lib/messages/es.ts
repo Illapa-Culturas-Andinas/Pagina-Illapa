@@ -11,6 +11,7 @@ export const es: Messages = {
   next: 'Siguiente',
   by: 'Por',
   reviewed: 'Revisado el',
+  contents: 'En esta página',
   relatedTopics: 'Relacionado',
   pagination: 'Páginas',
   follow: 'Síganos',

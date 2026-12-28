@@ -209,6 +209,19 @@
     gap: 0.75rem;
   }
 
+  /* Una lista larga va en dos columnas para caber en una laptop; en el panel de pantallas estrechas se apila. */
+  @media (width >= 80rem) {
+    .site-nav__panel:not(.site-nav__panel--mega) ul:has(> :nth-child(9)) {
+      width: 31rem;
+      columns: 2;
+      column-gap: 0.5rem;
+    }
+
+    .site-nav__panel:not(.site-nav__panel--mega) ul:has(> :nth-child(9)) li {
+      break-inside: avoid;
+    }
+  }
+
   .site-nav__promo {
     font-size: var(--text-xs);
   }

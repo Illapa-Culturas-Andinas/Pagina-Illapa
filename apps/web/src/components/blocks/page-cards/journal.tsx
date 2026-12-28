@@ -5,6 +5,7 @@ import { dayCount, price, type Messages } from '../../../lib/messages'
 import type { Market } from '../../../lib/site'
 import { SocialLinks } from '../../layout/social-links'
 import { Breadcrumbs } from '../../page/breadcrumbs'
+import { hasArticles } from '../../page/layout'
 import { Action } from '../../ui/action'
 import { Icon } from '../../ui/icon'
 import { Picture } from '../../ui/picture'
@@ -28,9 +29,7 @@ async function highlights() {
   const components = (await pageAt('/'))?.components ?? []
   const blocks = components.flatMap(block => (block.type === 'page-cards' ? [block] : []))
   const tours = blocks.find(block => block.style === 'tours')
-  const places = blocks.find(
-    block => block.style === 'posts' && !block.items.some(item => item.path.startsWith('/blog/')),
-  )
+  const places = blocks.find(block => block.style === 'posts' && !block.items.some(item => hasArticles(item.path)))
   const cta = components.find(block => block.type === 'cta')
   return {
     tours: tours?.items.slice(0, 4) ?? [],

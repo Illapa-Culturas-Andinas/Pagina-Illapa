@@ -1,0 +1,16 @@
+import type { PublicPage, PublicSite } from '@platform/contracts/content'
+
+export type Crumb = { title: string; path: string }
+
+/**
+ * Camino de una página desde la portada, sin contarla a ella: el pilar del menú del que cuelga su
+ * dirección y su categoría. Lo comparten las migas visibles y los datos estructurados.
+ */
+export function trailOf(page: Pick<PublicPage, 'path' | 'category'>, menu: PublicSite['menu'] = []): Crumb[] {
+  const above = (path: string) => path !== '/' && path !== page.path && page.path.startsWith(path)
+  const pillar = menu.find(item => above(item.url))
+  const trail: Crumb[] = pillar ? [{ title: pillar.label, path: pillar.url }] : []
+  const { category } = page
+  if (category && category.path !== page.path && category.path !== pillar?.url) trail.push(category)
+  return trail
+}

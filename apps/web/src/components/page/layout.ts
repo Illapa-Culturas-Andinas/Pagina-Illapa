@@ -21,7 +21,7 @@ export type PageLayout = {
  * solo distingue seis formas de página:
  *   home     portada del sitio, todo a lo ancho
  *   tour     ficha de venta: contenido en columna y contacto lateral
- *   listing  listado o página pilar (una categoría, un destino): todo a lo ancho
+ *   listing  listado o página pilar (una categoría, un destino, una experiencia, una selección de tours): todo a lo ancho
  *   journal  listado del blog: artículos en una columna y, al lado, tours, destinos y contacto
  *   article  cualquier otra plantilla (guía, atractivo, cultura, festividad…): lectura con barra lateral
  *   free     página sin plantilla
@@ -33,11 +33,24 @@ const kinds: Record<string, PageKind> = {
   tour: 'tour',
   category: 'listing',
   destination: 'listing',
+  experience: 'listing',
+  'tour-hub': 'listing',
   claims: 'listing',
 }
+/** Las secciones de artículos (guía de viaje y viaje responsable) son categorías del CMS: las distingue su dirección en cada mercado. */
+const articleRoots = [
+  '/travel-guide/',
+  '/guia-de-viaje/',
+  '/guia-de-viagem/',
+  '/responsible-travel/',
+  '/viaje-responsable/',
+  '/viagem-responsavel/',
+  '/blog/',
+]
+export const hasArticles = (path: string) => articleRoots.some(root => path.startsWith(root))
+
 export function kindOf(template: string | null, path = ''): PageKind {
-  // El blog es una categoría más del CMS: lo distingue su dirección, igual en todos los mercados.
-  if (template === 'category' && path.startsWith('/blog/')) return 'journal'
+  if (template === 'category' && hasArticles(path)) return 'journal'
   return template ? (kinds[template] ?? 'article') : 'free'
 }
 
@@ -75,6 +88,11 @@ export function layoutOf(page: Pick<PublicPage, 'template' | 'components'>): Pag
     bottom: rest.slice(tail).filter(component => component !== contact),
   }
 }
+
+/** El listado automático de una categoría de tours lleva buscador y filtros. */
+export const filterable = (page: Pick<PublicPage, 'template' | 'components'>) =>
+  page.template === 'category' &&
+  page.components.some(component => component.type === 'page-cards' && component.style === 'tours')
 
 /** Datos del tour de la página, si los tiene. */
 export function factsOf(components: Component[]): TourFacts | undefined {

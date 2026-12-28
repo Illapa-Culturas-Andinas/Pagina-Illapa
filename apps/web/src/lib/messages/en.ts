@@ -11,6 +11,7 @@ export const en = {
   next: 'Next',
   by: 'By',
   reviewed: 'Reviewed on',
+  contents: 'On this page',
   relatedTopics: 'Related',
   pagination: 'Pages',
   follow: 'Follow us',

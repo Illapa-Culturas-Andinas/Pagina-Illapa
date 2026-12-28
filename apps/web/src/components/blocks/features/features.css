@@ -127,85 +127,160 @@
     color: var(--muted);
   }
 
-  /* Tarjetas: fondo claro sobre la sección verde suave; la primera, en verde oscuro. */
+  /* Historias: la primera, en grande; las demás, en una lista a su lado separada por líneas. */
   .block-features.section--surface {
     background: color-mix(in srgb, var(--brand) 9%, var(--white));
   }
 
-  .feature-cards {
-    --carousel-item: minmax(15rem, calc((100% - 3.75rem) / 4));
+  .feature-stories {
+    display: grid;
+    gap: 1.5rem;
   }
 
-  .feature-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-    padding: 0.75rem 0.75rem 1.5rem;
-    border-radius: var(--radius-lg);
-    background: var(--paper);
-  }
-
-  .feature-card__media {
+  .feature-story {
     position: relative;
     display: grid;
-    gap: 1rem;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 1.1rem;
+    align-items: center;
+    padding-top: 1.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--brand-deep) 16%, transparent);
   }
 
-  .feature-card__media img {
-    width: 100%;
-    aspect-ratio: 16 / 10;
+  .feature-story:not(:has(.feature-story__media)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feature-story__media {
+    overflow: hidden;
     border-radius: 1rem;
-    object-fit: cover;
   }
 
-  .feature-card__media h3 {
-    padding-inline: 0.75rem;
+  .feature-story__media img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    transition: scale 0.8s var(--ease);
+  }
+
+  .feature-story:hover .feature-story__media img {
+    scale: 1.05;
+  }
+
+  .feature-story__body {
+    display: grid;
+    gap: 0.4rem;
+    justify-items: start;
+  }
+
+  .feature-story h3 {
     font-size: var(--text-lg);
     font-weight: 500;
     line-height: 1.25;
     color: var(--brand-deep);
+    text-wrap: balance;
   }
 
-  .feature-card p {
-    padding-inline: 0.75rem;
-    font-size: var(--text-xs);
+  .feature-story h3 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .feature-story h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .feature-story h3 a:focus-visible {
+    outline: none;
+  }
+
+  .feature-story:has(a:focus-visible) {
+    border-radius: 1rem;
+    outline: 2px solid var(--brand);
+    outline-offset: 4px;
+  }
+
+  .feature-story p {
+    font-size: var(--text-sm);
     line-height: 1.55;
     color: var(--muted);
   }
 
-  .feature-card .button {
-    align-self: flex-start;
-    min-height: var(--tap);
-    margin: auto 0.75rem 0;
-    padding: 0;
-    border: 0;
-    background: none;
+  .feature-story__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
     font-size: var(--text-sm);
+    font-weight: 600;
     color: var(--brand-deep);
   }
 
-  .feature-card .button:hover {
-    translate: none;
-    background: none;
-    color: var(--accent);
+  .feature-story__more .icon {
+    transition: translate 0.25s var(--ease);
   }
 
-  .feature-card:first-child {
-    background: var(--brand-deep);
+  .feature-story:hover .feature-story__more .icon {
+    translate: 0.25rem 0;
   }
 
-  .feature-card:first-child h3,
-  .feature-card:first-child .button {
-    color: var(--white);
+  /* En la lista basta el título: el aviso de lectura queda para la historia principal. */
+  .feature-story:not(:first-child) .feature-story__more {
+    display: none;
   }
 
-  .feature-card:first-child p {
-    color: rgb(255 255 255 / 75%);
+  .feature-story:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding-top: 0;
+    border-top: 0;
   }
 
-  @media (width < 48rem) {
-    .feature-cards {
-      --carousel-item: min(82%, 20rem);
+  .feature-story:first-child .feature-story__media {
+    border-radius: var(--radius-lg);
+  }
+
+  .feature-story:first-child .feature-story__media img {
+    aspect-ratio: 4 / 3;
+  }
+
+  .feature-story:first-child .feature-story__body {
+    gap: 0.6rem;
+  }
+
+  .feature-story:first-child h3 {
+    font-size: var(--text-xl);
+    font-weight: 400;
+  }
+
+  .feature-story:first-child p {
+    max-width: 52ch;
+    font-size: inherit;
+  }
+
+  @media (width >= 64rem) {
+    .feature-stories:has(> :nth-child(2)) {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      /* La última fila absorbe la altura que le sobre a la principal, sin separar la lista. */
+      grid-template-rows: repeat(10, auto) 1fr;
+      gap: 0 clamp(2.5rem, 5vw, 4.5rem);
+    }
+
+    /* La principal ocupa todas las filas de la lista (hasta doce historias). */
+    .feature-story:first-child:not(:only-child) {
+      grid-row: 1 / span 11;
+    }
+
+    .feature-stories > .feature-story:not(:first-child) {
+      grid-column: 2;
+      grid-template-columns: 8.5rem minmax(0, 1fr);
+      padding-block: 1.25rem;
+    }
+
+    .feature-stories > .feature-story:nth-child(2) {
+      padding-top: 0;
+      border-top: 0;
     }
   }
 

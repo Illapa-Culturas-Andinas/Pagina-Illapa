@@ -67,6 +67,11 @@
   }
 
   @media (width < 48rem) {
+    /* El texto ocupa todo el ancho: el velo cubre la foto entera. */
+    .cta--image::after {
+      background: linear-gradient(0deg, rgb(0 0 0 / 78%), rgb(0 0 0 / 50%));
+    }
+
     .cta__content {
       grid-template-columns: 1fr;
     }
