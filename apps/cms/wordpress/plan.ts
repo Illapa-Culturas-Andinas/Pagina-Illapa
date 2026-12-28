@@ -240,13 +240,16 @@ export function planImport(
       .map(path => {
         const slug = path.split('/').filter(Boolean).at(-1)!
         const section = sections.get(`${locale} ${path}`)
-        const title = byKey.get(`${locale} ${path}`)?.entry.title ?? section?.heading
+        const entry = byKey.get(`${locale} ${path}`)?.entry
+        const title = entry?.title ?? section?.heading
         return {
           path,
           slug,
           parent: parentOf(path),
           title: title || titleFromSlug(slug),
-          description: section?.description,
+          // La publicación vacía de esa dirección no se importa, pero su descripción sirve al listado.
+          description:
+            section?.description ?? (ready.some(item => item.path === path) ? undefined : entry?.seo?.description),
         }
       })
 

@@ -383,16 +383,17 @@ test('las correcciones completan lo que falta en WordPress sin tocar el resto', 
     translations: {},
   }
   const untouched = { ...entry, id: 2, locale: 'pt', url: `${origin}/pt/b/`, seo: { title: 'B', noindex: true } }
-  const { entries } = correct(
+  const { entries, sections } = correct(
     { origin, takenAt: '', entries: [entry, untouched], sections: [], redirects: [] },
     {
-      seo: { [entry.url]: { description: 'Descripción' } },
+      seo: { [entry.url]: { description: 'Descripción' }, [`${origin}/es/blog/`]: { description: 'Blog' } },
       links: { es: { [`${origin}/viejo/`]: `${origin}/es/nuevo/` } },
       places: { 'laguna azul': [-13.4, -72.1] },
     },
   )
   assert.deepEqual(entries[0].seo, { title: 'A', noindex: false, description: 'Descripción' })
   assert.deepEqual(entries[1].seo, untouched.seo)
+  assert.deepEqual(sections, [{ url: `${origin}/es/blog/`, description: 'Blog' }])
   assert.match(entries[1].html, /viejo/, 'los enlaces dependen del idioma de la página')
   const { blocks, warnings } = convert(entries[0].html, same)
   assert.match(JSON.stringify(blocks), /es\/nuevo.*\/otro\//)
