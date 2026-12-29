@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { PublicSite } from '@platform/contracts/content'
 import type { Messages } from '../../../lib/messages'
+import { hrefOf } from '../../../lib/site'
 import { Action, externalProps } from '../../ui/action'
 import { Icon } from '../../ui/icon'
 import { Picture } from '../../ui/picture'
@@ -30,7 +31,7 @@ export function Header({ site, text }: { site: PublicSite | null; text: Messages
           <ul className="site-header__links">
             {secondary.map((item, index) => (
               <li key={index}>
-                <a href={item.url} {...externalProps(item.url)}>
+                <a href={hrefOf(item.url)} {...externalProps(item.url)}>
                   {item.label}
                 </a>
               </li>
@@ -54,11 +55,20 @@ export function Header({ site, text }: { site: PublicSite | null; text: Messages
             )}
           </Link>
           <nav id="site-menu" className="site-nav" popover="auto" aria-label={text.menu}>
+            <button
+              className="site-nav__close"
+              type="button"
+              popoverTarget="site-menu"
+              popoverTargetAction="hide"
+              aria-label={text.closeMenu}
+            >
+              <Icon name="close" />
+            </button>
             <div className="wrap">
               <ul className="site-nav__list">
                 {(site?.menu ?? []).map((item, index) => (
                   <li key={index}>
-                    <a href={item.url} {...externalProps(item.url)}>
+                    <a href={hrefOf(item.url)} {...externalProps(item.url)}>
                       {item.label}
                       {item.children.length > 0 && <Icon name="chevron-down" />}
                     </a>
@@ -68,7 +78,7 @@ export function Header({ site, text }: { site: PublicSite | null; text: Messages
                         <ul>
                           {item.children.map((child, position) => (
                             <li key={position}>
-                              <a href={child.url} {...externalProps(child.url)}>
+                              <a href={hrefOf(child.url)} {...externalProps(child.url)}>
                                 {child.label}
                               </a>
                             </li>

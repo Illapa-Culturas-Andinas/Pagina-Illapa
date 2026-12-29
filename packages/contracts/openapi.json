@@ -346,10 +346,14 @@
           },
           "seo": {
             "type": "object",
-            "required": ["title", "noindex"],
+            "required": ["title", "ownTitle", "noindex"],
             "properties": {
               "title": {
                 "type": "string"
+              },
+              "ownTitle": {
+                "type": "boolean",
+                "description": "El título lo escribió el editor para los buscadores: se usa tal cual, sin añadir la marca."
               },
               "description": {
                 "type": "string"

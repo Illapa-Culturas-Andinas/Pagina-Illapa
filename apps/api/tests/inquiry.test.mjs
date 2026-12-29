@@ -23,6 +23,11 @@ test('ante una configuración incompleta todo queda cerrado y la captura por HTT
   assert.equal(readConfig({}).enabled, false)
   assert.throws(() => readConfig({ INQUIRY_CAPTURE_ENABLED: 'true' }))
   assert.throws(() => readConfig({ INQUIRY_ORIGINS: '*' }))
+  assert.deepEqual(
+    readConfig({ INQUIRY_ORIGINS: 'https://acme.example,https://acme.example/es' }).origins,
+    ['https://acme.example'],
+    'una web en una carpeta cuenta por su origen',
+  )
   assert.throws(() => readConfig({ INQUIRY_TRUSTED_PROXIES: 'true' }))
   assert.throws(() => readConfig({ INQUIRY_RETENTION_DAYS: '0' }))
   const app = await createApp(readConfig({}))

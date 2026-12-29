@@ -33,7 +33,7 @@ services:
       - '443:443'
       - '443:443/udp'
     volumes:
-      - ./infrastructure/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infrastructure/proxy/${PROXY_CONFIG:-Caddyfile}:/etc/caddy/Caddyfile:ro
       # Certificados y claves: si se pierden se vuelven a pedir, pero Let's Encrypt limita cuántos por semana.
       - certificates:/data
       - proxy-config:/config

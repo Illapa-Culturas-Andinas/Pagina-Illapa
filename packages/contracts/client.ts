@@ -2,15 +2,20 @@ import createClient from 'openapi-fetch'
 import type { paths as AssistantPaths } from './generated/assistant-v1.js'
 import type { paths as ClaimPaths } from './generated/claim-v1.js'
 import type { paths as InquiryPaths } from './generated/inquiry-v1.js'
+import type { components as LeadComponents, paths as LeadPaths } from './generated/leads-v1.js'
 import type { components as ReviewComponents, paths as ReviewPaths } from './generated/reviews-v1.js'
 import type { paths as WebhookPaths } from './generated/webhooks-v1.js'
 
 /** Todas las rutas de la API de la plataforma, tal como las describen sus contratos OpenAPI. */
-export type ApiPaths = InquiryPaths & ClaimPaths & WebhookPaths & AssistantPaths & ReviewPaths
+export type ApiPaths = InquiryPaths & ClaimPaths & WebhookPaths & AssistantPaths & ReviewPaths & LeadPaths
 
 /** Reseñas de un lugar tal como las entrega `/v1/reviews`. */
 export type ReviewsPage = ReviewComponents['schemas']['ReviewsPage']
 export type Review = ReviewComponents['schemas']['Review']
+
+/** Leads de la web tal como los lee el CRM en `/v1/leads`. */
+export type LeadsPage = LeadComponents['schemas']['LeadsPage']
+export type Lead = LeadComponents['schemas']['Lead']
 
 /**
  * Cliente de la API de la plataforma. Es el único: la web y el panel lo usan en vez de escribir
@@ -38,10 +43,11 @@ export function platformApi(
 export type PlatformApi = ReturnType<typeof platformApi>
 
 /**
- * Cabeceras de un envío público (consulta u hoja de reclamación) con su clave de idempotencia.
+ * Cabeceras de un envío público (consulta u hoja de reclamación) con su clave de idempotencia y, si
+ * la comprobación contra robots está activada, la prueba de que lo envía una persona.
  * El origen lo pone el navegador y no se puede cambiar desde el código; fuera de un navegador
  * (pruebas) se pasa el de la web.
  */
-export const submission = (key: string, origin: string = globalThis.location?.origin ?? '') => ({
-  header: { Origin: origin, 'Idempotency-Key': key },
+export const submission = (key: string, token?: string, origin: string = globalThis.location?.origin ?? '') => ({
+  header: { Origin: origin, 'Idempotency-Key': key, ...(token && { 'Turnstile-Token': token }) },
 })

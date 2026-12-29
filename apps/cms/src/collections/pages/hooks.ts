@@ -9,7 +9,7 @@ import { idOf, isAdmin } from '../../shared/access.ts'
 import { actsAsAssistant } from '../../assistant/delegation.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
-import { pagePath, reservedSegments, slugify } from '../../shared/paths.ts'
+import { pagePath, reservedSegments, slugFrom } from '../../shared/paths.ts'
 import { contentChanged } from '../../shared/platformEvents.ts'
 import { composed } from './compose.ts'
 
@@ -114,7 +114,7 @@ export const pruneEmptyDrafts: CollectionAfterChangeHook = async ({ doc, operati
 export const derivePath: CollectionBeforeValidateHook = async ({ data, originalDoc, req }) => {
   if (!data) return data
   const merged = { ...originalDoc, ...data }
-  data.slug = slugify(data.slug || merged.slug || merged.title || '')
+  data.slug = slugFrom(data.slug || merged.slug, merged.title)
   const isIndex = Boolean(merged.categoryIndex) && !merged.home
   if (isIndex && !idOf(merged.category)) {
     throw new ValidationError({ errors: [{ path: 'categoryIndex', message: say(req, errors.indexNeedsCategory) }] })

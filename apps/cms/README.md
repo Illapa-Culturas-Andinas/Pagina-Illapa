@@ -33,7 +33,7 @@ El panel incluye un chat (**Asistente**, `/admin/asistente`, y el botón **Revis
 - El chat del panel habla con la API de la plataforma (`/v1/assistant/...`, ver `apps/api`), que deja constancia de cada uso y es la única que llama al agente. `ASSISTANT_URL` se configura allí; sin ella, el chat aparece desactivado.
 - El agente **nunca recibe la sesión** de quien lo usa. Recibe un permiso (`src/assistant/delegation.ts`) que el CMS firma para esa sesión y que:
   - dura diez minutos;
-  - solo abre cinco rutas: `GET /api/users/me`, `GET /api/pages`, `GET /api/pages/:id`, `PATCH /api/pages/:id?draft=true` y `GET /api/assistant/schema`;
+  - solo abre estas rutas: `GET /api/users/me`, `GET /api/pages`, `GET /api/pages/:id`, `POST /api/pages?draft=true`, `PATCH /api/pages/:id?draft=true`, `POST /api/pages/:id/copy`, `GET /api/assistant/schema` y `GET /api/assistant/options`;
   - solo guarda borradores (un intento de publicar con él se rechaza, también si la cuenta es de un administrador);
   - deja de valer cuando esa persona cierra sesión;
   - actúa con los permisos de esa persona: solo ve y edita las páginas de sus sitios.

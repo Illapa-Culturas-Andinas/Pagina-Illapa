@@ -43,7 +43,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   ])
   const fallback = languages[defaultLocale] ?? page.url
   return {
-    title: page.path === '/' || !site ? page.seo.title : `${page.seo.title} | ${site.legalName ?? site.name}`,
+    title:
+      page.path === '/' || page.seo.ownTitle || !site
+        ? page.seo.title
+        : `${page.seo.title} | ${site.legalName ?? site.name}`,
     description: page.seo.description,
     robots: { index: indexable && !page.seo.noindex, follow: indexable },
     authors: page.author ? [{ name: page.author.name }] : undefined,

@@ -1,4 +1,8 @@
 import { t, type Localize, type SeedPage } from './types.ts'
+import { campaignItems } from './campaigns.ts'
+import { guideKeys } from './guides.ts'
+import { sectionUrl } from './sections.ts'
+import { storyItems } from './stories.ts'
 import type { Shared } from './shared.ts'
 
 /** Portada de cada sitio. */
@@ -37,7 +41,7 @@ export function home(p: Localize, common: Shared): SeedPage {
         ),
         buttons: [
           { label: p(t('Contact sales', 'Contactar a ventas', 'Falar com vendas')), url: whatsapp },
-          { label: p(t('View tours', 'Ver tours', 'Ver passeios')), url: '/tours/' },
+          { label: p(t('View tours', 'Ver tours', 'Ver passeios')), url: sectionUrl(p, 'tours') },
         ],
       },
       {
@@ -86,67 +90,7 @@ export function home(p: Localize, common: Shared): SeedPage {
             'Saídas confirmadas com vagas limitadas.',
           ),
         ),
-        items: [
-          {
-            image: 'citadel',
-            badge: p(t('Offer', 'Oferta', 'Oferta')),
-            name: p(t('Machu Picchu & Sacred Valley', 'Machu Picchu y Valle Sagrado', 'Machu Picchu e Vale Sagrado')),
-            destinations: p(
-              t(
-                'Cusco · Sacred Valley · Machu Picchu',
-                'Cusco · Valle Sagrado · Machu Picchu',
-                'Cusco · Vale Sagrado · Machu Picchu',
-              ),
-            ),
-            days: 5,
-            nights: 4,
-            departure: '2027-03-15T12:00:00.000Z',
-            price: 890,
-            currency: 'USD',
-            modality: p(t('Group', 'Grupal', 'Em grupo')),
-            availability: p(t('6 spots left', 'Quedan 6 cupos', 'Restam 6 vagas')),
-            rating: 4.9,
-            included: [
-              { text: p(t('Hotels', 'Hoteles', 'Hotéis')) },
-              { text: p(t('Train', 'Tren', 'Trem')) },
-              { text: p(t('Guide', 'Guía', 'Guia')) },
-              { text: p(t('Entrance fees', 'Entradas', 'Ingressos')) },
-            ],
-            primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: whatsapp },
-            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: '/tours/' },
-          },
-          {
-            image: 'vinicunca',
-            badge: p(t('Last spots', 'Últimos cupos', 'Últimas vagas')),
-            name: p(t('Rainbow Mountain trek', 'Trekking a la Montaña de Colores', 'Trekking à Montanha Colorida')),
-            destinations: p(t('Cusco · Vinicunca', 'Cusco · Vinicunca', 'Cusco · Vinicunca')),
-            days: 3,
-            nights: 2,
-            departure: '2027-04-08T12:00:00.000Z',
-            price: 420,
-            currency: 'USD',
-            modality: p(t('Private', 'Privado', 'Privado')),
-            availability: p(t('2 spots left', 'Quedan 2 cupos', 'Restam 2 vagas')),
-            rating: 4.8,
-            included: [
-              { text: p(t('Transport', 'Transporte', 'Transporte')) },
-              { text: p(t('Meals', 'Comidas', 'Refeições')) },
-              { text: p(t('Guide', 'Guía', 'Guia')) },
-            ],
-            primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: whatsapp },
-            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: '/tours/' },
-          },
-        ],
-      },
-      {
-        blockType: 'logos',
-        heading: p(t('Certifications', 'Certificaciones', 'Certificações')),
-        items: [
-          { name: 'Safe Travels', image: 'safeTravel' },
-          { name: 'ISO 9001', image: 'iso9001' },
-          { name: 'TourCert', image: 'tourCert' },
-          { name: 'IATA', image: 'iata' },
-        ],
+        items: campaignItems(p, common),
       },
       {
         blockType: 'page-cards',
@@ -162,8 +106,11 @@ export function home(p: Localize, common: Shared): SeedPage {
             'Os favoritos dos viajantes: nossas experiências mais solicitadas.',
           ),
         ),
-        pages: ['cusco-7', 'salkantay-4'],
-        more: { label: p(t('View all tours', 'Ver todos los tours', 'Ver todos os passeios')), url: '/tours/' },
+        pages: ['cusco-7', 'cusco-6', 'peru-12', 'salkantay-4'],
+        more: {
+          label: p(t('View all tours', 'Ver todos los tours', 'Ver todos os passeios')),
+          url: sectionUrl(p, 'tours'),
+        },
       },
       {
         blockType: 'page-cards',
@@ -171,24 +118,36 @@ export function home(p: Localize, common: Shared): SeedPage {
         layout: 'grid',
         kicker: p(t('Where to go', 'A dónde ir', 'Para onde ir')),
         heading: p(t('Destinations in Peru', 'Destinos del Perú', 'Destinos do Peru')),
-        pages: ['cusco'],
+        // Los más buscados; los demás, en el listado de destinos. Con cinco, el mosaico queda sin huecos.
+        pages: ['machu-picchu', 'cusco', 'sacred-valley', 'rainbow-mountain', 'puno'],
+        more: {
+          label: p(t('See more destinations', 'Ver los demás destinos', 'Ver mais destinos')),
+          url: sectionUrl(p, 'destinations'),
+        },
       },
-      // Estos dos grupos se rellenan solos con los tours de su categoría.
+      // Estos dos grupos se rellenan solos con los tours de su experiencia. El de culturales queda oculto.
       {
         blockType: 'page-cards',
         source: 'auto',
         autoFrom: 'category',
         autoCategory: 'trekking',
+        autoTemplate: 'tour',
         style: 'tours',
         layout: 'carousel',
         kicker: p(t('On foot', 'A pie', 'A pé')),
         heading: p(t('Trekking tours', 'Tours de trekking', 'Passeios de trekking')),
+        more: {
+          label: p(t('See all experiences', 'Ver todas las experiencias', 'Ver todas as experiências')),
+          url: sectionUrl(p, 'experiences'),
+        },
       },
       {
         blockType: 'page-cards',
+        hidden: true,
         source: 'auto',
         autoFrom: 'category',
         autoCategory: 'cultural',
+        autoTemplate: 'tour',
         style: 'tours',
         layout: 'carousel',
         kicker: p(t('Living culture', 'Cultura viva', 'Cultura viva')),
@@ -277,32 +236,7 @@ export function home(p: Localize, common: Shared): SeedPage {
         heading: p(
           t('With society and the environment', 'Con la sociedad y el ambiente', 'Com a sociedade e o meio ambiente'),
         ),
-        items: [
-          {
-            image: 'citadel',
-            title: p(
-              t(
-                'One million trees for Machu Picchu',
-                'Un millón de árboles para Machu Picchu',
-                'Um milhão de árvores para Machu Picchu',
-              ),
-            ),
-          },
-          {
-            image: 'community',
-            title: p(t('Improved rural housing', 'Vivienda rural mejorada', 'Moradia rural melhorada')),
-          },
-          {
-            image: 'environment',
-            title: p(
-              t(
-                'Native plant botanical garden in Zurite',
-                'Jardín botánico de plantas nativas en Zurite',
-                'Jardim botânico de plantas nativas em Zurite',
-              ),
-            ),
-          },
-        ],
+        items: storyItems(p),
       },
       {
         blockType: 'page-cards',
@@ -310,8 +244,11 @@ export function home(p: Localize, common: Shared): SeedPage {
         layout: 'carousel',
         kicker: p(t('Travel guide', 'Guía de viaje', 'Guia de viagem')),
         heading: p(t('Discover Peru with Illapa', 'Descubra el Perú con Illapa', 'Descubra o Peru com a Illapa')),
-        pages: ['vistadome', 'what-to-bring'],
-        more: { label: p(t('Visit the travel guide', 'Ver la guía de viaje', 'Ver o guia de viagem')), url: '/blog/' },
+        pages: [...guideKeys, 'vistadome', 'what-to-bring'],
+        more: {
+          label: p(t('Visit the travel guide', 'Ver la guía de viaje', 'Ver o guia de viagem')),
+          url: sectionUrl(p, 'guide'),
+        },
       },
       // Testimonios de muestra: se sustituyen por opiniones reales antes de publicar el sitio.
       {
@@ -330,22 +267,6 @@ export function home(p: Localize, common: Shared): SeedPage {
           origin: p(t('Country', 'País', 'País')),
           rating: 5,
         })),
-      },
-      {
-        blockType: 'logos',
-        heading: p(t('Our partners', 'Nuestros socios', 'Nossos parceiros')),
-        items: [
-          { name: 'TourCert', image: 'tourCert' },
-          { name: 'IATA', image: 'iata' },
-        ],
-      },
-      {
-        blockType: 'logos',
-        heading: p(t('Our certifications', 'Nuestras certificaciones', 'Nossas certificações')),
-        items: [
-          { name: 'ISO 9001', image: 'iso9001' },
-          { name: 'Safe Travels', image: 'safeTravel' },
-        ],
       },
     ],
   }

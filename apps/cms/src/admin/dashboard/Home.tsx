@@ -1,0 +1,220 @@
+import type { Site } from '../../payload-types'
+import Link from 'next/link'
+import type { AdminViewServerProps, Where } from 'payload'
+import { Suspense } from 'react'
+import { activeSite } from '../../shared/activeSite'
+import { listFromApi, panelApi } from '../../shared/platform'
+import { Icon } from '../nav/Icon'
+import { mainTemplates } from '../nav/menu'
+import { PageStatus } from '../pages/PageStatus'
+import { newPageUrl, pagesUrl } from '../shared/listFilter'
+import { panelDate, panelSession } from '../shared/PanelView'
+import { SiteCards } from './SiteCards'
+
+type Session = ReturnType<typeof panelSession>
+const week = 7 * 24 * 60 * 60 * 1000
+
+/** Inicio: crear lo habitual, lo que espera una acción y lo último que se tocó, del sitio activo. */
+export async function Home(props: AdminViewServerProps) {
+  const session = panelSession(props)
+  const { req, text } = session
+  const id = activeSite(req)
+  const site = id
+    ? await req.payload.findByID({
+        collection: 'sites',
+        id,
+        req,
+        overrideAccess: false,
+        depth: 0,
+        disableErrors: true,
+      })
+    : null
+  return (
+    <div className="cms-home gutter--left gutter--right">
+      <header className="cms-home__header">
+        <h1>
+          {text.welcome}, {(req.user as { name?: string }).name ?? ''}
+        </h1>
+        {site && (
+          <p>
+            {text.dashboardLead} <strong>{site.name}</strong>.{' '}
+            <a href={site.url} target="_blank" rel="noopener noreferrer">
+              {text.viewSite}
+            </a>
+          </p>
+        )}
+      </header>
+      {site ? <SiteHome session={session} site={site} /> : <ChooseSite session={session} />}
+    </div>
+  )
+}
+
+/** Sin sitio activo no se puede crear contenido: lo primero es elegir en qué mercado se trabaja. */
+async function ChooseSite({ session: { req, text } }: { session: Session }) {
+  const { docs } = await req.payload.find({
+    collection: 'sites',
+    req,
+    overrideAccess: false,
+    depth: 0,
+    limit: 50,
+    sort: 'name',
+    select: { name: true, locale: true, url: true },
+  })
+  if (!docs.length) return <p>{text.noSites}</p>
+  return (
+    <section>
+      <h2>{text.chooseSite}</h2>
+      <p>{text.chooseSiteHelp}</p>
+      <SiteCards sites={docs.map(({ id, name, locale, url }) => ({ id, name, locale, url }))} />
+    </section>
+  )
+}
+
+async function SiteHome({ session, site }: { session: Session; site: Site }) {
+  const { req, language, text, isAdmin } = session
+  // Una página recién abierta y aún sin título no es trabajo pendiente.
+  const named: Where = { and: [{ site: { equals: site.id } }, { title: { exists: true } }] }
+  const pages = (extra: Where, limit: number) =>
+    req.payload.find({
+      collection: 'pages',
+      req,
+      overrideAccess: false,
+      draft: true,
+      depth: 0,
+      limit,
+      sort: '-updatedAt',
+      select: { title: true, updatedAt: true, _status: true, reviewRequested: true },
+      where: { and: [named, extra] },
+    })
+  const [recent, drafts, review, templates] = await Promise.all([
+    pages({}, 6),
+    pages({ _status: { equals: 'draft' } }, 1),
+    pages({ and: [{ reviewRequested: { equals: true } }, { _status: { equals: 'draft' } }] }, 5),
+    req.payload.find({
+      collection: 'templates',
+      req,
+      overrideAccess: false,
+      depth: 0,
+      pagination: false,
+      select: { key: true },
+      where: { key: { in: mainTemplates.map(({ key }) => key) } },
+    }),
+  ])
+  const available = mainTemplates.filter(({ key }) => templates.docs.some(template => template.key === key))
+  const date = panelDate(language)
+  const rows = (docs: typeof recent.docs) => (
+    <ul className="cms-home__pages">
+      {docs.map(page => (
+        <li key={page.id}>
+          <Link prefetch={false} href={`/admin/collections/pages/${page.id}`}>
+            {page.title}
+          </Link>
+          <PageStatus status={page._status} review={page.reviewRequested} text={text} />
+          <time dateTime={page.updatedAt}>{date.format(new Date(page.updatedAt))}</time>
+        </li>
+      ))}
+    </ul>
+  )
+
+  return (
+    <>
+      <section>
+        <h2>{text.createTitle}</h2>
+        {/* Abrir «Crear» ya guarda un borrador: ninguno de estos enlaces se precarga. */}
+        <ul className="cms-home__create">
+          {available.map(({ key, icon }) => (
+            <li key={key}>
+              <Link prefetch={false} href={newPageUrl(key)}>
+                <Icon name={icon} />
+                {text.newTemplate[key]}
+              </Link>
+            </li>
+          ))}
+          <li>
+            <Link prefetch={false} href={newPageUrl()}>
+              <Icon name="pages" />
+              {text.newOther}
+            </Link>
+          </li>
+          <li>
+            <Link prefetch={false} href="/admin/collections/media/create">
+              <Icon name="image" />
+              {text.newImage}
+            </Link>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>{text.pendingTitle}</h2>
+        <ul className="cms-home__pending">
+          <Pending
+            href={pagesUrl({ status: 'draft', review: true })}
+            count={review.totalDocs}
+            label={text.pendingReview}
+          />
+          <Pending href={pagesUrl({ status: 'draft' })} count={drafts.totalDocs} label={text.pendingDrafts} />
+          {isAdmin && (
+            <Suspense fallback={null}>
+              <CustomerPending session={session} siteId={site.siteId} />
+            </Suspense>
+          )}
+        </ul>
+        {isAdmin && review.docs.length > 0 && rows(review.docs)}
+      </section>
+
+      <section>
+        <h2>{text.recentPages}</h2>
+        {recent.docs.length ? rows(recent.docs) : <p>{text.nothingYet}</p>}
+        <p className="cms-home__more">
+          <Link prefetch={false} href={pagesUrl()}>
+            {text.seeAllPages}
+          </Link>
+        </p>
+      </section>
+    </>
+  )
+}
+
+function Pending({ href, count, label }: { href: string; count: number | null; label: string }) {
+  return (
+    <li data-empty={count === 0 ? 'true' : undefined}>
+      <Link prefetch={false} href={href}>
+        <strong>{count ?? '—'}</strong>
+        <span>{label}</span>
+      </Link>
+    </li>
+  )
+}
+
+/** Lo que esperan los clientes. Viene de la API, así que llega después y nunca retrasa el inicio. */
+async function CustomerPending({ session: { req, text }, siteId }: { session: Session; siteId: string }) {
+  const api = panelApi(req.user!)
+  const [claims, inquiries] = await Promise.all([
+    listFromApi(api, (client, signal) =>
+      client.GET('/v1/claims', { params: { query: { siteId, limit: 200 } }, signal }),
+    ),
+    listFromApi(api, (client, signal) =>
+      client.GET('/v1/inquiries', { params: { query: { siteId, limit: 100 } }, signal }),
+    ),
+  ])
+  const since = new Date(new Date().getTime() - week).toISOString()
+  return (
+    <>
+      {claims !== 'off' && (
+        <Pending
+          href="/admin/reclamaciones"
+          count={claims === 'error' ? null : claims.filter(item => !item.response).length}
+          label={text.pendingClaims}
+        />
+      )}
+      {inquiries !== 'off' && (
+        <Pending
+          href="/admin/consultas"
+          count={inquiries === 'error' ? null : inquiries.filter(item => item.createdAt >= since).length}
+          label={text.recentInquiries}
+        />
+      )}
+    </>
+  )
+}

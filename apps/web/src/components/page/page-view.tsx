@@ -1,34 +1,15 @@
-import Link from 'next/link'
 import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { longDate, messagesFor, type Messages } from '../../lib/messages'
-import { apiUrl, type Market } from '../../lib/site'
+import { contentsOf, type Heading } from '../../lib/headings'
+import { apiUrl, hrefOf, turnstileKey, type Market } from '../../lib/site'
+import { trailOf } from '../../lib/trail'
 import { Blocks } from '../blocks'
 import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
 import { ClaimForm } from '../forms/claim-form'
-import { anchorsOf, factsOf, kindOf, layoutOf } from './layout'
+import { Breadcrumbs } from './breadcrumbs'
+import { anchorsOf, departureOf, factsOf, filterable, kindOf, layoutOf, overviewOf } from './layout'
 import './page.css'
-
-function Breadcrumbs({ page, text }: { page: PublicPage; text: Messages }) {
-  if (page.path === '/') return null
-  return (
-    <nav className="crumbs" aria-label={text.breadcrumb}>
-      <ol>
-        <li>
-          <Link href="/" prefetch={false}>
-            {text.home}
-          </Link>
-        </li>
-        {page.category && (
-          <li>
-            <a href={page.category.path}>{page.category.title}</a>
-          </li>
-        )}
-        <li aria-current="page">{page.title}</li>
-      </ol>
-    </nav>
-  )
-}
 
 /** Índice de las secciones de un tour: enlaces a las anclas de la columna de contenido. */
 function SectionTabs({ anchors, text }: { anchors: ReturnType<typeof anchorsOf>; text: Messages }) {
@@ -49,6 +30,23 @@ function SectionTabs({ anchors, text }: { anchors: ReturnType<typeof anchorsOf>;
           </li>
         ))}
       </ul>
+    </nav>
+  )
+}
+
+/** Índice de un artículo largo: enlaces a sus secciones. */
+function Contents({ headings, text }: { headings: Heading[]; text: Messages }) {
+  if (!headings.length) return null
+  return (
+    <nav className="page__contents" aria-labelledby="contents">
+      <h2 id="contents">{text.contents}</h2>
+      <ol>
+        {headings.map(heading => (
+          <li key={heading.id}>
+            <a href={`#${heading.id}`}>{heading.label}</a>
+          </li>
+        ))}
+      </ol>
     </nav>
   )
 }
@@ -88,7 +86,7 @@ function Topics({ page, text }: { page: PublicPage; text: Messages }) {
       <ul>
         {page.topics.map(topic => (
           <li key={topic.path}>
-            <a href={topic.path}>{topic.title}</a>
+            <a href={hrefOf(topic.path)}>{topic.title}</a>
           </li>
         ))}
       </ul>
@@ -99,7 +97,7 @@ function Topics({ page, text }: { page: PublicPage; text: Messages }) {
 /** Paginación de un listado. Cada página es una dirección propia (`?page=2`) que se puede enlazar e indexar. */
 function Pagination({ page, text }: { page: PublicPage; text: Messages }) {
   const { page: current, totalPages } = page.pagination!
-  const href = (number: number) => (number === 1 ? page.path : `${page.path}?page=${number}`)
+  const href = (number: number) => hrefOf(number === 1 ? page.path : `${page.path}?page=${number}`)
   const numbers = Array.from({ length: totalPages }, (_, index) => index + 1).filter(
     number => number === 1 || number === totalPages || Math.abs(number - current) <= 2,
   )
@@ -133,23 +131,32 @@ function Pagination({ page, text }: { page: PublicPage; text: Messages }) {
  * según la maquetación de esa plantilla (page/layout.ts) y se añaden las migas y la fecha.
  */
 export function PageView({ page, site, market }: { page: PublicPage; site: PublicSite | null; market: Market }) {
+  const kind = kindOf(page.template, page.path)
   const text = messagesFor(market.locale)
   const layout = layoutOf(page)
-  const kind = kindOf(page.template)
   const startsWithHero = page.components[0]?.type === 'hero'
   const columns = layout.main.length > 0 || layout.aside.length > 0
-  const context: Omit<BlockContext, 'first' | 'placement'> = {
+  // En un listado las migas van bajo la portada; el del blog y el que se filtra las colocan ellos mismos.
+  const underHero = startsWithHero && !columns && page.path !== '/' && kind !== 'journal' && !filterable(page)
+  const crumbs = { path: page.path, title: page.title, trail: trailOf(page, site?.menu) }
+  const context: Omit<BlockContext, 'first' | 'details' | 'placement'> = {
     market,
     text,
     apiUrl: apiUrl(),
-    site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email },
+    turnstileKey: turnstileKey(),
+    site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email, social: site?.social ?? [] },
     page: {
       template: page.template,
+      path: page.path,
       kind,
+      trail: crumbs.trail,
       title: page.title,
       category: page.category,
       publishedAt: page.publishedAt,
+      pagination: page.pagination,
       facts: factsOf(page.components),
+      departure: departureOf(page),
+      overview: overviewOf(page),
       otherMap: page.components.some(component => component.type === 'map'),
     },
   }
@@ -159,22 +166,33 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
     <article className={`page page--${kind}${startsWithHero ? ' page--with-hero' : ''}`}>
       {!startsWithHero && (
         <header className="page__header wrap">
-          <Breadcrumbs page={page} text={text} />
+          <Breadcrumbs page={crumbs} text={text} />
           <h1>{page.title}</h1>
           {page.excerpt && <p>{page.excerpt}</p>}
         </header>
       )}
 
       <div className="page__full">
-        <Blocks components={layout.top} h1={h1} context={{ ...context, placement: 'full' }} />
+        {underHero ? (
+          <>
+            <Blocks components={layout.top.slice(0, 1)} h1={h1} context={{ ...context, placement: 'full' }} />
+            <div className="page__crumbs wrap">
+              <Breadcrumbs page={crumbs} text={text} />
+            </div>
+            <Blocks components={layout.top.slice(1)} context={{ ...context, placement: 'full' }} />
+          </>
+        ) : (
+          <Blocks components={layout.top} h1={h1} context={{ ...context, placement: 'full' }} />
+        )}
       </div>
 
       {columns ? (
         <div className="page__columns wrap">
           <div className="page__main">
-            {startsWithHero && <Breadcrumbs page={page} text={text} />}
+            {startsWithHero && <Breadcrumbs page={crumbs} text={text} />}
             {kind === 'article' && <Byline page={page} text={text} locale={market.locale} />}
             {kind === 'tour' && <SectionTabs anchors={anchorsOf(layout.main)} text={text} />}
+            {kind === 'article' && <Contents headings={contentsOf(layout.main)} text={text} />}
             <Blocks components={layout.main} context={{ ...context, placement: 'column' }} />
             <Topics page={page} text={text} />
           </div>
@@ -193,6 +211,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
           {context.apiUrl ? (
             <ClaimForm
               apiUrl={context.apiUrl}
+              turnstileKey={context.turnstileKey}
               siteId={market.siteId}
               locale={market.locale}
               provider={{

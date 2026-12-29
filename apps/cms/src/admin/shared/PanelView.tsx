@@ -1,7 +1,7 @@
 import type { PlatformApi } from '@platform/contracts/client'
 import { DefaultTemplate } from '@payloadcms/next/templates'
+import { SetStepNav } from '@payloadcms/ui'
 import { cookies } from 'next/headers'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import type { AdminViewServerProps } from 'payload'
 import type { ReactNode } from 'react'
@@ -52,10 +52,13 @@ export const panelDate = (language: string) =>
 export function PanelView({
   view,
   className,
+  title,
   children,
 }: {
   view: AdminViewServerProps
   className: string
+  /** Encabezado de la vista y su lugar en la ruta de navegación. */
+  title: string
   children: ReactNode
 }) {
   const { initPageResult, params, searchParams } = view
@@ -67,11 +70,18 @@ export function PanelView({
       params={params}
       payload={req.payload}
       permissions={permissions}
+      req={req}
       searchParams={searchParams}
       user={req.user ?? undefined}
+      // Sin las acciones, la cabecera pierde el selector de sitio.
+      viewActions={req.payload.config.admin.components?.actions}
       visibleEntities={visibleEntities}
     >
-      <div className={`${className} gutter--left gutter--right`}>{children}</div>
+      <SetStepNav nav={[{ label: title }]} />
+      <div className={`${className} gutter--left gutter--right`}>
+        <h1>{title}</h1>
+        {children}
+      </div>
     </DefaultTemplate>
   )
 }
@@ -93,13 +103,4 @@ export function RemoteList<Item>({
   if (items === 'error') return <p role="alert">{text.error}</p>
   if (!items.length) return <p>{text.empty}</p>
   return <ul className="cms-inquiries__list">{children(items)}</ul>
-}
-
-/** Enlace de una vista propia en la navegación del panel. */
-export function PanelLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link className="nav__link cms-nav-link" href={href}>
-      {children}
-    </Link>
-  )
 }

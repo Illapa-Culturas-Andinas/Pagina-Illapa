@@ -38,6 +38,7 @@ export function page(
     ),
     seo: {
       title: str(doc.seo?.title) ?? doc.title,
+      ownTitle: Boolean(str(doc.seo?.title)),
       description: str(doc.seo?.description) ?? str(doc.excerpt),
       noindex: Boolean(doc.seo?.noindex),
     },
@@ -88,6 +89,7 @@ export function categoryPage(
     // Cada página del listado es una dirección propia, con su canónica.
     seo: {
       title: pagination.page > 1 ? `${category.title} (${pagination.page})` : category.title,
+      ownTitle: false,
       description,
       noindex: false,
     },

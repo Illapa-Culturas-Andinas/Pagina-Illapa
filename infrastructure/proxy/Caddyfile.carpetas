@@ -1,0 +1,40 @@
+# Proxy inverso de la plataforma: termina TLS (certificados de Let's Encrypt, pedidos y renovados
+# solos), redirige HTTP a HTTPS y reparte cada petición a su servicio. Variante de Caddyfile para publicar
+# los mercados en carpetas de un mismo dominio: se elige con PROXY_CONFIG=Caddyfile.carpetas en el .env.
+{
+	email {$ACME_EMAIL}
+}
+
+(app) {
+	encode zstd gzip
+	reverse_proxy {args[0]}
+}
+
+# Un solo dominio (DOMAIN_EN) con un mercado en la raíz y los otros en sus carpetas. Cada carpeta llega
+# entera a su web, que se construyó sabiendo en cuál está (WEB_BASE_PATH).
+{$DOMAIN_EN} {
+	encode zstd gzip
+	@es path /es /es/*
+	handle @es {
+		reverse_proxy web-es:3000
+	}
+	@pt path /pt /pt/*
+	handle @pt {
+		reverse_proxy web-pt:3000
+	}
+	handle {
+		reverse_proxy web-en:3000
+	}
+}
+
+{$DOMAIN_CMS} {
+	import app cms:3001
+}
+
+{$DOMAIN_API} {
+	# Las métricas se leen desde la red interna (Prometheus), nunca desde Internet.
+	@metrics path /metrics
+	respond @metrics 404
+	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	import app api:3002
+}

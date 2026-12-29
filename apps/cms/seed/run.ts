@@ -1,6 +1,7 @@
 import { getPayload, type Payload, type RequiredDataFromCollectionSlug } from 'payload'
 import config from '../src/payload.config.ts'
 import { lexical } from '../src/catalog/shared/richText.ts'
+import { hasLinks, withLinks } from './content/links.ts'
 import {
   company,
   contentFor,
@@ -99,6 +100,8 @@ type Refs = {
   pages: Record<string, Id>
   templates: Record<string, Id>
   categories: Record<string, Id>
+  /** Rutas ya conocidas de páginas y categorías, para los enlaces dentro de un texto. */
+  paths: Record<string, string>
 }
 
 /** Convierte un bloque de siembra en datos de Payload: claves → identificadores, texto → editor. */
@@ -108,7 +111,8 @@ function blockData(block: Row, refs: Refs): Row {
   for (const [key, value] of Object.entries(block)) {
     if (key === 'image' || key === 'advisorImage') out[key] = media[value as ImageKey]
     else if (key === 'images') out[key] = (value as ImageKey[]).flatMap(item => media[item] ?? [])
-    else if (key === 'body') out[key] = lexical(...(value as Parameters<typeof lexical>))
+    else if (key === 'body')
+      out[key] = withLinks(lexical(...(value as Parameters<typeof lexical>)), item => refs.paths[item])
     else if (key === 'pages') out[key] = (value as string[]).flatMap(item => pages[item] ?? [])
     else if (key === 'autoTemplate') out[key] = refs.templates[value as string]
     else if (key === 'autoCategory') out[key] = refs.categories[value as string]
@@ -173,7 +177,7 @@ async function seedSite(
     categories[category.key] = { id: doc.id, path: doc.path! }
   }
 
-  // Primero las páginas sin sus tarjetas (se enlazan entre sí); después, las tarjetas.
+  // Primero las páginas sin sus tarjetas ni enlaces (se enlazan entre sí); después, con ellos.
   const pages: Record<string, Id> = {},
     paths: Record<string, string> = {}
   const refs = (known: Record<string, Id>): Refs => ({
@@ -181,6 +185,7 @@ async function seedSite(
     pages: known,
     templates: Object.fromEntries(Object.entries(templateDocs).map(([key, doc]) => [key, doc.id])),
     categories: Object.fromEntries(Object.entries(categories).map(([key, doc]) => [key, doc.id])),
+    paths: { ...Object.fromEntries(Object.entries(categories).map(([key, doc]) => [key, doc.path])), ...paths },
   })
   for (const page of content.pages) {
     const template = templateDocs[page.template]
@@ -213,7 +218,7 @@ async function seedSite(
     paths[page.key] = doc.path!
   }
   for (const page of content.pages) {
-    if (!page.blocks.some(block => Array.isArray(block.pages) && block.pages.length)) continue
+    if (!page.blocks.some(block => (Array.isArray(block.pages) && block.pages.length) || hasLinks(block.body))) continue
     await payload.update({
       collection: 'pages',
       id: pages[page.key],
@@ -272,7 +277,7 @@ try {
           slots: template.slots.map(component => ({ component })),
         },
       })
-      templateDocs[template.key] = { id: doc.id, slots: doc.slots }
+      templateDocs[template.key] = { id: doc.id, slots: doc.slots ?? [] }
     }
     const ids: Record<string, Id> = {}
     for (const definition of siteDefinitions)

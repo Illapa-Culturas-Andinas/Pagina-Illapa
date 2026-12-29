@@ -1,7 +1,6 @@
 import type { AdminViewServerProps } from 'payload'
 import { InquiryDelete } from './InquiryDelete'
-import { messagesFor } from '../shared/messages'
-import { adminRecords, PanelLink, panelDate, PanelView, RemoteList } from '../shared/PanelView'
+import { adminRecords, panelDate, PanelView, RemoteList } from '../shared/PanelView'
 
 export async function InquiriesView(props: AdminViewServerProps) {
   const { language, text, isAdmin, site, apiUrl, items } = await adminRecords(props, (api, signal, siteId) =>
@@ -9,8 +8,7 @@ export async function InquiriesView(props: AdminViewServerProps) {
   )
   const date = panelDate(language)
   return (
-    <PanelView view={props} className="cms-inquiries">
-      <h1>{text.inquiries}</h1>
+    <PanelView view={props} className="cms-inquiries" title={text.inquiries}>
       <p className="cms-inquiries__lead">{site ? `${text.inquiriesOf} ${site.name}.` : text.inquiriesAll}</p>
       <RemoteList
         items={items}
@@ -31,6 +29,12 @@ export async function InquiriesView(props: AdminViewServerProps) {
                 <span>{item.siteId}</span>
                 <time dateTime={item.createdAt}>{date.format(new Date(item.createdAt))}</time>
               </header>
+              {item.source && (
+                <p>
+                  <strong>{item.source.tour ? text.inquiryTour : text.inquiryPage}:</strong> {item.source.title} (
+                  {item.source.path})
+                </p>
+              )}
               <p>{item.message}</p>
               <footer>
                 <InquiryDelete
@@ -51,10 +55,4 @@ export async function InquiriesView(props: AdminViewServerProps) {
       </RemoteList>
     </PanelView>
   )
-}
-
-/** Enlace en la navegación, solo para administradores. */
-export function InquiriesLink({ user, i18n }: { user?: { role?: string } | null; i18n?: { language?: string } }) {
-  if (user?.role !== 'admin') return null
-  return <PanelLink href="/admin/consultas">{messagesFor(i18n?.language).inquiries}</PanelLink>
 }

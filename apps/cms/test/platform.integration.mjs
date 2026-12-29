@@ -722,7 +722,7 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
   assert.equal(page.status, 201, JSON.stringify(page.json))
   const id = page.json.doc.id
   try {
-    // Las cinco rutas del asistente, con los permisos de esa persona.
+    // Las rutas del asistente, con los permisos de esa persona.
     assert.equal((await as('/api/users/me')).json.user.id, session.user.id)
     const mine = await as('/api/pages?draft=true&depth=0&limit=200&select[site]=true')
     assert.equal(mine.status, 200)
@@ -741,7 +741,67 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
     assert.equal(saved.status, 200, JSON.stringify(saved.json))
     assert.equal(saved.json.doc._status, 'draft')
 
-    // Todo lo demás, cerrado: publicar, borrar, crear, otras colecciones, renovar el permiso.
+    // Crea borradores, solo en los sitios de esa persona.
+    const options = (await as('/api/assistant/options')).json
+    assert.deepEqual(new Set(options.sites.map(site => site.id)), own)
+    assert.ok(options.templates.length > 0 && options.categories.every(category => own.has(category.site)))
+    const draft = { title: `Creada por el asistente ${Date.now()}`, site: sites['illapa-es'] }
+    const made = await as('/api/pages?draft=true&depth=0', { method: 'POST', body: draft })
+    assert.equal(made.status, 201, JSON.stringify(made.json))
+    assert.equal(made.json.doc._status, 'draft')
+    await call(`/api/pages/${made.json.doc.id}`, { token: session.token, method: 'DELETE' })
+    const foreign = { ...draft, site: sites['illapa-en'] }
+    assert.equal((await as('/api/pages?draft=true', { method: 'POST', body: foreign })).status, 403, 'sitio ajeno')
+    const live = { ...draft, title: `${draft.title} (2)`, _status: 'published' }
+    const asked = await as('/api/pages?draft=true&depth=0', { method: 'POST', body: live })
+    assert.equal(asked.json.doc._status, 'draft', 'aunque pida publicarla, nace como borrador')
+    await call(`/api/pages/${asked.json.doc.id}`, { token: session.token, method: 'DELETE' })
+    assert.equal(
+      (await as(`/api/pages/${id}/copy`, { method: 'POST', body: { site: sites['illapa-en'] } })).status,
+      403,
+      'ni copia a un sitio ajeno',
+    )
+
+    // Un administrador sí llega a los otros sitios: también una página publicada, que sigue igual.
+    const bossToken = (await call('/api/platform/token?scope=assistant', { token: admin.token })).json.token
+    const bossPermit = claimsOf(bossToken).cms
+    const source = await call('/api/pages', {
+      token: admin.token,
+      method: 'POST',
+      body: { title: `Para copiar ${Date.now()}`, site: sites['illapa-es'], _status: 'published' },
+    })
+    assert.equal(source.status, 201, JSON.stringify(source.json))
+    const sourceId = source.json.doc.id
+    // Con un borrador pendiente: copiarla no debe publicarlo ni quitar de la web lo publicado.
+    await call(`/api/pages/${sourceId}?draft=true`, {
+      token: admin.token,
+      method: 'PATCH',
+      body: { excerpt: 'pendiente', _status: 'draft' },
+    })
+    const copied = await call(`/api/pages/${sourceId}/copy`, {
+      token: bossPermit,
+      method: 'POST',
+      body: { site: sites['illapa-en'] },
+    })
+    try {
+      assert.equal(copied.status, 200, JSON.stringify(copied.json))
+      const copy = (await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, { token: admin.token })).json
+      assert.deepEqual([copy._status, copy.site], ['draft', sites['illapa-en']])
+      const renamed = await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, {
+        token: bossPermit,
+        method: 'PATCH',
+        body: { title: `Copied page ${copied.json.id}`, slug: '', _status: 'draft' },
+      })
+      assert.equal(renamed.json.doc.path, `/copied-page-${copied.json.id}/`, 'la dirección sale del título traducido')
+      const original = (await call(`/api/pages/${sourceId}?depth=0`, { token: admin.token })).json
+      assert.deepEqual([original._status, original.translationKey], ['published', copy.translationKey])
+      assert.notEqual(original.excerpt, 'pendiente')
+    } finally {
+      for (const page of [sourceId, copied.json?.id].filter(Boolean))
+        await call(`/api/pages/${page}`, { token: admin.token, method: 'DELETE' })
+    }
+
+    // Todo lo demás, cerrado: publicar, borrar, otras colecciones, renovar el permiso.
     const publish = await as(`/api/pages/${id}?draft=true`, { method: 'PATCH', body: { _status: 'published' } })
     assert.equal(publish.status, 403, 'el asistente no publica')
     const refused = [
@@ -945,6 +1005,52 @@ test('verificación en dos pasos: una vez activa, la contraseña sola no basta',
   }
 })
 
+test('jerarquía: solo el principal toca a otros administradores, y a él nadie lo elimina', async () => {
+  const password = 'clave-larga-de-prueba-jerarquia'
+  const people = {
+    second: 'segundo.admin@example.test',
+    third: 'tercer.admin@example.test',
+    ed: 'otro.editor@example.test',
+  }
+  const emails = Object.values(people).join(',')
+  const clean = async () => {
+    const { json } = await call(`/api/users?where[email][in]=${emails}&depth=0`, { token: admin.token })
+    for (const user of json.docs) await call(`/api/users/${user.id}`, { token: admin.token, method: 'DELETE' })
+  }
+  const create = (token, email, role, more = {}) =>
+    call('/api/users', { token, method: 'POST', body: { name: email, email, password, role, ...more } })
+  const users = (token, method, id, body) => call(`/api/users/${id}`, { token, method, body })
+  await clean()
+  try {
+    assert.equal((await users(admin.token, 'GET', admin.user.id)).json.principal, true, 'la primera cuenta lo es')
+    const second = (await create(admin.token, people.second, 'admin', { principal: true })).json.doc
+    assert.equal(second.principal, false, 'no se concede al crear')
+    const { token } = (await call('/api/users/login', { method: 'POST', body: { email: people.second, password } }))
+      .json
+
+    // Un administrador normal da de alta a cualquiera, pero solo gestiona a los editores.
+    const third = (await create(token, people.third, 'admin')).json.doc
+    const ed = (await create(token, people.ed, 'editor')).json.doc
+    assert.ok(third.id && ed.id)
+    for (const target of [admin.user.id, third.id]) {
+      assert.equal((await users(token, 'DELETE', target)).status, 403, 'no elimina administradores')
+      assert.equal((await users(token, 'PATCH', target, { password: 'otra-clave-muy-larga' })).status, 403)
+      assert.equal((await users(token, 'PATCH', target, { role: 'editor' })).status, 403)
+      assert.equal((await call(`/api/users/${target}/totp/reset`, { token, method: 'POST', body: {} })).status, 403)
+    }
+    const many = await call(`/api/users?where[role][equals]=admin`, { token, method: 'DELETE' })
+    assert.equal((many.json?.docs ?? []).length, 0, 'tampoco en bloque')
+    await users(token, 'PATCH', second.id, { principal: true })
+    assert.equal((await users(admin.token, 'GET', second.id)).json.principal, false, 'nadie se nombra a sí mismo')
+    assert.equal((await users(token, 'PATCH', second.id, { name: 'Segundo' })).status, 200, 'su propia ficha sí')
+    assert.equal((await users(token, 'PATCH', ed.id, { name: 'Editado' })).status, 200)
+    assert.equal((await users(token, 'DELETE', ed.id)).status, 200, 'elimina editores')
+    assert.equal((await users(admin.token, 'DELETE', third.id)).status, 200, 'el principal elimina administradores')
+  } finally {
+    await clean()
+  }
+})
+
 test('arquitectura por destinos: la página pilar reúne sola lo que se relaciona con ella', async () => {
   const hub = (await publicPage('illapa-es', '/destinos/cusco/')).json
   assert.equal(hub.template, 'destination', 'la portada de la categoría ocupa su dirección')
@@ -1041,6 +1147,8 @@ test('carga en bloque de redirecciones: direcciones heredadas, también hacia ot
     'https://old.example/Ruta-Vieja-De-Prueba/, https://es.example.org/guia/nueva/',
     '/wp-content/uploads/2022/04/prueba-reglamento.pdf,/tours/',
     '/linea-mala/',
+    '/bucle-prueba-a/,/bucle-prueba-b/',
+    '/bucle-prueba-b/,/bucle-prueba-a/',
   ].join('\n')
   const load = token =>
     call('/api/redirects/import', { token, method: 'POST', body: { site: sites['illapa-es'], text } })
@@ -1051,6 +1159,7 @@ test('carga en bloque de redirecciones: direcciones heredadas, también hacia ot
     [2, 0, [4]],
     'la cabecera se ignora y la línea incompleta se devuelve',
   )
+  assert.deepEqual(done.json.loops, [5, 6], 'un bucle no se carga')
   try {
     assert.deepEqual([(await load(admin.token)).json.created, (await load(admin.token)).json.unchanged], [0, 2])
     assert.equal(

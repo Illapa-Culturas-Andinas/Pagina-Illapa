@@ -228,7 +228,8 @@ export type PublicPage = {
   image?: Image
   category?: { title: string; path: string }
   publishedAt?: string
-  seo: { title: string; description?: string; noindex: boolean }
+  /** `ownTitle`: el editor escribió el título para buscadores y se usa tal cual, sin añadirle la marca. */
+  seo: { title: string; ownTitle: boolean; description?: string; noindex: boolean }
   /** Quién firma el contenido y cuándo se revisó: se muestra y se declara a los buscadores. */
   author?: { name: string; role?: string }
   reviewedAt?: string
@@ -259,7 +260,16 @@ export type PublicPaths = {
 }
 
 /** Consulta que la web envía a la API (packages/contracts/inquiry-v1.openapi.json). */
-export type Inquiry = { siteId: string; name: string; email: string; message: string; website: '' }
+export type Inquiry = {
+  siteId: string
+  name: string
+  email: string
+  message: string
+  website: ''
+  source?: InquirySource
+}
+/** Página desde la que se escribió la consulta, para saber de qué tour viene. */
+export type InquirySource = { path: string; title: string; tour: boolean }
 
 /** Hoja del libro de reclamaciones, tal como la envía el formulario (claim-v1.openapi.json). */
 export type Claim = {

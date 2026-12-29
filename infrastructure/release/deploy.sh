@@ -10,14 +10,16 @@ version="${1:?Indique la versión, p. ej. 1.4.0}"
 echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "versión no válida: $version" >&2; exit 1; }
 cd "$(dirname "$0")/../.."
 . infrastructure/release/tools.sh
+work="$(mktemp -d)"
+# Ajustes que envía ship.sh (el correo saliente, con su contraseña): solo viven lo que dura el despliegue.
+incoming=.env.incoming
+trap 'rm -rf "$work" "$incoming"' EXIT
 env_file="${RELEASE_ENV_FILE:-.env}"
 public_key="${RELEASE_PUBLIC_KEY:-infrastructure/release/cosign.pub}"
 [ -f "$public_key" ] || { echo "falta la clave pública de firma ($public_key)" >&2; exit 1; }
 [ -f "$env_file" ] || { echo "falta $env_file: cree la configuración del servidor antes de desplegar" >&2; exit 1; }
 registry="${RELEASE_REGISTRY:-$(sed -n 's/^RELEASE_REGISTRY=//p' "$env_file" | tail -1)}"
 [ -n "$registry" ] || { echo "defina RELEASE_REGISTRY (en el entorno o en $env_file)" >&2; exit 1; }
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
 
 # Nada cambia en el servidor hasta que las cuatro imágenes están bajadas y con firma válida.
 for target in $images; do
@@ -39,6 +41,12 @@ fi
 
 cp -p "$env_file" "$env_file.previous"
 { grep -Ev '^(CMS|WEB|API|BACKUP)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
+if [ -s "$incoming" ]; then
+  # Cada ajuste enviado sustituye al que hubiera con ese nombre; lo demás no cambia.
+  cut -d= -f1 "$incoming" | sed 's/.*/^&=/' > "$work/names"
+  { grep -Ev -f "$work/names" "$work/env"; cat "$incoming"; } > "$work/merged"
+  mv "$work/merged" "$work/env"
+fi
 cat "$work/env" > "$env_file"
 
 # Imágenes de versiones anteriores: se conservan la desplegada y la de .env.previous (la de volver atrás).

@@ -17,6 +17,13 @@ test('aviso a buscadores (IndexNow): solo con clave, por https y para direccione
     keyLocation: 'https://acme.example/indexnow.txt',
     urlList: ['https://acme.example/tours/a/'],
   })
+  const folder = indexNowPayload(
+    'https://acme.example/es/',
+    ['https://acme.example/es/a/', 'https://acme.example/b/'],
+    'clave-de-prueba-123',
+  )
+  assert.equal(folder.keyLocation, 'https://acme.example/es/indexnow.txt')
+  assert.deepEqual(folder.urlList, ['https://acme.example/es/a/'], 'solo lo de su carpeta')
   assert.equal(indexNowPayload('https://acme.example', urls, null), null, 'sin clave no se avisa')
   assert.equal(indexNowPayload('http://localhost:3000', ['http://localhost:3000/a/'], 'clave-de-prueba-123'), null)
   assert.equal(indexNowPayload('no-es-una-url', urls, 'clave-de-prueba-123'), null)

@@ -1,30 +1,25 @@
 import { price } from '../../../lib/messages'
-import { InquiryForm } from '../../forms/inquiry-form'
+import { QuoteForm } from '../../forms/quote-form'
 import { Picture } from '../../ui/picture'
 import type { Block, BlockContext } from '../types'
 import './contact.css'
 
-/**
- * Cómo se envía la consulta: con la API, se guarda y el equipo la lee en el CMS; sin ella,
- * un formulario nativo abre WhatsApp con el mensaje escrito; y si tampoco, se escribe por correo.
- */
-function ContactForm({ id, context }: { id: string; context: BlockContext }) {
-  const { text, site, apiUrl, market } = context
-  if (apiUrl) return <InquiryForm apiUrl={apiUrl} siteId={market.siteId} whatsapp={site.whatsapp} text={text} />
-  if (site.whatsapp) {
+/** La solicitud va a la API o, sin ella, a WhatsApp; si no hay ninguno de los dos, se escribe por correo. */
+function ContactForm({ context }: { context: BlockContext }) {
+  const { text, site, apiUrl, turnstileKey, market, page } = context
+  if (apiUrl || site.whatsapp) {
     return (
-      <form className="inquiry-form" action={`https://wa.me/${site.whatsapp}`} method="get" target="_blank">
-        <div className="field">
-          <label htmlFor={`message-${id}`}>{text.message}</label>
-          <textarea id={`message-${id}`} name="text" rows={4} required aria-describedby={`hint-${id}`} />
-          <p id={`hint-${id}`} className="inquiry-form__hint">
-            {text.messageHint}
-          </p>
-        </div>
-        <button className="button button--solid button--block button--upper" type="submit">
-          {text.send}
-        </button>
-      </form>
+      <QuoteForm
+        apiUrl={apiUrl}
+        turnstileKey={turnstileKey}
+        whatsapp={site.whatsapp}
+        market={market}
+        source={{ path: page.path, title: page.title.slice(0, 300), tour: page.kind === 'tour' }}
+        subject={page.title}
+        isTour={page.kind === 'tour'}
+        departure={page.departure}
+        text={text}
+      />
     )
   }
   if (!site.email) return null
@@ -62,7 +57,7 @@ export const Contact: Block<'contact'> = ({ data, context }) => {
           </p>
         )}
         {data.text && <p className="contact__text">{data.text}</p>}
-        <ContactForm id={data.id} context={context} />
+        <ContactForm context={context} />
       </div>
     </section>
   )

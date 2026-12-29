@@ -1,9 +1,10 @@
 'use client'
 import { useId, useState, type FormEvent } from 'react'
+import { maxGroup } from '../../../lib/group'
 import type { Messages } from '../../../lib/messages'
 import { Icon } from '../../ui/icon'
 
-const groupSizes = Array.from({ length: 12 }, (_, index) => index + 1)
+const groupSizes = Array.from({ length: maxGroup }, (_, index) => index + 1)
 
 /**
  * Buscador de la portada: destino, fecha y viajeros. No hay reservas en línea, así que

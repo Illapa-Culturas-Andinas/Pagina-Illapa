@@ -1,48 +1,69 @@
 @layer blocks {
-  /* Preguntas como lista editorial separada por filetes, sin cajas. */
+  /* Cada pregunta es una tarjeta blanca; la abierta se levanta con sombra. */
   .faq {
     display: grid;
-    border-top: 1px solid var(--line);
+    gap: 0.75rem;
   }
 
   .page__full > .block-faq .faq {
-    max-width: 52rem;
+    max-width: 56rem;
     margin-inline: auto;
   }
 
   .faq details {
-    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--white);
+    transition:
+      border-color 0.2s var(--ease),
+      box-shadow 0.3s var(--ease);
+    interpolate-size: allow-keywords;
+  }
+
+  .faq details:hover {
+    border-color: var(--ink);
+  }
+
+  .faq details[open] {
+    border-color: transparent;
+    box-shadow: var(--shadow);
   }
 
   .faq summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.35rem 0;
+    gap: 1.25rem;
+    padding: 1.15rem 1.15rem 1.15rem 1.5rem;
     font-family: var(--font-heading);
     font-size: var(--text-lg);
+    font-weight: 500;
     line-height: 1.3;
     color: var(--ink);
     cursor: pointer;
     list-style: none;
-    transition: color 0.2s var(--ease);
-  }
-
-  .faq summary:hover {
-    color: var(--brand);
   }
 
   .faq summary::-webkit-details-marker {
     display: none;
   }
 
-  .faq summary .icon {
+  /* El foco va por dentro: la tarjeta recorta lo que sobresale. */
+  .faq summary:focus-visible {
+    border-radius: var(--radius-lg);
+    outline-offset: -3px;
+  }
+
+  .faq__toggle {
+    display: grid;
     flex: none;
-    padding: 0.35rem;
-    border: 1px solid var(--line);
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
     border-radius: 50%;
-    font-size: 1.1rem;
+    background: var(--paper);
+    font-size: 1.15rem;
     color: var(--ink);
     transition:
       rotate 0.3s var(--ease),
@@ -50,21 +71,46 @@
       color 0.2s var(--ease);
   }
 
-  .faq details[open] summary {
-    color: var(--brand);
-  }
-
-  .faq details[open] summary .icon {
-    rotate: 45deg;
-    border-color: var(--brand);
-    background: var(--brand);
+  .faq summary:hover .faq__toggle,
+  .faq details[open] .faq__toggle {
+    background: var(--ink);
     color: var(--white);
   }
 
+  .faq details[open] .faq__toggle {
+    rotate: 45deg;
+  }
+
   .faq details p {
-    max-width: 62ch;
-    padding: 0 3rem 1.5rem 0;
+    max-width: 64ch;
+    padding: 0 4.5rem 1.5rem 1.5rem;
     font-size: var(--text-base);
     color: var(--text);
+    white-space: pre-line;
+  }
+
+  /* Apertura suave donde el navegador la permite; en los demás, abre al instante. */
+  @media (prefers-reduced-motion: no-preference) {
+    .faq details::details-content {
+      height: 0;
+      overflow: clip;
+      transition:
+        height 0.3s var(--ease),
+        content-visibility 0.3s allow-discrete;
+    }
+
+    .faq details[open]::details-content {
+      height: auto;
+    }
+  }
+
+  @media (width < 48rem) {
+    .faq summary {
+      padding: 1rem 1rem 1rem 1.15rem;
+    }
+
+    .faq details p {
+      padding: 0 1.15rem 1.25rem;
+    }
   }
 }

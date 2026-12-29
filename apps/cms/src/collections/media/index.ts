@@ -18,7 +18,7 @@ const ownOrAdmin: Access = ({ req }) => {
  * código, en MEDIA_DIR (un volumen en Docker). */
 export const Media: CollectionConfig = {
   slug: 'media',
-  labels: { singular: l('Imagen', 'Image', 'Imagem'), plural: l('Medios', 'Media', 'Mídia') },
+  labels: { singular: l('Imagen', 'Image', 'Imagem'), plural: l('Imágenes', 'Images', 'Imagens') },
   admin: {
     useAsTitle: 'alt',
     defaultColumns: ['filename', 'alt', 'updatedAt'],

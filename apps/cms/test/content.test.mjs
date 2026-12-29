@@ -12,11 +12,13 @@ import {
   pagePath,
   redirectSource,
   redirectTarget,
+  slugFrom,
   slugify,
 } from '../src/shared/paths.ts'
-import { parseRedirects } from '../src/collections/redirects/import.ts'
+import { parseRedirects, resolveRedirects } from '../src/collections/redirects/import.ts'
 import { contentEvents } from '../src/shared/platformEvents.ts'
 import { previewToken, validPreviewToken } from '../src/collections/pages/previewToken.ts'
+import { closest } from '../src/public/related.ts'
 import { projectComponents } from '../src/catalog/index.ts'
 import { errors } from '../src/shared/errors.ts'
 import { say } from '../src/shared/i18n.ts'
@@ -94,6 +96,17 @@ test('quitar o cambiar una ranura no arrastra datos de otro componente; sin plan
     { id: 'a', component: 'hero' },
   ])
   assert.equal(slotsOf(null), null)
+})
+
+test('un slug escrito se respeta entero; el que sale del título se acorta', () => {
+  const long = 'como-llegar-a-machu-picchu-desde-cusco-en-tren-en-bus-o-caminando-guia-completa-para-viajeros-2025'
+  assert.equal(slugFrom(long, 'Otro título'), long)
+  assert.equal(slugFrom('', 'Cusco 7 días'), 'cusco-7-dias')
+  assert.equal(slugFrom(null, null), '')
+  const fromTitle = slugFrom(undefined, `${'a'.repeat(79)} resto del título`)
+  assert.equal(fromTitle, 'a'.repeat(79), 'sin guion al final')
+  assert.equal(slugFrom(fromTitle, 'x'), fromTitle, 'guardar de nuevo no cambia la ruta')
+  assert.equal(slugFrom('a'.repeat(300), '').length, 200)
 })
 
 test('las rutas se derivan de la categoría y el slug', () => {
@@ -626,7 +639,10 @@ test('intentos de acceso: tope por visitante compartido en la base, con la IP he
 
 test('los errores del servidor se dan en el idioma del panel', () => {
   assert.equal(say({ i18n: { language: 'en' } }, errors.signIn), 'Sign in first.')
-  assert.equal(say({ i18n: { language: 'pt' } }, errors.lastAdmin), 'Deve restar pelo menos um administrador global.')
+  assert.equal(
+    say({ i18n: { language: 'pt' } }, errors.principalProtected),
+    'O administrador principal não pode ser excluído.',
+  )
   assert.equal(say(undefined, errors.signIn), 'Inicie sesión.', 'sin idioma, español')
   assert.match(say({ i18n: { language: 'en' } }, errors.passwordLength(12)), /12 characters/)
 })
@@ -675,6 +691,8 @@ test('redirecciones heredadas: cualquier dirección antigua, hacia este sitio o 
   )
   assert.equal(redirectSource('/a/../b/'), null)
   assert.equal(redirectSource('/con espacio/'), null)
+  for (const same of ['/atrações/raqchi', '/atrac\u0327o\u0303es/raqchi/', '/atra%c3%a7%C3%B5es/raqchi/'])
+    assert.equal(redirectSource(same), '/atra%C3%A7%C3%B5es/raqchi/', same)
   assert.equal(redirectTarget('/tours/cusco'), '/tours/cusco/')
   assert.equal(redirectTarget('https://nuevo.example/guia/x/'), 'https://nuevo.example/guia/x/')
   for (const bad of ['javascript:alert(1)', '//evil.example', 'ftp://x.example/a', 'https://'])
@@ -701,14 +719,41 @@ test('carga en bloque de redirecciones: una por línea, con las que no se entien
     ].join('\n'),
   )
   assert.deepEqual(rows, [
-    { from: '/es/blog/danzas/', to: 'https://es.example/cultura/danzas/' },
-    { from: '/tours/vieja/', to: '/tours/otra/' },
-    { from: '/pt/passeios/x/', to: 'https://pt.example/passeios/x/' },
+    { from: '/es/blog/danzas/', to: 'https://es.example/cultura/danzas/', line: 2 },
+    { from: '/tours/vieja/', to: '/tours/otra/', line: 9 },
+    { from: '/pt/passeios/x/', to: 'https://pt.example/passeios/x/', line: 4 },
   ])
   assert.deepEqual(
     rejected.map(item => item.line),
     [7, 8, 10],
     'la cabecera y los comentarios no cuentan como error; la última línea de un mismo origen gana',
+  )
+})
+
+test('cada redirección va directa a su destino final y las que forman un bucle no se cargan', () => {
+  const siteUrl = 'https://acme.example'
+  const resolve = (list, saved = [], published = []) => {
+    const parsed = parseRedirects(list.join('\n')).rows
+    const { rows, loops } = resolveRedirects(parsed, new Map(saved), siteUrl, new Set(published))
+    return { rows: Object.fromEntries(rows.map(row => [row.from, row.to])), loops }
+  }
+  assert.deepEqual(
+    resolve(['/a/,/b/', '/b/,https://acme.example/c/', '/c/,https://es.example/d/'], [['/x/', '/y/']]),
+    {
+      rows: { '/a/': 'https://es.example/d/', '/b/': 'https://es.example/d/', '/c/': 'https://es.example/d/' },
+      loops: [],
+    },
+    'una cadena se guarda en un solo salto, también si pasa por la dirección completa del sitio',
+  )
+  assert.deepEqual(resolve(['/a/,/b/'], [['/b/', '/c/']]).rows, { '/a/': '/c/' }, 'cuenta con las ya guardadas')
+  assert.deepEqual(resolve(['/a/,/b/', '/b/,/a/', '/ok/,/tours/']), { rows: { '/ok/': '/tours/' }, loops: [1, 2] })
+  assert.deepEqual(resolve(['/a/,/b/'], [['/b/', '/a/']]).loops, [1], 'un bucle con una ya guardada')
+  assert.deepEqual(resolve(['/a/,https://acme.example/a/']).loops, [1], 'hacia sí misma con dirección completa')
+  assert.deepEqual(resolve(['/a/,https://acme.example.org/a/']).loops, [], 'otro dominio no es este sitio')
+  assert.deepEqual(
+    resolve(['/a/,/b/'], [['/b/', '/c/']], ['/b/']).rows,
+    { '/a/': '/b/' },
+    'una página publicada es un destino final aunque quede una redirección antigua en su ruta',
   )
 })
 
@@ -737,4 +782,32 @@ test('avisos a la API: lo publicado se reparte en avisos que caben en el contrat
     many.map(event => event.published.length),
     [20, 20, 5],
   )
+})
+
+test('las tarjetas automáticas ponen primero lo más afín y no dejan un artículo sin tours', () => {
+  const tours = [
+    { id: 1, title: 'Lares Trek 5 días en Cusco', category: 10, topics: [20] },
+    { id: 2, title: 'Laguna Humantay en Cusco', category: 11, topics: [20] },
+    { id: 3, title: 'Montaña de 7 colores en Cusco', category: 11, topics: [{ id: 20 }, 21] },
+    { id: 4, title: 'Lago Titicaca', category: 12, topics: [] },
+    {
+      id: 5,
+      title: 'Perú 13 días',
+      category: 12,
+      topics: null,
+      components: [{ blockType: 'tour-facts', route: 'Arequipa - Colca - Puno' }],
+    },
+  ]
+  const guide = { id: 9, title: 'Guía de la laguna HUMÁNTAY, Cusco', category: 30, topics: [20] }
+  assert.deepEqual(closest(guide, tours, 8, true), [2, 1, 3], 'con los mismos temas decide el título; lo ajeno, fuera')
+  assert.deepEqual(closest({ ...guide, topics: [20, 21] }, tours, 1, true), [3], 'más temas en común, antes')
+  const dances = { id: 9, title: 'Danzas del Titicaca', category: 31, topics: [] }
+  assert.deepEqual(closest(dances, tours, 8, true), [4, 1, 2, 3], 'sin temas en común, unas pocas por título')
+  const puno = { ...dances, title: 'Danzas', path: '/puno/danzas/' }
+  assert.equal(
+    closest(puno, tours, 8, true)[0],
+    5,
+    'cuentan la ruta de la página y los lugares por los que pasa el tour',
+  )
+  assert.deepEqual(closest(dances, tours, 8, false), [])
 })

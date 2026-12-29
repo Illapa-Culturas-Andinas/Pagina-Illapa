@@ -86,4 +86,75 @@
     font-weight: 400;
     color: var(--muted);
   }
+
+  .pricing__note {
+    margin-top: 0.5rem;
+    font-size: var(--text-sm);
+    color: var(--muted);
+  }
+
+  /* Solicitud: fecha, viajeros y total */
+  .booking {
+    display: grid;
+    gap: 1rem;
+  }
+
+  /* Salida fija: la fecha se lee, no se elige. */
+  .booking__departure {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.6rem;
+    font-size: var(--text-sm);
+  }
+
+  .booking__departure .icon {
+    grid-row: span 2;
+    color: var(--brand);
+  }
+
+  .booking__departure strong {
+    color: var(--ink);
+  }
+
+  .booking__result {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .booking__sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    font-size: var(--text-sm);
+  }
+
+  .booking__sum strong {
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    color: var(--brand);
+  }
+
+  .booking__note {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .booking__quote {
+    font-size: var(--text-sm);
+  }
+
+  .booking__quote strong {
+    display: block;
+    font-weight: 600;
+    color: var(--ink);
+  }
 }

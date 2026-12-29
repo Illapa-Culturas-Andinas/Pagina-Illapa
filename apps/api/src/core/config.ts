@@ -47,7 +47,11 @@ export interface ApiConfig {
   assistantUrl?: string
   /** Mensajes al asistente que cada persona puede enviar por hora. */
   assistantMessageLimit: number
+  /** Clave con la que el CRM lee los leads (32 caracteres o más). Sin ella, `GET /v1/leads` está apagado. */
+  crmKey?: string
   reviews: ReviewsConfig
+  /** Comprobación contra robots de los formularios públicos (Cloudflare Turnstile). Sin clave, desactivada. */
+  turnstile?: { secret: string; url: string }
   telemetry: TelemetryConfig
 }
 
@@ -104,7 +108,8 @@ export function readConfig(env = process.env): ApiConfig {
   const config: ApiConfig = {
     enabled: env.INQUIRY_CAPTURE_ENABLED === 'true',
     sites: list('INQUIRY_SITE_IDS'),
-    origins: list('INQUIRY_ORIGINS'),
+    // Las webs se dan con su dirección; si una ocupa una carpeta (https://acme.example/es), cuenta su origen.
+    origins: [...new Set(list('INQUIRY_ORIGINS').map(url => new URL(url).origin))],
     databaseUrl: env.INQUIRY_DATABASE_URL,
     hashSecret: env.INQUIRY_HASH_SECRET,
     trustedProxies: list('INQUIRY_TRUSTED_PROXIES'),
@@ -116,6 +121,7 @@ export function readConfig(env = process.env): ApiConfig {
     revalidateSecret: (env.REVALIDATE_SECRET?.length ?? 0) >= 32 ? env.REVALIDATE_SECRET : undefined,
     assistantUrl: withoutTrailingSlash(env.ASSISTANT_URL ?? '') || undefined,
     assistantMessageLimit: positive(env.ASSISTANT_MESSAGE_LIMIT, 60)!,
+    crmKey: (env.CRM_API_KEY?.length ?? 0) >= 32 ? env.CRM_API_KEY : undefined,
     reviews: {
       google: source(env.GOOGLE_PLACES_API_KEY, list('REVIEWS_GOOGLE_PLACE_IDS'), env.REVIEWS_GOOGLE_URL),
       tripadvisor: tripadvisor && {
@@ -124,6 +130,12 @@ export function readConfig(env = process.env): ApiConfig {
       },
       dailyLimit: positive(env.REVIEWS_DAILY_LIMIT, 200)!,
     },
+    turnstile: env.TURNSTILE_SECRET_KEY?.trim()
+      ? {
+          secret: env.TURNSTILE_SECRET_KEY.trim(),
+          url: env.TURNSTILE_VERIFY_URL || 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+        }
+      : undefined,
     telemetry: {
       logLevel: env.LOG_LEVEL as LogLevel | undefined,
       metricsToken: (env.METRICS_TOKEN?.length ?? 0) >= 32 ? env.METRICS_TOKEN : undefined,
@@ -139,6 +151,7 @@ export function readConfig(env = process.env): ApiConfig {
     config.reviews.google?.url,
     config.reviews.tripadvisor?.url,
     config.telemetry.tracesUrl,
+    config.turnstile?.url,
   ]
   for (const url of [...config.webUrls, ...upstreams.filter(url => url !== undefined)])
     if (!['https:', 'http:'].includes(new URL(url).protocol)) throw new Error('Invalid inquiry configuration')

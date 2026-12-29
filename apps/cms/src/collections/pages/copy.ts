@@ -3,8 +3,6 @@ import { idOf, isAdmin, siteIds } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
 
-const system = { skipActivity: true } // trabajo del sistema: no es una acción de la persona
-
 /** Quita los identificadores de fila para que la copia cree las suyas. */
 function withoutIds<T>(value: T): T {
   if (Array.isArray(value)) return value.map(withoutIds) as T
@@ -14,6 +12,17 @@ function withoutIds<T>(value: T): T {
       .filter(([key]) => key !== 'id')
       .map(([key, item]) => [key, withoutIds(item)]),
   ) as T
+}
+
+/**
+ * Anota en la página original la clave que la enlaza con sus traducciones, en la página y en sus
+ * versiones. Va directo a la base: guardarla por Payload crearía una versión nueva a partir de la
+ * última, y una página publicada con un borrador pendiente dejaría de estar publicada.
+ */
+async function linkTranslation(req: PayloadRequest, id: number, translationKey: string) {
+  const { pool } = req.payload.db
+  await pool.query('UPDATE pages SET translation_key = $2 WHERE id = $1', [id, translationKey])
+  await pool.query('UPDATE _pages_v SET version_translation_key = $2 WHERE parent_id = $1', [id, translationKey])
 }
 
 /**
@@ -45,15 +54,7 @@ export const copyToSite: Endpoint = {
     if (idOf(source.site) === target) throw new APIError(say(req, errors.alreadyInSite), 400)
 
     const translationKey = source.translationKey || `page-${source.id}`
-    if (!source.translationKey)
-      await req.payload.update({
-        collection: 'pages',
-        id: source.id,
-        req,
-        overrideAccess: true,
-        context: system,
-        data: { translationKey },
-      })
+    if (!source.translationKey) await linkTranslation(req, source.id, translationKey)
     const existing = await req.payload.find({
       collection: 'pages',
       req,

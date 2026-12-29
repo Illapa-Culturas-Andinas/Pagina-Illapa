@@ -5,8 +5,7 @@ import { useEffect, useState } from 'react'
 import { cookieSite } from '../../shared/activeSite'
 import { messagesFor } from '../shared/messages'
 import { rememberSite } from '../shared/siteCookie'
-
-type Site = { id: number; name: string; locale: 'en' | 'es' | 'pt' }
+import { useChooseSite, type SiteOption } from './useChooseSite'
 
 /**
  * Selector del sitio activo, junto al perfil. Al elegir un sitio, los listados muestran
@@ -16,9 +15,10 @@ type Site = { id: number; name: string; locale: 'en' | 'es' | 'pt' }
 export function SiteSelector() {
   const { user } = useAuth()
   const { i18n, switchLanguage } = useTranslation()
+  const chooseSite = useChooseSite()
   const router = useRouter()
   const pathname = usePathname()
-  const [sites, setSites] = useState<Site[]>([])
+  const [sites, setSites] = useState<SiteOption[]>([])
   const [active, setActive] = useState<number | null>(null)
   const text = messagesFor(i18n.language)
   const isAdmin = (user as { role?: string } | null)?.role === 'admin'
@@ -28,7 +28,7 @@ export function SiteSelector() {
     let cancelled = false
     fetch('/api/sites?depth=0&limit=50&sort=name&select[name]=true&select[locale]=true', { credentials: 'include' })
       .then(response => (response.ok ? response.json() : { docs: [] }))
-      .then(({ docs }: { docs: Site[] }) => {
+      .then(({ docs }: { docs: SiteOption[] }) => {
         if (cancelled) return
         setSites(docs)
         const chosen = cookieSite(document.cookie)
@@ -48,12 +48,13 @@ export function SiteSelector() {
 
   async function choose(value: string) {
     const site = sites.find(item => String(item.id) === value) ?? null
-    rememberSite(site?.id ?? null)
     setActive(site?.id ?? null)
-    if (site && site.locale !== i18n.language) await switchLanguage?.(site.locale)
-    // Un documento abierto pertenece al sitio anterior: se vuelve a su listado.
-    const document = /^(\/admin\/collections\/(?:pages|categories))\/.+/.exec(pathname ?? '')
-    if (document) router.push(document[1])
+    await chooseSite(site)
+    // Un documento abierto pertenece al sitio anterior: se vuelve a su listado. La ficha del sitio
+    // («Menú, pie y contacto») pasa a la del sitio elegido.
+    const [, list, collection] =
+      /^(\/admin\/collections\/(pages|categories|redirects|sites))\/.+/.exec(pathname ?? '') ?? []
+    if (list) router.push(collection === 'sites' && site ? `${list}/${site.id}` : list)
     router.refresh()
   }
 

@@ -101,11 +101,17 @@
     cursor: pointer;
   }
 
+  /* Solo existe en el panel de pantallas estrechas. */
+  .site-nav__close {
+    display: none;
+  }
+
   /* Menú principal: centrado dentro de la píldora */
   .site-nav {
     position: static;
     display: block;
     flex: 1;
+    min-width: 0;
     width: auto;
     height: auto;
     margin: 0;
@@ -142,7 +148,10 @@
     border-radius: 999px;
     font-size: var(--text-sm);
     font-weight: 500;
-    white-space: nowrap;
+    /* Con un menú largo, los textos pasan a dos líneas antes que salirse de la píldora. */
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
     transition:
       background-color 0.2s var(--ease),
       color 0.2s var(--ease);
@@ -204,6 +213,19 @@
     gap: 0.75rem;
   }
 
+  /* Una lista larga va en dos columnas para caber en una laptop; en el panel de pantallas estrechas se apila. */
+  @media (width >= 80rem) {
+    .site-nav__panel:not(.site-nav__panel--mega) ul:has(> :nth-child(9)) {
+      width: 31rem;
+      columns: 2;
+      column-gap: 0.5rem;
+    }
+
+    .site-nav__panel:not(.site-nav__panel--mega) ul:has(> :nth-child(9)) li {
+      break-inside: avoid;
+    }
+  }
+
   .site-nav__promo {
     font-size: var(--text-xs);
   }
@@ -246,11 +268,11 @@
     font-size: 1rem;
   }
 
+  /* Zona de toque mayor que el dibujo, sin separar más los iconos. */
   .social-links a {
     display: block;
-  }
-
-  .social-links a {
+    padding: 0.5rem;
+    margin: -0.5rem;
     transition: color 0.2s var(--ease);
   }
 
@@ -259,7 +281,7 @@
   }
 
   /* Si no cabe todo en la píldora, la consulta por WhatsApp queda en el botón flotante. */
-  @media (width < 80rem) {
+  @media (width < 100rem) {
     .site-header__consult {
       display: none;
     }
@@ -273,9 +295,8 @@
     }
   }
 
-  @media (width < 72rem) {
-    .site-header__links,
-    .site-header__consult {
+  @media (width < 80rem) {
+    .site-header__links {
       display: none;
     }
 
@@ -331,13 +352,37 @@
 
     .site-nav:popover-open {
       display: block;
+      animation: menu-in 0.3s var(--ease);
+    }
+
+    /* Con el menú abierto, la página de detrás no se desplaza. */
+    html:has(.site-nav:popover-open) {
+      overflow: hidden;
+    }
+
+    /* Queda en el mismo sitio que el botón que abrió el menú. */
+    .site-nav__close {
+      position: sticky;
+      top: 1rem;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: var(--tap);
+      height: var(--tap);
+      margin: 1rem calc(var(--frame) + 0.5rem) 0 auto;
+      border: 1px solid rgb(255 255 255 / 35%);
+      border-radius: 50%;
+      background: var(--brand-deep);
+      font-size: 1.35rem;
+      color: var(--white);
+      cursor: pointer;
     }
 
     .site-nav .wrap {
       flex-direction: column;
       align-items: stretch;
       justify-content: flex-start;
-      padding: 1.5rem var(--gutter);
+      padding: 0.5rem var(--gutter) 2.5rem;
     }
 
     .site-nav__list {
@@ -351,8 +396,8 @@
       border-bottom: 1px solid rgb(255 255 255 / 12%);
       border-radius: 0;
       font-family: var(--font-heading);
-      font-size: var(--text-lg);
-      white-space: normal;
+      font-size: clamp(1.35rem, 1.1rem + 1.2vw, 1.75rem);
+      text-align: start;
     }
 
     .site-nav__list > li > a:hover,
@@ -397,6 +442,9 @@
     }
 
     .site-nav__languages a {
+      min-width: var(--tap);
+      padding: 0.6rem 0.9rem;
+      text-align: center;
       border-color: rgb(255 255 255 / 40%);
     }
 
@@ -404,6 +452,13 @@
       border-color: var(--white);
       background: var(--white);
       color: var(--ink);
+    }
+  }
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      translate: 0 -0.75rem;
     }
   }
 

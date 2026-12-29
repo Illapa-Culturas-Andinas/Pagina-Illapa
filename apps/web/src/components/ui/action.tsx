@@ -1,5 +1,5 @@
 import type { Link } from '@platform/contracts/content'
-import { isExternal } from '../../lib/site'
+import { hrefOf, isExternal } from '../../lib/site'
 import { Icon } from './icon'
 
 /** Atributos de un enlace que sale del sitio: pestaña nueva y sin referencia. */
@@ -20,7 +20,7 @@ export function Action({
   className?: string
 }) {
   return (
-    <a className={`button button--${variant} ${className}`.trim()} href={link.url} {...externalProps(link.url)}>
+    <a className={`button button--${variant} ${className}`.trim()} href={hrefOf(link.url)} {...externalProps(link.url)}>
       {link.label}
       {arrow && <Icon name="arrow" />}
     </a>

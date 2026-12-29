@@ -12,12 +12,27 @@ Entre en `/admin` con su correo y contraseña. Arriba a la derecha, junto a su p
 
 El administrador puede elegir «Todos los sitios». El editor solo ve los suyos.
 
+## Moverse por el panel
+
+El menú de la izquierda está ordenado por tareas:
+
+- **Contenido**: **Tours**, **Destinos** y **Guías y artículos** abren la lista de páginas ya filtrada por ese tipo; **Todas las páginas** las muestra juntas. Debajo están las categorías, las imágenes y el asistente.
+- **Atención al cliente** (solo administrador): consultas y libro de reclamaciones.
+- **Diseño de la web**: **Menú, pie y contacto** abre la ficha del sitio activo; también están las plantillas y las redirecciones.
+- **Administración** (solo administrador): sitios, usuarios y políticas.
+
+La entrada resaltada es donde está usted. El botón de arriba a la izquierda cierra y abre el menú, y el panel recuerda cómo lo dejó.
+
+En **Inicio** están los botones para crear lo más habitual, lo que está pendiente (páginas listas para revisar y borradores; para el administrador, también las reclamaciones sin responder y las consultas de la última semana) y las últimas páginas editadas. Si el administrador está viendo todos los sitios, **Inicio** le pide elegir en cuál va a trabajar.
+
+Encima de la lista de páginas, **Todas**, **Publicadas**, **Borradores** y **Listas para revisar** la filtran con un clic.
+
 ## Páginas
 
-1. **Páginas → Crear**. Escriba el título y elija una **plantilla** (Home, Tour, Blog…).
-2. Guarde. Aparecen los componentes de la plantilla, en su orden.
+1. En **Inicio**, pulse **Nuevo tour**, **Nuevo destino** o **Nuevo artículo**: la página nace con su plantilla. Para otro tipo, **Otra página** y elija la **plantilla**.
+2. Escriba el título. El borrador se guarda solo. Aparecen los componentes de la plantilla, en su orden.
 3. Abra cada componente y complete su contenido. Lo que deje vacío no se muestra en la web. Con **Ocultar en esta página** puede quitar un componente solo de esta página.
-4. En la columna derecha elija la **categoría**: junto con el slug forma la ruta pública (por ejemplo `/tours/culturales/cusco-7-dias/`). Marque **Es la portada del sitio** para la página de inicio.
+4. En la columna derecha, en **Dirección en la web**, elija la **categoría**: junto con el final de la dirección (slug) forma la dirección completa (por ejemplo `/tours/culturales/cusco-7-dias/`). En **Más opciones** están las categorías relacionadas, la fecha de publicación y **Es la portada del sitio**, para la página de inicio.
 5. En **Resumen y SEO** escriba el resumen y la imagen que se muestran en las tarjetas, y el título y la descripción para buscadores.
 6. Pulse el **ojo** para ver la página en la web mientras edita. Se actualiza sola al guardarse el borrador.
 7. **Publicar cambios** la hace pública. Hasta entonces solo existe como borrador. En **Versiones** puede ver y restaurar versiones anteriores.
@@ -33,14 +48,14 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 
 ## Destinos, temas y enlaces automáticos
 
-- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar del destino.
-- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos temas. No cambian su dirección.
-- **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…).
+- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar de un destino o de una experiencia.
+- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos destinos y la experiencia «Trekking». No cambian su dirección. Todo tour nuevo va en la categoría de tours y lleva como temas sus destinos y su experiencia; una guía, los lugares y experiencias de los que habla. Las portadas de destinos y experiencias no llevan temas; una selección de tours lleva solo el lugar del que trata.
+- **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…). Salen primero las más afines. Limitada a una plantilla, si ninguna es afín muestra hasta cuatro, para que la página no se quede sin enlaces.
 - **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
 
 ## Redirecciones desde el sitio anterior
 
-En **Redirecciones**, «Cargar redirecciones en bloque» admite una lista con una redirección por línea: dirección antigua, coma, dirección nueva. La nueva puede ser una ruta de este sitio o una dirección completa de otro dominio. Elija antes el sitio en el selector de arriba.
+En **Redirecciones**, «Cargar redirecciones en bloque» admite una lista con una redirección por línea: dirección antigua, coma, dirección nueva. La nueva puede ser una ruta de este sitio o una dirección completa de otro dominio. Elija antes el sitio en el selector de arriba. Si una redirección lleva a otra, se guarda con el destino final; las que forman un bucle no se cargan y se indica su línea.
 
 ## Aprobación antes de publicar
 
@@ -54,7 +69,7 @@ Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio)
 - **Tarjetas de páginas.** Se eligen el estilo (tours o artículos), la disposición (cuadrícula o carrusel) y una etiqueta opcional sobre la foto.
 - **Itinerario.** Si los días tienen «Resumen», la página muestra primero el resumen del itinerario y después el detalle.
 
-La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Sitios › Cabecera**.
+La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Menú, pie y contacto › Cabecera**.
 
 ## Campañas
 
@@ -62,9 +77,16 @@ El componente **Campañas** muestra paquetes con salida fija. De cada uno se rel
 
 Solo el nombre es obligatorio: lo que se deja vacío no aparece. Una campaña **no se oculta sola cuando pasa su fecha de salida**: hay que quitarla o actualizarla.
 
+Las campañas están en dos sitios: la portada y la página de campañas (`/ofertas-tours-peru/`). Son dos componentes, así que **añadir, cambiar o quitar una campaña se hace en ambos**. La página no se borra ni cambia de dirección aunque no haya campañas: sin ellas, sigue mostrando los tours con fecha libre. En «Ver detalles» se pone la ficha de la campaña.
+
+La ficha se crea con la plantilla **Campaña** y la categoría de campañas. Es igual a la de un tour, salvo en **Precios**: se deja un solo precio y en «Concepto» se escribe la fecha («Del 25 de marzo al 3 de abril de 2027»); la web la muestra fija en lugar del calendario. La dirección va sin el año: para la salida siguiente se actualiza la misma ficha.
+
 ## Asistente de contenidos
 
-El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla.
+El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla. También:
+
+- **Crea páginas nuevas**: dígale el tema, el sitio y, si la sabe, la plantilla y la categoría. Lo que no sepa (precios, horarios, qué incluye) se lo pregunta; no lo inventa.
+- **Lleva una página a otro mercado**: copia la página al otro sitio, la traduce a su idioma y la deja enlazada con la original como la misma página en otro idioma. Los enlaces a otras páginas no se copian.
 
 - Todo lo que cambia queda **como borrador**: nada se publica hasta que usted lo revise y lo publique.
 - Trabaja con sus permisos: solo ve y edita las páginas de sus sitios.
@@ -109,7 +131,7 @@ Agrupan páginas y forman su ruta. Una categoría puede tener una superior (Tour
 
 Si cambia su slug o su categoría superior, las rutas de sus páginas y subcategorías se actualizan solas, y las páginas publicadas dejan una redirección desde la ruta antigua. Una categoría con páginas o subcategorías no se puede borrar: primero hay que moverlas. Lo mismo vale para una plantilla con páginas.
 
-## Medios
+## Imágenes
 
 Cada imagen la puede cambiar o borrar quien la subió; el administrador, todas.
 
@@ -117,11 +139,11 @@ Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es o
 
 ## Sitios (menú, pie y contacto)
 
-En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.
+En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.
 
 ## Consultas (solo administrador)
 
-**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio, fecha y la página o el tour desde el que escribieron. El mensaje empieza con los datos del viaje: tour, fecha, viajeros y WhatsApp, si lo dejó. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
 
 ## Libro de reclamaciones (solo administrador)
 
@@ -143,15 +165,35 @@ Al borrar una página, va a la papelera: deja de verse en la web y en los listad
 
 ## Verificación en dos pasos
 
-En **Mi cuenta** (el avatar, arriba a la derecha) puede activar la verificación en dos pasos: añada la clave que se muestra a su aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y confirme con un código. Desde entonces, al entrar escribirá además el código de 6 dígitos en el campo «Código de verificación» de la pantalla de acceso.
+En **Mi cuenta** (el avatar, arriba a la derecha) puede activar la verificación en dos pasos, de una de estas dos formas. Con las dos activas manda la aplicación.
 
-Si pierde el teléfono, un administrador puede restablecerla desde la ficha de su usuario.
+- **Activar por correo**: recibe un código, lo escribe y queda activa. Al entrar, escriba su correo y su contraseña con el campo «Código de verificación» vacío: le llega un código de 6 dígitos que caduca en 10 minutos y sirve una vez. Escríbalo y pulse otra vez el botón de entrar.
+- **Activar con una aplicación** (más segura, y no depende del correo): añada la clave que se muestra a su aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y confirme con un código. Desde entonces, al entrar escribirá además el código de 6 dígitos en el campo «Código de verificación» de la pantalla de acceso.
+
+Si la plataforma la exige a todos, las cuentas sin aplicación reciben siempre el código por correo. Si pierde el teléfono, un administrador puede restablecerla desde la ficha de su usuario (la de otro administrador, solo el principal).
 
 ## Usuarios (solo administrador)
 
-La tabla muestra de cada cuenta su **rol** y sus **sitios**. Solo hay dos roles:
+La tabla muestra de cada cuenta su **rol**, sus **sitios** y cuándo **validó su correo**. Solo hay dos roles:
 
-- **Administrador global**: gestiona toda la plataforma.
+- **Administrador global**: gestiona toda la plataforma. Uno de ellos es el **administrador principal**.
 - **Editor**: crea y publica contenido en los sitios que tenga asignados, y puede reordenar plantillas.
+
+|                                            | Principal | Administrador | Editor |
+| ------------------------------------------ | --------- | ------------- | ------ |
+| Crear cuentas (editor o administrador)     | Sí        | Sí            | No     |
+| Modificar y eliminar editores              | Sí        | Sí            | No     |
+| Modificar y eliminar otros administradores | Sí        | No            | No     |
+| Cambiar sus propios datos y contraseña     | Sí        | Sí            | Sí     |
+
+Nadie puede eliminar al administrador principal, y nadie elimina su propia cuenta.
+
+**Dar de alta a una persona:**
+
+1. **Crear nuevo**: nombre, su correo, una contraseña de 12 caracteres o más, el rol y, si es editor, sus sitios. Si el dominio del correo no existe o no recibe mensajes, el panel lo avisa y no guarda.
+2. Entréguele el correo y la contraseña.
+3. La primera vez que entra, el panel le envía un código a ese buzón. Al escribirlo demuestra que la cuenta es suya y aparece la fecha en **Correo validado**. Si la columna sigue vacía, esa persona no ha entrado: revise que el correo esté bien escrito.
+
+La cuenta sigue pidiendo un código por correo en cada acceso; su dueño puede cambiar a una aplicación o desactivarlo en **Mi cuenta**. Todo esto necesita el correo saliente configurado: sin él, las cuentas nuevas entran solo con su contraseña.
 
 Debajo de la tabla, **Actividad reciente** muestra quién inició sesión, creó, editó, publicó o eliminó algo, y cuándo. En la ficha de cada cuenta aparece su propia actividad.

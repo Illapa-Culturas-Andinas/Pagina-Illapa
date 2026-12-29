@@ -1,6 +1,6 @@
 import type { PageCard } from '@platform/contracts/content'
 import { dayCount, nightCount, price, type Messages } from '../../../lib/messages'
-import type { Market } from '../../../lib/site'
+import { hrefOf, type Market } from '../../../lib/site'
 import { Icon } from '../../ui/icon'
 import { Picture } from '../../ui/picture'
 
@@ -26,7 +26,7 @@ export function TourCard({ card, market, text, badge }: Props) {
       <div className="card__body">
         {card.category && <p className="card__kicker">{card.category}</p>}
         <h3 className="card__title">
-          <a href={card.path}>{card.title}</a>
+          <a href={hrefOf(card.path)}>{card.title}</a>
         </h3>
         {facts?.route && <p className="card__route">{facts.route}</p>}
         {card.excerpt && <p className="card__excerpt">{card.excerpt}</p>}
@@ -53,7 +53,7 @@ export function PostCard({ card, text }: Props) {
       <div className="card__media">{card.image && <Picture image={card.image} />}</div>
       <div className="card__body">
         <h3 className="card__title">
-          <a href={card.path}>{card.title}</a>
+          <a href={hrefOf(card.path)}>{card.title}</a>
         </h3>
         {card.excerpt && <p className="card__excerpt">{card.excerpt}</p>}
         <span className="card__more" aria-hidden="true">

@@ -1,0 +1,432 @@
+@layer blocks {
+  /* Listado del blog: artículos a la izquierda y barra lateral con tours, destinos y contacto. */
+  .journal {
+    display: grid;
+    gap: 2.5rem;
+    padding-block: clamp(1.75rem, 1rem + 2vw, 3rem) var(--section);
+  }
+
+  .journal__main {
+    min-width: 0;
+  }
+
+  .journal__search {
+    position: relative;
+    margin-bottom: 1.5rem;
+  }
+
+  .journal__search .icon {
+    position: absolute;
+    top: 50%;
+    left: 1.35rem;
+    translate: 0 -50%;
+    font-size: 1.2rem;
+    color: var(--brand);
+    pointer-events: none;
+  }
+
+  .journal__search input {
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.75rem 1.5rem 0.75rem 3.35rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--white);
+    font: inherit;
+    color: var(--brand-deep);
+  }
+
+  .journal__search input:focus-visible {
+    border-color: var(--brand);
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(1 100 46 / 14%);
+  }
+
+  .journal__empty {
+    padding: 3rem 2rem;
+    border: 1px dashed #c9cfc5;
+    border-radius: var(--radius-lg);
+    text-align: center;
+  }
+
+  .journal__list {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .story {
+    position: relative;
+    display: grid;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--white);
+    transition: box-shadow 0.35s var(--ease);
+  }
+
+  .story:hover {
+    box-shadow: 0 22px 48px -12px rgb(20 41 31 / 20%);
+  }
+
+  .story:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .story__media {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .story__media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale 0.8s var(--ease);
+  }
+
+  .story:hover .story__media img {
+    scale: 1.04;
+  }
+
+  .story__flag {
+    position: absolute;
+    top: 1.25rem;
+    left: 1.25rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    background: var(--accent-bright);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--white);
+  }
+
+  .story__body {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 0.7rem;
+    padding: clamp(1.4rem, 1rem + 1.6vw, 2.25rem);
+  }
+
+  .story__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .story__title {
+    font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.7rem);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+    color: var(--brand-deep);
+  }
+
+  .story--latest .story__title {
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.75rem);
+    line-height: 1.12;
+  }
+
+  .story__title a {
+    transition: color 0.2s var(--ease);
+  }
+
+  .story:hover .story__title a {
+    color: var(--brand);
+  }
+
+  .story__title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .story__title a:focus-visible {
+    outline: none;
+  }
+
+  .story__excerpt {
+    max-width: 62ch;
+    font-size: var(--text-sm);
+    line-height: 1.65;
+  }
+
+  .story__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--brand-deep);
+  }
+
+  .story__more .icon {
+    font-size: 1.15rem;
+    transition: translate 0.3s var(--ease);
+  }
+
+  .story:hover .story__more .icon {
+    translate: 0.15rem -0.15rem;
+  }
+
+  /* Barra lateral */
+  .journal__aside {
+    display: grid;
+    align-content: start;
+    gap: 1.5rem;
+  }
+
+  .journal__box {
+    padding: 1.6rem;
+    border-radius: var(--radius-lg);
+    background: var(--white);
+  }
+
+  .journal__box h2 {
+    margin-bottom: 1rem;
+    font-size: var(--text-lg);
+    font-weight: 500;
+    letter-spacing: var(--tracking-tight);
+    color: var(--brand-deep);
+  }
+
+  .journal__tour {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+    padding-block: 0.75rem;
+  }
+
+  .journal__box li:first-child .journal__tour {
+    padding-top: 0;
+  }
+
+  .journal__box li + li .journal__tour {
+    border-top: 1px solid var(--line);
+  }
+
+  .journal__tour img {
+    width: 100%;
+    height: 5rem;
+    border-radius: 0.9rem;
+    object-fit: cover;
+  }
+
+  .journal__tour strong {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--brand-deep);
+    transition: color 0.2s var(--ease);
+  }
+
+  .journal__tour:hover strong {
+    color: var(--accent);
+  }
+
+  .journal__tour small {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.75rem;
+    margin-top: 0.3rem;
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .journal__price {
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .journal__all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: var(--tap);
+    margin-bottom: -0.6rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--brand-deep);
+  }
+
+  .journal__all:hover {
+    color: var(--accent);
+  }
+
+  .journal__places {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .journal__place {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: 8.5rem;
+    padding: 1rem 1.15rem;
+    border-radius: 0.9rem;
+    overflow: hidden;
+    font-family: var(--font-heading);
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--white);
+    isolation: isolate;
+  }
+
+  .journal__place img {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale 0.8s var(--ease);
+  }
+
+  .journal__place:hover img {
+    scale: 1.05;
+  }
+
+  .journal__place::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--photo-veil);
+  }
+
+  /* Contacto: foto limpia, sin velo; el texto se lee por su propia sombra.
+   * El verde de fondo solo se ve si no hay foto. */
+  .journal__box--talk {
+    position: relative;
+    padding: 2rem 1.75rem 2.75rem;
+    overflow: hidden;
+    background: var(--brand-deep);
+    color: var(--white);
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 60%),
+      0 2px 14px rgb(0 0 0 / 55%);
+    isolation: isolate;
+  }
+
+  .journal__box--talk img {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 85%;
+  }
+
+  .journal__box--talk::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 0.75rem;
+    background: var(--tocapu) 0 0 / 1.5rem 0.75rem repeat-x;
+    opacity: 0.7;
+  }
+
+  .journal__box--talk h2 {
+    margin-bottom: 0.5rem;
+    font-size: var(--text-xl);
+    line-height: 1.1;
+    color: var(--white);
+  }
+
+  .journal__box--talk .button {
+    margin-top: 1.25rem;
+    text-shadow: none;
+  }
+
+  @media (width >= 36rem) {
+    .story:not(.story--latest):has(.story__media) {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .story:not(.story--latest) .story__media {
+      aspect-ratio: auto;
+      min-height: 15rem;
+    }
+  }
+
+  /* Tableta: la barra lateral pasa debajo, en dos columnas. */
+  @media (40rem <= width < 64rem) {
+    .journal__aside {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-content: stretch;
+    }
+
+    .journal__place {
+      min-height: 12rem;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .journal {
+      grid-template-columns: minmax(0, 1fr) clamp(19rem, 26vw, 24rem);
+      align-items: start;
+      gap: clamp(1.75rem, 2.5vw, 2.75rem);
+    }
+
+    .story--latest .story__media {
+      aspect-ratio: 16 / 8.5;
+    }
+  }
+
+  /* Solo acompaña al desplazarse si cabe entera en la pantalla. */
+  @media (height < 68rem) {
+    .journal__aside {
+      position: static;
+    }
+  }
+}
+
+/* En la capa de la página, la última: las migas y los iconos de redes ya traen estilo propio (page.css y header.css). */
+@layer page {
+  /* Migas: una fila propia sobre las dos columnas, pegada al buscador. */
+  .journal > .crumbs {
+    grid-column: 1 / -1;
+    margin-bottom: -1rem;
+    font-size: var(--text-sm);
+  }
+
+  .journal__box--social .social-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .journal__box--social .social-links a {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    margin: 0;
+    border-radius: 50%;
+    background: var(--paper);
+    font-size: 1.15rem;
+    color: var(--brand-deep);
+    transition:
+      background-color 0.2s var(--ease),
+      color 0.2s var(--ease);
+  }
+
+  .journal__box--social .social-links a:hover {
+    background: var(--brand);
+    color: var(--white);
+  }
+}

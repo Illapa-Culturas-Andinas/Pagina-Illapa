@@ -66,16 +66,24 @@ export function Blocks({
   h1,
 }: {
   components: Component[]
-  context: Omit<BlockContext, 'first'>
+  context: Omit<BlockContext, 'first' | 'details'>
   h1?: string
 }) {
+  // El índice del tour lleva al primer texto; un ancla no se puede repetir en la página.
+  const details = components.find(component => component.type === 'rich-text')?.id
   return (
     <>
       {components.map(component => {
         const Render = registry[component.type] as Block<ComponentType> | undefined
         // Un tipo que esta versión de la web aún no conoce se omite, no rompe la página.
         if (!Render) return null
-        return <Render key={component.id} data={component} context={{ ...context, first: component.id === h1 }} />
+        return (
+          <Render
+            key={component.id}
+            data={component}
+            context={{ ...context, first: component.id === h1, details: component.id === details }}
+          />
+        )
       })}
     </>
   )

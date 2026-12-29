@@ -20,6 +20,18 @@ Los certificados se piden y se renuevan solos, y se guardan en el volumen `certi
 
 Las webs y el panel envían su política de contenido (CSP) con un nonce por respuesta: un guion en línea que no lo lleve no se ejecuta. Con HTTPS, las tres piezas envían HSTS.
 
+### Mercados en carpetas de un mismo dominio
+
+Por defecto cada mercado ocupa un dominio. Para publicarlos en uno solo, con un mercado en la raíz y los otros en `/es/` y `/pt/`:
+
+1. En el `.env`, `WEB_URL_ES` y `WEB_URL_PT` llevan la carpeta (`https://www.ejemplo.com/es`), y `DOMAIN_ES` y `DOMAIN_PT` repiten `DOMAIN_EN`.
+2. `WEB_BASE_PATH_ES=/es` y `WEB_BASE_PATH_PT=/pt`, con una imagen para cada una (`WEB_ES_IMAGE`, `WEB_PT_IMAGE`): Next fija la carpeta al construir. `docker compose build` las crea.
+3. `WEB_REVALIDATE_URLS=http://web-en:3000,http://web-es:3000/es,http://web-pt:3000/pt`.
+4. `PROXY_CONFIG=Caddyfile.carpetas` reparte las carpetas a sus webs.
+5. En el panel, la «Dirección pública» de cada sitio lleva su carpeta. Las rutas de las páginas se escriben sin ella.
+
+Los buscadores solo leen el `robots.txt` de la raíz: lo sirve el mercado que la ocupa y anuncia los mapas de los otros. La publicación automática de versiones construye solo la web de la raíz; antes de usar carpetas en un servidor que se despliega así, hay que añadir a `infrastructure/release` las imágenes de las carpetas.
+
 ## Registros
 
 La API escribe una línea JSON por suceso en la salida estándar (`docker compose logs api`). `LOG_LEVEL` fija el nivel (`info` por defecto).
@@ -93,6 +105,7 @@ Con `OTEL_EXPORTER_OTLP_ENDPOINT` la API envía trazas por OTLP (HTTP) a ese col
 | Consultas de reseñas a cada fuente | 200 al día                     | `REVIEWS_DAILY_LIMIT`     | PostgreSQL, base de la API |
 | Inicio de sesión del panel         | 20 cada 10 minutos y visitante | `LOGIN_RATE_LIMIT`        | PostgreSQL, base del CMS   |
 | Pedir una contraseña nueva         | 5 por hora y visitante         | —                         | PostgreSQL, base del CMS   |
+| Códigos de acceso por correo       | 5 cada 15 minutos y cuenta     | —                         | PostgreSQL, base del CMS   |
 | Lectura pública del CMS            | 600 por minuto y origen        | `PUBLIC_RATE_LIMIT`       | Memoria de cada proceso    |
 | Páginas de cada web                | 300 por minuto y visitante     | `WEB_RATE_LIMIT`          | Memoria de cada proceso    |
 | Lectura de reseñas                 | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | Memoria de cada proceso    |
@@ -216,13 +229,21 @@ El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen
 
 1. Baja las cuatro imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
 2. Hace un respaldo (y su copia externa, si está configurada).
-3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`) y guarda el anterior en `.env.previous`.
+3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`), incorpora el correo saliente si está el secreto `PRODUCTION_SMTP_PASSWORD` (ver [correo.md](integraciones/correo.md)) y guarda el anterior en `.env.previous`.
 4. Recrea los servicios y espera a que estén sanos. Las migraciones se aplican antes de arrancar.
 5. Si no arrancan sanos, vuelve a las imágenes anteriores y el flujo termina con error.
 6. Si arrancan sanos, borra las imágenes de versiones más antiguas: conserva la desplegada y la anterior, y nunca
    las que use un contenedor. Cada versión ocupa unos 2,8 GB.
 
 Un cambio en `infrastructure/proxy/Caddyfile` necesita además `docker compose restart proxy` en el servidor.
+
+### Administrador principal
+
+Ponga su correo en `PRINCIPAL_ADMIN_EMAIL` (en `infrastructure/release/correo.production.env` o en el `.env` del servidor) y reinicie el CMS. Si la cuenta no existe, se crea y le llega un enlace para elegir contraseña, válido una hora; pasado ese tiempo, «¿Olvidó su contraseña?» envía otro. El principal anterior queda como administrador normal: el nuevo puede eliminarlo desde Usuarios. Para nombrar a otra persona, cambie la variable. Si el principal pierde su aplicación de autenticación, quítesela en la base:
+
+```sql
+UPDATE users SET totp_enabled = false, totp_secret = NULL WHERE principal;
+```
 
 ### Volver atrás
 
@@ -238,6 +259,30 @@ El siguiente cambio en `main` volverá a desplegar lo último: para que la vuelt
 4. Apunte los dominios al servidor y vuelva a lanzar el flujo.
 
 Sin las variables `PRODUCTION_SSH_*`, el flujo publica las imágenes y no despliega.
+
+### Webs en un alojamiento aparte
+
+El CMS, la API y la base corren en el servidor; las tres webs, en un alojamiento con cPanel, Node.js 26 y SSH. La publicación las despliega después del servidor: `infrastructure/hosting/ship.sh` saca la web de su imagen firmada, la envía por SSH e `infrastructure/hosting/install.sh` la instala en la carpeta de cada mercado, la reinicia y comprueba que responde. Si no responde, ese mercado vuelve a su versión anterior y el flujo termina con error.
+
+Cada versión ocupa unos 1.300 archivos y 40 MB por mercado, y se guardan dos: unos 7.800 archivos y 240 MB en total. Compruebe antes el límite de archivos del alojamiento.
+
+En el alojamiento, una vez:
+
+1. Cree los subdominios con su certificado, por ejemplo `en.`, `es.` y `pt.`.
+2. Autorice en «Acceso SSH» la clave pública de despliegue.
+3. En «Setup Node.js App», una aplicación por mercado: Node.js 26, modo «Production», carpeta `webs/illapa-en` (o `-es`, `-pt`), su subdominio y archivo de arranque `app.js`. No pulse «Run NPM Install»: la web ya lleva sus dependencias.
+
+En el `.env` del servidor:
+
+- `COMPOSE_FILE=compose.yaml:infrastructure/release/compose.webs-fuera.yaml`: las webs dejan de arrancar allí.
+- `WEB_URL_EN`, `WEB_URL_ES`, `WEB_URL_PT` y `WEB_REVALIDATE_URLS` (separadas por comas) con las direcciones de los subdominios. De ellas salen también los orígenes que admite el formulario. En el CMS, la «Dirección pública» de cada sitio tiene que ser la misma.
+- `CMS_READER_SECRET`, imprescindible: sin él, el CMS cuenta el alojamiento como un solo visitante.
+
+En GitHub, las variables `HOSTING_SSH_HOST`, `HOSTING_SSH_PORT`, `HOSTING_SSH_USER`, `HOSTING_SSH_KNOWN_HOSTS`, `HOSTING_PATH` (`/home/<usuario>/webs`), `HOSTING_SITES` (`illapa-en=https://en.ejemplo.com illapa-es=https://es.ejemplo.com illapa-pt=https://pt.ejemplo.com`), `HOSTING_CMS_URL` y `HOSTING_API_URL`; y los secretos `HOSTING_SSH_KEY`, `HOSTING_CMS_READER_SECRET` y `HOSTING_REVALIDATE_SECRET`, los dos últimos iguales a los del `.env`. Sin `HOSTING_SSH_HOST` este paso no se ejecuta.
+
+**Buscadores.** Las webs salen ocultas. `HOSTING_INDEXABLE=illapa-en` abre un mercado (varios, separados por espacios) en el siguiente despliegue. `HOSTING_ENV` admite otras variables de la web, una por línea.
+
+Tras el primer despliegue compruebe dos cosas: que la respuesta lleva `Strict-Transport-Security` (si falta, el alojamiento no envía `X-Forwarded-Proto`) y que dos visitantes no comparten el límite de páginas (`WEB_RATE_LIMIT`), lo que pasaría si no envía `X-Forwarded-For`. Si el alojamiento arranca varios procesos por web, un cambio publicado puede tardar en verse lo que dure `CMS_CACHE_SECONDS` (60 segundos).
 
 ### Servidor compartido con otros sitios
 

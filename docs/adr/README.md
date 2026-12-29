@@ -16,3 +16,4 @@ Una decisión por archivo: qué se decidió, por qué y qué se aceptó a cambio
 | 10  | [Toda la plataforma en un solo servidor con Docker Compose](0010-un-servidor-con-docker-compose.md)                            |
 | 11  | [Los respaldos salen del servidor cifrados con una clave que él no puede abrir](0011-respaldos-cifrados-fuera-del-servidor.md) |
 | 12  | [Se despliegan imágenes publicadas y firmadas, nunca construidas en el servidor](0012-versiones-firmadas.md)                   |
+| 13  | [Las webs en un alojamiento aparte y el resto en el servidor](0013-webs-en-alojamiento-aparte.md)                              |

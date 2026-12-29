@@ -16,7 +16,15 @@ export class InquiryRepository {
       await client.query('BEGIN')
       const id = randomUUID()
       // Fixed order canonicalization: JSON object property order is not part of identity.
-      const canonical = JSON.stringify([body.siteId, body.name, body.email, body.message, body.website])
+      const { source } = body
+      const canonical = JSON.stringify([
+        body.siteId,
+        body.name,
+        body.email,
+        body.message,
+        body.website,
+        ...(source ? [source.path, source.title, source.tour] : []),
+      ])
       const hash = this.hasher.hash(canonical)
       const inserted = await client.query(
         'INSERT INTO inquiry.requests(id,site_id,key_hash,body_hash,payload) VALUES($1,$2,$3,$4,$5) ON CONFLICT(site_id,key_hash) DO NOTHING RETURNING id',
@@ -44,7 +52,7 @@ export class InquiryRepository {
     }
   }
 
-  /** Consultas recibidas, de la más reciente a la más antigua. Solo los campos que escribió la persona. */
+  /** Consultas recibidas, de la más reciente a la más antigua. Lo que escribió la persona y desde qué página. */
   async list(siteId: string | undefined, limit: number): Promise<InquiryItem[]> {
     const result = await this.pool.query(
       `SELECT id, site_id, payload, created_at FROM inquiry.requests WHERE ($1::text IS NULL OR site_id = $1) ORDER BY created_at DESC LIMIT $2`,
@@ -56,6 +64,7 @@ export class InquiryRepository {
       name: row.payload.name,
       email: row.payload.email,
       message: row.payload.message,
+      ...(row.payload.source ? { source: row.payload.source } : {}),
       createdAt: new Date(row.created_at).toISOString(),
     }))
   }

@@ -1,9 +1,9 @@
 'use client'
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { platformApi, submission } from '@platform/contracts/client'
 import type { Claim, SiteLocale } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
-import './inquiry-form.css'
+import { HumanCheck, type HumanCheckHandle } from './human-check'
 import './claim-form.css'
 
 type Registered = { number: string; createdAt: string; mailed: boolean; claim: Claim }
@@ -19,12 +19,14 @@ export type Provider = { name: string; taxId?: string; address?: string }
  */
 export function ClaimForm({
   apiUrl,
+  turnstileKey,
   siteId,
   locale,
   provider,
   text,
 }: {
   apiUrl: string
+  turnstileKey?: string
   siteId: string
   locale: SiteLocale
   provider: Provider
@@ -32,6 +34,7 @@ export function ClaimForm({
 }) {
   const id = useId()
   const [state, setState] = useState<State>('idle')
+  const human = useRef<HumanCheckHandle>(null)
   const [done, setDone] = useState<Registered | null>(null)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -65,12 +68,17 @@ export function ClaimForm({
     try {
       // La clave evita que un doble clic o un reintento de la red registre dos hojas.
       const key = (form.dataset.key ??= crypto.randomUUID().replaceAll('-', ''))
-      const { data, response } = await platformApi(apiUrl).POST('/v1/claims', { params: submission(key), body: claim })
+      const token = await human.current?.token()
+      const { data, response } = await platformApi(apiUrl).POST('/v1/claims', {
+        params: submission(key, token),
+        body: claim,
+      })
       if (response.status !== 201 || !data) throw new Error(String(response.status))
       const { number, createdAt, mailed } = data
       setDone({ number, createdAt, mailed, claim })
       setState('idle')
     } catch {
+      human.current?.renew()
       setState('error')
     }
   }
@@ -223,9 +231,10 @@ export function ClaimForm({
       <p className="claim-form__note">{text.claimNoticeOther}</p>
 
       {/* Campo trampa para robots: las personas no lo ven ni lo rellenan. */}
-      <input className="inquiry-form__trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+      <input className="form-trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+      {turnstileKey && <HumanCheck siteKey={turnstileKey} action="claim" locale={locale} ref={human} />}
       {state === 'error' && (
-        <p className="inquiry-form__error" role="alert">
+        <p className="form-error" role="alert">
           {text.claimError}
         </p>
       )}

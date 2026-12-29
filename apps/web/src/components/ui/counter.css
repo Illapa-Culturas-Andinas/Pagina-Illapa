@@ -1,0 +1,54 @@
+@layer ui {
+  .counter {
+    display: grid;
+    grid-template-columns: 1fr var(--tap) 2.25rem var(--tap);
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .counter p {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+
+  .counter small {
+    display: block;
+    font-weight: 400;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+
+  .counter button {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, var(--line));
+    border-radius: 50%;
+    color: var(--brand);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      background-color 0.2s var(--ease),
+      color 0.2s var(--ease);
+  }
+
+  .counter button:hover:not(:disabled) {
+    background: var(--brand);
+    color: var(--white);
+  }
+
+  .counter button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .counter output {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--ink);
+  }
+}

@@ -22,22 +22,74 @@ Administradores y editores
 | **Componente** | Global (código) | Un tipo de bloque del catálogo: portada, texto, cifras, itinerario, preguntas frecuentes… Cada uno tiene su archivo en `apps/cms/src/catalog/` (campos y proyección) y su carpeta en `apps/web/src/components/blocks/` (aspecto). |
 | **Plantilla**  | Global (CMS)    | Lista ordenada de componentes: Home, Tour, Blog… La comparten todos los sitios, para que todos los mercados tengan el mismo diseño.                                                                                               |
 | **Página**     | Por sitio       | Usa una plantilla y guarda **sus** datos de cada componente. Tiene borrador, publicación e historial de versiones.                                                                                                                |
-| **Categoría**  | Por sitio       | Agrupa páginas y forma la primera parte de su ruta (`/tours/culturales/…`).                                                                                                                                                       |
+| **Categoría**  | Por sitio       | Agrupa páginas y forma la primera parte de su ruta (`/destinos/cusco/…`).                                                                                                                                                         |
 | **Sitio**      | —               | Un mercado: idioma, dirección pública, menú, pie y contacto.                                                                                                                                                                      |
 
 ### Arquitectura de contenido para buscadores
 
-El sitio se organiza por **destinos**, no por silos. Cada tipo de página es una plantilla, y la web las pinta con una de cinco maquetaciones (`components/page/layout.ts`): portada, tour, listado o página pilar, artículo (guía, atractivo, cultura, festividad y cualquier plantilla nueva) y página libre.
+El sitio combina **silos semánticos**, **grupos de temas** (_topic clusters_) y **enlaces transversales** que llevan hacia los tours. Se organiza en cuatro pilares, uno por intención de búsqueda:
 
-| Tipo                      | Ejemplo de ruta                       | Cómo se forma                                                                               |
-| ------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Destino (página pilar)    | `/destinos/cusco/`                    | Página marcada como **portada de su categoría**: ocupa la dirección de la categoría         |
-| Atractivo                 | `/destinos/cusco/sacsayhuaman/`       | Página de la categoría del destino                                                          |
-| Tour                      | `/tours/trekking/camino-inca-2-dias/` | Página de su categoría principal, que no cambia                                             |
-| Listado                   | `/tours/trekking/`                    | Automático: las páginas de la categoría y las que la llevan como tema; paginado (`?page=2`) |
-| Guía, cultura, festividad | `/blog/…`                             | Página de su categoría                                                                      |
+| Pilar        | Inglés           | Español          | Portugués        | Para qué sirve                                                    |
+| ------------ | ---------------- | ---------------- | ---------------- | ----------------------------------------------------------------- |
+| Destinos     | `/destinations/` | `/destinos/`     | `/destinos/`     | Posicionar lugares: Cusco, Machu Picchu, Valle Sagrado…           |
+| Experiencias | `/experiences/`  | `/experiencias/` | `/experiencias/` | Posicionar formas de viajar: trekking, turismo cultural, aventura |
+| Tours        | `/tours/`        | `/tours/`        | `/passeios/`     | Captar a quien quiere reservar o pedir una cotización             |
+| Guía         | `/blog/`         | `/blog/`         | `/blog/`         | Responder preguntas de viajeros                                   |
 
-**Enlazado automático.** Una página tiene una categoría (que forma su dirección) y **temas**: otras categorías con las que se relaciona, que no tocan la dirección. El componente «Tarjetas de páginas» en modo automático muestra las páginas publicadas que comparten categoría o tema con la actual, filtradas por plantilla. Así la página de Cusco reúne sola sus tours, atractivos y guías, y cada uno enlaza de vuelta a su destino; publicar un tour nuevo con el tema «Cusco» lo hace aparecer sin editar nada más (`apps/cms/src/public/related.ts`).
+Los pilares son categorías del CMS, no código: la siembra los define en `apps/cms/seed/content/sections.ts`. La web solo reconoce la dirección de las secciones de artículos (la guía y «Viaje responsable»), para darles su propio listado (`hasArticles` en `components/page/layout.ts`): si cambia ese slug, hay que añadirlo allí.
+
+Fuera de los pilares quedan las páginas de marca (`/viaje-responsable/`, con lo que la empresa hace por el ambiente y las comunidades).
+
+Las selecciones de tours y la página de campañas pertenecen al pilar de tours, pero con dirección propia: si fueran páginas de su categoría, saldrían en el listado como si fueran un tour. Lo que las une al pilar es el submenú, del que también salen sus migas.
+
+**Una página, una dirección.** Los tours y la guía conservan las direcciones de illapa.com (`/tours/trekking/…`, `/blog/…`): ya tienen posición en los buscadores y el importador de WordPress crea las páginas con ellas. Cada tour cuelga de una subcarpeta de su pilar; sus destinos y su experiencia son **temas**, que no tocan la dirección. El listado `/tours/trekking/` compara tours y `/experiencias/trekking/` explica la forma de viajar: conviene que sus títulos y textos no se repitan.
+
+Cada tipo de página es una plantilla, y la web decide su maquetación (`components/page/layout.ts`): portada, tour, listado o página pilar, listado de la guía, artículo (guía, atractivo, cultura, festividad y cualquier plantilla nueva) y página libre.
+
+| Tipo                       | Ejemplo de ruta                       | Cómo se forma                                                                                                              |
+| -------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Destino (página pilar)     | `/destinos/cusco/`                    | Página marcada como **portada de su categoría**: ocupa la dirección de la categoría                                        |
+| Experiencia (página pilar) | `/experiencias/trekking/`             | Igual que un destino, con la plantilla «Experiencia»                                                                       |
+| Atractivo                  | `/destinos/cusco/sacsayhuaman/`       | Página de la categoría del destino                                                                                         |
+| Tour                       | `/tours/trekking/camino-inca-2-dias/` | Página de una subcategoría de tours, con sus destinos y experiencias como temas                                            |
+| Listado                    | `/tours/`                             | Automático: las páginas de la categoría y de sus subcategorías, y las que la llevan como tema; paginado (`?page=2`)        |
+| Guía, cultura, festividad  | `/blog/mal-de-altura-en-cusco/`       | Página de la categoría de la guía                                                                                          |
+| Guía pilar                 | `/blog/machu-picchu/`                 | Artículo de la guía que resume un tema y enlaza a los demás; con cuatro títulos o más, la web le pone un índice            |
+| Selección de tours         | `/tours-machu-picchu/`                | Página sin categoría, con la plantilla «Selección de tours» y el lugar como único tema                                     |
+| Campañas                   | `/ofertas-tours-peru/`                | Portada de la categoría «Campañas», con los lugares de sus campañas como temas; cada salida es una página de esa categoría |
+
+**Grupos de temas.** Machu Picchu y Cusco ya están completos. Con Machu Picchu como ejemplo: Cada página responde a una intención distinta, con su propio título, y no repite a las demás:
+
+| Página                                                               | Responde a           | Enlaza a                                   |
+| -------------------------------------------------------------------- | -------------------- | ------------------------------------------ |
+| `/destinos/machu-picchu/`                                            | Conocer el lugar     | Guía pilar, selección de tours, tours      |
+| `/blog/machu-picchu/`                                                | Planificar la visita | Sus artículos, destino, selección de tours |
+| `/blog/mejor-epoca-para-visitar-machu-picchu/` y los demás artículos | Resolver una duda    | Guía pilar, selección de tours             |
+| `/tours-machu-picchu/`                                               | Comparar qué comprar | Tours, guía pilar, destinos                |
+| `/tours/trekking/camino-inca-2-dias/`                                | Reservar o cotizar   | Destino, guías                             |
+
+Una selección de tours solo se crea si hay demanda y varios tours que comparar. Si casi todos los tours pasan por el lugar, como en Cusco, se eligen a mano: una lista automática repetiría el catálogo y competiría con él.
+
+En la siembra, la estructura es común (`apps/cms/seed/content/clusters.ts`) y cada grupo es un archivo de contenido (`machu-picchu.ts`, `cusco.ts`). Para añadir otro: su archivo, su dirección y su cierre de artículo en `sections.ts`, y su nombre en `index.ts`.
+
+**Campañas.** Una campaña dura semanas; su página, siempre. Todas viven en una sola dirección fija por mercado, que conserva sus enlaces y su posición cuando una termina. Esa página es la portada de la categoría «Campañas», y de ella cuelga una ficha por salida (`/ofertas-tours-peru/semana-santa/`), con la plantilla «Campaña»: la de un tour, pero con la fecha puesta en lugar del calendario. La dirección no lleva el año, para reutilizarla en la salida siguiente. A ella llevan el menú de tours, el pie, las selecciones de tours y los destinos con campaña; ella lleva a los tours con fecha libre, a las guías y a sus destinos. El botón «Ver detalles» de cada campaña abre su ficha. En la siembra: `campaigns.ts` (página y tarjetas) y `departures.ts` (salidas), en `apps/cms/seed/content/`.
+
+**Migas de pan.** Salen en todas las páginas menos la portada: pilar, categoría y página (`apps/web/src/lib/trail.ts`). El pilar se deduce del menú principal (por la dirección de la página o por estar en su submenú), así que un pilar que se quite del menú desaparece de las migas. Los datos estructurados usan el mismo camino.
+
+**Enlazado entre pilares.** Una página tiene una categoría (que forma su dirección) y **temas**: otras categorías con las que se relaciona, que no tocan la dirección. De ahí salen casi todos los enlaces:
+
+| Desde            | Hacia                                          | Cómo                                                           |
+| ---------------- | ---------------------------------------------- | -------------------------------------------------------------- |
+| Destino          | Sus tours y guías; sus experiencias            | Tarjetas automáticas; las experiencias se eligen a mano        |
+| Experiencia      | Sus tours y guías; sus destinos                | Tarjetas automáticas; los destinos se eligen a mano            |
+| Artículo de guía | Sus destinos y experiencias; tours para viajar | Lista de temas, y tarjetas automáticas de tours al final       |
+| Tour             | Sus destinos y experiencias; guías             | Lista de temas, y tarjetas automáticas de guías; ahí se cotiza |
+
+El componente «Tarjetas de páginas» en modo automático muestra las páginas publicadas que comparten categoría o tema con la actual, filtradas por plantilla (`apps/cms/src/public/related.ts`). Publicar un tour con los temas «Cusco» y «Trekking» lo hace aparecer en las dos páginas pilar sin editar nada más. Las páginas pilar de destinos y experiencias no llevan temas: si un destino llevara «Trekking», mostraría todos los tours de trekking, también los que no pasan por él.
+
+Además, los textos enlazan a mano hacia lo que mencionan. En la siembra se escribe como un enlace de Markdown cuya dirección es la clave de una página o categoría (`apps/cms/seed/content/links.ts`); en el CMS, con el botón de enlace del editor.
+
+**Si cambia la dirección de un pilar,** sus páginas publicadas redirigen solas, pero su listado automático no: hay que añadir a mano la redirección de la dirección antigua. También hay que revisar los enlaces escritos en menús, pie y botones.
 
 **Lo que lee un buscador o un asistente de IA** (`apps/web/src/lib/structured-data.ts`): la organización en la portada; migas en todas las demás; viaje con precio en un tour; lugar con coordenadas en un atractivo o destino; artículo con autor, fecha de publicación y de revisión; lista en los listados; y preguntas frecuentes donde las haya. Cada página declara su canónica, sus equivalentes en los otros dominios (`hreflang`) y el idioma por defecto (`x-default`).
 
@@ -109,7 +161,7 @@ apps/web/src/
     ui/            Piezas reutilizables: sección y título, botón, icono, carrusel, imagen, texto
     layout/        Documento del sitio: header/, footer/, idiomas, redes, tipografías
     page/          Maquetación de una página según su plantilla (layout.ts) y vista previa
-    forms/         Formulario de consultas
+    forms/         Solicitud de cotización y hoja de reclamación
     blocks/        Un componente por carpeta, con su hoja de estilos: hero/, stats/, itinerary/…
   app/             Rutas
 
@@ -152,7 +204,7 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 - El panel no se puede enmarcar; la web solo carga recursos de su CMS, su API y los proveedores de mapa y vídeo, y solo el CMS puede enmarcar la vista previa.
 - Iniciar sesión, pedir una contraseña nueva, enviar un formulario y escribir al asistente tienen un tope por visitante o persona, contado en PostgreSQL para que valga con varias réplicas (`docs/OPERACION.md`).
 - Los endpoints públicos del CMS limitan las peticiones por origen (`PUBLIC_RATE_LIMIT`, 600 por minuto); pasado el límite responden 429. El origen es la IP que añadió a `X-Forwarded-For` el último proxy de confianza (`TRUSTED_PROXY_HOPS`, 1 por defecto), nunca la que escribe el cliente al principio de la lista.
-- **Verificación en dos pasos** opcional por cuenta (códigos TOTP de cualquier aplicación de autenticación). La clave se guarda cifrada con el secreto del CMS y nunca sale por la API; un administrador puede restablecer la de otra cuenta.
+- **Verificación en dos pasos** opcional por cuenta o exigida a todas (`TWO_FACTOR_REQUIRED`), con códigos TOTP de cualquier aplicación de autenticación o con códigos por correo. La clave TOTP se guarda cifrada con el secreto del CMS y nunca sale por la API; del código por correo se guarda solo su huella, sirve una vez, caduca en 10 minutos y admite 5 intentos. La de un editor la restablece un administrador; la de un administrador, solo el principal.
 - **Biblioteca de medios:** los archivos son públicos, pero el listado exige sesión; cada imagen la modifica o borra quien la subió, o un administrador.
 - **Papelera:** una página borrada se puede restaurar; deja de ser pública en cuanto se borra.
 - No se puede borrar una plantilla, una categoría o un sitio mientras otros documentos los usen.
@@ -170,6 +222,10 @@ Solo dos roles (`apps/cms/src/shared/access.ts`):
 | Plantillas                         | Crear, editar, eliminar | Editar (reordenar)                    |
 | Menú, pie y contacto del sitio     | Sí                      | En sus sitios                         |
 | Usuarios, sitios nuevos, actividad | Sí                      | No                                    |
+
+**Administrador principal** (`apps/cms/src/collections/users/hierarchy.ts`). Hay uno, y un índice de la base impide que haya dos. Es el único que modifica o elimina a otros administradores, y a él no lo elimina nadie, tampoco la API local. Lo es la primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`, que se aplica al arrancar; desde el panel no se concede.
+
+**Correo de cada cuenta** (`apps/cms/src/collections/users/mailbox.ts`). Al escribirlo se comprueba en el DNS que su dominio recibe correo. Que el buzón exista y sea de esa persona lo prueba el código que recibe en su primer acceso (`emailVerifiedAt`). Sin `SMTP_HOST` no se aplica ninguna de las dos cosas.
 
 **Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
 
@@ -204,7 +260,9 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 
 ## Consultas
 
-El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
+El formulario de contacto pide una cotización en dos pasos: el viaje (fecha, adultos y niños) y los datos de contacto. La web añade sola el nombre del tour o de la página, y en las campañas la salida fija. Todo se escribe ordenado al principio del mensaje (`apps/web/src/lib/quote.ts`). Si el envío falla, la misma solicitud se abre escrita en WhatsApp.
+
+El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con las claves de Turnstile, la API exige además una prueba de que envía una persona ([Turnstile](integraciones/turnstile.md)). Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
 
 ## Reseñas de terceros
 

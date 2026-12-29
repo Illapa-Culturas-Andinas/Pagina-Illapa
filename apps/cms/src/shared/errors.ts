@@ -110,6 +110,29 @@ export const errors = {
     'Enter the verification code from your authenticator app.',
     'Digite o código de verificação do seu aplicativo de autenticação.',
   ),
+  codeSent: l(
+    'Le enviamos un código a su correo. Escríbalo en «Código de verificación» y pulse otra vez el botón de entrar.',
+    'We sent a code to your email. Type it in "Verification code" and press the sign-in button again.',
+    'Enviamos um código para o seu e-mail. Digite-o em «Código de verificação» e pressione de novo o botão de entrar.',
+  ),
+  codeWrong: l(
+    'El código no es válido o ya caducó. Deje el campo vacío y entre otra vez para recibir uno nuevo.',
+    'The code is not valid or has expired. Leave the field empty and sign in again to get a new one.',
+    'O código não é válido ou já expirou. Deixe o campo vazio e entre de novo para receber outro.',
+  ),
+  codeNotSent: l(
+    'No se pudo enviar el código por correo. Inténtelo más tarde o avise a un administrador.',
+    'The code could not be sent by email. Try again later or tell an administrator.',
+    'Não foi possível enviar o código por e-mail. Tente mais tarde ou avise um administrador.',
+  ),
+  codeSubject: (brand: string) =>
+    l(`${brand} · código de verificación`, `${brand} · verification code`, `${brand} · código de verificação`),
+  codeBody: (code: string, minutes: number) =>
+    l(
+      `Su código de verificación es ${code}. Caduca en ${minutes} minutos y sirve una sola vez.\n\nSi no lo pidió, alguien conoce su contraseña: cámbiela.`,
+      `Your verification code is ${code}. It expires in ${minutes} minutes and works only once.\n\nIf you did not ask for it, someone knows your password: change it.`,
+      `Seu código de verificação é ${code}. Expira em ${minutes} minutos e serve uma única vez.\n\nSe você não o pediu, alguém conhece sua senha: troque-a.`,
+    ),
   totpInvalid: l(
     'El código no es válido o ya caducó.',
     'The code is not valid or has expired.',
@@ -121,13 +144,23 @@ export const errors = {
     'A verificação em duas etapas já está ativa.',
   ),
   totpResetDenied: l(
-    'Solo un administrador puede restablecer la verificación de otra cuenta.',
-    "Only an administrator can reset another account's verification.",
-    'Somente um administrador pode redefinir a verificação de outra conta.',
+    'No puede restablecer la verificación de esa cuenta: la de un editor la restablece un administrador; la de un administrador, solo el principal.',
+    "You cannot reset that account's verification: an administrator resets an editor's, and only the main administrator resets another administrator's.",
+    'Você não pode redefinir a verificação dessa conta: a de um editor é redefinida por um administrador; a de um administrador, só pelo principal.',
   ),
-  lastAdmin: l(
-    'Debe quedar al menos un administrador global.',
-    'At least one global administrator must remain.',
-    'Deve restar pelo menos um administrador global.',
+  principalProtected: l(
+    'El administrador principal no se puede eliminar.',
+    'The main administrator cannot be deleted.',
+    'O administrador principal não pode ser excluído.',
+  ),
+  principalEmailFixed: l(
+    'El correo del administrador principal se cambia en la configuración del servidor (PRINCIPAL_ADMIN_EMAIL).',
+    "The main administrator's email is changed in the server configuration (PRINCIPAL_ADMIN_EMAIL).",
+    'O e-mail do administrador principal é alterado na configuração do servidor (PRINCIPAL_ADMIN_EMAIL).',
+  ),
+  mailDomain: l(
+    'Ese dominio no existe o no recibe correo. Revise lo que va después de la @.',
+    'That domain does not exist or does not receive email. Check the part after the @.',
+    'Esse domínio não existe ou não recebe e-mail. Verifique o que vem depois da @.',
   ),
 }

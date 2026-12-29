@@ -1,8 +1,8 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Field } from 'payload'
 import { idOf, inMySites, signedIn } from '../../shared/access.ts'
 import { componentBlocks } from '../../catalog/index.ts'
 import { tracked } from '../../shared/activity.ts'
-import { composed } from './compose.ts'
+import { composed, templateFromQuery } from './compose.ts'
 import {
   announce,
   composeFromTemplate,
@@ -25,6 +25,7 @@ export const Pages: CollectionConfig = {
     defaultColumns: ['title', 'path', 'template', '_status', 'updatedAt'],
     group: l('Contenido', 'Content', 'Conteúdo'),
     baseListFilter: activeSiteFilter,
+    components: { beforeListTable: ['/admin/pages/PageListHeader#PageListHeader'] },
     livePreview: { url: ({ data, req }) => previewUrl(data, req) },
     preview: (data, { req }) => previewUrl(data, req),
   },
@@ -44,6 +45,14 @@ export const Pages: CollectionConfig = {
   },
   fields: [
     { name: 'title', label: l('Título', 'Title', 'Título'), type: 'text', required: true },
+    { name: 'untitled', type: 'ui', admin: { components: { Field: '/admin/pages/UntitledPage#UntitledPage' } } },
+    // El campo lo crea Payload con los borradores; aquí solo se le da el aspecto de la lista.
+    {
+      name: '_status',
+      type: 'select',
+      label: l('Estado', 'Status', 'Status'),
+      admin: { components: { Cell: '/admin/pages/StatusCell#StatusCell' } },
+    } as Field,
     {
       type: 'tabs',
       tabs: [
@@ -55,7 +64,12 @@ export const Pages: CollectionConfig = {
               label: l('Plantilla', 'Template', 'Modelo'),
               type: 'relationship',
               relationTo: 'templates',
+              // «Nuevo tour» abre `…/create?template=tour`: la página nace con esa plantilla.
+              defaultValue: ({ req }) => templateFromQuery(req),
               admin: {
+                // Una plantilla es común a todos los sitios: no se crea ni se edita de paso, desde una página.
+                allowCreate: false,
+                allowEdit: false,
                 description: l(
                   'Al elegir una plantilla aparecen sus componentes, en su orden; usted completa el contenido de cada uno. Sin plantilla, la página es libre.',
                   'Choosing a template brings in its components, in order; you fill in each one. Without a template the page is free-form.',
@@ -148,13 +162,28 @@ export const Pages: CollectionConfig = {
                   name: 'title',
                   label: l('Título para buscadores', 'Search title', 'Título para buscadores'),
                   type: 'text',
-                  maxLength: 70,
+                  // Se aconseja más corto, pero un título que ya posiciona no se recorta.
+                  maxLength: 160,
+                  admin: {
+                    description: l(
+                      'Hasta unos 60 caracteres se lee entero en Google. Se usa tal cual; si lo deja vacío, sale del título de la página y se le añade la marca.',
+                      'Up to about 60 characters shows in full on Google. Used as written; when empty, the page title plus the brand is used.',
+                      'Até cerca de 60 caracteres aparece inteiro no Google. Usado como está; se ficar vazio, sai do título da página com a marca.',
+                    ),
+                  },
                 },
                 {
                   name: 'description',
                   label: l('Descripción para buscadores', 'Search description', 'Descrição para buscadores'),
                   type: 'textarea',
-                  maxLength: 170,
+                  maxLength: 400,
+                  admin: {
+                    description: l(
+                      'Hasta unos 155 caracteres se lee entera en Google.',
+                      'Up to about 155 characters shows in full on Google.',
+                      'Até cerca de 155 caracteres aparece inteira no Google.',
+                    ),
+                  },
                 },
                 {
                   name: 'noindex',
@@ -169,75 +198,6 @@ export const Pages: CollectionConfig = {
       ],
     },
     siteField,
-    {
-      name: 'home',
-      label: l('Es la portada del sitio', 'This is the site home page', 'É a página inicial do site'),
-      type: 'checkbox',
-      defaultValue: false,
-      admin: { position: 'sidebar' },
-    },
-    {
-      name: 'category',
-      label: l('Categoría', 'Category', 'Categoria'),
-      type: 'relationship',
-      relationTo: 'categories',
-      filterOptions: ({ data }) => ({ site: { equals: idOf(data?.site) ?? 0 } }),
-      admin: { position: 'sidebar', condition: data => !data?.home },
-    },
-    {
-      name: 'categoryIndex',
-      type: 'checkbox',
-      defaultValue: false,
-      label: l('Es la portada de su categoría', 'This is the front page of its category', 'É a capa da sua categoria'),
-      admin: {
-        position: 'sidebar',
-        condition: data => !data?.home && Boolean(data?.category),
-        description: l(
-          'La página ocupa la dirección de la categoría (por ejemplo /destinos/cusco/) y sustituye a su listado automático.',
-          'The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.',
-          'A página ocupa o endereço da categoria (por exemplo /destinos/cusco/) e substitui a listagem automática.',
-        ),
-      },
-    },
-    {
-      name: 'topics',
-      label: l('También se relaciona con', 'Also related to', 'Também se relaciona com'),
-      type: 'relationship',
-      relationTo: 'categories',
-      hasMany: true,
-      maxRows: 12,
-      filterOptions: ({ data }) => ({ site: { equals: idOf(data?.site) ?? 0 } }),
-      admin: {
-        position: 'sidebar',
-        description: l(
-          'Otras categorías con las que guarda relación (un tour de trekking que pasa por Cusco y Machu Picchu). No cambian su dirección: sirven para enlazarla sola desde esas secciones.',
-          'Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.',
-          'Outras categorias relacionadas (um trekking que passa por Cusco e Machu Picchu). Não mudam o endereço: servem para vinculá-la automaticamente a essas seções.',
-        ),
-      },
-    },
-    {
-      name: 'slug',
-      label: 'Slug',
-      type: 'text',
-      index: true,
-      admin: {
-        position: 'sidebar',
-        condition: data => !data?.home && !data?.categoryIndex,
-        description: l(
-          'Se genera a partir del título si lo deja vacío.',
-          'Generated from the title when left empty.',
-          'Gerado a partir do título se ficar vazio.',
-        ),
-      },
-    },
-    {
-      name: 'path',
-      label: l('Ruta pública', 'Public path', 'Caminho público'),
-      type: 'text',
-      index: true,
-      admin: { position: 'sidebar', readOnly: true },
-    },
     {
       name: 'reviewRequested',
       type: 'checkbox',
@@ -254,6 +214,95 @@ export const Pages: CollectionConfig = {
       },
     },
     {
+      type: 'collapsible',
+      label: l('Dirección en la web', 'Web address', 'Endereço no site'),
+      admin: { position: 'sidebar', initCollapsed: false },
+      fields: [
+        {
+          name: 'category',
+          label: l('Categoría', 'Category', 'Categoria'),
+          type: 'relationship',
+          relationTo: 'categories',
+          filterOptions: ({ data }) => ({ site: { equals: idOf(data?.site) ?? 0 } }),
+          admin: { condition: data => !data?.home },
+        },
+        {
+          name: 'slug',
+          label: l('Final de la dirección (slug)', 'End of the address (slug)', 'Final do endereço (slug)'),
+          type: 'text',
+          index: true,
+          admin: {
+            condition: data => !data?.home && !data?.categoryIndex,
+            description: l(
+              'Se genera a partir del título si lo deja vacío.',
+              'Generated from the title when left empty.',
+              'Gerado a partir do título se ficar vazio.',
+            ),
+          },
+        },
+        {
+          name: 'path',
+          label: l('Dirección completa', 'Full address', 'Endereço completo'),
+          type: 'text',
+          index: true,
+          admin: { readOnly: true },
+        },
+      ],
+    },
+    {
+      type: 'collapsible',
+      label: l('Más opciones', 'More options', 'Mais opções'),
+      admin: { position: 'sidebar', initCollapsed: true },
+      fields: [
+        {
+          name: 'topics',
+          label: l('También se relaciona con', 'Also related to', 'Também se relaciona com'),
+          type: 'relationship',
+          relationTo: 'categories',
+          hasMany: true,
+          maxRows: 12,
+          filterOptions: ({ data }) => ({ site: { equals: idOf(data?.site) ?? 0 } }),
+          admin: {
+            description: l(
+              'Otras categorías con las que guarda relación (un tour de trekking que pasa por Cusco y Machu Picchu). No cambian su dirección: sirven para enlazarla sola desde esas secciones.',
+              'Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.',
+              'Outras categorias relacionadas (um trekking que passa por Cusco e Machu Picchu). Não mudam o endereço: servem para vinculá-la automaticamente a essas seções.',
+            ),
+          },
+        },
+        {
+          name: 'publishedAt',
+          label: l('Fecha de publicación', 'Publication date', 'Data de publicação'),
+          type: 'date',
+          admin: { date: { pickerAppearance: 'dayOnly' } },
+        },
+        {
+          name: 'home',
+          label: l('Es la portada del sitio', 'This is the site home page', 'É a página inicial do site'),
+          type: 'checkbox',
+          defaultValue: false,
+        },
+        {
+          name: 'categoryIndex',
+          type: 'checkbox',
+          defaultValue: false,
+          label: l(
+            'Es la portada de su categoría',
+            'This is the front page of its category',
+            'É a capa da sua categoria',
+          ),
+          admin: {
+            condition: data => !data?.home && Boolean(data?.category),
+            description: l(
+              'La página ocupa la dirección de la categoría (por ejemplo /destinos/cusco/) y sustituye a su listado automático.',
+              'The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.',
+              'A página ocupa o endereço da categoria (por exemplo /destinos/cusco/) e substitui a listagem automática.',
+            ),
+          },
+        },
+      ],
+    },
+    {
       name: 'copy',
       type: 'ui',
       admin: { position: 'sidebar', components: { Field: '/admin/pages/CopyToSite#CopyToSite' } },
@@ -265,11 +314,5 @@ export const Pages: CollectionConfig = {
     },
     // Enlaza la misma página en los distintos sitios (la fija la copia entre sitios).
     { name: 'translationKey', type: 'text', index: true, admin: { hidden: true } },
-    {
-      name: 'publishedAt',
-      label: l('Fecha de publicación', 'Publication date', 'Data de publicação'),
-      type: 'date',
-      admin: { position: 'sidebar', date: { pickerAppearance: 'dayOnly' } },
-    },
   ],
 }

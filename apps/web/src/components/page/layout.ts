@@ -18,23 +18,35 @@ export type PageLayout = {
 
 /**
  * Tipo de maquetación de una plantilla. Las plantillas las crea el equipo en el CMS; la web
- * solo distingue cinco formas de página:
+ * solo distingue seis formas de página:
  *   home     portada del sitio, todo a lo ancho
- *   tour     ficha de venta: contenido en columna y contacto lateral
- *   listing  listado o página pilar (una categoría, un destino): todo a lo ancho
+ *   tour     ficha de venta (un tour o una campaña con fecha fija): contenido en columna y contacto lateral
+ *   listing  listado o página pilar (una categoría, un destino, una experiencia, una selección de tours, las campañas): todo a lo ancho
+ *   journal  listado del blog: artículos en una columna y, al lado, tours, destinos y contacto
  *   article  cualquier otra plantilla (guía, atractivo, cultura, festividad…): lectura con barra lateral
  *   free     página sin plantilla
  */
-export type PageKind = 'home' | 'tour' | 'listing' | 'article' | 'free'
+export type PageKind = 'home' | 'tour' | 'listing' | 'journal' | 'article' | 'free'
 // `claims` (libro de reclamaciones) va a lo ancho: su formulario lo pone la propia página.
 const kinds: Record<string, PageKind> = {
   home: 'home',
   tour: 'tour',
+  campaign: 'tour',
   category: 'listing',
   destination: 'listing',
+  experience: 'listing',
+  'tour-hub': 'listing',
+  campaigns: 'listing',
   claims: 'listing',
 }
-export const kindOf = (template: string | null): PageKind => (template ? (kinds[template] ?? 'article') : 'free')
+/** Las secciones de artículos (guía de viaje y viaje responsable) son categorías del CMS: las distingue su dirección en cada mercado. */
+const articleRoots = ['/responsible-travel/', '/viaje-responsable/', '/viagem-responsavel/', '/blog/']
+export const hasArticles = (path: string) => articleRoots.some(root => path.startsWith(root))
+
+export function kindOf(template: string | null, path = ''): PageKind {
+  if (template === 'category' && hasArticles(path)) return 'journal'
+  return template ? (kinds[template] ?? 'article') : 'free'
+}
 
 /** Formas de página con columna de contenido y barra lateral. */
 const withSidebar: PageKind[] = ['tour', 'article']
@@ -71,10 +83,29 @@ export function layoutOf(page: Pick<PublicPage, 'template' | 'components'>): Pag
   }
 }
 
+/** El listado automático de una categoría de tours lleva buscador y filtros. */
+export const filterable = (page: Pick<PublicPage, 'template' | 'components'>) =>
+  page.template === 'category' &&
+  page.components.some(component => component.type === 'page-cards' && component.style === 'tours')
+
 /** Datos del tour de la página, si los tiene. */
 export function factsOf(components: Component[]): TourFacts | undefined {
   const facts = components.find(component => component.type === 'tour-facts')
   return facts?.type === 'tour-facts' ? facts : undefined
+}
+
+/** Fecha de una campaña: el concepto de su único precio. */
+export function departureOf(page: Pick<PublicPage, 'template' | 'components'>): string | undefined {
+  const prices = page.components.find(component => component.type === 'pricing')
+  return page.template === 'campaign' && prices?.type === 'pricing' && prices.rows.length === 1
+    ? prices.rows[0].label
+    : undefined
+}
+
+/** Resumen de un tour: el `id` del primer texto de su columna de contenido. */
+export function overviewOf(page: Pick<PublicPage, 'template' | 'components'>): string | undefined {
+  if (kindOf(page.template) !== 'tour') return undefined
+  return layoutOf(page).main.find(component => component.type === 'rich-text')?.id
 }
 
 /** Ancla de cada sección de la columna de contenido, para el índice de un tour. */

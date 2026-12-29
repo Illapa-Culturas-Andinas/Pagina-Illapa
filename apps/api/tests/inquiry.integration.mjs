@@ -551,3 +551,66 @@ test('límites con PostgreSQL real: la cuenta es de todas las réplicas, las ven
     await pool.end()
   }
 })
+
+test('leads con PostgreSQL real: el CRM los lee una vez cada uno, en orden, con su tour de origen', async () => {
+  const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL })
+  let app
+  try {
+    await migrate(pool)
+    await pool.query('TRUNCATE inquiry.requests CASCADE')
+    const crmKey = 'c'.repeat(40)
+    app = await createApp(
+      readConfig({
+        INQUIRY_CAPTURE_ENABLED: 'true',
+        INQUIRY_SITE_IDS: 'site-en,site-es',
+        INQUIRY_ORIGINS: 'https://acme.example',
+        INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL,
+        INQUIRY_HASH_SECRET: 'h'.repeat(32),
+        INQUIRY_RATE_LIMIT: '1000',
+        CRM_API_KEY: crmKey,
+      }),
+    )
+    const source = { path: '/tours/cusco/', title: 'Cusco 7 días', tour: true }
+    const send = (name, extra = {}, key = randomUUID()) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/inquiries',
+        headers: { origin: 'https://acme.example', 'idempotency-key': key },
+        payload: { siteId: 'site-es', name, email: 'a@example.test', message: 'Hola', website: '', ...extra },
+      })
+    const leads = async (query = '') => {
+      const response = await app.inject({ url: `/v1/leads${query}`, headers: { authorization: `Bearer ${crmKey}` } })
+      assert.equal(response.statusCode, 200, response.body)
+      return response.json()
+    }
+    const key = randomUUID()
+    assert.equal((await send('uno', { source }, key)).statusCode, 202)
+    assert.equal((await send('uno', { source }, key)).statusCode, 202)
+    assert.equal((await send('uno', { source: { ...source, tour: false } }, key)).statusCode, 409)
+    assert.equal((await send('dos')).statusCode, 202)
+    assert.equal((await send('tres', { siteId: 'site-en' })).statusCode, 202)
+    assert.deepEqual(await leads(), { version: '1', items: [], next: null, more: false }, 'margen de un minuto')
+
+    // Dos con la misma fecha, y las tres dentro del mismo milisegundo: ninguna se repite ni se salta.
+    await pool.query(`UPDATE inquiry.requests SET created_at = '2026-01-01T00:00:00.123456Z'::timestamptz
+      + CASE WHEN payload->>'name' = 'uno' THEN interval '0' ELSE interval '3 microseconds' END`)
+    const seen = []
+    let page = await leads('?limit=1')
+    assert.deepEqual([page.items[0].name, page.items[0].source], ['uno', source])
+    for (;;) {
+      seen.push(...page.items)
+      if (!page.more) break
+      page = await leads(`?limit=1&after=${page.next}`)
+    }
+    assert.deepEqual(seen.map(lead => lead.name).sort(), ['dos', 'tres', 'uno'])
+    assert.equal(seen.find(lead => lead.name === 'dos').source, null)
+    assert.deepEqual((await leads(`?after=${page.next}`)).next, page.next)
+    assert.deepEqual(
+      (await leads('?siteId=site-en')).items.map(lead => lead.name),
+      ['tres'],
+    )
+  } finally {
+    await app?.close()
+    await pool.end()
+  }
+})

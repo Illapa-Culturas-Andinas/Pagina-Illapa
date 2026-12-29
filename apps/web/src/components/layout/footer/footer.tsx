@@ -1,5 +1,6 @@
 import type { PublicSite } from '@platform/contracts/content'
 import type { Messages } from '../../../lib/messages'
+import { hrefOf } from '../../../lib/site'
 import { externalProps } from '../../ui/action'
 import { Icon } from '../../ui/icon'
 import { Picture } from '../../ui/picture'
@@ -24,7 +25,7 @@ export function Footer({ site, text }: { site: PublicSite; text: Messages }) {
             <ul className="site-footer__links">
               {column.links.map((link, position) => (
                 <li key={position}>
-                  <a href={link.url} {...externalProps(link.url)}>
+                  <a href={hrefOf(link.url)} {...externalProps(link.url)}>
                     {link.label}
                   </a>
                 </li>

@@ -736,32 +736,38 @@ export interface Page {
     reviewedAt?: string | null;
   };
   seo?: {
+    /**
+     * Up to about 60 characters shows in full on Google. Used as written; when empty, the page title plus the brand is used.
+     */
     title?: string | null;
+    /**
+     * Up to about 155 characters shows in full on Google.
+     */
     description?: string | null;
     noindex?: boolean | null;
   };
   site: number | Site;
-  home?: boolean | null;
+  /**
+   * If your site requires approval, an administrator will publish the page.
+   */
+  reviewRequested?: boolean | null;
   category?: (number | null) | Category;
-  /**
-   * The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.
-   */
-  categoryIndex?: boolean | null;
-  /**
-   * Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.
-   */
-  topics?: (number | Category)[] | null;
   /**
    * Generated from the title when left empty.
    */
   slug?: string | null;
   path?: string | null;
   /**
-   * If your site requires approval, an administrator will publish the page.
+   * Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.
    */
-  reviewRequested?: boolean | null;
-  translationKey?: string | null;
+  topics?: (number | Category)[] | null;
   publishedAt?: string | null;
+  home?: boolean | null;
+  /**
+   * The page takes the address of the category (for example /destinations/cusco/) and replaces its automatic listing.
+   */
+  categoryIndex?: boolean | null;
+  translationKey?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -782,36 +788,38 @@ export interface Template {
   key?: string | null;
   description?: string | null;
   /**
-   * Drag to change the order. Removing a component removes it from every page of this template.
+   * Drag to change the order. Removing a component removes it from every page of this template. With none, each page arranges its own.
    */
-  slots: {
-    component:
-      | 'hero'
-      | 'rich-text'
-      | 'stats'
-      | 'logos'
-      | 'features'
-      | 'page-cards'
-      | 'cta'
-      | 'tour-facts'
-      | 'list'
-      | 'itinerary'
-      | 'includes'
-      | 'gallery'
-      | 'faq'
-      | 'image'
-      | 'contact'
-      | 'testimonials'
-      | 'pricing'
-      | 'map'
-      | 'video'
-      | 'table'
-      | 'data-list'
-      | 'team'
-      | 'campaigns'
-      | 'reviews';
-    id?: string | null;
-  }[];
+  slots?:
+    | {
+        component:
+          | 'hero'
+          | 'rich-text'
+          | 'stats'
+          | 'logos'
+          | 'features'
+          | 'page-cards'
+          | 'cta'
+          | 'tour-facts'
+          | 'list'
+          | 'itinerary'
+          | 'includes'
+          | 'gallery'
+          | 'faq'
+          | 'image'
+          | 'contact'
+          | 'testimonials'
+          | 'pricing'
+          | 'map'
+          | 'video'
+          | 'table'
+          | 'data-list'
+          | 'team'
+          | 'campaigns'
+          | 'reviews';
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -873,15 +881,24 @@ export interface User {
   id: number;
   name: string;
   /**
-   * Administrators manage the whole platform. Editors create and publish content on their assigned sites.
+   * Administrators manage the whole platform; only the main administrator can change or delete another one. Editors create and publish content on their assigned sites.
    */
   role: 'admin' | 'editor';
+  /**
+   * The only account that manages the other administrators. Nobody can delete it.
+   */
+  principal?: boolean | null;
+  /**
+   * When this person proved the mailbox is theirs, with the code from their first sign-in. Empty: not yet.
+   */
+  emailVerifiedAt?: string | null;
   /**
    * Sites this editor can work on.
    */
   sites?: (number | Site)[] | null;
   totpSecret?: string | null;
   totpEnabled?: boolean | null;
+  emailCodeEnabled?: boolean | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1736,15 +1753,15 @@ export interface PagesSelect<T extends boolean = true> {
         noindex?: T;
       };
   site?: T;
-  home?: T;
+  reviewRequested?: T;
   category?: T;
-  categoryIndex?: T;
-  topics?: T;
   slug?: T;
   path?: T;
-  reviewRequested?: T;
-  translationKey?: T;
+  topics?: T;
   publishedAt?: T;
+  home?: T;
+  categoryIndex?: T;
+  translationKey?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -1851,9 +1868,12 @@ export interface RedirectsSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  principal?: T;
+  emailVerifiedAt?: T;
   sites?: T;
   totpSecret?: T;
   totpEnabled?: T;
+  emailCodeEnabled?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

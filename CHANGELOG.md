@@ -8,6 +8,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Los textos importados que enlazaban la versión de otro idioma llevan a la del propio, y una página oculta a los buscadores deja de declararse como traducción de otra (`hreflang`).
+- El importador de WordPress aplica `correcciones.json`: títulos y descripciones que faltaban, enlaces rotos y coordenadas de los mapas (`docs/MIGRACION.md`).
+- Las webs pueden vivir en un alojamiento con cPanel y Node.js, separadas del CMS y la API: cada publicación las instala por SSH, comprueba que responden y vuelve a la versión anterior si no (`docs/OPERACION.md`).
+- Los datos para buscadores y asistentes de IA presentan los dominios de todos los mercados como la misma agencia, con su razón social y su RUC, y cada tour y artículo remite a ella.
+- Un mercado puede publicarse en una carpeta de un dominio compartido (`/es/`), con su propia imagen de la web (`docs/OPERACION.md`).
+- Importador del contenido de WordPress: copia lo publicado y crea cada página con su misma ruta, textos, imágenes, fechas, idiomas y datos para buscadores (`docs/MIGRACION.md`).
+- El importador también trae las páginas hechas con el constructor visual: portadas, menú y pie, fichas de tour como componentes (precio, itinerario, incluidos, preguntas), listados, legales, proyectos y libro de reclamaciones. Los artículos y atractivos ofrecen tours relacionados.
+- Una plantilla sin componentes deja que cada página componga los suyos.
+- Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
+- La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas. Admite direcciones antiguas con acentos (`/atrações/`).
+- Leads para el CRM: `GET /v1/leads` entrega cada consulta con su mercado y la página o el tour desde el que se escribió. Apagado mientras no se defina `CRM_API_KEY` (`docs/integraciones/crm.md`). El tour de origen se ve también en «Consultas» y en el correo a ventas.
+- El asistente crea páginas nuevas y lleva páginas a otro mercado, traducidas, siempre como borrador.
+- Verificación en dos pasos por correo, además de la aplicación de autenticación, y `TWO_FACTOR_REQUIRED` para exigirla a todas las cuentas del panel. Guía para enviar desde un buzón de cPanel en `docs/integraciones/correo.md`.
+- Administrador principal: el único que modifica o elimina a otros administradores, y al que nadie puede eliminar. Se fija con `PRINCIPAL_ADMIN_EMAIL`, que crea su cuenta y le envía el enlace para elegir contraseña.
+- Alta de cuentas: se rechazan los correos cuyo dominio no existe o no recibe mensajes, y la persona valida su buzón con un código en su primer acceso («Correo validado»).
+- El despliegue configura el correo saliente del servidor: los datos del buzón salen de `infrastructure/release/correo.production.env` y su contraseña, del secreto `PRODUCTION_SMTP_PASSWORD`.
+- Comprobación contra robots en la cotización y el libro de reclamaciones (Cloudflare Turnstile), apagada mientras no se definan `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` (`docs/integraciones/turnstile.md`).
+- Solicitud de cotización en dos pasos, con fecha, viajeros y resumen al enviar.
 - Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
 - Servidor compartido: puertos locales configurables (`CMS_PORT`, `API_PORT`, `WEB_*_PORT`), publicación de
   solo la web en inglés (`compose.solo-en.yaml`) y proxies de confianza de la API desde el `.env`.
@@ -34,9 +52,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Un despliegue de la web por mercado (#31).
 - Escaneo de seguridad en el CI (dependencias, secretos e imágenes), Dependabot y documentos de
   gobernanza.
+- Rediseño de la web: tipografía, espacios, cabecera, pie y tarjetas de 320 a 2560 px, menú con botón de cerrar, y listado del blog con buscador, tours y destinos al lado.
+- Los tours cuyo botón de reserva lleva a WhatsApp calculan el total por fecha, adultos y niños y envían la solicitud escrita.
+- El formulario de contacto pide la cotización en dos pasos (viaje y datos de contacto) y guarda la página o el tour desde el que se escribe. Con las claves de Turnstile, los formularios públicos rechazan los envíos de robots; sin ellas, funciona igual.
+- Páginas de experiencias, selecciones de tours y campañas con fecha de salida fija, migas de pan por sección e índice en las guías largas.
 
 ### Cambiado
 
+- Las tarjetas automáticas muestran primero lo más afín a la página (temas en común, título y lugares por los que pasa el tour) y, si se limitan a una plantilla y nada es afín, ofrecen unas pocas: ningún artículo se queda sin enlaces a tours.
+- El título para buscadores que escribe el editor se usa tal cual, sin añadirle la marca, y admite hasta 160 caracteres; la descripción, hasta 400.
+- Un slug escrito a mano se respeta entero (hasta 200 caracteres); antes se recortaba a 80. El que sale del título sigue limitado a 80.
+- Panel del CMS más fácil de recorrer: menú lateral por tareas, siempre visible en portátiles, con accesos directos a tours, destinos y artículos; inicio con botones para crear, lo pendiente y lo último editado; filtros de un clic y estados con color en la lista de páginas; columna derecha de la página agrupada; y selector de sitio también en Consultas, Reclamaciones y Asistente.
 - El asistente se despliega con OpenAI o con Anthropic (`ASSISTANT_MODEL`, `OPENAI_API_KEY` o `ANTHROPIC_API_KEY`, `ASSISTANT_TEMPERATURE`). Sin clave el asistente no arranca: se añade a `COMPOSE_FILE` solo con la clave definida.
 - TypeScript 7.1 compila y comprueba los tipos (`tsc`, también el chequeo de `next build`). La API de TypeScript 6 sigue instalada como `typescript` para typescript-eslint y openapi-typescript, que aún no admiten TypeScript 7.
 - Node 26.15.1 (LTS) en las imágenes, el CI y el desarrollo. Node 26 ya no incluye corepack: las imágenes instalan una versión exacta de pnpm, con su SHA-512 comprobado.
@@ -52,6 +78,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- El menú ya no se sale de la pantalla en español a 1280 píxeles de ancho.
+- El itinerario y las respuestas de las preguntas respetan los saltos de línea del editor.
+- `robots.txt` se genera al pedirlo. Antes quedaba fijado al construir la imagen, cerrado a los buscadores aunque se abriera la indexación.
+- Copiar a otro sitio una página publicada que tenía un borrador pendiente la quitaba de la web; ahora la original no cambia.
 - La firma y la comprobación de firma de las imágenes usan la sesión del registro: contra un registro privado fallaban por falta de credenciales.
 - El botón flotante de WhatsApp incluye su texto visible en el nombre que leen los lectores de pantalla y el control por voz (WCAG 2.5.3).
 - Un robot que pedía muchas direcciones distintas agotaba el cupo de lecturas del CMS y dejaba las tres webs sin contenido durante un minuto: las webs se identifican ahora ante el CMS (`CMS_READER_SECRET`) y cada una limita las páginas por visitante (`WEB_RATE_LIMIT`).
