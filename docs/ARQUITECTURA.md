@@ -38,7 +38,9 @@ El sitio combina **silos semánticos**, **grupos de temas** (_topic clusters_) y
 
 Los pilares son categorías del CMS, no código: la siembra los define en `apps/cms/seed/content/sections.ts`. La web solo reconoce la dirección de las secciones de artículos (la guía y «Viaje responsable»), para darles su propio listado (`hasArticles` en `components/page/layout.ts`): si cambia ese slug, hay que añadirlo allí.
 
-Fuera de los pilares quedan las páginas de marca (`/viaje-responsable/`, con lo que la empresa hace por el ambiente y las comunidades) y las selecciones de tours.
+Fuera de los pilares quedan las páginas de marca (`/viaje-responsable/`, con lo que la empresa hace por el ambiente y las comunidades).
+
+Las selecciones de tours y la página de campañas pertenecen al pilar de tours, pero con dirección propia: si fueran páginas de su categoría, saldrían en el listado como si fueran un tour. Lo que las une al pilar es el submenú, del que también salen sus migas.
 
 **Una página, una dirección.** Todos los tours cuelgan directamente de su pilar. La experiencia de un tour es un **tema**, no una subcarpeta: así `/tours-peru/trekking/` no compite en los buscadores con `/experiencias/trekking/`.
 
@@ -54,6 +56,7 @@ Cada tipo de página es una plantilla, y la web decide su maquetación (`compone
 | Guía, cultura, festividad  | `/guia-de-viaje/mal-de-altura-en-cusco/` | Página de la categoría de la guía                                                                                   |
 | Guía pilar                 | `/guia-de-viaje/machu-picchu/`           | Artículo de la guía que resume un tema y enlaza a los demás; con cuatro títulos o más, la web le pone un índice     |
 | Selección de tours         | `/tours-machu-picchu/`                   | Página sin categoría, con la plantilla «Selección de tours» y el lugar como único tema                              |
+| Campañas                   | `/ofertas-tours-peru/`                   | Página sin categoría, con la plantilla «Campañas» y los lugares de sus campañas como temas                          |
 
 **Grupos de temas.** Machu Picchu y Cusco ya están completos. Con Machu Picchu como ejemplo: Cada página responde a una intención distinta, con su propio título, y no repite a las demás:
 
@@ -69,7 +72,9 @@ Una selección de tours solo se crea si hay demanda y varios tours que comparar.
 
 En la siembra, la estructura es común (`apps/cms/seed/content/clusters.ts`) y cada grupo es un archivo de contenido (`machu-picchu.ts`, `cusco.ts`). Para añadir otro: su archivo, su dirección y su cierre de artículo en `sections.ts`, y su nombre en `index.ts`.
 
-**Migas de pan.** Salen en todas las páginas menos la portada: pilar, categoría y página (`apps/web/src/lib/trail.ts`). El pilar se deduce del menú principal, así que un pilar que se quite del menú desaparece de las migas. Los datos estructurados usan el mismo camino.
+**Campañas.** Una campaña dura semanas; su página, siempre. Todas viven en una sola dirección fija por mercado, que conserva sus enlaces y su posición cuando una termina: no se crea una página por campaña. A ella llevan el menú de tours, el pie, las selecciones de tours y los destinos con campaña; ella lleva a los tours con fecha libre, a las guías y a sus destinos. El botón «Ver detalles» de cada campaña abre la página que explica ese viaje, no el listado general. En la siembra: `apps/cms/seed/content/campaigns.ts`.
+
+**Migas de pan.** Salen en todas las páginas menos la portada: pilar, categoría y página (`apps/web/src/lib/trail.ts`). El pilar se deduce del menú principal (por la dirección de la página o por estar en su submenú), así que un pilar que se quite del menú desaparece de las migas. Los datos estructurados usan el mismo camino.
 
 **Enlazado entre pilares.** Una página tiene una categoría (que forma su dirección) y **temas**: otras categorías con las que se relaciona, que no tocan la dirección. De ahí salen casi todos los enlaces:
 

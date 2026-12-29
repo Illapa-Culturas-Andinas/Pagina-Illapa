@@ -62,6 +62,8 @@ El componente **Campañas** muestra paquetes con salida fija. De cada uno se rel
 
 Solo el nombre es obligatorio: lo que se deja vacío no aparece. Una campaña **no se oculta sola cuando pasa su fecha de salida**: hay que quitarla o actualizarla.
 
+Las campañas están en dos sitios: la portada y la página de campañas (`/ofertas-tours-peru/`). Son dos componentes, así que **añadir, cambiar o quitar una campaña se hace en ambos**. La página no se borra ni cambia de dirección aunque no haya campañas: sin ellas, sigue mostrando los tours con fecha libre. En «Ver detalles» se pone la página que explica el viaje: su tour, una selección de tours o su destino.
+
 ## Asistente de contenidos
 
 El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla.
