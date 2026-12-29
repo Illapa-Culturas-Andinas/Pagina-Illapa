@@ -62,7 +62,9 @@ El componente **Campañas** muestra paquetes con salida fija. De cada uno se rel
 
 Solo el nombre es obligatorio: lo que se deja vacío no aparece. Una campaña **no se oculta sola cuando pasa su fecha de salida**: hay que quitarla o actualizarla.
 
-Las campañas están en dos sitios: la portada y la página de campañas (`/ofertas-tours-peru/`). Son dos componentes, así que **añadir, cambiar o quitar una campaña se hace en ambos**. La página no se borra ni cambia de dirección aunque no haya campañas: sin ellas, sigue mostrando los tours con fecha libre. En «Ver detalles» se pone la página que explica el viaje: su tour, una selección de tours o su destino.
+Las campañas están en dos sitios: la portada y la página de campañas (`/ofertas-tours-peru/`). Son dos componentes, así que **añadir, cambiar o quitar una campaña se hace en ambos**. La página no se borra ni cambia de dirección aunque no haya campañas: sin ellas, sigue mostrando los tours con fecha libre. En «Ver detalles» se pone la ficha de la campaña.
+
+La ficha se crea con la plantilla **Campaña** y la categoría de campañas. Es igual a la de un tour, salvo en **Precios**: se deja un solo precio y en «Concepto» se escribe la fecha («Del 25 de marzo al 3 de abril de 2027»); la web la muestra fija en lugar del calendario. La dirección va sin el año: para la salida siguiente se actualiza la misma ficha.
 
 ## Asistente de contenidos
 

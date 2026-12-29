@@ -46,17 +46,17 @@ Las selecciones de tours y la página de campañas pertenecen al pilar de tours,
 
 Cada tipo de página es una plantilla, y la web decide su maquetación (`components/page/layout.ts`): portada, tour, listado o página pilar, listado de la guía, artículo (guía, atractivo, cultura, festividad y cualquier plantilla nueva) y página libre.
 
-| Tipo                       | Ejemplo de ruta                          | Cómo se forma                                                                                                       |
-| -------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Destino (página pilar)     | `/destinos/cusco/`                       | Página marcada como **portada de su categoría**: ocupa la dirección de la categoría                                 |
-| Experiencia (página pilar) | `/experiencias/trekking/`                | Igual que un destino, con la plantilla «Experiencia»                                                                |
-| Atractivo                  | `/destinos/cusco/sacsayhuaman/`          | Página de la categoría del destino                                                                                  |
-| Tour                       | `/tours-peru/camino-inca-2-dias/`        | Página de la categoría de tours, con sus destinos y experiencias como temas                                         |
-| Listado                    | `/tours-peru/`                           | Automático: las páginas de la categoría y de sus subcategorías, y las que la llevan como tema; paginado (`?page=2`) |
-| Guía, cultura, festividad  | `/guia-de-viaje/mal-de-altura-en-cusco/` | Página de la categoría de la guía                                                                                   |
-| Guía pilar                 | `/guia-de-viaje/machu-picchu/`           | Artículo de la guía que resume un tema y enlaza a los demás; con cuatro títulos o más, la web le pone un índice     |
-| Selección de tours         | `/tours-machu-picchu/`                   | Página sin categoría, con la plantilla «Selección de tours» y el lugar como único tema                              |
-| Campañas                   | `/ofertas-tours-peru/`                   | Página sin categoría, con la plantilla «Campañas» y los lugares de sus campañas como temas                          |
+| Tipo                       | Ejemplo de ruta                          | Cómo se forma                                                                                                              |
+| -------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Destino (página pilar)     | `/destinos/cusco/`                       | Página marcada como **portada de su categoría**: ocupa la dirección de la categoría                                        |
+| Experiencia (página pilar) | `/experiencias/trekking/`                | Igual que un destino, con la plantilla «Experiencia»                                                                       |
+| Atractivo                  | `/destinos/cusco/sacsayhuaman/`          | Página de la categoría del destino                                                                                         |
+| Tour                       | `/tours-peru/camino-inca-2-dias/`        | Página de la categoría de tours, con sus destinos y experiencias como temas                                                |
+| Listado                    | `/tours-peru/`                           | Automático: las páginas de la categoría y de sus subcategorías, y las que la llevan como tema; paginado (`?page=2`)        |
+| Guía, cultura, festividad  | `/guia-de-viaje/mal-de-altura-en-cusco/` | Página de la categoría de la guía                                                                                          |
+| Guía pilar                 | `/guia-de-viaje/machu-picchu/`           | Artículo de la guía que resume un tema y enlaza a los demás; con cuatro títulos o más, la web le pone un índice            |
+| Selección de tours         | `/tours-machu-picchu/`                   | Página sin categoría, con la plantilla «Selección de tours» y el lugar como único tema                                     |
+| Campañas                   | `/ofertas-tours-peru/`                   | Portada de la categoría «Campañas», con los lugares de sus campañas como temas; cada salida es una página de esa categoría |
 
 **Grupos de temas.** Machu Picchu y Cusco ya están completos. Con Machu Picchu como ejemplo: Cada página responde a una intención distinta, con su propio título, y no repite a las demás:
 
@@ -72,7 +72,7 @@ Una selección de tours solo se crea si hay demanda y varios tours que comparar.
 
 En la siembra, la estructura es común (`apps/cms/seed/content/clusters.ts`) y cada grupo es un archivo de contenido (`machu-picchu.ts`, `cusco.ts`). Para añadir otro: su archivo, su dirección y su cierre de artículo en `sections.ts`, y su nombre en `index.ts`.
 
-**Campañas.** Una campaña dura semanas; su página, siempre. Todas viven en una sola dirección fija por mercado, que conserva sus enlaces y su posición cuando una termina: no se crea una página por campaña. A ella llevan el menú de tours, el pie, las selecciones de tours y los destinos con campaña; ella lleva a los tours con fecha libre, a las guías y a sus destinos. El botón «Ver detalles» de cada campaña abre la página que explica ese viaje, no el listado general. En la siembra: `apps/cms/seed/content/campaigns.ts`.
+**Campañas.** Una campaña dura semanas; su página, siempre. Todas viven en una sola dirección fija por mercado, que conserva sus enlaces y su posición cuando una termina. Esa página es la portada de la categoría «Campañas», y de ella cuelga una ficha por salida (`/ofertas-tours-peru/semana-santa/`), con la plantilla «Campaña»: la de un tour, pero con la fecha puesta en lugar del calendario. La dirección no lleva el año, para reutilizarla en la salida siguiente. A ella llevan el menú de tours, el pie, las selecciones de tours y los destinos con campaña; ella lleva a los tours con fecha libre, a las guías y a sus destinos. El botón «Ver detalles» de cada campaña abre su ficha. En la siembra: `campaigns.ts` (página y tarjetas) y `departures.ts` (salidas), en `apps/cms/seed/content/`.
 
 **Migas de pan.** Salen en todas las páginas menos la portada: pilar, categoría y página (`apps/web/src/lib/trail.ts`). El pilar se deduce del menú principal (por la dirección de la página o por estar en su submenú), así que un pilar que se quite del menú desaparece de las migas. Los datos estructurados usan el mismo camino.
 
