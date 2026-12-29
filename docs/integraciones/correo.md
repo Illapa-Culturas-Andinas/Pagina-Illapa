@@ -31,10 +31,10 @@ Envíe desde el proveedor que ya recibe el correo del dominio (el que dice su re
 
 El `.env` de verdad vive solo en el servidor y no se sube al repositorio. Para no editarlo a mano, el despliegue lo completa con dos piezas:
 
-- `infrastructure/release/correo.production.env`: servidor, puerto, buzón y remitente, con su historial en el repositorio, y el correo del administrador principal (`PRINCIPAL_ADMIN_EMAIL`). Nunca la contraseña.
-- El secreto `PRODUCTION_SMTP_PASSWORD` del repositorio, en GitHub: Settings → Secrets and variables → Actions → «New repository secret». Sin comillas simples ni barras invertidas.
+- `infrastructure/release/correo.<instancia>.env`, con el nombre de la carpeta de la instancia (`correo.illapa.env` para `/srv/illapa`): servidor, puerto, buzón y remitente, con su historial en el repositorio. Nunca la contraseña.
+- El secreto `PRODUCTION_SMTP_PASSWORD` del repositorio, en GitHub: Settings → Secrets and variables → Actions → «New repository secret». Sin comillas simples ni barras invertidas. Igual, y opcional, `PRODUCTION_PRINCIPAL_ADMIN_EMAIL`: el correo del administrador principal, que no se escribe en un repositorio público.
 
-Con el secreto creado, cada despliegue escribe las cinco variables `SMTP_*` en el `.env` de cada instancia de `PRODUCTION_SSH_PATH` y sustituye las que hubiera; lo demás no cambia. Sin el secreto no se toca el correo del servidor. Si la versión no arranca sana, vuelve también el correo anterior. Para aplicar una contraseña nueva sin esperar a un cambio en `main`: Actions → Publicación → «Run workflow» con la versión en marcha. El segundo servidor usa `correo.staging.env` y `STAGING_SMTP_PASSWORD`, si existen.
+Con el secreto creado, cada despliegue escribe las cinco variables `SMTP_*` en el `.env` de las instancias que tienen archivo y sustituye las que hubiera; lo demás no cambia. Cada instancia es una marca: la que no tiene archivo no se toca, y la que lo tiene con `SMTP_HOST` vacío queda sin correo. Sin el secreto no se toca el correo del servidor. Si la versión no arranca sana, vuelve también el correo anterior. Para aplicar una contraseña nueva sin esperar a un cambio en `main`: Actions → Publicación → «Run workflow» con la versión en marcha. El segundo servidor usa `STAGING_SMTP_PASSWORD`, si existe.
 
 ### Con un buzón del hosting (cPanel)
 

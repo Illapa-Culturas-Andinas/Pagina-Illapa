@@ -239,7 +239,7 @@ Un cambio en `infrastructure/proxy/Caddyfile` necesita además `docker compose r
 
 ### Administrador principal
 
-Ponga su correo en `PRINCIPAL_ADMIN_EMAIL` (en `infrastructure/release/correo.production.env` o en el `.env` del servidor) y reinicie el CMS. Si la cuenta no existe, se crea y le llega un enlace para elegir contraseña, válido una hora; pasado ese tiempo, «¿Olvidó su contraseña?» envía otro. El principal anterior queda como administrador normal: el nuevo puede eliminarlo desde Usuarios. Para nombrar a otra persona, cambie la variable. Si el principal pierde su aplicación de autenticación, quítesela en la base:
+Ponga su correo en `PRINCIPAL_ADMIN_EMAIL` (en el `.env` del servidor, o con el secreto `PRODUCTION_PRINCIPAL_ADMIN_EMAIL` de GitHub y un despliegue) y reinicie el CMS. Si la cuenta no existe, se crea y le llega un enlace para elegir contraseña, válido una hora; pasado ese tiempo, «¿Olvidó su contraseña?» envía otro. El principal anterior queda como administrador normal: el nuevo puede eliminarlo desde Usuarios. Para nombrar a otra persona, cambie la variable. Si el principal pierde su aplicación de autenticación, quítesela en la base:
 
 ```sql
 UPDATE users SET totp_enabled = false, totp_secret = NULL WHERE principal;
