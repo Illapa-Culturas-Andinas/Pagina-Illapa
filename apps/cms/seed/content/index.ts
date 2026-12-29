@@ -1,6 +1,7 @@
 import type { SiteLocale } from '@platform/contracts/content'
 import { experienceCategories, experienceHubs, experienceLabels } from './experiences.ts'
 import { guidePages } from './guides.ts'
+import { campaignsPage } from './campaigns.ts'
 import { sections } from './sections.ts'
 import { clusterPages } from './clusters.ts'
 import { cusco as cuscoCluster } from './cusco.ts'
@@ -53,14 +54,19 @@ export function contentFor(locale: SiteLocale): SeedContent {
   const destinationLinks = [first, { label: cusco.title, category: 'cusco' }, ...others]
   const tours = moreTours(p, common),
     guides = guidePages(p, commentsBlock(p))
-  // Grupos de temas completos: su selección de tours encabeza el menú de tours.
+  // El menú de tours: primero las páginas que ayudan a elegir (cada grupo de temas y las campañas) y luego los tours.
+  const campaigns = campaignsPage(p, common)
   const clusters = [machuPicchuCluster, cuscoCluster].map(content => clusterPages(p, common, content))
-  const bestSellers = [...clusters.map(cluster => cluster.tours), cusco7, ...tours.slice(0, 2), salkantay].map(
-    ({ key, title }) => ({
-      label: title,
-      page: key,
-    }),
-  )
+  const bestSellers = [
+    ...clusters.map(cluster => cluster.tours),
+    campaigns,
+    cusco7,
+    ...tours.slice(0, 2),
+    salkantay,
+  ].map(({ key, title }) => ({
+    label: title,
+    page: key,
+  }))
   return {
     tagline: p(
       t(
@@ -198,6 +204,7 @@ export function contentFor(locale: SiteLocale): SeedContent {
       ...tours,
       vistadome,
       whatToBring,
+      campaigns,
       ...clusters.flatMap(cluster => [cluster.guide, cluster.tours]),
       ...guides,
       ...storyPages(p, commentsBlock(p)),

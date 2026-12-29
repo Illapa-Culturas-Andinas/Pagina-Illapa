@@ -66,6 +66,13 @@ export const templates: { key: string; name: string; description: string; slots:
     slots: ['hero', 'rich-text', 'page-cards', 'table', 'page-cards', 'page-cards', 'faq'],
   },
   {
+    key: 'campaigns',
+    name: 'Campañas',
+    description:
+      'Página fija de ofertas: campañas activas con fecha de salida, y tours para quien prefiere otra fecha.',
+    slots: ['hero', 'campaigns', 'rich-text', 'page-cards', 'page-cards', 'page-cards', 'faq'],
+  },
+  {
     key: 'attraction',
     name: 'Atractivo',
     description: 'Ficha de un lugar: qué es, datos prácticos, mapa y tours que lo visitan.',

@@ -1,4 +1,5 @@
 import { t, type Localize, type SeedPage } from './types.ts'
+import { campaignItems } from './campaigns.ts'
 import { guideKeys } from './guides.ts'
 import { sectionUrl } from './sections.ts'
 import { storyItems } from './stories.ts'
@@ -89,57 +90,7 @@ export function home(p: Localize, common: Shared): SeedPage {
             'Saídas confirmadas com vagas limitadas.',
           ),
         ),
-        items: [
-          {
-            image: 'citadel',
-            badge: p(t('Offer', 'Oferta', 'Oferta')),
-            name: p(t('Machu Picchu & Sacred Valley', 'Machu Picchu y Valle Sagrado', 'Machu Picchu e Vale Sagrado')),
-            destinations: p(
-              t(
-                'Cusco · Sacred Valley · Machu Picchu',
-                'Cusco · Valle Sagrado · Machu Picchu',
-                'Cusco · Vale Sagrado · Machu Picchu',
-              ),
-            ),
-            days: 5,
-            nights: 4,
-            departure: '2027-03-15T12:00:00.000Z',
-            price: 890,
-            currency: 'USD',
-            modality: p(t('Group', 'Grupal', 'Em grupo')),
-            availability: p(t('6 spots left', 'Quedan 6 cupos', 'Restam 6 vagas')),
-            rating: 4.9,
-            included: [
-              { text: p(t('Hotels', 'Hoteles', 'Hotéis')) },
-              { text: p(t('Train', 'Tren', 'Trem')) },
-              { text: p(t('Guide', 'Guía', 'Guia')) },
-              { text: p(t('Entrance fees', 'Entradas', 'Ingressos')) },
-            ],
-            primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: whatsapp },
-            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: sectionUrl(p, 'tours') },
-          },
-          {
-            image: 'vinicunca',
-            badge: p(t('Last spots', 'Últimos cupos', 'Últimas vagas')),
-            name: p(t('Rainbow Mountain trek', 'Trekking a la Montaña de Colores', 'Trekking à Montanha Colorida')),
-            destinations: p(t('Cusco · Vinicunca', 'Cusco · Vinicunca', 'Cusco · Vinicunca')),
-            days: 3,
-            nights: 2,
-            departure: '2027-04-08T12:00:00.000Z',
-            price: 420,
-            currency: 'USD',
-            modality: p(t('Private', 'Privado', 'Privado')),
-            availability: p(t('2 spots left', 'Quedan 2 cupos', 'Restam 2 vagas')),
-            rating: 4.8,
-            included: [
-              { text: p(t('Transport', 'Transporte', 'Transporte')) },
-              { text: p(t('Meals', 'Comidas', 'Refeições')) },
-              { text: p(t('Guide', 'Guía', 'Guia')) },
-            ],
-            primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: whatsapp },
-            secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: sectionUrl(p, 'tours') },
-          },
-        ],
+        items: campaignItems(p, common),
       },
       {
         blockType: 'page-cards',
@@ -180,6 +131,7 @@ export function home(p: Localize, common: Shared): SeedPage {
         source: 'auto',
         autoFrom: 'category',
         autoCategory: 'trekking',
+        autoTemplate: 'tour',
         style: 'tours',
         layout: 'carousel',
         kicker: p(t('On foot', 'A pie', 'A pé')),
@@ -195,6 +147,7 @@ export function home(p: Localize, common: Shared): SeedPage {
         source: 'auto',
         autoFrom: 'category',
         autoCategory: 'cultural',
+        autoTemplate: 'tour',
         style: 'tours',
         layout: 'carousel',
         kicker: p(t('Living culture', 'Cultura viva', 'Cultura viva')),

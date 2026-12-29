@@ -143,9 +143,9 @@ export const cusco: ClusterContent = {
         'Para a cidade, o vale e Machu Picchu, escolha [Cusco em 6 dias](cusco-6) ou [em 7](cusco-7). Para caminhar, [Choquequirao](choquequirao-4) e [Salkantay](salkantay-4) levam 4 dias, e [Ausangate](ausangate-6), 6.',
       ),
       t(
-        'Before a trek, add a couple of days to acclimatize: the [Cusco travel guide](cusco-guide) explains how to organize them. If the citadel is your priority, go straight to the [Machu Picchu tours](machu-picchu-tours).',
-        'Antes de una caminata, sume un par de días para aclimatarse: la [guía de viaje a Cusco](cusco-guide) explica cómo organizarlos. Si su prioridad es la ciudadela, vaya directo a los [tours a Machu Picchu](machu-picchu-tours).',
-        'Antes de uma trilha, some uns dois dias para se aclimatar: o [guia de viagem a Cusco](cusco-guide) explica como organizá-los. Se sua prioridade é a cidadela, vá direto aos [passeios a Machu Picchu](machu-picchu-tours).',
+        'Before a trek, add a couple of days to acclimatize: the [Cusco travel guide](cusco-guide) explains how to organize them. If the citadel is your priority, go straight to the [Machu Picchu tours](machu-picchu-tours). For trips with a set date, see our [Peru tour deals](campaigns).',
+        'Antes de una caminata, sume un par de días para aclimatarse: la [guía de viaje a Cusco](cusco-guide) explica cómo organizarlos. Si su prioridad es la ciudadela, vaya directo a los [tours a Machu Picchu](machu-picchu-tours). Para viajes con fecha fija, vea nuestras [ofertas de tours en el Perú](campaigns).',
+        'Antes de uma trilha, some uns dois dias para se aclimatar: o [guia de viagem a Cusco](cusco-guide) explica como organizá-los. Se sua prioridade é a cidadela, vá direto aos [passeios a Machu Picchu](machu-picchu-tours). Para viagens com data fixa, veja nossas [ofertas de passeios no Peru](campaigns).',
       ),
     ],
     trips: t('Trips that start in Cusco', 'Viajes que empiezan en Cusco', 'Viagens que começam em Cusco'),

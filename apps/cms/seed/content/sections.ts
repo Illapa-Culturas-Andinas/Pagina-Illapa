@@ -25,6 +25,9 @@ export const tourHubs: Record<Cluster, T> = {
 }
 export const tourHubUrl = (p: Localize, cluster: Cluster) => `/${p(tourHubs[cluster])}/`
 
+/** Página de campañas: una sola dirección fija, aunque las campañas cambien. */
+export const campaignsSlug = t('peru-tour-deals', 'ofertas-tours-peru', 'ofertas-passeios-peru')
+
 /** Cierre de los artículos de un grupo: los enlaza con su guía pilar y con sus tours. */
 export const pillarNotes: Record<Cluster, T> = {
   'machu-picchu': t(

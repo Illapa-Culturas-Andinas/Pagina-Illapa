@@ -1,5 +1,6 @@
 import { experiencesBlock, guidesBlock } from './experiences.ts'
 import type { ImageKey } from './images.ts'
+import { sectionUrl } from './sections.ts'
 import type { Shared } from './shared.ts'
 import { t, type Localize, type SeedContent, type SeedPage, type T } from './types.ts'
 
@@ -155,6 +156,11 @@ const places: Place[] = [
       'Yes. Vinicunca is a full-day trip from Cusco: about three hours by road and a walk to a viewpoint at around 5,000 m. The path is not technical, but the altitude is demanding: spend at least two days in Cusco first.',
       'Sí. Vinicunca se visita en un día completo desde Cusco: unas tres horas por carretera y una caminata hasta un mirador a unos 5000 m. El camino no es técnico, pero la altura exige: pase antes al menos dos días en Cusco.',
       'Sim. Vinicunca é um passeio de dia inteiro a partir de Cusco: cerca de três horas de estrada e uma caminhada até um mirante a uns 5.000 m. O caminho não é técnico, mas a altitude exige: passe antes pelo menos dois dias em Cusco.',
+    ),
+    next: t(
+      'To go on a set date with everything arranged, see our [Peru tour deals](campaigns).',
+      'Para ir en una fecha fija y con todo organizado, vea nuestras [ofertas de tours en el Perú](campaigns).',
+      'Para ir em uma data fixa e com tudo organizado, veja nossas [ofertas de passeios no Peru](campaigns).',
     ),
     altitude: t('Around 5,000 m at the viewpoint', 'Unos 5000 m en el mirador', 'Cerca de 5.000 m no mirante'),
     season: dry,
@@ -434,6 +440,13 @@ const places: Place[] = [
     stay: t('3 days', '3 días', '3 dias'),
   },
 ]
+
+/** Dirección de un destino, para los botones que llevan a él. */
+export const placeUrl = (p: Localize, key: string) => {
+  const place = places.find(item => item.key === key)
+  if (!place) throw new Error(`Destino desconocido: ${key}`)
+  return `${sectionUrl(p, 'destinations')}${p(place.slug)}/`
+}
 
 /** Cada destino es una categoría propia: sus tours la llevan como tema y aparecen solos en su página. */
 export const placeCategories = (p: Localize): SeedContent['categories'] =>

@@ -155,9 +155,9 @@ export const machuPicchu: ClusterContent = {
         'Se quer chegar caminhando, a [Trilha Inca de 2 dias](inca-trail-2) é a mais curta e a [trilha de Salkantay](salkantay-4), a mais exigente. Se prefere conhecer mais da região, [Cusco em 7 dias](cusco-7) acrescenta o Vale Sagrado.',
       ),
       t(
-        'Still planning dates, tickets or trains? Start with the [Machu Picchu travel guide](machu-picchu-guide).',
-        '¿Aún está viendo fechas, entradas o trenes? Empiece por la [guía de viaje a Machu Picchu](machu-picchu-guide).',
-        'Ainda está vendo datas, ingressos ou trens? Comece pelo [guia de viagem a Machu Picchu](machu-picchu-guide).',
+        'Still planning dates, tickets or trains? Start with the [Machu Picchu travel guide](machu-picchu-guide). If you can travel on a set date, see our [Peru tour deals](campaigns).',
+        '¿Aún está viendo fechas, entradas o trenes? Empiece por la [guía de viaje a Machu Picchu](machu-picchu-guide). Si puede viajar en una fecha fija, vea nuestras [ofertas de tours en el Perú](campaigns).',
+        'Ainda está vendo datas, ingressos ou trens? Comece pelo [guia de viagem a Machu Picchu](machu-picchu-guide). Se pode viajar em uma data fixa, veja nossas [ofertas de passeios no Peru](campaigns).',
       ),
     ],
     trips: t('Trips to Machu Picchu', 'Viajes a Machu Picchu', 'Viagens a Machu Picchu'),
