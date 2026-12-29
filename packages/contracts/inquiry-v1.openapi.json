@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Illapa inquiry API (proposal)",
-    "version": "1.1.0",
-    "description": "Proposal (ADR-005). Capture is disabled by default and answers 503 capture_disabled. 1.0.1 documents behavior already implemented (replay, preflight, Retry-After) and changes none. 1.1.0 adds the optional source: the page the inquiry was written on."
+    "version": "1.2.0",
+    "description": "Proposal (ADR-005). Capture is disabled by default and answers 503 capture_disabled. 1.0.1 documents behavior already implemented (replay, preflight, Retry-After) and changes none. 1.1.0 adds the optional source: the page the inquiry was written on. 1.2.0 adds the optional Turnstile-Token header and the verification_failed code."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
       "options": {
         "operationId": "preflightInquiryV1",
         "summary": "Preflight an inquiry capture",
-        "description": "CORS preflight. It passes the same enablement, Origin allowlist and per process rate limit as the capture, and counts against that limit. Only POST with the Content-Type and Idempotency-Key request headers is allowed.",
+        "description": "CORS preflight. It passes the same enablement, Origin allowlist and per process rate limit as the capture, and counts against that limit. Only POST with the Content-Type, Idempotency-Key and Turnstile-Token request headers is allowed.",
         "parameters": [
           {
             "in": "header",
@@ -39,7 +39,7 @@
             "in": "header",
             "name": "Access-Control-Request-Headers",
             "required": false,
-            "description": "Comma separated, case insensitive subset of content-type and idempotency-key.",
+            "description": "Comma separated, case insensitive subset of content-type, idempotency-key and turnstile-token.",
             "schema": {
               "type": "string"
             }
@@ -65,7 +65,7 @@
               "Access-Control-Allow-Headers": {
                 "required": true,
                 "schema": {
-                  "const": "Content-Type, Idempotency-Key"
+                  "const": "Content-Type, Idempotency-Key, Turnstile-Token"
                 }
               }
             }
@@ -105,6 +105,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Turnstile-Token",
+            "required": false,
+            "description": "Single use proof that a person submits the form (Cloudflare Turnstile). Required when the service has it enabled; without a valid one the answer is 403 verification_failed.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
             }
           }
         ],
@@ -338,6 +348,7 @@
               "invalid_request",
               "origin_denied",
               "site_denied",
+              "verification_failed",
               "idempotency_conflict",
               "rate_limited",
               "capture_disabled",
@@ -381,7 +392,7 @@
         }
       },
       "Denied": {
-        "description": "Origin or site denied",
+        "description": "Origin or site denied, or human verification failed",
         "content": {
           "application/json": {
             "schema": {

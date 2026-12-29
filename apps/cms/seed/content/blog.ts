@@ -1,8 +1,10 @@
+import { toursBlock } from './experiences.ts'
+import { pillarNotes } from './sections.ts'
 import { line as text, t, type Localize, type SeedBlock, type SeedPage } from './types.ts'
 import type { Shared } from './shared.ts'
 
 /** Formulario de la barra lateral de un artículo. */
-const commentsBlock = (p: Localize): SeedBlock => ({
+export const commentsBlock = (p: Localize): SeedBlock => ({
   blockType: 'contact',
   kicker: p(t('Send us your', 'Envíenos sus', 'Envie-nos seus')),
   heading: p(t('Comments', 'Comentarios', 'Comentários')),
@@ -127,6 +129,7 @@ export function vistadome(p: Localize, common: Shared): SeedPage {
               t('Gourmet snack and live show', 'Snack gourmet y espectáculo en vivo', 'Lanche gourmet e show ao vivo'),
             ].map(p),
           },
+          p(pillarNotes['machu-picchu']),
         ],
       },
       {
@@ -169,6 +172,7 @@ export function vistadome(p: Localize, common: Shared): SeedPage {
       },
       {
         blockType: 'cta',
+        image: 'citadelMist',
         heading: p(
           t(
             'Train tickets are included in our Machu Picchu tours',
@@ -186,6 +190,7 @@ export function vistadome(p: Localize, common: Shared): SeedPage {
         heading: p(t('Keep reading', 'Siga leyendo', 'Continue lendo')),
         pages: ['what-to-bring'],
       },
+      toursBlock(p),
     ],
   }
   return page
@@ -254,10 +259,12 @@ export function whatToBring(p: Localize, common: Shared): SeedPage {
               'Mochilas grandes, tripés, drones, guarda-chuvas e garrafas plásticas descartáveis ficam de fora.',
             ),
           ),
+          p(pillarNotes['machu-picchu']),
         ],
       },
       {
         blockType: 'cta',
+        image: 'salkantayWide',
         heading: p(
           t(
             'Plan your visit with a local guide',
@@ -275,6 +282,7 @@ export function whatToBring(p: Localize, common: Shared): SeedPage {
         heading: p(t('Keep reading', 'Siga leyendo', 'Continue lendo')),
         pages: ['vistadome'],
       },
+      toursBlock(p),
     ],
   }
   return page

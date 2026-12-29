@@ -24,6 +24,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Administrador principal: el único que modifica o elimina a otros administradores, y al que nadie puede eliminar. Se fija con `PRINCIPAL_ADMIN_EMAIL`, que crea su cuenta y le envía el enlace para elegir contraseña.
 - Alta de cuentas: se rechazan los correos cuyo dominio no existe o no recibe mensajes, y la persona valida su buzón con un código en su primer acceso («Correo validado»).
 - El despliegue configura el correo saliente del servidor: los datos del buzón salen de `infrastructure/release/correo.production.env` y su contraseña, del secreto `PRODUCTION_SMTP_PASSWORD`.
+- Comprobación contra robots en la cotización y el libro de reclamaciones (Cloudflare Turnstile), apagada mientras no se definan `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` (`docs/integraciones/turnstile.md`).
+- Solicitud de cotización en dos pasos, con fecha, viajeros y resumen al enviar.
 - Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
 - Servidor compartido: puertos locales configurables (`CMS_PORT`, `API_PORT`, `WEB_*_PORT`), publicación de
   solo la web en inglés (`compose.solo-en.yaml`) y proxies de confianza de la API desde el `.env`.
@@ -52,6 +54,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   gobernanza.
 - Rediseño de la web: tipografía, espacios, cabecera, pie y tarjetas de 320 a 2560 px, menú con botón de cerrar, y listado del blog con buscador, tours y destinos al lado.
 - Los tours cuyo botón de reserva lleva a WhatsApp calculan el total por fecha, adultos y niños y envían la solicitud escrita.
+- El formulario de contacto pide la cotización en dos pasos (viaje y datos de contacto) y guarda la página o el tour desde el que se escribe. Con las claves de Turnstile, los formularios públicos rechazan los envíos de robots; sin ellas, funciona igual.
+- Páginas de experiencias, selecciones de tours y campañas con fecha de salida fija, migas de pan por sección e índice en las guías largas.
 
 ### Cambiado
 

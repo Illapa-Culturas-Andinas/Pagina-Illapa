@@ -50,6 +50,8 @@ export interface ApiConfig {
   /** Clave con la que el CRM lee los leads (32 caracteres o más). Sin ella, `GET /v1/leads` está apagado. */
   crmKey?: string
   reviews: ReviewsConfig
+  /** Comprobación contra robots de los formularios públicos (Cloudflare Turnstile). Sin clave, desactivada. */
+  turnstile?: { secret: string; url: string }
   telemetry: TelemetryConfig
 }
 
@@ -128,6 +130,12 @@ export function readConfig(env = process.env): ApiConfig {
       },
       dailyLimit: positive(env.REVIEWS_DAILY_LIMIT, 200)!,
     },
+    turnstile: env.TURNSTILE_SECRET_KEY?.trim()
+      ? {
+          secret: env.TURNSTILE_SECRET_KEY.trim(),
+          url: env.TURNSTILE_VERIFY_URL || 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+        }
+      : undefined,
     telemetry: {
       logLevel: env.LOG_LEVEL as LogLevel | undefined,
       metricsToken: (env.METRICS_TOKEN?.length ?? 0) >= 32 ? env.METRICS_TOKEN : undefined,
@@ -143,6 +151,7 @@ export function readConfig(env = process.env): ApiConfig {
     config.reviews.google?.url,
     config.reviews.tripadvisor?.url,
     config.telemetry.tracesUrl,
+    config.turnstile?.url,
   ]
   for (const url of [...config.webUrls, ...upstreams.filter(url => url !== undefined)])
     if (!['https:', 'http:'].includes(new URL(url).protocol)) throw new Error('Invalid inquiry configuration')

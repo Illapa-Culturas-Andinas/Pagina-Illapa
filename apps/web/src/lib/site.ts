@@ -29,6 +29,8 @@ export const hrefOf = (url: string) => {
 export const pathOf = (segments: readonly string[] = []) => (segments.length ? `/${segments.join('/')}/` : '/')
 /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp o correo. */
 export const apiUrl = () => withoutTrailingSlash(process.env.API_PUBLIC_URL ?? '') || undefined
+/** Clave pública de Cloudflare Turnstile; sin ella, los formularios no llevan comprobación contra robots. */
+export const turnstileKey = () => process.env.TURNSTILE_SITE_KEY?.trim() || undefined
 /** Dirección del CMS para el servidor de la web (red interna). */
 export const cmsBaseUrl = () => withoutTrailingSlash(process.env.CMS_BASE_URL || 'http://localhost:3001')
 /** Dirección del CMS que ve el navegador: de ahí salen las imágenes. */

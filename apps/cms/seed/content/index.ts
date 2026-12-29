@@ -1,9 +1,20 @@
 import type { SiteLocale } from '@platform/contracts/content'
-import { vistadome as vistadomePage, whatToBring as whatToBringPage } from './blog.ts'
+import { experienceCategories, experienceHubs, experienceLabels } from './experiences.ts'
+import { guidePages } from './guides.ts'
+import { campaignsPage } from './campaigns.ts'
+import { departurePages } from './departures.ts'
+import { campaignsSlug, sections } from './sections.ts'
+import { clusterPages } from './clusters.ts'
+import { cusco as cuscoCluster } from './cusco.ts'
+import { machuPicchu as machuPicchuCluster } from './machu-picchu.ts'
+import { storyPages } from './stories.ts'
+import { commentsBlock, vistadome as vistadomePage, whatToBring as whatToBringPage } from './blog.ts'
 import { whatsappUrl } from './company.ts'
 import { cuscoHub, sacsayhuaman } from './destinations.ts'
 import { home as homePage } from './home.ts'
+import { placeCategories, placeHubs } from './places.ts'
 import { shared } from './shared.ts'
+import { moreTours } from './more-tours.ts'
 import { cusco7 as cusco7Page, salkantay as salkantayPage } from './tours.ts'
 import { t, type SeedContent, type T } from './types.ts'
 
@@ -25,13 +36,38 @@ export function contentFor(locale: SiteLocale): SeedContent {
   const vistadome = vistadomePage(p, common)
   const whatToBring = whatToBringPage(p, common)
   const home = homePage(p, common)
+  const cusco = cuscoHub(p, common)
   const destinations = p(t('Destinations', 'Destinos', 'Destinos'))
-  // Los temas no cambian la dirección de la página: la enlazan sola desde su destino.
-  for (const page of [cusco7, salkantay, vistadome, whatToBring]) page.topics = ['cusco']
+  // Los temas no cambian la dirección de la página: la enlazan con sus destinos y experiencias.
+  vistadome.topics = ['machu-picchu', 'cusco']
+  whatToBring.topics = ['machu-picchu', 'inca-trail']
+  cusco7.topics = ['cultural', 'adventure', 'cusco', 'machu-picchu', 'sacred-valley', 'rainbow-mountain']
+  salkantay.topics = ['trekking', 'adventure', 'cusco', 'machu-picchu', 'salkantay', 'humantay']
 
-  const cultural = p(t('Cultural tours', 'Tours culturales', 'Passeios culturais')),
-    trekking = p(t('Trekking tours', 'Tours de trekking', 'Passeios de trekking'))
+  const experiences = p(t('Experiences', 'Experiencias', 'Experiências'))
+  const peruTours = p(t('Peru tours', 'Tours en el Perú', 'Passeios no Peru'))
+  const commitments = p(t('Responsible travel', 'Viaje responsable', 'Viagem responsável'))
   const guide = p(t('Travel guide', 'Guía de viaje', 'Guia de viagem'))
+  // Un submenú admite 12 enlaces: Choquequirao queda en el listado de destinos.
+  const [first, ...others] = placeCategories(p)
+    .filter(({ key }) => key !== 'choquequirao')
+    .map(({ key, title }) => ({ label: title, category: key }))
+  const destinationLinks = [first, { label: cusco.title, category: 'cusco' }, ...others]
+  const tours = moreTours(p, common),
+    guides = guidePages(p, commentsBlock(p))
+  // El menú de tours: primero las páginas que ayudan a elegir (cada grupo de temas y las campañas) y luego los tours.
+  const campaigns = campaignsPage(p, common)
+  const clusters = [machuPicchuCluster, cuscoCluster].map(content => clusterPages(p, common, content))
+  const bestSellers = [
+    ...clusters.map(cluster => cluster.tours),
+    campaigns,
+    cusco7,
+    ...tours.slice(0, 2),
+    salkantay,
+  ].map(({ key, title }) => ({
+    label: title,
+    page: key,
+  }))
   return {
     tagline: p(
       t(
@@ -43,8 +79,8 @@ export function contentFor(locale: SiteLocale): SeedContent {
     categories: [
       {
         key: 'tours',
-        title: p(t('Tours', 'Tours', 'Passeios')),
-        slug: 'tours',
+        title: peruTours,
+        slug: p(sections.tours),
         image: 'machuPicchu',
         description: p(
           t(
@@ -54,18 +90,32 @@ export function contentFor(locale: SiteLocale): SeedContent {
           ),
         ),
       },
+      // Las subcarpetas de tours de illapa.com. La experiencia de un tour sigue siendo un tema.
       {
-        key: 'cultural',
-        title: cultural,
-        slug: p(t('cultural', 'culturales', 'culturais')),
+        key: 'cultural-tours',
+        title: p(t('Cultural tours', 'Tours culturales', 'Passeios culturais')),
+        slug: p(t('cultural', 'culturales', 'cultural')),
         parent: 'tours',
         image: 'moray',
       },
-      { key: 'trekking', title: trekking, slug: 'trekking', parent: 'tours', image: 'citadel' },
+      {
+        key: 'trekking-tours',
+        title: p(t('Trekking tours', 'Tours de trekking', 'Passeios de trekking')),
+        slug: 'trekking',
+        parent: 'tours',
+        image: 'citadel',
+      },
+      {
+        key: 'packages',
+        title: p(t('Peru packages', 'Paquetes por el Perú', 'Pacotes pelo Peru')),
+        slug: p(t('packages', 'paquetes', 'pacotes')),
+        parent: 'tours',
+        image: 'machuPicchu',
+      },
       {
         key: 'destinations',
         title: destinations,
-        slug: p(t('destinations', 'destinos', 'destinos')),
+        slug: p(sections.destinations),
         image: 'machuPicchu',
         description: p(
           t(
@@ -76,10 +126,25 @@ export function contentFor(locale: SiteLocale): SeedContent {
         ),
       },
       { key: 'cusco', title: 'Cusco', slug: 'cusco', parent: 'destinations', image: 'cusco' },
+      ...placeCategories(p),
+      {
+        key: 'experiences',
+        title: experiences,
+        slug: p(sections.experiences),
+        image: 'incaTrail',
+        description: p(
+          t(
+            'Trekking, living culture and adventure: choose how you want to discover Peru.',
+            'Trekking, cultura viva y aventura: elija cómo quiere descubrir el Perú.',
+            'Trekking, cultura viva e aventura: escolha como quer descobrir o Peru.',
+          ),
+        ),
+      },
+      ...experienceCategories(p),
       {
         key: 'blog',
         title: guide,
-        slug: 'blog',
+        slug: p(sections.guide),
         image: 'moray',
         description: p(
           t(
@@ -89,16 +154,34 @@ export function contentFor(locale: SiteLocale): SeedContent {
           ),
         ),
       },
+      {
+        key: 'campaigns',
+        title: campaigns.title,
+        slug: p(campaignsSlug),
+        image: 'winaywayna',
+        description: campaigns.excerpt,
+      },
+      {
+        key: 'commitments',
+        title: commitments,
+        slug: p(sections.responsible),
+        image: 'treesPlanting',
+        description: p(
+          t(
+            'What we have done for the environment and the communities we work with.',
+            'Lo que hemos hecho por el ambiente y por las comunidades con las que trabajamos.',
+            'O que fizemos pelo meio ambiente e pelas comunidades com as quais trabalhamos.',
+          ),
+        ),
+      },
     ],
     menu: [
+      { label: destinations, category: 'destinations', children: destinationLinks },
+      { label: experiences, category: 'experiences', children: experienceLabels(p) },
       {
-        label: p(t('Tours', 'Tours', 'Passeios')),
-        url: '/tours/',
+        label: peruTours,
         category: 'tours',
-        children: [
-          { label: cusco7.title, page: 'cusco-7' },
-          { label: salkantay.title, page: 'salkantay-4' },
-        ],
+        children: bestSellers,
         image: 'citadel',
         text: p(
           t(
@@ -108,13 +191,10 @@ export function contentFor(locale: SiteLocale): SeedContent {
           ),
         ),
       },
-      { label: destinations, url: '', category: 'destinations', children: [{ label: 'Cusco', category: 'cusco' }] },
-      { label: cultural, url: '', category: 'cultural' },
-      { label: trekking, url: '', category: 'trekking' },
-      { label: guide, url: '', category: 'blog' },
+      { label: guide, category: 'blog' },
     ],
     secondaryMenu: [
-      { label: guide, category: 'blog' },
+      { label: commitments, category: 'commitments' },
       { label: p(t('All tours', 'Todos los tours', 'Todos os passeios')), category: 'tours' },
       { label: p(t('Contact us', 'Contáctenos', 'Fale conosco')), url: whatsappUrl },
     ],
@@ -134,23 +214,36 @@ export function contentFor(locale: SiteLocale): SeedContent {
           'ILLAPA CULTURAS ANDINAS INVERSIONES SRL · RUC 20526716397. Todos os direitos reservados.',
         ),
       ),
+      // Una columna por pilar: todas las páginas quedan a un clic de lo principal.
       columns: [
+        { title: destinations, links: destinationLinks.slice(0, 5) },
+        { title: experiences, links: experienceLabels(p) },
+        { title: peruTours, links: bestSellers.slice(0, 5) },
         {
-          title: p(t('Destinations', 'Destinos', 'Destinos')),
+          title: guide,
           links: [
-            { label: cultural, category: 'cultural' },
-            { label: trekking, category: 'trekking' },
-          ],
-        },
-        {
-          title: p(t('Useful information', 'Información útil', 'Informações úteis')),
-          links: [
-            { label: guide, category: 'blog' },
-            { label: vistadome.title, page: 'vistadome' },
+            ...guides.slice(0, 3).map(({ key, title }) => ({ label: title, page: key })),
+            { label: commitments, category: 'commitments' },
           ],
         },
       ],
     },
-    pages: [cusco7, salkantay, vistadome, whatToBring, sacsayhuaman(p, common), cuscoHub(p, common), home],
+    pages: [
+      cusco7,
+      salkantay,
+      ...tours,
+      vistadome,
+      whatToBring,
+      campaigns,
+      ...departurePages(p, common),
+      ...clusters.flatMap(cluster => [cluster.guide, cluster.tours]),
+      ...guides,
+      ...storyPages(p, commentsBlock(p)),
+      sacsayhuaman(p, common),
+      cusco,
+      ...placeHubs(p, common),
+      ...experienceHubs(p, common),
+      home,
+    ],
   }
 }

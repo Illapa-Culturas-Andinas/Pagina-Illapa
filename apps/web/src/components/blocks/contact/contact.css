@@ -91,6 +91,11 @@
     color: var(--muted);
   }
 
+  /* En el segundo paso y al terminar, la introducción cede su sitio al formulario. */
+  .contact--aside .contact__card:has([data-step='2'], .quote--sent) .contact__text {
+    display: none;
+  }
+
   /* En la barra lateral, si la pantalla es baja, el mismo diseño con menos aire: así el botón
    * queda a la vista mientras se lee la página. */
   @media (width >= 62rem) and (height < 64rem) {
@@ -127,7 +132,13 @@
       line-height: 1.4;
     }
 
-    .contact--aside .inquiry-form {
+    /* El precio ya está en la portada y en su sección: el segundo paso necesita ese alto. */
+    .contact--aside .contact__card:has([data-step='2'], .quote--sent) .contact__price,
+    .contact--aside .contact__card:has([data-step='2'] :is(.quote__problem, [data-asking])) .contact__advisor {
+      display: none;
+    }
+
+    .contact--aside .quote {
       gap: clamp(0.5rem, 1.4vh, 1rem);
     }
 
@@ -147,15 +158,6 @@
       padding-block: 0.5rem;
     }
 
-    /* La ayuda del mensaje repite el texto de la tarjeta: queda solo para lectores de pantalla. */
-    .contact--aside .contact__text ~ .inquiry-form .inquiry-form__hint {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-
     .contact--aside .button {
       min-height: clamp(var(--tap), 5.4vh, 3rem);
       padding-block: 0.6rem;
@@ -164,7 +166,8 @@
 
   /* Laptop de pantalla muy baja: el texto cede su sitio al botón. */
   @media (width >= 62rem) and (height < 44rem) {
-    .contact--aside .contact__text {
+    .contact--aside .contact__text,
+    .contact--aside .contact__card:has([data-step='2'], .quote--sent) .contact__advisor {
       display: none;
     }
   }

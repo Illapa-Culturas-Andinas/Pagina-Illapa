@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { PageCard } from '@platform/contracts/content'
 import { fold } from '../../../lib/fold'
 import type { Messages } from '../../../lib/messages'
@@ -32,8 +32,10 @@ function matches(card: PageCard, filters: Filters): boolean {
   return true
 }
 
+type Props = { cards: PageCard[]; market: Market; text: Messages; crumbs?: ReactNode }
+
 /** Buscador y filtros de un listado de tours: por texto, duración, dificultad y precio máximo. */
-export function TourFilter({ cards, market, text }: { cards: PageCard[]; market: Market; text: Messages }) {
+export function TourFilter({ cards, market, text, crumbs }: Props) {
   const [filters, setFilters] = useState<Filters>(noFilters)
   const set = (change: Partial<Filters>) => setFilters(current => ({ ...current, ...change }))
 
@@ -107,6 +109,7 @@ export function TourFilter({ cards, market, text }: { cards: PageCard[]; market:
           )}
         </div>
       </form>
+      {crumbs}
       <p className="filters__count" role="status">
         <strong>{shown.length}</strong> {text.results}
       </p>

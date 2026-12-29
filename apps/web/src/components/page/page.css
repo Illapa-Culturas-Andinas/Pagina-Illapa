@@ -54,7 +54,42 @@
     top: var(--header-offset);
   }
 
+  /* Índice de un artículo largo */
+  .page__contents {
+    margin-block: 1rem 0.5rem;
+    padding: 1.35rem 1.5rem;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .page__contents h2 {
+    margin-bottom: 0.75rem;
+    font-size: var(--text-lg);
+    color: var(--ink);
+  }
+
+  .page__contents ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.25rem 1.5rem;
+  }
+
+  .page__contents a {
+    display: block;
+    padding-block: 0.3rem;
+    color: var(--text);
+    transition: color 0.2s var(--ease);
+  }
+
+  .page__contents a:hover {
+    color: var(--accent);
+  }
+
   /* Migas de pan */
+  .page__crumbs {
+    padding-top: clamp(1.25rem, 3vw, 2rem);
+  }
+
   .crumbs {
     margin-bottom: 1.25rem;
     font-size: var(--text-xs);

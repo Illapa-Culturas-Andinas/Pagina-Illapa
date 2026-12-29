@@ -11,11 +11,12 @@ import type { Pool } from 'pg'
 import type { ApiConfig } from './config.js'
 import { openPool } from './database.js'
 import { Hasher } from './hasher.js'
+import { HumanCheck } from './human.policy.js'
 import { every } from './job.js'
 import { Limits } from './limits.js'
 import { readMailConfig } from './mail.client.js'
 import { Telemetry } from './telemetry.js'
-import { API_CONFIG, DATABASE, HASHER, LIMITS, MAIL, TELEMETRY } from './tokens.js'
+import { API_CONFIG, DATABASE, HASHER, HUMAN, LIMITS, MAIL, TELEMETRY } from './tokens.js'
 
 /** Núcleo común a todos los módulos: configuración, base de datos, huellas, correo, límites y observabilidad. */
 @Global()
@@ -38,9 +39,14 @@ export class CoreModule implements OnModuleInit, OnModuleDestroy, OnApplicationS
         { provide: HASHER, useFactory: () => (config.enabled ? new Hasher(config.hashSecret!) : null) },
         { provide: MAIL, useFactory: () => (config.enabled ? readMailConfig() : undefined) },
         { provide: TELEMETRY, useFactory: () => new Telemetry(config.telemetry) },
+        {
+          provide: HUMAN,
+          useFactory: ({ observe }: Telemetry) => new HumanCheck(config.turnstile, observe),
+          inject: [TELEMETRY],
+        },
         { provide: LIMITS, useFactory: (pool: Pool | null) => new Limits(pool), inject: [DATABASE] },
       ],
-      exports: [API_CONFIG, DATABASE, HASHER, LIMITS, MAIL, TELEMETRY],
+      exports: [API_CONFIG, DATABASE, HASHER, HUMAN, LIMITS, MAIL, TELEMETRY],
     }
   }
 

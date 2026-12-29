@@ -113,7 +113,7 @@ export interface components {
         };
         Error: {
             /** @enum {unknown} */
-            code: "invalid_request" | "origin_denied" | "site_denied" | "idempotency_conflict" | "rate_limited" | "capture_disabled" | "temporarily_unavailable" | "forbidden" | "not_found" | "already_answered";
+            code: "invalid_request" | "origin_denied" | "site_denied" | "verification_failed" | "idempotency_conflict" | "rate_limited" | "capture_disabled" | "temporarily_unavailable" | "forbidden" | "not_found" | "already_answered";
         };
     };
     responses: {
@@ -169,6 +169,8 @@ export interface operations {
             header: {
                 Origin: string;
                 "Idempotency-Key": string;
+                /** @description Prueba de un solo uso de que envía una persona (Cloudflare Turnstile). Obligatoria si el servicio la tiene activada; sin una válida se responde 403 verification_failed. */
+                "Turnstile-Token"?: string;
             };
             path?: never;
             cookie?: never;

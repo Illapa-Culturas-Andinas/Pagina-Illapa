@@ -43,10 +43,11 @@ export function platformApi(
 export type PlatformApi = ReturnType<typeof platformApi>
 
 /**
- * Cabeceras de un envío público (consulta u hoja de reclamación) con su clave de idempotencia.
+ * Cabeceras de un envío público (consulta u hoja de reclamación) con su clave de idempotencia y, si
+ * la comprobación contra robots está activada, la prueba de que lo envía una persona.
  * El origen lo pone el navegador y no se puede cambiar desde el código; fuera de un navegador
  * (pruebas) se pasa el de la web.
  */
-export const submission = (key: string, origin: string = globalThis.location?.origin ?? '') => ({
-  header: { Origin: origin, 'Idempotency-Key': key },
+export const submission = (key: string, token?: string, origin: string = globalThis.location?.origin ?? '') => ({
+  header: { Origin: origin, 'Idempotency-Key': key, ...(token && { 'Turnstile-Token': token }) },
 })

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Claims book API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Libro de reclamaciones virtual. Cada hoja recibe un número correlativo por año, se guarda de forma permanente (no hay borrado) y admite una única respuesta del proveedor. El registro pasa los mismos controles que las consultas: origen permitido, sitio permitido, límite por instancia y clave de idempotencia."
   },
   "servers": [
@@ -33,6 +33,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Turnstile-Token",
+            "required": false,
+            "description": "Prueba de un solo uso de que envía una persona (Cloudflare Turnstile). Obligatoria si el servicio la tiene activada; sin una válida se responde 403 verification_failed.",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
             }
           }
         ],
@@ -393,6 +403,7 @@
               "invalid_request",
               "origin_denied",
               "site_denied",
+              "verification_failed",
               "idempotency_conflict",
               "rate_limited",
               "capture_disabled",

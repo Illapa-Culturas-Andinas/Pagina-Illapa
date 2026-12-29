@@ -13,6 +13,13 @@
     --carousel-item: minmax(18rem, calc((100% - 3rem) / 3));
   }
 
+  /* Con justo cuatro tours, se ven los cuatro a la vez si la pantalla da para ello. */
+  @media (width >= 75rem) {
+    .cards-carousel.cards--tours:has(.card:nth-child(4):last-child) {
+      --carousel-item: calc((100% - 3rem) / 4);
+    }
+  }
+
   /* Tarjeta: toda ella se puede pulsar gracias al enlace del título. */
   .cards--tours {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
@@ -229,6 +236,19 @@
     display: none;
   }
 
+  /* Artículos: cuatro enteros a la vista, y los botones a media foto para no tapar los títulos. */
+  @media (width >= 48rem) {
+    .cards-carousel.cards--posts {
+      --carousel-item: max(15.5rem, calc((100% - 3rem) / 4));
+
+      container-type: inline-size;
+    }
+
+    .cards-carousel.cards--posts .carousel__button {
+      top: calc(0.5rem + max(15.5rem, (100cqi - 3rem) / 4) * 10 / 16 / 2);
+    }
+  }
+
   /* En cuadrícula a todo el ancho (destinos), mosaico de fotos con el texto encima. */
   .page__full .cards.cards--posts {
     grid-template-columns: var(--mosaic-columns);
@@ -334,6 +354,12 @@
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
     }
 
+    /* Cuatro tours: dos por fila en tableta y los cuatro en una fila en pantallas anchas. */
+    .page__full .cards.cards--tours:not(.filters ~ .cards):has(> .card:nth-child(4):last-child) {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+    }
+
     /* Dos por fila: fotos más apaisadas para que la tarjeta no crezca demasiado. */
     .page__full .cards.cards--tours:not(.filters ~ .cards) > .card:first-child:nth-last-child(2) .card__media,
     .page__full .cards.cards--tours:not(.filters ~ .cards) > .card:first-child:nth-last-child(2) + .card .card__media,
@@ -348,6 +374,12 @@
 
     .page__full .cards.cards--posts .card:only-child {
       grid-column: 1 / -1;
+    }
+  }
+
+  @media (width >= 75rem) {
+    .page__full .cards.cards--tours:not(.filters ~ .cards):has(> .card:nth-child(4):last-child) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 

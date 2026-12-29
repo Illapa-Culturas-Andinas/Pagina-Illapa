@@ -3,7 +3,7 @@ import { Picture } from '../../ui/picture'
 import type { Block } from '../types'
 import './cta.css'
 
-/** Llamada a la acción: un panel verde con título y texto a la izquierda y el botón a la derecha. */
+/** Llamada a la acción: un panel, verde o con foto de fondo, con título y texto a la izquierda y el botón a la derecha. */
 export const Cta: Block<'cta'> = ({ data }) => (
   <section className={`cta${data.image ? ' cta--image' : ''}`}>
     {data.image && <Picture image={data.image} className="cta__image" />}

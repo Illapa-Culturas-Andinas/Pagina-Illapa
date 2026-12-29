@@ -48,8 +48,8 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 
 ## Destinos, temas y enlaces automáticos
 
-- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar del destino.
-- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos temas. No cambian su dirección.
+- **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar de un destino o de una experiencia.
+- **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos destinos y la experiencia «Trekking». No cambian su dirección. Todo tour nuevo va en la categoría de tours y lleva como temas sus destinos y su experiencia; una guía, los lugares y experiencias de los que habla. Las portadas de destinos y experiencias no llevan temas; una selección de tours lleva solo el lugar del que trata.
 - **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…). Salen primero las más afines. Limitada a una plantilla, si ninguna es afín muestra hasta cuatro, para que la página no se quede sin enlaces.
 - **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
 
@@ -76,6 +76,10 @@ La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Men
 El componente **Campañas** muestra paquetes con salida fija. De cada uno se rellenan la imagen, el nombre, una etiqueta comercial opcional («Oferta», «Últimos cupos»), los destinos principales, los días y noches, la fecha de salida, el precio por persona, la modalidad, la disponibilidad, la valoración (de 1 a 5), los servicios incluidos y dos botones (principal y secundario).
 
 Solo el nombre es obligatorio: lo que se deja vacío no aparece. Una campaña **no se oculta sola cuando pasa su fecha de salida**: hay que quitarla o actualizarla.
+
+Las campañas están en dos sitios: la portada y la página de campañas (`/ofertas-tours-peru/`). Son dos componentes, así que **añadir, cambiar o quitar una campaña se hace en ambos**. La página no se borra ni cambia de dirección aunque no haya campañas: sin ellas, sigue mostrando los tours con fecha libre. En «Ver detalles» se pone la ficha de la campaña.
+
+La ficha se crea con la plantilla **Campaña** y la categoría de campañas. Es igual a la de un tour, salvo en **Precios**: se deja un solo precio y en «Concepto» se escribe la fecha («Del 25 de marzo al 3 de abril de 2027»); la web la muestra fija en lugar del calendario. La dirección va sin el año: para la salida siguiente se actualiza la misma ficha.
 
 ## Asistente de contenidos
 
@@ -139,7 +143,7 @@ En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad,
 
 ## Consultas (solo administrador)
 
-**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio, fecha y la página o el tour desde el que escribieron. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio, fecha y la página o el tour desde el que escribieron. El mensaje empieza con los datos del viaje: tour, fecha, viajeros y WhatsApp, si lo dejó. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
 
 ## Libro de reclamaciones (solo administrador)
 

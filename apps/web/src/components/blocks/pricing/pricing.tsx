@@ -58,6 +58,7 @@ export const Pricing: Block<'pricing'> = ({ data, context }) => {
               currency={data.currency}
               label={data.button?.label ?? text.consult}
               whatsapp={whatsapp}
+              departure={context.page.departure}
               market={market}
               text={text}
             />

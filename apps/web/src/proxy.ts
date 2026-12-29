@@ -1,6 +1,7 @@
 import { newNonce, originOf, scriptSource, withPolicy } from '@platform/kernel/csp'
 import { clientKey, FixedWindowLimiter, trustedProxyHops } from '@platform/kernel/rate-limit'
 import { NextResponse, type NextRequest } from 'next/server'
+import { turnstileKey } from './lib/site'
 
 /**
  * Páginas por visitante y minuto. Cada página nueva es una lectura del CMS y de su base: sin tope,
@@ -40,7 +41,7 @@ export function proxy(request: NextRequest) {
     scriptSource(nonce, development),
     "font-src 'self'",
     `connect-src 'self' ${api ?? ''}`,
-    'frame-src https://www.openstreetmap.org https://www.youtube-nocookie.com https://player.vimeo.com',
+    `frame-src https://www.openstreetmap.org https://www.youtube-nocookie.com https://player.vimeo.com${turnstileKey() ? ' https://challenges.cloudflare.com' : ''}`,
     "form-action 'self' https://wa.me",
     "base-uri 'self'",
     "object-src 'none'",

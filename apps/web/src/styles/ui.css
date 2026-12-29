@@ -254,6 +254,32 @@
     resize: vertical;
   }
 
+  /* Formularios: campo trampa para robots y aviso de error al enviar. */
+  /* Comprobación contra robots: sin casilla que mostrar no ocupa sitio. */
+  .form-human:not([data-asking]) {
+    position: absolute;
+  }
+
+  .form-trap {
+    position: absolute;
+    left: -100vw;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .form-error {
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius-lg);
+    background: #fdecea;
+    font-size: var(--text-sm);
+    color: #8a1f1b;
+  }
+
+  .form-error a {
+    text-decoration: underline;
+  }
+
   /* Carrusel: una fila que se desplaza con ajuste; los botones los pone ui/carousel.tsx */
   .carousel {
     position: relative;
@@ -315,7 +341,7 @@
   }
 
   /* Si todas las tarjetas caben, se reparten el ancho: una fila corta no deja un hueco a la derecha.
-   * Los carruseles de cuatro por vista llenan la fila con hasta cuatro; los de tres, con hasta tres. */
+   * A partir de cuatro, cada carrusel decide su ancho. */
   @media (width >= 48rem) {
     .carousel__track:not(:has(> :nth-child(3))) {
       grid-auto-columns: minmax(0, 1fr);
@@ -323,8 +349,7 @@
   }
 
   @media (width >= 64rem) {
-    .carousel__track:not(:has(> :nth-child(4))),
-    .feature-cards .carousel__track:not(:has(> :nth-child(5))) {
+    .carousel__track:not(:has(> :nth-child(4))) {
       grid-auto-columns: minmax(0, 1fr);
     }
   }

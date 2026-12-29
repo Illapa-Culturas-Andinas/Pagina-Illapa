@@ -1,10 +1,12 @@
 import Link from 'next/link'
-import type { PublicPage } from '@platform/contracts/content'
 import type { Messages } from '../../lib/messages'
 import { hrefOf } from '../../lib/site'
+import type { Crumb } from '../../lib/trail'
+
+type Props = { page: { path: string; title: string; trail: Crumb[] }; text: Messages }
 
 /** Migas de pan: el camino desde la portada del sitio hasta esta página. */
-export function Breadcrumbs({ page, text }: { page: Pick<PublicPage, 'path' | 'title' | 'category'>; text: Messages }) {
+export function Breadcrumbs({ page, text }: Props) {
   if (page.path === '/') return null
   return (
     <nav className="crumbs" aria-label={text.breadcrumb}>
@@ -14,11 +16,11 @@ export function Breadcrumbs({ page, text }: { page: Pick<PublicPage, 'path' | 't
             {text.home}
           </Link>
         </li>
-        {page.category && (
-          <li>
-            <a href={hrefOf(page.category.path)}>{page.category.title}</a>
+        {page.trail.map(crumb => (
+          <li key={crumb.path}>
+            <a href={hrefOf(crumb.path)}>{crumb.title}</a>
           </li>
-        )}
+        ))}
         <li aria-current="page">{page.title}</li>
       </ol>
     </nav>

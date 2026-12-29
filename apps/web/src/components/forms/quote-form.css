@@ -1,0 +1,144 @@
+@layer ui {
+  .quote {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .quote__step {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: var(--text-sm);
+    color: var(--ink);
+  }
+
+  .quote__step:focus {
+    outline: none;
+  }
+
+  .quote__step strong {
+    font-weight: 600;
+    color: var(--brand);
+  }
+
+  .quote__step span {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .quote .field small {
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .quote .field input:disabled {
+    opacity: 0.5;
+  }
+
+  .quote .field [aria-invalid='true'] {
+    border-color: #b3261e;
+  }
+
+  .quote__problem {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: #8a1f1b;
+  }
+
+  .quote__check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.75rem;
+    font-weight: 400;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .field .quote__check input {
+    width: 1.15rem;
+    height: 1.15rem;
+    min-height: 0;
+    padding: 0;
+    accent-color: var(--brand);
+  }
+
+  .quote__departure {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.6rem;
+    font-size: var(--text-sm);
+  }
+
+  .quote__departure .icon {
+    grid-row: span 2;
+    color: var(--brand);
+  }
+
+  .quote__departure strong {
+    color: var(--ink);
+  }
+
+  .quote__hint {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .quote__actions {
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  .quote__actions .button {
+    flex: 1;
+  }
+
+  .quote__back {
+    min-height: var(--tap);
+    padding-inline: 0.5rem;
+    border: 0;
+    background: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  /* Enviada: confirmación y resumen de lo pedido. */
+  .quote--sent .quote__step {
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.6rem;
+  }
+
+  .quote--sent .quote__step .icon {
+    flex: none;
+    margin-top: 0.2rem;
+    color: var(--brand);
+  }
+
+  .quote__summary {
+    display: grid;
+    gap: 0.6rem;
+    padding-block: 0.9rem;
+    border-block: 1px solid var(--line);
+    font-size: var(--text-sm);
+  }
+
+  .quote__summary dt {
+    font-size: var(--text-xs);
+    color: var(--muted);
+  }
+
+  .quote__summary dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+}

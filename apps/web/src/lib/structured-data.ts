@@ -1,5 +1,6 @@
 import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { kindOf } from '../components/page/layout.ts'
+import { trailOf } from './trail.ts'
 
 /**
  * Datos estructurados (schema.org) de una página, deducidos de su contenido. Es lo que leen
@@ -65,9 +66,7 @@ export function structuredData(page: PublicPage, site: PublicSite | null, absolu
   } else {
     const trail = [
       { name: brand, item: home },
-      ...(page.category && page.category.path !== page.path
-        ? [{ name: page.category.title, item: home.slice(0, -1) + page.category.path }]
-        : []),
+      ...trailOf(page, site?.menu).map(crumb => ({ name: crumb.title, item: home.slice(0, -1) + crumb.path })),
       { name: page.title, item: canonical },
     ]
     things.push({

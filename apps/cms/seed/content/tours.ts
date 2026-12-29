@@ -1,3 +1,4 @@
+import { guidesBlock } from './experiences.ts'
 import { line as text, t, type Localize, type SeedPage } from './types.ts'
 import type { Shared } from './shared.ts'
 
@@ -7,7 +8,7 @@ export function cusco7(p: Localize, common: Shared): SeedPage {
   const page: SeedPage = {
     key: 'cusco-7',
     template: 'tour',
-    category: 'cultural',
+    category: 'cultural-tours',
     image: 'moray',
     title: p(
       t(
@@ -366,6 +367,7 @@ export function cusco7(p: Localize, common: Shared): SeedPage {
         heading: p(t('Related trips', 'Viajes relacionados', 'Viagens relacionadas')),
         pages: ['salkantay-4'],
       },
+      guidesBlock(p),
     ],
   }
   return page
@@ -376,7 +378,7 @@ export function salkantay(p: Localize, common: Shared): SeedPage {
   const page: SeedPage = {
     key: 'salkantay-4',
     template: 'tour',
-    category: 'trekking',
+    category: 'trekking-tours',
     image: 'citadel',
     title: p(
       t(
@@ -554,6 +556,7 @@ export function salkantay(p: Localize, common: Shared): SeedPage {
         heading: p(t('Related trips', 'Viajes relacionados', 'Viagens relacionadas')),
         pages: ['cusco-7'],
       },
+      guidesBlock(p),
     ],
   }
   return page

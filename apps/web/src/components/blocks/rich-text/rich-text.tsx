@@ -15,6 +15,6 @@ export const RichTextBlock: Block<'rich-text'> = ({ data, context }) => (
     {data.id === context.page.overview && context.page.facts?.route && (
       <TourRoute route={context.page.facts.route} text={context.text} />
     )}
-    <RichText nodes={data.body} />
+    <RichText nodes={data.body} anchors={context.page.kind === 'article'} />
   </Section>
 )
