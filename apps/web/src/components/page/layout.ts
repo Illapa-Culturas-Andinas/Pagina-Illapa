@@ -21,7 +21,7 @@ export type PageLayout = {
  * solo distingue seis formas de página:
  *   home     portada del sitio, todo a lo ancho
  *   tour     ficha de venta: contenido en columna y contacto lateral
- *   listing  listado o página pilar (una categoría, un destino, una experiencia, una selección de tours): todo a lo ancho
+ *   listing  listado o página pilar (una categoría, un destino, una experiencia, una selección de tours, las campañas): todo a lo ancho
  *   journal  listado del blog: artículos en una columna y, al lado, tours, destinos y contacto
  *   article  cualquier otra plantilla (guía, atractivo, cultura, festividad…): lectura con barra lateral
  *   free     página sin plantilla
@@ -35,6 +35,7 @@ const kinds: Record<string, PageKind> = {
   destination: 'listing',
   experience: 'listing',
   'tour-hub': 'listing',
+  campaigns: 'listing',
   claims: 'listing',
 }
 /** Las secciones de artículos (guía de viaje y viaje responsable) son categorías del CMS: las distingue su dirección en cada mercado. */
