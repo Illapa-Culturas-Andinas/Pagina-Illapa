@@ -2,7 +2,8 @@ import type { SiteLocale } from '@platform/contracts/content'
 import { experienceCategories, experienceHubs, experienceLabels } from './experiences.ts'
 import { guidePages } from './guides.ts'
 import { campaignsPage } from './campaigns.ts'
-import { sections } from './sections.ts'
+import { departurePages } from './departures.ts'
+import { campaignsSlug, sections } from './sections.ts'
 import { clusterPages } from './clusters.ts'
 import { cusco as cuscoCluster } from './cusco.ts'
 import { machuPicchu as machuPicchuCluster } from './machu-picchu.ts'
@@ -132,6 +133,13 @@ export function contentFor(locale: SiteLocale): SeedContent {
         ),
       },
       {
+        key: 'campaigns',
+        title: campaigns.title,
+        slug: p(campaignsSlug),
+        image: 'winaywayna',
+        description: campaigns.excerpt,
+      },
+      {
         key: 'commitments',
         title: commitments,
         slug: p(sections.responsible),
@@ -205,6 +213,7 @@ export function contentFor(locale: SiteLocale): SeedContent {
       vistadome,
       whatToBring,
       campaigns,
+      ...departurePages(p, common),
       ...clusters.flatMap(cluster => [cluster.guide, cluster.tours]),
       ...guides,
       ...storyPages(p, commentsBlock(p)),

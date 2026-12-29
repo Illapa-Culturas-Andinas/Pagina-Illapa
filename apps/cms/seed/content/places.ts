@@ -1,6 +1,5 @@
 import { experiencesBlock, guidesBlock } from './experiences.ts'
 import type { ImageKey } from './images.ts'
-import { sectionUrl } from './sections.ts'
 import type { Shared } from './shared.ts'
 import { t, type Localize, type SeedContent, type SeedPage, type T } from './types.ts'
 
@@ -440,13 +439,6 @@ const places: Place[] = [
     stay: t('3 days', '3 días', '3 dias'),
   },
 ]
-
-/** Dirección de un destino, para los botones que llevan a él. */
-export const placeUrl = (p: Localize, key: string) => {
-  const place = places.find(item => item.key === key)
-  if (!place) throw new Error(`Destino desconocido: ${key}`)
-  return `${sectionUrl(p, 'destinations')}${p(place.slug)}/`
-}
 
 /** Cada destino es una categoría propia: sus tours la llevan como tema y aparecen solos en su página. */
 export const placeCategories = (p: Localize): SeedContent['categories'] =>

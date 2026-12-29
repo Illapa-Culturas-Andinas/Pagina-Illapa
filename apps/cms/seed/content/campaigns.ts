@@ -1,64 +1,30 @@
+import { departures, departureUrl, length, priceFrom, route } from './departures.ts'
 import { guidesBlock } from './experiences.ts'
-import { placeUrl } from './places.ts'
-import { campaignsSlug, sectionUrl, tourHubUrl } from './sections.ts'
+import { campaignsSlug, sectionUrl } from './sections.ts'
 import type { Shared } from './shared.ts'
-import { t, type Localize, type SeedPage } from './types.ts'
+import { line, t, type Localize, type SeedPage } from './types.ts'
 
-/**
- * Campañas activas: las muestran la portada y su página. «Ver detalles» lleva a la página del
- * sitio que explica ese viaje: una selección de tours o un destino.
- */
-export const campaignItems = (p: Localize, common: Shared) => [
-  {
-    image: 'citadel',
-    badge: p(t('Offer', 'Oferta', 'Oferta')),
-    name: p(t('Machu Picchu & Sacred Valley', 'Machu Picchu y Valle Sagrado', 'Machu Picchu e Vale Sagrado')),
-    destinations: p(
-      t(
-        'Cusco · Sacred Valley · Machu Picchu',
-        'Cusco · Valle Sagrado · Machu Picchu',
-        'Cusco · Vale Sagrado · Machu Picchu',
-      ),
-    ),
-    days: 5,
-    nights: 4,
-    departure: '2027-03-15T12:00:00.000Z',
-    price: 890,
+/** Tarjetas de las campañas activas: las muestran la portada y su página. «Ver detalles» abre la página de la salida. */
+export const campaignItems = (p: Localize, common: Shared) =>
+  departures.map(item => ({
+    image: item.image,
+    badge: p(t('Flights included', 'Vuelos incluidos', 'Voos incluídos')),
+    name: p(item.title),
+    destinations: route,
+    ...length,
+    departure: item.starts,
+    price: priceFrom,
     currency: 'USD',
-    modality: p(t('Group', 'Grupal', 'Em grupo')),
-    availability: p(t('6 spots left', 'Quedan 6 cupos', 'Restam 6 vagas')),
-    rating: 4.9,
+    modality: p(t('Shared', 'Compartido', 'Compartilhado')),
     included: [
-      { text: p(t('Hotels', 'Hoteles', 'Hotéis')) },
-      { text: p(t('Train', 'Tren', 'Trem')) },
-      { text: p(t('Guide', 'Guía', 'Guia')) },
-      { text: p(t('Entrance fees', 'Entradas', 'Ingressos')) },
-    ],
+      t('3-star hotels', 'Hoteles de 3 estrellas', 'Hotéis de 3 estrelas'),
+      t('Train to Machu Picchu', 'Tren a Machu Picchu', 'Trem a Machu Picchu'),
+      t('Spanish-speaking guide', 'Guía en español', 'Guia em espanhol'),
+      t('Entrance fees', 'Entradas', 'Ingressos'),
+    ].map(value => line(p(value))),
     primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: common.whatsapp },
-    secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: tourHubUrl(p, 'machu-picchu') },
-  },
-  {
-    image: 'vinicunca',
-    badge: p(t('Last spots', 'Últimos cupos', 'Últimas vagas')),
-    name: p(t('Rainbow Mountain trek', 'Trekking a la Montaña de Colores', 'Trekking à Montanha Colorida')),
-    destinations: p(t('Cusco · Vinicunca', 'Cusco · Vinicunca', 'Cusco · Vinicunca')),
-    days: 3,
-    nights: 2,
-    departure: '2027-04-08T12:00:00.000Z',
-    price: 420,
-    currency: 'USD',
-    modality: p(t('Private', 'Privado', 'Privado')),
-    availability: p(t('2 spots left', 'Quedan 2 cupos', 'Restam 2 vagas')),
-    rating: 4.8,
-    included: [
-      { text: p(t('Transport', 'Transporte', 'Transporte')) },
-      { text: p(t('Meals', 'Comidas', 'Refeições')) },
-      { text: p(t('Guide', 'Guía', 'Guia')) },
-    ],
-    primary: { label: p(t('Book now', 'Reservar', 'Reservar')), url: common.whatsapp },
-    secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: placeUrl(p, 'rainbow-mountain') },
-  },
-]
+    secondary: { label: p(t('View details', 'Ver detalles', 'Ver detalhes')), url: departureUrl(p, item) },
+  }))
 
 /**
  * Página de campañas: la dirección fija de las ofertas dentro del pilar de tours. Las campañas
@@ -67,6 +33,9 @@ export const campaignItems = (p: Localize, common: Shared) => [
 export const campaignsPage = (p: Localize, common: Shared): SeedPage => ({
   key: 'campaigns',
   template: 'campaigns',
+  // Es la portada de su categoría: cada campaña cuelga de ella.
+  category: 'campaigns',
+  categoryIndex: true,
   // Los lugares de las campañas: de ahí salen solas las guías relacionadas.
   topics: ['machu-picchu', 'cusco', 'rainbow-mountain'],
   image: 'winaywayna',
@@ -151,7 +120,7 @@ export const campaignsPage = (p: Localize, common: Shared): SeedPage => ({
       layout: 'grid',
       kicker: p(t('Destinations', 'Destinos', 'Destinos')),
       heading: p(t('Places in these campaigns', 'Lugares de estas campañas', 'Lugares destas campanhas')),
-      pages: ['machu-picchu', 'sacred-valley', 'cusco', 'rainbow-mountain'],
+      pages: ['machu-picchu', 'huacachina', 'sacred-valley', 'rainbow-mountain'],
     },
     {
       blockType: 'faq',
