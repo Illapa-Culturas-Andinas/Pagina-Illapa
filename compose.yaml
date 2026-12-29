@@ -63,6 +63,8 @@ x-web-env: &web-env
   # Rastreadores de asistentes de IA: permitidos salvo que se indique lo contrario.
   ALLOW_AI_CRAWLERS: ${ALLOW_AI_CRAWLERS:-true}
   INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+  # Comprobación contra robots de los formularios (docs/integraciones/turnstile.md). Sin clave, apagada.
+  TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
 
 services:
   postgres:
@@ -216,6 +218,9 @@ services:
       # Días que se conservan las consultas ya entregadas; vacío, no se borran.
       INQUIRY_RETENTION_DAYS: ${INQUIRY_RETENTION_DAYS:-}
       INQUIRY_RATE_LIMIT: ${INQUIRY_RATE_LIMIT:-10}
+      # Clave secreta de Turnstile: con ella, la API rechaza los envíos sin prueba de que son de una persona.
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-}
       # Reseñas de Google Maps y de Tripadvisor (docs/integraciones). Sin clave o sin lugares, apagadas.
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
       REVIEWS_GOOGLE_PLACE_IDS: ${REVIEWS_GOOGLE_PLACE_IDS:-}

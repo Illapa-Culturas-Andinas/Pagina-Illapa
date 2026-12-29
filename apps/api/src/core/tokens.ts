@@ -8,5 +8,7 @@ export const HASHER = Symbol('hasher')
 export const MAIL = Symbol('mail')
 /** Límites de peticiones compartidos entre réplicas. */
 export const LIMITS = Symbol('limits')
+/** Comprobación de que un envío público lo hace una persona. */
+export const HUMAN = Symbol('human')
 /** Métricas y trazas del proceso. */
 export const TELEMETRY = Symbol('telemetry')

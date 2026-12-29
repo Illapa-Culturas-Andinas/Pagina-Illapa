@@ -22,7 +22,7 @@ export interface paths {
         delete?: never;
         /**
          * Preflight an inquiry capture
-         * @description CORS preflight. It passes the same enablement, Origin allowlist and per process rate limit as the capture, and counts against that limit. Only POST with the Content-Type and Idempotency-Key request headers is allowed.
+         * @description CORS preflight. It passes the same enablement, Origin allowlist and per process rate limit as the capture, and counts against that limit. Only POST with the Content-Type, Idempotency-Key and Turnstile-Token request headers is allowed.
          */
         options: operations["preflightInquiryV1"];
         head?: never;
@@ -67,7 +67,7 @@ export interface components {
         };
         Error: {
             /** @enum {unknown} */
-            code: "invalid_request" | "origin_denied" | "site_denied" | "idempotency_conflict" | "rate_limited" | "capture_disabled" | "temporarily_unavailable";
+            code: "invalid_request" | "origin_denied" | "site_denied" | "verification_failed" | "idempotency_conflict" | "rate_limited" | "capture_disabled" | "temporarily_unavailable";
         };
     };
     responses: {
@@ -80,7 +80,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Origin or site denied */
+        /** @description Origin or site denied, or human verification failed */
         Denied: {
             headers: {
                 [name: string]: unknown;
@@ -174,6 +174,8 @@ export interface operations {
             header: {
                 Origin: string;
                 "Idempotency-Key": string;
+                /** @description Single use proof that a person submits the form (Cloudflare Turnstile). Required when the service has it enabled; without a valid one the answer is 403 verification_failed. */
+                "Turnstile-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -208,7 +210,7 @@ export interface operations {
             header: {
                 Origin: string;
                 "Access-Control-Request-Method": "POST";
-                /** @description Comma separated, case insensitive subset of content-type and idempotency-key. */
+                /** @description Comma separated, case insensitive subset of content-type, idempotency-key and turnstile-token. */
                 "Access-Control-Request-Headers"?: string;
             };
             path?: never;
@@ -222,7 +224,7 @@ export interface operations {
                     /** @description The allowlisted request Origin */
                     "Access-Control-Allow-Origin": string;
                     "Access-Control-Allow-Methods": "POST";
-                    "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key";
+                    "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, Turnstile-Token";
                     [name: string]: unknown;
                 };
                 content?: never;

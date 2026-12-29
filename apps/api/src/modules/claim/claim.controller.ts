@@ -3,8 +3,9 @@ import type { FastifyRequest } from 'fastify'
 import { assertAdmin, panelList, recordId } from '../../core/panel.policy.js'
 import type { ApiConfig } from '../../core/config.js'
 import { ApiFault } from '../../core/fault.js'
+import type { HumanCheck } from '../../core/human.policy.js'
 import { submissionKey } from '../../core/submission.policy.js'
-import { API_CONFIG } from '../../core/tokens.js'
+import { API_CONFIG, HUMAN } from '../../core/tokens.js'
 import { validateAnswer, validateClaim } from './claim.contract.js'
 import { ClaimService } from './claim.service.js'
 
@@ -19,6 +20,7 @@ export class ClaimController {
   constructor(
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(ClaimService) private readonly claims: ClaimService,
+    @Inject(HUMAN) private readonly human: HumanCheck,
   ) {}
 
   @Post()
@@ -26,7 +28,9 @@ export class ClaimController {
   async register(@Body() body: unknown, @Req() request: FastifyRequest) {
     this.claims.assertOpen()
     if (!validateClaim(body)) throw new ApiFault('invalid_request', 400)
-    return this.claims.register(body, submissionKey(request, body, this.config.sites))
+    const key = submissionKey(request, body, this.config.sites)
+    await this.human.assert(request, 'claim')
+    return this.claims.register(body, key)
   }
 
   @Get()

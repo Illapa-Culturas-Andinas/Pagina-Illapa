@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ApiConfig } from './config.js'
 import { ApiFault } from './fault.js'
 import type { Hasher } from './hasher.js'
+import { humanHeader } from './human.policy.js'
 import type { Limits } from './limits.js'
 
 const idempotency = /^[a-zA-Z0-9_-]{16,128}$/
@@ -57,10 +58,11 @@ export function installSubmissionGate(
         .split(',')
         .map(h => h.trim())
         .filter(Boolean)
-      if (headers.some(h => !['content-type', 'idempotency-key'].includes(h))) return fail('invalid_request', 400)
+      if (headers.some(h => !['content-type', 'idempotency-key', humanHeader].includes(h)))
+        return fail('invalid_request', 400)
       return reply
         .header('Access-Control-Allow-Methods', 'POST')
-        .header('Access-Control-Allow-Headers', 'Content-Type, Idempotency-Key')
+        .header('Access-Control-Allow-Headers', 'Content-Type, Idempotency-Key, Turnstile-Token')
         .code(204)
         .send()
     }
