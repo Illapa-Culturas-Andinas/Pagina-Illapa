@@ -30,6 +30,7 @@ export const itinerary = define<'itinerary'>({
       },
       images('images', l('Imágenes', 'Images', 'Imagens'), 6),
     ]),
+    { name: 'otm', type: 'ui', admin: { components: { Field: '/admin/otm/OtmItineraries#OtmItineraries' } } },
   ],
   project: (block, context) => {
     const days = read.list(block.days).flatMap(day => {

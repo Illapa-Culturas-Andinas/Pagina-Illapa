@@ -448,6 +448,8 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   margin: 0;
 }
 .cms-copy select,
+.cms-otm input,
+.cms-otm select,
 /* Campos propios del panel, con el aspecto de los de Payload. */
 .cms-template-preview select,
 .cms-totp-login input,
@@ -467,6 +469,52 @@ body[data-cms-template] #field-components .clipboard-action__popup {
 }
 .cms-copy__error {
   color: var(--theme-error-500) !important;
+}
+
+/* Buscador del OTM en el componente «Itinerario» */
+.cms-otm {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+}
+.cms-otm summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.cms-otm__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cms-otm__row input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.cms-otm input,
+.cms-otm select {
+  padding: 0.25rem 0.5rem;
+}
+.cms-otm .btn {
+  flex: none;
+  margin: 0;
+}
+.cms-otm > ul {
+  max-height: 28rem;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.cms-otm > ul > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--theme-elevation-100);
+}
+.cms-otm__text {
+  white-space: pre-line;
 }
 
 /* Vista previa de la plantilla */

@@ -1,0 +1,201 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Platform OTM API",
+    "version": "1.0.0",
+    "description": "Itinerarios del OTM (el sistema de operaciones) para el panel del CMS. Solo lectura: la API nunca crea, cambia ni borra nada en el OTM. Solo salen textos de la biblioteca general: ni reservas, ni pasajeros, ni proveedores, ni costos."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "panelToken": []
+    }
+  ],
+  "paths": {
+    "/v1/otm/itineraries": {
+      "get": {
+        "operationId": "listOtmItinerariesV1",
+        "summary": "Buscar itinerarios del OTM",
+        "description": "En el OTM, un itinerario es un día o una actividad, no un tour completo. Se entregan los activos que no pertenecen a una reserva, por orden alfabético, con la descripción ya en texto y separada de lo que incluye y no incluye.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "enum": ["es", "en", "pt"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "description": "Parte del nombre.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "description": "El `next` de la respuesta anterior.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Itinerarios",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItinerariesPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token del panel ausente o caducado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "El OTM rechazó el acceso (`otm_denied`) o no respondió bien (`otm_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Conexión sin configurar (`otm_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ItinerariesPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "items", "total", "next"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtmItinerary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next": {
+            "description": "Cursor para seguir; null si no quedan más.",
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "OtmItinerary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "summary", "description", "included", "excluded", "updatedAt"],
+        "properties": {
+          "id": {
+            "description": "Identificador en el OTM.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "description": {
+            "description": "Texto sin formato; los párrafos van separados por saltos de línea.",
+            "type": "string"
+          },
+          "included": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "enum": ["invalid_request", "forbidden", "otm_off", "otm_denied", "otm_failed", "temporarily_unavailable"]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "panelToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token de cinco minutos que el CMS firma para quien usa el panel (GET /api/platform/token). Pasa cualquier cuenta con sesión."
+      }
+    }
+  }
+}

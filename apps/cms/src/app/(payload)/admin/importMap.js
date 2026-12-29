@@ -25,6 +25,7 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { OtmItineraries as OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2 } from '../../../admin/otm/OtmItineraries'
 import { CopyToSite as CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e } from '../../../admin/pages/CopyToSite'
 import { AssistantButton as AssistantButton_7fdcf023705f463c68ebe13eec17ff17 } from '../../../admin/pages/AssistantButton'
 import { StatusCell as StatusCell_9d9ca2c28bf416479c1fbd41b2079ec1 } from '../../../admin/pages/StatusCell'
@@ -75,6 +76,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/admin/otm/OtmItineraries#OtmItineraries": OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2,
   "/admin/pages/CopyToSite#CopyToSite": CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e,
   "/admin/pages/AssistantButton#AssistantButton": AssistantButton_7fdcf023705f463c68ebe13eec17ff17,
   "/admin/pages/StatusCell#StatusCell": StatusCell_9d9ca2c28bf416479c1fbd41b2079ec1,

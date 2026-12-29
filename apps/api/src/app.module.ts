@@ -6,6 +6,7 @@ import { ClaimModule } from './modules/claim/claim.module.js'
 import { HealthModule } from './modules/health/health.module.js'
 import { InquiryModule } from './modules/inquiry/inquiry.module.js'
 import { LeadsModule } from './modules/leads/leads.module.js'
+import { OtmModule } from './modules/otm/otm.module.js'
 import { ReviewsModule } from './modules/reviews/reviews.module.js'
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js'
 
@@ -23,6 +24,7 @@ export class AppModule {
         AssistantModule,
         ReviewsModule,
         LeadsModule,
+        OtmModule,
       ],
     }
   }
