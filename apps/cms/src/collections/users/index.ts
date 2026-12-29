@@ -1,12 +1,13 @@
 import { APIError, type CollectionConfig } from 'payload'
 import { assistantStrategy } from '../../assistant/delegation.ts'
 import { adminField, adminOnly, isAdmin, selfOrAdmin } from '../../shared/access.ts'
-import { brandName, cmsPublicUrl } from '../../shared/brand.ts'
+import { brandName } from '../../shared/brand.ts'
 import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
 import { limitAttempts } from '../../shared/rateLimit.ts'
 import { assignPrincipal, deleteAccount, protectAccounts, updateAccount } from './hierarchy.ts'
+import { discardPassword, invitationEndpoints, inviteAccount, ownPasswordOnly, passwordLink } from './invitation.ts'
 import { checkMailDomain, requireMailboxProof } from './mailbox.ts'
 import { noteMailboxProof, requireSecondStep, twoFactorEndpoints, twoFactorFields } from './twoFactor.ts'
 
@@ -28,12 +29,12 @@ export const Users: CollectionConfig = {
     forgotPassword: {
       generateEmailSubject: () => `${brandName()} · restablecer contraseña / reset password / redefinir senha`,
       generateEmailHTML: args => {
-        const link = `${cmsPublicUrl()}/admin/reset/${args?.token}`
+        const link = passwordLink(args?.token)
         return `<p>Para elegir una contraseña nueva, abra este enlace (caduca en una hora):</p><p><a href="${link}">${link}</a></p><p>To choose a new password, open the link above (it expires in one hour).</p><p>Para escolher uma nova senha, abra o link acima (expira em uma hora).</p><p>Si no lo solicitó, ignore este mensaje.</p>`
       },
     },
   },
-  endpoints: twoFactorEndpoints,
+  endpoints: [...twoFactorEndpoints, ...invitationEndpoints],
   admin: {
     useAsTitle: 'email',
     // El editor llega a su propia cuenta desde el avatar; la gestión de usuarios es del administrador.
@@ -52,10 +53,10 @@ export const Users: CollectionConfig = {
     unlock: updateAccount,
   },
   hooks: {
-    beforeOperation: [limitAttempts, noteMailboxProof],
+    beforeOperation: [limitAttempts, noteMailboxProof, discardPassword],
     beforeLogin: [requireSecondStep],
     afterLogin: [trackLogin],
-    afterChange: activity.afterChange,
+    afterChange: [...activity.afterChange, inviteAccount],
     afterDelete: activity.afterDelete,
     // Contraseñas de 12 caracteres o más, al crear la cuenta y al cambiarla.
     beforeValidate: [
@@ -64,12 +65,14 @@ export const Users: CollectionConfig = {
           throw new APIError(say(req, errors.passwordLength(minPasswordLength)), 400)
         return data
       },
+      ownPasswordOnly,
       checkMailDomain(),
     ],
     beforeChange: [assignPrincipal, requireMailboxProof],
     beforeDelete: [protectAccounts],
   },
   fields: [
+    { name: 'invitation', type: 'ui', admin: { components: { Field: '/admin/account/Invitation#Invitation' } } },
     { name: 'name', label: l('Nombre', 'Name', 'Nome'), type: 'text', required: true },
     {
       name: 'role',
@@ -119,9 +122,9 @@ export const Users: CollectionConfig = {
         condition: (_, __, { operation }) => operation === 'update',
         date: { pickerAppearance: 'dayAndTime' },
         description: l(
-          'Cuándo demostró esta persona que el buzón es suyo, con el código de su primer acceso. Vacío: aún no lo ha hecho.',
-          'When this person proved the mailbox is theirs, with the code from their first sign-in. Empty: not yet.',
-          'Quando esta pessoa provou que a caixa é sua, com o código do primeiro acesso. Vazio: ainda não o fez.',
+          'Cuándo demostró esta persona que el buzón es suyo, con el enlace o un código que le llegó. Vacío: aún no lo ha hecho.',
+          'When this person proved the mailbox is theirs, with a link or code sent to it. Empty: not yet.',
+          'Quando esta pessoa provou que a caixa é sua, com o link ou um código que recebeu. Vazio: ainda não o fez.',
         ),
       },
     },

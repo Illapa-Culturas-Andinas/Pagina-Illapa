@@ -5,6 +5,7 @@ import { readSmtp } from '@platform/kernel/smtp'
 import { isAdmin } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
+import { invite } from './invitation.ts'
 
 /**
  * Quién manda sobre qué cuentas. Hay un solo administrador principal: gestiona todas y nadie más
@@ -108,7 +109,8 @@ export async function ensurePrincipal(payload: Payload) {
   payload.logger.info('[usuarios] administrador principal actualizado desde PRINCIPAL_ADMIN_EMAIL')
   if (found) return
   try {
-    await payload.forgotPassword({ collection: 'users', data: { email } })
+    const { docs } = await payload.find({ ...users, where: { email: { equals: email } }, limit: 1 })
+    if (docs[0]) await invite(payload, docs[0])
   } catch (error) {
     // La cuenta ya existe: su dueño puede pedir el enlace con «¿Olvidó su contraseña?».
     payload.logger.error({ err: error, msg: '[usuarios] no se pudo enviar el enlace al administrador principal' })

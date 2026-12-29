@@ -889,7 +889,7 @@ export interface User {
    */
   principal?: boolean | null;
   /**
-   * When this person proved the mailbox is theirs, with the code from their first sign-in. Empty: not yet.
+   * When this person proved the mailbox is theirs, with a link or code sent to it. Empty: not yet.
    */
   emailVerifiedAt?: string | null;
   /**

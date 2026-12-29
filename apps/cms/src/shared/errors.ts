@@ -158,6 +158,48 @@ export const errors = {
     "The main administrator's email is changed in the server configuration (PRINCIPAL_ADMIN_EMAIL).",
     'O e-mail do administrador principal é alterado na configuração do servidor (PRINCIPAL_ADMIN_EMAIL).',
   ),
+  invitation: (name: string, brand: string, hours: number, isNew: boolean) => ({
+    subject: isNew
+      ? l(`${brand} · cree su contraseña`, `${brand} · create your password`, `${brand} · crie sua senha`)
+      : l(`${brand} · nueva contraseña`, `${brand} · new password`, `${brand} · nova senha`),
+    hello: isNew
+      ? l(
+          `Hola, ${name}. Tiene una cuenta en el panel de ${brand}. Para usarla, cree su contraseña.`,
+          `Hello, ${name}. You have an account on the ${brand} panel. To use it, create your password.`,
+          `Olá, ${name}. Você tem uma conta no painel de ${brand}. Para usá-la, crie sua senha.`,
+        )
+      : l(
+          `Hola, ${name}. Un administrador de ${brand} le envía este enlace para elegir una contraseña nueva.`,
+          `Hello, ${name}. A ${brand} administrator sent you this link to choose a new password.`,
+          `Olá, ${name}. Um administrador de ${brand} enviou este link para você escolher uma nova senha.`,
+        ),
+    action: l('Crear mi contraseña', 'Create my password', 'Criar minha senha'),
+    note: l(
+      `El enlace es personal, sirve una vez y caduca en ${hours} horas. Después entrará con su correo, su contraseña y un código que le enviaremos. Si no esperaba este mensaje, ignórelo.`,
+      `The link is personal, works once and expires in ${hours} hours. Then you will sign in with your email, your password and a code we will send you. If you did not expect this message, ignore it.`,
+      `O link é pessoal, serve uma vez e expira em ${hours} horas. Depois você entrará com seu e-mail, sua senha e um código que enviaremos. Se não esperava esta mensagem, ignore-a.`,
+    ),
+  }),
+  invitationNotSent: l(
+    'No se pudo enviar el correo con el enlace, así que no se guardó nada. Inténtelo de nuevo en unos minutos.',
+    'The email with the link could not be sent, so nothing was saved. Try again in a few minutes.',
+    'Não foi possível enviar o e-mail com o link, então nada foi salvo. Tente de novo em alguns minutos.',
+  ),
+  inviteDenied: l(
+    'No puede enviar un enlace a esa cuenta.',
+    'You cannot send a link to that account.',
+    'Você não pode enviar um link para essa conta.',
+  ),
+  passwordIsPersonal: l(
+    'Cada persona crea su contraseña: envíele un enlace desde su ficha.',
+    'Each person creates their own password: send them a link from their account page.',
+    'Cada pessoa cria sua senha: envie um link pela ficha dela.',
+  ),
+  linkExpired: l(
+    'El enlace no es válido o ya caducó.',
+    'The link is not valid or has expired.',
+    'O link não é válido ou já expirou.',
+  ),
   mailDomain: l(
     'Ese dominio no existe o no recibe correo. Revise lo que va después de la @.',
     'That domain does not exist or does not receive email. Check the part after the @.',

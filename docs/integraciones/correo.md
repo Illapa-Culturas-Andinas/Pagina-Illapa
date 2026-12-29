@@ -8,7 +8,7 @@ Un servidor SMTP cualquiera, el mismo para el CMS y la API, leído de una sola f
 | ---------------------------------------------- | -------------- | ----------------------------------------------------- |
 | Enlace de «¿Olvidó su contraseña?»             | CMS            | La cuenta del panel que lo pide                       |
 | Código de verificación en dos pasos            | CMS            | La cuenta que entra o que la activa                   |
-| Enlace para elegir la primera contraseña       | CMS            | El administrador principal, al crear su cuenta        |
+| Invitación: enlace para crear la contraseña    | CMS            | Cada cuenta nueva, también la del principal           |
 | Aviso de cada consulta de la web               | API            | `INQUIRY_NOTIFY_TO`                                   |
 | Copia de la hoja de reclamación y su respuesta | API            | El consumidor, con copia oculta a `INQUIRY_NOTIFY_TO` |
 
