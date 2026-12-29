@@ -1,6 +1,5 @@
 import type { AdminViewServerProps } from 'payload'
-import { messagesFor } from '../shared/messages'
-import { adminRecords, PanelLink, panelDate, PanelView, RemoteList } from '../shared/PanelView'
+import { adminRecords, panelDate, PanelView, RemoteList } from '../shared/PanelView'
 import { ClaimAnswer } from './ClaimAnswer'
 
 /** Libro de reclamaciones: las hojas recibidas, con su número, y la respuesta a cada una. */
@@ -10,8 +9,7 @@ export async function ClaimsView(props: AdminViewServerProps) {
   )
   const date = panelDate(language)
   return (
-    <PanelView view={props} className="cms-inquiries">
-      <h1>{text.claims}</h1>
+    <PanelView view={props} className="cms-inquiries" title={text.claims}>
       <p className="cms-inquiries__lead">{text.claimsLead}</p>
       <RemoteList
         items={items}
@@ -86,10 +84,4 @@ export async function ClaimsView(props: AdminViewServerProps) {
       </RemoteList>
     </PanelView>
   )
-}
-
-/** Enlace en la navegación, solo para administradores. */
-export function ClaimsLink({ user, i18n }: { user?: { role?: string } | null; i18n?: { language?: string } }) {
-  if (user?.role !== 'admin') return null
-  return <PanelLink href="/admin/reclamaciones">{messagesFor(i18n?.language).claims}</PanelLink>
 }

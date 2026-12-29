@@ -7,6 +7,7 @@ export const Settings: GlobalConfig = {
   slug: 'settings',
   label: l('Políticas', 'Policies', 'Políticas'),
   admin: {
+    hideAPIURL: true,
     group: l('Administración', 'Administration', 'Administração'),
     hidden: ({ user }) => (user as { role?: string } | null)?.role !== 'admin',
   },

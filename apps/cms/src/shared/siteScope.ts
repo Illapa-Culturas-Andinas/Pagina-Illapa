@@ -17,7 +17,7 @@ export const siteField: Field = {
   // Sin usuario es trabajo del sistema (siembra); el editor solo elige entre sus sitios.
   filterOptions: ({ req }) => (!req.user || isAdmin(req.user) ? true : { id: { in: siteIds(req.user) } }),
   access: { update: () => false },
-  admin: { position: 'sidebar' },
+  admin: { position: 'sidebar', allowCreate: false, allowEdit: false },
 }
 
 /** Un editor solo crea contenido en sus sitios, venga la petición del panel o de la API. */

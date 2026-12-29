@@ -82,7 +82,7 @@ export const Categories: CollectionConfig = {
     siteField,
     {
       name: 'slug',
-      label: 'Slug',
+      label: l('Final de la dirección (slug)', 'End of the address (slug)', 'Final do endereço (slug)'),
       type: 'text',
       index: true,
       admin: {

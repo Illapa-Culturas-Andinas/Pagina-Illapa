@@ -12,12 +12,27 @@ Entre en `/admin` con su correo y contraseña. Arriba a la derecha, junto a su p
 
 El administrador puede elegir «Todos los sitios». El editor solo ve los suyos.
 
+## Moverse por el panel
+
+El menú de la izquierda está ordenado por tareas:
+
+- **Contenido**: **Tours**, **Destinos** y **Guías y artículos** abren la lista de páginas ya filtrada por ese tipo; **Todas las páginas** las muestra juntas. Debajo están las categorías, las imágenes y el asistente.
+- **Atención al cliente** (solo administrador): consultas y libro de reclamaciones.
+- **Diseño de la web**: **Menú, pie y contacto** abre la ficha del sitio activo; también están las plantillas y las redirecciones.
+- **Administración** (solo administrador): sitios, usuarios y políticas.
+
+La entrada resaltada es donde está usted. El botón de arriba a la izquierda cierra y abre el menú, y el panel recuerda cómo lo dejó.
+
+En **Inicio** están los botones para crear lo más habitual, lo que está pendiente (páginas listas para revisar y borradores; para el administrador, también las reclamaciones sin responder y las consultas de la última semana) y las últimas páginas editadas. Si el administrador está viendo todos los sitios, **Inicio** le pide elegir en cuál va a trabajar.
+
+Encima de la lista de páginas, **Todas**, **Publicadas**, **Borradores** y **Listas para revisar** la filtran con un clic.
+
 ## Páginas
 
-1. **Páginas → Crear**. Escriba el título y elija una **plantilla** (Home, Tour, Blog…).
-2. Guarde. Aparecen los componentes de la plantilla, en su orden.
+1. En **Inicio**, pulse **Nuevo tour**, **Nuevo destino** o **Nuevo artículo**: la página nace con su plantilla. Para otro tipo, **Otra página** y elija la **plantilla**.
+2. Escriba el título. El borrador se guarda solo. Aparecen los componentes de la plantilla, en su orden.
 3. Abra cada componente y complete su contenido. Lo que deje vacío no se muestra en la web. Con **Ocultar en esta página** puede quitar un componente solo de esta página.
-4. En la columna derecha elija la **categoría**: junto con el slug forma la ruta pública (por ejemplo `/tours/culturales/cusco-7-dias/`). Marque **Es la portada del sitio** para la página de inicio.
+4. En la columna derecha, en **Dirección en la web**, elija la **categoría**: junto con el final de la dirección (slug) forma la dirección completa (por ejemplo `/tours/culturales/cusco-7-dias/`). En **Más opciones** están las categorías relacionadas, la fecha de publicación y **Es la portada del sitio**, para la página de inicio.
 5. En **Resumen y SEO** escriba el resumen y la imagen que se muestran en las tarjetas, y el título y la descripción para buscadores.
 6. Pulse el **ojo** para ver la página en la web mientras edita. Se actualiza sola al guardarse el borrador.
 7. **Publicar cambios** la hace pública. Hasta entonces solo existe como borrador. En **Versiones** puede ver y restaurar versiones anteriores.
@@ -54,7 +69,7 @@ Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio)
 - **Tarjetas de páginas.** Se eligen el estilo (tours o artículos), la disposición (cuadrícula o carrusel) y una etiqueta opcional sobre la foto.
 - **Itinerario.** Si los días tienen «Resumen», la página muestra primero el resumen del itinerario y después el detalle.
 
-La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Sitios › Cabecera**.
+La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Menú, pie y contacto › Cabecera**.
 
 ## Campañas
 
@@ -112,7 +127,7 @@ Agrupan páginas y forman su ruta. Una categoría puede tener una superior (Tour
 
 Si cambia su slug o su categoría superior, las rutas de sus páginas y subcategorías se actualizan solas, y las páginas publicadas dejan una redirección desde la ruta antigua. Una categoría con páginas o subcategorías no se puede borrar: primero hay que moverlas. Lo mismo vale para una plantilla con páginas.
 
-## Medios
+## Imágenes
 
 Cada imagen la puede cambiar o borrar quien la subió; el administrador, todas.
 
@@ -120,7 +135,7 @@ Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es o
 
 ## Sitios (menú, pie y contacto)
 
-En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.
+En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.
 
 ## Consultas (solo administrador)
 

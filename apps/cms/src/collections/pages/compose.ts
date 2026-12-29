@@ -31,3 +31,19 @@ export async function composed(req: PayloadRequest, template: unknown, component
   // Un bloque que acaba de añadir la plantilla (aún sin identificador) nace con sus valores por defecto.
   return blocks.map(block => (block.id ? block : { ...componentDefaults(block.blockType), ...block }))
 }
+
+/** Plantilla con la que se pidió crear la página (`?template=<clave>`), si existe. */
+export async function templateFromQuery(req: PayloadRequest): Promise<number | undefined> {
+  const key = req.query?.template
+  if (typeof key !== 'string' || !key) return undefined
+  const { docs } = await req.payload.find({
+    collection: 'templates',
+    req,
+    overrideAccess: true,
+    depth: 0,
+    limit: 1,
+    select: { key: true },
+    where: { key: { equals: key } },
+  })
+  return docs[0]?.id
+}
