@@ -217,6 +217,8 @@ services:
       # Días que se conservan las consultas ya entregadas; vacío, no se borran.
       INQUIRY_RETENTION_DAYS: ${INQUIRY_RETENTION_DAYS:-}
       INQUIRY_RATE_LIMIT: ${INQUIRY_RATE_LIMIT:-10}
+      # Clave con la que el CRM lee los leads en /v1/leads (docs/integraciones/crm.md). Vacía, apagado.
+      CRM_API_KEY: ${CRM_API_KEY:-}
       # Reseñas de Google Maps y de Tripadvisor (docs/integraciones). Sin clave o sin lugares, apagadas.
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
       REVIEWS_GOOGLE_PLACE_IDS: ${REVIEWS_GOOGLE_PLACE_IDS:-}

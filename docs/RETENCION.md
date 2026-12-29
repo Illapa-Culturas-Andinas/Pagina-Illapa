@@ -12,7 +12,7 @@ La ley pide conservar los datos solo el tiempo necesario para la finalidad con q
 
 | Dato                            | Qué contiene                                                                     | Dónde                          | Plazo                                         | Cómo se borra                                                |
 | ------------------------------- | -------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ------------------------------------------------------------ |
-| Consultas de la web             | Nombre, correo y mensaje                                                         | Base de la API (`inquiry`)     | 365 días (`INQUIRY_RETENTION_DAYS`)           | Sola, cada hora, pasado el plazo; o a mano desde «Consultas» |
+| Consultas de la web             | Nombre, correo, mensaje y página de origen                                       | Base de la API (`inquiry`)     | 365 días (`INQUIRY_RETENTION_DAYS`)           | Sola, cada hora, pasado el plazo; o a mano desde «Consultas» |
 | Constancia de uso del asistente | Quién, cuándo, qué acción y sobre qué página; nunca el texto                     | Base de la API (`assistant`)   | El mismo que las consultas                    | Sola, cada hora                                              |
 | Libro de reclamaciones          | Datos de identificación y contacto del consumidor, la reclamación y la respuesta | Base de la API (`claim`)       | Indefinido: no se borra                       | No hay borrado; ver abajo                                    |
 | Cuentas del panel               | Nombre, correo, contraseña cifrada y clave de verificación en dos pasos          | Base del CMS                   | Mientras la cuenta exista                     | El administrador elimina la cuenta                           |
@@ -42,6 +42,7 @@ Para atender una solicitud de acceso, rectificación o supresión:
 
 ## Plazos decididos y por qué
 
+- **Copia en el CRM.** Con `CRM_API_KEY`, el CRM lee las consultas y guarda su propia copia: borrar una aquí no la borra allí, así que el CRM necesita su propio plazo.
 - **Consultas: 365 días.** Cubre una temporada completa de viajes: quien consulta puede reservar meses después y ventas necesita el hilo. Pasado un año, la consulta ya no sirve a la finalidad con que se recogió.
 - **Respaldos externos: 90 días.** Bastante para descubrir un daño tardío en los datos y volver atrás, sin alargar más de tres meses la vida de un dato ya borrado.
 - **Libro de reclamaciones: indefinido.** Conservar siempre cumple cualquier plazo mínimo que fije la norma. Antes de introducir un borrado hay que confirmar ese plazo con un asesor legal.

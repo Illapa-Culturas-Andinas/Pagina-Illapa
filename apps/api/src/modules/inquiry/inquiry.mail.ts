@@ -6,10 +6,12 @@ const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').slice(0, 120)
 
 /** El mensaje que recibe ventas. Texto plano: lo que escribió la persona nunca se interpreta como HTML. */
 export function inquiryMail(inquiry: Inquiry, id: string) {
+  const { source } = inquiry
+  const page = source ? `${source.tour ? 'Tour' : 'Página'}: ${oneLine(source.title)} (${oneLine(source.path)})\n` : ''
   return {
     subject: `Nueva consulta (${oneLine(inquiry.siteId)}): ${oneLine(inquiry.name)}`,
     replyTo: inquiry.email,
-    text: `Sitio: ${inquiry.siteId}\nNombre: ${inquiry.name}\nCorreo: ${inquiry.email}\n\n${inquiry.message}\n\n— Consulta ${id}. Responda a este correo para escribir a la persona.`,
+    text: `Sitio: ${inquiry.siteId}\nNombre: ${inquiry.name}\nCorreo: ${inquiry.email}\n${page}\n${inquiry.message}\n\n— Consulta ${id}. Responda a este correo para escribir a la persona.`,
   }
 }
 

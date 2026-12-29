@@ -31,6 +31,12 @@ export async function InquiriesView(props: AdminViewServerProps) {
                 <span>{item.siteId}</span>
                 <time dateTime={item.createdAt}>{date.format(new Date(item.createdAt))}</time>
               </header>
+              {item.source && (
+                <p>
+                  <strong>{item.source.tour ? text.inquiryTour : text.inquiryPage}:</strong> {item.source.title} (
+                  {item.source.path})
+                </p>
+              )}
               <p>{item.message}</p>
               <footer>
                 <InquiryDelete

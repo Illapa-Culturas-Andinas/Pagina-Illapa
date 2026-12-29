@@ -18,6 +18,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Una plantilla sin componentes deja que cada página componga los suyos.
 - Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas. Admite direcciones antiguas con acentos (`/atrações/`).
+- Leads para el CRM: `GET /v1/leads` entrega cada consulta con su mercado y la página o el tour desde el que se escribió. Apagado mientras no se defina `CRM_API_KEY` (`docs/integraciones/crm.md`). El tour de origen se ve también en «Consultas» y en el correo a ventas.
 - Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
 - Servidor compartido: puertos locales configurables (`CMS_PORT`, `API_PORT`, `WEB_*_PORT`), publicación de
   solo la web en inglés (`compose.solo-en.yaml`) y proxies de confianza de la API desde el `.env`.

@@ -47,6 +47,8 @@ export interface ApiConfig {
   assistantUrl?: string
   /** Mensajes al asistente que cada persona puede enviar por hora. */
   assistantMessageLimit: number
+  /** Clave con la que el CRM lee los leads (32 caracteres o más). Sin ella, `GET /v1/leads` está apagado. */
+  crmKey?: string
   reviews: ReviewsConfig
   telemetry: TelemetryConfig
 }
@@ -117,6 +119,7 @@ export function readConfig(env = process.env): ApiConfig {
     revalidateSecret: (env.REVALIDATE_SECRET?.length ?? 0) >= 32 ? env.REVALIDATE_SECRET : undefined,
     assistantUrl: withoutTrailingSlash(env.ASSISTANT_URL ?? '') || undefined,
     assistantMessageLimit: positive(env.ASSISTANT_MESSAGE_LIMIT, 60)!,
+    crmKey: (env.CRM_API_KEY?.length ?? 0) >= 32 ? env.CRM_API_KEY : undefined,
     reviews: {
       google: source(env.GOOGLE_PLACES_API_KEY, list('REVIEWS_GOOGLE_PLACE_IDS'), env.REVIEWS_GOOGLE_URL),
       tripadvisor: tripadvisor && {

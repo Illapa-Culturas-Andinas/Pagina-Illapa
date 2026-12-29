@@ -57,6 +57,7 @@ export interface components {
             email: string;
             message: string;
             website: string;
+            source?: components["schemas"]["Source"];
         };
         Accepted: {
             /** @constant */
@@ -68,6 +69,13 @@ export interface components {
         Error: {
             /** @enum {unknown} */
             code: "invalid_request" | "origin_denied" | "site_denied" | "idempotency_conflict" | "rate_limited" | "capture_disabled" | "temporarily_unavailable";
+        };
+        /** @description Página de la web desde la que se escribió. La declara el navegador: sirve para saber de qué tour viene, no como dato verificado. */
+        Source: {
+            path: string;
+            title: string;
+            /** @description La página es la ficha de un tour. */
+            tour: boolean;
         };
     };
     responses: {
@@ -155,6 +163,7 @@ export interface operations {
                             message: string;
                             /** Format: date-time */
                             createdAt: string;
+                            source?: components["schemas"]["Source"];
                         }[];
                     };
                 };

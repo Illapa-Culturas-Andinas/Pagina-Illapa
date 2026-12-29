@@ -81,6 +81,8 @@ const messages = {
     inquiriesOff: 'La recepción de consultas no está configurada en este entorno.',
     inquiriesError: 'No se pudo consultar el servicio de consultas. Vuelva a intentarlo.',
     inquiriesDenied: 'Solo los administradores pueden ver las consultas.',
+    inquiryTour: 'Tour',
+    inquiryPage: 'Página',
     claims: 'Libro de reclamaciones',
     claimsLead:
       'Hojas recibidas por el libro de reclamaciones. No se borran ni se editan: cada una se responde una vez, y la respuesta llega al consumidor por correo. El plazo legal de respuesta es de 15 días hábiles.',
@@ -206,6 +208,8 @@ const messages = {
     inquiriesOff: 'Inquiry reception is not configured in this environment.',
     inquiriesError: 'The inquiry service could not be reached. Try again.',
     inquiriesDenied: 'Only administrators can see inquiries.',
+    inquiryTour: 'Tour',
+    inquiryPage: 'Page',
     claims: 'Claims book',
     claimsLead:
       'Sheets received through the claims book. They are never deleted or edited: each one is answered once, and the answer reaches the consumer by email. The legal deadline to answer is 15 business days.',
@@ -331,6 +335,8 @@ const messages = {
     inquiriesOff: 'O recebimento de consultas não está configurado neste ambiente.',
     inquiriesError: 'Não foi possível consultar o serviço de consultas. Tente novamente.',
     inquiriesDenied: 'Somente administradores podem ver as consultas.',
+    inquiryTour: 'Passeio',
+    inquiryPage: 'Página',
     claims: 'Livro de reclamações',
     claimsLead:
       'Folhas recebidas pelo livro de reclamações. Não são apagadas nem editadas: cada uma é respondida uma vez, e a resposta chega ao consumidor por e-mail. O prazo legal de resposta é de 15 dias úteis.',
