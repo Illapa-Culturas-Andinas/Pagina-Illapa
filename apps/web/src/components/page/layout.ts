@@ -20,7 +20,7 @@ export type PageLayout = {
  * Tipo de maquetación de una plantilla. Las plantillas las crea el equipo en el CMS; la web
  * solo distingue seis formas de página:
  *   home     portada del sitio, todo a lo ancho
- *   tour     ficha de venta: contenido en columna y contacto lateral
+ *   tour     ficha de venta (un tour o una campaña con fecha fija): contenido en columna y contacto lateral
  *   listing  listado o página pilar (una categoría, un destino, una experiencia, una selección de tours, las campañas): todo a lo ancho
  *   journal  listado del blog: artículos en una columna y, al lado, tours, destinos y contacto
  *   article  cualquier otra plantilla (guía, atractivo, cultura, festividad…): lectura con barra lateral
@@ -31,6 +31,7 @@ export type PageKind = 'home' | 'tour' | 'listing' | 'journal' | 'article' | 'fr
 const kinds: Record<string, PageKind> = {
   home: 'home',
   tour: 'tour',
+  campaign: 'tour',
   category: 'listing',
   destination: 'listing',
   experience: 'listing',

@@ -66,6 +66,7 @@ export function Booking({
   currency,
   label,
   whatsapp,
+  departure,
   market,
   text,
 }: {
@@ -75,6 +76,8 @@ export function Booking({
   /** Texto del botón de reserva, el que puso el editor. */
   label: string
   whatsapp: string
+  /** Fecha de una salida fija: sustituye al calendario. */
+  departure?: string
   market: Market
   text: Messages
 }) {
@@ -97,6 +100,7 @@ export function Booking({
     const lines = [
       rate ? text.bookHello : text.bookQuoteHello,
       tour,
+      departure && `${text.departure}: ${departure}`,
       date && `${text.bookDate}: ${longDate(date, market.locale)}`,
       group.filter(Boolean).join(', '),
       rate && `${text.bookTotal}: ${money(rate * travelers)}`,
@@ -106,18 +110,26 @@ export function Booking({
 
   return (
     <form className="booking" onSubmit={submit}>
-      <div className="field">
-        <label htmlFor={`${id}-date`}>{text.bookDate}</label>
-        <input
-          id={`${id}-date`}
-          type="date"
-          required={rate !== undefined}
-          value={date}
-          // El mínimo se pone al entrar: el servidor no sabe qué día es para quien visita.
-          onFocus={event => (event.currentTarget.min = today())}
-          onChange={event => setDate(event.target.value)}
-        />
-      </div>
+      {departure ? (
+        <p className="booking__departure">
+          <Icon name="calendar" />
+          <span>{text.departure}</span>
+          <strong>{departure}</strong>
+        </p>
+      ) : (
+        <div className="field">
+          <label htmlFor={`${id}-date`}>{text.bookDate}</label>
+          <input
+            id={`${id}-date`}
+            type="date"
+            required={rate !== undefined}
+            value={date}
+            // El mínimo se pone al entrar: el servidor no sabe qué día es para quien visita.
+            onFocus={event => (event.currentTarget.min = today())}
+            onChange={event => setDate(event.target.value)}
+          />
+        </div>
+      )}
       <Counter
         label={text.bookAdultsLabel}
         hint={text.bookAdultsHint}

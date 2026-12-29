@@ -115,6 +115,10 @@ test('las migas pasan por el pilar del menú y por la categoría, sin repetir ni
   assert.deepEqual(trail('/tours-peru/cusco/', { title: 'Tours en el Perú', path: '/tours-peru/' }), ['/tours-peru/'])
   assert.deepEqual(trail('/destinos/'), [])
   assert.deepEqual(trail('/ofertas-tours-peru/'), ['/tours-peru/'], 'o cuelga del pilar que la lleva en su submenú')
+  assert.deepEqual(trail('/ofertas-tours-peru/semana-santa/', { title: 'Ofertas', path: '/ofertas-tours-peru/' }), [
+    '/tours-peru/',
+    '/ofertas-tours-peru/',
+  ])
   assert.deepEqual(trail('/nosotros/'), [], 'una página sin pilar cuelga de la portada')
   assert.deepEqual(trailOf({ path: '/destinos/cusco/', category: cusco }), [], 'sin menú no falla')
 })
@@ -134,6 +138,7 @@ test('solo el listado automático de tours lleva filtros; una selección de tour
   assert.equal(filterable({ template: 'category', components }), true)
   assert.equal(filterable({ template: 'tour-hub', components }), false)
   assert.equal(kindOf('tour-hub', '/tours-machu-picchu/'), 'listing')
+  assert.equal(kindOf('campaign', '/ofertas-tours-peru/semana-santa/'), 'tour')
   assert.equal(kindOf('campaigns', '/ofertas-tours-peru/'), 'listing')
   assert.equal(kindOf('category', '/viaje-responsable/'), 'journal')
 })

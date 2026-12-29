@@ -99,6 +99,24 @@
     gap: 1rem;
   }
 
+  /* Salida fija: la fecha se lee, no se elige. */
+  .booking__departure {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.6rem;
+    font-size: var(--text-sm);
+  }
+
+  .booking__departure .icon {
+    grid-row: span 2;
+    color: var(--brand);
+  }
+
+  .booking__departure strong {
+    color: var(--ink);
+  }
+
   .booking__counter {
     display: grid;
     grid-template-columns: 1fr var(--tap) 2.25rem var(--tap);
