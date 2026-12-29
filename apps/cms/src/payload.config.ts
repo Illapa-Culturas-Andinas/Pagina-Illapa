@@ -19,12 +19,16 @@ import { Settings } from './collections/settings/index.ts'
 import { Sites } from './collections/sites/index.ts'
 import { Templates } from './collections/templates/index.ts'
 import { Users } from './collections/users/index.ts'
+import { ensurePrincipal } from './collections/users/hierarchy.ts'
+import { twoFactorRequired } from './collections/users/twoFactor.ts'
 import { assistantEndpoints } from './assistant/index.ts'
 import { publicEndpoints } from './public/endpoints.ts'
 import { platformEndpoints } from './shared/platform.ts'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const smtp = readSmtp()
+// Una configuración que dejaría a todos fuera se detecta al arrancar, no al entrar.
+twoFactorRequired()
 
 export default buildConfig({
   secret: process.env.PAYLOAD_SECRET || '',
@@ -67,9 +71,17 @@ export default buildConfig({
         defaultFromAddress: smtp.from ?? 'no-reply@localhost',
         defaultFromName: `${brandName()} CMS`,
         skipVerify: true, // el CMS arranca aunque el servidor de correo no responda en ese momento
-        transportOptions: smtpTransport(smtp),
+        // Con un servidor de correo que no responde, quien entra recibe el error en segundos.
+        transportOptions: {
+          ...smtpTransport(smtp),
+          connectionTimeout: 8000,
+          greetingTimeout: 8000,
+          socketTimeout: 8000,
+        },
       })
     : undefined,
+  // PRINCIPAL_ADMIN_EMAIL: la cuenta que manda sobre las demás.
+  onInit: ensurePrincipal,
   editor: lexicalEditor(),
   // El esquema solo cambia con migraciones versionadas (`push: false`).
   db: postgresAdapter({

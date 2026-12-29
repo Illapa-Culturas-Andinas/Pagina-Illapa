@@ -881,15 +881,24 @@ export interface User {
   id: number;
   name: string;
   /**
-   * Administrators manage the whole platform. Editors create and publish content on their assigned sites.
+   * Administrators manage the whole platform; only the main administrator can change or delete another one. Editors create and publish content on their assigned sites.
    */
   role: 'admin' | 'editor';
+  /**
+   * The only account that manages the other administrators. Nobody can delete it.
+   */
+  principal?: boolean | null;
+  /**
+   * When this person proved the mailbox is theirs, with the code from their first sign-in. Empty: not yet.
+   */
+  emailVerifiedAt?: string | null;
   /**
    * Sites this editor can work on.
    */
   sites?: (number | Site)[] | null;
   totpSecret?: string | null;
   totpEnabled?: boolean | null;
+  emailCodeEnabled?: boolean | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1859,9 +1868,12 @@ export interface RedirectsSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  principal?: T;
+  emailVerifiedAt?: T;
   sites?: T;
   totpSecret?: T;
   totpEnabled?: T;
+  emailCodeEnabled?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

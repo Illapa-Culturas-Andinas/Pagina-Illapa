@@ -1,6 +1,6 @@
 # Asistente de contenidos
 
-El chat del panel (**Asistente** y el botón «Revisar con el asistente») habla con un agente externo, el servicio [illapa-agent](https://github.com/Illapa-Culturas-Andinas/Illapa-agent), que redacta y corrige contenido.
+El chat del panel (**Asistente** y el botón «Revisar con el asistente») habla con un agente externo, el servicio [illapa-agent](https://github.com/Illapa-Culturas-Andinas/Illapa-agent), que corrige, crea y traduce páginas.
 
 ## Cómo funciona
 
@@ -11,7 +11,7 @@ El chat del panel (**Asistente** y el botón «Revisar con el asistente») habla
 
 ## Qué puede hacer el agente
 
-El permiso dura diez minutos, deja de valer al cerrar sesión, actúa con los permisos de esa persona y solo abre cinco rutas del CMS: leer la cuenta, listar y leer páginas, guardar **un borrador** de una página y leer la descripción de los campos. No puede publicar, ni siquiera con la cuenta de un administrador.
+El permiso dura diez minutos, deja de valer al cerrar sesión, actúa con los permisos de esa persona y solo abre estas rutas del CMS: leer la cuenta, listar y leer páginas, crear y guardar **borradores**, copiar una página a otro sitio (la copia nace como borrador), y leer la descripción de los campos y los sitios, plantillas y categorías donde esa persona puede crear. No puede publicar, ni siquiera con la cuenta de un administrador.
 
 ## Qué datos salen
 

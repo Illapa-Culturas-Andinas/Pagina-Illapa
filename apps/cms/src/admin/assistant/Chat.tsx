@@ -30,17 +30,27 @@ async function result<T>(call: Promise<{ data?: T; error?: { code?: string } }>)
   return data
 }
 
-/** Negritas (**texto**) dentro de una línea. Sin HTML: el texto del modelo nunca se inyecta. */
+const pageLink = /^\[([^\]]+)\]\((\/admin\/collections\/pages\/\d+)\)$/
+
+/**
+ * Negritas (**texto**) y enlaces a páginas del panel dentro de una línea. Sin HTML: el texto del
+ * modelo nunca se inyecta, y un enlace a cualquier otro sitio se queda en texto.
+ */
 function inline(line: string): ReactNode[] {
-  return line
-    .split(/(\*\*[^*]+\*\*)/g)
-    .map((part, index) =>
-      part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-        <strong key={index}>{part.slice(2, -2)}</strong>
-      ) : (
-        <Fragment key={index}>{part}</Fragment>
-      ),
+  return line.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(\/admin\/collections\/pages\/\d+\))/g).map((part, index) => {
+    const link = pageLink.exec(part)
+    if (link)
+      return (
+        <Link key={index} href={link[2]}>
+          {link[1]}
+        </Link>
+      )
+    return part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+      <strong key={index}>{part.slice(2, -2)}</strong>
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
     )
+  })
 }
 
 /** Markdown mínimo de las respuestas: títulos, listas, citas y párrafos. */

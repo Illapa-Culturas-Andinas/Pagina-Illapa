@@ -152,7 +152,7 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 - El panel no se puede enmarcar; la web solo carga recursos de su CMS, su API y los proveedores de mapa y vídeo, y solo el CMS puede enmarcar la vista previa.
 - Iniciar sesión, pedir una contraseña nueva, enviar un formulario y escribir al asistente tienen un tope por visitante o persona, contado en PostgreSQL para que valga con varias réplicas (`docs/OPERACION.md`).
 - Los endpoints públicos del CMS limitan las peticiones por origen (`PUBLIC_RATE_LIMIT`, 600 por minuto); pasado el límite responden 429. El origen es la IP que añadió a `X-Forwarded-For` el último proxy de confianza (`TRUSTED_PROXY_HOPS`, 1 por defecto), nunca la que escribe el cliente al principio de la lista.
-- **Verificación en dos pasos** opcional por cuenta (códigos TOTP de cualquier aplicación de autenticación). La clave se guarda cifrada con el secreto del CMS y nunca sale por la API; un administrador puede restablecer la de otra cuenta.
+- **Verificación en dos pasos** opcional por cuenta o exigida a todas (`TWO_FACTOR_REQUIRED`), con códigos TOTP de cualquier aplicación de autenticación o con códigos por correo. La clave TOTP se guarda cifrada con el secreto del CMS y nunca sale por la API; del código por correo se guarda solo su huella, sirve una vez, caduca en 10 minutos y admite 5 intentos. La de un editor la restablece un administrador; la de un administrador, solo el principal.
 - **Biblioteca de medios:** los archivos son públicos, pero el listado exige sesión; cada imagen la modifica o borra quien la subió, o un administrador.
 - **Papelera:** una página borrada se puede restaurar; deja de ser pública en cuanto se borra.
 - No se puede borrar una plantilla, una categoría o un sitio mientras otros documentos los usen.
@@ -170,6 +170,10 @@ Solo dos roles (`apps/cms/src/shared/access.ts`):
 | Plantillas                         | Crear, editar, eliminar | Editar (reordenar)                    |
 | Menú, pie y contacto del sitio     | Sí                      | En sus sitios                         |
 | Usuarios, sitios nuevos, actividad | Sí                      | No                                    |
+
+**Administrador principal** (`apps/cms/src/collections/users/hierarchy.ts`). Hay uno, y un índice de la base impide que haya dos. Es el único que modifica o elimina a otros administradores, y a él no lo elimina nadie, tampoco la API local. Lo es la primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`, que se aplica al arrancar; desde el panel no se concede.
+
+**Correo de cada cuenta** (`apps/cms/src/collections/users/mailbox.ts`). Al escribirlo se comprueba en el DNS que su dominio recibe correo. Que el buzón exista y sea de esa persona lo prueba el código que recibe en su primer acceso (`emailVerifiedAt`). Sin `SMTP_HOST` no se aplica ninguna de las dos cosas.
 
 **Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
 
