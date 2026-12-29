@@ -30,6 +30,9 @@ WORDPRESS_SNAPSHOT=/ruta/copia pnpm --filter @platform/cms wordpress:import
 Con `WORDPRESS_DRY_RUN=true` solo escribe el informe. `WORDPRESS_ONLY=/blog/` limita la carga a esas rutas.
 Se puede repetir: una página que ya existe no se toca, aunque un editor la haya cambiado.
 
+En un CMS sembrado con la demostración, borra antes sus páginas: alguna comparte dirección con una real
+(`/tours/trekking/salkantay-4-days/` en inglés) y el importador dejaría la de ejemplo.
+
 Con `WORDPRESS_NAVIGATION=true` el menú, los enlaces secundarios y el pie de cada sitio se **sustituyen** por los de
 WordPress. Hace falta la primera vez: sin ellos, los atractivos, las políticas y otras páginas quedan sin ningún enlace y
 los buscadores dejan de visitarlas. Las secciones y páginas que nada enlaza se añaden al pie.
