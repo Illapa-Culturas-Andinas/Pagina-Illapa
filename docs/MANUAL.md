@@ -125,7 +125,7 @@ En **Sitios**, cada sitio tiene pestañas para su identidad, menú principal (co
 
 ## Consultas (solo administrador)
 
-**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio y fecha. El mensaje empieza con los datos del viaje: tour, fecha, viajeros y WhatsApp, si lo dejó. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
 
 ## Libro de reclamaciones (solo administrador)
 

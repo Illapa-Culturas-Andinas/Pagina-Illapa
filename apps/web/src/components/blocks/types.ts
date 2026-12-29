@@ -18,6 +18,8 @@ export type BlockContext = {
   site: { whatsapp?: string; email?: string; social: PublicSite['social'] }
   /** Origen público de la API de consultas; sin él, el contacto va por WhatsApp. */
   apiUrl?: string
+  /** Clave pública de la comprobación contra robots; sin ella, está desactivada. */
+  turnstileKey?: string
   page: Pick<PublicPage, 'template' | 'path' | 'title' | 'category' | 'publishedAt' | 'pagination'> & {
     /** Forma de la página (portada, tour, artículo, listado…): de ella depende el aspecto de algunos componentes. */
     kind: PageKind
@@ -25,6 +27,8 @@ export type BlockContext = {
     trail: Crumb[]
     /** Datos del tour de esta página, si los tiene: los reutilizan la portada y el contacto. */
     facts?: TourFacts
+    /** Fecha fija de una campaña, ya escrita: sustituye al calendario. */
+    departure?: string
     /** Texto de resumen de un tour (su `id`): bajo su título va la ruta. */
     overview?: string
     /** La página lleva un mapa que no es de Google: junto a él no pueden ir reseñas de Google Maps. */

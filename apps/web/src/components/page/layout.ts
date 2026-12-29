@@ -102,6 +102,14 @@ export function factsOf(components: Component[]): TourFacts | undefined {
   return facts?.type === 'tour-facts' ? facts : undefined
 }
 
+/** Fecha de una campaña: el concepto de su único precio. */
+export function departureOf(page: Pick<PublicPage, 'template' | 'components'>): string | undefined {
+  const prices = page.components.find(component => component.type === 'pricing')
+  return page.template === 'campaign' && prices?.type === 'pricing' && prices.rows.length === 1
+    ? prices.rows[0].label
+    : undefined
+}
+
 /** Resumen de un tour: el `id` del primer texto de su columna de contenido. */
 export function overviewOf(page: Pick<PublicPage, 'template' | 'components'>): string | undefined {
   if (kindOf(page.template) !== 'tour') return undefined

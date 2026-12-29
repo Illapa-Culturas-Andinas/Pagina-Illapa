@@ -254,6 +254,32 @@
     resize: vertical;
   }
 
+  /* Formularios: campo trampa para robots y aviso de error al enviar. */
+  /* Comprobación contra robots: sin casilla que mostrar no ocupa sitio. */
+  .form-human:not([data-asking]) {
+    position: absolute;
+  }
+
+  .form-trap {
+    position: absolute;
+    left: -100vw;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .form-error {
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius-lg);
+    background: #fdecea;
+    font-size: var(--text-sm);
+    color: #8a1f1b;
+  }
+
+  .form-error a {
+    text-decoration: underline;
+  }
+
   /* Carrusel: una fila que se desplaza con ajuste; los botones los pone ui/carousel.tsx */
   .carousel {
     position: relative;

@@ -2,59 +2,10 @@
 import { useId, useState, type FormEvent } from 'react'
 import { maxGroup, rateFor } from '../../../lib/group'
 import { longDate, price, type Messages } from '../../../lib/messages'
+import { groupText, today } from '../../../lib/quote'
 import type { Market } from '../../../lib/site'
+import { Counter } from '../../ui/counter'
 import { Icon } from '../../ui/icon'
-
-/** Hoy en la hora de quien visita, como AAAA-MM-DD. */
-const today = () => {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-}
-
-function Counter({
-  label,
-  hint,
-  value,
-  min,
-  max,
-  onChange,
-  text,
-}: {
-  label: string
-  hint: string
-  value: number
-  min: number
-  max: number
-  onChange: (value: number) => void
-  text: Messages
-}) {
-  const id = useId()
-  return (
-    <div className="booking__counter" role="group" aria-labelledby={id}>
-      <p id={id}>
-        {label}
-        <small>{hint}</small>
-      </p>
-      <button
-        type="button"
-        aria-label={`${text.bookRemove}: ${label}`}
-        disabled={value <= min}
-        onClick={() => onChange(value - 1)}
-      >
-        <Icon name="minus" />
-      </button>
-      <output aria-live="polite">{value}</output>
-      <button
-        type="button"
-        aria-label={`${text.bookAdd}: ${label}`}
-        disabled={value >= max}
-        onClick={() => onChange(value + 1)}
-      >
-        <Icon name="plus" />
-      </button>
-    </div>
-  )
-}
 
 /**
  * Fecha y viajeros con el total al momento. No hay reservas en línea: el botón abre WhatsApp con
@@ -93,16 +44,12 @@ export function Booking({
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const group = [
-      count(adults, text.bookAdult, text.bookAdults),
-      children > 0 && count(children, text.bookChild, text.bookChildren),
-    ]
     const lines = [
       rate ? text.bookHello : text.bookQuoteHello,
       tour,
       departure && `${text.departure}: ${departure}`,
       date && `${text.bookDate}: ${longDate(date, market.locale)}`,
-      group.filter(Boolean).join(', '),
+      groupText({ adults, children }, text),
       rate && `${text.bookTotal}: ${money(rate * travelers)}`,
     ].filter(Boolean)
     window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener')

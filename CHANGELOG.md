@@ -8,6 +8,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Comprobación contra robots en la cotización y el libro de reclamaciones (Cloudflare Turnstile), apagada mientras no se definan `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` (`docs/integraciones/turnstile.md`).
+- Solicitud de cotización en dos pasos, con fecha, viajeros y resumen al enviar.
 - Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
 - Servidor compartido: puertos locales configurables (`CMS_PORT`, `API_PORT`, `WEB_*_PORT`), publicación de
   solo la web en inglés (`compose.solo-en.yaml`) y proxies de confianza de la API desde el `.env`.

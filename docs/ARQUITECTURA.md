@@ -87,7 +87,7 @@ En la siembra, la estructura es común (`apps/cms/seed/content/clusters.ts`) y c
 
 El componente «Tarjetas de páginas» en modo automático muestra las páginas publicadas que comparten categoría o tema con la actual, filtradas por plantilla (`apps/cms/src/public/related.ts`). Publicar un tour con los temas «Cusco» y «Trekking» lo hace aparecer en las dos páginas pilar sin editar nada más. Las páginas pilar de destinos y experiencias no llevan temas: si un destino llevara «Trekking», mostraría todos los tours de trekking, también los que no pasan por él.
 
-Además, los textos enlazan a mano hacia lo que mencionan. En la siembra se escribe `[texto](clave)`, con la clave de una página o categoría (`apps/cms/seed/content/links.ts`); en el CMS, con el botón de enlace del editor.
+Además, los textos enlazan a mano hacia lo que mencionan. En la siembra se escribe como un enlace de Markdown cuya dirección es la clave de una página o categoría (`apps/cms/seed/content/links.ts`); en el CMS, con el botón de enlace del editor.
 
 **Si cambia la dirección de un pilar,** sus páginas publicadas redirigen solas, pero su listado automático no: hay que añadir a mano la redirección de la dirección antigua. También hay que revisar los enlaces escritos en menús, pie y botones.
 
@@ -161,7 +161,7 @@ apps/web/src/
     ui/            Piezas reutilizables: sección y título, botón, icono, carrusel, imagen, texto
     layout/        Documento del sitio: header/, footer/, idiomas, redes, tipografías
     page/          Maquetación de una página según su plantilla (layout.ts) y vista previa
-    forms/         Formulario de consultas
+    forms/         Solicitud de cotización y hoja de reclamación
     blocks/        Un componente por carpeta, con su hoja de estilos: hero/, stats/, itinerary/…
   app/             Rutas
 
@@ -256,7 +256,9 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 
 ## Consultas
 
-El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
+El formulario de contacto pide una cotización en dos pasos: el viaje (fecha, adultos y niños) y los datos de contacto. La web añade sola el nombre del tour o de la página, y en las campañas la salida fija. Todo se escribe ordenado al principio del mensaje (`apps/web/src/lib/quote.ts`). Si el envío falla, la misma solicitud se abre escrita en WhatsApp.
+
+El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con las claves de Turnstile, la API exige además una prueba de que envía una persona ([Turnstile](integraciones/turnstile.md)). Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
 
 ## Reseñas de terceros
 

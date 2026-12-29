@@ -15,8 +15,6 @@ const chatOf = (url: string) => url.match(/^https:\/\/wa\.me\/(\d+)/)?.[1]
 export const Pricing: Block<'pricing'> = ({ data, context }) => {
   const { text, market } = context
   const lowest = Math.min(...data.rows.map(row => row.price))
-  // Una campaña tiene la fecha puesta: es el concepto de su único precio.
-  const departure = context.page.template === 'campaign' && data.rows.length === 1 ? data.rows[0].label : undefined
   const whatsapp = data.button ? chatOf(data.button.url) : context.site.whatsapp
   return (
     <Section name="pricing" id="prices" title={data} align={alignOf(context)}>
@@ -60,7 +58,7 @@ export const Pricing: Block<'pricing'> = ({ data, context }) => {
               currency={data.currency}
               label={data.button?.label ?? text.consult}
               whatsapp={whatsapp}
-              departure={departure}
+              departure={context.page.departure}
               market={market}
               text={text}
             />

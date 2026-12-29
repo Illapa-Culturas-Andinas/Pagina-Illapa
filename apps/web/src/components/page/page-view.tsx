@@ -1,14 +1,14 @@
 import type { PublicPage, PublicSite } from '@platform/contracts/content'
 import { longDate, messagesFor, type Messages } from '../../lib/messages'
 import { contentsOf, type Heading } from '../../lib/headings'
-import { apiUrl, type Market } from '../../lib/site'
+import { apiUrl, turnstileKey, type Market } from '../../lib/site'
 import { trailOf } from '../../lib/trail'
 import { Blocks } from '../blocks'
 import type { BlockContext } from '../blocks/types'
 import { Icon } from '../ui/icon'
 import { ClaimForm } from '../forms/claim-form'
 import { Breadcrumbs } from './breadcrumbs'
-import { anchorsOf, factsOf, filterable, kindOf, layoutOf, overviewOf } from './layout'
+import { anchorsOf, departureOf, factsOf, filterable, kindOf, layoutOf, overviewOf } from './layout'
 import './page.css'
 
 /** Índice de las secciones de un tour: enlaces a las anclas de la columna de contenido. */
@@ -143,6 +143,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
     market,
     text,
     apiUrl: apiUrl(),
+    turnstileKey: turnstileKey(),
     site: { whatsapp: site?.contact.whatsapp, email: site?.contact.email, social: site?.social ?? [] },
     page: {
       template: page.template,
@@ -154,6 +155,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
       publishedAt: page.publishedAt,
       pagination: page.pagination,
       facts: factsOf(page.components),
+      departure: departureOf(page),
       overview: overviewOf(page),
       otherMap: page.components.some(component => component.type === 'map'),
     },
@@ -209,6 +211,7 @@ export function PageView({ page, site, market }: { page: PublicPage; site: Publi
           {context.apiUrl ? (
             <ClaimForm
               apiUrl={context.apiUrl}
+              turnstileKey={context.turnstileKey}
               siteId={market.siteId}
               locale={market.locale}
               provider={{
