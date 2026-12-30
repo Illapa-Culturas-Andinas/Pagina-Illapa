@@ -49,6 +49,8 @@ export interface ApiConfig {
   assistantMessageLimit: number
   /** Clave con la que el CRM lee los leads (32 caracteres o más). Sin ella, `GET /v1/leads` está apagado. */
   crmKey?: string
+  /** Acceso de lectura al OTM. Sin él, `/v1/otm` está apagado. */
+  otm?: OtmConfig
   reviews: ReviewsConfig
   /** Comprobación contra robots de los formularios públicos (Cloudflare Turnstile). Sin clave, desactivada. */
   turnstile?: { secret: string; url: string }
@@ -70,6 +72,15 @@ export interface TelemetryConfig {
 
 export const logLevels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const
 export type LogLevel = (typeof logLevels)[number]
+
+/** Cómo entra la API en el OTM: con un token fijo o con una cuenta propia de servicio. */
+export interface OtmConfig {
+  /** Dirección de su GraphQL. */
+  url: string
+  access: { token: string } | { username: string; password: string }
+  /** Palabra que precede al token en `Authorization`. */
+  scheme: string
+}
 
 /** Reseñas de terceros. Una fuente sin clave o sin lugares permitidos está desactivada. */
 export interface ReviewsConfig {
@@ -100,6 +111,12 @@ export function readConfig(env = process.env): ApiConfig {
     list('REVIEWS_TRIPADVISOR_LOCATION_IDS'),
     env.REVIEWS_TRIPADVISOR_URL,
   )
+  const otmUrl = withoutTrailingSlash(env.OTM_URL ?? '')
+  const otmAccess = env.OTM_TOKEN?.trim()
+    ? { token: env.OTM_TOKEN.trim() }
+    : env.OTM_USERNAME && env.OTM_PASSWORD
+      ? { username: env.OTM_USERNAME, password: env.OTM_PASSWORD }
+      : undefined
   const ratio = env.OTEL_TRACES_SAMPLER_ARG === undefined ? 1 : Number(env.OTEL_TRACES_SAMPLER_ARG)
   if (!(ratio >= 0 && ratio <= 1)) throw new Error('Invalid inquiry configuration')
   if (env.LOG_LEVEL !== undefined && !logLevels.includes(env.LOG_LEVEL as LogLevel))
@@ -122,6 +139,7 @@ export function readConfig(env = process.env): ApiConfig {
     assistantUrl: withoutTrailingSlash(env.ASSISTANT_URL ?? '') || undefined,
     assistantMessageLimit: positive(env.ASSISTANT_MESSAGE_LIMIT, 60)!,
     crmKey: (env.CRM_API_KEY?.length ?? 0) >= 32 ? env.CRM_API_KEY : undefined,
+    otm: otmUrl && otmAccess ? { url: otmUrl, access: otmAccess, scheme: env.OTM_AUTH_SCHEME || 'JWT' } : undefined,
     reviews: {
       google: source(env.GOOGLE_PLACES_API_KEY, list('REVIEWS_GOOGLE_PLACE_IDS'), env.REVIEWS_GOOGLE_URL),
       tripadvisor: tripadvisor && {
@@ -146,8 +164,15 @@ export function readConfig(env = process.env): ApiConfig {
     // La forma que exige el protocolo: 8 a 128 letras, números o guiones.
     indexNowKey: /^[a-zA-Z0-9-]{8,128}$/.test(env.INDEXNOW_KEY?.trim() ?? '') ? env.INDEXNOW_KEY!.trim() : undefined,
   }
+  // Por la dirección del OTM viaja un acceso: sin cifrar, solo hacia la propia máquina (pruebas).
+  if (config.otm) {
+    const { protocol, hostname } = new URL(config.otm.url)
+    if (protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(hostname))
+      throw new Error('Invalid inquiry configuration')
+  }
   const upstreams = [
     config.assistantUrl,
+    config.otm?.url,
     config.reviews.google?.url,
     config.reviews.tripadvisor?.url,
     config.telemetry.tracesUrl,

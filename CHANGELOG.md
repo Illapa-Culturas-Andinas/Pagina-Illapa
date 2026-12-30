@@ -20,6 +20,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Indexación por mercado: `SITE_INDEXABLE_EN`, `SITE_INDEXABLE_ES` y `SITE_INDEXABLE_PT` abren los mercados de uno en uno; vacías, siguen a `SITE_INDEXABLE`.
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas. Admite direcciones antiguas con acentos (`/atrações/`).
 - Leads para el CRM: `GET /v1/leads` entrega cada consulta con su mercado y la página o el tour desde el que se escribió. Apagado mientras no se defina `CRM_API_KEY` (`docs/integraciones/crm.md`). El tour de origen se ve también en «Consultas» y en el correo a ventas.
+- Días del OTM en el panel: el componente «Itinerario» busca en el OTM y añade el día elegido al borrador, con su texto ya limpio. Solo lectura; apagado mientras no se definan `OTM_URL` y su acceso (`docs/integraciones/otm.md`).
 - El asistente crea páginas nuevas y lleva páginas a otro mercado, traducidas, siempre como borrador.
 - Verificación en dos pasos por correo, además de la aplicación de autenticación, y `TWO_FACTOR_REQUIRED` para exigirla a todas las cuentas del panel. Guía para enviar desde un buzón de cPanel en `docs/integraciones/correo.md`.
 - Administrador principal: el único que modifica o elimina a otros administradores, y al que nadie puede eliminar. Se fija con `PRINCIPAL_ADMIN_EMAIL`, que crea su cuenta y le envía el enlace para elegir contraseña.

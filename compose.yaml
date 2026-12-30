@@ -225,6 +225,12 @@ services:
       INQUIRY_RATE_LIMIT: ${INQUIRY_RATE_LIMIT:-10}
       # Clave con la que el CRM lee los leads en /v1/leads (docs/integraciones/crm.md). Vacía, apagado.
       CRM_API_KEY: ${CRM_API_KEY:-}
+      # Itinerarios del OTM en el panel, solo lectura (docs/integraciones/otm.md). Sin acceso, apagado.
+      OTM_URL: ${OTM_URL:-}
+      OTM_TOKEN: ${OTM_TOKEN:-}
+      OTM_USERNAME: ${OTM_USERNAME:-}
+      OTM_PASSWORD: ${OTM_PASSWORD:-}
+      OTM_AUTH_SCHEME: ${OTM_AUTH_SCHEME:-}
       # Clave secreta de Turnstile: con ella, la API rechaza los envíos sin prueba de que son de una persona.
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-}

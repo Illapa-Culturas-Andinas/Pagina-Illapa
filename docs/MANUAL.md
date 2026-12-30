@@ -68,6 +68,7 @@ Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio)
 - **Destacados.** «Mosaico» pone el texto sobre la foto; «Tarjetas en carrusel» muestra cada destacado como tarjeta con su enlace.
 - **Tarjetas de páginas.** Se eligen el estilo (tours o artículos), la disposición (cuadrícula o carrusel) y una etiqueta opcional sobre la foto.
 - **Itinerario.** Si los días tienen «Resumen», la página muestra primero el resumen del itinerario y después el detalle.
+- **Traer días del OTM.** Debajo de los días, busque un itinerario del OTM por su nombre y pulse **Añadir como día**: se copian título, resumen y descripción al borrador. Revíselo antes de publicar. «Incluye» y «No incluye» se muestran para que los pase, si procede, al componente «Incluye / no incluye». Las fotos no se traen. Lo copiado no se actualiza solo si cambia en el OTM.
 
 La cabecera del sitio (enlaces secundarios y botón destacado) se edita en **Menú, pie y contacto › Cabecera**.
 

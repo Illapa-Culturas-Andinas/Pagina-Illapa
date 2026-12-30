@@ -64,19 +64,20 @@ export class Upstream {
     this.observe = options.observe ?? unobserved
   }
 
-  json(url: string, headers: Record<string, string>): Promise<unknown> {
-    return this.observe(this.target, () => this.guarded(url, headers))
+  /** Con `body` la petición es un POST con ese JSON: solo para lecturas (GraphQL), porque se reintenta. */
+  json(url: string, headers: Record<string, string>, body?: unknown): Promise<unknown> {
+    return this.observe(this.target, () => this.guarded(url, headers, body))
   }
 
-  private async guarded(url: string, headers: Record<string, string>): Promise<unknown> {
+  private async guarded(url: string, headers: Record<string, string>, body?: unknown): Promise<unknown> {
     if (this.failed >= this.failures) {
       if (this.now() < this.openUntil || this.probing) throw new UpstreamError('open')
       this.probing = true
     }
     try {
-      const body = await this.attempt(url, headers)
+      const reply = await this.attempt(url, headers, body)
       this.failed = 0
-      return body
+      return reply
     } catch (error) {
       const fault = error instanceof UpstreamError ? error : new UpstreamError('network')
       if (fault.status === 429) {
@@ -90,12 +91,17 @@ export class Upstream {
     }
   }
 
-  private async attempt(url: string, headers: Record<string, string>): Promise<unknown> {
+  private async attempt(url: string, headers: Record<string, string>, body?: unknown): Promise<unknown> {
     let fault = new UpstreamError('network')
     for (let attempt = 1; attempt <= this.attempts; attempt++) {
       try {
         const response = await this.request(url, {
-          headers: { Accept: 'application/json', ...headers },
+          ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+          headers: {
+            Accept: 'application/json',
+            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            ...headers,
+          },
           signal: AbortSignal.timeout(this.timeoutMs),
           redirect: 'error',
         })

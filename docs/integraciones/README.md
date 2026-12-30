@@ -7,6 +7,7 @@ Cada servicio externo con el que habla la plataforma, en una página: qué se us
 | [Reseñas de Google](resenas-google.md)           | Opiniones de Google Maps en las páginas          | API                        |
 | [Reseñas de Tripadvisor](resenas-tripadvisor.md) | Opiniones de Tripadvisor en las páginas          | API                        |
 | [Asistente de contenidos](asistente.md)          | Chat del panel que redacta y traduce borradores  | API                        |
+| [OTM](otm.md)                                    | Itinerarios del OTM en el panel                  | API                        |
 | [CRM](crm.md)                                    | Leads de la web y el tour del que vienen         | El CRM llama a la API      |
 | [Turnstile](turnstile.md)                        | Frenar robots en los formularios públicos        | API y navegador            |
 | [Correo saliente](correo.md)                     | Contraseñas, avisos de consultas y reclamaciones | CMS y API                  |
