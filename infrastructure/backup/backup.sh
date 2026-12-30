@@ -18,12 +18,17 @@ fi
 PGPASSWORD="$DB_READONLY_PASSWORD" pg_dump -h postgres -U cms_readonly -Fc cms > "$dir/cms-$stamp.dump.part"
 PGPASSWORD="$DB_API_PASSWORD" pg_dump -h postgres -U inquiry_api -Fc inquiry_api > "$dir/api-$stamp.dump.part"
 tar -czf "$dir/media-$stamp.tar.gz.part" -C /media .
-# Sin comprimir: ya son imágenes comprimidas.
-tar -cf "$dir/images-$stamp.tar.part" -C /images .
+# Sin comprimir: ya son imágenes comprimidas. Un contenedor creado antes que el servicio de imágenes no tiene
+# su volumen (y aún no hay nada que respaldar): es el que hace el respaldo previo al desplegarlo por primera vez.
+images=''
+if [ -d /images ]; then
+  images="$dir/images-$stamp.tar"
+  tar -cf "$images.part" -C /images .
+fi
 # Solo un respaldo completo recibe su nombre definitivo.
 for kind in cms api; do mv "$dir/$kind-$stamp.dump.part" "$dir/$kind-$stamp.dump"; done
 mv "$dir/media-$stamp.tar.gz.part" "$dir/media-$stamp.tar.gz"
-mv "$dir/images-$stamp.tar.part" "$dir/images-$stamp.tar"
+[ -z "$images" ] || mv "$images.part" "$images"
 
 # Se conservan los últimos $keep de cada tipo.
 for pattern in 'cms-*.dump' 'api-*.dump' 'media-*.tar.gz' 'images-*.tar'; do
@@ -37,7 +42,7 @@ if [ -n "${BACKUP_S3_BUCKET:-}" ]; then
   . /scripts/remote.sh
   outbox="$dir/.outbox"
   rm -rf "$outbox" && mkdir -p "$outbox"
-  for file in "$dir/cms-$stamp.dump" "$dir/api-$stamp.dump" "$dir/media-$stamp.tar.gz" "$dir/images-$stamp.tar"; do
+  for file in "$dir/cms-$stamp.dump" "$dir/api-$stamp.dump" "$dir/media-$stamp.tar.gz" ${images:+"$images"}; do
     age -r "$BACKUP_AGE_RECIPIENT" -o "$outbox/$(basename "$file").age" "$file"
   done
   # Borrado de los antiguos, si la clave de acceso lo permite. Con una clave sin permiso de borrado
