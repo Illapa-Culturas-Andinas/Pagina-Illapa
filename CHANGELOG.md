@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- El importador une las páginas que un mercado ya tenía con su versión traída en otros idiomas y cambia sus enlaces al sitio anterior (`WORDPRESS_LINK`, `docs/MIGRACION.md`).
 - El flujo «Contenido de WordPress» carga en el CMS de producción los idiomas que falten, con respaldo previo y un informe antes de escribir (`docs/MIGRACION.md`).
 - Los textos importados que enlazaban la versión de otro idioma llevan a la del propio, y una página oculta a los buscadores deja de declararse como traducción de otra (`hreflang`).
 - El importador de WordPress aplica `correcciones.json`: títulos y descripciones que faltaban, enlaces rotos y coordenadas de los mapas (`docs/MIGRACION.md`).

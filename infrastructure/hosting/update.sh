@@ -8,13 +8,14 @@
 #   HOSTING_SITES      "mercado=dirección mercado=dirección"
 #   HOSTING_INDEXABLE  mercados abiertos a los buscadores, separados por espacios; vacío, todos ocultos
 #   HOSTING_CMS_URL, HOSTING_API_URL      direcciones públicas del CMS y de la API
-#   CMS_READER_SECRET, REVALIDATE_SECRET  los mismos que en el .env del servidor
+#   CMS_READER_SECRET, REVALIDATE_SECRET  los mismos que en el .env del servidor. No hacen falta si existe
+#                      `webs.key`: el servidor los entrega cifrados para esa clave (docs/OPERACION.md)
 set -eu
 umask 077
 root="$(cd "${1:-$(dirname "$0")}" && pwd)"
 [ -f "$root/webs.env" ] || { echo "falta $root/webs.env" >&2; exit 1; }
 . "$root/webs.env"
-: "${HOSTING_SITES:?}" "${HOSTING_CMS_URL:?}" "${HOSTING_API_URL:?}" "${CMS_READER_SECRET:?}" "${REVALIDATE_SECRET:?}"
+: "${HOSTING_SITES:?}" "${HOSTING_CMS_URL:?}" "${HOSTING_API_URL:?}"
 for market in $HOSTING_SITES; do
   echo "$market" | grep -Eq '^[a-z][a-z0-9-]+=https?://[a-z0-9.:-]+$' || { echo "mercado no válido: $market" >&2; exit 1; }
 done
@@ -30,14 +31,25 @@ fetch() { # ruta, archivo, segundos
 work="$root/.incoming"
 rm -rf "$work" && mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
+if [ -f "$root/webs.key" ]; then
+  # Sin respuesta (el CMS se está reiniciando) no hay nada que hacer: ya se verá en la próxima.
+  curl -fsS --retry 2 --max-time 20 -o "$work/access" "$HOSTING_CMS_URL/api/webs/access" 2> "$work/error" \
+    || { [ -t 1 ] && cat "$work/error" >&2; exit 0; }
+  base64 -d "$work/access" > "$work/access.bin"
+  access="$(openssl pkeyutl -decrypt -inkey "$root/webs.key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+    -in "$work/access.bin")" || { echo "webs.key no abre los secretos del servidor" >&2; exit 1; }
+  CMS_READER_SECRET="$(echo "$access" | sed -n 's/^CMS_READER_SECRET=//p')"
+  REVALIDATE_SECRET="$(echo "$access" | sed -n 's/^REVALIDATE_SECRET=//p')"
+fi
+: "${CMS_READER_SECRET:?}" "${REVALIDATE_SECRET:?}"
 # Con el CMS reiniciándose no hay respuesta: ya se verá en la próxima.
 fetch release "$work/release.json" 20 2> "$work/error" || { [ -t 1 ] && cat "$work/error" >&2; exit 0; }
 version="$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$work/release.json")"
 sum="$(sed -n 's/.*"sha256":"\([0-9a-f]*\)".*/\1/p' "$work/release.json")"
 echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "versión no válida: $version" >&2; exit 1; }
 
-# Un cambio en webs.env también se aplica, sin esperar a otra versión.
-settings="$(sha256sum "$root/webs.env" | cut -d' ' -f1)"
+# Un cambio en webs.env o en los secretos también se aplica, sin esperar a otra versión.
+settings="$({ cat "$root/webs.env"; echo "$CMS_READER_SECRET $REVALIDATE_SECRET"; } | sha256sum | cut -d' ' -f1)"
 wanted="$version $settings"
 [ "$wanted" != "$(cat "$root/.installed" 2> /dev/null || true)" ] || exit 0
 [ "$wanted" != "$(cat "$root/.failed" 2> /dev/null || true)" ] || exit 0

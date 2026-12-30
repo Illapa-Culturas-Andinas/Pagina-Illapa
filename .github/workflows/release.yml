@@ -141,6 +141,8 @@ jobs:
           # Correo saliente: con el secreto, el despliegue lo configura en el servidor (docs/integraciones/correo.md).
           SMTP_PASSWORD: ${{ secrets[inputs.environment == 'staging' && 'STAGING_SMTP_PASSWORD' || 'PRODUCTION_SMTP_PASSWORD'] }}
           PRINCIPAL_ADMIN_EMAIL: ${{ secrets[inputs.environment == 'staging' && 'STAGING_PRINCIPAL_ADMIN_EMAIL' || 'PRODUCTION_PRINCIPAL_ADMIN_EMAIL'] }}
+          # Webs en otro alojamiento: su clave pública, para cifrarle los secretos (docs/OPERACION.md).
+          HOSTING_PUBLIC_KEY: ${{ inputs.environment != 'staging' && vars.HOSTING_PUBLIC_KEY || '' }}
           REGISTRY_USER: ${{ github.actor }}
           # Permiso de esta ejecución para bajar las imágenes: caduca al terminar.
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}

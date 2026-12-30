@@ -9,7 +9,8 @@ import { isPlatformReader } from './rateLimit.ts'
 /**
  * La versión de las webs para un alojamiento aparte, que la baja él mismo (infrastructure/hosting/update.sh).
  * El despliegue deja el paquete en WEBS_PACKAGE_DIR; sin esa carpeta estas rutas no existen. Solo responde a
- * las webs de la plataforma, con el secreto que ya usan para leer del CMS.
+ * las webs de la plataforma, con el secreto que ya usan para leer del CMS. Ese secreto lo recibe el alojamiento
+ * cifrado para su clave: es lo único que se entrega sin identificarse.
  */
 type Release = { version: string; sha256: string }
 
@@ -54,4 +55,17 @@ const download: Endpoint = {
   },
 }
 
-export const websEndpoints: Endpoint[] = [release, download]
+/** GET /api/webs/access — los secretos del alojamiento, que solo abre su clave privada. */
+const access: Endpoint = {
+  path: '/webs/access',
+  method: 'get',
+  handler: async () => {
+    const directory = process.env.WEBS_PACKAGE_DIR
+    const sealed = directory ? await readFile(path.join(directory, 'access'), 'utf8').catch(() => null) : null
+    return sealed
+      ? new Response(sealed, { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } })
+      : json({ error: 'not_found' }, 404)
+  },
+}
+
+export const websEndpoints: Endpoint[] = [release, download, access]
