@@ -9,4 +9,5 @@ coverage/
 !.env.example
 .DS_Store
 *.log
+webs-fuera/
 apps/cms/media
