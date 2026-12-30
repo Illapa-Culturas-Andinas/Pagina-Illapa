@@ -26,13 +26,21 @@ export interface OtmConnection {
  * Las dos únicas operaciones que la API envía al OTM. Son textos fijos: la primera solo lee, y la
  * segunda solo abre sesión. Nada de lo que escribe quien usa el panel puede cambiarlas.
  *
- * `booking: isNull` deja fuera los itinerarios de reservas, que son de clientes.
+ * Los tres `isNull` son los de la lista general del propio OTM: dejan fuera los itinerarios de
+ * reservas, que son de clientes, los que alguien guardó solo para sí y los derivados de otro.
  */
 const itinerariesQuery = `query WebItineraries($first: Int, $after: String, $name: String, $language: String) {
   itineraryRelayAll(
     first: $first
     after: $after
-    filters: { nameLike: $name, active: { exact: true }, language: { id: $language }, booking: { id: { isNull: true } } }
+    filters: {
+      nameLike: $name
+      active: { exact: true }
+      language: { id: $language }
+      booking: { id: { isNull: true } }
+      user: { id: { isNull: true } }
+      itinerary: { id: { isNull: true } }
+    }
     order: { name: ASC }
   ) {
     totalCount

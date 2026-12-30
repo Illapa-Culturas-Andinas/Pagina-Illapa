@@ -102,7 +102,9 @@ test('cualquier cuenta del panel busca itinerarios; nadie más', async () => {
     assert.equal(login.authorization, undefined)
     assert.deepEqual(first.variables, { first: 2, after: 'xyz', name: 'cusco', language: 'ES' })
     assert.deepEqual(second.variables, { first: 20, language: 'PT' })
-    assert.ok(first.query.startsWith('query') && first.query.includes('booking: { id: { isNull: true } }'))
+    assert.ok(first.query.startsWith('query'))
+    for (const own of ['booking', 'user', 'itinerary'])
+      assert.ok(first.query.includes(`${own}: { id: { isNull: true } }`), own)
     assert.equal(first.authorization, 'JWT sesion-1')
   } finally {
     await on.close()

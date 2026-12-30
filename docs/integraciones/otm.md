@@ -12,7 +12,7 @@ La web nunca llama al OTM: si el OTM se cae, las páginas publicadas siguen igua
 
 ## Qué se lee
 
-`GET /v1/otm/itineraries` entrega los itinerarios activos, en español, inglés o portugués, que no pertenecen a una reserva: título, resumen, descripción y fecha de cambio. No se piden reservas, pasajeros, proveedores ni costos.
+`GET /v1/otm/itineraries` entrega los itinerarios activos, en español, inglés o portugués, de la lista general del OTM: título, resumen, descripción y fecha de cambio. Quedan fuera los de reservas, los que alguien guardó solo para sí y los derivados de otro. No se piden reservas, pasajeros, proveedores ni costos.
 
 En el OTM un itinerario es **un día o una actividad**, no un tour completo; los tours se componen en el CMS añadiendo varios. «Incluye» y «No incluye» están escritos dentro de la descripción del OTM: la API los separa cuando aparecen como encabezado, y el panel los enseña sin copiarlos.
 
@@ -33,11 +33,10 @@ El acceso debe poder leer itinerarios y nada más: que la API solo lea no limita
 
 ## Comprobar al conectar
 
-El módulo está probado contra un OTM simulado, construido a partir de las consultas que hace la propia aplicación del OTM. Con el acceso real hay que confirmar:
+El módulo está probado contra un OTM simulado. En la aplicación real del OTM se comprobó, el 30 de diciembre de 2026, que su lista general usa esos mismos filtros, que busca por una parte del nombre sin distinguir mayúsculas y que las reglas que separan «Incluye» funcionan sobre 300 descripciones reales. Con el acceso propio hay que confirmar:
 
 - que `OTM_AUTH_SCHEME` es `JWT` y no `Bearer`;
-- que el total de itinerarios en español se parece al que muestra el OTM (1284 el 29 de diciembre de 2026);
-- que la búsqueda por una parte del nombre encuentra lo esperado.
+- que el total de itinerarios en español activos se parece al que muestra el OTM (ese día: 1283 en español, 165 en portugués y 109 en inglés).
 
 ## Si falla
 
