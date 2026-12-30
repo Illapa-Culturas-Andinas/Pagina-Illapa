@@ -58,6 +58,8 @@ export default buildConfig({
         inquiries: { Component: '/admin/inquiries/Inquiries#InquiriesView', path: '/consultas' },
         claims: { Component: '/admin/claims/Claims#ClaimsView', path: '/reclamaciones' },
         assistant: { Component: '/admin/assistant/Assistant#AssistantView', path: '/asistente' },
+        // Pública: es el destino del enlace de invitación (collections/users/invitation.ts).
+        createPassword: { Component: '/admin/account/CreatePassword#CreatePasswordView', path: '/crear-contrasena' },
       },
       graphics: { Logo: '/admin/shared/Brand#Logo', Icon: '/admin/shared/Brand#Icon' },
     },

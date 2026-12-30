@@ -1232,3 +1232,14 @@ test('listados paginados: cada página del listado tiene su dirección y su can�
     await call(`/api/categories/${category.json.doc.id}`, { token: admin.token, method: 'DELETE' })
   }
 })
+
+test('el enlace para crear la contraseña: página pública, y sin un permiso válido no cambia nada', async () => {
+  const page = await fetch(`${cms}/admin/crear-contrasena`, { redirect: 'manual' })
+  assert.equal(page.status, 200)
+  const post = (path, body) => call(`/api/users/${path}`, { method: 'POST', body })
+  for (const token of [undefined, '', 'inventado', { not_equals: '' }]) {
+    assert.equal((await post('password/check', { token })).status, 410)
+    assert.equal((await post('password/set', { token, password: 'clave-larga-de-prueba' })).status, 410)
+  }
+  assert.equal((await post(`${admin.user.id}/invite`, {})).status, 401)
+})

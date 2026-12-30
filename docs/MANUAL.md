@@ -191,10 +191,12 @@ Nadie puede eliminar al administrador principal, y nadie elimina su propia cuent
 
 **Dar de alta a una persona:**
 
-1. **Crear nuevo**: nombre, su correo, una contraseña de 12 caracteres o más, el rol y, si es editor, sus sitios. Si el dominio del correo no existe o no recibe mensajes, el panel lo avisa y no guarda.
-2. Entréguele el correo y la contraseña.
-3. La primera vez que entra, el panel le envía un código a ese buzón. Al escribirlo demuestra que la cuenta es suya y aparece la fecha en **Correo validado**. Si la columna sigue vacía, esa persona no ha entrado: revise que el correo esté bien escrito.
+1. **Crear nuevo**: nombre, su correo, el rol y, si es editor, sus sitios. No se escribe ninguna contraseña. Si el dominio del correo no existe o no recibe mensajes, el panel lo avisa y no guarda.
+2. Al guardar, a esa persona le llega un correo con un enlace personal. Lo abre y crea su contraseña, de 12 caracteres o más. El enlace sirve una vez y caduca en 72 horas.
+3. Después entra con su correo, su contraseña y el código que le llega al buzón. **Correo validado** muestra cuándo demostró que el buzón es suyo; vacío, aún no ha creado su contraseña.
 
-La cuenta sigue pidiendo un código por correo en cada acceso; su dueño puede cambiar a una aplicación o desactivarlo en **Mi cuenta**. Todo esto necesita el correo saliente configurado: sin él, las cuentas nuevas entran solo con su contraseña.
+¿Caducó o no llegó? En su ficha, **Enviar otra invitación** manda un enlace nuevo y anula el anterior. Si el correo estaba mal escrito, corríjalo y guarde: la invitación sale sola hacia el nuevo. Nadie puede ver ni escribir la contraseña de otra persona; a quien ya entró, el mismo botón le envía un enlace para cambiarla.
+
+La cuenta sigue pidiendo un código por correo en cada acceso; su dueño puede cambiar a una aplicación o desactivarlo en **Mi cuenta**. Todo esto necesita el correo saliente configurado: sin él, quien crea la cuenta escribe la contraseña y se entra solo con ella.
 
 Debajo de la tabla, **Actividad reciente** muestra quién inició sesión, creó, editó, publicó o eliminó algo, y cuándo. En la ficha de cada cuenta aparece su propia actividad.

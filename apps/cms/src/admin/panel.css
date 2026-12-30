@@ -908,3 +908,59 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   font-size: 0.8125rem;
   color: var(--theme-elevation-600);
 }
+
+/* Alta de cuentas por invitación: su dueño crea la contraseña, así que el panel no la pide. */
+form:has(.cms-invitation--new) .auth-fields__changing-password,
+form:has(.cms-invitation--other) #change-password {
+  display: none;
+}
+.cms-invitation {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+}
+.cms-invitation p,
+.cms-invitation button {
+  margin: 0;
+}
+
+/* Página pública para crear la contraseña */
+.cms-create-password form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.cms-create-password h1 {
+  margin: 1.5rem 0 0;
+  font-size: 1.5rem;
+}
+.cms-create-password form h1,
+.cms-create-password form p {
+  margin: 0;
+}
+.cms-create-password label {
+  display: grid;
+  gap: 0.35rem;
+}
+.cms-create-password input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--theme-elevation-250);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-input-bg);
+  color: var(--theme-elevation-800);
+  font-size: 1rem;
+}
+.cms-create-password input[readonly] {
+  background: var(--theme-elevation-50);
+}
+.cms-create-password .cms-create-password__show {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

@@ -33,6 +33,7 @@ import { PageListHeader as PageListHeader_df69eaf1e3788311e702281141ebb9bd } fro
 import { TemplatePreview as TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44 } from '../../../admin/templates/TemplatePreview'
 import { SlotLabel as SlotLabel_cddd7a18f656d947cc3696b53bc564e8 } from '../../../admin/templates/SlotLabel'
 import { ImportRedirects as ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd } from '../../../admin/redirects/ImportRedirects'
+import { Invitation as Invitation_f8cae366c0ac7cfad3843c55f1bc99ff } from '../../../admin/account/Invitation'
 import { TwoFactor as TwoFactor_a0f4687aeef6d8865d695df1aef4a149 } from '../../../admin/account/TwoFactor'
 import { UserActivity as UserActivity_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
 import { ActivityPanel as ActivityPanel_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
@@ -45,6 +46,7 @@ import { Home as Home_2c5bc8a20f4c7ddc0f0e30b9ce93a083 } from '../../../admin/da
 import { InquiriesView as InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160 } from '../../../admin/inquiries/Inquiries'
 import { ClaimsView as ClaimsView_7b18944d83e7be963724c1f638f8ef68 } from '../../../admin/claims/Claims'
 import { AssistantView as AssistantView_116a277baf43504a3ccb09364d4324bd } from '../../../admin/assistant/Assistant'
+import { CreatePasswordView as CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21 } from '../../../admin/account/CreatePassword'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -84,6 +86,7 @@ export const importMap = {
   "/admin/templates/TemplatePreview#TemplatePreview": TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44,
   "/admin/templates/SlotLabel#SlotLabel": SlotLabel_cddd7a18f656d947cc3696b53bc564e8,
   "/admin/redirects/ImportRedirects#ImportRedirects": ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd,
+  "/admin/account/Invitation#Invitation": Invitation_f8cae366c0ac7cfad3843c55f1bc99ff,
   "/admin/account/TwoFactor#TwoFactor": TwoFactor_a0f4687aeef6d8865d695df1aef4a149,
   "/admin/activity/ActivityPanel#UserActivity": UserActivity_36296f4dde4e126aa40ea84e9606b875,
   "/admin/activity/ActivityPanel#ActivityPanel": ActivityPanel_36296f4dde4e126aa40ea84e9606b875,
@@ -96,5 +99,6 @@ export const importMap = {
   "/admin/inquiries/Inquiries#InquiriesView": InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160,
   "/admin/claims/Claims#ClaimsView": ClaimsView_7b18944d83e7be963724c1f638f8ef68,
   "/admin/assistant/Assistant#AssistantView": AssistantView_116a277baf43504a3ccb09364d4324bd,
+  "/admin/account/CreatePassword#CreatePasswordView": CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

@@ -104,6 +104,8 @@ export const requireSecondStep: CollectionBeforeLoginHook = async ({ req, user }
     await save(req, user.id, { emailVerifiedAt })
     return Object.assign(user, { emailVerifiedAt })
   }
+  // Crear la contraseña con el enlace del correo no abre sesión (invitation.ts): no hay segundo paso que pedir.
+  if (req.context.passwordOnly) return proven()
   const code = loginCode(req)
   if (enabled && secret) {
     if (!verifyTotp(secret, code)) throw new APIError(say(req, errors.totpRequired), 401)
