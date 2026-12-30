@@ -2,33 +2,13 @@
 import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { browserApi } from '../shared/browserApi'
+import type { messagesFor } from '../shared/messages'
+import type { OpenPage } from './Dock'
+import { explain, result } from './failure'
 
-type Text = {
-  assistant: string
-  assistantNew: string
-  assistantHistory: string
-  assistantEmpty: string
-  assistantPlaceholder: string
-  assistantSend: string
-  assistantThinking: string
-  assistantError: string
-  assistantTimeout: string
-  assistantLimit: string
-  assistantYou: string
-  assistantPage: string
-  assistantOpenPage: string
-  assistantSaved: string
-}
 type Message = { role: 'user' | 'assistant'; text: string }
 type Conversation = { id: string; createdAt: string; preview?: string | null }
 type Thread = { id: string; messages: Message[]; saved?: boolean }
-
-/** Lo que devolvió la API, o un error con el código que dio (`timeout`, `busy`…). */
-async function result<T>(call: Promise<{ data?: T; error?: { code?: string } }>): Promise<T> {
-  const { data, error } = await call
-  if (!data) throw new Error(error?.code ?? 'error')
-  return data
-}
 
 const pageLink = /^\[([^\]]+)\]\((\/admin\/collections\/pages\/\d+)\)$/
 
@@ -111,14 +91,25 @@ function Markdown({ source }: { source: string }) {
   return <>{blocks}</>
 }
 
+/** Conversación abierta: se recupera al recargar la página tras guardar un borrador. */
+const threadKey = 'cms-assistant-thread'
+const remember = (id: string | null) => {
+  try {
+    if (id) sessionStorage.setItem(threadKey, id)
+    else sessionStorage.removeItem(threadKey)
+  } catch {
+    // Sin almacenamiento, la conversación se abre desde la lista.
+  }
+}
+
 export function Chat({
   apiUrl,
   page,
   text,
 }: {
   apiUrl: string
-  page: { id: number; title: string } | null
-  text: Text
+  page: OpenPage | null
+  text: ReturnType<typeof messagesFor>
 }) {
   const api = useMemo(() => browserApi(apiUrl, 'assistant'), [apiUrl])
   const [conversations, setConversations] = useState<Conversation[]>([])
@@ -127,41 +118,57 @@ export function Chat({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
+  // Al terminar una respuesta importa la página abierta entonces, no la de cuando se preguntó.
+  const current = useRef(page)
+  useEffect(() => {
+    current.current = page
+  }, [page])
 
   const loadConversations = useCallback(
     () =>
       result(api.GET('/v1/assistant/conversations'))
         .then(body => setConversations(body.conversations))
-        .catch(() => setConversations([])),
-    [api],
+        .catch(failure => {
+          setConversations([])
+          setError(explain(failure, text))
+        }),
+    [api, text],
+  )
+
+  const open = useCallback(
+    async (id: string) => {
+      setError(null)
+      try {
+        setThread(await result(api.GET('/v1/assistant/conversations/{id}/messages', { params: { path: { id } } })))
+        remember(id)
+      } catch (failure) {
+        remember(null)
+        setError(explain(failure, text))
+      }
+    },
+    [api, text],
   )
 
   useEffect(() => {
     void loadConversations()
-  }, [loadConversations])
+    const last = sessionStorage.getItem(threadKey)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- recupera la conversación de antes de recargar
+    if (last) void open(last)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- solo al abrir la barra
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
-  }, [thread?.messages.length, busy])
+    end.current?.scrollIntoView({ block: 'nearest' })
+  }, [thread?.messages.length, busy, error])
 
-  async function open(id: string) {
-    setError(null)
-    try {
-      setThread(await result(api.GET('/v1/assistant/conversations/{id}/messages', { params: { path: { id } } })))
-    } catch {
-      setError(text.assistantError)
-    }
-  }
-
-  async function send() {
-    const message = draft.trim()
+  async function send(value: string) {
+    const message = value.trim()
     if (!message || busy) return
     setBusy(true)
     setError(null)
     setDraft('')
-    const current = thread ?? { id: '', messages: [] }
-    setThread({ ...current, messages: [...current.messages, { role: 'user', text: message }] })
+    const before = thread ?? { id: '', messages: [] }
+    setThread({ ...before, saved: false, messages: [...before.messages, { role: 'user', text: message }] })
     try {
-      const id = current.id || (await result(api.POST('/v1/assistant/conversations'))).id
+      const id = before.id || (await result(api.POST('/v1/assistant/conversations'))).id
       const reply = await result(
         api.POST('/v1/assistant/conversations/{id}/messages', {
           params: { path: { id } },
@@ -169,102 +176,116 @@ export function Chat({
         }),
       )
       setThread(reply)
-      if (!current.id) void loadConversations()
+      remember(id)
+      if (!before.id) void loadConversations()
+      // El formulario abierto sigue con los textos de antes y, al autoguardar, los repondría.
+      if (reply.saved && current.current && !current.current.modified) window.location.reload()
     } catch (failure) {
-      setThread(current.id ? current : null)
+      setThread(before.id ? before : null)
       setDraft(message)
-      const code = failure instanceof Error ? failure.message : ''
-      setError(
-        code === 'timeout'
-          ? text.assistantTimeout
-          : code === 'rate_limited'
-            ? text.assistantLimit
-            : text.assistantError,
-      )
+      setError(explain(failure, text))
     } finally {
       setBusy(false)
     }
   }
 
+  const ideas = page ? text.assistantPageIdeas : text.assistantIdeas
+
   return (
-    <div className="cms-assistant__layout">
-      <aside className="cms-assistant__history">
+    <>
+      <div className="cms-assistant__tools">
         <button
           type="button"
-          className="btn btn--style-secondary btn--size-small"
           onClick={() => {
             setThread(null)
             setError(null)
+            remember(null)
           }}
+          disabled={busy || !thread}
         >
           {text.assistantNew}
         </button>
-        {conversations.length > 0 && <h4>{text.assistantHistory}</h4>}
-        <ul>
-          {conversations.map(item => (
-            <li key={item.id}>
-              <button
-                type="button"
-                aria-current={thread?.id === item.id}
-                onClick={() => void open(item.id)}
-                title={item.preview ?? ''}
-              >
-                <span>{item.preview || '…'}</span>
-                <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
+        {conversations.length > 0 && (
+          <select
+            aria-label={text.assistantHistory}
+            value={conversations.some(({ id }) => id === thread?.id) ? thread?.id : ''}
+            disabled={busy}
+            onChange={event => event.target.value && void open(event.target.value)}
+          >
+            <option value="">{text.assistantHistory}</option>
+            {conversations.map(item => (
+              <option key={item.id} value={item.id}>
+                {`${new Date(item.createdAt).toLocaleDateString()} · ${item.preview || '…'}`}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {page && (
+        <p className="cms-assistant__page">
+          {text.assistantPage}: <strong>{page.title || '…'}</strong>
+        </p>
+      )}
+      <div className="cms-assistant__messages" aria-live="polite">
+        {!thread?.messages.length && <p className="cms-assistant__empty">{text.assistantEmpty}</p>}
+        {thread?.messages.map((message, index) => (
+          <article key={index} className={`cms-assistant__message cms-assistant__message--${message.role}`}>
+            <header>{message.role === 'user' ? text.assistantYou : text.assistant}</header>
+            {message.role === 'user' ? <p>{message.text}</p> : <Markdown source={message.text} />}
+          </article>
+        ))}
+        {busy && <p className="cms-assistant__thinking">{text.assistantThinking}</p>}
+        {thread?.saved && !busy && (
+          <p className="cms-assistant__saved">
+            {page ? text.assistantStale : text.assistantSaved}
+            {page && (
+              <button type="button" onClick={() => window.location.reload()}>
+                {text.assistantReload}
               </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
-      <section className="cms-assistant__chat">
-        {page && (
-          <p className="cms-assistant__page">
-            {text.assistantPage}: <strong>{page.title}</strong> ·{' '}
-            <Link href={`/admin/collections/pages/${page.id}`}>{text.assistantOpenPage}</Link>
+            )}
           </p>
         )}
-        <div className="cms-assistant__messages" aria-live="polite">
-          {!thread?.messages.length && <p className="cms-assistant__empty">{text.assistantEmpty}</p>}
-          {thread?.messages.map((message, index) => (
-            <article key={index} className={`cms-assistant__message cms-assistant__message--${message.role}`}>
-              <header>{message.role === 'user' ? text.assistantYou : text.assistant}</header>
-              {message.role === 'user' ? <p>{message.text}</p> : <Markdown source={message.text} />}
-            </article>
+        {error && (
+          <p role="alert" className="cms-assistant__error">
+            {error}
+          </p>
+        )}
+        <div ref={end} />
+      </div>
+      {!busy && (
+        <div className="cms-assistant__ideas">
+          {ideas.map(({ label, ask }) => (
+            <button key={label} type="button" onClick={() => void send(ask)}>
+              {label}
+            </button>
           ))}
-          {busy && <p className="cms-assistant__thinking">{text.assistantThinking}</p>}
-          {thread?.saved && !busy && <p className="cms-assistant__saved">{text.assistantSaved}</p>}
-          {error && (
-            <p role="alert" className="cms-assistant__error">
-              {error}
-            </p>
-          )}
-          <div ref={end} />
         </div>
-        <form
-          className="cms-assistant__form"
-          onSubmit={event => {
-            event.preventDefault()
-            void send()
+      )}
+      <form
+        className="cms-assistant__form"
+        onSubmit={event => {
+          event.preventDefault()
+          void send(draft)
+        }}
+      >
+        <textarea
+          value={draft}
+          rows={3}
+          maxLength={8000}
+          aria-label={text.assistantPlaceholder}
+          placeholder={text.assistantPlaceholder}
+          onChange={event => setDraft(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              void send(draft)
+            }
           }}
-        >
-          <textarea
-            value={draft}
-            rows={3}
-            maxLength={8000}
-            placeholder={text.assistantPlaceholder}
-            onChange={event => setDraft(event.target.value)}
-            onKeyDown={event => {
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault()
-                void send()
-              }
-            }}
-          />
-          <button type="submit" className="btn btn--style-primary btn--size-small" disabled={busy || !draft.trim()}>
-            {text.assistantSend}
-          </button>
-        </form>
-      </section>
-    </div>
+        />
+        <button type="submit" className="btn btn--style-primary btn--size-small" disabled={busy || !draft.trim()}>
+          {text.assistantSend}
+        </button>
+      </form>
+    </>
   )
 }

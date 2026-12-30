@@ -117,6 +117,22 @@ test('cada uso del asistente queda anotado antes de salir y se cierra con su res
     await fault(service.read(who, thread), code, seen)
     assert.equal(audit.rows.at(-1).status, seen)
   }
+  // Si falla el proveedor del modelo, el panel sabe por qué; un detalle desconocido no sale.
+  for (const [detail, code] of [
+    ['model_credit', 'assistant_credit'],
+    ['model_key', 'assistant_key'],
+    ['model_busy', 'assistant_overloaded'],
+    ['agent_failed', 'assistant_failed'],
+  ]) {
+    reply = { status: 502, body: { detail } }
+    await fault(service.read(who, thread), code, 502)
+  }
+  reply = { status: 200, body: { text: 'Trek Salkantay' } }
+  const field = { mode: 'write', label: 'Título', language: 'es', context: [{ label: 'Resumen', text: 'x' }] }
+  assert.deepEqual(await service.suggest(who, { ...field, pageId: 12 }), { text: 'Trek Salkantay' })
+  assert.deepEqual([calls.at(-1).path, calls.at(-1).body], ['/v1/suggestions', field])
+  assert.deepEqual([audit.rows.at(-1).action, audit.rows.at(-1).pageId], ['suggest', 12])
+  assert.ok(!JSON.stringify(audit.rows).includes('Salkantay'), 'la sugerencia no se guarda')
   reply = { status: 200, body: null }
   await fault(service.read(who, thread), 'assistant_failed', 502)
   reply = new AssistantTimeout()
@@ -205,6 +221,13 @@ test('las rutas del asistente piden el token del panel con su permiso y validan 
       )
     }
     assert.equal((await call('POST', messages, token, { text: 'hola', pageId: 3 })).statusCode, 503)
+
+    const suggestions = '/v1/assistant/suggestions'
+    const field = { mode: 'complete', label: 'Resumen', language: 'pt', text: 'Trilha', maxLength: 300 }
+    assert.equal((await call('POST', suggestions, sign({}), field)).statusCode, 403)
+    for (const bad of [{}, { ...field, language: 'fr' }, { ...field, mode: 'publish' }, { ...field, otro: 1 }])
+      assert.equal((await call('POST', suggestions, token, bad)).statusCode, 400)
+    assert.equal((await call('POST', suggestions, token, field)).statusCode, 503)
 
     // El navegador del panel puede enviar mensajes (POST) desde el origen del CMS, y solo desde él.
     const preflight = origin =>

@@ -100,18 +100,19 @@ Con `OTEL_EXPORTER_OTLP_ENDPOINT` la API envía trazas por OTLP (HTTP) a ese col
 
 ## Límites de peticiones
 
-| Qué se limita                      | Tope por defecto               | Variable                  | Dónde se cuenta            |
-| ---------------------------------- | ------------------------------ | ------------------------- | -------------------------- |
-| Formularios públicos               | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | PostgreSQL, base de la API |
-| Mensajes al asistente              | 60 por hora y persona          | `ASSISTANT_MESSAGE_LIMIT` | PostgreSQL, base de la API |
-| Consultas de reseñas a cada fuente | 200 al día                     | `REVIEWS_DAILY_LIMIT`     | PostgreSQL, base de la API |
-| Inicio de sesión del panel         | 20 cada 10 minutos y visitante | `LOGIN_RATE_LIMIT`        | PostgreSQL, base del CMS   |
-| Pedir una contraseña nueva         | 5 por hora y visitante         | —                         | PostgreSQL, base del CMS   |
-| Códigos de acceso por correo       | 5 cada 15 minutos y cuenta     | —                         | PostgreSQL, base del CMS   |
-| Reenvío de invitaciones            | 5 por hora y cuenta invitada   | —                         | PostgreSQL, base del CMS   |
-| Lectura pública del CMS            | 600 por minuto y origen        | `PUBLIC_RATE_LIMIT`       | Memoria de cada proceso    |
-| Páginas de cada web                | 300 por minuto y visitante     | `WEB_RATE_LIMIT`          | Memoria de cada proceso    |
-| Lectura de reseñas                 | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | Memoria de cada proceso    |
+| Qué se limita                      | Tope por defecto               | Variable                     | Dónde se cuenta            |
+| ---------------------------------- | ------------------------------ | ---------------------------- | -------------------------- |
+| Formularios públicos               | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`         | PostgreSQL, base de la API |
+| Mensajes al asistente              | 60 por hora y persona          | `ASSISTANT_MESSAGE_LIMIT`    | PostgreSQL, base de la API |
+| Sugerencias del asistente          | 300 por hora y persona         | `ASSISTANT_SUGGESTION_LIMIT` | PostgreSQL, base de la API |
+| Consultas de reseñas a cada fuente | 200 al día                     | `REVIEWS_DAILY_LIMIT`        | PostgreSQL, base de la API |
+| Inicio de sesión del panel         | 20 cada 10 minutos y visitante | `LOGIN_RATE_LIMIT`           | PostgreSQL, base del CMS   |
+| Pedir una contraseña nueva         | 5 por hora y visitante         | —                            | PostgreSQL, base del CMS   |
+| Códigos de acceso por correo       | 5 cada 15 minutos y cuenta     | —                            | PostgreSQL, base del CMS   |
+| Reenvío de invitaciones            | 5 por hora y cuenta invitada   | —                            | PostgreSQL, base del CMS   |
+| Lectura pública del CMS            | 600 por minuto y origen        | `PUBLIC_RATE_LIMIT`          | Memoria de cada proceso    |
+| Páginas de cada web                | 300 por minuto y visitante     | `WEB_RATE_LIMIT`             | Memoria de cada proceso    |
+| Lectura de reseñas                 | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`         | Memoria de cada proceso    |
 
 Los que se cuentan en PostgreSQL valen lo mismo con una réplica que con varias y sobreviven a un reinicio. Delante de cada uno va una ventana en memoria: quien ya agotó su cupo no llega a la base. Si la base no responde, decide esa ventana y queda la línea `shared limit unavailable` en el registro.
 

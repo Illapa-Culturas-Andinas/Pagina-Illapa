@@ -4,7 +4,7 @@ import type { AuthStrategy, PayloadRequest } from 'payload'
 /**
  * Permiso con el que el asistente de contenidos actúa en el CMS en nombre de quien lo usa.
  * No es su sesión: dura diez minutos, solo abre las rutas que el asistente necesita (quién soy,
- * buscar y leer páginas, crear y guardar borradores, copiar una página a otro sitio, y la
+ * buscar y leer páginas, crear y guardar borradores, y la
  * descripción de las páginas y de dónde se pueden crear) y deja de valer en cuanto esa persona
  * cierra sesión. Lo firma el CMS con un secreto que solo él tiene.
  */
@@ -26,14 +26,12 @@ export const actsAsAssistant = (req: PayloadRequest) =>
   (req.user as { _strategy?: string } | null)?._strategy === assistantStrategyName
 
 const page = /^\/pages\/\d+$/
-const pageCopy = /^\/pages\/\d+\/copy$/
 
 /** Lo único que el permiso deja hacer. `path` va sin el prefijo de la API; `draft` es `?draft=true`. */
 export function delegationAllows(method: string, path: string, draft: boolean): boolean {
   if (method === 'GET')
     return ['/users/me', '/pages', '/assistant/schema', '/assistant/options'].includes(path) || page.test(path)
-  // La copia nace siempre como borrador; lo demás lo decide `?draft=true`.
-  if (method === 'POST') return pageCopy.test(path) || (path === '/pages' && draft)
+  if (method === 'POST') return path === '/pages' && draft
   return method === 'PATCH' && page.test(path) && draft
 }
 

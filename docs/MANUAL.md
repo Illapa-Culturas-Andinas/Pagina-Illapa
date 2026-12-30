@@ -84,14 +84,16 @@ La ficha se crea con la plantilla **Campaña** y la categoría de campañas. Es 
 
 ## Asistente de contenidos
 
-El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla. También:
+El botón **Asistente** de la cabecera abre un chat a la derecha del panel. Sigue abierto al pasar de una pantalla a otra y sabe qué página tiene usted delante. Corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla. Los botones sobre el mensaje piden lo más habitual con un clic. También:
 
 - **Crea páginas nuevas**: dígale el tema, el sitio y, si la sabe, la plantilla y la categoría. Lo que no sepa (precios, horarios, qué incluye) se lo pregunta; no lo inventa.
-- **Lleva una página a otro mercado**: copia la página al otro sitio, la traduce a su idioma y la deja enlazada con la original como la misma página en otro idioma. Los enlaces a otras páginas no se copian.
+- **Escribe el SEO de cada mercado por separado**: título, descripción, resumen y textos se redactan en el idioma del sitio, pensando en lo que busca su viajero. No traduce la página de otro mercado.
+- **Propone textos mientras usted llena los campos** de una página: al hacer una pausa sugiere cómo seguir (**Tab** la acepta, **Esc** la descarta), y sobre cada campo hay un botón para **Redactar** el que está vacío o **Mejorar** el que ya tiene texto. Nada se escribe hasta que usted lo acepta. Las sugerencias mientras escribe se apagan al pie del chat; no aparecen en los textos con formato, para los que sirve el chat.
 
 - Todo lo que cambia queda **como borrador**: nada se publica hasta que usted lo revise y lo publique.
 - Trabaja con sus permisos: solo ve y edita las páginas de sus sitios.
-- Hay un máximo de mensajes por persona y hora; al alcanzarlo, el chat lo indica y vuelve a estar disponible más tarde.
+- Si guarda cambios en la página que usted tiene abierta, el panel la recarga para mostrarlos. Si usted estaba escribiendo, le avisa para que la recargue.
+- Hay un máximo de mensajes y de sugerencias por persona y hora; al alcanzarlo, el chat lo indica y vuelve a estar disponible más tarde.
 - Si quien administra la plataforma no lo ha activado, el chat aparece desactivado.
 - Queda constancia de quién lo usó, cuándo y sobre qué página; el texto de los mensajes no se guarda.
 
