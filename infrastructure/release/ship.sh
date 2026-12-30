@@ -12,7 +12,6 @@
 #   SMTP_PASSWORD                                    contraseña del buzón de cada correo.<instancia>.env
 #   HOSTING_PUBLIC_KEY                               clave pública del alojamiento de las webs (opcional)
 #   PRINCIPAL_ADMIN_EMAIL                            su administrador principal (opcional)
-# La imagen del asistente es la de asistente.env, para todas las instancias.
 set -eu
 : "${RELEASE_VERSION:?}" "${RELEASE_REGISTRY:?}" "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_PATH:?}" "${SSH_KEY:?}" "${SSH_KNOWN_HOSTS:?}"
 : "${REGISTRY_USER:?}" "${REGISTRY_TOKEN:?}"
@@ -65,8 +64,6 @@ for path in $SSH_PATH; do
   echo "== $path"
   mail_settings "$path" > "$dir/settings"
   [ ! -s "$dir/settings" ] || echo "correo saliente: el de correo.$(basename "$path").env"
-  # Imagen del asistente, fijada por digest. En una instancia sin él, la variable no se usa.
-  grep -E '^ASSISTANT_IMAGE=.+@sha256:[0-9a-f]{64}$' infrastructure/release/asistente.env >> "$dir/settings" || true
   # Direcciones de las webs en su alojamiento: las de webs.<carpeta>.env, si existe.
   webs="infrastructure/release/webs.$(basename "$path").env"
   [ ! -f "$webs" ] || grep -E '^[A-Z_]+=' "$webs" >> "$dir/settings"

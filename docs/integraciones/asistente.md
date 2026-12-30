@@ -32,7 +32,6 @@ arranca. En el `.env` del servidor:
 
 ```
 COMPOSE_FILE=compose.yaml:infrastructure/release/compose.asistente.yaml
-ASSISTANT_IMAGE=illapa-agent:<commit>     # docker build -t illapa-agent:<commit> . en Illapa-agent
 ASSISTANT_URL=http://assistant:8100
 DB_AGENT_PASSWORD=<openssl rand -hex 32>
 ASSISTANT_MODEL=openai:gpt-6.2-sol
@@ -50,9 +49,9 @@ Plus no sirve: hace falta una clave de API con su propia facturación. `ASSISTAN
 
 ### Actualizarlo
 
-Cada cambio en `main` de Illapa-agent publica su imagen, y el resumen de esa ejecución (Actions → Imagen) da la línea `ASSISTANT_IMAGE=…@sha256:…`. Póngala en `infrastructure/release/asistente.env`, en un PR de este repositorio: el siguiente despliegue la escribe en el `.env` de cada instancia y cambia el asistente. Una instancia sin `compose.asistente.yaml` no la usa. Si la imagen no arranca sana, vuelve la anterior.
+La imagen del asistente se publica con las demás, en este mismo repositorio: `publish.sh` la construye desde el commit de Illapa-agent fijado en `infrastructure/release/asistente.env`, la escanea y la firma, y `deploy.sh` la escribe en `ASSISTANT_IMAGE`. Para cambiar de versión, ponga ahí el commit completo de Illapa-agent en un PR. Una instancia sin `compose.asistente.yaml` no la usa. Si no arranca sana, vuelve la anterior.
 
-El paquete de esa imagen es privado. Una sola vez, en su página de GitHub: Package settings → Manage Actions access → añadir `Pagina-Illapa` con permiso de lectura. Sin él, el despliegue falla al bajarla y vuelve a la versión anterior.
+Illapa-agent tiene que seguir siendo público: la publicación lo lee sin credenciales.
 
 ## Si falla
 
