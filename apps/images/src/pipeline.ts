@@ -1,6 +1,6 @@
 import type { ImageVariant } from '@platform/kernel/images'
 import sharp from 'sharp'
-import { quality, widths, type ImagesConfig } from './config.js'
+import { maxImageBytes, widths, type ImagesConfig } from './config.js'
 import { ILoveImg } from './iloveimg.js'
 import { Squoosh } from './squoosh.js'
 
@@ -41,7 +41,7 @@ export class Pipeline {
   }
 
   private async run(original: Buffer): Promise<Processed> {
-    const { master, type, width, height } = await this.open(original)
+    const { master, type, width, height, ready } = await this.open(original)
     const largest = Math.min(width, widths[widths.length - 1])
     const targets = [...widths.filter(value => value < largest), largest]
     let remote = this.iloveimg
@@ -64,7 +64,10 @@ export class Pipeline {
         .ensureAlpha()
         .raw()
         .toBuffer({ resolveWithObject: true })
-      const data = await this.squoosh.encode({ pixels, width: info.width, height: info.height, quality })
+      const image = { pixels, width: info.width, height: info.height }
+      const webp = await this.squoosh.compress(image, type === 'image/png', maxImageBytes)
+      // Quien ya la trae optimizada no pierde calidad: volver a comprimirla solo la empeoraría.
+      const data = ready && target === width && original.length <= webp.length ? original : webp
       variants.push({ width: info.width, height: info.height, bytes: data.length, data })
     }
     return { variants, resizer: remote ? 'iloveimg' : 'local' }
@@ -73,13 +76,18 @@ export class Pipeline {
   /** La imagen enderezada y sin metadatos, en un formato que admite cualquier servicio. */
   private async open(original: Buffer) {
     try {
-      const { format, hasAlpha } = await sharp(original, { limitInputPixels: maxPixels }).metadata()
+      const { format, hasAlpha, exif, xmp, iptc, icc, orientation, pages } = await sharp(original, {
+        limitInputPixels: maxPixels,
+      }).metadata()
       if (!formats.includes(format)) throw new Error('format')
       const upright = sharp(original, { limitInputPixels: maxPixels }).rotate().toColorspace('srgb')
       const { data, info } = await (
         hasAlpha ? upright.png({ compressionLevel: 3 }) : upright.jpeg({ quality: 95, chromaSubsampling: '4:4:4' })
       ).toBuffer({ resolveWithObject: true })
-      return { master: data, type: hasAlpha ? 'image/png' : 'image/jpeg', width: info.width, height: info.height }
+      // Un WebP sin metadatos ni giro ya está como se publica.
+      const ready = format === 'webp' && !(exif || xmp || iptc || icc || orientation || pages)
+      const type = hasAlpha ? 'image/png' : 'image/jpeg'
+      return { master: data, type, width: info.width, height: info.height, ready }
     } catch {
       throw new UnsupportedImage('unsupported image')
     }

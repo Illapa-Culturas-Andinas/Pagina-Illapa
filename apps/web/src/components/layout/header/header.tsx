@@ -4,7 +4,7 @@ import type { Messages } from '../../../lib/messages'
 import { hrefOf } from '../../../lib/site'
 import { Action, externalProps } from '../../ui/action'
 import { Icon } from '../../ui/icon'
-import { Picture } from '../../ui/picture'
+import { logoSizes, Picture } from '../../ui/picture'
 import { LanguageLinks } from '../language-links'
 import { SocialLinks } from '../social-links'
 import './header.css'
@@ -49,7 +49,7 @@ export function Header({ site, text }: { site: PublicSite | null; text: Messages
             aria-label={`${site?.name ?? ''} · ${text.home}`}
           >
             {site?.logo ? (
-              <Picture image={{ ...site.logo, alt: '' }} priority />
+              <Picture image={{ ...site.logo, alt: '' }} priority sizes={logoSizes} />
             ) : (
               <span>{site?.name ?? text.home}</span>
             )}

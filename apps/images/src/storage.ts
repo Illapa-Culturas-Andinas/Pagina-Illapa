@@ -3,8 +3,8 @@ import { mkdir, open, rename, rm, writeFile, type FileHandle } from 'node:fs/pro
 import path from 'node:path'
 
 /**
- * Los archivos en disco: una carpeta por imagen, con el original tal como llegó (no se publica; sirve
- * para volver a generar las versiones) y cada versión con su ancho por nombre.
+ * Los archivos en disco: una carpeta por imagen y, dentro, cada versión WebP con su ancho por nombre.
+ * El archivo que se subió no se guarda.
  */
 export class Storage {
   constructor(private readonly root: string) {}
@@ -14,12 +14,11 @@ export class Storage {
   }
 
   /** Guarda la imagen entera o nada: se escribe aparte y aparece de una vez. Devuelve su identificador. */
-  async save(original: Buffer, variants: { width: number; data: Buffer }[]): Promise<string> {
+  async save(variants: { width: number; data: Buffer }[]): Promise<string> {
     const id = randomBytes(8).toString('hex')
     const incoming = path.join(this.root, '.incoming', id)
     await mkdir(incoming, { recursive: true })
     try {
-      await writeFile(path.join(incoming, 'original'), original)
       for (const { width, data } of variants) await writeFile(path.join(incoming, `${width}.webp`), data)
       await mkdir(path.dirname(this.folder(id)), { recursive: true })
       await rename(incoming, this.folder(id))

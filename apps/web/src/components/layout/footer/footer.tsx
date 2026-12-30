@@ -3,7 +3,7 @@ import type { Messages } from '../../../lib/messages'
 import { hrefOf } from '../../../lib/site'
 import { externalProps } from '../../ui/action'
 import { Icon } from '../../ui/icon'
-import { Picture } from '../../ui/picture'
+import { logoSizes, Picture } from '../../ui/picture'
 import { SocialLinks } from '../social-links'
 import './footer.css'
 
@@ -15,7 +15,11 @@ export function Footer({ site, text }: { site: PublicSite; text: Messages }) {
     <footer className="site-footer">
       <div className="wrap site-footer__grid">
         <div className="site-footer__about">
-          {site.logo ? <Picture image={{ ...site.logo, alt: name }} /> : <p className="site-footer__name">{name}</p>}
+          {site.logo ? (
+            <Picture image={{ ...site.logo, alt: name }} sizes={logoSizes} />
+          ) : (
+            <p className="site-footer__name">{name}</p>
+          )}
           {site.footer.about && <p>{site.footer.about}</p>}
         </div>
 

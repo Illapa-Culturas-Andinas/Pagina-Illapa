@@ -140,7 +140,7 @@ Cada imagen la puede cambiar o borrar quien la subió; el administrador, todas.
 
 Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores. En **Texto alternativo por idioma** puede escribirlo en inglés, español y portugués; cada sitio usa el suyo.
 
-Al subir una imagen no hace falta prepararla antes: se redimensiona y se convierte a WebP sola. Al guardar, la ficha muestra con qué dirección aparece en cada mercado y cuánto pesa cada versión.
+Al subir una imagen no hace falta prepararla antes: se redimensiona y se convierte a WebP sola, y ninguna versión pasa de 300 KB. El JPG o PNG no se guarda: conserve usted la foto original si la necesita para otra cosa. Al guardar, la ficha muestra con qué dirección aparece en cada mercado y cuánto pesa cada versión.
 
 - **Nombre en la dirección, por idioma** es lo que leen los buscadores en la dirección de la imagen (`camino-inca`, `inca-trail`). Vacío, sale del texto alternativo de ese idioma la primera vez que se guarda, y después no cambia con él. Si lo cambia a mano, la dirección anterior sigue funcionando.
 - **Título por idioma** es opcional: el texto que aparece al pasar el ratón.

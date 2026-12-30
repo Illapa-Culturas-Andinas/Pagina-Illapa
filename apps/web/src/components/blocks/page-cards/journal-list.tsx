@@ -15,7 +15,7 @@ function Story({ card, latest, pageTitle, market, text }: Shared & { card: PageC
     <li className={`story${latest ? ' story--latest' : ''}`}>
       {card.image && (
         <div className="story__media">
-          <Picture image={card.image} priority={latest} />
+          <Picture image={card.image} />
           {latest && <span className="story__flag">{text.latestArticle}</span>}
         </div>
       )}

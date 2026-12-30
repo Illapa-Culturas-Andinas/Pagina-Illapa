@@ -8,7 +8,7 @@ Servicio de imágenes: las guarda, las redimensiona, las comprime en WebP y las 
 | `src/pipeline.ts`                         | De un archivo subido a sus versiones: enderezar, redimensionar y comprimir |
 | `src/iloveimg.ts`                         | Cliente de iLoveIMG ([opcional](../../docs/integraciones/iloveimg.md))     |
 | `src/squoosh.ts`, `src/squoosh.worker.ts` | Codificador WebP de Squoosh, en su propio hilo                             |
-| `src/storage.ts`                          | Archivos en disco: el original, que no se publica, y cada versión          |
+| `src/storage.ts`                          | Archivos en disco: cada versión en WebP, sin el archivo que se subió       |
 
 - `POST /v1/images`: guarda una imagen (el archivo como `application/octet-stream`, hasta 25 MB). Devuelve su identificador y sus versiones. `422` si no es una imagen admitida.
 - `DELETE /v1/images/:id`: la borra.

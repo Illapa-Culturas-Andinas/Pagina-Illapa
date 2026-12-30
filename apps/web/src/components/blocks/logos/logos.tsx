@@ -1,4 +1,4 @@
-import { Picture } from '../../ui/picture'
+import { logoSizes, Picture } from '../../ui/picture'
 import type { Block } from '../types'
 import './logos.css'
 
@@ -13,7 +13,9 @@ export const Logos: Block<'logos'> = ({ data }) => (
       )}
       <ul className="logos">
         {data.items.map((item, index) => (
-          <li key={index}>{item.image ? <Picture image={{ ...item.image, alt: item.name }} /> : item.name}</li>
+          <li key={index}>
+            {item.image ? <Picture image={{ ...item.image, alt: item.name }} sizes={logoSizes} /> : item.name}
+          </li>
         ))}
       </ul>
     </div>

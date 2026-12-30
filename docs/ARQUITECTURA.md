@@ -276,7 +276,7 @@ El formulario de contacto de la web envía la consulta a la API (`POST /v1/inqui
 Con `IMAGES_PUBLIC_URL`, los archivos viven en su propio servicio (`apps/images`) y el CMS guarda solo la ficha. Cada pieza hace una cosa:
 
 1. **CMS.** Recibe el archivo de quien edita y lo envía firmado al servicio, por la red interna (`apps/cms/src/collections/media/hooks.ts`). Guarda el identificador que recibe, los textos de cada mercado y el nombre de la dirección, y declara a la web con qué dirección se muestra (`apps/cms/src/shared/images.ts`).
-2. **Servicio de imágenes.** Endereza la foto, le quita los datos de la cámara, genera hasta cuatro anchos (480, 720, 1200 y 1920 píxeles) en WebP y los sirve con una caché de un año. No sabe de mercados ni de páginas.
+2. **Servicio de imágenes.** Endereza la foto, le quita los datos de la cámara, genera hasta cuatro anchos (480, 720, 1200 y 1920 píxeles) en WebP, de 300 KB como mucho, y los sirve con una caché de un año. El archivo que se subió no se guarda. No sabe de mercados ni de páginas.
 3. **Web.** Ofrece al navegador los anchos disponibles (`srcset`) para que cada pantalla baje el suyo.
 
 La dirección es `https://<dominio de imágenes>/<mercado>/<nombre>-<identificador>-<ancho>.webp`. Sustituir el archivo crea otro identificador, así que una caché nunca muestra la imagen anterior. Las imágenes que ya estaban en el CMS se siguen sirviendo desde él hasta que se llevan al servicio ([Operación](OPERACION.md#servicio-de-imágenes)).

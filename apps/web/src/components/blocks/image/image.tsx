@@ -6,7 +6,7 @@ import './image.css'
 export const ImageBlock: Block<'image'> = ({ data }) =>
   data.image ? (
     <figure className="figure wrap">
-      <Picture image={data.image} />
+      <Picture image={data.image} sizes="100vw" />
       {data.caption && <figcaption>{data.caption}</figcaption>}
     </figure>
   ) : null

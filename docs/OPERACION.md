@@ -225,7 +225,7 @@ docker compose run --rm cms pnpm images:adopt
 
 Con las webs en un alojamiento aparte, espere antes a que su cron haya pasado (cinco minutos): hasta entonces no admiten el dominio nuevo. Se puede repetir, y no borra los archivos del CMS. Tarda uno o dos segundos por foto. Para que redimensione iLoveIMG, añada su clave antes ([iLoveIMG](integraciones/iloveimg.md)).
 
-No quite `IMAGES_PUBLIC_URL` una vez en uso: las imágenes subidas al servicio dejarían de verse. El original de cada una se conserva sin publicarlo, y entra en los respaldos con las versiones (`images-<marca>.tar`).
+No quite `IMAGES_PUBLIC_URL` una vez en uso: las imágenes subidas al servicio dejarían de verse. El servicio solo guarda las versiones WebP, que son las que entran en los respaldos (`images-<marca>.tar`); del JPG o PNG que se subió no queda copia.
 
 ## Versiones y despliegue
 
