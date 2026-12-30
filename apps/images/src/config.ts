@@ -17,8 +17,8 @@ export const maxUploadBytes = 25 * 1024 * 1024
 /** Anchos que se publican; una imagen más pequeña se queda en el suyo, nunca se amplía. */
 export const widths = [480, 720, 1200, 1920]
 
-/** Calidad WebP: la que usa Squoosh por defecto es 75; en fotografías, 78 no se distingue del original. */
-export const quality = 78
+/** Peso máximo de cada versión. Una foto normal no llega; una con mucho detalle baja de calidad hasta caber. */
+export const maxImageBytes = 300 * 1024
 
 export function readConfig(env = process.env): ImagesConfig {
   const secret = env.PLATFORM_TOKEN_SECRET ?? ''

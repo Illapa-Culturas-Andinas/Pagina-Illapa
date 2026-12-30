@@ -48,13 +48,13 @@ export async function createServer(config: ImagesConfig): Promise<FastifyInstanc
   )
 
   server.post('/v1/images', async (request, reply) => {
-    const original = request.body
-    if (!Buffer.isBuffer(original)) return reply.code(415).send({ error: 'unsupported_type' })
-    if (!signed(request, original)) return reply.code(403).send({ error: 'forbidden' })
+    const file = request.body
+    if (!Buffer.isBuffer(file)) return reply.code(415).send({ error: 'unsupported_type' })
+    if (!signed(request, file)) return reply.code(403).send({ error: 'forbidden' })
     try {
-      const { variants, resizer } = await pipeline.process(original)
-      const id = await storage.save(original, variants)
-      request.log.info({ id, resizer, from: original.length, to: variants.at(-1)!.bytes }, 'image stored')
+      const { variants, resizer } = await pipeline.process(file)
+      const id = await storage.save(variants)
+      request.log.info({ id, resizer, from: file.length, to: variants.at(-1)!.bytes }, 'image stored')
       return reply.code(201).send({
         id,
         variants: variants.map(({ width, height, bytes }) => ({ width, height, bytes })),

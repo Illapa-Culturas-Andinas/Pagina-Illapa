@@ -8,7 +8,7 @@ import { after, test } from 'node:test'
 import { imagePath, imagesAudience, removalOf } from '@platform/kernel/images'
 import { signBody } from '@platform/kernel/token'
 import sharp from 'sharp'
-import { readConfig } from '../dist/config.js'
+import { maxImageBytes, readConfig } from '../dist/config.js'
 import { createServer } from '../dist/server.js'
 
 const secret = 's'.repeat(40)
@@ -140,12 +140,39 @@ test('solo el CMS sube y borra, y solo imágenes', async () => {
   assert.equal(gone.headers['cache-control'], 'no-store')
 })
 
-test('el original no se publica', async () => {
-  const { server } = await start()
+test('solo se guarda WebP: el archivo subido no queda en el disco', async () => {
+  const { server, directory } = await start()
   const { id } = (await upload(server, await photo(500, 300))).json()
-  for (const url of [`/es/${id}-original.webp`, `/${id.slice(0, 2)}/${id}/original`, `/es/${id}-999.webp`])
-    assert.equal((await server.inject(url)).statusCode, 404, url)
+  assert.deepEqual((await readdir(path.join(directory, id.slice(0, 2), id))).sort(), ['480.webp', '500.webp'])
+  assert.equal((await server.inject(`/es/${id}-999.webp`)).statusCode, 404)
   assert.equal((await server.inject('/health')).statusCode, 200)
+})
+
+test('una foto con muchísimo detalle también cabe en el peso máximo', async () => {
+  const { server } = await start()
+  const { variants } = (await upload(server, await photo(1900, 900))).json()
+  assert.ok(
+    variants.every(({ bytes }) => bytes <= maxImageBytes),
+    JSON.stringify(variants),
+  )
+})
+
+test('un logotipo queda idéntico, y un WebP ya optimizado no se vuelve a comprimir', async () => {
+  const { server } = await start()
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><circle cx="50" cy="50" r="40" fill="#c33"/></svg>'
+  const logo = await sharp(Buffer.from(svg)).png().toBuffer()
+  const { id } = (await upload(server, logo)).json()
+  const pixels = image => sharp(image).ensureAlpha().raw().toBuffer()
+  const visible = data => data.filter((_, index) => data[index - (index % 4) + 3])
+  const published = (await server.inject(imagePath('es', '', id, 300))).rawPayload
+  assert.deepEqual(visible(await pixels(published)), visible(await pixels(logo)))
+
+  const optimized = await sharp(await photo(400, 300))
+    .webp({ quality: 40 })
+    .toBuffer()
+  const kept = (await upload(server, optimized)).json()
+  assert.deepEqual((await server.inject(imagePath('es', '', kept.id, 400))).rawPayload, optimized)
 })
 
 /** Servicio con la forma de la API de iLoveIMG. */
