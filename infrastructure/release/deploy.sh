@@ -46,6 +46,10 @@ if [ -s "$incoming" ] && [ -f "$env_file.previous" ] && [ ! -e "$env_file.correo
   ! grep -q '^SMTP_HOST=.' "$env_file.correo-anterior" || echo "el correo saliente anterior queda en $env_file.correo-anterior"
 fi
 cp -p "$env_file" "$env_file.previous"
+# Una pieza nueva no tiene versión anterior: al volver atrás se usa esta. Sin imagen, Compose no arrancaría nada.
+while read -r line; do
+  grep -q "^${line%%=*}=" "$env_file.previous" || echo "$line" >> "$env_file.previous"
+done < "$work/images"
 { grep -Ev '^(CMS|WEB|API|IMAGES|BACKUP|ASSISTANT)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
 if [ -s "$incoming" ]; then
   # Cada ajuste enviado sustituye al que hubiera con ese nombre; lo demás no cambia.

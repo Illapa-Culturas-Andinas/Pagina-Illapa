@@ -214,7 +214,7 @@ services:
       ILOVEIMG_SECRET_KEY: ${ILOVEIMG_SECRET_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
-      - '127.0.0.1:${IMAGES_PORT:-3005}:3005'
+      - '127.0.0.1:${IMAGES_PORT-3005}:3005'
     volumes:
       - images:/var/lib/images
     healthcheck:
