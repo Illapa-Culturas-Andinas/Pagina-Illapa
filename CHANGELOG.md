@@ -30,6 +30,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Alta de cuentas: se rechazan los correos cuyo dominio no existe o no recibe mensajes, y la persona valida su buzón («Correo validado»).
 - Cuentas por invitación: quien da el alta ya no escribe contraseñas. La persona recibe un enlace, crea la suya en un formulario y entra con su correo, su contraseña y un código. «¿Olvidó su contraseña?» lleva al mismo formulario, que ahora también sirve a las cuentas con aplicación de autenticación.
 - Cambio de correo de una cuenta, también la del administrador principal: el enlace llega al correo nuevo, donde la persona crea su contraseña, y el anterior sigue valiendo hasta entonces y recibe un aviso.
+- El chat del asistente muestra las tablas como tablas, no como texto con barras.
 - El asistente se actualiza con el despliegue: se construye, escanea y firma con las demás imágenes, desde el commit fijado en `infrastructure/release/asistente.env`. La nueva responde a cuántas páginas hay de cada tipo, que antes daba error, y se presenta como editor de contenidos.
 - Corregido: el despliegue ponía el buzón de Illapa en todas las instancias del servidor, también en la de Terandes. Ahora cada una usa solo su `correo.<instancia>.env`.
 - El despliegue configura el correo saliente del servidor: los datos del buzón salen de `infrastructure/release/correo.illapa.env` y su contraseña, del secreto `PRODUCTION_SMTP_PASSWORD`.
