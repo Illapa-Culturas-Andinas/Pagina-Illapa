@@ -32,7 +32,12 @@ import { ASSISTANT_AUDIT, ASSISTANT_CLIENT, AssistantService } from './assistant
         config: ApiConfig,
         limits: Limits,
       ) =>
-        new AssistantService(client, audit, limits.limiter({ limit: config.assistantMessageLimit, windowMs: hourMs })),
+        new AssistantService(
+          client,
+          audit,
+          limits.limiter({ limit: config.assistantMessageLimit, windowMs: hourMs }),
+          limits.limiter({ limit: config.assistantSuggestionLimit, windowMs: hourMs }),
+        ),
       inject: [ASSISTANT_CLIENT, ASSISTANT_AUDIT, API_CONFIG, LIMITS],
     },
     {

@@ -27,7 +27,7 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { OtmItineraries as OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2 } from '../../../admin/otm/OtmItineraries'
 import { CopyToSite as CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e } from '../../../admin/pages/CopyToSite'
-import { AssistantButton as AssistantButton_7fdcf023705f463c68ebe13eec17ff17 } from '../../../admin/pages/AssistantButton'
+import { PageAssistant as PageAssistant_f6e8fc0a387b7ce6ab20cfe11c1b5da7 } from '../../../admin/assistant/PageAssistant'
 import { StatusCell as StatusCell_9d9ca2c28bf416479c1fbd41b2079ec1 } from '../../../admin/pages/StatusCell'
 import { PageListHeader as PageListHeader_df69eaf1e3788311e702281141ebb9bd } from '../../../admin/pages/PageListHeader'
 import { TemplatePreview as TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44 } from '../../../admin/templates/TemplatePreview'
@@ -42,11 +42,12 @@ import { Nav as Nav_3cd2cf7bec23406b09c4440fd44d1976 } from '../../../admin/nav/
 import { Icon as Icon_ec298851184c767319c5c35fb0da74bf } from '../../../admin/shared/Brand'
 import { Logo as Logo_ec298851184c767319c5c35fb0da74bf } from '../../../admin/shared/Brand'
 import { SiteSelector as SiteSelector_8110bb17eac7c3f97a755178b5248136 } from '../../../admin/site/SiteSelector'
+import { AssistantToggle as AssistantToggle_eaf7ecdd9b7b959a15adc05989f5d6e8 } from '../../../admin/assistant/Dock'
 import { TotpLoginField as TotpLoginField_e07d73e54568c6af948917d3db5c1ab3 } from '../../../admin/account/TotpLoginField'
+import { AssistantProvider as AssistantProvider_755fac437eb29433982102801ce9d96e } from '../../../admin/assistant/Provider'
 import { Home as Home_2c5bc8a20f4c7ddc0f0e30b9ce93a083 } from '../../../admin/dashboard/Home'
 import { InquiriesView as InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160 } from '../../../admin/inquiries/Inquiries'
 import { ClaimsView as ClaimsView_7b18944d83e7be963724c1f638f8ef68 } from '../../../admin/claims/Claims'
-import { AssistantView as AssistantView_116a277baf43504a3ccb09364d4324bd } from '../../../admin/assistant/Assistant'
 import { CreatePasswordView as CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21 } from '../../../admin/account/CreatePassword'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -81,7 +82,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/admin/otm/OtmItineraries#OtmItineraries": OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2,
   "/admin/pages/CopyToSite#CopyToSite": CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e,
-  "/admin/pages/AssistantButton#AssistantButton": AssistantButton_7fdcf023705f463c68ebe13eec17ff17,
+  "/admin/assistant/PageAssistant#PageAssistant": PageAssistant_f6e8fc0a387b7ce6ab20cfe11c1b5da7,
   "/admin/pages/StatusCell#StatusCell": StatusCell_9d9ca2c28bf416479c1fbd41b2079ec1,
   "/admin/pages/PageListHeader#PageListHeader": PageListHeader_df69eaf1e3788311e702281141ebb9bd,
   "/admin/templates/TemplatePreview#TemplatePreview": TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44,
@@ -96,11 +97,12 @@ export const importMap = {
   "/admin/shared/Brand#Icon": Icon_ec298851184c767319c5c35fb0da74bf,
   "/admin/shared/Brand#Logo": Logo_ec298851184c767319c5c35fb0da74bf,
   "/admin/site/SiteSelector#SiteSelector": SiteSelector_8110bb17eac7c3f97a755178b5248136,
+  "/admin/assistant/Dock#AssistantToggle": AssistantToggle_eaf7ecdd9b7b959a15adc05989f5d6e8,
   "/admin/account/TotpLoginField#TotpLoginField": TotpLoginField_e07d73e54568c6af948917d3db5c1ab3,
+  "/admin/assistant/Provider#AssistantProvider": AssistantProvider_755fac437eb29433982102801ce9d96e,
   "/admin/dashboard/Home#Home": Home_2c5bc8a20f4c7ddc0f0e30b9ce93a083,
   "/admin/inquiries/Inquiries#InquiriesView": InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160,
   "/admin/claims/Claims#ClaimsView": ClaimsView_7b18944d83e7be963724c1f638f8ef68,
-  "/admin/assistant/Assistant#AssistantView": AssistantView_116a277baf43504a3ccb09364d4324bd,
   "/admin/account/CreatePassword#CreatePasswordView": CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

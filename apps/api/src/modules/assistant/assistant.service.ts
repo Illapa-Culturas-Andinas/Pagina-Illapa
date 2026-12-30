@@ -1,7 +1,7 @@
 import type { SharedLimiter } from '@platform/kernel/rate-limit'
 import { ApiFault } from '../../core/fault.js'
 import { AssistantTimeout, type AssistantClient } from './assistant.client.js'
-import type { Action, Caller, Message } from './assistant.contract.js'
+import type { Action, Caller, Message, SuggestionRequest } from './assistant.contract.js'
 import type { AssistantAuditRepository } from './assistant.repository.js'
 
 export const ASSISTANT_CLIENT = Symbol('ASSISTANT_CLIENT')
@@ -10,8 +10,17 @@ export const ASSISTANT_AUDIT = Symbol('ASSISTANT_AUDIT')
 const quickMs = 15_000
 /** Una respuesta del modelo puede tardar: se espera hasta 5 minutos. */
 const replyMs = 300_000
+/** Una sugerencia que tarda más ya no sirve: la persona siguió escribiendo. */
+const suggestionMs = 35_000
 /** Códigos del asistente que el panel sabe explicar; el resto sale como fallo del asistente. */
 const passed: Record<number, string> = { 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'busy' }
+/** Por qué falló el proveedor del modelo, según el asistente: el panel lo explica a quien pregunta. */
+const providerFaults: Record<string, string> = {
+  model_credit: 'assistant_credit',
+  model_key: 'assistant_key',
+  model_busy: 'assistant_overloaded',
+}
+const providerFault = (body: unknown) => providerFaults[String((body as { detail?: unknown } | null)?.detail)]
 
 type Audit = Pick<AssistantAuditRepository, 'begin' | 'end'>
 
@@ -25,6 +34,8 @@ export class AssistantService {
     private readonly audit: Audit | null,
     /** Mensajes por persona y hora: cada uno es una llamada al modelo, que se paga. */
     private readonly limiter?: Pick<SharedLimiter, 'allow'>,
+    /** Sugerencias por persona y hora, aparte: son cortas y se piden mucho más. */
+    private readonly suggestionLimiter?: Pick<SharedLimiter, 'allow'>,
   ) {}
 
   /** Disponible solo con el servicio configurado y con base de datos donde dejar constancia. */
@@ -51,6 +62,13 @@ export class AssistantService {
     return this.run(who, 'message', `/v1/conversations/${id}/messages`, init, id, message.pageId)
   }
 
+  async suggest(who: Caller, { pageId, ...body }: SuggestionRequest) {
+    if (this.suggestionLimiter && !(await this.suggestionLimiter.allow(`assistant-suggest:${who.userId}`)))
+      throw new ApiFault('rate_limited', 429)
+    const init = { method: 'POST' as const, body, timeoutMs: suggestionMs }
+    return this.run(who, 'suggest', '/v1/suggestions', init, undefined, pageId)
+  }
+
   private async run(
     who: Caller,
     action: Action,
@@ -70,7 +88,11 @@ export class AssistantService {
     try {
       const reply = await client.call(path, who.delegation, init)
       const ok = reply.status >= 200 && reply.status < 300 && reply.body !== null && typeof reply.body === 'object'
-      if (!ok) throw new ApiFault(passed[reply.status] ?? 'assistant_failed', passed[reply.status] ? reply.status : 502)
+      if (!ok)
+        throw new ApiFault(
+          passed[reply.status] ?? providerFault(reply.body) ?? 'assistant_failed',
+          passed[reply.status] ? reply.status : 502,
+        )
       status = reply.status
       if (action === 'message') saved = (reply.body as { saved?: unknown }).saved === true
       return reply.body

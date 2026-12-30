@@ -63,6 +63,14 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       const missing = await client.query("SELECT to_regclass('assistant.audit') AS audit")
       if (!missing.rows[0].audit) throw new Error('Inconsistent schema')
     }
+    // Las sugerencias también dejan constancia. Al deshacer, desaparece con el esquema del asistente.
+    if (direction === 'up') {
+      const { rows } = await client.query('SELECT max(version) AS version FROM assistant.schema_version')
+      if (rows[0].version < 2)
+        await client.query(
+          await readFile(new URL('../migrations/005-assistant-suggest.up.sql', import.meta.url), 'utf8'),
+        )
+    }
     // Versión 4: ventanas de los límites de peticiones, compartidas entre réplicas.
     const limits = await client.query("SELECT to_regclass('limits.schema_version') AS version")
     if (direction === 'down' ? limits.rows[0].version : !limits.rows[0].version) {

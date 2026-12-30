@@ -348,7 +348,7 @@ test('una categoría se muestra con su portada y el listado de sus páginas, con
   assert.match(html, /Salkantay/)
 })
 
-test('copiar una página a otro sitio crea un borrador enlazado, listo para traducir', async () => {
+test('copiar una página a otro sitio crea un borrador enlazado con la original', async () => {
   const denied = await call(`/api/pages/${created}/copy`, {
     token: editor.token,
     method: 'POST',
@@ -756,15 +756,8 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
     const asked = await as('/api/pages?draft=true&depth=0', { method: 'POST', body: live })
     assert.equal(asked.json.doc._status, 'draft', 'aunque pida publicarla, nace como borrador')
     await call(`/api/pages/${asked.json.doc.id}`, { token: session.token, method: 'DELETE' })
-    assert.equal(
-      (await as(`/api/pages/${id}/copy`, { method: 'POST', body: { site: sites['illapa-en'] } })).status,
-      403,
-      'ni copia a un sitio ajeno',
-    )
 
-    // Un administrador sí llega a los otros sitios: también una página publicada, que sigue igual.
-    const bossToken = (await call('/api/platform/token?scope=assistant', { token: admin.token })).json.token
-    const bossPermit = claimsOf(bossToken).cms
+    // Copiar a otro sitio lo hace una persona: también una página publicada, que sigue igual.
     const source = await call('/api/pages', {
       token: admin.token,
       method: 'POST',
@@ -779,7 +772,7 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
       body: { excerpt: 'pendiente', _status: 'draft' },
     })
     const copied = await call(`/api/pages/${sourceId}/copy`, {
-      token: bossPermit,
+      token: admin.token,
       method: 'POST',
       body: { site: sites['illapa-en'] },
     })
@@ -788,11 +781,11 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
       const copy = (await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, { token: admin.token })).json
       assert.deepEqual([copy._status, copy.site], ['draft', sites['illapa-en']])
       const renamed = await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, {
-        token: bossPermit,
+        token: admin.token,
         method: 'PATCH',
         body: { title: `Copied page ${copied.json.id}`, slug: '', _status: 'draft' },
       })
-      assert.equal(renamed.json.doc.path, `/copied-page-${copied.json.id}/`, 'la dirección sale del título traducido')
+      assert.equal(renamed.json.doc.path, `/copied-page-${copied.json.id}/`, 'la dirección sale del título nuevo')
       const original = (await call(`/api/pages/${sourceId}?depth=0`, { token: admin.token })).json
       assert.deepEqual([original._status, original.translationKey], ['published', copy.translationKey])
       assert.notEqual(original.excerpt, 'pendiente')
@@ -807,6 +800,7 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
     const refused = [
       [`/api/pages/${id}`, { method: 'PATCH', body: { title: 'x' } }],
       [`/api/pages/${id}`, { method: 'DELETE' }],
+      [`/api/pages/${id}/copy`, { method: 'POST', body: { site: sites['illapa-es'] } }],
       ['/api/pages', { method: 'POST', body: { title: 'x', site: sites['illapa-es'] } }],
       ['/api/pages/versions', {}],
       ['/api/users', {}],

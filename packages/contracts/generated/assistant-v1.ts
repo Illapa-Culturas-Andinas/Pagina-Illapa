@@ -59,6 +59,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Proponer el texto de un campo mientras se llena; no guarda nada */
+        post: operations["suggestTextV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -94,7 +111,34 @@ export interface components {
         };
         Error: {
             /** @enum {unknown} */
-            code: "invalid_request" | "forbidden" | "not_found" | "busy" | "rate_limited" | "assistant_off" | "assistant_failed" | "timeout" | "temporarily_unavailable";
+            code: "invalid_request" | "forbidden" | "not_found" | "busy" | "rate_limited" | "assistant_off" | "assistant_failed" | "assistant_credit" | "assistant_key" | "assistant_overloaded" | "timeout" | "temporarily_unavailable";
+        };
+        SuggestionRequest: {
+            /**
+             * @description Continuar lo escrito, redactar el campo o mejorar su texto
+             * @enum {unknown}
+             */
+            mode: "complete" | "write" | "improve";
+            /** @description Nombre del campo tal como lo ve quien escribe */
+            label: string;
+            /**
+             * @description Idioma del mercado de la página
+             * @enum {unknown}
+             */
+            language: "es" | "en" | "pt";
+            /** @description Texto actual del campo */
+            text?: string;
+            /** @description Límite de caracteres del campo */
+            maxLength?: number;
+            pageId?: number;
+            /** @description Otros textos de la página: de ahí salen los datos */
+            context?: {
+                label: string;
+                text: string;
+            }[];
+        };
+        Suggestion: {
+            text: string;
         };
     };
     responses: {
@@ -240,6 +284,36 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    suggestTextV1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Texto propuesto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             429: components["responses"]["Error"];
             502: components["responses"]["Error"];
             503: components["responses"]["Error"];

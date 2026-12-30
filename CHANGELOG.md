@@ -25,7 +25,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas. Admite direcciones antiguas con acentos (`/atrações/`).
 - Leads para el CRM: `GET /v1/leads` entrega cada consulta con su mercado y la página o el tour desde el que se escribió. Apagado mientras no se defina `CRM_API_KEY` (`docs/integraciones/crm.md`). El tour de origen se ve también en «Consultas» y en el correo a ventas.
 - Días del OTM en el panel: el componente «Itinerario» busca en el OTM y añade el día elegido al borrador, con su texto ya limpio. Solo lectura; apagado mientras no se definan `OTM_URL` y su acceso (`docs/integraciones/otm.md`).
-- El asistente crea páginas nuevas y lleva páginas a otro mercado, traducidas, siempre como borrador.
+- El asistente vive en una barra a la derecha de todo el panel, con acciones de un clic, en lugar de en una pantalla aparte. Si guarda cambios en la página abierta, la recarga.
+- Los campos de texto de una página proponen cómo seguir mientras se escribe, y un botón los redacta o mejora con los datos de la página. Límite propio: `ASSISTANT_SUGGESTION_LIMIT`.
+- El asistente escribe el SEO de cada mercado en su idioma y para su viajero; ya no copia ni traduce páginas de un mercado a otro.
+- Si el asistente no responde por su proveedor de IA, dice por qué: sin saldo en la API, clave rechazada o servicio saturado.
+- El asistente crea páginas nuevas, siempre como borrador.
 - Verificación en dos pasos por correo, además de la aplicación de autenticación, y `TWO_FACTOR_REQUIRED` para exigirla a todas las cuentas del panel. Guía para enviar desde un buzón de cPanel en `docs/integraciones/correo.md`.
 - Administrador principal: el único que modifica o elimina a otros administradores, y al que nadie puede eliminar. Se fija con `PRINCIPAL_ADMIN_EMAIL`, que crea su cuenta y le envía el enlace para elegir contraseña.
 - Alta de cuentas: se rechazan los correos cuyo dominio no existe o no recibe mensajes, y la persona valida su buzón («Correo validado»).
