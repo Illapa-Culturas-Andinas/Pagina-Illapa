@@ -6,7 +6,7 @@
 #   DB_AGENT_PASSWORD=...                      contraseña de su base (openssl rand -hex 32)
 #   ASSISTANT_MODEL=openai:gpt-6.2-sol         modelo (por defecto anthropic:claude-sonnet-5-5)
 #   OPENAI_API_KEY=... o ANTHROPIC_API_KEY=... clave del proveedor de ese modelo
-#   ASSISTANT_TEMPERATURE=none                 con los modelos de razonamiento de OpenAI (no la admiten)
+#   ASSISTANT_TEMPERATURE=0.2                  solo si el modelo la admite; por defecto no se envía
 # Sin clave el asistente no arranca y el despliegue, que espera a todos los servicios sanos, fallaría:
 # añada este archivo a COMPOSE_FILE solo con la clave ya definida.
 # Las conversaciones viven en su propia base (illapa_agent), fuera de los respaldos de la plataforma.
@@ -57,6 +57,6 @@ services:
       <<: *agent-db
       ILLAPA_CMS_BASE_URL: http://cms:3001
       ILLAPA_LLM_MODEL: ${ASSISTANT_MODEL:-anthropic:claude-sonnet-5-5}
-      ILLAPA_LLM_TEMPERATURE: ${ASSISTANT_TEMPERATURE:-0}
+      ILLAPA_LLM_TEMPERATURE: ${ASSISTANT_TEMPERATURE:-none}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
