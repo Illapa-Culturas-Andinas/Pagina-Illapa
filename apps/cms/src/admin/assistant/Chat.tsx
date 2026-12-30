@@ -53,16 +53,50 @@ function inline(line: string): ReactNode[] {
   })
 }
 
-/** Markdown mínimo de las respuestas: títulos, listas, citas y párrafos. */
+/** Markdown mínimo de las respuestas: títulos, listas, tablas, citas y párrafos. */
 function Markdown({ source }: { source: string }) {
   const blocks: ReactNode[] = []
   let list: ReactNode[] = []
+  let rows: string[][] = []
   const flush = () => {
+    if (rows.length) {
+      const [head, ...body] = rows
+      blocks.push(
+        <table key={`t${blocks.length}`}>
+          <thead>
+            <tr>
+              {head.map((cell, index) => (
+                <th key={index}>{inline(cell)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {body.map((row, index) => (
+              <tr key={index}>
+                {row.map((cell, column) => (
+                  <td key={column}>{inline(cell)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>,
+      )
+    }
+    rows = []
     if (list.length) blocks.push(<ul key={`l${blocks.length}`}>{list}</ul>)
     list = []
   }
   source.split('\n').forEach((raw, index) => {
     const line = raw.trimEnd()
+    const row = /^\s*\|(.+)\|$/.exec(line)
+    if (row) {
+      if (list.length) flush()
+      const cells = row[1].split('|').map(cell => cell.trim())
+      // La línea |---|---| solo separa la cabecera.
+      if (!cells.every(cell => /^:?-+:?$/.test(cell))) rows.push(cells)
+      return
+    }
+    if (rows.length) flush()
     const item = /^\s*(?:[-*•]|\d+\.)\s+(.*)$/.exec(line)
     if (item) return void list.push(<li key={index}>{inline(item[1])}</li>)
     flush()
