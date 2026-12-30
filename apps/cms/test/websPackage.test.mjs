@@ -35,6 +35,10 @@ test('webs: la versión y su paquete se entregan solo con el secreto', async t =
   assert.equal(await sent.text(), 'contenido')
   for (const name of ['release', 'package']) assert.equal((await call(name, 'otro')).status, 404)
 
+  assert.equal((await call('access')).status, 404)
+  await writeFile(path.join(directory, 'access'), 'cifrado')
+  assert.equal(await (await call('access', '')).text(), 'cifrado', 'va cifrado: no pide el secreto que entrega')
+
   await writeFile(path.join(directory, 'release.json'), JSON.stringify({ ...manifest, version: '../../etc' }))
   assert.equal((await call('package')).status, 404, 'una versión con ruta no se acepta')
 })

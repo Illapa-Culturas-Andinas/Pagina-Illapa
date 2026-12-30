@@ -273,24 +273,35 @@ Cada versión ocupa unos 1.300 archivos y 40 MB por mercado, y se guardan dos: u
 
 En el `.env` del servidor:
 
-- `COMPOSE_FILE=compose.yaml:infrastructure/release/compose.webs-fuera.yaml`: las webs dejan de arrancar allí.
+- `WEBS_PACKAGE=true`: cada despliegue deja el paquete listo. Para que las webs dejen de arrancar en el servidor, además, `COMPOSE_FILE=compose.yaml:infrastructure/release/compose.webs-fuera.yaml`.
 - `WEB_URL_EN`, `WEB_URL_ES`, `WEB_URL_PT` y `WEB_REVALIDATE_URLS` (separadas por comas) con las direcciones de los subdominios. De ellas salen también los orígenes que admite el formulario. En el CMS, la «Dirección pública» de cada sitio tiene que ser la misma.
 - `CMS_READER_SECRET`, imprescindible y de 32 caracteres o más: autoriza la descarga, y sin él el CMS cuenta el alojamiento como un solo visitante.
+
+Lo que no es secreto puede ir en `infrastructure/release/webs.<carpeta>.env` (para `/srv/illapa`, `webs.illapa.env`): el despliegue lo copia al `.env` de esa instancia. Si una web responde también en otra dirección, añádala a `WEB_URLS_EXTRA` para que se admita su formulario.
 
 En el alojamiento, una vez:
 
 1. Cree los subdominios con su certificado, por ejemplo `en.`, `es.` y `pt.`.
 2. En «Setup Node.js App», una aplicación por mercado: Node.js 26, modo «Production», carpeta `webs/illapa-en` (o `-es`, `-pt`), su subdominio y archivo de arranque `app.js`. No pulse «Run NPM Install»: la web ya lleva sus dependencias.
-3. Copie `infrastructure/hosting/update.sh` en `webs/` y cree a su lado `webs.env`, con permisos 600. Los dos secretos son los del `.env` del servidor:
+3. Copie `infrastructure/hosting/update.sh` en `webs/` y cree a su lado `webs.env`:
 
    ```sh
    HOSTING_SITES="illapa-en=https://en.ejemplo.com illapa-es=https://es.ejemplo.com illapa-pt=https://pt.ejemplo.com"
    HOSTING_INDEXABLE=""
    HOSTING_CMS_URL=https://cms.ejemplo.com
    HOSTING_API_URL=https://api.ejemplo.com
-   CMS_READER_SECRET=
-   REVALIDATE_SECRET=
    ```
+
+   Los dos secretos que necesita (`CMS_READER_SECRET` y `REVALIDATE_SECRET`) le llegan cifrados. Cree la clave allí y
+   guarde la salida de la segunda orden, que es pública, en la variable `HOSTING_PUBLIC_KEY` de GitHub; vale desde el
+   siguiente despliegue. La privada no sale del alojamiento:
+
+   ```sh
+   (umask 077 && openssl genrsa -out ~/webs/webs.key 3072)
+   openssl rsa -in ~/webs/webs.key -pubout -outform DER | base64 -w0
+   ```
+
+   Sin esa clave también funciona escribiendo los dos secretos en `webs.env`, con permisos 600.
 
 4. Ejecute `sh ~/webs/update.sh` y, si las webs responden, prográmelo cada cinco minutos en «Trabajos de cron»: `*/5 * * * * sh $HOME/webs/update.sh`. Indique allí un correo para los avisos. Desde entonces el propio guion se renueva con cada versión.
 

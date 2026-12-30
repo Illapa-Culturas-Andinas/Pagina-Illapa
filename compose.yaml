@@ -142,6 +142,8 @@ services:
     environment:
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Defina PAYLOAD_SECRET en .env}
       MEDIA_DIR: /var/lib/cms/media
+      # Paquete de las webs para un alojamiento aparte; vacía si no se usa (docs/OPERACION.md).
+      WEBS_PACKAGE_DIR: /var/lib/webs
       # Rol de ejecución: lee y escribe datos, no puede cambiar el esquema.
       DATABASE_URL: postgresql://cms_app:${DB_APP_PASSWORD}@postgres:5432/cms
       # Nombre de la organización en el panel y en los correos.
@@ -177,6 +179,7 @@ services:
       - '127.0.0.1:${CMS_PORT:-3001}:3001'
     volumes:
       - media:/var/lib/cms/media
+      - ./webs-fuera:/var/lib/webs:ro
     healthcheck:
       test:
         [
@@ -205,7 +208,8 @@ services:
       INQUIRY_DATABASE_URL: *api-db
       INQUIRY_SITE_IDS: ${INQUIRY_SITE_IDS:-illapa-en,illapa-es,illapa-pt}
       # Solo acepta consultas enviadas desde las webs de los mercados.
-      INQUIRY_ORIGINS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004}
+      # WEB_URLS_EXTRA: otras direcciones de esas webs, separadas por comas.
+      INQUIRY_ORIGINS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004},${WEB_URLS_EXTRA:-}
       INQUIRY_HASH_SECRET: ${INQUIRY_HASH_SECRET:?Defina INQUIRY_HASH_SECRET en .env}
       # Proxies de confianza delante de la API (IP o redes): de ellos se acepta la IP de X-Forwarded-For.
       INQUIRY_TRUSTED_PROXIES: ${INQUIRY_TRUSTED_PROXIES:-}

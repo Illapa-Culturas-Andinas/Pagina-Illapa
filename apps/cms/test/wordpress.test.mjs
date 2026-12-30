@@ -8,6 +8,7 @@ import { builderPage } from '../wordpress/builder.ts'
 import { homeOf } from '../wordpress/home.ts'
 import { linker, locate, planImport, wholeSentence } from '../wordpress/plan.ts'
 import { missingSites } from '../wordpress/sites.ts'
+import { relink, resolver, translationKeys } from '../wordpress/relink.ts'
 import { placeIn, withRoomFor } from '../wordpress/slots.ts'
 import { tourOf } from '../wordpress/tour.ts'
 
@@ -469,4 +470,46 @@ test('solo se crean los sitios que faltan, y con una dirección válida', () => 
   assert.deepEqual(missingSites('illapa-es=https://es.example', [{ siteId: 'peru-es', locale: 'es' }]), [])
   assert.throws(() => missingSites('illapa-fr=https://fr.example', []), /no válido/)
   assert.throws(() => missingSites('illapa-es=es.example', []), /no válido/)
+})
+
+test('las páginas que ya estaban se unen a las traídas siguiendo sus redirecciones', () => {
+  const pages = [
+    { id: 1, path: '/destinations/puno/' },
+    { id: 2, path: '/inca-trail/', translationKey: 'wp-9' },
+    { id: 3, path: '/blog/ceviche/', translationKey: 'wp-propia' },
+  ]
+  const resolve = resolver(pages, [
+    { from: '/puno/', to: '/lake-titicaca/' },
+    { from: '/lake-titicaca/', to: '/destinations/puno/#mapa' },
+    { from: '/a/', to: '/b/' },
+    { from: '/b/', to: '/a/' },
+  ])
+  assert.equal(resolve('/a/'), undefined, 'un bucle no cuelga')
+  const planned = [
+    { path: '/puno/', translationKey: 'wp-1' },
+    { path: '/destinations/puno/', translationKey: 'wp-2' },
+    { path: '/inca-trail/', translationKey: 'wp-3' },
+    { path: '/blog/ceviche/', translationKey: 'wp-4' },
+    { path: '/solo-ingles/', translationKey: 'wp-5' },
+  ]
+  const { keys, lost } = translationKeys(planned, resolve, new Set(['wp-1', 'wp-2', 'wp-3', 'wp-4', 'wp-9']))
+  assert.deepEqual(
+    [...keys],
+    [
+      [1, 'wp-2'],
+      [3, 'wp-4'],
+    ],
+    'gana la que conserva su dirección',
+  )
+  assert.deepEqual(lost.toSorted(), ['/inca-trail/', '/puno/'], 'la que enlazó el equipo no cambia')
+})
+
+test('cambian las direcciones y los textos que solo eran una dirección', () => {
+  const old = 'https://illapa.com/es/x/'
+  const node = (text, url) => ({ text, children: [{ fields: { url } }, { href: '/y/' }], when: null })
+  const { value, changed } = relink([node(`Vea ${old}`, old), node(old, '/x/')], url =>
+    url === old ? { url: '/x/', title: 'Equis' } : undefined,
+  )
+  assert.equal(changed, 2)
+  assert.deepEqual(value, [node(`Vea ${old}`, '/x/'), node('Equis', '/x/')])
 })

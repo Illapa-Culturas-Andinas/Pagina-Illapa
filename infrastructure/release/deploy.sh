@@ -67,18 +67,14 @@ prune_old_images() {
   done
 }
 
-# Con las webs en otro alojamiento, el CMS sirve su paquete desde esta carpeta. Se crea antes de arrancar:
-# si no, la crearía Docker como root.
-webs_out=false
-if sed -n 's/^COMPOSE_FILE=//p' "$env_file" | tail -1 | grep -q 'compose.webs-fuera.yaml'; then
-  webs_out=true
-  mkdir -p webs-fuera
-fi
+# El CMS sirve desde esta carpeta el paquete de las webs para otro alojamiento (WEBS_PACKAGE=true). Se crea antes
+# de arrancar: si no, la crearía Docker como root.
+mkdir -p webs-fuera
 
 if docker compose up -d --no-build --wait --wait-timeout "${RELEASE_WAIT_SECONDS:-600}"; then
   prune_old_images
   # Después del CMS y la API de su misma versión. Se recoge en el alojamiento con infrastructure/hosting/update.sh.
-  [ "$webs_out" = false ] || sh infrastructure/hosting/package.sh "$(sed -n 's/^WEB_IMAGE=//p' "$env_file" | tail -1)" "$version"
+  [ "$(sed -n 's/^WEBS_PACKAGE=//p' "$env_file" | tail -1)" != true ] || sh infrastructure/hosting/package.sh "$(sed -n 's/^WEB_IMAGE=//p' "$env_file" | tail -1)" "$version"
   echo "desplegada la versión $version"
 else
   echo "la versión $version no arrancó sana: se vuelve a la anterior" >&2
