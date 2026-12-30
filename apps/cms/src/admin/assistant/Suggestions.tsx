@@ -152,10 +152,10 @@ export function Suggestions({
 
   const { busy, error, proposal } = state
   useEffect(() => {
-    if (!input || !proposal) return
+    if (!input || !(proposal || busy)) return
     const onKey = (event: Event) => {
       const { key, shiftKey } = event as KeyboardEvent
-      if (key === 'Tab' && !shiftKey) {
+      if (key === 'Tab' && !shiftKey && proposal) {
         event.preventDefault()
         accept(input, proposal)
       } else if (key === 'Escape') {
@@ -165,7 +165,7 @@ export function Suggestions({
     }
     input.addEventListener('keydown', onKey)
     return () => input.removeEventListener('keydown', onKey)
-  }, [accept, input, proposal, reset])
+  }, [accept, busy, input, proposal, reset])
 
   const host = input?.closest('.field-type')
   if (!input || !host) return null
@@ -174,7 +174,8 @@ export function Suggestions({
     // Pulsar aquí no quita el foco del campo.
     <div className="cms-suggest" onMouseDown={event => event.preventDefault()}>
       {!proposal && (
-        <button type="button" disabled={busy} onClick={() => void ask(input, mode)}>
+        // Sin `disabled`: pulsarlo entonces quitaría el foco al campo y Tab y Esc dejarían de valer.
+        <button type="button" aria-disabled={busy} onClick={() => !busy && void ask(input, mode)}>
           <Icon name="assistant" />
           {busy ? text.suggestThinking : mode === 'write' ? text.suggestWrite : text.suggestImprove}
         </button>

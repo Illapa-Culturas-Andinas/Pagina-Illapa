@@ -833,7 +833,7 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   white-space: nowrap;
 }
 .cms-assistant__tools :disabled,
-.cms-suggest :disabled {
+.cms-suggest [aria-disabled='true'] {
   color: var(--theme-elevation-500);
   cursor: default;
 }
@@ -844,7 +844,7 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   padding: 0.5rem 1rem;
 }
 .cms-assistant__ideas button:hover,
-.cms-suggest button:hover:not(:disabled) {
+.cms-suggest button:hover:not([aria-disabled='true']) {
   border-color: var(--theme-elevation-400);
 }
 .cms-assistant__option {
