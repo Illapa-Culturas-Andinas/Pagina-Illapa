@@ -8,7 +8,7 @@ import { builderPage } from '../wordpress/builder.ts'
 import { homeOf } from '../wordpress/home.ts'
 import { linker, locate, planImport, wholeSentence } from '../wordpress/plan.ts'
 import { missingSites } from '../wordpress/sites.ts'
-import { placeIn } from '../wordpress/slots.ts'
+import { placeIn, withRoomFor } from '../wordpress/slots.ts'
 import { tourOf } from '../wordpress/tour.ts'
 
 const origin = 'https://old.example'
@@ -265,6 +265,23 @@ test('una ficha de tour del constructor visual pasa a los componentes de la plan
     ['hero', 'tour-facts', 'rich-text'],
   )
   assert.equal(homeless.filter(type => type === 'rich-text').length, 1, '«Antes de ir» necesita su propio hueco')
+})
+
+test('una plantilla anterior gana los huecos que faltan sin mover los suyos', () => {
+  const rows = ['hero', 'faq', 'rich-text', 'gallery', 'contact'].map(component => ({
+    id: `${component}-1`,
+    component,
+  }))
+  const reference = ['hero', 'rich-text', 'list', 'gallery', 'rich-text', 'faq', 'contact']
+  const pages = [['hero', 'rich-text', 'rich-text', 'faq'], ['hero', 'list'], ['stats']]
+  const { slots, added } = withRoomFor(rows, reference, pages)
+  assert.deepEqual(added, ['rich-text', 'list', 'stats'])
+  assert.deepEqual(
+    slots.map(slot => slot.id ?? `+${slot.component}`),
+    ['hero-1', 'faq-1', 'rich-text-1', '+list', 'gallery-1', '+rich-text', 'contact-1', '+stats'],
+  )
+  assert.deepEqual(withRoomFor(rows, reference, [['hero']]), { slots: rows, added: [] })
+  assert.deepEqual(withRoomFor([], reference, pages).added, [], 'sin huecos la página es libre')
 })
 
 test('un tour sin precio o con días que no cuadran se importa y se avisa', () => {

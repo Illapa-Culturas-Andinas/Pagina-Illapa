@@ -1,6 +1,6 @@
 #!/bin/sh
-# Activa una versión de las webs en el alojamiento. Se ejecuta allí, desde la carpeta recién recibida
-# (ship.sh): instala cada mercado en su carpeta, lo reinicia y comprueba que responde; si no, lo deja en la
+# Activa una versión de las webs en el alojamiento. Se ejecuta allí, desde la carpeta recién bajada
+# (update.sh): instala cada mercado en su carpeta, lo reinicia y comprueba que responde; si no, lo deja en la
 # versión anterior. No necesita más que un shell, tar y curl.
 #   sh install.sh <versión> <carpeta de las webs> <mercado=dirección>…
 set -eu

@@ -42,8 +42,9 @@ los buscadores dejan de visitarlas. Las secciones y páginas que nada enlaza se 
 - Las páginas hechas con el constructor visual (Oxygen) se leen de `html/`: las fichas de tour pasan a la plantilla
   «Tour» con su precio, itinerario, incluidos y preguntas; los listados, a la plantilla «Listado»; el libro de
   reclamaciones, a la suya; el resto, a texto e imágenes.
-- Las plantillas que falten se crean. Una «Tour» anterior necesita dos componentes «Texto» (detalles y «Antes de ir»):
-  si le falta uno, el paso se detiene antes de crear nada y dice cuál.
+- Las plantillas que falten se crean. A las que ya existan se les añaden los componentes que necesiten las páginas (una
+  «Tour» anterior, el segundo «Texto», de «Antes de ir»): lo dice el informe, los que había no se mueven y en las páginas
+  que ya la usaban el nuevo queda vacío.
 - Las portadas pasan a la plantilla «Home» y sus tarjetas enlazan los tours de su propio mercado. Si el sitio ya tiene
   portada, se queda la del CMS: para traer la de WordPress, borre antes la que hay. «Campañas» y «Testimonios» quedan
   vacíos: el original no tenía campañas y sus opiniones eran de Tripadvisor.

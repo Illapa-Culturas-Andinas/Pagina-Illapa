@@ -9,7 +9,7 @@ import { templates as seedTemplates } from '../seed/content/templates.ts'
 import { missingSites } from './sites.ts'
 import { correct, type Corrections } from './corrections.ts'
 import { planImport, type PlannedPage, type TemplateKey } from './plan.ts'
-import { placeIn, type Placeable } from './slots.ts'
+import { placeIn, withRoomFor, type Placeable } from './slots.ts'
 import type { Block, Snapshot, SourceImage } from './types.ts'
 
 /**
@@ -35,7 +35,7 @@ const locales = (['en', 'es', 'pt'] as const).filter(
 )
 if (!locales.length) throw new Error('WORDPRESS_LOCALES no nombra ningún idioma (en, es, pt).')
 const system = { overrideAccess: true, context: { skipActivity: true } } as const
-/** Plantillas del contenido traído. Las que ya existan en el CMS se usan como estén. */
+/** Plantillas del contenido traído. A las que ya existan en el CMS solo se les añaden los componentes que falten. */
 const templates: Record<
   TemplateKey,
   { key: string; name: string; description: string; slots?: { component: string }[] }
@@ -228,35 +228,44 @@ try {
   const problems: Problem[] = []
   const totals = { creadas: 0, yaExistian: 0, conError: 0, descripciones: 0 }
 
-  if (!dryRun) {
-    const media = mediaLibrary(payload, problems)
-    const needed = [...new Set(locales.flatMap(locale => plan.sites[locale].pages.map(page => page.template)))]
-    const ready = new Map<TemplateKey, { id: Id; slots: Slot[] }>()
-    for (const key of new Set<TemplateKey>([...needed, 'tour'])) {
-      const existing = await payload.find({
+  // Antes de crear nada: una plantilla del equipo puede no tener sitio para todo lo que traen las páginas.
+  const incoming = locales.flatMap(locale => plan.sites[locale].pages)
+  const ready = new Map<TemplateKey, { id: Id; slots: Slot[] }>()
+  for (const key of new Set<TemplateKey>([...incoming.map(page => page.template), 'tour'])) {
+    const existing = await payload.find({
+      collection: 'templates',
+      ...system,
+      limit: 1,
+      where: { key: { equals: key } },
+    })
+    let doc = existing.docs[0]
+    if (doc) {
+      const { slots, added } = withRoomFor(
+        doc.slots ?? [],
+        (templates[key].slots ?? []).map(slot => slot.component),
+        incoming.filter(page => page.template === key).map(page => page.blocks.map(block => block.blockType)),
+      )
+      if (added.length) {
+        console.log(`${dryRun ? 'Se añadiría' : 'Se añade'} a la plantilla «${key}»: ${added.join(', ')}`)
+        if (!dryRun)
+          doc = await payload.update({
+            collection: 'templates',
+            id: doc.id,
+            ...system,
+            data: { slots } as Partial<RequiredDataFromCollectionSlug<'templates'>>,
+          })
+      }
+    } else if (!dryRun)
+      doc = await payload.create({
         collection: 'templates',
         ...system,
-        limit: 1,
-        where: { key: { equals: key } },
+        data: templates[key] as RequiredDataFromCollectionSlug<'templates'>,
       })
-      const doc =
-        existing.docs[0] ??
-        (await payload.create({
-          collection: 'templates',
-          ...system,
-          data: templates[key] as RequiredDataFromCollectionSlug<'templates'>,
-        }))
-      ready.set(key, { id: doc.id, slots: slotsOf(doc) ?? [] })
-    }
-    // Antes de crear nada: una plantilla del equipo puede no tener sitio para todo lo que traen las páginas.
-    for (const page of locales.flatMap(locale => plan.sites[locale].pages)) {
-      const { homeless } = placeIn(ready.get(page.template)!.slots, page.blocks)
-      if (homeless.length)
-        throw new Error(
-          `A la plantilla «${page.template}» le falta un componente para ${page.path}: ${homeless.join(', ')}. Añádalo en Plantillas y repita.`,
-        )
-    }
+    if (doc) ready.set(key, { id: doc.id, slots: slotsOf(doc) ?? [] })
+  }
 
+  if (!dryRun) {
+    const media = mediaLibrary(payload, problems)
     for (const locale of locales) {
       const site = siteOf(locale)
       const { categories, pages } = plan.sites[locale]

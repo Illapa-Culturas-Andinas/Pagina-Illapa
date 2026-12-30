@@ -263,25 +263,38 @@ Sin las variables `PRODUCTION_SSH_*`, el flujo publica las imágenes y no despli
 
 ### Webs en un alojamiento aparte
 
-El CMS, la API y la base corren en el servidor; las tres webs, en un alojamiento con cPanel, Node.js 26 y SSH. La publicación las despliega después del servidor: `infrastructure/hosting/ship.sh` saca la web de su imagen firmada, la envía por SSH e `infrastructure/hosting/install.sh` la instala en la carpeta de cada mercado, la reinicia y comprueba que responde. Si no responde, ese mercado vuelve a su versión anterior y el flujo termina con error.
+El CMS, la API y la base corren en el servidor; las tres webs, en un alojamiento con cPanel y Node.js 26. El alojamiento no tiene que admitir SSH desde fuera: es él quien recoge cada versión.
+
+1. Al terminar un despliegue sano, `infrastructure/hosting/package.sh` saca la web de su imagen firmada y la deja en `webs-fuera/`. El CMS la sirve en `/api/webs/release` y `/api/webs/package`, solo con `CMS_READER_SECRET`.
+2. El cron del alojamiento ejecuta `update.sh`. Si la versión es otra, la baja, comprueba su suma y la instala en la carpeta de cada mercado, lo reinicia y comprueba que responde.
+3. Si un mercado no responde, vuelve a su versión anterior, los siguientes no se tocan y esa versión no se reintenta: el aviso llega por el correo del cron. El flujo de GitHub no lo ve. Para reintentarla, borre `webs/.failed`.
 
 Cada versión ocupa unos 1.300 archivos y 40 MB por mercado, y se guardan dos: unos 7.800 archivos y 240 MB en total. Compruebe antes el límite de archivos del alojamiento.
-
-En el alojamiento, una vez:
-
-1. Cree los subdominios con su certificado, por ejemplo `en.`, `es.` y `pt.`.
-2. Autorice en «Acceso SSH» la clave pública de despliegue.
-3. En «Setup Node.js App», una aplicación por mercado: Node.js 26, modo «Production», carpeta `webs/illapa-en` (o `-es`, `-pt`), su subdominio y archivo de arranque `app.js`. No pulse «Run NPM Install»: la web ya lleva sus dependencias.
 
 En el `.env` del servidor:
 
 - `COMPOSE_FILE=compose.yaml:infrastructure/release/compose.webs-fuera.yaml`: las webs dejan de arrancar allí.
 - `WEB_URL_EN`, `WEB_URL_ES`, `WEB_URL_PT` y `WEB_REVALIDATE_URLS` (separadas por comas) con las direcciones de los subdominios. De ellas salen también los orígenes que admite el formulario. En el CMS, la «Dirección pública» de cada sitio tiene que ser la misma.
-- `CMS_READER_SECRET`, imprescindible: sin él, el CMS cuenta el alojamiento como un solo visitante.
+- `CMS_READER_SECRET`, imprescindible y de 32 caracteres o más: autoriza la descarga, y sin él el CMS cuenta el alojamiento como un solo visitante.
 
-En GitHub, las variables `HOSTING_SSH_HOST`, `HOSTING_SSH_PORT`, `HOSTING_SSH_USER`, `HOSTING_SSH_KNOWN_HOSTS`, `HOSTING_PATH` (`/home/<usuario>/webs`), `HOSTING_SITES` (`illapa-en=https://en.ejemplo.com illapa-es=https://es.ejemplo.com illapa-pt=https://pt.ejemplo.com`), `HOSTING_CMS_URL` y `HOSTING_API_URL`; y los secretos `HOSTING_SSH_KEY`, `HOSTING_CMS_READER_SECRET` y `HOSTING_REVALIDATE_SECRET`, los dos últimos iguales a los del `.env`. Sin `HOSTING_SSH_HOST` este paso no se ejecuta.
+En el alojamiento, una vez:
 
-**Buscadores.** Las webs salen ocultas. `HOSTING_INDEXABLE=illapa-en` abre un mercado (varios, separados por espacios) en el siguiente despliegue. `HOSTING_ENV` admite otras variables de la web, una por línea.
+1. Cree los subdominios con su certificado, por ejemplo `en.`, `es.` y `pt.`.
+2. En «Setup Node.js App», una aplicación por mercado: Node.js 26, modo «Production», carpeta `webs/illapa-en` (o `-es`, `-pt`), su subdominio y archivo de arranque `app.js`. No pulse «Run NPM Install»: la web ya lleva sus dependencias.
+3. Copie `infrastructure/hosting/update.sh` en `webs/` y cree a su lado `webs.env`, con permisos 600. Los dos secretos son los del `.env` del servidor:
+
+   ```sh
+   HOSTING_SITES="illapa-en=https://en.ejemplo.com illapa-es=https://es.ejemplo.com illapa-pt=https://pt.ejemplo.com"
+   HOSTING_INDEXABLE=""
+   HOSTING_CMS_URL=https://cms.ejemplo.com
+   HOSTING_API_URL=https://api.ejemplo.com
+   CMS_READER_SECRET=
+   REVALIDATE_SECRET=
+   ```
+
+4. Ejecute `sh ~/webs/update.sh` y, si las webs responden, prográmelo cada cinco minutos en «Trabajos de cron»: `*/5 * * * * sh $HOME/webs/update.sh`. Indique allí un correo para los avisos. Desde entonces el propio guion se renueva con cada versión.
+
+**Buscadores.** Las webs salen ocultas. `HOSTING_INDEXABLE="illapa-en"` en `webs.env` abre un mercado (varios, separados por espacios) en la siguiente ejecución del cron.
 
 Tras el primer despliegue compruebe dos cosas: que la respuesta lleva `Strict-Transport-Security` (si falta, el alojamiento no envía `X-Forwarded-Proto`) y que dos visitantes no comparten el límite de páginas (`WEB_RATE_LIMIT`), lo que pasaría si no envía `X-Forwarded-For`. Si el alojamiento arranca varios procesos por web, un cambio publicado puede tardar en verse lo que dure `CMS_CACHE_SECONDS` (60 segundos).
 
