@@ -79,6 +79,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- La imagen del CMS ya no lleva la copia de `node-tar` con avisos de seguridad altos que incluye pnpm 11.29.1: frenaba el escaneo del CI y, con él, cualquier publicación.
+
 - El menú ya no se sale de la pantalla en español a 1280 píxeles de ancho.
 - El itinerario y las respuestas de las preguntas respetan los saltos de línea del editor.
 - `robots.txt` se genera al pedirlo. Antes quedaba fijado al construir la imagen, cerrado a los buscadores aunque se abriera la indexación.

@@ -13,10 +13,17 @@ FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba5
 FROM node AS pnpm
 ARG PNPM_VERSION=11.29.1
 ARG PNPM_SHA512=c13adfdbf6ba9addb9714ca4dc9538819d49c16ed3f142ff1d509c259df825378f6884aa6c673b0c67ded5d08e7ca5e052393a4d638f72ef3981472989836c73
+# pnpm lleva dentro node-tar 8.0.2, con avisos altos (CVE-2026-162048 y CVE-2026-162092): se cambia por
+# la versión corregida, que tampoco tiene dependencias. Quitar cuando un pnpm 11 la traiga ya corregida.
+ARG TAR_VERSION=8.1.12
+ARG TAR_SHA512=e178d83d880b01b8e63f1717bffdc23543b768d275ef25616066c62e523b6549d3f4153c272db856cd7ee8884bcf1dc318f753a26d52364bafbd76e55f8087db
 WORKDIR /tmp/pnpm
-RUN npm pack --silent "pnpm@$PNPM_VERSION" \
+RUN npm pack --silent "pnpm@$PNPM_VERSION" "tar@$TAR_VERSION" \
     && echo "$PNPM_SHA512  pnpm-$PNPM_VERSION.tgz" | sha512sum -c - \
-    && mkdir /opt/pnpm && tar -xzf "pnpm-$PNPM_VERSION.tgz" -C /opt/pnpm --strip-components=1 --no-same-owner
+    && echo "$TAR_SHA512  tar-$TAR_VERSION.tgz" | sha512sum -c - \
+    && mkdir /opt/pnpm && tar -xzf "pnpm-$PNPM_VERSION.tgz" -C /opt/pnpm --strip-components=1 --no-same-owner \
+    && rm -r /opt/pnpm/dist/node_modules/tar && mkdir /opt/pnpm/dist/node_modules/tar \
+    && tar -xzf "tar-$TAR_VERSION.tgz" -C /opt/pnpm/dist/node_modules/tar --strip-components=1 --no-same-owner
 
 # --- Ejecución: Node y nada más (la web y la API no necesitan gestor de paquetes) --------
 FROM node AS runtime
