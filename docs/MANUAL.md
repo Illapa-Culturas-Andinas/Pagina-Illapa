@@ -138,6 +138,11 @@ Cada imagen la puede cambiar o borrar quien la subió; el administrador, todas.
 
 Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores. En **Texto alternativo por idioma** puede escribirlo en inglés, español y portugués; cada sitio usa el suyo.
 
+Al subir una imagen no hace falta prepararla antes: se redimensiona y se convierte a WebP sola. Al guardar, la ficha muestra con qué dirección aparece en cada mercado y cuánto pesa cada versión.
+
+- **Nombre en la dirección, por idioma** es lo que leen los buscadores en la dirección de la imagen (`camino-inca`, `inca-trail`). Vacío, sale del texto alternativo de ese idioma la primera vez que se guarda, y después no cambia con él. Si lo cambia a mano, la dirección anterior sigue funcionando.
+- **Título por idioma** es opcional: el texto que aparece al pasar el ratón.
+
 ## Sitios (menú, pie y contacto)
 
 En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.

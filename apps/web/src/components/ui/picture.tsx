@@ -17,7 +17,13 @@ export function Picture({
     <img
       className={className}
       src={imageSrc(image)}
+      {...(image.variants && {
+        srcSet: image.variants.map(({ url, width }) => `${url} ${width}w`).join(', '),
+        // Con carga diferida, el navegador que sabe hacerlo elige por el hueco real de la imagen.
+        sizes: priority ? '100vw' : 'auto, 100vw',
+      })}
       alt={image.alt}
+      title={image.title}
       width={image.width || undefined}
       height={image.height || undefined}
       {...(priority ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })}

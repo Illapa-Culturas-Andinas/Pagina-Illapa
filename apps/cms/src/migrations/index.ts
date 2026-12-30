@@ -13,6 +13,7 @@ import * as migration_20261221_052022_imagen_de_origen from './20261221_052022_i
 import * as migration_20261228_171517_codigos_por_correo from './20261228_171517_codigos_por_correo';
 import * as migration_20261228_180508_administrador_principal from './20261228_180508_administrador_principal';
 import * as migration_20261230_165327_cambio_de_correo from './20261230_165327_cambio_de_correo';
+import * as migration_20261230_204912_servicio_de_imagenes from './20261230_204912_servicio_de_imagenes';
 
 export const migrations = [
   {
@@ -88,6 +89,11 @@ export const migrations = [
   {
     up: migration_20261230_165327_cambio_de_correo.up,
     down: migration_20261230_165327_cambio_de_correo.down,
-    name: '20261230_165327_cambio_de_correo'
+    name: '20261230_165327_cambio_de_correo',
+  },
+  {
+    up: migration_20261230_204912_servicio_de_imagenes.up,
+    down: migration_20261230_204912_servicio_de_imagenes.down,
+    name: '20261230_204912_servicio_de_imagenes'
   },
 ];

@@ -17,3 +17,4 @@ Una decisión por archivo: qué se decidió, por qué y qué se aceptó a cambio
 | 11  | [Los respaldos salen del servidor cifrados con una clave que él no puede abrir](0011-respaldos-cifrados-fuera-del-servidor.md) |
 | 12  | [Se despliegan imágenes publicadas y firmadas, nunca construidas en el servidor](0012-versiones-firmadas.md)                   |
 | 13  | [Las webs en un alojamiento aparte y el resto en el servidor](0013-webs-en-alojamiento-aparte.md)                              |
+| 14  | [Las imágenes viven en su propio servicio](0014-servicio-de-imagenes.md)                                                       |

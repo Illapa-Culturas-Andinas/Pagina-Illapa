@@ -58,7 +58,15 @@ export const iconNames = [
 ] as const
 export type IconName = (typeof iconNames)[number]
 
-export type Image = { url: string; alt: string; width: number; height: number }
+export type Image = {
+  url: string
+  alt: string
+  title?: string
+  width: number
+  height: number
+  /** La misma imagen en varios anchos, de menor a mayor, para que cada pantalla baje la suya. */
+  variants?: { url: string; width: number }[]
+}
 export type Link = { label: string; url: string }
 
 /** Texto enriquecido ya reducido a nodos seguros; la web nunca recibe HTML. */

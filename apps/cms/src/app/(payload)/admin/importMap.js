@@ -32,6 +32,7 @@ import { StatusCell as StatusCell_9d9ca2c28bf416479c1fbd41b2079ec1 } from '../..
 import { PageListHeader as PageListHeader_df69eaf1e3788311e702281141ebb9bd } from '../../../admin/pages/PageListHeader'
 import { TemplatePreview as TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44 } from '../../../admin/templates/TemplatePreview'
 import { SlotLabel as SlotLabel_cddd7a18f656d947cc3696b53bc564e8 } from '../../../admin/templates/SlotLabel'
+import { Addresses as Addresses_29d67ec11665ddac00908a43d9f569ba } from '../../../admin/media/Addresses'
 import { ImportRedirects as ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd } from '../../../admin/redirects/ImportRedirects'
 import { Invitation as Invitation_f8cae366c0ac7cfad3843c55f1bc99ff } from '../../../admin/account/Invitation'
 import { EmailChange as EmailChange_e2bf6fe47600ef243fb6cdc1081a4120 } from '../../../admin/account/EmailChange'
@@ -86,6 +87,7 @@ export const importMap = {
   "/admin/pages/PageListHeader#PageListHeader": PageListHeader_df69eaf1e3788311e702281141ebb9bd,
   "/admin/templates/TemplatePreview#TemplatePreview": TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44,
   "/admin/templates/SlotLabel#SlotLabel": SlotLabel_cddd7a18f656d947cc3696b53bc564e8,
+  "/admin/media/Addresses#Addresses": Addresses_29d67ec11665ddac00908a43d9f569ba,
   "/admin/redirects/ImportRedirects#ImportRedirects": ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd,
   "/admin/account/Invitation#Invitation": Invitation_f8cae366c0ac7cfad3843c55f1bc99ff,
   "/admin/account/EmailChange#EmailChange": EmailChange_e2bf6fe47600ef243fb6cdc1081a4120,

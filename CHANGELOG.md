@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Servicio de imágenes: lo que se sube en el CMS se guarda aparte, se redimensiona, se convierte a WebP y se muestra con una dirección, un texto y un título propios en cada mercado. Apagado mientras no se defina `IMAGES_PUBLIC_URL` (`docs/OPERACION.md`). La web ofrece cada imagen en varios anchos, y redimensionar con iLoveIMG es opcional (`docs/integraciones/iloveimg.md`).
 - Corregido: en un alojamiento aparte, las webs no mostraban las imágenes con dirección de origen (`HOSTING_IMAGE_SOURCES`, `docs/OPERACION.md`).
 - `correcciones.json` también cambia títulos para buscadores de páginas que ya están (`titles`), y al unir idiomas se corrigen los enlaces a listados y a direcciones `/en/` con redirección propia (`docs/MIGRACION.md`).
 - El importador une las páginas que un mercado ya tenía con su versión traída en otros idiomas y cambia sus enlaces al sitio anterior (`WORDPRESS_LINK`, `docs/MIGRACION.md`).
