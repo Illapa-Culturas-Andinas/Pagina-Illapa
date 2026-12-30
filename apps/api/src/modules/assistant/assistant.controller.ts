@@ -4,7 +4,7 @@ import type { ApiConfig } from '../../core/config.js'
 import { ApiFault } from '../../core/fault.js'
 import { assertPanel, recordId } from '../../core/panel.policy.js'
 import { API_CONFIG } from '../../core/tokens.js'
-import { validateMessage, type Caller } from './assistant.contract.js'
+import { validateMessage, validateSuggestion, type Caller } from './assistant.contract.js'
 import { AssistantService } from './assistant.service.js'
 
 /** Asistente de contenidos: para cualquier cuenta del panel, siempre en su propio nombre. */
@@ -51,5 +51,13 @@ export class AssistantController {
     recordId(id)
     if (!validateMessage(body)) throw new ApiFault('invalid_request', 400)
     return this.assistant.send(who, id, body)
+  }
+
+  @Post('suggestions')
+  @HttpCode(200)
+  async suggest(@Req() request: FastifyRequest, @Body() body: unknown) {
+    const who = this.caller(request)
+    if (!validateSuggestion(body)) throw new ApiFault('invalid_request', 400)
+    return this.assistant.suggest(who, body)
   }
 }

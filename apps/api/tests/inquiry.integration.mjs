@@ -442,6 +442,10 @@ test('asistente con PostgreSQL real: cada uso queda anotado, con su resultado y 
     const dump = JSON.stringify((await pool.query('SELECT * FROM assistant.audit')).rows)
     assert.ok(!dump.includes('texto privado') && !dump.includes('permiso-de-minutos'), 'ni mensajes ni credenciales')
 
+    // La constancia admite también las sugerencias.
+    await pool.query("INSERT INTO assistant.audit(user_id, role, action) VALUES ('9', 'editor', 'suggest')")
+    await pool.query("DELETE FROM assistant.audit WHERE action = 'suggest'")
+
     // Conservación: las anotaciones antiguas se borran con la misma regla que las consultas.
     const { AssistantAuditRepository } = await import('../dist/modules/assistant/assistant.repository.js')
     await pool.query("UPDATE assistant.audit SET at = now() - interval '40 days' WHERE action = 'list'")

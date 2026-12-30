@@ -47,6 +47,7 @@ export interface ApiConfig {
   assistantUrl?: string
   /** Mensajes al asistente que cada persona puede enviar por hora. */
   assistantMessageLimit: number
+  assistantSuggestionLimit: number
   /** Clave con la que el CRM lee los leads (32 caracteres o más). Sin ella, `GET /v1/leads` está apagado. */
   crmKey?: string
   /** Acceso de lectura al OTM. Sin él, `/v1/otm` está apagado. */
@@ -138,6 +139,7 @@ export function readConfig(env = process.env): ApiConfig {
     revalidateSecret: (env.REVALIDATE_SECRET?.length ?? 0) >= 32 ? env.REVALIDATE_SECRET : undefined,
     assistantUrl: withoutTrailingSlash(env.ASSISTANT_URL ?? '') || undefined,
     assistantMessageLimit: positive(env.ASSISTANT_MESSAGE_LIMIT, 60)!,
+    assistantSuggestionLimit: positive(env.ASSISTANT_SUGGESTION_LIMIT, 300)!,
     crmKey: (env.CRM_API_KEY?.length ?? 0) >= 32 ? env.CRM_API_KEY : undefined,
     otm: otmUrl && otmAccess ? { url: otmUrl, access: otmAccess, scheme: env.OTM_AUTH_SCHEME || 'JWT' } : undefined,
     reviews: {
