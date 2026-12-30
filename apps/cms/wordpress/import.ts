@@ -232,7 +232,7 @@ try {
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   })
   const problems: Problem[] = []
-  const totals = { creadas: 0, yaExistian: 0, conError: 0, descripciones: 0, traducciones: 0, enlaces: 0 }
+  const totals = { creadas: 0, yaExistian: 0, conError: 0, descripciones: 0, titulos: 0, traducciones: 0, enlaces: 0 }
 
   // Antes de crear nada: una plantilla del equipo puede no tener sitio para todo lo que traen las páginas.
   const incoming = locales.flatMap(locale => plan.sites[locale].pages)
@@ -421,6 +421,33 @@ try {
         })
     }
 
+  // Títulos para buscadores que se cambian a propósito, solo si nadie los ha tocado antes.
+  for (const [locale, paths] of Object.entries(corrections.titles ?? {}))
+    for (const [value, [was, title]] of Object.entries(paths)) {
+      const { docs } = await payload.find({
+        collection: 'pages',
+        ...system,
+        depth: 0,
+        limit: 1,
+        draft: true,
+        where: { and: [{ site: { equals: siteOf(locale as SiteLocale).id } }, { path: { equals: value } }] },
+      })
+      const page = docs[0]
+      if (!page || (page.seo?.title || page.title) !== was) continue
+      if (page._status !== 'published') {
+        problems.push({ source: value, kind: 'titulo-en-borrador', detail: title })
+        continue
+      }
+      totals.titulos++
+      if (!dryRun)
+        await payload.update({
+          collection: 'pages',
+          id: page.id,
+          ...system,
+          data: { seo: { ...page.seo, title }, _status: 'published' },
+        })
+    }
+
   // Páginas que ya estaban: su versión en los otros idiomas y los enlaces al sitio anterior.
   for (const locale of linked) {
     const pagesOf = async (site: Id) => {
@@ -450,6 +477,17 @@ try {
       where: { site: { equals: site.id } },
     })
     const resolve = resolver(own, redirects.docs)
+    // Un enlace también puede llevar a un listado de categoría, que no es una página propia.
+    const categories = await payload.find({
+      collection: 'categories',
+      ...system,
+      depth: 0,
+      pagination: false,
+      where: { site: { equals: site.id } },
+      select: { path: true, title: true },
+    })
+    const listings = categories.docs.flatMap(({ id, path, title }) => (path ? [{ id, path, title }] : []))
+    const resolveLink = resolver([...listings, ...own], redirects.docs)
     const { keys, lost } = translationKeys(plan.sites[locale].pages, resolve, shared)
     totals.traducciones += keys.size
     for (const path of lost) problems.push({ source: path, kind: 'traduccion-sin-pagina', detail: `en «${locale}»` })
@@ -463,9 +501,12 @@ try {
       const page = await payload.findByID({ collection: 'pages', id, ...system, depth: 0, draft: true })
       const { value, changed } = relink(page.components, url => {
         if (!old.test(url)) return undefined
-        const target = follow(url.replace(new RegExp(`^/${locale}/`), '/'))?.url
-        const found = target?.startsWith('/') && resolve(target.split('#')[0])
-        if (found) return { url: found.path + (/#[\w-]+$/.exec(url)?.[0] ?? ''), title: found.title }
+        // Primero la dirección tal cual, que puede tener su propia redirección; después, sin el idioma delante.
+        for (const address of new Set([url, url.replace(new RegExp(`^/${locale}/`), '/')])) {
+          const target = follow(address)?.url
+          const found = target?.startsWith('/') && resolveLink(target.split('#')[0])
+          if (found) return { url: found.path + (/#[\w-]+$/.exec(url)?.[0] ?? ''), title: found.title }
+        }
         problems.push({ source: at, kind: 'enlace-antiguo', detail: url })
         return undefined
       })
