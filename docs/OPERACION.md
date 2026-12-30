@@ -212,7 +212,7 @@ Los límites de peticiones y la caché no se respaldan: se reconstruyen solos.
 El contenedor `images` arranca siempre, pero el CMS no lo usa hasta que tiene dirección pública. Para activarlo:
 
 1. Cree el dominio (por ejemplo `img.ejemplo.com`) y apúntelo al servidor.
-2. Con `compose.edge.yaml`, ponga `DOMAIN_IMAGES=img.ejemplo.com` en el `.env`. Con otro proxy delante, reenvíe ese dominio al puerto local `IMAGES_PORT` (3005), con HTTPS y solo para `GET` y `HEAD`.
+2. Con `compose.edge.yaml`, ponga `DOMAIN_IMAGES=img.ejemplo.com` en el `.env`. Con otro proxy delante, reenvíe ese dominio al puerto local `IMAGES_PORT` (3005), con HTTPS y solo para `GET` y `HEAD`. Si no puede tocar ese proxy, use Cloudflare (más abajo) y salte el paso 3.
 3. Compruebe que `https://img.ejemplo.com/health` responde `{"status":"ok"}`.
 4. Defina `IMAGES_PUBLIC_URL=https://img.ejemplo.com` y recree los servicios. En una instancia con archivo `infrastructure/release/webs.<carpeta>.env`, va en él y se aplica con el despliegue. Las webs de un alojamiento aparte la reciben solas del CMS.
 
@@ -223,9 +223,18 @@ docker compose run --rm -e IMAGES_DRY_RUN=true cms pnpm images:adopt   # solo cu
 docker compose run --rm cms pnpm images:adopt
 ```
 
+En la instancia `illapa` lo hace, sin entrar al servidor, el flujo «Imágenes al servicio» (`.github/workflows/images.yml`), que se lanza a mano.
+
 Con las webs en un alojamiento aparte, espere antes a que su cron haya pasado (cinco minutos): hasta entonces no admiten el dominio nuevo. Se puede repetir, y no borra los archivos del CMS. Tarda uno o dos segundos por foto. Para que redimensione iLoveIMG, añada su clave antes ([iLoveIMG](integraciones/iloveimg.md)).
 
 No quite `IMAGES_PUBLIC_URL` una vez en uso: las imágenes subidas al servicio dejarían de verse. El servicio solo guarda las versiones WebP, que son las que entran en los respaldos (`images-<marca>.tar`); del JPG o PNG que se subió no queda copia.
+
+### Dominio de las imágenes con Cloudflare
+
+Es la entrada de `img.illapa.com`. El dominio pasa por Cloudflare (registro A con proxy) y lo atiende un Worker, `infrastructure/cloudflare/imagenes.js`, con la ruta `img.illapa.com/*`. El Worker pide cada imagen a `https://cms.illapa.com/imagenes/…`, que la toma del servicio por la red interna, y Cloudflare guarda una copia cerca del visitante. Así no hacen falta otro certificado ni otro puerto abierto en el servidor.
+
+- El plan gratuito admite 100.000 peticiones al día entre todas las imágenes; pasado el tope, las imágenes nuevas para cada visitante dejan de verse hasta el día siguiente. El navegador guarda cada una un año, así que las visitas repetidas no cuentan.
+- Un cambio en ese archivo no se publica con el despliegue: hay que subirlo a Cloudflare.
 
 ## Versiones y despliegue
 
