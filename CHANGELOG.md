@@ -22,8 +22,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - El asistente crea páginas nuevas y lleva páginas a otro mercado, traducidas, siempre como borrador.
 - Verificación en dos pasos por correo, además de la aplicación de autenticación, y `TWO_FACTOR_REQUIRED` para exigirla a todas las cuentas del panel. Guía para enviar desde un buzón de cPanel en `docs/integraciones/correo.md`.
 - Administrador principal: el único que modifica o elimina a otros administradores, y al que nadie puede eliminar. Se fija con `PRINCIPAL_ADMIN_EMAIL`, que crea su cuenta y le envía el enlace para elegir contraseña.
-- Alta de cuentas: se rechazan los correos cuyo dominio no existe o no recibe mensajes, y la persona valida su buzón con un código en su primer acceso («Correo validado»).
-- El despliegue configura el correo saliente del servidor: los datos del buzón salen de `infrastructure/release/correo.production.env` y su contraseña, del secreto `PRODUCTION_SMTP_PASSWORD`.
+- Alta de cuentas: se rechazan los correos cuyo dominio no existe o no recibe mensajes, y la persona valida su buzón («Correo validado»).
+- Cuentas por invitación: quien da el alta ya no escribe contraseñas. La persona recibe un enlace, crea la suya en un formulario y entra con su correo, su contraseña y un código. «¿Olvidó su contraseña?» lleva al mismo formulario, que ahora también sirve a las cuentas con aplicación de autenticación.
+- Corregido: el despliegue ponía el buzón de Illapa en todas las instancias del servidor, también en la de Terandes. Ahora cada una usa solo su `correo.<instancia>.env`.
+- El despliegue configura el correo saliente del servidor: los datos del buzón salen de `infrastructure/release/correo.illapa.env` y su contraseña, del secreto `PRODUCTION_SMTP_PASSWORD`.
 - Comprobación contra robots en la cotización y el libro de reclamaciones (Cloudflare Turnstile), apagada mientras no se definan `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` (`docs/integraciones/turnstile.md`).
 - Solicitud de cotización en dos pasos, con fecha, viajeros y resumen al enviar.
 - Asistente de contenidos desplegable junto a la plataforma (`infrastructure/release/compose.asistente.yaml`): base propia, migración y arranque en la red interna.
@@ -77,6 +79,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Acciones de GitHub e imágenes base fijadas por hash.
 
 ### Corregido
+
+- La imagen del CMS ya no lleva la copia de `node-tar` con avisos de seguridad altos que incluye pnpm 11.29.1: frenaba el escaneo del CI y, con él, cualquier publicación.
 
 - El menú ya no se sale de la pantalla en español a 1280 píxeles de ancho.
 - El itinerario y las respuestas de las preguntas respetan los saltos de línea del editor.

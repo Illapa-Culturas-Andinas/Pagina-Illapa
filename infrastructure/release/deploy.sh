@@ -39,6 +39,12 @@ if [ -n "$(docker compose ps --quiet --status running backup 2> /dev/null)" ]; t
   docker compose exec -T backup sh /scripts/backup.sh
 fi
 
+# .env.previous solo guarda la versión anterior y este despliegue lo sustituye. Si trae ajustes de correo, se
+# conserva una vez el que había, por si la instancia tenía buzón propio.
+if [ -s "$incoming" ] && [ -f "$env_file.previous" ] && [ ! -e "$env_file.correo-anterior" ]; then
+  cp -p "$env_file.previous" "$env_file.correo-anterior"
+  ! grep -q '^SMTP_HOST=.' "$env_file.correo-anterior" || echo "el correo saliente anterior queda en $env_file.correo-anterior"
+fi
 cp -p "$env_file" "$env_file.previous"
 { grep -Ev '^(CMS|WEB|API|BACKUP)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
 if [ -s "$incoming" ]; then

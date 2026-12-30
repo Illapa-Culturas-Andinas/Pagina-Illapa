@@ -106,6 +106,7 @@ Con `OTEL_EXPORTER_OTLP_ENDPOINT` la API envía trazas por OTLP (HTTP) a ese col
 | Inicio de sesión del panel         | 20 cada 10 minutos y visitante | `LOGIN_RATE_LIMIT`        | PostgreSQL, base del CMS   |
 | Pedir una contraseña nueva         | 5 por hora y visitante         | —                         | PostgreSQL, base del CMS   |
 | Códigos de acceso por correo       | 5 cada 15 minutos y cuenta     | —                         | PostgreSQL, base del CMS   |
+| Reenvío de invitaciones            | 5 por hora y cuenta invitada   | —                         | PostgreSQL, base del CMS   |
 | Lectura pública del CMS            | 600 por minuto y origen        | `PUBLIC_RATE_LIMIT`       | Memoria de cada proceso    |
 | Páginas de cada web                | 300 por minuto y visitante     | `WEB_RATE_LIMIT`          | Memoria de cada proceso    |
 | Lectura de reseñas                 | 10 por minuto y visitante      | `INQUIRY_RATE_LIMIT`      | Memoria de cada proceso    |
@@ -239,7 +240,7 @@ Un cambio en `infrastructure/proxy/Caddyfile` necesita además `docker compose r
 
 ### Administrador principal
 
-Ponga su correo en `PRINCIPAL_ADMIN_EMAIL` (en `infrastructure/release/correo.production.env` o en el `.env` del servidor) y reinicie el CMS. Si la cuenta no existe, se crea y le llega un enlace para elegir contraseña, válido una hora; pasado ese tiempo, «¿Olvidó su contraseña?» envía otro. El principal anterior queda como administrador normal: el nuevo puede eliminarlo desde Usuarios. Para nombrar a otra persona, cambie la variable. Si el principal pierde su aplicación de autenticación, quítesela en la base:
+Ponga su correo en `PRINCIPAL_ADMIN_EMAIL` (en el `.env` del servidor, o con el secreto `PRODUCTION_PRINCIPAL_ADMIN_EMAIL` de GitHub y un despliegue) y reinicie el CMS. Si la cuenta no existe, se crea y le llega un enlace para elegir contraseña, válido 72 horas; pasado ese tiempo, «¿Olvidó su contraseña?» envía otro. El principal anterior queda como administrador normal: el nuevo puede eliminarlo desde Usuarios. Para nombrar a otra persona, cambie la variable. Si el principal pierde su aplicación de autenticación, quítesela en la base:
 
 ```sql
 UPDATE users SET totp_enabled = false, totp_secret = NULL WHERE principal;

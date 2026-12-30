@@ -198,6 +198,7 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 - La API del panel no entrega nada sin sesión; el público solo recibe la proyección de `/api/public`.
 - La sesión por cookie solo se acepta desde el origen del propio panel; con HTTPS la cookie es segura.
 - Contraseñas de 12 caracteres o más y bloqueo tras 5 intentos fallidos.
+- Cada persona crea su contraseña con un enlace que llega a su buzón (`apps/cms/src/collections/users/invitation.ts`); el servidor descarta la que envíe quien da el alta. El permiso del enlace viaja tras la almohadilla, así que no queda en los registros, y usarlo no abre sesión: después se entra con contraseña y código.
 - La biblioteca no admite SVG, y los archivos subidos se sirven con una política que impide ejecutar nada.
 - La web y el panel envían una política de contenido con un nonce por respuesta: un guion en línea que no lo lleve no se ejecuta (en la web, tampoco un estilo). Las tipografías están en el repositorio; el navegador no pide nada a terceros para pintarlas, y el panel tampoco pide avatares a Gravatar.
 - Con HTTPS, la web, el panel y la API envían HSTS. En el servidor el TLS lo termina el proxy inverso de `compose.edge.yaml`.
