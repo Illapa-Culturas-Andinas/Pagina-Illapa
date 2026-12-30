@@ -29,7 +29,7 @@ export async function receivesMail(email: string, dns: Lookup = new Resolver({ t
   return addresses.some(result => (result.status === 'fulfilled' ? result.value.length > 0 : !missing(result.reason)))
 }
 
-const changesEmail = (data: { email?: unknown } | undefined, original: { email?: unknown } | undefined) =>
+export const changesEmail = (data: { email?: unknown } | undefined, original: { email?: unknown } | undefined) =>
   typeof data?.email === 'string' && data.email.trim().toLowerCase() !== original?.email
 
 export const checkMailDomain =

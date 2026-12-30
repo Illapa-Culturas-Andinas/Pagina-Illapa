@@ -6,6 +6,7 @@ import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
 import { limitAttempts } from '../../shared/rateLimit.ts'
+import { emailChangeEndpoints, emailFields, emailOnlyByLink } from './emailChange.ts'
 import { assignPrincipal, deleteAccount, protectAccounts, updateAccount } from './hierarchy.ts'
 import { discardPassword, invitationEndpoints, inviteAccount, ownPasswordOnly, passwordLink } from './invitation.ts'
 import { checkMailDomain, requireMailboxProof } from './mailbox.ts'
@@ -34,7 +35,7 @@ export const Users: CollectionConfig = {
       },
     },
   },
-  endpoints: [...twoFactorEndpoints, ...invitationEndpoints],
+  endpoints: [...twoFactorEndpoints, ...invitationEndpoints, ...emailChangeEndpoints],
   admin: {
     useAsTitle: 'email',
     // El editor llega a su propia cuenta desde el avatar; la gestión de usuarios es del administrador.
@@ -66,6 +67,7 @@ export const Users: CollectionConfig = {
         return data
       },
       ownPasswordOnly,
+      emailOnlyByLink,
       checkMailDomain(),
     ],
     beforeChange: [assignPrincipal, requireMailboxProof],
@@ -73,6 +75,8 @@ export const Users: CollectionConfig = {
   },
   fields: [
     { name: 'invitation', type: 'ui', admin: { components: { Field: '/admin/account/Invitation#Invitation' } } },
+    ...emailFields,
+    { name: 'emailChange', type: 'ui', admin: { components: { Field: '/admin/account/EmailChange#EmailChange' } } },
     { name: 'name', label: l('Nombre', 'Name', 'Nome'), type: 'text', required: true },
     {
       name: 'role',
@@ -111,6 +115,13 @@ export const Users: CollectionConfig = {
           'É a única conta que gerencia os demais administradores. Ninguém pode excluí-la.',
         ),
       },
+    },
+    // El valor de PRINCIPAL_ADMIN_EMAIL que lo nombró: solo se vuelve a aplicar si cambia (ver hierarchy.ts).
+    {
+      name: 'principalSource',
+      type: 'text',
+      access: { read: () => false, create: () => false, update: () => false },
+      admin: { hidden: true },
     },
     {
       name: 'emailVerifiedAt',

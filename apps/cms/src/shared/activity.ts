@@ -65,6 +65,7 @@ export function tracked(collection: string) {
 }
 
 export const trackLogin: CollectionAfterLoginHook = async ({ req, user }) => {
+  if (req.context.passwordCheck) return user // no es un acceso (collections/users/emailChange.ts)
   await record(
     req,
     { action: 'login', collection: 'users', documentId: String(user.id), title: String(user.email) },

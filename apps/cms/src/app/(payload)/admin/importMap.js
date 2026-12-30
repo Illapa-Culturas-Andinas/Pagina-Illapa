@@ -34,6 +34,7 @@ import { TemplatePreview as TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44 } f
 import { SlotLabel as SlotLabel_cddd7a18f656d947cc3696b53bc564e8 } from '../../../admin/templates/SlotLabel'
 import { ImportRedirects as ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd } from '../../../admin/redirects/ImportRedirects'
 import { Invitation as Invitation_f8cae366c0ac7cfad3843c55f1bc99ff } from '../../../admin/account/Invitation'
+import { EmailChange as EmailChange_e2bf6fe47600ef243fb6cdc1081a4120 } from '../../../admin/account/EmailChange'
 import { TwoFactor as TwoFactor_a0f4687aeef6d8865d695df1aef4a149 } from '../../../admin/account/TwoFactor'
 import { UserActivity as UserActivity_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
 import { ActivityPanel as ActivityPanel_36296f4dde4e126aa40ea84e9606b875 } from '../../../admin/activity/ActivityPanel'
@@ -87,6 +88,7 @@ export const importMap = {
   "/admin/templates/SlotLabel#SlotLabel": SlotLabel_cddd7a18f656d947cc3696b53bc564e8,
   "/admin/redirects/ImportRedirects#ImportRedirects": ImportRedirects_1b87ba5ead8426bf019b704ff5ccb3dd,
   "/admin/account/Invitation#Invitation": Invitation_f8cae366c0ac7cfad3843c55f1bc99ff,
+  "/admin/account/EmailChange#EmailChange": EmailChange_e2bf6fe47600ef243fb6cdc1081a4120,
   "/admin/account/TwoFactor#TwoFactor": TwoFactor_a0f4687aeef6d8865d695df1aef4a149,
   "/admin/activity/ActivityPanel#UserActivity": UserActivity_36296f4dde4e126aa40ea84e9606b875,
   "/admin/activity/ActivityPanel#ActivityPanel": ActivityPanel_36296f4dde4e126aa40ea84e9606b875,
