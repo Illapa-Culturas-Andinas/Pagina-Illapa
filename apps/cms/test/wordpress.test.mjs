@@ -7,6 +7,7 @@ import { correct } from '../wordpress/corrections.ts'
 import { builderPage } from '../wordpress/builder.ts'
 import { homeOf } from '../wordpress/home.ts'
 import { linker, locate, planImport, wholeSentence } from '../wordpress/plan.ts'
+import { missingSites } from '../wordpress/sites.ts'
 import { placeIn } from '../wordpress/slots.ts'
 import { tourOf } from '../wordpress/tour.ts'
 
@@ -438,4 +439,17 @@ test('una descripción cortada a media frase termina en una frase entera', () =>
   assert.equal(wholeSentence('Descubre Cusco con nosotros'), 'Descubre Cusco con nosotros')
   const long = `${'Un recorrido por la historia de los Andes y '.repeat(3)}sus pueblos de la sier`
   assert.match(wholeSentence(long), /sus pueblos…$/)
+})
+
+test('solo se crean los sitios que faltan, y con una dirección válida', () => {
+  const wanted = 'illapa-en=https://en.example illapa-es=https://es.example illapa-pt=https://pt.example'
+  assert.deepEqual(missingSites(wanted, [{ siteId: 'illapa-en', locale: 'en' }]), [
+    { siteId: 'illapa-es', locale: 'es', url: 'https://es.example' },
+    { siteId: 'illapa-pt', locale: 'pt', url: 'https://pt.example' },
+  ])
+  assert.deepEqual(missingSites(undefined, []), [])
+  // Ya hay un sitio en ese idioma, con otro nombre: no se crea un segundo.
+  assert.deepEqual(missingSites('illapa-es=https://es.example', [{ siteId: 'peru-es', locale: 'es' }]), [])
+  assert.throws(() => missingSites('illapa-fr=https://fr.example', []), /no válido/)
+  assert.throws(() => missingSites('illapa-es=es.example', []), /no válido/)
 })

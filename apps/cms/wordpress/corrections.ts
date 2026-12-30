@@ -14,6 +14,8 @@ export type Corrections = {
   skip?: string[]
   /** Lugar que un mapa de Google busca por su nombre → latitud y longitud. */
   places?: Record<string, [number, number]>
+  /** Páginas que ya están en el CMS: idioma y ruta → descripción. Solo se escribe en las que no tienen ninguna. */
+  fill?: Partial<Record<SiteLocale, Record<string, string>>>
 }
 
 const decoded = (value: string) => {

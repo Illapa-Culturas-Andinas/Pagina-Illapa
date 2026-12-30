@@ -6,6 +6,7 @@ import type { SiteLocale } from '@platform/contracts/content'
 import { slotsOf, type Slot } from '../src/collections/pages/composition.ts'
 import config from '../src/payload.config.ts'
 import { templates as seedTemplates } from '../seed/content/templates.ts'
+import { missingSites } from './sites.ts'
 import { correct, type Corrections } from './corrections.ts'
 import { planImport, type PlannedPage, type TemplateKey } from './plan.ts'
 import { placeIn, type Placeable } from './slots.ts'
@@ -17,7 +18,9 @@ import type { Block, Snapshot, SourceImage } from './types.ts'
  *
  *   WORDPRESS_SNAPSHOT=./copia pnpm --filter @platform/cms wordpress:import
  *
- * WORDPRESS_DRY_RUN=true solo escribe el informe. WORDPRESS_ONLY=/blog/ limita la carga a las rutas
+ * WORDPRESS_LOCALES=es,pt limita la carga a esos idiomas; los demás no se tocan. WORDPRESS_SITES crea antes el
+ * sitio que falte (illapa-es=https://es.ejemplo.com illapa-pt=https://pt.ejemplo.com), con los datos de la
+ * empresa del que ya hay. WORDPRESS_DRY_RUN=true solo escribe el informe. WORDPRESS_ONLY=/blog/ limita la carga a las rutas
  * que empiezan así. WORDPRESS_NAVIGATION=true sustituye el menú y el pie de cada sitio por los de WordPress.
  * `correcciones.json`, si está en la carpeta, arregla lo que falta en WordPress (`corrections.ts`).
  * El informe queda en la carpeta de la copia (`informe.json`).
@@ -27,6 +30,10 @@ if (!folder) throw new Error('Defina WORDPRESS_SNAPSHOT con la carpeta de la cop
 const dryRun = process.env.WORDPRESS_DRY_RUN === 'true'
 const only = process.env.WORDPRESS_ONLY
 const withNavigation = process.env.WORDPRESS_NAVIGATION === 'true'
+const locales = (['en', 'es', 'pt'] as const).filter(
+  locale => !process.env.WORDPRESS_LOCALES || process.env.WORDPRESS_LOCALES.split(',').includes(locale),
+)
+if (!locales.length) throw new Error('WORDPRESS_LOCALES no nombra ningún idioma (en, es, pt).')
 const system = { overrideAccess: true, context: { skipActivity: true } } as const
 /** Plantillas del contenido traído. Las que ya existan en el CMS se usan como estén. */
 const templates: Record<
@@ -182,11 +189,32 @@ async function components(blocks: Block[], lookup: Lookup): Promise<Row[]> {
 const payload = await getPayload({ config })
 try {
   const original = JSON.parse(await readFile(path.join(folder, 'snapshot.json'), 'utf8')) as Snapshot
-  const corrections = path.join(folder, 'correcciones.json')
-  const snapshot = existsSync(corrections)
-    ? correct(original, JSON.parse(await readFile(corrections, 'utf8')) as Corrections)
-    : original
+  const file = path.join(folder, 'correcciones.json')
+  const corrections = existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as Corrections) : {}
+  const snapshot = correct(original, corrections)
   const sites = (await payload.find({ collection: 'sites', ...system, depth: 0, limit: 50 })).docs
+  for (const { siteId, locale, url } of missingSites(process.env.WORDPRESS_SITES, sites)) {
+    const [like] = sites
+    const data = {
+      name: `Illapa · ${{ en: 'English', es: 'Español', pt: 'Português' }[locale]}`,
+      siteId,
+      locale,
+      url,
+      logo: like?.logo,
+      legalName: like?.legalName,
+      email: like?.email,
+      phone: like?.phone,
+      whatsapp: like?.whatsapp,
+      address: like?.address,
+      social: like?.social?.map(({ network, url }) => ({ network, url })),
+    } as RequiredDataFromCollectionSlug<'sites'>
+    console.log(`${dryRun ? 'Se crearía' : 'Se crea'} el sitio ${siteId} (${url})`)
+    sites.push(
+      dryRun
+        ? ({ ...data, id: 0 } as (typeof sites)[number])
+        : await payload.create({ collection: 'sites', ...system, data }),
+    )
+  }
   const siteOf = (locale: SiteLocale) => {
     const found = sites.filter(site => site.locale === locale)
     if (found.length !== 1) throw new Error(`Hace falta un sitio, y solo uno, en «${locale}»; hay ${found.length}.`)
@@ -198,11 +226,11 @@ try {
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   })
   const problems: Problem[] = []
-  const totals = { creadas: 0, yaExistian: 0, conError: 0 }
+  const totals = { creadas: 0, yaExistian: 0, conError: 0, descripciones: 0 }
 
   if (!dryRun) {
     const media = mediaLibrary(payload, problems)
-    const needed = [...new Set(Object.values(plan.sites).flatMap(site => site.pages.map(page => page.template)))]
+    const needed = [...new Set(locales.flatMap(locale => plan.sites[locale].pages.map(page => page.template)))]
     const ready = new Map<TemplateKey, { id: Id; slots: Slot[] }>()
     for (const key of new Set<TemplateKey>([...needed, 'tour'])) {
       const existing = await payload.find({
@@ -221,7 +249,7 @@ try {
       ready.set(key, { id: doc.id, slots: slotsOf(doc) ?? [] })
     }
     // Antes de crear nada: una plantilla del equipo puede no tener sitio para todo lo que traen las páginas.
-    for (const page of Object.values(plan.sites).flatMap(site => site.pages)) {
+    for (const page of locales.flatMap(locale => plan.sites[locale].pages)) {
       const { homeless } = placeIn(ready.get(page.template)!.slots, page.blocks)
       if (homeless.length)
         throw new Error(
@@ -229,7 +257,7 @@ try {
         )
     }
 
-    for (const locale of ['en', 'es', 'pt'] as const) {
+    for (const locale of locales) {
       const site = siteOf(locale)
       const { categories, pages } = plan.sites[locale]
       const wanted = pages.filter(page => !only || page.path.startsWith(only))
@@ -337,6 +365,30 @@ try {
         await payload.update({ collection: 'sites', id: site.id, ...system, data: navigation })
     }
   }
+
+  // Descripciones que faltan en páginas que ya estaban. Con cambios sin publicar no se tocan: se publicarían.
+  for (const [locale, paths] of Object.entries(corrections.fill ?? {}))
+    for (const [value, description] of Object.entries(paths)) {
+      const { id: site } = siteOf(locale as SiteLocale)
+      const { docs } = await payload.find({
+        collection: 'pages',
+        ...system,
+        depth: 0,
+        limit: 1,
+        draft: true,
+        where: { and: [{ site: { equals: site } }, { path: { equals: value } }] },
+      })
+      const page = docs[0]
+      if (!page || page._status !== 'published' || page.seo?.description) continue
+      totals.descripciones++
+      if (!dryRun)
+        await payload.update({
+          collection: 'pages',
+          id: page.id,
+          ...system,
+          data: { seo: { ...page.seo, description }, _status: 'published' },
+        })
+    }
 
   for (const { pages } of Object.values(plan.sites))
     for (const page of pages) for (const warning of page.warnings) problems.push({ source: page.source, ...warning })

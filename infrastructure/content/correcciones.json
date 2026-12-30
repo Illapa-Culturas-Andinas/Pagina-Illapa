@@ -1,0 +1,430 @@
+{
+  "skip": ["https://illapa.com/sitemap/", "https://illapa.com/pt/sitemap/"],
+  "seo": {
+    "https://illapa.com/es/alcance/": {
+      "description": "Alcance de Illapa Culturas Andinas: las actividades y servicios de turismo que cubre nuestra gestión como agencia de viajes en Cusco, Perú."
+    },
+    "https://illapa.com/es/ecoacciones/": {
+      "description": "Conoce las ecoacciones de Illapa Culturas Andinas: lo que hacemos desde Cusco para cuidar el ambiente y viajar por los Andes con menos impacto."
+    },
+    "https://illapa.com/es/trabaja-con-nosotros/": {
+      "description": "Trabaja con Illapa Culturas Andinas, agencia de viajes en Cusco. Conoce cómo formar parte de nuestro equipo y envíanos tus datos."
+    },
+    "https://illapa.com/es/hoja-de-reclamos/": {
+      "description": "Hoja de reclamos de Illapa Culturas Andinas. Registra aquí tu queja o reclamo sobre un servicio contratado con nuestra agencia en Cusco."
+    },
+    "https://illapa.com/es/atractivos/choquequirao/": {
+      "title": "Choquequirao, el otro Machu Picchu: guía para visitarlo - Illapa",
+      "description": "Choquequirao, la ciudadela inca hermana de Machu Picchu: qué significa su nombre, su historia, cómo llegar y qué ver antes de hacer el trek desde Cusco."
+    },
+    "https://illapa.com/es/atractivos/choquequirao/clima-en-diciembre/": {
+      "title": "Clima de Choquequirao en diciembre: qué esperar - Illapa",
+      "description": "Cómo es el clima de Choquequirao en diciembre, qué cambia en el camino durante la temporada de lluvias y qué tener en cuenta para preparar el trek."
+    },
+    "https://illapa.com/es/atractivos/choquequirao/sectores/": {
+      "title": "Sectores de Choquequirao: qué ver en la ciudadela inca - Illapa",
+      "description": "Los sectores de Choquequirao explicados: sus construcciones de piedra, terrazas y plazas, y por qué solo está descubierta una parte del complejo inca."
+    },
+    "https://illapa.com/es/atractivos/choquequirao/que-llevar/": {
+      "title": "¿Qué llevar a Choquequirao? Lista para tu mochila - Illapa",
+      "description": "Lista de lo que conviene llevar al trek de Choquequirao: ropa, calzado y equipo para la mochila, con recomendaciones para caminar hasta la ciudadela inca."
+    },
+    "https://illapa.com/es/atractivos/choquequirao/proxima-maravilla/": {
+      "title": "Choquequirao, la próxima maravilla del mundo - Illapa",
+      "description": "Por qué se habla de Choquequirao como la próxima maravilla del mundo: su ubicación oculta, su historia inca y lo que la distingue de Machu Picchu."
+    },
+    "https://illapa.com/es/atractivos/cataratas-poc-poc/": {
+      "title": "Catarata Poc Poc en Cusco: cómo llegar y qué ver - Illapa",
+      "description": "La catarata Poc Poc, en Chinchero, cae desde unos 35 metros. Conoce dónde está, cómo llegar caminando y qué ver en esta excursión cerca de Cusco."
+    },
+    "https://illapa.com/es/atractivos/piramides-cahuachi-nazca/": {
+      "title": "Pirámides de Cahuachi, Nazca: historia y visita - Illapa",
+      "description": "Las pirámides de Cahuachi, a unos 30 km de Nazca, son un gran sitio arqueológico de adobe y barro. Conoce su historia y cómo visitarlas."
+    },
+    "https://illapa.com/es/atractivos/templo-de-coricancha/": {
+      "title": "Templo de Coricancha en Cusco: historia y visita - Illapa",
+      "description": "El Coricancha, o Templo del Sol, fue el templo más importante del imperio inca. Conoce su historia, su arquitectura y cómo visitarlo en Cusco."
+    },
+    "https://illapa.com/es/atractivos/oasis-de-huacachina/": {
+      "title": "Oasis de Huacachina, Ica: qué hacer y cómo llegar - Illapa",
+      "description": "Huacachina, el Oasis de América, es una laguna entre dunas a 5 km de Ica. Descubre qué hacer, cómo llegar y cuándo visitar este oasis del desierto."
+    },
+    "https://illapa.com/es/atractivos/laguna-huaypo-cusco/": {
+      "title": "Laguna Huaypo en Cusco: cómo llegar y qué hacer - Illapa",
+      "description": "La laguna Huaypo, rodeada de montañas y cerca de Cusco, es ideal para una visita tranquila. Conoce cómo llegar, qué actividades hacer y cuándo ir."
+    },
+    "https://illapa.com/es/atractivos/nevado-salkantay-cusco/": {
+      "title": "Nevado Salkantay, Cusco: historia, flora y fauna - Illapa",
+      "description": "El nevado Salkantay es una de las montañas más imponentes de Cusco. Conoce su historia en la cultura andina, su flora y fauna y cómo llegar a verlo."
+    },
+    "https://illapa.com/es/tours/salidas-grupales/": {
+      "title": "Salidas grupales a Machu Picchu y Cusco - Illapa",
+      "description": "Salidas grupales por Perú con Illapa Culturas Andinas, agencia de viajes en Cusco. Consulta los tours disponibles para viajar en grupo."
+    },
+    "https://illapa.com/es/festividades/inti-raymi-fiesta-del-sol/": {
+      "description": "El Inti Raymi, la Fiesta del Sol, se celebra cada 24 de junio en Cusco. Conoce su origen inca, su significado y cómo vivir esta festividad andina."
+    },
+    "https://illapa.com/es/festividades/corpus-christi-cusco/": {
+      "description": "El Corpus Christi en Cusco une la fe católica con la tradición inca: devoción, música, danza y gastronomía. Conoce su historia y cuándo se celebra."
+    },
+    "https://illapa.com/es/festividades/festival-of-the-lord-of-qoyllur-riti-in-cusco/": {
+      "title": "Señor de Qoyllur Rit’i en Cusco: historia y peregrinación - Illapa",
+      "description": "El Señor de Qoyllur Rit’i, «Estrella de Nieve», reúne cada año en Ocongate fe católica y cosmovisión andina. Conoce su historia y su peregrinación."
+    },
+    "https://illapa.com/es/blog/mejor-epoca-para-viajar-a-peru/": {
+      "title": "Mejor época para viajar a Perú: guía por meses - Illapa",
+      "description": "¿Cuál es la mejor época para viajar a Perú? Depende del destino y de lo que quieras hacer. Te explicamos los mejores meses para cada región."
+    },
+    "https://illapa.com/es/festividades/virgen-de-la-candelaria-puno/": {
+      "description": "La fiesta de la Virgen de la Candelaria, en Puno, reúne a miles de músicos y danzantes. Conoce su origen, su significado y cómo se celebra."
+    },
+    "https://illapa.com/es/festividades/semana-santa-en-peru/": {
+      "title": "Semana Santa en Perú: 7 destinos únicos para vivirla - Illapa",
+      "description": "Cómo se vive la Semana Santa en Perú: siete destinos, como Ayacucho, Cusco, Puno o Arequipa, con sus procesiones, música y comida tradicional."
+    },
+    "https://illapa.com/es/proyectos-sociales-illapa-culturas/": {
+      "description": "Proyectos sociales de Illapa Culturas Andinas: jardines botánicos, turismo rural comunitario y otras iniciativas con comunidades de Cusco, Perú."
+    },
+    "https://illapa.com/es/bolivia/entradas-al-salar-de-uyuni/": {
+      "title": "Entradas al Salar de Uyuni: mejores rutas y consejos - Illapa",
+      "description": "Por dónde entrar al Salar de Uyuni: los accesos más usados, las rutas para cada estilo de viaje y consejos para organizar la visita en Bolivia."
+    },
+    "https://illapa.com/es/bolivia/atardecer-en-el-salar-de-uyuni/": {
+      "description": "El atardecer en el Salar de Uyuni, a 3.656 m de altitud, es uno de los paisajes más buscados de Bolivia. Conoce cómo verlo y qué tener en cuenta."
+    },
+    "https://illapa.com/es/bolivia/salar-de-uyuni-10-datos-imprescindibles/": {
+      "title": "Salar de Uyuni: 10 datos para planear tu viaje - Illapa",
+      "description": "Diez datos para planear tu viaje al Salar de Uyuni, el desierto de sal más grande del mundo: dónde está, su altitud, cómo se formó y cómo visitarlo."
+    },
+    "https://illapa.com/es/politicas-de-pago-anticipado/": {
+      "title": "Políticas de pago anticipado - Illapa",
+      "description": "Políticas de pago anticipado de Illapa Culturas Andinas: condiciones para pagar por adelantado los tours y servicios reservados con la agencia."
+    },
+    "https://illapa.com/es/politicas-de-reserva/": {
+      "title": "Políticas de reserva - Illapa",
+      "description": "Políticas de reserva de Illapa Culturas Andinas: condiciones para reservar y confirmar los tours y servicios de nuestra agencia en Cusco."
+    },
+    "https://illapa.com/es/politicas-de-cancelacion-y-reembolso/": {
+      "description": "Políticas de cancelación y reembolso de Illapa Culturas Andinas: qué ocurre si cancelas un tour reservado y cómo se tramitan los reembolsos."
+    },
+    "https://illapa.com/es/politica-de-turismo-responsable/": {
+      "description": "Política de turismo responsable de Illapa Culturas Andinas: nuestros compromisos con las comunidades, la cultura y el ambiente en Perú."
+    },
+    "https://illapa.com/pt/sobre-nos/": {
+      "description": "Conheça a Illapa Culturas Andinas, agência de viagens em Cusco, Peru: quem somos, nossa experiência e como organizamos cada roteiro."
+    },
+    "https://illapa.com/pt/divulgacao/": {
+      "description": "Divulgação da Illapa Culturas Andinas: as atividades e os serviços de turismo abrangidos pela nossa gestão como agência de viagens em Cusco."
+    },
+    "https://illapa.com/pt/ecoacoes/": {
+      "title": "Ecoações - Illapa",
+      "description": "Conheça as ecoações da Illapa Culturas Andinas: o que fazemos em Cusco para cuidar do meio ambiente e viajar pelos Andes com menos impacto."
+    },
+    "https://illapa.com/pt/formulario-de-queixa/": {
+      "description": "Formulário de queixa da Illapa Culturas Andinas. Registre aqui sua reclamação sobre um serviço contratado com nossa agência em Cusco."
+    },
+    "https://illapa.com/pt/jardim-botanico-kosnipata/": {
+      "title": "Jardim Botânico Kosñipata e fazenda de borboletas - Illapa",
+      "description": "Conheça o projeto do Jardim Botânico Kosñipata e a implementação da sua fazenda de borboletas, uma das iniciativas da Illapa Culturas Andinas."
+    },
+    "https://illapa.com/pt/politica-de-privacidade/": {
+      "description": "Política de privacidade da Illapa Culturas Andinas: quais dados pessoais coletamos, para que os usamos e como você pode exercer seus direitos."
+    },
+    "https://illapa.com/pt/jardin-botanico-zurite/": {
+      "title": "Jardim botânico de plantas nativas em Zurite - Illapa",
+      "description": "Conheça o projeto do jardim botânico de plantas nativas em Zurite, Cusco, uma das iniciativas socioambientais da Illapa Culturas Andinas."
+    },
+    "https://illapa.com/pt/proyecto-turismo-rural-comunitario/": {
+      "title": "Turismo rural comunitário em Q’eswachaka - Illapa",
+      "description": "Conheça o projeto de turismo e habitação rural comunitária em Q’eswachaka, uma das iniciativas sociais da Illapa Culturas Andinas no Peru."
+    },
+    "https://illapa.com/pt/melhoria-do-projeto-de-habitacao-rural-no-peru/": {
+      "description": "Conheça o projeto de melhoria de habitação rural no Peru, uma das iniciativas sociais da Illapa Culturas Andinas com comunidades andinas."
+    },
+    "https://illapa.com/pt/segregacion-y-recoleccion-wanchaq/": {
+      "title": "Coleta seletiva de resíduos sólidos em Wanchaq - Illapa",
+      "description": "Conheça o projeto de segregação e coleta seletiva de resíduos sólidos no município de Wanchaq, Cusco, com a participação da Illapa."
+    },
+    "https://illapa.com/pt/trabalhando-conosco/": {
+      "title": "Trabalhe conosco - Illapa",
+      "description": "Trabalhe na Illapa Culturas Andinas, agência de viagens em Cusco, Peru. Saiba como fazer parte da nossa equipe e envie seus dados."
+    },
+    "https://illapa.com/pt/passeios/mais-vendidos/": {
+      "title": "Passeios mais vendidos no Peru - Illapa",
+      "description": "Os passeios mais vendidos no Peru com a Illapa: roteiros por Cusco, Machu Picchu e outros destinos. Compare as opções e peça seu orçamento."
+    },
+    "https://illapa.com/pt/sitemap/": {
+      "description": "Mapa do site da Illapa Culturas Andinas: todas as páginas de passeios, atrações, festividades e informações para viajar ao Peru."
+    },
+    "https://illapa.com/pt/festividades/festival-do-sol-inti-raymi-em-cusco/": {
+      "description": "O Inti Raymi, a Festa do Sol, é celebrado em 24 de junho em Cusco. Conheça a origem inca, o significado e como viver essa festividade andina."
+    },
+    "https://illapa.com/pt/festividades/corpus-christi-em-cusco/": {
+      "description": "O Corpus Christi em Cusco une a fé católica à tradição inca, com devoção, música, dança e gastronomia. Conheça a história e quando é celebrado."
+    },
+    "https://illapa.com/pt/festividades/festival-da-virgem-da-candelaria-em-puno/": {
+      "description": "A Festa da Virgem da Candelária, em Puno, reúne uma multidão de músicos e dançarinos. Conheça a origem, o significado e como é celebrada."
+    },
+    "https://illapa.com/pt/blog/novos-circuitos-em-machu-picchu/": {
+      "title": "Novos circuitos em Machu Picchu: rotas e ingressos - Illapa",
+      "description": "Entenda os novos circuitos de Machu Picchu: quais rotas existem, o que se vê em cada uma e como escolher o ingresso certo para sua visita."
+    },
+    "https://illapa.com/pt/termos-e-condicoes/": {
+      "title": "Termos e condições - Illapa",
+      "description": "Termos e condições da Illapa Culturas Andinas para a contratação de passeios e serviços turísticos no Peru e o uso deste site."
+    },
+    "https://illapa.com/pt/atracoes/tudo-sobre-machu-picchu/4843/": {
+      "title": "Águas Calientes, o vilarejo de Machu Picchu - Illapa",
+      "description": "Águas Calientes é a porta de entrada para Machu Picchu. Veja o que fazer, onde ficar e onde comer neste vilarejo rodeado de natureza."
+    },
+    "https://illapa.com/pt/festividades/semana-santa-no-peru/": {
+      "title": "Semana Santa no Peru: 7 destinos únicos - Illapa",
+      "description": "Como se vive a Semana Santa no Peru: sete destinos, como Ayacucho, Cusco, Puno e Arequipa, com procissões, música e comidas tradicionais."
+    },
+    "https://illapa.com/pt/passeios/cusco/": {
+      "description": "Tours em Cusco com agência local: Montanha das 7 Cores, Laguna Humantay, 7 Lagoas de Ausangate e mais. Compare os passeios e peça seu orçamento."
+    },
+    "https://illapa.com/pt/passeios/pacotes/": {
+      "title": "Pacotes para o Peru: Cusco, Machu Picchu e mais - Illapa",
+      "description": "Pacotes de viagem para o Peru, de 4 a 14 dias, com Cusco, Machu Picchu, Lima, Paracas e Puno. Compare os roteiros e peça seu orçamento."
+    },
+    "https://illapa.com/pt/passeios/cultural/": {
+      "title": "Passeios culturais em Cusco e Machu Picchu - Illapa",
+      "description": "Passeios culturais em Cusco, de 5 a 7 dias: Machu Picchu, Vale Sagrado e a herança inca com uma agência local. Compare e peça seu orçamento."
+    },
+    "https://illapa.com/pt/festividades/festividade-do-senhor-de-qoyllur-riti-em-cusco/": {
+      "title": "Senhor de Qoyllur Rit’i em Cusco: história e peregrinação",
+      "description": "O Senhor de Qoyllur Rit’i, «Estrela de Neve», une todos os anos em Ocongate a fé católica e a cosmovisão andina. Conheça essa peregrinação."
+    },
+    "https://illapa.com/pt/bolivia/salar-de-uyuni-10-fatos-essenciais-para-planejar-sua-viagem-perfeita/": {
+      "title": "Salar de Uyuni: 10 fatos para planejar sua viagem - Illapa",
+      "description": "Dez fatos para planejar sua viagem ao Salar de Uyuni, o maior deserto de sal do mundo: onde fica, altitude, como se formou e como visitar."
+    },
+    "https://illapa.com/pt/bolivia/por-do-sol-no-salar-de-uyuni/": {
+      "description": "O pôr do sol no Salar de Uyuni, a 3.656 m de altitude, é uma das paisagens mais procuradas da Bolívia. Saiba como vê-lo e o que levar em conta."
+    },
+    "https://illapa.com/pt/bolivia/entradas-para-o-salar-de-uyuni-melhores-rotas-e-dicas-para-visitar/": {
+      "title": "Entradas para o Salar de Uyuni: rotas e dicas - Illapa",
+      "description": "Por onde entrar no Salar de Uyuni: os acessos mais usados, as rotas para cada estilo de viagem e dicas para organizar sua visita à Bolívia."
+    },
+    "https://illapa.com/pt/politica-de-cancelamento-e-reembolso/": {
+      "title": "Política de cancelamento e reembolso - Illapa",
+      "description": "Política de cancelamento e reembolso da Illapa Culturas Andinas: o que acontece se você cancelar um passeio e como pedir o reembolso."
+    },
+    "https://illapa.com/pt/politica-de-pagamento-antecipado/": {
+      "description": "Política de pagamento antecipado da Illapa Culturas Andinas: condições para pagar com antecedência os passeios e serviços reservados."
+    },
+    "https://illapa.com/pt/politica-de-reservas/": {
+      "description": "Política de reservas da Illapa Culturas Andinas: condições para reservar e confirmar passeios e serviços da nossa agência em Cusco."
+    },
+    "https://illapa.com/pt/politica-de-turismo-responsavel/": {
+      "description": "Política de turismo responsável da Illapa Culturas Andinas: nossos compromissos com as comunidades, a cultura e o meio ambiente no Peru."
+    },
+    "https://illapa.com/es/atractivos/choquequirao/to-take/": {
+      "title": "¿Qué llevar a Choquequirao? Prepara tu viaje - Illapa",
+      "description": "Qué llevar a la ciudadela inca de Choquequirao: equipo, ropa y recomendaciones para preparar la mochila antes de empezar el trek."
+    },
+    "https://illapa.com/es/atractivos/pachamanca/": {
+      "title": "La pachamanca peruana: historia, tradición y preparación",
+      "description": "Descubre la pachamanca, el milenario plato ancestral de los Andes peruanos. Conoce su ritual de cocción bajo tierra, sus ingredientes y su valor cultural."
+    },
+    "https://illapa.com/pt/atracoes/pachamanca/": {
+      "title": "A pachamanca peruana: história, tradição e preparo",
+      "description": "Descubra a pachamanca, o prato milenar dos Andes peruanos. Conheça seu ritual de cozimento sob a terra, ingredientes tradicionais e valor cultural."
+    },
+    "https://illapa.com/pt/contactos/": {
+      "description": "Entre em contato com a Illapa Culturas Andinas: conte como será sua viagem ao Peru e ajudaremos a montar seu roteiro em Cusco e Machu Picchu."
+    },
+    "https://illapa.com/pt/passeios/": {
+      "description": "Passeios no Peru com agência local em Cusco: Machu Picchu, trilhas, passeios de um dia e pacotes de 4 a 14 dias. Compare e peça seu orçamento."
+    },
+    "https://illapa.com/pt/passeios/trekking/": {
+      "description": "Trilhas no Peru com agência local: Salkantay, Caminho Inca, Choquequirao, Ausangate e Lares. Compare os roteiros e peça seu orçamento."
+    },
+    "https://illapa.com/pt/atracoes/choquequirao/trekking-choquequirao/": {
+      "description": "A trilha de Choquequirao passa por montanhas e mirantes impressionantes até a cidadela inca. Conheça o percurso e prepare sua caminhada."
+    },
+    "https://illapa.com/pt/blog/machu-picchu-revelado/": {
+      "title": "Machu Picchu revelado: história e segredos ocultos",
+      "description": "Conheça a arquitetura, a engenharia e as descobertas arqueológicas recentes que revelam o verdadeiro propósito da cidadela de Machu Picchu."
+    },
+    "https://illapa.com/pt/atracoes/cusco/aguas-termais-de-lares/": {
+      "title": "Águas termais de Lares: fontes termais em Cusco - Illapa"
+    },
+    "https://illapa.com/pt/atracoes/cusco/povoado-de-chinchero/": {
+      "title": "Povoado de Chinchero: cultura e tradição - Illapa"
+    },
+    "https://illapa.com/pt/atracoes/templo-de-coricancha/": {
+      "title": "Templo de Coricancha em Cusco - Illapa"
+    },
+    "https://illapa.com/pt/atracoes/tudo-sobre-machu-picchu/el-intihuatana-de-machu-picchu/": {
+      "title": "Intihuatana de Machu Picchu: o relógio dos incas - Illapa"
+    },
+    "https://illapa.com/pt/atracoes/cusco/rio-vermelho-em-cusco/": {
+      "title": "Rio Vermelho em Cusco: como chegar e características - Illapa"
+    },
+    "https://illapa.com/pt/atracoes/cusco/puka-pukara/": {
+      "title": "Centro arqueológico Puka Pukara: a misteriosa fortaleza inca"
+    },
+    "https://illapa.com/pt/atracoes/cusco/ruas-de-cuzco/": {
+      "title": "Ruas de Cusco: descubra as joias escondidas da cidade - Guia"
+    },
+    "https://illapa.com/pt/blog/imperio-inca-historia-dos-14-incas/": {
+      "title": "Império Inca do Tahuantinsuyo: história dos 14 incas - Illapa"
+    },
+    "https://illapa.com/pt/atracoes/montanha-salkantay-cusco/": {
+      "title": "Como chegar à montanha Salkantay desde Cusco: guia completo"
+    },
+    "https://illapa.com/pt/blog/historia-da-alpaca-peruana/": {
+      "title": "A alpaca peruana: história, cultura e valor no Peru - Illapa"
+    },
+    "https://illapa.com/pt/blog/restaurantes-en-machu-picchu/": {
+      "title": "Restaurantes em Machu Picchu - Illapa"
+    },
+    "https://illapa.com/pt/atracoes/choquequirao/sectores/": {
+      "title": "Setores de Choquequirao - Illapa"
+    },
+    "https://illapa.com/es/atractivos/paracas-ica-nazca/": {
+      "description": "Atractivos de Paracas, Ica y Nazca: Islas Ballestas, Reserva Nacional de Paracas y otros lugares para visitar en la costa sur de Perú."
+    },
+    "https://illapa.com/es/atractivos/arequipa/": {
+      "description": "Atractivos turísticos de Arequipa: Cañón del Colca, Monasterio de Santa Catalina y más lugares para conocer la Ciudad Blanca y sus alrededores."
+    },
+    "https://illapa.com/es/atractivos/cusco/": {
+      "description": "Atractivos turísticos de Cusco: Sacsayhuamán, Montaña de Colores, Laguna Humantay, Qenqo y más, con historia, ubicación y consejos de visita."
+    },
+    "https://illapa.com/es/blog/trekking/": {
+      "description": "Artículos sobre trekking en Perú: rutas, consejos y preparación para caminar por los Andes de Cusco."
+    },
+    "https://illapa.com/es/festividades/": {
+      "description": "Festividades de Perú: Inti Raymi, Corpus Christi, Virgen de la Candelaria, Qoyllur Rit’i y Semana Santa. Conoce su origen y cómo se celebran."
+    },
+    "https://illapa.com/es/atractivos/": {
+      "description": "Atractivos turísticos de Perú: Machu Picchu, Cusco, Choquequirao, Arequipa, Lago Titicaca, Paracas y Nazca. Guías para preparar tu visita."
+    },
+    "https://illapa.com/es/arequipa/": {
+      "description": "Guías de Arequipa y el valle del Colca: pueblos, miradores, aguas termales y consejos para preparar tu viaje."
+    },
+    "https://illapa.com/es/bolivia/": {
+      "description": "Guías de Bolivia para viajeros: el Salar de Uyuni, sus entradas, el atardecer y los datos que necesitas para planear la visita."
+    },
+    "https://illapa.com/es/cusco/": {
+      "description": "Guías de Cusco para viajeros: lugares, tradiciones y consejos de una agencia local para preparar tu viaje a la capital de los incas."
+    },
+    "https://illapa.com/es/puno/": {
+      "description": "Guías de Puno y el lago Titicaca: lugares para visitar, naturaleza y tradiciones del altiplano peruano."
+    },
+    "https://illapa.com/es/blog/": {
+      "description": "Blog de viajes de Illapa: consejos, cultura, gastronomía e historia de Perú, escritos por una agencia de viajes de Cusco."
+    },
+    "https://illapa.com/pt/atracoes/arequipa/": {
+      "description": "Atrações turísticas de Arequipa: Cânion do Colca, Mosteiro de Santa Catalina e mais lugares para conhecer a Cidade Branca e seus arredores."
+    },
+    "https://illapa.com/pt/atracoes/cusco/": {
+      "description": "Atrações turísticas de Cusco: Sacsayhuamán, Montanha das 7 Cores, Laguna Humantay, Qenqo e mais, com história, localização e dicas de visita."
+    },
+    "https://illapa.com/pt/festividades/": {
+      "description": "Festividades do Peru: Inti Raymi, Corpus Christi, Virgem da Candelária, Qoyllur Rit’i e Semana Santa. Conheça a origem e como são celebradas."
+    },
+    "https://illapa.com/pt/arequipa/": {
+      "description": "Guias de Arequipa e do vale do Colca: povoados, mirantes, águas termais e dicas para preparar sua viagem."
+    },
+    "https://illapa.com/pt/atracoes/": {
+      "description": "Atrações turísticas do Peru: Machu Picchu, Cusco, Choquequirao, Arequipa, Lago Titicaca, Paracas e Nazca. Guias para preparar sua visita."
+    },
+    "https://illapa.com/pt/bolivia/": {
+      "description": "Guias da Bolívia para viajantes: o Salar de Uyuni, suas entradas, o pôr do sol e os dados para planejar a visita."
+    },
+    "https://illapa.com/pt/cusco/": {
+      "description": "Guias de Cusco para viajantes: lugares, tradições e dicas de uma agência local para preparar sua viagem à capital dos incas."
+    },
+    "https://illapa.com/pt/puno/": {
+      "description": "Guias de Puno e do lago Titicaca: lugares para visitar, natureza e tradições do altiplano peruano."
+    },
+    "https://illapa.com/pt/blog/": {
+      "description": "Blog de viagens da Illapa: dicas, cultura, gastronomia e história do Peru, escritos por uma agência de viagens de Cusco."
+    },
+    "https://illapa.com/about-us/": {
+      "noindex": false,
+      "description": "Meet Illapa Andean Cultures, a travel agency based in Cusco, Peru: who we are, our experience and how we plan every trip."
+    },
+    "https://illapa.com/social-projects/": {
+      "noindex": false,
+      "description": "Social projects by Illapa: botanical gardens, community-based rural tourism and other initiatives with communities in Cusco, Peru."
+    }
+  },
+  "links": {
+    "es": {
+      "https://illapa.com/destinos/choquequirao/": "https://illapa.com/es/atractivos/choquequirao/",
+      "https://illapa.com/es/tours/trekking/tour-a-choquequirao-4-dias/": "https://illapa.com/es/tours/trekking/choquequirao-trek-4-dias/",
+      "https://illapa.com/es/blog/clima-de-choquequirao-en-diciembre/": "https://illapa.com/es/atractivos/choquequirao/clima-en-diciembre/",
+      "https://illapa.com/es/tours/mistico/turismo-vivencial-comunidades-andinas-peru/": "https://illapa.com/es/tours/culturales/",
+      "https://illapa.com/es/tours/culturales/tour-tesoros-del-sur-del-peru/": "https://illapa.com/es/tours/paquetes/13-dias-peru/",
+      "https://illapa.com/es/tours/mistico/tour-cusco-y-lago-titicaca/": "https://illapa.com/es/tours/paquetes/maravilloso-9-dias-2/",
+      "https://illapa.com/es/tours/culturales/tour-por-el-sur-del-peru-15-dias/": "https://illapa.com/es/tours/paquetes/peru-14-dias/",
+      "https://illapa.com/es/tours/culturales/tour-a-cusco-magico-4-dias/": "https://illapa.com/es/tours/paquetes/tour-cusco-y-machu-picchu-4-dias/"
+    },
+    "pt": {
+      "https://illapa.com/es/blog/clima-de-choquequirao-en-diciembre/": "https://illapa.com/pt/atracoes/choquequirao/clima/",
+      "https://illapa.com/pt/passeios/misticos/turismo-nas-comunidades-andinas-do-peru/": "https://illapa.com/pt/passeios/cultural/",
+      "https://illapa.com/es/tours/culturales/tour-tesoros-del-sur-del-peru/": "https://illapa.com/pt/passeios/pacotes/tour-peru-em-13-dias/",
+      "https://illapa.com/es/tours/mistico/tour-cusco-y-lago-titicaca/": "https://illapa.com/pt/passeios/pacotes/tesouros-do-peru-9-dias/",
+      "https://illapa.com/es/tours/culturales/tour-por-el-sur-del-peru-15-dias/": "https://illapa.com/pt/passeios/pacotes/ferias-no-peru-14-dias/",
+      "https://illapa.com/pt/passeios/trekking/excursao-trilha-inca-5dias/": "https://illapa.com/pt/passeios/trekking/tour-caminho-inca-a-machu-picchu-2-dias/"
+    },
+    "en": {
+      "https://illapa.com/en/peru-tours/tourism-andean-tradition/experiential-tourism-in-the-andean-communities-of-peru/": "https://illapa.com/tours/cultural/",
+      "https://illapa.com/es/tours/culturales/tour-tesoros-del-sur-del-peru/": "https://illapa.com/tours/packages/tour-13-days/",
+      "https://illapa.com/en/tours/culture/treasures-of-southern-peru-tour/": "https://illapa.com/tours/packages/tour-13-days/",
+      "https://illapa.com/es/tours/mistico/tour-cusco-y-lago-titicaca/": "https://illapa.com/tours/packages/9-days-in-peru-tour-package/",
+      "https://illapa.com/es/tours/culturales/tour-por-el-sur-del-peru-15-dias/": "https://illapa.com/tours/packages/peru-14-days/",
+      "https://illapa.com/es/tours/culturales/tour-por-el-sur-del-peru-15-dias": "https://illapa.com/tours/packages/peru-14-days/",
+      "https://illapa.com/en/tours/trekking/inca-trail-tour-5-days/": "https://illapa.com/tours/trekking/inca-trail-2-days/"
+    }
+  },
+  "places": {
+    "machu picchu": [-13.16333, -72.54556],
+    "ciudadela de machu picchu": [-13.16333, -72.54556],
+    "sacsayhuaman": [-13.50778, -71.98222],
+    "Qenqo": [-13.51056, -71.97167],
+    "puka pukara": [-13.48333, -71.96194],
+    "templo de la luna cusco": [-13.50564, -71.9647],
+    "llegar al coricancha desde la plaza de armas del cusco": [-13.52, -71.97556],
+    "nevado ausangate": [-13.78861, -71.23111],
+    "Nevado Salkantay": [-13.33361, -72.54444],
+    "plaza de armas de cusco hasta el nevado salkantay": [-13.33361, -72.54444],
+    "como llegar a la laguna humantay desde la palza de armas del cusco": [-13.38147, -72.58325],
+    "Islas Ballestas": [-13.73583, -76.39639],
+    "piramides de cahuachi": [-14.81861, -75.11667],
+    "Rainbow Mountain View Point": [-13.87023, -71.30295],
+    "Parque Arqueológico Tipón": [-13.57083, -71.78306],
+    "llegar C. Hatunrumiyoc 480, Cusco 08002, desde la plaza de armas": [-13.51611, -71.97639],
+    "mirador de yanahuara en arequipa": [-16.38747, -71.54175],
+    "llegar al mirador de yanahuara desde la palza de armas de arequipa": [-16.38747, -71.54175],
+    "huaca de sapantiana": [-13.51166, -71.97825],
+    "llegar plaza de armas del cusco a Huchuy Qosqo 08120": [-13.3663, -71.9451],
+    "chinchero urubamba": [-13.39111, -72.04778],
+    "monasterio de santa catalina de arequipa": [-16.395, -71.53667]
+  },
+  "fill": {
+    "en": {
+      "/destinations/bolivia/": "Bolivia travel guides from Illapa Culturas Andinas: the Uyuni Salt Flats, Isla del Sol on Lake Titicaca and how to combine them with Peru.",
+      "/tours/packages/": "Peru tour packages that combine Cusco, the Sacred Valley, Machu Picchu and other regions. Compare routes and lengths, then ask us for your dates.",
+      "/tours/cusco/": "Tours in Cusco and its surroundings, from the historic centre and Inca sites to the Sacred Valley. See each itinerary and what it includes.",
+      "/tours/trekking/": "Trekking tours in Peru with Illapa Culturas Andinas: compare routes, number of days and difficulty before choosing your Andean hike.",
+      "/tours/cultural/": "Cultural tours in Peru: Inca sites, living traditions and Andean communities. See the itineraries and choose the one that suits your trip.",
+      "/work-with-us/": "Work with Illapa Culturas Andinas. Find out how to send us your details and join our travel team in Cusco, Peru.",
+      "/cancellation-and-refund-policy/": "How cancellations and refunds work for tours booked with Illapa Culturas Andinas. Read the conditions before confirming your trip.",
+      "/responsible-travel-policy/": "The responsible travel policy of Illapa Culturas Andinas: our commitments to local communities, culture and the environment.",
+      "/terms-and-conditions/": "Terms and conditions for booking and travelling with Illapa Culturas Andinas. Read them before you reserve your tour in Peru.",
+      "/privacy-policy/": "How Illapa Culturas Andinas collects, uses and protects the personal data you share with us when you visit the site or contact us.",
+      "/prepayment-policies/": "Prepayment policies for tours with Illapa Culturas Andinas: what to know about paying in advance before confirming your booking.",
+      "/reservation-policies/": "Reservation policies of Illapa Culturas Andinas: the conditions that apply when you book a tour in Peru with us.",
+      "/holidays/inti-raymi-sun-festival-in-cusco/": "Inti Raymi, the Inca Festival of the Sun, is celebrated in Cusco every 24 June. Learn its meaning, where it takes place and how to see it.",
+      "/holidays/holy-week-in-peru/": "Holy Week in Peru: its processions, traditions and food, and what to expect if you travel through the country during Easter.",
+      "/holidays/festival-of-the-virgin-of-candelaria-in-puno/": "The Festival of the Virgin of Candelaria fills Puno with dances and music every February. Discover its history and how it is celebrated.",
+      "/holidays/festival-of-the-lord-of-qoyllur-riti-in-cusco/": "Qoyllur Riti is a pilgrimage at the foot of the snow-capped peaks of Cusco. Learn about its origin, its dances and its meaning.",
+      "/holidays/corpus-christi-in-cusco/": "Corpus Christi in Cusco brings the city's saints and virgins together in procession. Learn about its history, traditions and typical dish."
+    }
+  }
+}
