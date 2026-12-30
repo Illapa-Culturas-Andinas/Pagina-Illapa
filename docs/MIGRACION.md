@@ -78,12 +78,14 @@ necesitan una redirección.
   "links": { "es": { "https://sitio-anterior.example/es/retirada/": "https://sitio-anterior.example/es/vigente/" } },
   "skip": ["https://sitio-anterior.example/es/mapa-del-sitio/"],
   "places": { "nombre que busca el mapa": [-13.1633, -72.5456] },
-  "fill": { "en": { "/privacy-policy/": "…" } }
+  "fill": { "en": { "/privacy-policy/": "…" } },
+  "titles": { "en": { "/": ["título que tiene hoy", "título nuevo"] } }
 }
 ```
 
 `fill` es la excepción: descripciones para páginas que ya están en el CMS. Solo se escribe donde no hay ninguna y la
-página no tiene cambios sin publicar. Las correcciones de illapa.com están en `infrastructure/content/`.
+página no tiene cambios sin publicar. `titles` cambia el título para buscadores de una página que ya está, solo mientras
+siga siendo el indicado (`titulo-en-borrador` si tiene cambios sin publicar). Las correcciones de illapa.com están en `infrastructure/content/`.
 
 ## Qué revisar en el informe
 

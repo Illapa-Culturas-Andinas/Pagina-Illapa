@@ -294,7 +294,12 @@ En el alojamiento, una vez:
    HOSTING_INDEXABLE=""
    HOSTING_CMS_URL=https://cms.ejemplo.com
    HOSTING_API_URL=https://api.ejemplo.com
+   HOSTING_IMAGE_SOURCES=https://sitio-anterior.example
    ```
+
+   `HOSTING_IMAGE_SOURCES` es el `IMAGE_SOURCES` del servidor: sin él, el navegador bloquea las imágenes que siguen en
+   otro dominio. Se omite si todas están en el CMS. Si el servidor usa `TURNSTILE_SITE_KEY` o `INDEXNOW_KEY`, repítalas
+   como `HOSTING_TURNSTILE_SITE_KEY` y `HOSTING_INDEXNOW_KEY`: son claves públicas.
 
    Los dos secretos que necesita (`CMS_READER_SECRET` y `REVALIDATE_SECRET`) le llegan cifrados. Cree la clave allí y
    guarde la salida de la segunda orden, que es pública, en la variable `HOSTING_PUBLIC_KEY` de GitHub; vale desde el

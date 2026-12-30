@@ -426,5 +426,13 @@
       "/holidays/festival-of-the-lord-of-qoyllur-riti-in-cusco/": "Qoyllur Riti is a pilgrimage at the foot of the snow-capped peaks of Cusco. Learn about its origin, its dances and its meaning.",
       "/holidays/corpus-christi-in-cusco/": "Corpus Christi in Cusco brings the city's saints and virgins together in procession. Learn about its history, traditions and typical dish."
     }
+  },
+  "titles": {
+    "en": {
+      "/": ["Illapa Culturas Andinas", "Cusco Travel Agency and Peru Tours | Illapa Andean Cultures"]
+    },
+    "pt": {
+      "/": ["Illapa Culturas Andinas", "Agência de Viagens em Cusco, Peru | Illapa Culturas Andinas"]
+    }
   }
 }
