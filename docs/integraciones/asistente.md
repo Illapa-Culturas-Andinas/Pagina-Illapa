@@ -48,6 +48,12 @@ los servicios estén sanos, cada despliegue fallaría y volvería a la versión 
 Plus no sirve: hace falta una clave de API con su propia facturación. `ASSISTANT_MEMORY` es su tope de memoria
 (768 MB). Sus conversaciones no entran en los respaldos de la plataforma.
 
+### Actualizarlo
+
+Cada cambio en `main` de Illapa-agent publica su imagen, y el resumen de esa ejecución (Actions → Imagen) da la línea `ASSISTANT_IMAGE=…@sha256:…`. Póngala en `infrastructure/release/asistente.env`, en un PR de este repositorio: el siguiente despliegue la escribe en el `.env` de cada instancia y cambia el asistente. Una instancia sin `compose.asistente.yaml` no la usa. Si la imagen no arranca sana, vuelve la anterior.
+
+El paquete de esa imagen es privado. Una sola vez, en su página de GitHub: Package settings → Manage Actions access → añadir `Pagina-Illapa` con permiso de lectura. Sin él, el despliegue falla al bajarla y vuelve a la versión anterior.
+
 ## Si falla
 
 Sin `ASSISTANT_URL`, o sin base donde dejar constancia, la API responde `assistant_off` y el chat se muestra desactivado. Si el agente no responde, el chat muestra el error y nada cambia en las páginas.
