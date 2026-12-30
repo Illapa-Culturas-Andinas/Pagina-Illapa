@@ -1,7 +1,7 @@
 # Asistente de contenidos (repositorio Illapa-agent) en la red interna de la plataforma: la API lo
 # alcanza en http://assistant:8100 y su puerto no se publica. Se suma a compose.yaml desde el .env:
 #   COMPOSE_FILE=compose.yaml:infrastructure/release/compose.asistente.yaml
-#   ASSISTANT_IMAGE=illapa-agent:<versión>     imagen construida con el Dockerfile de Illapa-agent
+#   ASSISTANT_IMAGE=...                        la escribe cada despliegue (deploy.sh)
 #   ASSISTANT_URL=http://assistant:8100
 #   DB_AGENT_PASSWORD=...                      contraseña de su base (openssl rand -hex 32)
 #   ASSISTANT_MODEL=openai:gpt-6.2-sol         modelo (por defecto anthropic:claude-sonnet-5-5)

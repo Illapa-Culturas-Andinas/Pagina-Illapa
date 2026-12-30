@@ -116,7 +116,10 @@ jobs:
           fi
       - name: Imágenes sin vulnerabilidades altas ni críticas que ya tengan arreglo
         run: |
-          for image in platform-cms:local platform-web:local platform-api:local platform-backup:local; do
+          # El asistente, desde el commit que se publicará con esta versión.
+          . infrastructure/release/asistente.env
+          docker build --tag platform-assistant:local "$ASSISTANT_SOURCE"
+          for image in platform-cms:local platform-web:local platform-api:local platform-backup:local platform-assistant:local; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" image \
               --timeout 20m --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
           done

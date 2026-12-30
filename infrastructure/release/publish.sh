@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publica una versión: construye las cuatro imágenes con su inventario de componentes (SBOM) y su
+# Publica una versión: construye las cinco imágenes con su inventario de componentes (SBOM) y su
 # procedencia, las sube al registro, las escanea y firma las que pasan. Una imagen sin firma no pasó
 # el escaneo o no salió de aquí: deploy.sh la rechaza. Lo ejecuta .github/workflows/release.yml.
 #   RELEASE_REGISTRY   registro y carpeta, p. ej. ghcr.io/organizacion/repositorio
@@ -10,15 +10,21 @@ set -eu
 : "${COSIGN_PRIVATE_KEY:?Defina COSIGN_PRIVATE_KEY}" "${COSIGN_PASSWORD?Defina COSIGN_PASSWORD}"
 cd "$(dirname "$0")/../.."
 . infrastructure/release/tools.sh
+. infrastructure/release/asistente.env
 revision="$(git rev-parse HEAD)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 for target in $images; do
   ref="$RELEASE_REGISTRY/$target"
-  docker buildx build --target "$target" --tag "$ref:$RELEASE_VERSION" --push \
+  # El asistente vive en su repositorio: se construye desde el commit fijado en asistente.env.
+  case "$target" in
+    assistant) set -- "$ASSISTANT_SOURCE" ;;
+    *) set -- --target "$target" --label "org.opencontainers.image.revision=$revision" . ;;
+  esac
+  docker buildx build --tag "$ref:$RELEASE_VERSION" --push \
     --sbom=true --provenance=mode=max --metadata-file "$work/$target.json" \
-    --label "org.opencontainers.image.version=$RELEASE_VERSION" --label "org.opencontainers.image.revision=$revision" .
+    --label "org.opencontainers.image.version=$RELEASE_VERSION" "$@"
   digest="$(tr -d '\n' < "$work/$target.json" | sed -n 's/.*"containerimage.digest": *"\(sha256:[0-9a-f]*\)".*/\1/p')"
   [ -n "$digest" ] || { echo "no se pudo leer el digest de $target" >&2; exit 1; }
   echo "$ref@$digest" >> "$work/published"

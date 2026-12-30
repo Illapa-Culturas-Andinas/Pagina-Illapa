@@ -216,7 +216,7 @@ Los límites de peticiones y la caché no se respaldan: se reconstruyen solos.
 
 `infrastructure/release/publish.sh`:
 
-- construye las cuatro imágenes (`cms`, `web`, `api`, `backup`) con su inventario de componentes (SBOM) y su procedencia, y las sube a `ghcr.io/<organización>/<repositorio>/<imagen>:<versión>`;
+- construye las cinco imágenes (`cms`, `web`, `api`, `backup` y `assistant`, esta desde [Illapa-agent](integraciones/asistente.md)) con su inventario de componentes (SBOM) y su procedencia, y las sube a `ghcr.io/<organización>/<repositorio>/<imagen>:<versión>`;
 - escanea lo subido con las mismas reglas que el CI;
 - firma por digest las que pasan. Una imagen sin firma no pasó el escaneo o no salió de este flujo, y el despliegue la rechaza.
 
@@ -228,7 +228,7 @@ El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen
 
 `infrastructure/release/ship.sh` entra por SSH con el usuario de despliegue. El servidor no tiene el repositorio ni credenciales propias: recibe `compose.yaml`, `compose.edge.yaml`, `.env.example` y la carpeta `infrastructure/` de esa versión, y un permiso para bajar las imágenes que caduca con la ejecución y se retira al terminar. Después ejecuta allí `infrastructure/release/deploy.sh`, que:
 
-1. Baja las cuatro imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
+1. Baja las cinco imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
 2. Hace un respaldo (y su copia externa, si está configurada).
 3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`), incorpora el correo saliente si está el secreto `PRODUCTION_SMTP_PASSWORD` (ver [correo.md](integraciones/correo.md)) y guarda el anterior en `.env.previous`.
 4. Recrea los servicios y espera a que estén sanos. Las migraciones se aplican antes de arrancar.

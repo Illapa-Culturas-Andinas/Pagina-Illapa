@@ -32,7 +32,6 @@ arranca. En el `.env` del servidor:
 
 ```
 COMPOSE_FILE=compose.yaml:infrastructure/release/compose.asistente.yaml
-ASSISTANT_IMAGE=illapa-agent:<commit>     # docker build -t illapa-agent:<commit> . en Illapa-agent
 ASSISTANT_URL=http://assistant:8100
 DB_AGENT_PASSWORD=<openssl rand -hex 32>
 ASSISTANT_MODEL=openai:gpt-6.2-sol
@@ -47,6 +46,12 @@ ella el asistente no arranca (el cliente de OpenAI la exige al crearse) y, como 
 los servicios estén sanos, cada despliegue fallaría y volvería a la versión anterior. Una suscripción de ChatGPT
 Plus no sirve: hace falta una clave de API con su propia facturación. `ASSISTANT_MEMORY` es su tope de memoria
 (768 MB). Sus conversaciones no entran en los respaldos de la plataforma.
+
+### Actualizarlo
+
+La imagen del asistente se publica con las demás, en este mismo repositorio: `publish.sh` la construye desde el commit de Illapa-agent fijado en `infrastructure/release/asistente.env`, la escanea y la firma, y `deploy.sh` la escribe en `ASSISTANT_IMAGE`. Para cambiar de versión, ponga ahí el commit completo de Illapa-agent en un PR. Una instancia sin `compose.asistente.yaml` no la usa. Si no arranca sana, vuelve la anterior.
+
+Illapa-agent tiene que seguir siendo público: la publicación lo lee sin credenciales.
 
 ## Si falla
 

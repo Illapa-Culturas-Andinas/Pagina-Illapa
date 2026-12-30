@@ -21,7 +21,7 @@ public_key="${RELEASE_PUBLIC_KEY:-infrastructure/release/cosign.pub}"
 registry="${RELEASE_REGISTRY:-$(sed -n 's/^RELEASE_REGISTRY=//p' "$env_file" | tail -1)}"
 [ -n "$registry" ] || { echo "defina RELEASE_REGISTRY (en el entorno o en $env_file)" >&2; exit 1; }
 
-# Nada cambia en el servidor hasta que las cuatro imágenes están bajadas y con firma válida.
+# Nada cambia en el servidor hasta que las cinco imágenes están bajadas y con firma válida.
 for target in $images; do
   ref="$registry/$target"
   docker pull --quiet "$ref:$version" > /dev/null
@@ -46,7 +46,7 @@ if [ -s "$incoming" ] && [ -f "$env_file.previous" ] && [ ! -e "$env_file.correo
   ! grep -q '^SMTP_HOST=.' "$env_file.correo-anterior" || echo "el correo saliente anterior queda en $env_file.correo-anterior"
 fi
 cp -p "$env_file" "$env_file.previous"
-{ grep -Ev '^(CMS|WEB|API|BACKUP)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
+{ grep -Ev '^(CMS|WEB|API|BACKUP|ASSISTANT)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
 if [ -s "$incoming" ]; then
   # Cada ajuste enviado sustituye al que hubiera con ese nombre; lo demás no cambia.
   cut -d= -f1 "$incoming" | sed 's/.*/^&=/' > "$work/names"
@@ -58,7 +58,7 @@ cat "$work/env" > "$env_file"
 # Imágenes de versiones anteriores: se conservan la desplegada y la de .env.previous (la de volver atrás).
 # Sin -f: docker no borra las que use algún contenedor, también de otra instalación del mismo servidor.
 prune_old_images() {
-  keep="$(grep -hE '^(CMS|WEB|API|BACKUP)_IMAGE=' "$env_file" "$env_file.previous" | cut -d= -f2- \
+  keep="$(grep -hE '^(CMS|WEB|API|BACKUP|ASSISTANT)_IMAGE=' "$env_file" "$env_file.previous" | cut -d= -f2- \
     | while read -r ref; do docker image inspect --format '{{.Id}}' "$ref" 2> /dev/null || true; done)"
   for target in $images; do
     docker image ls --no-trunc --format '{{.ID}}' "$registry/$target" | sort -u | while read -r id; do
