@@ -76,7 +76,13 @@ export const webhookAudience = 'platform-webhooks'
 const digestOf = (body: string | Uint8Array) => createHash('sha256').update(body).digest('base64url')
 
 /** Firma de un aviso: un token de un minuto ligado al cuerpo exacto que se envía. */
-export function signBody(body: string, secret: string, audience: string, sender: string, now = Date.now()): string {
+export function signBody(
+  body: string | Uint8Array,
+  secret: string,
+  audience: string,
+  sender: string,
+  now = Date.now(),
+): string {
   return signToken({ aud: audience, sub: sender, digest: digestOf(body) }, secret, 60, now)
 }
 

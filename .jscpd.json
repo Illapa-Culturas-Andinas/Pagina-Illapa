@@ -1,5 +1,5 @@
 {
-  "path": ["apps/web/src", "apps/cms/src", "apps/api/src", "packages"],
+  "path": ["apps/web/src", "apps/cms/src", "apps/api/src", "apps/images/src", "packages"],
   "format": ["typescript", "tsx", "javascript", "css"],
   "minTokens": 50,
   "minLines": 5,

@@ -471,6 +471,36 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   color: var(--theme-error-500) !important;
 }
 
+/* Direcciones públicas de una imagen */
+.cms-addresses {
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+}
+.cms-addresses h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.cms-addresses dl {
+  margin: 0 0 0.5rem;
+}
+.cms-addresses dl > div {
+  display: flex;
+  gap: 0.75rem;
+}
+.cms-addresses dt {
+  flex: 0 0 5.5rem;
+}
+.cms-addresses dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cms-addresses p {
+  margin: 0;
+  color: var(--theme-elevation-600);
+}
+
 /* Buscador del OTM en el componente «Itinerario» */
 .cms-otm {
   padding: 0.75rem 1rem;

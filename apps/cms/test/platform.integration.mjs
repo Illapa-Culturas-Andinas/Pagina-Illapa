@@ -5,6 +5,7 @@
 // plantillas que se propagan y componentes con datos propios en cada página.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import sharp from 'sharp'
 import { totp } from '../src/shared/totp.ts'
 
 const cms = process.env.CMS_URL ?? 'http://localhost:3001'
@@ -584,7 +585,7 @@ test('seguridad: cabeceras del panel, archivos subidos inertes y sin SVG', async
     'contraseñas de 12 caracteres o más',
   )
   const media = (await call('/api/media?limit=1&depth=0', { token: admin.token })).json.docs[0]
-  const file = await fetch(cms + media.url)
+  const file = await fetch(new URL(media.url, cms))
   assert.equal(file.status, 200)
   assert.match(
     file.headers.get('content-security-policy') ?? '',
@@ -604,6 +605,37 @@ test('seguridad: cabeceras del panel, archivos subidos inertes y sin SVG', async
     body: form,
   })
   assert.equal(upload.status, 400, 'no se admite SVG')
+})
+
+test('una imagen subida se publica desde su servicio, en WebP y con la dirección de cada mercado', async t => {
+  const send = async (path, method, data, file) => {
+    const form = new FormData()
+    form.append('_payload', JSON.stringify(data))
+    if (file) form.append('file', new Blob([file], { type: 'image/png' }), 'prueba.png')
+    const headers = { Authorization: `JWT ${editor.token}` }
+    const response = await fetch(cms + path, { method, headers, body: form })
+    return { status: response.status, doc: (await response.json()).doc }
+  }
+  const blue = { r: 20, g: 60, b: 90 }
+  const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: blue } })
+    .png()
+    .toBuffer()
+  const data = { alt: 'Inca Trail', altTranslations: { es: 'Camino Inca' }, imageId: 'f'.repeat(16) }
+  const { status, doc } = await send('/api/media?depth=0', 'POST', data, photo)
+  assert.equal(status, 201)
+  if (!doc.imageId) return t.skip('el servicio de imágenes no está activado (IMAGES_PUBLIC_URL)')
+  assert.notEqual(doc.imageId, data.imageId, 'el identificador lo pone el servicio, no quien sube')
+  assert.equal(doc.urlNames.es, 'camino-inca')
+  assert.ok(doc.url.endsWith(`/es/camino-inca-${doc.imageId}-900.webp`), doc.url)
+  const served = await fetch(doc.url)
+  assert.deepEqual([served.status, served.headers.get('content-type')], [200, 'image/webp'])
+
+  const replaced = (await send(`/api/media/${doc.id}?depth=0`, 'PATCH', {}, photo)).doc
+  assert.notEqual(replaced.imageId, doc.imageId)
+  assert.equal((await fetch(doc.url)).status, 404, 'la sustituida se retira')
+  assert.equal((await fetch(replaced.url)).status, 200)
+  assert.equal((await call(`/api/media/${doc.id}`, { token: editor.token, method: 'DELETE' })).status, 200)
+  assert.equal((await fetch(replaced.url)).status, 404, 'y la borrada también')
 })
 
 test('no se borra lo que otros documentos usan: plantilla, categoría y sitio', async () => {
@@ -925,7 +957,7 @@ test('biblioteca de medios: los archivos son públicos, el listado no, y cada im
   const anonymous = await call('/api/media?limit=1')
   assert.ok(anonymous.status === 403 || anonymous.json.docs.length === 0, 'sin sesión no se lista la biblioteca')
   const image = (await call('/api/media?limit=1&depth=0', { token: editor.token })).json.docs[0]
-  assert.equal((await fetch(cms + image.url)).status, 200, 'el archivo sí se sirve')
+  assert.equal((await fetch(new URL(image.url, cms))).status, 200, 'el archivo sí se sirve')
   // La imagen sembrada no la subió el editor: no puede cambiarla ni borrarla.
   const edit = await call(`/api/media/${image.id}`, { token: editor.token, method: 'PATCH', body: { alt: 'Cambiada' } })
   assert.equal(edit.status, 403)

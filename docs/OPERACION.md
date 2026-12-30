@@ -16,6 +16,8 @@ Antes de arrancarlo:
 2. `ACME_EMAIL` es el correo de la cuenta de certificados (Let's Encrypt avisa ahí si uno va a caducar).
 3. Las direcciones públicas del `.env` (`WEB_URL_EN`, `WEB_URL_ES`, `WEB_URL_PT`, `CMS_PUBLIC_URL`, `API_PUBLIC_URL`) son las `https://` de esos dominios.
 
+Con el servicio de imágenes activado hay un dominio más, `DOMAIN_IMAGES` (ver [Servicio de imágenes](#servicio-de-imágenes)).
+
 Los certificados se piden y se renuevan solos, y se guardan en el volumen `certificates`. El proxy es el único salto de confianza: la API y el CMS toman de él la dirección real del visitante para sus límites de peticiones. `/metrics` no se sirve hacia Internet.
 
 Las webs y el panel envían su política de contenido (CSP) con un nonce por respuesta: un guion en línea que no lo lleve no se ejecuta. Con HTTPS, las tres piezas envían HSTS.
@@ -186,13 +188,14 @@ Sin copia externa, `docker compose exec postgres sh /scripts/verify-restore.sh` 
 Para volver al último respaldo externo tras un borrado o un daño en los datos. **Sustituye las dos bases y las imágenes actuales.**
 
 ```sh
-docker compose stop cms api web-en web-es web-pt
-docker compose run --rm --user 1000:1000 -v platform_media:/restore-media -e RESTORE_CONFIRM=yes \
+docker compose stop cms api images web-en web-es web-pt
+docker compose run --rm --user 1000:1000 -v platform_media:/restore-media -v platform_images:/restore-images \
+  -e RESTORE_CONFIRM=yes \
   -e AGE_IDENTITY="$(cat clave-privada.txt)" -e POSTGRES_PASSWORD backup sh /scripts/restore.sh
 docker compose up -d
 ```
 
-Cada base se restaura en una sola transacción: o queda la del respaldo entera, o queda como estaba. El guion se niega si el CMS, la API o alguna web siguen en marcha, y se ejecuta con el usuario dueño de las imágenes (`1000`, el del CMS) para dejarlas con su mismo dueño. Para volver a un respaldo local en vez del externo, use `pg_restore` con las mismas opciones sobre el archivo de `/backups`.
+Cada base se restaura en una sola transacción: o queda la del respaldo entera, o queda como estaba. El guion se niega si el CMS, la API, el servicio de imágenes o alguna web siguen en marcha, y se ejecuta con el usuario dueño de las imágenes (`1000`, el del CMS) para dejarlas con su mismo dueño. Para volver a un respaldo local en vez del externo, use `pg_restore` con las mismas opciones sobre el archivo de `/backups`.
 
 ### Recuperar tras perder el servidor
 
@@ -203,6 +206,26 @@ Cada base se restaura en una sola transacción: o queda la del respaldo entera, 
 5. Compruebe: entrar al panel, abrir una página con imágenes en cada web y enviar una consulta de prueba.
 
 Los límites de peticiones y la caché no se respaldan: se reconstruyen solos.
+
+## Servicio de imágenes
+
+El contenedor `images` arranca siempre, pero el CMS no lo usa hasta que tiene dirección pública. Para activarlo:
+
+1. Cree el dominio (por ejemplo `img.ejemplo.com`) y apúntelo al servidor.
+2. Con `compose.edge.yaml`, ponga `DOMAIN_IMAGES=img.ejemplo.com` en el `.env`. Con otro proxy delante, reenvíe ese dominio al puerto local `IMAGES_PORT` (3005), con HTTPS y solo para `GET` y `HEAD`.
+3. Compruebe que `https://img.ejemplo.com/health` responde `{"status":"ok"}`.
+4. Defina `IMAGES_PUBLIC_URL=https://img.ejemplo.com` y recree los servicios. En una instancia con archivo `infrastructure/release/webs.<carpeta>.env`, va en él y se aplica con el despliegue. Las webs de un alojamiento aparte la reciben solas del CMS.
+
+Desde entonces, cada imagen que se sube va al servicio. Las que ya había siguen en el CMS, o en su dirección de origen; para llevarlas también:
+
+```sh
+docker compose run --rm -e IMAGES_DRY_RUN=true cms pnpm images:adopt   # solo cuenta las que faltan
+docker compose run --rm cms pnpm images:adopt
+```
+
+Con las webs en un alojamiento aparte, espere antes a que su cron haya pasado (cinco minutos): hasta entonces no admiten el dominio nuevo. Se puede repetir, y no borra los archivos del CMS. Tarda uno o dos segundos por foto. Para que redimensione iLoveIMG, añada su clave antes ([iLoveIMG](integraciones/iloveimg.md)).
+
+No quite `IMAGES_PUBLIC_URL` una vez en uso: las imágenes subidas al servicio dejarían de verse. El servicio solo guarda las versiones WebP, que son las que entran en los respaldos (`images-<marca>.tar`); del JPG o PNG que se subió no queda copia.
 
 ## Versiones y despliegue
 
@@ -217,7 +240,7 @@ Los límites de peticiones y la caché no se respaldan: se reconstruyen solos.
 
 `infrastructure/release/publish.sh`:
 
-- construye las cinco imágenes (`cms`, `web`, `api`, `backup` y `assistant`, esta desde [Illapa-agent](integraciones/asistente.md)) con su inventario de componentes (SBOM) y su procedencia, y las sube a `ghcr.io/<organización>/<repositorio>/<imagen>:<versión>`;
+- construye las seis imágenes (`cms`, `web`, `api`, `images`, `backup` y `assistant`, esta desde [Illapa-agent](integraciones/asistente.md)) con su inventario de componentes (SBOM) y su procedencia, y las sube a `ghcr.io/<organización>/<repositorio>/<imagen>:<versión>`;
 - escanea lo subido con las mismas reglas que el CI;
 - firma por digest las que pasan. Una imagen sin firma no pasó el escaneo o no salió de este flujo, y el despliegue la rechaza.
 
@@ -229,9 +252,9 @@ El inventario de una imagen se lee con `docker buildx imagetools inspect <imagen
 
 `infrastructure/release/ship.sh` entra por SSH con el usuario de despliegue. El servidor no tiene el repositorio ni credenciales propias: recibe `compose.yaml`, `compose.edge.yaml`, `.env.example` y la carpeta `infrastructure/` de esa versión, y un permiso para bajar las imágenes que caduca con la ejecución y se retira al terminar. Después ejecuta allí `infrastructure/release/deploy.sh`, que:
 
-1. Baja las cinco imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
+1. Baja las seis imágenes y comprueba su firma con `cosign.pub`. Si una falla, no cambia nada.
 2. Hace un respaldo (y su copia externa, si está configurada).
-3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`), incorpora el correo saliente si está el secreto `PRODUCTION_SMTP_PASSWORD` (ver [correo.md](integraciones/correo.md)) y guarda el anterior en `.env.previous`.
+3. Fija las imágenes por digest en el `.env` (`CMS_IMAGE`, `WEB_IMAGE`, `API_IMAGE`, `IMAGES_IMAGE`, `BACKUP_IMAGE`, `RELEASE_VERSION`), incorpora el correo saliente si está el secreto `PRODUCTION_SMTP_PASSWORD` (ver [correo.md](integraciones/correo.md)) y guarda el anterior en `.env.previous`.
 4. Recrea los servicios y espera a que estén sanos. Las migraciones se aplican antes de arrancar.
 5. Si no arrancan sanos, vuelve a las imágenes anteriores y el flujo termina con error.
 6. Si arrancan sanos, borra las imágenes de versiones más antiguas: conserva la desplegada y la anterior, y nunca
@@ -261,7 +284,7 @@ El siguiente cambio en `main` volverá a desplegar lo último: para que la vuelt
 
 1. Como root, en un Debian o Ubuntu nuevo, con el contenido de `infrastructure/release/server-setup.sh`: `sh server-setup.sh "<clave pública del usuario de despliegue>"`. Instala Docker, crea el usuario `deploy` (entra solo con esa clave) y la carpeta `/srv/platform`, y deja abiertos solo SSH, HTTP y HTTPS.
 2. En GitHub, las variables `PRODUCTION_SSH_HOST`, `PRODUCTION_SSH_USER` (`deploy`), `PRODUCTION_SSH_PATH` (`/srv/platform`) y `PRODUCTION_SSH_KNOWN_HOSTS` (salida de `ssh-keyscan <servidor>`, comprobada), y el secreto `PRODUCTION_SSH_KEY` (la clave privada de ese usuario). Si el servidor aloja varias instancias (una carpeta con su `.env` cada una), `PRODUCTION_SSH_PATH` las lista separadas por espacios y se despliegan una tras otra; si una falla, vuelve a su versión anterior y las siguientes no se tocan. Con el prefijo `STAGING_` se configura un segundo servidor, al que solo se despliega a mano.
-3. El primer despliegue falla a propósito porque aún no hay `.env`: ya ha dejado los archivos en el servidor. Créelo allí, en `/srv/platform`: `sh infrastructure/release/init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo>`. Genera los secretos y las direcciones públicas; complete a mano el correo saliente, los respaldos externos y las claves de las reseñas. Guarde una copia del `.env` fuera del servidor.
+3. El primer despliegue falla a propósito porque aún no hay `.env`: ya ha dejado los archivos en el servidor. Créelo allí, en `/srv/platform`: `sh infrastructure/release/init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo> [imágenes]`. Genera los secretos y las direcciones públicas; complete a mano el correo saliente, los respaldos externos y las claves de las reseñas. Guarde una copia del `.env` fuera del servidor.
 4. Apunte los dominios al servidor y vuelva a lanzar el flujo.
 
 Sin las variables `PRODUCTION_SSH_*`, el flujo publica las imágenes y no despliega.
@@ -299,7 +322,7 @@ En el alojamiento, una vez:
    ```
 
    `HOSTING_IMAGE_SOURCES` es el `IMAGE_SOURCES` del servidor: sin él, el navegador bloquea las imágenes que siguen en
-   otro dominio. Se omite si todas están en el CMS. Si el servidor usa `TURNSTILE_SITE_KEY` o `INDEXNOW_KEY`, repítalas
+   otro dominio. Se omite si todas están en el CMS o en el servicio de imágenes, cuya dirección ya la da el CMS. Si el servidor usa `TURNSTILE_SITE_KEY` o `INDEXNOW_KEY`, repítalas
    como `HOSTING_TURNSTILE_SITE_KEY` y `HOSTING_INDEXNOW_KEY`: son claves públicas.
 
    Los dos secretos que necesita (`CMS_READER_SECRET` y `REVALIDATE_SECRET`) le llegan cifrados. Cree la clave allí y

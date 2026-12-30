@@ -4,6 +4,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import type { Endpoint } from 'payload'
 import { json } from './http.ts'
+import { imagesPublicUrl } from './images.ts'
 import { isPlatformReader } from './rateLimit.ts'
 
 /**
@@ -26,13 +27,14 @@ export async function currentRelease(directory = process.env.WEBS_PACKAGE_DIR): 
   }
 }
 
-/** GET /api/webs/release — la versión desplegada y la suma de su paquete. */
+/** GET /api/webs/release — la versión desplegada, la suma de su paquete y la dirección del servicio de imágenes. */
 const release: Endpoint = {
   path: '/webs/release',
   method: 'get',
   handler: async req => {
     const current = isPlatformReader(req.headers) ? await currentRelease() : null
-    return current ? json(current) : json({ error: 'not_found' }, 404)
+    // De dónde salen las imágenes: las webs solo admiten los orígenes que conocen.
+    return current ? json({ ...current, images: imagesPublicUrl() ?? '' }) : json({ error: 'not_found' }, 404)
   },
 }
 

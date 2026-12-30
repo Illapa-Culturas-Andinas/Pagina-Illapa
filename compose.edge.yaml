@@ -28,6 +28,8 @@ services:
       DOMAIN_PT: ${DOMAIN_PT:?Define DOMAIN_PT}
       DOMAIN_CMS: ${DOMAIN_CMS:?Define DOMAIN_CMS}
       DOMAIN_API: ${DOMAIN_API:?Define DOMAIN_API}
+      # Opcional: sin él, una dirección que solo existe dentro del servidor.
+      DOMAIN_IMAGES: ${DOMAIN_IMAGES:-images.localhost}
     ports:
       - '80:80'
       - '443:443'
@@ -46,6 +48,7 @@ services:
     environment:
       INQUIRY_TRUSTED_PROXIES: 172.31.250.2
   cms: *edge
+  images: *edge
   web-en: *edge
   web-es: *edge
   web-pt: *edge

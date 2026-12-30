@@ -285,6 +285,16 @@ export const errors = {
     'The link is not valid or has expired.',
     'O link não é válido ou já expirou.',
   ),
+  imageUnsupported: l(
+    'Ese archivo no es una imagen que se pueda publicar (JPG, PNG, WebP o AVIF, hasta 25 MB y 60 megapíxeles).',
+    'That file is not an image that can be published (JPG, PNG, WebP or AVIF, up to 25 MB and 60 megapixels).',
+    'Esse arquivo não é uma imagem que possa ser publicada (JPG, PNG, WebP ou AVIF, até 25 MB e 60 megapixels).',
+  ),
+  imagesDown: l(
+    'El servicio de imágenes no responde y la imagen no se ha guardado. Inténtelo de nuevo en unos minutos.',
+    'The image service is not responding and the image was not saved. Try again in a few minutes.',
+    'O serviço de imagens não responde e a imagem não foi salva. Tente novamente em alguns minutos.',
+  ),
   mailDomain: l(
     'Ese dominio no existe o no recibe correo. Revise lo que va después de la @.',
     'That domain does not exist or does not receive email. Check the part after the @.',

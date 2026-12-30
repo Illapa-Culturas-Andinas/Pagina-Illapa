@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Servicio de imágenes: lo que se sube en el CMS se guarda aparte, se redimensiona, se convierte a WebP (300 KB como mucho, sin guardar el JPG o PNG) y se muestra con una dirección, un texto y un título propios en cada mercado. Apagado mientras no se defina `IMAGES_PUBLIC_URL` (`docs/OPERACION.md`). La web ofrece cada imagen en varios anchos, y redimensionar con iLoveIMG es opcional (`docs/integraciones/iloveimg.md`).
 - Los correos que reciben los avisos de los formularios se configuran con el secreto `PRODUCTION_INQUIRY_NOTIFY_TO` de GitHub (`docs/integraciones/correo.md`).
 - Corregido: en un alojamiento aparte, las webs no mostraban las imágenes con dirección de origen (`HOSTING_IMAGE_SOURCES`, `docs/OPERACION.md`).
 - `correcciones.json` también cambia títulos para buscadores de páginas que ya están (`titles`), y al unir idiomas se corrigen los enlaces a listados y a direcciones `/en/` con redirección propia (`docs/MIGRACION.md`).

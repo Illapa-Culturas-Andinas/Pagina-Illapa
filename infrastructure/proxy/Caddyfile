@@ -32,3 +32,10 @@
 	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	import app api:3002
 }
+
+{$DOMAIN_IMAGES} {
+	# Desde Internet solo se leen imágenes: subirlas y borrarlas es cosa del CMS, por la red interna.
+	@write not method GET HEAD
+	respond @write 405
+	import app images:3005
+}

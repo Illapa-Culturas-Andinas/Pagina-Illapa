@@ -843,6 +843,32 @@ export interface Media {
     es?: string | null;
     pt?: string | null;
   };
+  /**
+   * Optional. Shown when hovering over the image.
+   */
+  titles?: {
+    en?: string | null;
+    es?: string | null;
+    pt?: string | null;
+  };
+  /**
+   * Search engines read it (camino-inca, inca-trail…). If empty, it comes from the alt text in that language.
+   */
+  urlNames?: {
+    en?: string | null;
+    es?: string | null;
+    pt?: string | null;
+  };
+  imageId?: string | null;
+  variants?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1819,6 +1845,22 @@ export interface MediaSelect<T extends boolean = true> {
         es?: T;
         pt?: T;
       };
+  titles?:
+    | T
+    | {
+        en?: T;
+        es?: T;
+        pt?: T;
+      };
+  urlNames?:
+    | T
+    | {
+        en?: T;
+        es?: T;
+        pt?: T;
+      };
+  imageId?: T;
+  variants?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

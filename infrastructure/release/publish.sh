@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publica una versión: construye las cinco imágenes con su inventario de componentes (SBOM) y su
+# Publica una versión: construye las seis imágenes con su inventario de componentes (SBOM) y su
 # procedencia, las sube al registro, las escanea y firma las que pasan. Una imagen sin firma no pasó
 # el escaneo o no salió de aquí: deploy.sh la rechaza. Lo ejecuta .github/workflows/release.yml.
 #   RELEASE_REGISTRY   registro y carpeta, p. ej. ghcr.io/organizacion/repositorio
