@@ -1,26 +1,45 @@
-import { Controller, Get, Inject, Query, Req } from '@nestjs/common'
-import { bearerMatches } from '@platform/kernel/secret'
-import type { FastifyRequest } from 'fastify'
-import type { ApiConfig } from '../../core/config.js'
+import { Body, Controller, Get, Inject, Post, Query, Req, Res } from '@nestjs/common'
+import type { FastifyReply, FastifyRequest } from 'fastify'
 import { ApiFault } from '../../core/fault.js'
-import { API_CONFIG } from '../../core/tokens.js'
-import { validateQuery, type LeadsPage } from './leads.contract.js'
+import { idempotencyKey } from '../../core/submission.policy.js'
+import { KeyGuard } from '../keys/keys.guard.js'
+import { validateLead, validateQuery, type LeadReceipt, type LeadsPage } from './leads.contract.js'
 import { LeadsService } from './leads.service.js'
 
+/** Leads para otros sistemas: el CRM los lee y una agencia envía los suyos. */
 @Controller('v1/leads')
 export class LeadsController {
   constructor(
-    @Inject(API_CONFIG) private readonly config: Pick<ApiConfig, 'crmKey'>,
+    @Inject(KeyGuard) private readonly guard: KeyGuard,
     @Inject(LeadsService) private readonly leads: LeadsService,
   ) {}
 
-  /** La llama el servidor del CRM con su clave; nunca un navegador, así que no responde a CORS. */
   @Get()
-  async list(@Req() request: FastifyRequest, @Query() query: unknown): Promise<LeadsPage> {
-    if (!this.config.crmKey) throw new ApiFault('leads_off', 503)
-    if (!bearerMatches(request.headers.authorization, this.config.crmKey, 32)) throw new ApiFault('forbidden', 403)
+  async list(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Query() query: unknown,
+  ): Promise<LeadsPage> {
+    const caller = await this.guard.admit(request, reply, 'leads:read')
     const asked = { ...(query as object) }
     if (!validateQuery(asked)) throw new ApiFault('invalid_request', 400)
-    return this.leads.page(asked)
+    const { after, limit, siteId } = asked
+    const sites = this.guard.sites(caller, siteId)
+    if (caller.test) return this.leads.sample(sites, after, limit)
+    // Sin filtro ni límite de mercado se entregan todos, también los de un sitio que ya no recibe consultas.
+    return this.leads.page({ after, limit, sites: siteId || caller.sites ? sites : null })
+  }
+
+  @Post()
+  async create(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Body() body: unknown,
+  ): Promise<LeadReceipt> {
+    const caller = await this.guard.admit(request, reply, 'leads:write')
+    if (!validateLead(body)) throw new ApiFault('invalid_request', 400)
+    const key = idempotencyKey(request)
+    this.guard.sites(caller, body.siteId)
+    return this.leads.register(body, key, caller)
   }
 }

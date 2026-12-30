@@ -164,6 +164,8 @@ export interface operations {
                             /** Format: date-time */
                             createdAt: string;
                             source?: components["schemas"]["Source"];
+                            /** @description Nombre de la clave de API con la que otra empresa la envió. */
+                            partner?: string;
                         }[];
                     };
                 };

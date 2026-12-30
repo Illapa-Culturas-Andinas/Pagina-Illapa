@@ -18,6 +18,7 @@ const paths: Record<IconName, string> = {
   site: 'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   users: 'M9 5a3.5 3.5 0 1 0 .01 0M3 20c0-4 2.5-6 6-6s6 2 6 6M16 5.500a3 3 0 0 1 0 6M18 14.500c2 .8 3 2.7 3 5.5',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
+  key: 'M8 11a4 4 0 1 0 .01 0M11 12l9-9M16 7l3 3M13.500 9.500l2 2',
   logout: 'M10 4H5v16h5M9 12h11M16 8l4 4-4 4',
   other: 'M5 5h14v14H5z',
 }

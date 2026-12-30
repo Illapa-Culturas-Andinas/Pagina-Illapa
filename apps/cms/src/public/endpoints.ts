@@ -1,12 +1,11 @@
-import type { Endpoint, PayloadHandler, PayloadRequest } from 'payload'
-import { publicPaths, type PageNotFound, type PreviewPage, type PublicPaths } from '@platform/contracts/content'
+import type { Endpoint, PayloadRequest } from 'payload'
+import { publicPaths, type PreviewPage, type PublicPaths } from '@platform/contracts/content'
 import { validPreviewToken } from '../collections/pages/previewToken.ts'
-import { idOf } from '../shared/access.ts'
 import { normalizePath, pageNumber, redirectSource } from '../shared/paths.ts'
 import { json } from '../shared/http.ts'
-import { clientKey, isPlatformReader, withinLimit } from '../shared/rateLimit.ts'
-import type { Page } from '../payload-types.ts'
+import { catalogEndpoints } from './catalog.ts'
 import { categoryPage, page as projectPage } from './page.ts'
+import { notFound, param, publicGet, published, system, translations } from './reading.ts'
 import { resolveAutoCards } from './related.ts'
 import { site as projectSite } from './site.ts'
 
@@ -17,27 +16,6 @@ const listingSize = 24
  * Lectura pública para la web: solo GET, solo contenido publicado y solo los campos del
  * contrato. La vista previa es la única que lee borradores, y exige un enlace firmado.
  */
-const notFound = (redirect?: string) =>
-  json({ error: 'not_found', ...(redirect ? { redirect } : {}) } satisfies PageNotFound, 404)
-const param = (req: PayloadRequest, name: string) => new URL(req.url ?? '', 'http://cms').searchParams.get(name) ?? ''
-const published = { _status: { equals: 'published' } } as const
-/** Trabajo del sistema: estas lecturas ya filtran por publicado y proyectan solo el contrato. */
-const system = { overrideAccess: true } as const
-
-/** Declara un endpoint público con su límite de peticiones por origen. */
-function publicGet(path: string, handler: PayloadHandler): Endpoint {
-  return {
-    path: path.replace('/api', ''),
-    method: 'get',
-    handler: req => {
-      if (!isPlatformReader(req.headers) && !withinLimit(clientKey(req.headers))) {
-        return Response.json({ error: 'too_many_requests' }, { status: 429, headers: { 'Retry-After': '60' } })
-      }
-      return handler(req)
-    },
-  }
-}
-
 async function findSite(req: PayloadRequest, siteId: string) {
   if (!/^[a-z][a-z0-9-]{1,39}$/.test(siteId)) return null
   const { docs } = await req.payload.find({
@@ -49,31 +27,6 @@ async function findSite(req: PayloadRequest, siteId: string) {
     where: { siteId: { equals: siteId } },
   })
   return docs[0] ?? null
-}
-
-/**
- * La misma página publicada en los otros sitios (comparten `translationKey`). Solo entre páginas abiertas a los
- * buscadores: una oculta no puede ser la versión en otro idioma de ninguna.
- */
-async function translations(req: PayloadRequest, page: Pick<Page, 'translationKey' | 'site' | 'seo'>) {
-  if (!page.translationKey || page.seo?.noindex) return []
-  const { docs } = await req.payload.find({
-    collection: 'pages',
-    req,
-    ...system,
-    depth: 1,
-    limit: 10,
-    select: { path: true, site: true },
-    where: {
-      and: [
-        { translationKey: { equals: page.translationKey } },
-        { site: { not_equals: idOf(page.site) } },
-        { 'seo.noindex': { not_equals: true } },
-        published,
-      ],
-    },
-  })
-  return docs
 }
 
 /** Destino de la redirección guardada para una ruta, si la hay. */
@@ -243,4 +196,10 @@ const pathsEndpoint = publicGet(publicPaths.paths, async req => {
   return json(body)
 })
 
-export const publicEndpoints: Endpoint[] = [siteEndpoint, pageEndpoint, previewEndpoint, pathsEndpoint]
+export const publicEndpoints: Endpoint[] = [
+  siteEndpoint,
+  pageEndpoint,
+  previewEndpoint,
+  pathsEndpoint,
+  ...catalogEndpoints,
+]

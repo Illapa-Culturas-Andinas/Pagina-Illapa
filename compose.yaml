@@ -264,7 +264,15 @@ services:
       # Días que se conservan las consultas ya entregadas; vacío, no se borran.
       INQUIRY_RETENTION_DAYS: ${INQUIRY_RETENTION_DAYS:-}
       INQUIRY_RATE_LIMIT: ${INQUIRY_RATE_LIMIT:-10}
-      # Clave con la que el CRM lee los leads en /v1/leads (docs/integraciones/crm.md). Vacía, apagado.
+      # API para otros sistemas (docs/integraciones/api.md): lee del CMS lo publicado, por la red interna.
+      CMS_BASE_URL: http://cms:3001
+      CMS_READER_SECRET: ${CMS_READER_SECRET:-}
+      CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-http://localhost:3001}
+      # Su documentación, en /docs: título, dirección de los ejemplos y contratos internos (solo con `true`).
+      CMS_BRAND_NAME: ${CMS_BRAND_NAME:-Illapa}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
+      API_DOCS_INTERNAL: ${API_DOCS_INTERNAL:-}
+      # Clave del CRM en la configuración, anterior a las del panel: solo lee leads. Vacía, no existe.
       CRM_API_KEY: ${CRM_API_KEY:-}
       # Itinerarios del OTM en el panel, solo lectura (docs/integraciones/otm.md). Sin acceso, apagado.
       OTM_URL: ${OTM_URL:-}

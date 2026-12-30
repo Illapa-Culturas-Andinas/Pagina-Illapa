@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getPayload } from 'payload'
 import config from '../src/payload.config.ts'
-import { imagesPublicUrl, removeImage, storeImage } from '../src/shared/images.ts'
+import { imagesPublicUrl } from '../src/shared/images.ts'
+import { removeImage, storeImage } from '../src/shared/imageStore.ts'
 
 /**
  * Lleva al servicio de imágenes las que ya estaban en la biblioteca: las guardadas en el CMS y las que se

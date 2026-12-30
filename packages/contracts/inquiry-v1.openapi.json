@@ -231,6 +231,10 @@
                           },
                           "source": {
                             "$ref": "#/components/schemas/Source"
+                          },
+                          "partner": {
+                            "type": "string",
+                            "description": "Nombre de la clave de API con la que otra empresa la envió."
                           }
                         }
                       }

@@ -35,6 +35,11 @@ export async function InquiriesView(props: AdminViewServerProps) {
                   {item.source.path})
                 </p>
               )}
+              {item.partner && (
+                <p>
+                  <strong>{text.inquiryPartner}:</strong> {item.partner}
+                </p>
+              )}
               <p>{item.message}</p>
               <footer>
                 <InquiryDelete

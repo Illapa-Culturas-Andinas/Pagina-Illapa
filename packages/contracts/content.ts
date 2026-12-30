@@ -318,4 +318,37 @@ export const publicPaths = {
   page: '/api/public/page',
   preview: '/api/public/preview',
   paths: '/api/public/paths',
+  pages: '/api/public/pages',
+  document: '/api/public/document',
+  categories: '/api/public/categories',
 } as const
+
+/** Una página en un listado por filtros: lo que hace falta para elegirla, sin sus componentes. */
+export type PageSummary = Omit<PageCard, 'category'> & {
+  id: number
+  siteId: string
+  url: string
+  template: string | null
+  category?: { title: string; path: string }
+  topics: { title: string; path: string }[]
+  updatedAt?: string
+}
+
+/** Listado por filtros, en orden de identificador: `next` es el último, y con él se pide la tanda siguiente. */
+export type PageList = { items: PageSummary[]; next: number | null; more: boolean }
+
+/** Una página publicada, con el sitio al que pertenece. */
+export type PublicDocument = { siteId: string; page: PublicPage }
+
+/** Una categoría de un sitio: destino, experiencia, tipo de tour… */
+export type PublicCategory = {
+  id: number
+  siteId: string
+  title: string
+  path: string
+  url: string
+  parentId: number | null
+  description?: string
+  image?: Image
+}
+export type PublicCategories = { items: PublicCategory[] }

@@ -8,6 +8,7 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   '@scarf/scarf': false
+  vue-demi: false
 
 engineStrict: true
 # pnpm no instala nada por su cuenta antes de ejecutar un script: las dependencias se instalan solo

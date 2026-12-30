@@ -98,6 +98,48 @@ test('sin sesión solo se lee lo publicado, por el contrato público', async () 
     assert.ok([403, 404, 405].includes((await call('/api/public/page?site=illapa-en&path=%2F', { method })).status))
 })
 
+test('el catálogo público filtra lo publicado y se recorre por tandas', async () => {
+  const list = async query => {
+    const { status, json } = await call(`/api/public/pages?${query}`)
+    assert.equal(status, 200, query)
+    return json
+  }
+  const all = await list('sites=illapa-es,illapa-en&template=tour&limit=100')
+  assert.ok(all.items.length > 2 && !all.more)
+  assert.ok(all.items.every(({ template, url }) => template === 'tour' && /^https?:/.test(url)))
+  const seen = []
+  for (let after = ''; ;) {
+    const page = await list(`sites=illapa-es,illapa-en&template=tour&limit=2&after=${after}`)
+    seen.push(...page.items.map(({ id }) => id))
+    after = page.next
+    if (!page.more) break
+  }
+  assert.deepEqual(
+    seen,
+    all.items.map(({ id }) => id),
+  )
+  const days = await list('sites=illapa-es&template=tour&minDays=5&maxDays=8&limit=100')
+  assert.ok(days.items.length && days.items.every(({ facts }) => facts.days >= 5 && facts.days <= 8))
+  assert.deepEqual((await list('sites=otro-sitio')).items, [])
+  assert.deepEqual((await list('')).items, [], 'sin mercado no se entrega nada')
+  assert.deepEqual((await list('sites=illapa-es&updatedAfter=2100-01-01T00:00:00Z')).items, [])
+  for (const bad of ['limit=x', 'minDays=-1', 'updatedAfter=ayer'])
+    assert.equal((await call(`/api/public/pages?sites=illapa-es&${bad}`)).status, 400, bad)
+
+  const { items } = (await call('/api/public/categories?sites=illapa-es')).json
+  assert.ok(items.length && items.every(({ siteId }) => siteId === 'illapa-es'))
+  const { category } = all.items.find(({ siteId }) => siteId === 'illapa-es')
+  const { id } = items.find(({ path }) => path === category.path)
+  const inside = await list(`sites=illapa-es&category=${id}&limit=100`)
+  assert.ok(inside.items.some(item => item.category?.path === category.path))
+
+  const [first] = all.items
+  const found = (await call(`/api/public/document?id=${first.id}`)).json
+  assert.deepEqual([found.siteId, found.page.path], [first.siteId, first.path])
+  for (const missing of ['0', '999999', 'x'])
+    assert.equal((await call(`/api/public/document?id=${missing}`)).status, 404, missing)
+})
+
 test('el editor trabaja solo en sus sitios y no administra la plataforma', async () => {
   assert.equal(editor.user.role, 'editor')
   const mine = (await call('/api/sites?depth=0', { token: editor.token })).json.docs
@@ -418,6 +460,29 @@ test('cambiar la ruta de una página publicada deja una redirección desde la an
   ).json.docs
   for (const redirect of redirects)
     await call(`/api/redirects/${redirect.id}`, { token: admin.token, method: 'DELETE' })
+})
+
+test('otra empresa lee los tours con la clave que le da el administrador, hasta que se anula', async () => {
+  const api = process.env.API_URL ?? 'http://localhost:3002'
+  const { token } = (await call('/api/platform/token', { token: admin.token })).json
+  const ask = (path, bearer, init = {}) =>
+    fetch(api + path, {
+      ...init,
+      headers: { Authorization: `Bearer ${bearer}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+    })
+  const wanted = { name: 'Agencia de integración', scopes: ['content:read'], sites: ['illapa-es'], test: true }
+  const body = JSON.stringify({ ...wanted, rateLimit: 60, expiresInDays: 1 })
+  const made = await ask('/v1/keys', token, { method: 'POST', body })
+  assert.equal(made.status, 201)
+  const { secret, item } = await made.json()
+  const { items } = await (await ask('/v1/tours?limit=100', secret)).json()
+  assert.ok(items.length && items.every(({ siteId }) => siteId === 'illapa-es'))
+  const { item: tour } = await (await ask(`/v1/tours/${items[0].id}`, secret)).json()
+  assert.deepEqual([tour.title, tour.url], [items[0].title, items[0].url])
+  assert.equal((await ask('/v1/leads', secret)).status, 403, 'sin permiso para leer leads')
+  assert.equal((await fetch(`${api}/docs`)).status, 200)
+  assert.equal((await ask(`/v1/keys/${item.id}`, token, { method: 'DELETE' })).status, 204)
+  assert.equal((await ask('/v1/tours', secret)).status, 401)
 })
 
 test('una consulta de la web se guarda en la API y el administrador la lee', async () => {

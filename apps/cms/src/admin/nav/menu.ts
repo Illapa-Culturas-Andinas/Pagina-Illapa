@@ -18,6 +18,7 @@ export type IconName =
   | 'site'
   | 'users'
   | 'settings'
+  | 'key'
   | 'logout'
   | 'other'
 
@@ -110,6 +111,7 @@ export function buildMenu({ text, isAdmin, site, templates, collections, globals
         // El editor llega a su sitio por «Menú, pie y contacto»; la lista de sitios es del administrador.
         ...(isAdmin || !site ? collection('sites', 'site') : []),
         ...collection('users', 'users'),
+        ...(isAdmin ? [{ id: 'keys', label: text.keys, href: '/admin/claves-api', icon: 'key' as const }] : []),
         ...globals.map(({ slug, label }): NavItem => ({
           id: `global-${slug}`,
           label,

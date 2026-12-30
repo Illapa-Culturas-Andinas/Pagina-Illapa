@@ -643,6 +643,89 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   gap: 0.5rem;
 }
 
+/* Claves de API: comparte la lista de las consultas. */
+.cms-keys__ended {
+  opacity: 0.6;
+}
+.cms-keys__new,
+.cms-keys__secret {
+  max-width: 56rem;
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+}
+.cms-keys__new summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.cms-keys__new form {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+.cms-keys__new form > label,
+.cms-keys__new fieldset {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cms-keys__new legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+.cms-keys__new form > label,
+.cms-keys__new legend {
+  font-weight: 600;
+}
+.cms-keys__new fieldset label {
+  font-weight: 400;
+}
+.cms-keys__new small {
+  color: var(--theme-elevation-600);
+  font-weight: 400;
+}
+.cms-keys__new form > label :is(input, select) {
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-input-bg);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.cms-keys__secret {
+  border-color: var(--theme-warning-500);
+}
+.cms-keys__secret code {
+  display: block;
+  margin-block: 0.75rem;
+  padding: 0.75rem;
+  background: var(--theme-elevation-50);
+  overflow-wrap: anywhere;
+}
+.cms-keys__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.cms-keys__actions button {
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: var(--style-radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cms-keys__actions button:first-child {
+  border-color: var(--theme-elevation-800);
+  background: var(--theme-elevation-800);
+  color: var(--theme-elevation-0);
+}
+
 /* Libro de reclamaciones: comparte la lista de las consultas. */
 .cms-claims__open {
   color: var(--theme-warning-600) !important;

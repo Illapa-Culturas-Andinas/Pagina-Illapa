@@ -1,0 +1,2288 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API para integraciones",
+    "version": "1.0.0",
+    "summary": "Tours, contenido y leads para el CRM y para los sistemas de otras empresas.",
+    "description": "Con esta API su sistema puede leer los tours y el contenido publicado, recibir los leads de la web y enviar los suyos. Sirve igual para un CRM, una agencia o cualquier otra plataforma.\n\nEn esta página puede leer cada endpoint y probarlo: escriba su clave en **Autenticación**, pulse **Probar solicitud** y luego **Enviar**. Para no tocar datos reales, use una clave de prueba.\n\n## Empezar en tres pasos\n\n1. **Pida una clave.** La crea un administrador del panel, con los permisos y los mercados que necesite su integración. Se muestra una sola vez: guárdela en un gestor de secretos.\n2. **Compruebe que funciona:**\n\n   ```bash\n   curl https://DIRECCION-DE-LA-API/v1/key \\\n     -H \"Authorization: Bearer $API_KEY\"\n   ```\n\n3. **Lea los tours:**\n\n   ```bash\n   curl \"https://DIRECCION-DE-LA-API/v1/tours?limit=5\" \\\n     -H \"Authorization: Bearer $API_KEY\"\n   ```\n\n## La clave\n\nVa en la cabecera `Authorization: Bearer <clave>` de cada petición.\n\n| Clave | Qué hace |\n| --- | --- |\n| `api_live_…` | Trabaja con datos reales. |\n| `api_test_…` | Lee el contenido publicado. Los leads que lee son de ejemplo y los que envía se comprueban, pero no se guardan. |\n\nCada clave tiene solo los permisos que necesita:\n\n| Permiso | Permite |\n| --- | --- |\n| `content:read` | Leer mercados, categorías, tours y páginas. |\n| `leads:read` | Leer los leads de sus mercados. Son datos personales. |\n| `leads:write` | Enviar leads. No permite leerlos. |\n\n## Usarla de forma segura\n\n- **Solo desde su servidor.** No ponga la clave en una web, una aplicación móvil ni un repositorio: quien la vea podrá usarla. La API no admite llamadas desde el navegador de otros sitios.\n- **Una clave por sistema.** Así se puede anular una sin parar las demás.\n- **Para cambiarla,** pida otra, actualice su sistema y solicite que se anule la anterior. Las dos valen mientras tanto.\n- **Si se filtró,** avísenos enseguida. Se anula al momento.\n- **Los leads son datos personales.** Guárdelos solo el tiempo necesario y con su propio plazo de borrado: si aquí se borra uno, su sistema no recibe aviso.\n\n## Leer listas\n\nLas listas de tours, páginas y leads llegan por tandas:\n\n1. Llame sin `after`.\n2. Si `more` es `true`, repita la llamada con `after` igual al `next` que recibió y los mismos filtros.\n3. Cuando `more` sea `false`, ya lo tiene todo.\n\n**Para mantener una copia del contenido,** pida cada cierto tiempo lo que cambió con `updatedAfter`. Lo que se retira de la web no aparece en ninguna lista, así que una vez al día recorra la lista completa y quite lo que ya no esté.\n\n**Para los leads,** guarde siempre el último `next` y siga desde él, por ejemplo cada cinco minutos.\n\nUn cambio publicado tarda un minuto como mucho en verse aquí.\n\n## Límite de peticiones\n\nCada clave admite un número de peticiones por minuto (120 si no se acordó otro; lo dice `GET /v1/key`). Al pasarlo, la API responde `429` y `Retry-After` indica cuántos segundos esperar.\n\n## Errores\n\nTodos los errores tienen la misma forma, y `code` no cambia entre versiones:\n\n```json\n{ \"code\": \"invalid_key\" }\n```\n\n| Estado | `code` | Qué hacer |\n| --- | --- | --- |\n| 400 | `invalid_request` | Revise los parámetros o el cuerpo. No reintente sin cambiarlos. |\n| 401 | `invalid_key` | Revise la clave: falta, caducó o se anuló. |\n| 403 | `insufficient_scope` | Pida una clave con ese permiso. |\n| 403 | `site_denied` | Su clave no abarca ese mercado. |\n| 404 | `not_found` | No existe o ya no está publicado. |\n| 409 | `idempotency_conflict` | Use una `Idempotency-Key` nueva para un lead distinto. |\n| 429 | `rate_limited` | Espere lo que dice `Retry-After`. |\n| 503 | `temporarily_unavailable` | Reintente más tarde, esperando más cada vez. |\n| 503 | `content_off`, `capture_disabled` | Esa parte no está configurada: avísenos. |\n\nCada respuesta lleva `X-Request-Id`. Si nos escribe por un problema, inclúyalo.\n\n## Versiones\n\nLa versión va en la dirección (`/v1`). Dentro de ella solo se añaden cosas: endpoints, parámetros opcionales, campos en las respuestas o tipos de componente. Su código debe ignorar lo que no conozca. Un cambio que rompa algo saldría en `/v2`.\n\nLas fechas están en UTC, en formato ISO 8601.\n",
+    "license": {
+      "name": "Propietario",
+      "identifier": "LicenseRef-Proprietary"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Dirección de la API"
+    }
+  ],
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Primeros pasos",
+      "description": "Compruebe que su clave funciona."
+    },
+    {
+      "name": "Contenido",
+      "description": "Lo publicado en los sitios: mercados, tours, páginas y categorías. Solo lectura."
+    },
+    {
+      "name": "Leads",
+      "description": "Personas interesadas en un viaje. Son datos personales."
+    }
+  ],
+  "paths": {
+    "/v1/key": {
+      "get": {
+        "tags": ["Primeros pasos"],
+        "operationId": "getKey",
+        "summary": "Datos de la clave",
+        "description": "Dice qué puede hacer la clave que se envía. Es la forma más rápida de comprobar que funciona.\n\n**Permiso:** cualquiera; basta una clave válida.",
+        "responses": {
+          "200": {
+            "description": "Datos de la clave",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyReply"
+                },
+                "example": {
+                  "version": "1",
+                  "item": {
+                    "name": "Agencia de ejemplo",
+                    "scopes": ["content:read", "leads:write"],
+                    "sites": ["illapa-es"],
+                    "test": false,
+                    "rateLimit": 120,
+                    "expiresAt": "2027-12-31T00:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/sites": {
+      "get": {
+        "tags": ["Contenido"],
+        "operationId": "listSites",
+        "summary": "Mercados",
+        "description": "Los sitios que abarca la clave, con su idioma, su dirección y su contacto.\n\n**Permiso:** `content:read`",
+        "responses": {
+          "200": {
+            "description": "Mercados",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitesList"
+                },
+                "example": {
+                  "version": "1",
+                  "items": [
+                    {
+                      "siteId": "illapa-es",
+                      "name": "Illapa Culturas Andinas",
+                      "language": "es",
+                      "url": "https://www.example.com",
+                      "tagline": "Viajes con guías locales",
+                      "contact": {
+                        "email": "ventas@example.com",
+                        "phone": "+51 900 000 000",
+                        "whatsapp": "51900000000",
+                        "address": "Cusco, Perú"
+                      },
+                      "social": [
+                        {
+                          "network": "instagram",
+                          "url": "https://instagram.com/example"
+                        }
+                      ],
+                      "legalName": "Empresa de ejemplo S.A.C.",
+                      "taxId": "20000000000"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/categories": {
+      "get": {
+        "tags": ["Contenido"],
+        "operationId": "listCategories",
+        "summary": "Categorías",
+        "description": "Destinos, experiencias, tipos de tour y secciones de la guía. Su `id` sirve para filtrar tours y páginas. Se entregan todas en una respuesta.\n\n**Permiso:** `content:read`",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/siteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categorías",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriesList"
+                },
+                "example": {
+                  "version": "1",
+                  "items": [
+                    {
+                      "id": 30,
+                      "siteId": "illapa-es",
+                      "title": "Destinos",
+                      "path": "/destinos/",
+                      "url": "https://www.example.com/destinos/",
+                      "parentId": null,
+                      "description": "Los lugares a los que viajamos.",
+                      "image": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/tours": {
+      "get": {
+        "tags": ["Contenido"],
+        "operationId": "listTours",
+        "summary": "Tours publicados",
+        "description": "Del más antiguo al más reciente, por tandas. Los filtros se combinan: solo salen los tours que cumplen todos.\n\n**Permiso:** `content:read`",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/siteId"
+          },
+          {
+            "$ref": "#/components/parameters/categoryId"
+          },
+          {
+            "$ref": "#/components/parameters/search"
+          },
+          {
+            "in": "query",
+            "name": "minDays",
+            "description": "Duración mínima, en días.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxDays",
+            "description": "Duración máxima, en días.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxPrice",
+            "description": "Precio «desde» máximo por persona, en la moneda del tour. Los tours sin precio no salen.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
+          },
+          {
+            "$ref": "#/components/parameters/updatedAfter"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tours",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToursPage"
+                },
+                "example": {
+                  "version": "1",
+                  "items": [
+                    {
+                      "id": 44,
+                      "siteId": "illapa-es",
+                      "title": "Cusco 7 días: Machu Picchu y Valle Sagrado",
+                      "path": "/tours/culturales/cusco-7-dias/",
+                      "url": "https://www.example.com/tours/culturales/cusco-7-dias/",
+                      "summary": "Cusco, el Valle Sagrado, Machu Picchu y la Montaña de Colores en un solo viaje.",
+                      "image": {
+                        "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                        "alt": "Vista de Machu Picchu al amanecer",
+                        "title": null,
+                        "width": 720,
+                        "height": 480,
+                        "variants": [
+                          {
+                            "url": "https://img.example.com/es/machu-picchu-3f9c-480.webp",
+                            "width": 480
+                          },
+                          {
+                            "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                            "width": 720
+                          }
+                        ]
+                      },
+                      "category": {
+                        "title": "Tours culturales",
+                        "path": "/tours/culturales/",
+                        "url": "https://www.example.com/tours/culturales/"
+                      },
+                      "topics": [
+                        {
+                          "title": "Cusco",
+                          "path": "/destinos/cusco/",
+                          "url": "https://www.example.com/destinos/cusco/"
+                        }
+                      ],
+                      "publishedAt": "2026-12-20T15:00:00.000Z",
+                      "updatedAt": "2026-12-28T10:30:00.000Z",
+                      "days": 7,
+                      "nights": 6,
+                      "priceFrom": 900,
+                      "currency": "USD",
+                      "groupSize": "Hasta 12",
+                      "maxAltitude": "4,200 m",
+                      "difficulty": "Moderada",
+                      "route": "Cusco · Valle Sagrado · Machu Picchu"
+                    }
+                  ],
+                  "next": "44",
+                  "more": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/tours/{id}": {
+      "get": {
+        "tags": ["Contenido"],
+        "operationId": "getTour",
+        "summary": "Ficha de un tour",
+        "description": "Todo lo que muestra su página: itinerario, qué incluye, precios, preguntas frecuentes, imágenes y su versión en los otros idiomas.\n\n**Permiso:** `content:read`",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tour",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TourReply"
+                },
+                "example": {
+                  "version": "1",
+                  "item": {
+                    "id": 44,
+                    "siteId": "illapa-es",
+                    "title": "Cusco 7 días: Machu Picchu y Valle Sagrado",
+                    "path": "/tours/culturales/cusco-7-dias/",
+                    "url": "https://www.example.com/tours/culturales/cusco-7-dias/",
+                    "summary": "Cusco, el Valle Sagrado, Machu Picchu y la Montaña de Colores en un solo viaje.",
+                    "image": {
+                      "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                      "alt": "Vista de Machu Picchu al amanecer",
+                      "title": null,
+                      "width": 720,
+                      "height": 480,
+                      "variants": [
+                        {
+                          "url": "https://img.example.com/es/machu-picchu-3f9c-480.webp",
+                          "width": 480
+                        },
+                        {
+                          "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                          "width": 720
+                        }
+                      ]
+                    },
+                    "category": {
+                      "title": "Tours culturales",
+                      "path": "/tours/culturales/",
+                      "url": "https://www.example.com/tours/culturales/"
+                    },
+                    "topics": [
+                      {
+                        "title": "Cusco",
+                        "path": "/destinos/cusco/",
+                        "url": "https://www.example.com/destinos/cusco/"
+                      }
+                    ],
+                    "publishedAt": "2026-12-20T15:00:00.000Z",
+                    "updatedAt": "2026-12-28T10:30:00.000Z",
+                    "days": 7,
+                    "nights": 6,
+                    "priceFrom": 900,
+                    "currency": "USD",
+                    "groupSize": "Hasta 12",
+                    "maxAltitude": "4,200 m",
+                    "difficulty": "Moderada",
+                    "route": "Cusco · Valle Sagrado · Machu Picchu",
+                    "description": "Un viaje cultural de siete días por Cusco y sus alrededores.",
+                    "itinerary": [
+                      {
+                        "day": 1,
+                        "title": "Llegada a Cusco",
+                        "summary": "Traslado y tarde libre.",
+                        "description": "Le recibimos en el aeropuerto y le acompañamos al hotel.",
+                        "meals": null,
+                        "accommodation": "Hotel en Cusco",
+                        "altitude": "3,399 m",
+                        "images": []
+                      }
+                    ],
+                    "included": ["6 noches de hotel", "Guía profesional"],
+                    "excluded": ["Vuelos", "Seguro de viaje"],
+                    "prices": [
+                      {
+                        "label": "Desde 2 viajeros",
+                        "price": 900,
+                        "currency": "USD",
+                        "note": "Servicios compartidos"
+                      }
+                    ],
+                    "faq": [
+                      {
+                        "question": "¿Está incluido Machu Picchu?",
+                        "answer": "Sí, el día 4."
+                      }
+                    ],
+                    "images": [
+                      {
+                        "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                        "alt": "Vista de Machu Picchu al amanecer",
+                        "title": null,
+                        "width": 720,
+                        "height": 480,
+                        "variants": [
+                          {
+                            "url": "https://img.example.com/es/machu-picchu-3f9c-480.webp",
+                            "width": 480
+                          },
+                          {
+                            "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                            "width": 720
+                          }
+                        ]
+                      }
+                    ],
+                    "translations": [
+                      {
+                        "language": "en",
+                        "url": "https://en.example.com/tours/cultural/cusco-7-days/"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/pages": {
+      "get": {
+        "tags": ["Contenido"],
+        "operationId": "listPages",
+        "summary": "Páginas publicadas",
+        "description": "Destinos, experiencias, atractivos, artículos de la guía, campañas y también los tours. Use `type` para pedir solo un tipo.\n\n**Permiso:** `content:read`",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/siteId"
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "description": "Tipo de página: `destination`, `experience`, `attraction`, `culture`, `festivity`, `blog`, `campaign`, `tour`…",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/categoryId"
+          },
+          {
+            "$ref": "#/components/parameters/search"
+          },
+          {
+            "$ref": "#/components/parameters/updatedAfter"
+          },
+          {
+            "$ref": "#/components/parameters/after"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Páginas",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagesPage"
+                },
+                "example": {
+                  "version": "1",
+                  "items": [
+                    {
+                      "id": 61,
+                      "siteId": "illapa-es",
+                      "title": "Mejor época para visitar Machu Picchu",
+                      "path": "/blog/mejor-epoca-machu-picchu/",
+                      "url": "https://www.example.com/blog/mejor-epoca-machu-picchu/",
+                      "summary": "Clima, afluencia y precios mes a mes.",
+                      "image": {
+                        "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                        "alt": "Vista de Machu Picchu al amanecer",
+                        "title": null,
+                        "width": 720,
+                        "height": 480,
+                        "variants": [
+                          {
+                            "url": "https://img.example.com/es/machu-picchu-3f9c-480.webp",
+                            "width": 480
+                          },
+                          {
+                            "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                            "width": 720
+                          }
+                        ]
+                      },
+                      "category": {
+                        "title": "Guía de viaje",
+                        "path": "/blog/",
+                        "url": "https://www.example.com/blog/"
+                      },
+                      "topics": [
+                        {
+                          "title": "Cusco",
+                          "path": "/destinos/cusco/",
+                          "url": "https://www.example.com/destinos/cusco/"
+                        }
+                      ],
+                      "publishedAt": "2026-12-20T15:00:00.000Z",
+                      "updatedAt": "2026-12-28T10:30:00.000Z",
+                      "type": "blog"
+                    }
+                  ],
+                  "next": "61",
+                  "more": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/pages/{id}": {
+      "get": {
+        "tags": ["Contenido"],
+        "operationId": "getPage",
+        "summary": "Contenido de una página",
+        "description": "La página completa, por componentes. El texto llega como nodos (párrafos, títulos, listas, enlaces) y nunca como HTML.\n\n**Permiso:** `content:read`",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageReply"
+                },
+                "example": {
+                  "version": "1",
+                  "item": {
+                    "id": 61,
+                    "siteId": "illapa-es",
+                    "title": "Mejor época para visitar Machu Picchu",
+                    "path": "/blog/mejor-epoca-machu-picchu/",
+                    "url": "https://www.example.com/blog/mejor-epoca-machu-picchu/",
+                    "summary": "Clima, afluencia y precios mes a mes.",
+                    "image": {
+                      "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                      "alt": "Vista de Machu Picchu al amanecer",
+                      "title": null,
+                      "width": 720,
+                      "height": 480,
+                      "variants": [
+                        {
+                          "url": "https://img.example.com/es/machu-picchu-3f9c-480.webp",
+                          "width": 480
+                        },
+                        {
+                          "url": "https://img.example.com/es/machu-picchu-3f9c-720.webp",
+                          "width": 720
+                        }
+                      ]
+                    },
+                    "category": {
+                      "title": "Guía de viaje",
+                      "path": "/blog/",
+                      "url": "https://www.example.com/blog/"
+                    },
+                    "topics": [
+                      {
+                        "title": "Cusco",
+                        "path": "/destinos/cusco/",
+                        "url": "https://www.example.com/destinos/cusco/"
+                      }
+                    ],
+                    "publishedAt": "2026-12-20T15:00:00.000Z",
+                    "updatedAt": "2026-12-28T10:30:00.000Z",
+                    "type": "blog",
+                    "seo": {
+                      "title": "Mejor época para visitar Machu Picchu",
+                      "description": "Clima, afluencia y precios mes a mes."
+                    },
+                    "author": {
+                      "name": "Persona de ejemplo",
+                      "role": "Guía de turismo"
+                    },
+                    "reviewedAt": "2026-12-01T00:00:00.000Z",
+                    "translations": [],
+                    "components": [
+                      {
+                        "type": "rich-text",
+                        "id": "6b35",
+                        "heading": "Cuándo ir",
+                        "body": [
+                          {
+                            "type": "paragraph",
+                            "children": [
+                              {
+                                "type": "text",
+                                "text": "De abril a octubre llueve menos."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/leads": {
+      "get": {
+        "tags": ["Leads"],
+        "operationId": "listLeadsV1",
+        "summary": "Leer los leads",
+        "description": "Del más antiguo al más reciente. Para mantener un CRM al día: la primera llamada va sin `after`; cada respuesta trae `next`, que se guarda y se envía como `after` en la siguiente. Mientras `more` sea `true` quedan leads por leer.\n\nUn lead aparece alrededor de un minuto después de recibirse, para que ninguno quede detrás del cursor. Los que se borran en el panel o por plazo dejan de aparecer, sin aviso. No incluye a quien escribe por WhatsApp o directamente por correo.\n\n**Permiso:** `leads:read`",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "description": "El `next` de la respuesta anterior.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,17}_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/siteId"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Leads por respuesta.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leads",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadsPage"
+                },
+                "example": {
+                  "version": "1",
+                  "items": [
+                    {
+                      "id": "3f2b8c1e-5d47-4a90-9c36-7e1f0a2b4d68",
+                      "siteId": "illapa-es",
+                      "name": "Persona de ejemplo",
+                      "email": "persona@example.test",
+                      "message": "¿Hay salida en mayo?",
+                      "source": {
+                        "path": "/tours/culturales/cusco-7-dias/",
+                        "title": "Cusco 7 días",
+                        "tour": true
+                      },
+                      "partner": null,
+                      "createdAt": "2026-12-28T17:00:00.000Z"
+                    }
+                  ],
+                  "next": "1798477200000000_3f2b8c1e-5d47-4a90-9c36-7e1f0a2b4d68",
+                  "more": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Leads"],
+        "operationId": "createLead",
+        "summary": "Enviar un lead",
+        "description": "Registra a una persona interesada, como si hubiera escrito en el formulario de la web: ventas recibe el aviso por correo y lo ve en el panel con el nombre de su clave.\n\nCada lead lleva una `Idempotency-Key` propia. Si la conexión se corta, repita la petición con la misma clave y el mismo contenido: recibirá el mismo `id` y el lead no se duplica.\n\nEnvíe solo los datos de personas que aceptaron que se compartan. Con una clave de prueba la petición se comprueba igual, pero no se guarda ni se avisa a nadie.\n\n**Permiso:** `leads:write`",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "Identificador único de este envío, de 16 a 128 letras, números, `-` o `_`. Un UUID sirve.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{16,128}$"
+            },
+            "example": "0b8f6a52-3c1e-4c55-9d0e-6a1f2b7c9e10"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Registrado",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadReceipt"
+                },
+                "example": {
+                  "version": "1",
+                  "id": "3f2b8c1e-5d47-4a90-9c36-7e1f0a2b4d68",
+                  "test": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/Limited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "413": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "415": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "16 KB como mucho.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLead"
+              },
+              "example": {
+                "siteId": "illapa-es",
+                "name": "Persona de ejemplo",
+                "email": "persona@example.test",
+                "message": "Somos dos adultos. ¿Hay salida la primera semana de mayo?",
+                "source": {
+                  "path": "/tours/culturales/cusco-7-dias/",
+                  "title": "Cusco 7 días",
+                  "tour": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Su clave, `api_live_…` o `api_test_…`. Se envía solo desde un servidor."
+      }
+    },
+    "headers": {
+      "RequestId": {
+        "description": "Identificador de la petición. Inclúyalo si nos escribe por un problema.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "parameters": {
+      "siteId": {
+        "in": "query",
+        "name": "siteId",
+        "description": "Solo un mercado (`siteId` de `GET /v1/sites`). Sin él, todos los que abarca la clave.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "maxLength": 64
+        }
+      },
+      "after": {
+        "in": "query",
+        "name": "after",
+        "description": "El `next` de la respuesta anterior. Se omite en la primera llamada.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]{1,9}$"
+        }
+      },
+      "limit": {
+        "in": "query",
+        "name": "limit",
+        "description": "Elementos por respuesta.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "categoryId": {
+        "in": "query",
+        "name": "categoryId",
+        "description": "Solo los de una categoría (`id` de `GET /v1/categories`), sus subcategorías o los que la llevan como tema.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999999
+        }
+      },
+      "search": {
+        "in": "query",
+        "name": "search",
+        "description": "Palabras que deben estar en el título o en el resumen. No distingue mayúsculas; sí tildes.",
+        "schema": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        }
+      },
+      "updatedAfter": {
+        "in": "query",
+        "name": "updatedAfter",
+        "description": "Solo lo que cambió después de esta fecha (ISO 8601). Un `+` en la zona horaria se escribe `%2B`. Por ejemplo, `2026-12-01T00:00:00Z`.",
+        "schema": {
+          "type": "string",
+          "maxLength": 35,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,6})?)?(Z|[+-]\\d{2}:\\d{2}))?$"
+        }
+      },
+      "id": {
+        "in": "path",
+        "name": "id",
+        "required": true,
+        "description": "El `id` que da la lista.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999999
+        },
+        "example": 44
+      }
+    },
+    "responses": {
+      "Invalid": {
+        "description": "La petición no cumple el contrato: falta un dato, sobra un parámetro o un valor está mal escrito.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "invalid_request"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "La clave falta, no existe, caducó o se anuló.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "invalid_key"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "La clave es válida, pero no tiene este permiso (`insufficient_scope`) o no abarca ese mercado (`site_denied`).",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "insufficient_scope": {
+                "value": {
+                  "code": "insufficient_scope"
+                }
+              },
+              "site_denied": {
+                "value": {
+                  "code": "site_denied"
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "No existe o ya no está publicado.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "not_found"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Esa `Idempotency-Key` ya se usó con otro contenido.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "idempotency_conflict"
+            }
+          }
+        }
+      },
+      "Limited": {
+        "description": "Demasiadas peticiones en un minuto. Espere los segundos que indica `Retry-After`.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          },
+          "Retry-After": {
+            "description": "Segundos que hay que esperar.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "rate_limited"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "El servicio no puede responder ahora (`temporarily_unavailable`): reintente más tarde. `content_off` y `capture_disabled` indican que esa parte no está configurada: avísenos.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "temporarily_unavailable": {
+                "value": {
+                  "code": "temporarily_unavailable"
+                }
+              },
+              "content_off": {
+                "value": {
+                  "code": "content_off"
+                }
+              },
+              "capture_disabled": {
+                "value": {
+                  "code": "capture_disabled"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Key": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "scopes", "sites", "test", "rateLimit", "expiresAt"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nombre con el que se creó."
+          },
+          "scopes": {
+            "type": "array",
+            "description": "Lo que puede hacer.",
+            "items": {
+              "$ref": "#/components/schemas/Scope"
+            }
+          },
+          "sites": {
+            "type": "array",
+            "description": "Mercados que abarca.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "test": {
+            "type": "boolean",
+            "description": "Es una clave de prueba."
+          },
+          "rateLimit": {
+            "type": "integer",
+            "description": "Peticiones que admite por minuto."
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "description": "Cuándo caduca (UTC); `null` si no caduca.",
+            "format": "date-time"
+          }
+        }
+      },
+      "Scope": {
+        "type": "string",
+        "description": "`content:read`: leer mercados, tours, páginas y categorías. `leads:read`: leer los leads. `leads:write`: enviar leads.",
+        "enum": ["content:read", "leads:read", "leads:write"]
+      },
+      "Site": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Un mercado: un sitio con su idioma, su dirección y su contacto.",
+        "required": ["siteId", "name", "language", "url", "tagline", "contact", "social", "legalName", "taxId"],
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "Identificador del mercado: el que piden los demás endpoints."
+          },
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "description": "Idioma del contenido.",
+            "enum": ["en", "es", "pt"]
+          },
+          "url": {
+            "type": "string",
+            "description": "Dirección pública del sitio."
+          },
+          "tagline": {
+            "type": ["string", "null"]
+          },
+          "contact": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["email", "phone", "whatsapp", "address"],
+            "properties": {
+              "email": {
+                "type": ["string", "null"]
+              },
+              "phone": {
+                "type": ["string", "null"]
+              },
+              "whatsapp": {
+                "type": ["string", "null"],
+                "description": "Número en formato internacional."
+              },
+              "address": {
+                "type": ["string", "null"]
+              }
+            }
+          },
+          "social": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["network", "url"],
+              "properties": {
+                "network": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "legalName": {
+            "type": ["string", "null"],
+            "description": "Razón social."
+          },
+          "taxId": {
+            "type": ["string", "null"],
+            "description": "Número de contribuyente (RUC)."
+          }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Agrupa páginas: un destino, una experiencia, un tipo de tour, la guía…",
+        "required": ["id", "siteId", "title", "path", "url", "parentId", "description", "image"],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "El que se usa en `categoryId`."
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": ["integer", "null"],
+            "description": "Categoría de la que cuelga; `null` si es de primer nivel."
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "image": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Section": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "path", "url"],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "Image": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "alt", "title", "width", "height", "variants"],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Dirección completa."
+          },
+          "alt": {
+            "type": "string",
+            "description": "Texto alternativo en el idioma del mercado. Muéstrelo con la imagen."
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "width": {
+            "type": "integer",
+            "description": "0 si no se conoce."
+          },
+          "height": {
+            "type": "integer",
+            "description": "0 si no se conoce."
+          },
+          "variants": {
+            "type": "array",
+            "description": "La misma imagen en varios anchos, de menor a mayor. Puede estar vacía.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["url", "width"],
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "width": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Translation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["language", "url"],
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": ["en", "es", "pt"]
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "TourSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Lo que hace falta para mostrar un tour en una lista.",
+        "required": [
+          "id",
+          "siteId",
+          "title",
+          "path",
+          "url",
+          "summary",
+          "image",
+          "category",
+          "topics",
+          "publishedAt",
+          "updatedAt",
+          "days",
+          "nights",
+          "priceFrom",
+          "currency",
+          "groupSize",
+          "maxAltitude",
+          "difficulty",
+          "route"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Identificador de la página. No cambia aunque cambien su título o su dirección."
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Mercado al que pertenece."
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Ruta dentro del sitio."
+          },
+          "url": {
+            "type": "string",
+            "description": "Dirección pública completa."
+          },
+          "summary": {
+            "type": ["string", "null"],
+            "description": "Resumen de una o dos frases."
+          },
+          "image": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Imagen principal."
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Categoría que forma su dirección."
+          },
+          "topics": {
+            "type": "array",
+            "description": "Otras categorías con las que se relaciona: destinos, experiencias…",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "description": "Cuándo se publicó (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "description": "Último cambio (UTC).",
+            "format": "date-time"
+          },
+          "days": {
+            "type": ["integer", "null"],
+            "description": "Duración en días."
+          },
+          "nights": {
+            "type": ["integer", "null"],
+            "description": "Noches."
+          },
+          "priceFrom": {
+            "type": ["number", "null"],
+            "description": "Precio por persona desde el que se ofrece. Es orientativo: el precio final se confirma al cotizar."
+          },
+          "currency": {
+            "type": ["string", "null"],
+            "description": "Moneda de `priceFrom` (ISO 4217)."
+          },
+          "groupSize": {
+            "type": ["string", "null"],
+            "description": "Tamaño del grupo, como texto."
+          },
+          "maxAltitude": {
+            "type": ["string", "null"],
+            "description": "Altitud máxima, como texto."
+          },
+          "difficulty": {
+            "type": ["string", "null"],
+            "description": "Dificultad, como texto."
+          },
+          "route": {
+            "type": ["string", "null"],
+            "description": "Lugares por los que pasa, separados por « · »."
+          }
+        }
+      },
+      "Tour": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "La ficha completa de un tour.",
+        "required": [
+          "id",
+          "siteId",
+          "title",
+          "path",
+          "url",
+          "summary",
+          "image",
+          "category",
+          "topics",
+          "publishedAt",
+          "updatedAt",
+          "days",
+          "nights",
+          "priceFrom",
+          "currency",
+          "groupSize",
+          "maxAltitude",
+          "difficulty",
+          "route",
+          "description",
+          "itinerary",
+          "included",
+          "excluded",
+          "prices",
+          "faq",
+          "images",
+          "translations"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Identificador de la página. No cambia aunque cambien su título o su dirección."
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Mercado al que pertenece."
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Ruta dentro del sitio."
+          },
+          "url": {
+            "type": "string",
+            "description": "Dirección pública completa."
+          },
+          "summary": {
+            "type": ["string", "null"],
+            "description": "Resumen de una o dos frases."
+          },
+          "image": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Imagen principal."
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Categoría que forma su dirección."
+          },
+          "topics": {
+            "type": "array",
+            "description": "Otras categorías con las que se relaciona: destinos, experiencias…",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "description": "Cuándo se publicó (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "description": "Último cambio (UTC).",
+            "format": "date-time"
+          },
+          "days": {
+            "type": ["integer", "null"],
+            "description": "Duración en días."
+          },
+          "nights": {
+            "type": ["integer", "null"],
+            "description": "Noches."
+          },
+          "priceFrom": {
+            "type": ["number", "null"],
+            "description": "Precio por persona desde el que se ofrece. Es orientativo: el precio final se confirma al cotizar."
+          },
+          "currency": {
+            "type": ["string", "null"],
+            "description": "Moneda de `priceFrom` (ISO 4217)."
+          },
+          "groupSize": {
+            "type": ["string", "null"],
+            "description": "Tamaño del grupo, como texto."
+          },
+          "maxAltitude": {
+            "type": ["string", "null"],
+            "description": "Altitud máxima, como texto."
+          },
+          "difficulty": {
+            "type": ["string", "null"],
+            "description": "Dificultad, como texto."
+          },
+          "route": {
+            "type": ["string", "null"],
+            "description": "Lugares por los que pasa, separados por « · »."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "Presentación del tour en texto plano; los párrafos van separados por una línea en blanco."
+          },
+          "itinerary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItineraryDay"
+            }
+          },
+          "included": {
+            "type": "array",
+            "description": "Qué incluye.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "description": "Qué no incluye.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "price", "currency", "note"],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "A qué se aplica: «2 personas», «3 a 5 personas»…"
+                },
+                "price": {
+                  "type": "number",
+                  "description": "Precio por persona."
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": ["string", "null"]
+                }
+              }
+            }
+          },
+          "faq": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["question", "answer"],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "images": {
+            "type": "array",
+            "description": "Galería.",
+            "items": {
+              "$ref": "#/components/schemas/Image"
+            }
+          },
+          "translations": {
+            "type": "array",
+            "description": "La misma página en los otros mercados.",
+            "items": {
+              "$ref": "#/components/schemas/Translation"
+            }
+          }
+        }
+      },
+      "ItineraryDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["day", "title", "summary", "description", "meals", "accommodation", "altitude", "images"],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "description": "Posición en el itinerario, desde 1."
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": ["string", "null"]
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "meals": {
+            "type": ["string", "null"]
+          },
+          "accommodation": {
+            "type": ["string", "null"]
+          },
+          "altitude": {
+            "type": ["string", "null"]
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Image"
+            }
+          }
+        }
+      },
+      "PageSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "siteId",
+          "title",
+          "path",
+          "url",
+          "summary",
+          "image",
+          "category",
+          "topics",
+          "publishedAt",
+          "updatedAt",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Identificador de la página. No cambia aunque cambien su título o su dirección."
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Mercado al que pertenece."
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Ruta dentro del sitio."
+          },
+          "url": {
+            "type": "string",
+            "description": "Dirección pública completa."
+          },
+          "summary": {
+            "type": ["string", "null"],
+            "description": "Resumen de una o dos frases."
+          },
+          "image": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Imagen principal."
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Categoría que forma su dirección."
+          },
+          "topics": {
+            "type": "array",
+            "description": "Otras categorías con las que se relaciona: destinos, experiencias…",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "description": "Cuándo se publicó (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "description": "Último cambio (UTC).",
+            "format": "date-time"
+          },
+          "type": {
+            "type": ["string", "null"],
+            "description": "Tipo de página: `tour`, `destination`, `experience`, `attraction`, `culture`, `festivity`, `blog`, `campaign`, `page`… `null` si es libre."
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "siteId",
+          "title",
+          "path",
+          "url",
+          "summary",
+          "image",
+          "category",
+          "topics",
+          "publishedAt",
+          "updatedAt",
+          "type",
+          "seo",
+          "author",
+          "reviewedAt",
+          "translations",
+          "components"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Identificador de la página. No cambia aunque cambien su título o su dirección."
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Mercado al que pertenece."
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Ruta dentro del sitio."
+          },
+          "url": {
+            "type": "string",
+            "description": "Dirección pública completa."
+          },
+          "summary": {
+            "type": ["string", "null"],
+            "description": "Resumen de una o dos frases."
+          },
+          "image": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Image"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Imagen principal."
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Section"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Categoría que forma su dirección."
+          },
+          "topics": {
+            "type": "array",
+            "description": "Otras categorías con las que se relaciona: destinos, experiencias…",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "description": "Cuándo se publicó (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "description": "Último cambio (UTC).",
+            "format": "date-time"
+          },
+          "type": {
+            "type": ["string", "null"],
+            "description": "Tipo de página."
+          },
+          "seo": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Título y descripción para buscadores.",
+            "required": ["title", "description"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": ["string", "null"]
+              }
+            }
+          },
+          "author": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "role"],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": ["string", "null"]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewedAt": {
+            "type": ["string", "null"],
+            "description": "Última revisión del contenido.",
+            "format": "date-time"
+          },
+          "translations": {
+            "type": "array",
+            "description": "La misma página en los otros mercados.",
+            "items": {
+              "$ref": "#/components/schemas/Translation"
+            }
+          },
+          "components": {
+            "type": "array",
+            "description": "El contenido, en el orden en que se muestra.",
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            }
+          }
+        }
+      },
+      "Component": {
+        "type": "object",
+        "required": ["type", "id"],
+        "additionalProperties": true,
+        "description": "Una pieza del contenido. `type` dice cuál (`hero`, `rich-text`, `itinerary`, `faq`, `gallery`, `page-cards`…) y los demás campos dependen de él. Ignore los tipos que no conozca: pueden añadirse otros.",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Lead": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "siteId", "name", "email", "message", "source", "partner", "createdAt"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Estable: úselo para no duplicar el lead.",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Mercado."
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Página desde la que escribió; `null` si no se conoce."
+          },
+          "partner": {
+            "type": ["string", "null"],
+            "description": "Nombre de la clave con la que otra empresa envió el lead; `null` si llegó por el formulario de la web."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Cuándo llegó (UTC).",
+            "format": "date-time"
+          }
+        }
+      },
+      "NewLead": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["siteId", "name", "email", "message"],
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "Mercado al que va dirigido.",
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "\\S"
+          },
+          "email": {
+            "type": "string",
+            "description": "Correo de la persona: a él responde ventas.",
+            "minLength": 3,
+            "maxLength": 254,
+            "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+          },
+          "message": {
+            "type": "string",
+            "description": "Qué pide: fechas, número de viajeros, teléfono…",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        }
+      },
+      "Source": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Página de la que viene el lead. La declara quien lo envía: sirve de referencia, no es un dato verificado.",
+        "required": ["path", "title", "tour"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Ruta de la página o del tour dentro del sitio (`path` en los endpoints de contenido).",
+            "maxLength": 2048,
+            "pattern": "^/"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "tour": {
+            "type": "boolean",
+            "description": "Es la ficha de un tour."
+          }
+        }
+      },
+      "LeadReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "id", "test"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "id": {
+            "type": "string",
+            "description": "Identificador del lead registrado.",
+            "format": "uuid"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "`true` si se envió con una clave de prueba: no se guardó nada."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Código estable, pensado para programar contra él.",
+            "enum": [
+              "invalid_request",
+              "invalid_key",
+              "insufficient_scope",
+              "site_denied",
+              "not_found",
+              "idempotency_conflict",
+              "rate_limited",
+              "temporarily_unavailable",
+              "content_off",
+              "capture_disabled"
+            ]
+          }
+        }
+      },
+      "ToursPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "items", "next", "more"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TourSummary"
+            }
+          },
+          "next": {
+            "type": ["string", "null"],
+            "description": "Cursor para la llamada siguiente: envíelo en `after`. `null` si aún no hay ninguno."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Quedan elementos por leer."
+          }
+        }
+      },
+      "PagesPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "items", "next", "more"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageSummary"
+            }
+          },
+          "next": {
+            "type": ["string", "null"],
+            "description": "Cursor para la llamada siguiente: envíelo en `after`. `null` si aún no hay ninguno."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Quedan elementos por leer."
+          }
+        }
+      },
+      "LeadsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "items", "next", "more"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lead"
+            }
+          },
+          "next": {
+            "type": ["string", "null"],
+            "description": "Cursor para la llamada siguiente: envíelo en `after`. `null` si aún no hay ninguno."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Quedan elementos por leer."
+          }
+        }
+      },
+      "SitesList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "items"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Site"
+            }
+          }
+        }
+      },
+      "CategoriesList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "items"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          }
+        }
+      },
+      "KeyReply": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "item"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Key"
+          }
+        }
+      },
+      "TourReply": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "item"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Tour"
+          }
+        }
+      },
+      "PageReply": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "item"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Page"
+          }
+        }
+      }
+    }
+  }
+}

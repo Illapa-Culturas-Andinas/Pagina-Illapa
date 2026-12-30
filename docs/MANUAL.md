@@ -151,7 +151,7 @@ En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad,
 
 ## Consultas (solo administrador)
 
-**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio, fecha y la página o el tour desde el que escribieron. El mensaje empieza con los datos del viaje: tour, fecha, viajeros y WhatsApp, si lo dejó. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio, fecha y la página o el tour desde el que escribieron. Si la envió otra empresa por la API, dice cuál («Enviada por»). El mensaje empieza con los datos del viaje: tour, fecha, viajeros y WhatsApp, si lo dejó. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
 
 ## Libro de reclamaciones (solo administrador)
 
@@ -162,6 +162,16 @@ En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad,
 - Si una hoja avisa de que no se pudo enviar la copia por correo, escriba al consumidor directamente.
 
 Para que la página del libro exista en un sitio, cree una página con la plantilla **Libro de reclamaciones** y enlácela en el pie. En **Sitios → Identidad**, complete el **Número de contribuyente (RUC)**, el nombre de la empresa y, en **Contacto**, la dirección: encabezan cada hoja.
+
+## Claves de API (solo administrador)
+
+En **Claves de API** se da acceso a otros sistemas: el CRM, una agencia u otra plataforma. Cada uno tiene su propia clave.
+
+- **Crear una clave:** escriba el nombre de la empresa, elija si es de prueba o real, y marque solo los permisos y los mercados que necesite. Una clave de prueba no guarda nada y lee leads de ejemplo.
+- **Copie la clave en ese momento:** no se vuelve a mostrar. Entréguela por un canal seguro, junto con el enlace **Ver y probar la API**, donde está la guía para desarrolladores.
+- **Anular** corta el acceso al momento y no se puede deshacer: para devolverlo, cree otra clave.
+
+**Leer los leads** entrega nombres, correos y mensajes de sus clientes. Márquelo solo para sistemas propios o empresas con las que tenga un contrato que lo cubra.
 
 ## Políticas (solo administrador)
 
