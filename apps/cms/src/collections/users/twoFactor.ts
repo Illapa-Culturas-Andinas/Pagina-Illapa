@@ -96,6 +96,8 @@ export const noteMailboxProof: CollectionBeforeOperationHook = ({ args, operatio
  * primer intento (contraseña correcta, sin código) envía uno; el segundo entra con él.
  */
 export const requireSecondStep: CollectionBeforeLoginHook = async ({ req, user }) => {
+  // Solo se comprueba la contraseña, para confirmar un cambio de correo: la sesión que abre Payload se cierra.
+  if (req.context.passwordCheck) return user
   const { enabled, secret, byEmail, email, verified } = await secretOf(req, user.id)
   // Payload guarda después la sesión con este mismo `user`: el dato va también en él para que no se pierda.
   const proven = async () => {

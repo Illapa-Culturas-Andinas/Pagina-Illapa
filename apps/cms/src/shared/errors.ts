@@ -153,11 +153,96 @@ export const errors = {
     'The main administrator cannot be deleted.',
     'O administrador principal não pode ser excluído.',
   ),
-  principalEmailFixed: l(
-    'El correo del administrador principal se cambia en la configuración del servidor (PRINCIPAL_ADMIN_EMAIL).',
-    "The main administrator's email is changed in the server configuration (PRINCIPAL_ADMIN_EMAIL).",
-    'O e-mail do administrador principal é alterado na configuração do servidor (PRINCIPAL_ADMIN_EMAIL).',
+  emailByLink: l(
+    'El correo de una cuenta en uso se cambia con un enlace: use «Cambiar el correo» en su ficha.',
+    'The email of an account in use is changed with a link: use “Change the email” on its page.',
+    'O e-mail de uma conta em uso é alterado com um link: use «Alterar o e-mail» na ficha dela.',
   ),
+  emailChangeDenied: l(
+    'No puede cambiar el correo de esa cuenta.',
+    'You cannot change the email of that account.',
+    'Você não pode alterar o e-mail dessa conta.',
+  ),
+  emailChangeNotSent: l(
+    'No se pudo enviar el enlace al correo nuevo, así que nada cambió. Inténtelo de nuevo en unos minutos.',
+    'The link could not be sent to the new email, so nothing changed. Try again in a few minutes.',
+    'Não foi possível enviar o link ao novo e-mail, então nada mudou. Tente de novo em alguns minutos.',
+  ),
+  emailInvalid: l('Escriba un correo válido.', 'Enter a valid email.', 'Digite um e-mail válido.'),
+  emailSame: l(
+    'Ese ya es el correo de la cuenta.',
+    'That is already the account’s email.',
+    'Esse já é o e-mail da conta.',
+  ),
+  emailTaken: l(
+    'Ya hay una cuenta con ese correo.',
+    'There is already an account with that email.',
+    'Já existe uma conta com esse e-mail.',
+  ),
+  currentPasswordWrong: l(
+    'La contraseña actual no es correcta.',
+    'The current password is not correct.',
+    'A senha atual não está correta.',
+  ),
+  emailChange: (name: string, brand: string, hours: number, own: boolean) => ({
+    subject: l(
+      `${brand} · confirme su nuevo correo`,
+      `${brand} · confirm your new email`,
+      `${brand} · confirme seu novo e-mail`,
+    ),
+    hello: l(
+      `Hola, ${name}. Este será el correo de su cuenta en el panel de ${brand} cuando cree aquí su contraseña.`,
+      `Hello, ${name}. This will be the email of your ${brand} panel account once you create your password here.`,
+      `Olá, ${name}. Este será o e-mail da sua conta no painel de ${brand} quando você criar aqui sua senha.`,
+    ),
+    action: l('Confirmar y crear mi contraseña', 'Confirm and create my password', 'Confirmar e criar minha senha'),
+    note: own
+      ? l(
+          `El enlace sirve una vez y caduca en ${hours} horas. Le pedirá también su contraseña actual. Hasta entonces, su cuenta sigue con el correo anterior. Si no esperaba este mensaje, ignórelo.`,
+          `The link works once and expires in ${hours} hours. It will also ask for your current password. Until then, your account keeps the previous email. If you did not expect this message, ignore it.`,
+          `O link serve uma vez e expira em ${hours} horas. Também pedirá sua senha atual. Até lá, sua conta continua com o e-mail anterior. Se não esperava esta mensagem, ignore-a.`,
+        )
+      : l(
+          `El enlace sirve una vez y caduca en ${hours} horas. Hasta entonces, la cuenta sigue con el correo anterior. Si no esperaba este mensaje, ignórelo.`,
+          `The link works once and expires in ${hours} hours. Until then, the account keeps the previous email. If you did not expect this message, ignore it.`,
+          `O link serve uma vez e expira em ${hours} horas. Até lá, a conta continua com o e-mail anterior. Se não esperava esta mensagem, ignore-a.`,
+        ),
+  }),
+  emailChangeNotice: (name: string, brand: string, email: string, done: boolean) => ({
+    subject: done
+      ? l(
+          `${brand} · el correo de su cuenta cambió`,
+          `${brand} · your account email changed`,
+          `${brand} · o e-mail da sua conta mudou`,
+        )
+      : l(
+          `${brand} · se pidió cambiar su correo`,
+          `${brand} · an email change was requested`,
+          `${brand} · pediram para alterar seu e-mail`,
+        ),
+    hello: done
+      ? l(
+          `Hola, ${name}. Su cuenta en el panel de ${brand} usa ahora el correo ${email} y se cerraron todas sus sesiones.`,
+          `Hello, ${name}. Your ${brand} panel account now uses the email ${email} and all its sessions were closed.`,
+          `Olá, ${name}. Sua conta no painel de ${brand} agora usa o e-mail ${email} e todas as sessões foram encerradas.`,
+        )
+      : l(
+          `Hola, ${name}. Se pidió cambiar el correo de su cuenta en el panel de ${brand} a ${email}. Este sigue valiendo hasta que se confirme desde el nuevo.`,
+          `Hello, ${name}. A request was made to change the email of your ${brand} panel account to ${email}. This one stays valid until it is confirmed from the new one.`,
+          `Olá, ${name}. Pediram para alterar o e-mail da sua conta no painel de ${brand} para ${email}. Este continua valendo até a confirmação pelo novo.`,
+        ),
+    note: done
+      ? l(
+          'Si no fue usted, avise ahora mismo a un administrador de la plataforma.',
+          'If this was not you, tell a platform administrator right away.',
+          'Se não foi você, avise agora mesmo um administrador da plataforma.',
+        )
+      : l(
+          'Si no fue usted, elija una contraseña nueva con «¿Olvidó su contraseña?»: el cambio queda anulado.',
+          'If this was not you, choose a new password with “Forgot password?”: the change is then canceled.',
+          'Se não foi você, escolha uma nova senha em «Esqueceu a senha?»: a alteração fica anulada.',
+        ),
+  }),
   invitation: (name: string, brand: string, hours: number, isNew: boolean) => ({
     subject: isNew
       ? l(`${brand} · cree su contraseña`, `${brand} · create your password`, `${brand} · crie sua senha`)

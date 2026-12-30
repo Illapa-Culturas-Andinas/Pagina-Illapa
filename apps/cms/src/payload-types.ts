@@ -879,6 +879,10 @@ export interface Media {
  */
 export interface User {
   id: number;
+  pendingEmail?: string | null;
+  pendingEmailUntil?: string | null;
+  pendingEmailToken?: string | null;
+  pendingEmailOwn?: boolean | null;
   name: string;
   /**
    * Administrators manage the whole platform; only the main administrator can change or delete another one. Editors create and publish content on their assigned sites.
@@ -888,6 +892,7 @@ export interface User {
    * The only account that manages the other administrators. Nobody can delete it.
    */
   principal?: boolean | null;
+  principalSource?: string | null;
   /**
    * When this person proved the mailbox is theirs, with a link or code sent to it. Empty: not yet.
    */
@@ -1866,9 +1871,14 @@ export interface RedirectsSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  pendingEmail?: T;
+  pendingEmailUntil?: T;
+  pendingEmailToken?: T;
+  pendingEmailOwn?: T;
   name?: T;
   role?: T;
   principal?: T;
+  principalSource?: T;
   emailVerifiedAt?: T;
   sites?: T;
   totpSecret?: T;

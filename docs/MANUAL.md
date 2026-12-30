@@ -197,6 +197,12 @@ Nadie puede eliminar al administrador principal, y nadie elimina su propia cuent
 
 ¿Caducó o no llegó? En su ficha, **Enviar otra invitación** manda un enlace nuevo y anula el anterior. Si el correo estaba mal escrito, corríjalo y guarde: la invitación sale sola hacia el nuevo. Nadie puede ver ni escribir la contraseña de otra persona; a quien ya entró, el mismo botón le envía un enlace para cambiarla.
 
+**Cambiar el correo de una cuenta en uso:** en **Mi cuenta** (o en la ficha de la otra persona, si puede modificarla), **Cambiar el correo**.
+
+1. Escriba el correo nuevo. Si es el suyo, confirme con un código: el de su aplicación o el que le llega a su correo actual.
+2. Al correo nuevo le llega un enlace que caduca en 24 horas. Allí se crea una contraseña nueva; si usted cambió el suyo, le pide además la actual.
+3. Desde ese momento se entra con el correo nuevo, y se cierran las sesiones abiertas. Hasta entonces sigue valiendo el anterior, que recibe un aviso. **Cancelar el cambio** anula el enlace.
+
 La cuenta sigue pidiendo un código por correo en cada acceso; su dueño puede cambiar a una aplicación o desactivarlo en **Mi cuenta**. Todo esto necesita el correo saliente configurado: sin él, quien crea la cuenta escribe la contraseña y se entra solo con ella.
 
 Debajo de la tabla, **Actividad reciente** muestra quién inició sesión, creó, editó, publicó o eliminó algo, y cuándo. En la ficha de cada cuenta aparece su propia actividad.

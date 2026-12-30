@@ -224,9 +224,11 @@ Solo dos roles (`apps/cms/src/shared/access.ts`):
 | Menú, pie y contacto del sitio     | Sí                      | En sus sitios                         |
 | Usuarios, sitios nuevos, actividad | Sí                      | No                                    |
 
-**Administrador principal** (`apps/cms/src/collections/users/hierarchy.ts`). Hay uno, y un índice de la base impide que haya dos. Es el único que modifica o elimina a otros administradores, y a él no lo elimina nadie, tampoco la API local. Lo es la primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`, que se aplica al arrancar; desde el panel no se concede.
+**Administrador principal** (`apps/cms/src/collections/users/hierarchy.ts`). Hay uno, y un índice de la base impide que haya dos. Es el único que modifica o elimina a otros administradores, y a él no lo elimina nadie, tampoco la API local. Lo es la primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`, que se aplica al arrancar, una vez por cada valor (`principalSource`); desde el panel no se concede.
 
 **Correo de cada cuenta** (`apps/cms/src/collections/users/mailbox.ts`). Al escribirlo se comprueba en el DNS que su dominio recibe correo. Que el buzón exista y sea de esa persona lo prueba el código que recibe en su primer acceso (`emailVerifiedAt`). Sin `SMTP_HOST` no se aplica ninguna de las dos cosas.
+
+**Cambio de correo** (`apps/cms/src/collections/users/emailChange.ts`). El correo de una cuenta en uso no se escribe en la ficha ni por la API: queda pendiente 24 horas y el actual sigue valiendo hasta que se abre el enlace enviado al nuevo y se crea allí la contraseña. Quien cambia el suyo lo pide con un código y lo confirma con su contraseña actual; así no basta una sesión abierta, ni recibir por error el enlace. El correo anterior recibe un aviso al pedirlo y otro al completarse, que cierra todas las sesiones. Recuperar la contraseña anula el cambio pendiente. Del permiso del enlace se guarda solo su huella.
 
 **Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
 

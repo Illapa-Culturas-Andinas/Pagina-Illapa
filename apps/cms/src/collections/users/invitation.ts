@@ -13,8 +13,9 @@ import {
 import { brandName, cmsPublicUrl } from '../../shared/brand.ts'
 import { errors } from '../../shared/errors.ts'
 import { json } from '../../shared/http.ts'
-import { say } from '../../shared/i18n.ts'
+import { type Label, say } from '../../shared/i18n.ts'
 import { clientKey, withinLimit } from '../../shared/rateLimit.ts'
+import { completeChange, noPendingEmail, pendingChange } from './emailChange.ts'
 import { outranks } from './hierarchy.ts'
 
 /**
@@ -40,6 +41,23 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, character => `&#${
 
 type Invited = { id: number | string; email: string; name?: string | null; emailVerifiedAt?: string | null }
 
+type Message = { subject: Label; hello: Label; action?: Label; note: Label }
+
+/** Correo de una cuenta: saludo, botón con el enlace (si lo hay) y nota. */
+export async function sendMessage(payload: Payload, to: string, text: Message, link?: string, req?: PayloadRequest) {
+  const [hello, note] = [text.hello, text.note].map(label => say(req, label))
+  const action = text.action ? say(req, text.action) : ''
+  const button = link
+    ? `<p><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f2937;color:#fff;text-decoration:none">${escapeHtml(action)}</a></p><p style="word-break:break-all">${link}</p>`
+    : ''
+  await payload.sendEmail({
+    to,
+    subject: say(req, text.subject),
+    text: [hello, link && `${action}:\n${link}`, note].filter(Boolean).join('\n\n'),
+    html: `<p>${escapeHtml(hello)}</p>${button}<p>${escapeHtml(note)}</p>`,
+  })
+}
+
 /** Envía un enlace nuevo; el anterior deja de valer. */
 export async function invite(payload: Payload, user: Invited, req?: PayloadRequest) {
   const token = randomBytes(24).toString('hex')
@@ -52,16 +70,9 @@ export async function invite(payload: Payload, user: Invited, req?: PayloadReque
     },
     req,
   })
-  const link = passwordLink(token)
   const text = errors.invitation(user.name?.trim() || user.email, brandName(), invitationHours, !user.emailVerifiedAt)
-  const [hello, action, note] = [text.hello, text.action, text.note].map(label => say(req, label))
   try {
-    await payload.sendEmail({
-      to: user.email,
-      subject: say(req, text.subject),
-      text: `${hello}\n\n${action}:\n${link}\n\n${note}`,
-      html: `<p>${escapeHtml(hello)}</p><p><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f2937;color:#fff;text-decoration:none">${escapeHtml(action)}</a></p><p style="word-break:break-all">${link}</p><p>${escapeHtml(note)}</p>`,
-    })
+    await sendMessage(payload, user.email, text, passwordLink(token), req)
   } catch (error) {
     payload.logger.error({ err: error, msg: '[usuarios] no se pudo enviar la invitación' })
     throw new APIError(say(req, errors.invitationNotSent), 503)
@@ -90,9 +101,9 @@ export const inviteAccount: CollectionAfterChangeHook = async ({ doc, operation,
 }
 
 const bodyOf = async (req: PayloadRequest) => {
-  const body = (await req.json?.().catch(() => null)) as { token?: unknown; password?: unknown } | null
+  const body = (await req.json?.().catch(() => null)) as Record<string, unknown> | null
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
-  return { token: text(body?.token), password: text(body?.password) }
+  return { token: text(body?.token), password: text(body?.password), current: text(body?.current) }
 }
 
 let resendLimiter: SharedLimiter | undefined
@@ -149,21 +160,43 @@ const check: Endpoint = {
           req,
         })
       : { docs: [] }
-    if (!docs[0]) throw new APIError(say(req, errors.linkExpired), 410)
-    return json({ email: docs[0].email, name: docs[0].name })
+    if (docs[0]) return json({ email: docs[0].email, name: docs[0].name })
+    const change = await pendingChange(req, token)
+    if (!change) throw new APIError(say(req, errors.linkExpired), 410)
+    return json({
+      email: change.pendingEmail,
+      name: change.name,
+      change: true,
+      current: Boolean(change.pendingEmailOwn),
+    })
   },
 }
 
 /**
- * POST /api/users/password/set { token, password } — guarda la contraseña, y nada más: no abre sesión. Se
+ * Escribe en la cuenta y cierra sus sesiones. En dos pasos: con una lista entre los datos, la base de
+ * Payload inserta la fila en vez de actualizarla, y faltarían los campos obligatorios.
+ */
+export async function writeAccount(payload: Payload, id: number, data: Record<string, unknown>) {
+  await payload.db.updateOne({ collection: 'users', id, data })
+  await payload.db.updateOne({ collection: 'users', id, data: { sessions: [] } })
+}
+
+/**
+ * POST /api/users/password/set { token, password, current } — guarda la contraseña, y nada más: no abre sesión. Se
  * entra después por la pantalla de acceso, con el código de los dos pasos.
  */
 const set: Endpoint = {
   path: '/password/set',
   method: 'post',
   handler: async req => {
-    const { token, password } = await bodyOf(req)
+    const { token, password, current } = await bodyOf(req)
     if (!token) throw new APIError(say(req, errors.linkExpired), 410)
+    // El enlace de un cambio de correo guarda además el nuevo (emailChange.ts).
+    const change = await pendingChange(req, token)
+    if (change) {
+      await completeChange(req, change, password, current)
+      return json({ saved: true })
+    }
     req.context.passwordOnly = true
     try {
       const { user } = await req.payload.resetPassword({
@@ -172,8 +205,9 @@ const set: Endpoint = {
         overrideAccess: true,
         req,
       })
-      // Payload abre una sesión al cambiar la contraseña; aquí no se entrega a nadie.
-      await req.payload.db.updateOne({ collection: 'users', id: Number(user.id), data: { sessions: [] } })
+      // Payload abre una sesión al cambiar la contraseña; aquí no se entrega a nadie. Si otra persona pidió
+      // cambiar el correo con la cuenta abierta, recuperar la contraseña también lo anula.
+      await writeAccount(req.payload, Number(user.id), noPendingEmail)
     } catch (error) {
       if ((error as { status?: number }).status === 403) throw new APIError(say(req, errors.linkExpired), 410)
       throw error
