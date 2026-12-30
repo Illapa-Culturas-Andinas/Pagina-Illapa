@@ -6,12 +6,13 @@ El CMS gobierna la estructura y el contenido; el frontend decide cómo se ve. No
 
 ## Arquitectura
 
-| Servicio      | Carpeta    | Tecnología          | Responsabilidad                                                                              |
-| ------------- | ---------- | ------------------- | -------------------------------------------------------------------------------------------- |
-| CMS           | `apps/cms` | Payload 3 + Next.js | Contenido, plantillas, usuarios, permisos y publicación                                      |
-| Web           | `apps/web` | Next.js             | Presentación y SEO técnico. **Un despliegue por mercado** (mismo código, distinto `SITE_ID`) |
-| API           | `apps/api` | NestJS + Fastify    | Consultas de la web e integraciones, con su propia base de datos                             |
-| Base de datos | —          | PostgreSQL 17       | Persistencia; una base para el CMS y otra para la API                                        |
+| Servicio      | Carpeta       | Tecnología          | Responsabilidad                                                                              |
+| ------------- | ------------- | ------------------- | -------------------------------------------------------------------------------------------- |
+| CMS           | `apps/cms`    | Payload 3 + Next.js | Contenido, plantillas, usuarios, permisos y publicación                                      |
+| Web           | `apps/web`    | Next.js             | Presentación y SEO técnico. **Un despliegue por mercado** (mismo código, distinto `SITE_ID`) |
+| API           | `apps/api`    | NestJS + Fastify    | Consultas de la web e integraciones, con su propia base de datos                             |
+| Imágenes      | `apps/images` | Fastify + Squoosh   | Guardar, redimensionar, comprimir en WebP y servir las imágenes                              |
+| Base de datos | —             | PostgreSQL 17       | Persistencia; una base para el CMS y otra para la API                                        |
 
 Los servicios se comunican solo por los contratos de `packages/contracts` (tipos en `content.ts`, OpenAPI en `openapi.json` e `inquiry-v1.openapi.json`). Lo que usan varias aplicaciones vive en `packages/kernel`; ninguna aplicación importa código de otra, y el CI lo comprueba. La web no accede a PostgreSQL.
 
@@ -53,10 +54,11 @@ Cada pieza corre en su contenedor, como lo hará en producción; aquí cada merc
 | `web-es`   | http://localhost:3003           | dominio del mercado en español   |
 | `web-pt`   | http://localhost:3004           | dominio del mercado en portugués |
 | `api`      | http://localhost:3002/v1/health | dominio de la API                |
+| `images`   | http://localhost:3005/health    | dominio de las imágenes          |
 | `postgres` | sin puerto publicado            | red interna                      |
 | `backup`   | —                               | respaldos programados            |
 
-Volúmenes: `platform_pgdata` (las dos bases), `platform_media` (imágenes subidas) e `platform_backups` (respaldos).
+Volúmenes: `platform_pgdata` (las dos bases), `platform_media` (imágenes guardadas en el CMS), `platform_images` (las de su servicio) e `platform_backups` (respaldos).
 
 ```sh
 docker compose ps                 # estado
@@ -69,6 +71,8 @@ docker compose down -v            # detener y BORRAR bases, imágenes y respaldo
 ### Para pasar a dominios reales
 
 Ponga delante un proxy con HTTPS y cambie en `.env` las direcciones públicas: `CMS_PUBLIC_URL`, `API_PUBLIC_URL` e `WEB_URL_EN/ES/PT`; después actualice la «Dirección pública» de cada sitio en el panel. Con `CMS_PUBLIC_URL` en `https://` la cookie de sesión pasa a ser segura. `SITE_INDEXABLE=true` abre la indexación de todos los mercados; `SITE_INDEXABLE_EN/ES/PT`, la de uno solo.
+
+Para que las imágenes que se suban vayan a su servicio, defina `IMAGES_PUBLIC_URL` (en local, `http://localhost:3005`). Pasos en [docs/OPERACION.md](docs/OPERACION.md#servicio-de-imágenes).
 
 ### Correo
 

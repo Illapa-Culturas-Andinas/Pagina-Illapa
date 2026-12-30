@@ -27,7 +27,7 @@ test('webs: la versión y su paquete se entregan solo con el secreto', async t =
   assert.equal((await call('release')).status, 404, 'sin paquete todavía')
   const manifest = { version: '0.1.0-main.7.abcdef1', sha256: 'a'.repeat(64) }
   await writeFile(path.join(directory, 'release.json'), JSON.stringify(manifest))
-  assert.deepEqual(await (await call('release')).json(), manifest)
+  assert.deepEqual(await (await call('release')).json(), { ...manifest, images: '' })
   assert.equal((await call('package')).status, 404, 'el aviso sin su archivo no sirve nada')
   await writeFile(path.join(directory, `webs-${manifest.version}.tar.gz`), 'contenido')
   const sent = await call('package')

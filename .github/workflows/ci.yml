@@ -103,6 +103,8 @@ jobs:
           for v in POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_READONLY_PASSWORD DB_API_PASSWORD PAYLOAD_SECRET INQUIRY_HASH_SECRET PLATFORM_TOKEN_SECRET REVALIDATE_SECRET CMS_READER_SECRET; do
             sed -i "s/^$v=$/$v=$(openssl rand -hex 32)/" .env
           done
+          # El recorrido prueba también el servicio de imágenes.
+          sed -i 's|^IMAGES_PUBLIC_URL=$|IMAGES_PUBLIC_URL=http://localhost:3005|' .env
           echo "SEED_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
           echo "SEED_EDITOR_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
       - name: Construir y arrancar
@@ -119,7 +121,7 @@ jobs:
           # El asistente, desde el commit que se publicará con esta versión.
           . infrastructure/release/asistente.env
           docker build --tag platform-assistant:local "$ASSISTANT_SOURCE"
-          for image in platform-cms:local platform-web:local platform-api:local platform-backup:local platform-assistant:local; do
+          for image in platform-cms:local platform-web:local platform-api:local platform-images:local platform-backup:local platform-assistant:local; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" image \
               --timeout 20m --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
           done

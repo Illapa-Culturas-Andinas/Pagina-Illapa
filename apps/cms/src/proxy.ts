@@ -10,6 +10,7 @@ export function proxy(request: NextRequest) {
   const nonce = newNonce()
   const development = process.env.NODE_ENV === 'development'
   const api = originOf(process.env.API_PUBLIC_URL)
+  const images = originOf(process.env.IMAGES_PUBLIC_URL)
   // Las webs conocidas al desplegar; un sitio creado después en el panel entra por `https:`.
   const webs = [process.env.WEB_URL_EN, process.env.WEB_URL_ES, process.env.WEB_URL_PT].map(originOf).filter(Boolean)
   const policy = [
@@ -17,7 +18,7 @@ export function proxy(request: NextRequest) {
     scriptSource(nonce, development),
     // El panel de Payload posiciona sus elementos con atributos de estilo.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${images ?? ''}`,
     "font-src 'self' data:",
     `connect-src 'self' ${api ?? ''}`,
     `frame-src 'self' https: ${webs.join(' ')}`,
