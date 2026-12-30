@@ -224,6 +224,7 @@ services:
       # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
       ASSISTANT_URL: ${ASSISTANT_URL:-}
       ASSISTANT_MESSAGE_LIMIT: ${ASSISTANT_MESSAGE_LIMIT:-60}
+      ASSISTANT_SUGGESTION_LIMIT: ${ASSISTANT_SUGGESTION_LIMIT:-300}
       # Días que se conservan las consultas ya entregadas; vacío, no se borran.
       INQUIRY_RETENTION_DAYS: ${INQUIRY_RETENTION_DAYS:-}
       INQUIRY_RATE_LIMIT: ${INQUIRY_RATE_LIMIT:-10}

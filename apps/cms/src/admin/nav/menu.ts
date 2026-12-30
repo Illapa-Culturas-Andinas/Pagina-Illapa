@@ -73,7 +73,6 @@ export function buildMenu({ text, isAdmin, site, templates, collections, globals
         ...collection('pages', 'pages', text.allPages),
         ...collection('categories', 'category'),
         ...collection('media', 'image'),
-        { id: 'assistant', label: text.assistant, href: '/admin/asistente', icon: 'assistant' },
       ],
     },
     {

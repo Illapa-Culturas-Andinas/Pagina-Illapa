@@ -5,8 +5,16 @@
     "version": "1.0.0",
     "description": "Asistente de contenidos del panel. La API es la única puerta al servicio del asistente: comprueba quién llama, deja constancia de cada uso y le pasa un permiso de minutos, emitido por el CMS, con el que el asistente solo puede leer páginas y guardar borradores en nombre de esa persona."
   },
-  "servers": [{ "url": "/" }],
-  "security": [{ "panelToken": [] }],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "panelToken": []
+    }
+  ],
   "paths": {
     "/v1/assistant/status": {
       "get": {
@@ -15,9 +23,17 @@
         "responses": {
           "200": {
             "description": "Estado",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Status" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
           },
-          "403": { "$ref": "#/components/responses/Error" }
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
@@ -28,12 +44,26 @@
         "responses": {
           "200": {
             "description": "Conversaciones",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Conversations" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversations"
+                }
+              }
+            }
           },
-          "403": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "503": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       },
       "post": {
@@ -42,18 +72,40 @@
         "responses": {
           "201": {
             "description": "Conversación creada",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Conversation" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
           },
-          "403": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "503": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
     "/v1/assistant/conversations/{id}/messages": {
       "parameters": [
-        { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       ],
       "get": {
         "operationId": "readConversationV1",
@@ -61,14 +113,32 @@
         "responses": {
           "200": {
             "description": "Conversación",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Thread" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thread"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/Error" },
-          "403": { "$ref": "#/components/responses/Error" },
-          "404": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "503": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       },
       "post": {
@@ -76,21 +146,95 @@
         "summary": "Enviar un mensaje y esperar la respuesta (puede tardar minutos)",
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Message" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Message"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "Conversación con la respuesta",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Thread" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thread"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/Error" },
-          "403": { "$ref": "#/components/responses/Error" },
-          "404": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
-          "429": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "503": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/assistant/suggestions": {
+      "post": {
+        "operationId": "suggestTextV1",
+        "summary": "Proponer el texto de un campo mientras se llena; no guarda nada",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Texto propuesto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     }
@@ -101,38 +245,68 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["enabled"],
-        "properties": { "enabled": { "type": "boolean" } }
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
       },
       "Conversation": {
         "type": "object",
         "required": ["id", "createdAt"],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "createdAt": { "type": "string" },
-          "preview": { "type": ["string", "null"], "description": "Comienzo del primer mensaje" }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "preview": {
+            "type": ["string", "null"],
+            "description": "Comienzo del primer mensaje"
+          }
         }
       },
       "Conversations": {
         "type": "object",
         "required": ["conversations"],
         "properties": {
-          "conversations": { "type": "array", "items": { "$ref": "#/components/schemas/Conversation" } }
+          "conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            }
+          }
         }
       },
       "Thread": {
         "type": "object",
         "required": ["id", "messages"],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "messages": {
             "type": "array",
             "items": {
               "type": "object",
               "required": ["role", "text"],
-              "properties": { "role": { "enum": ["user", "assistant"] }, "text": { "type": "string" } }
+              "properties": {
+                "role": {
+                  "enum": ["user", "assistant"]
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
             }
           },
-          "saved": { "type": "boolean", "description": "La respuesta guardó un borrador en el CMS" }
+          "saved": {
+            "type": "boolean",
+            "description": "La respuesta guardó un borrador en el CMS"
+          }
         }
       },
       "Message": {
@@ -140,8 +314,17 @@
         "additionalProperties": false,
         "required": ["text"],
         "properties": {
-          "text": { "type": "string", "minLength": 1, "maxLength": 8000, "pattern": "\\S" },
-          "pageId": { "type": "integer", "minimum": 1, "description": "Página sobre la que se trabaja" }
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "pattern": "\\S"
+          },
+          "pageId": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Página sobre la que se trabaja"
+          }
         }
       },
       "Error": {
@@ -158,9 +341,76 @@
               "rate_limited",
               "assistant_off",
               "assistant_failed",
+              "assistant_credit",
+              "assistant_key",
+              "assistant_overloaded",
               "timeout",
               "temporarily_unavailable"
             ]
+          }
+        }
+      },
+      "SuggestionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mode", "label", "language"],
+        "properties": {
+          "mode": {
+            "enum": ["complete", "write", "improve"],
+            "description": "Continuar lo escrito, redactar el campo o mejorar su texto"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Nombre del campo tal como lo ve quien escribe"
+          },
+          "language": {
+            "enum": ["es", "en", "pt"],
+            "description": "Idioma del mercado de la página"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "description": "Texto actual del campo"
+          },
+          "maxLength": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Límite de caracteres del campo"
+          },
+          "pageId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "context": {
+            "type": "array",
+            "maxItems": 40,
+            "description": "Otros textos de la página: de ahí salen los datos",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "text"],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              }
+            }
+          }
+        }
+      },
+      "Suggestion": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string"
           }
         }
       }
@@ -168,7 +418,13 @@
     "responses": {
       "Error": {
         "description": "Petición rechazada o asistente no disponible",
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {

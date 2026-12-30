@@ -57,6 +57,8 @@ services:
       <<: *agent-db
       ILLAPA_CMS_BASE_URL: http://cms:3001
       ILLAPA_LLM_MODEL: ${ASSISTANT_MODEL:-anthropic:claude-sonnet-5-5}
+      # Autocompletado de los campos; vacío, el modelo pequeño del mismo proveedor.
+      ILLAPA_SUGGESTION_MODEL: ${ASSISTANT_SUGGESTION_MODEL:-}
       ILLAPA_LLM_TEMPERATURE: ${ASSISTANT_TEMPERATURE:-0}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

@@ -35,7 +35,6 @@ test('menú: el editor no ve lo que es del administrador', () => {
     'pages',
     'categories',
     'media',
-    'assistant',
     'site-settings',
     'templates',
     'redirects',

@@ -28,12 +28,12 @@ pnpm --filter @platform/cms test
 
 ## Asistente de contenidos
 
-El panel incluye un chat (**Asistente**, `/admin/asistente`, y el botón **Revisar con el asistente** de cada página) con el agente de [illapa-agent](https://github.com/Illapa-Culturas-Andinas/Illapa-agent): corrige y mejora textos para SEO, completa campos vacíos y agrega filas (una pregunta frecuente, un día de itinerario) o componentes en páginas sin plantilla. Todo queda **como borrador**; publicar sigue siendo de una persona.
+El panel incluye un chat en una barra a la derecha (`src/admin/assistant`, botón **Asistente** de la cabecera) y propuestas en los campos de texto de cada página, con el agente de [illapa-agent](https://github.com/Illapa-Culturas-Andinas/Illapa-agent): corrige y mejora textos para SEO, completa campos vacíos y agrega filas (una pregunta frecuente, un día de itinerario) o componentes en páginas sin plantilla. Todo queda **como borrador**; publicar sigue siendo de una persona.
 
 - El chat del panel habla con la API de la plataforma (`/v1/assistant/...`, ver `apps/api`), que deja constancia de cada uso y es la única que llama al agente. `ASSISTANT_URL` se configura allí; sin ella, el chat aparece desactivado.
 - El agente **nunca recibe la sesión** de quien lo usa. Recibe un permiso (`src/assistant/delegation.ts`) que el CMS firma para esa sesión y que:
   - dura diez minutos;
-  - solo abre estas rutas: `GET /api/users/me`, `GET /api/pages`, `GET /api/pages/:id`, `POST /api/pages?draft=true`, `PATCH /api/pages/:id?draft=true`, `POST /api/pages/:id/copy`, `GET /api/assistant/schema` y `GET /api/assistant/options`;
+  - solo abre estas rutas: `GET /api/users/me`, `GET /api/pages`, `GET /api/pages/:id`, `POST /api/pages?draft=true`, `PATCH /api/pages/:id?draft=true`, `GET /api/assistant/schema` y `GET /api/assistant/options`;
   - solo guarda borradores (un intento de publicar con él se rechaza, también si la cuenta es de un administrador);
   - deja de valer cuando esa persona cierra sesión;
   - actúa con los permisos de esa persona: solo ve y edita las páginas de sus sitios.

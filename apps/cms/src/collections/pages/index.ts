@@ -310,7 +310,7 @@ export const Pages: CollectionConfig = {
     {
       name: 'assistant',
       type: 'ui',
-      admin: { position: 'sidebar', components: { Field: '/admin/pages/AssistantButton#AssistantButton' } },
+      admin: { position: 'sidebar', components: { Field: '/admin/assistant/PageAssistant#PageAssistant' } },
     },
     // Enlaza la misma página en los distintos sitios (la fija la copia entre sitios).
     { name: 'translationKey', type: 'text', index: true, admin: { hidden: true } },

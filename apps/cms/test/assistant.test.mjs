@@ -19,7 +19,6 @@ test('el permiso del asistente solo abre sus rutas, y solo guarda borradores', (
     ['GET', '/assistant/schema', false],
     ['GET', '/assistant/options', false],
     ['POST', '/pages', true],
-    ['POST', '/pages/12/copy', false], // la copia nace siempre como borrador
     ['PATCH', '/pages/12', true],
   ]
   for (const [method, path, draft] of allowed)
@@ -31,6 +30,7 @@ test('el permiso del asistente solo abre sus rutas, y solo guarda borradores', (
     ['POST', '/pages', false],
     ['POST', '/pages/12', true],
     ['POST', '/pages/12/duplicate', true],
+    ['POST', '/pages/12/copy', false], // cada mercado escribe su página: el asistente no copia
     ['POST', '/pages/copy', true],
     ['GET', '/pages/12/versions', true],
     ['GET', '/pages/versions', true],
