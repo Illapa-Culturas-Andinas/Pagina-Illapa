@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Corregido: en un alojamiento aparte, las webs no mostraban las imágenes con dirección de origen (`HOSTING_IMAGE_SOURCES`, `docs/OPERACION.md`).
 - `correcciones.json` también cambia títulos para buscadores de páginas que ya están (`titles`), y al unir idiomas se corrigen los enlaces a listados y a direcciones `/en/` con redirección propia (`docs/MIGRACION.md`).
 - El importador une las páginas que un mercado ya tenía con su versión traída en otros idiomas y cambia sus enlaces al sitio anterior (`WORDPRESS_LINK`, `docs/MIGRACION.md`).
 - El flujo «Contenido de WordPress» carga en el CMS de producción los idiomas que falten, con respaldo previo y un informe antes de escribir (`docs/MIGRACION.md`).
