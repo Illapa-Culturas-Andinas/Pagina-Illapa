@@ -1,0 +1,67 @@
+name: Contenido de WordPress
+
+# Trae al CMS de producción las páginas publicadas en WordPress (docs/MIGRACION.md). Solo a mano.
+on:
+  workflow_dispatch:
+    inputs:
+      locales:
+        description: Idiomas, separados por comas
+        required: true
+        default: es,pt
+      sites:
+        description: Sitios que se crean si faltan
+        default: illapa-es=https://es.illapa.com illapa-pt=https://pt.illapa.com
+      dry_run:
+        description: Solo el informe, sin escribir nada
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Nunca a la vez que una publicación: recrea el CMS a mitad de la carga.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.29.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Copiar lo publicado en WordPress
+        run: |
+          mkdir -p "$RUNNER_TEMP/copia"
+          pnpm --filter @platform/cms wordpress:snapshot https://illapa.com "$RUNNER_TEMP/copia" "$GITHUB_WORKSPACE/infrastructure/content/redirecciones.csv"
+          cp infrastructure/content/correcciones.json "$RUNNER_TEMP/copia/"
+      - name: Importar en el CMS
+        env:
+          CONTENT_LOCALES: ${{ inputs.locales }}
+          CONTENT_SITES: ${{ inputs.sites }}
+          CONTENT_DRY_RUN: ${{ inputs.dry_run }}
+          SSH_HOST: ${{ vars.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ vars.PRODUCTION_SSH_USER }}
+          SSH_KNOWN_HOSTS: ${{ vars.PRODUCTION_SSH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          SSH_PATH: /srv/illapa
+        run: CONTENT_COPY="$RUNNER_TEMP/copia" sh infrastructure/content/import.sh
+      - name: Resumen
+        if: always()
+        run: |
+          informe="$RUNNER_TEMP/copia/informe.json"
+          [ ! -s "$informe" ] || node -e '
+            const { planned, totals, kinds, problems } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
+            const failed = problems.filter(p => p.kind === "no-importada").slice(0, 20)
+            console.log(JSON.stringify({ planned, totals, kinds, failed }, null, 2))' "$informe"
