@@ -62,3 +62,20 @@ export const revokeKeysOnUserChange: CollectionAfterChangeHook<Person> = ({ doc,
 /** En las cuentas: al eliminarlas. */
 export const revokeKeysOnUserDelete: CollectionAfterDeleteHook<Person> = ({ id, req }) =>
   inBackground(req.payload, revokeLostKeys(req.payload, [id]))
+
+/** En las áreas: si sus personas dejan de ser programadores. */
+export const revokeKeysOnAreaChange: CollectionAfterChangeHook<{ id: Id; usesApi?: unknown }> = async args => {
+  const { doc, previousDoc, req } = args
+  if (doc.usesApi || !previousDoc?.usesApi) return
+  const { docs } = await req.payload.find({
+    collection: 'users',
+    where: { area: { equals: doc.id } },
+    req,
+    overrideAccess: true,
+    depth: 0,
+    pagination: false,
+    select: { role: true },
+  })
+  const ids = docs.map(({ id }) => id)
+  inBackground(req.payload, revokeLostKeys(req.payload, ids))
+}

@@ -306,6 +306,14 @@ html[data-theme='dark'] {
   font-size: 0.8125rem;
   text-align: end;
 }
+.cms-home__team li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+}
+.cms-home__team li > span:first-of-type {
+  overflow: hidden;
+  color: var(--theme-elevation-700);
+  text-overflow: ellipsis;
+}
 .cms-home__more {
   padding-top: 0.75rem;
   border-top: 1px solid var(--theme-elevation-100);
@@ -654,6 +662,9 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   padding: 1rem 1.25rem;
   border: 1px solid var(--theme-elevation-150);
   border-radius: var(--style-radius-m);
+}
+.cms-keys__new + p {
+  margin-top: 1.5rem;
 }
 .cms-keys__new summary {
   font-weight: 600;

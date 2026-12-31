@@ -5,7 +5,7 @@ import {
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
 } from 'payload'
-import { idOf, isAdmin } from '../../shared/access.ts'
+import { idOf, managesPeople } from '../../shared/access.ts'
 import { actsAsAssistant } from '../../assistant/delegation.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
@@ -15,12 +15,12 @@ import { composed } from './compose.ts'
 
 const system = { skipActivity: true } // trabajo del sistema: no es una acción de la persona
 
-/** Política de publicación del sitio: si exige aprobación, solo un administrador publica. */
+/** Política de publicación del sitio: si exige aprobación, publica un administrador o un jefe de área. */
 export const requireApproval: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
   if (data._status !== 'published') return data
   // El asistente nunca publica, tampoco en nombre de un administrador.
   if (actsAsAssistant(req)) throw new APIError(say(req, errors.assistantDraftsOnly), 403)
-  if (isAdmin(req.user)) return { ...data, reviewRequested: false } // publicada: ya no está pendiente
+  if (managesPeople(req.user)) return { ...data, reviewRequested: false } // publicada: ya no está pendiente
   if (!req.user) return data // trabajo del sistema (siembra, publicación programada)
   const site = idOf(data.site ?? originalDoc?.site)
   const policy = site

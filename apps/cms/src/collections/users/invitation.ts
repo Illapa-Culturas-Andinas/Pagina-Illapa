@@ -11,12 +11,12 @@ import {
   type PayloadRequest,
 } from 'payload'
 import { brandName, cmsPublicUrl } from '../../shared/brand.ts'
+import { outranks } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { json } from '../../shared/http.ts'
 import { type Label, say } from '../../shared/i18n.ts'
 import { clientKey, withinLimit } from '../../shared/rateLimit.ts'
 import { completeChange, noPendingEmail, pendingChange } from './emailChange.ts'
-import { outranks } from './hierarchy.ts'
 
 /**
  * Cada persona crea su contraseña. Quien da de alta una cuenta solo escribe su nombre, su correo y su

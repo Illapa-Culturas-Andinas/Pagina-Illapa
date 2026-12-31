@@ -1,7 +1,7 @@
 // Recorrido de extremo a extremo contra la plataforma en marcha y sembrada (docker compose up + seed).
 //   SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… SEED_EDITOR_EMAIL=… SEED_EDITOR_PASSWORD=… \
 //     node --test apps/cms/test/platform.integration.mjs
-// Demuestra lo que la plataforma promete: dos roles, sitios aislados, borradores privados,
+// Demuestra lo que la plataforma promete: tres roles, sitios aislados, borradores privados,
 // plantillas que se propagan y componentes con datos propios en cada página.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
@@ -1146,6 +1146,101 @@ test('jerarquía: solo el principal toca a otros administradores, y a él nadie 
     assert.equal((await users(token, 'PATCH', ed.id, { name: 'Editado' })).status, 200)
     assert.equal((await users(token, 'DELETE', ed.id)).status, 200, 'elimina editores')
     assert.equal((await users(admin.token, 'DELETE', third.id)).status, 200, 'el principal elimina administradores')
+  } finally {
+    await clean()
+  }
+})
+
+test('áreas: el jefe gestiona a los editores de la suya, y nada fuera de ella', async () => {
+  const password = 'clave-larga-de-prueba-areas'
+  const mail = name => `${name}.area@example.test`
+  const people = ['jefa', 'jefe2', 'ana', 'intruso', 'ajeno', 'admin2'].map(mail)
+  const names = ['Prueba Marketing', 'Prueba Ventas']
+  const { token } = admin
+  const users = (as, method, id, body) => call(`/api/users/${id}?depth=0`, { token: as, method, body })
+  const add = (as, name, more = {}) =>
+    call('/api/users?depth=0', { token: as, method: 'POST', body: { name, email: mail(name), password, ...more } })
+  const enter = async name =>
+    (await call('/api/users/login', { method: 'POST', body: { email: mail(name), password } })).json.token
+  const clean = async () => {
+    for (const [collection, where] of [
+      ['users', `where[email][in]=${people}`],
+      ['areas', `where[name][in]=${encodeURIComponent(names)}`],
+    ])
+      for (const { id } of (await call(`/api/${collection}?${where}&depth=0&limit=50`, { token })).json.docs)
+        await call(`/api/${collection}/${id}`, { token, method: 'DELETE' })
+  }
+  await clean()
+  try {
+    const [es, pt, en] = [sites['illapa-es'], sites['illapa-pt'], sites['illapa-en']]
+    const area = async (name, list) =>
+      (await call('/api/areas?depth=0', { token, method: 'POST', body: { name, sites: list } })).json.doc
+    const marketing = await area(names[0], [es, pt])
+    const sales = await area(names[1], [en])
+    assert.ok(marketing.id && sales.id)
+
+    // El administrador nombra a los jefes: hace falta un área, y trabajan en todos sus sitios.
+    assert.equal((await add(token, 'jefa', { role: 'lead' })).status, 400, 'un jefe sin área')
+    const jefa = (await add(token, 'jefa', { role: 'lead', area: marketing.id, sites: [en] })).json.doc
+    assert.deepEqual(jefa.sites, [es, pt])
+    const jefe2 = (await add(token, 'jefe2', { role: 'lead', area: marketing.id })).json.doc
+    const ajeno = (await add(token, 'ajeno', { role: 'editor', area: sales.id })).json.doc
+    const admin2 = (await add(token, 'admin2', { role: 'admin', area: marketing.id })).json.doc
+    assert.equal(admin2.area ?? null, null, 'un administrador global no es de ningún área')
+    const lead = await enter('jefa')
+
+    // Lo que da de alta es un editor de su área, pida lo que pida.
+    const ana = (await add(lead, 'ana')).json.doc
+    assert.deepEqual([ana.role, ana.area, ana.sites], ['editor', marketing.id, [es, pt]])
+    const sneaky = (await add(lead, 'intruso', { role: 'admin', principal: true, area: sales.id, sites: [en, pt] }))
+      .json.doc
+    assert.deepEqual([sneaky.role, sneaky.principal, sneaky.area, sneaky.sites], ['editor', false, marketing.id, [pt]])
+
+    // Ve a las personas de su área y a nadie más.
+    const seen = (await call('/api/users?depth=0&limit=100', { token: lead })).json.docs.map(({ id }) => id)
+    assert.deepEqual(seen.sort(), [jefa.id, jefe2.id, ana.id, sneaky.id].sort())
+
+    // Gestiona a sus editores; a otros jefes, a otras áreas y a los administradores, no.
+    assert.equal((await users(lead, 'PATCH', ana.id, { name: 'Ana María' })).status, 200)
+    const raised = (await users(lead, 'PATCH', ana.id, { role: 'admin', area: sales.id, sites: [en] })).json.doc
+    assert.deepEqual([raised.role, raised.area, raised.sites], ['editor', marketing.id, [es, pt]])
+    for (const { id } of [jefe2, ajeno, admin2, admin.user]) {
+      assert.ok([403, 404].includes((await users(lead, 'PATCH', id, { name: 'x' })).status))
+      assert.ok([403, 404].includes((await users(lead, 'DELETE', id)).status))
+      assert.equal((await call(`/api/users/${id}/totp/reset`, { token: lead, method: 'POST', body: {} })).status, 403)
+    }
+    assert.equal((await call(`/api/users/${ana.id}/totp/reset`, { token: lead, method: 'POST', body: {} })).status, 200)
+    const self = (await users(lead, 'PATCH', jefa.id, { role: 'admin', area: sales.id, sites: [en] })).json.doc
+    assert.deepEqual([self.role, self.area, self.sites], ['lead', marketing.id, [es, pt]], 'ni se asciende a sí misma')
+
+    // No es administradora global: ni áreas, ni sitios nuevos, ni actividad de los demás.
+    assert.equal(
+      (await call(`/api/areas/${marketing.id}`, { token: lead, method: 'PATCH', body: { name: 'x' } })).status,
+      403,
+    )
+    assert.equal(
+      (await call('/api/areas', { token: lead, method: 'POST', body: { name: 'x', sites: [en] } })).status,
+      403,
+    )
+    assert.equal((await call('/api/areas', { token: lead })).json.docs.length, 1)
+    assert.equal((await call('/api/activity', { token: lead })).status, 403)
+    assert.equal((await call('/api/sites?limit=50', { token: lead })).json.docs.length, 2)
+    const worker = await enter('ana')
+    assert.equal((await add(worker, 'x')).status, 403, 'un editor no añade a nadie')
+    assert.deepEqual(
+      (await call('/api/users', { token: worker })).json.docs.map(({ id }) => id),
+      [ana.id],
+    )
+
+    // Quitarle un sitio al área se lo quita a su gente; con personas dentro no se puede borrar.
+    await call(`/api/areas/${marketing.id}`, { token, method: 'PATCH', body: { sites: [es] } })
+    for (const { id } of [jefa, ana, sneaky]) assert.deepEqual((await users(token, 'GET', id)).json.sites, [es])
+    assert.equal((await call(`/api/areas/${marketing.id}`, { token, method: 'DELETE' })).status, 409)
+
+    // Al bajar de jefa a editora deja de gestionar, también con la sesión ya abierta.
+    assert.equal((await users(token, 'PATCH', jefa.id, { role: 'editor' })).status, 200)
+    assert.equal((await users(lead, 'PATCH', ana.id, { name: 'x' })).status, 403)
+    assert.equal((await users(admin.token, 'DELETE', jefe2.id)).status, 200)
   } finally {
     await clean()
   }

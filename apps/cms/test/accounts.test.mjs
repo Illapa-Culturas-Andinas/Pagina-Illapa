@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import {
   assignPrincipal,
+  createAccount,
   deleteAccount,
   ensurePrincipal,
-  outranks,
   protectAccounts,
+  readAccount,
   updateAccount,
 } from '../src/collections/users/hierarchy.ts'
+import { Areas } from '../src/collections/areas/index.ts'
+import { eligibleSites, fitArea } from '../src/collections/users/area.ts'
 import {
   discardPassword,
   inviteAccount,
@@ -17,10 +20,16 @@ import {
 } from '../src/collections/users/invitation.ts'
 import { emailChangeEndpoints, emailFields, emailOnlyByLink } from '../src/collections/users/emailChange.ts'
 import { checkMailDomain, receivesMail, requireMailboxProof } from '../src/collections/users/mailbox.ts'
+import { requireApproval } from '../src/collections/pages/hooks.ts'
+import { outranks } from '../src/shared/access.ts'
+import { platformToken } from '../src/shared/platform.ts'
 
 const principal = { id: 1, role: 'admin', principal: true, email: 'dueno@example.test' }
 const admin = { id: 2, role: 'admin', email: 'admin@example.test' }
 const editor = { id: 3, role: 'editor', email: 'editor@example.test' }
+// En la sesión, el área llega como documento.
+const lead = { id: 4, role: 'lead', area: { id: 7 }, sites: [1, 2], email: 'jefa@example.test' }
+const member = { id: 5, role: 'editor', area: 7, sites: [1] }
 
 const before = { ...process.env }
 beforeEach(() => {
@@ -34,17 +43,103 @@ afterEach(() => {
 test('permisos: el principal gestiona a todos; un administrador, a los editores y a sí mismo', () => {
   const may = (rule, user) => rule({ req: { user } })
   assert.equal(may(updateAccount, principal), true)
-  assert.deepEqual(may(updateAccount, admin), { or: [{ role: { equals: 'editor' } }, { id: { equals: 2 } }] })
+  assert.deepEqual(may(updateAccount, admin), { or: [{ role: { in: ['lead', 'editor'] } }, { id: { equals: 2 } }] })
   assert.deepEqual(may(updateAccount, editor), { id: { equals: 3 } })
   assert.equal(may(updateAccount, null), false)
   assert.equal(may(deleteAccount, principal), true)
-  assert.deepEqual(may(deleteAccount, admin), { role: { equals: 'editor' } })
+  assert.deepEqual(may(deleteAccount, admin), { role: { in: ['lead', 'editor'] } })
   assert.equal(may(deleteAccount, editor), false)
   assert.equal(outranks(principal, admin), true)
   assert.equal(outranks(admin, editor), true)
   assert.equal(outranks(admin, principal), false)
   assert.equal(outranks(admin, { ...admin, id: 9 }), false)
   assert.equal(outranks(editor, editor), false)
+})
+
+test('permisos: un jefe de área gestiona a los editores de la suya y ve a toda su gente', () => {
+  const may = (rule, user) => rule({ req: { user } })
+  const mine = { and: [{ role: { equals: 'editor' } }, { area: { equals: 7 } }] }
+  assert.deepEqual(may(updateAccount, lead), { or: [mine, { id: { equals: 4 } }] })
+  assert.deepEqual(may(deleteAccount, lead), mine)
+  assert.deepEqual(may(readAccount, lead), { or: [{ area: { equals: 7 } }, { id: { equals: 4 } }] })
+  assert.deepEqual(may(readAccount, member), { id: { equals: 5 } })
+  assert.equal(may(readAccount, admin), true)
+  assert.equal(may(readAccount, null), false)
+  assert.deepEqual(
+    [principal, admin, lead, editor, null].map(user => may(createAccount, user)),
+    [true, true, true, false, false],
+  )
+
+  assert.equal(outranks(lead, member), true)
+  assert.equal(outranks(admin, lead), true)
+  for (const target of [lead, { ...lead, id: 9 }, { ...member, area: 8 }, editor, admin, principal])
+    assert.equal(outranks(lead, target), false)
+  const orphan = { ...lead, area: null }
+  assert.equal(outranks(orphan, editor), false, 'sin área no manda sobre quien tampoco la tiene')
+  assert.equal(may(deleteAccount, orphan), false)
+  assert.equal(may(createAccount, orphan), false)
+})
+
+test('cada cuenta encaja en su área', async () => {
+  const payload = { findByID: async ({ id }) => ({ id, sites: id === 7 ? [1, 2] : [{ id: 3 }] }) }
+  const t = key => key
+  const fit = (data, { user = admin, originalDoc } = {}) =>
+    fitArea({
+      data,
+      originalDoc,
+      operation: originalDoc ? 'update' : 'create',
+      req: { user, payload, t, i18n: { t, language: 'es' } },
+    })
+  const forced = await fit({ role: 'admin', area: 8, sites: [2, 3] }, { user: lead })
+  assert.deepEqual(forced, { role: 'editor', area: 7, sites: [2] }, 'un jefe solo da de alta editores suyos')
+  assert.deepEqual((await fit({}, { user: lead })).sites, [1, 2], 'sin elegir sitios, todos')
+  assert.deepEqual((await fit({ role: 'lead', area: 7, sites: [1] })).sites, [1, 2], 'el jefe, siempre todos')
+  await assert.rejects(fit({ role: 'lead' }), { status: 400 })
+  assert.equal((await fit({ role: 'admin' }, { originalDoc: lead })).area, null)
+  assert.deepEqual(await fit({ role: 'editor', sites: [9] }), { role: 'editor', sites: [9] }, 'sin área, como antes')
+  assert.deepEqual((await fit({ area: 8 }, { originalDoc: member })).sites, [3], 'al cambiar de área')
+  assert.deepEqual((await fit({ name: 'x' }, { originalDoc: member })).sites, [1])
+  assert.equal(await fit(undefined), undefined)
+
+  const eligible = (user, data) => eligibleSites({ data, req: { user, payload } })
+  assert.deepEqual(await eligible(lead, { area: 8 }), { id: { in: [1, 2] } })
+  assert.deepEqual(await eligible(admin, { area: 8 }), { id: { in: [3] } })
+  assert.equal(await eligible(admin, {}), true)
+})
+
+test('áreas: cada persona ve la suya, y un cambio de sitios llega a su gente o no se guarda', async () => {
+  const read = user => Areas.access.read({ req: { user } })
+  assert.equal(read(admin), true)
+  assert.deepEqual(read(member), { id: { equals: 7 } })
+  assert.deepEqual(read(editor), { id: { equals: 0 } })
+  assert.equal(read(null), false)
+
+  const refit = Areas.hooks.afterChange.find(({ name }) => name === 'refitPeople')
+  const run = async (operation, errors = []) => {
+    const calls = []
+    const context = {}
+    const update = async args => {
+      calls.push([args.collection, args.where, args.req.context.skipActivity])
+      return { docs: [], errors }
+    }
+    const result = refit({ doc: { id: 7 }, operation, req: { context, payload: { update } } })
+    await result.finally(() => assert.equal(context.skipActivity, undefined, 'el cambio del área sí se registra'))
+    return calls
+  }
+  assert.deepEqual(await run('update'), [['users', { area: { equals: 7 } }, true]])
+  assert.deepEqual(await run('create'), [])
+  await assert.rejects(run('update', [{ message: 'no' }]))
+})
+
+test('un jefe aprueba páginas, pero para la API no es administrador', async () => {
+  const site = { findByID: async () => ({ requireReview: true }) }
+  const publish = user => requireApproval({ data: { _status: 'published', site: 1 }, req: { user, payload: site } })
+  assert.equal((await publish(lead)).reviewRequested, false)
+  await assert.rejects(publish(member), { status: 403 })
+
+  process.env.PLATFORM_TOKEN_SECRET = 's'.repeat(40)
+  const role = user => JSON.parse(Buffer.from(platformToken(user).split('.')[1], 'base64url')).role
+  assert.deepEqual([admin, lead, member].map(role), ['admin', 'editor', 'editor'])
 })
 
 /** Usuarios en memoria, con lo justo de la API local de Payload. */

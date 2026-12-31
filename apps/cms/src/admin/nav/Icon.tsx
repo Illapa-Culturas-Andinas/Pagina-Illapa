@@ -17,6 +17,7 @@ const paths: Record<IconName, string> = {
   redirect: 'M4 18v-4a5 5 0 0 1 5-5h11M16 5l4 4-4 4',
   site: 'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   users: 'M9 5a3.5 3.5 0 1 0 .01 0M3 20c0-4 2.5-6 6-6s6 2 6 6M16 5.500a3 3 0 0 1 0 6M18 14.500c2 .8 3 2.7 3 5.5',
+  area: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
   activity: 'M3 12h4l3-8 4 16 3-8h4',
   key: 'M8 11a4 4 0 1 0 .01 0M11 12l9-9M16 7l3 3M13.500 9.500l2 2',

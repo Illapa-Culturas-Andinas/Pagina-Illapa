@@ -1,6 +1,6 @@
 import { readSmtp } from '@platform/kernel/smtp'
 import type { UIFieldServerProps } from 'payload'
-import { outranks } from '../../collections/users/hierarchy'
+import { type Account, outranks } from '../../shared/access'
 import { EmailChangeForm } from './EmailChangeForm'
 
 /** Correo que falta confirmar, si su enlace sigue vigente. */
@@ -14,6 +14,6 @@ const waiting = (data: UIFieldServerProps['data']) =>
 export function EmailChange({ data, id, operation, user }: UIFieldServerProps) {
   if (!readSmtp() || !user || !id || operation === 'create') return null
   const own = String(user.id) === String(id)
-  if (!own && !(data?.emailVerifiedAt && outranks(user, { id, role: data.role as 'admin' | 'editor' }))) return null
+  if (!own && !(data?.emailVerifiedAt && outranks(user, data as Account))) return null
   return <EmailChangeForm id={String(id)} own={own} byApp={Boolean(data?.totpEnabled)} pending={waiting(data)} />
 }

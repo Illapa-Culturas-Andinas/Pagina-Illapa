@@ -1,6 +1,6 @@
 import { readSmtp } from '@platform/kernel/smtp'
 import type { UIFieldServerProps } from 'payload'
-import { outranks } from '../../collections/users/hierarchy'
+import { type Account, outranks } from '../../shared/access'
 import { InviteOnCreate, SendLink } from './InvitationActions'
 
 /**
@@ -10,7 +10,6 @@ import { InviteOnCreate, SendLink } from './InvitationActions'
 export function Invitation({ data, id, operation, user }: UIFieldServerProps) {
   if (!readSmtp() || !user) return null
   if (operation === 'create') return <InviteOnCreate />
-  const target = { id: id ?? '', role: data?.role as 'admin' | 'editor' }
-  if (!id || String(user.id) === String(id) || !outranks(user, target)) return null
+  if (!id || String(user.id) === String(id) || !outranks(user, data as Account)) return null
   return <SendLink id={String(id)} pending={!data?.emailVerifiedAt} />
 }

@@ -1,3 +1,4 @@
+import { readSmtp } from '@platform/kernel/smtp'
 import type { Site } from '../../payload-types'
 import Link from 'next/link'
 import type { AdminViewServerProps, Where } from 'payload'
@@ -71,7 +72,7 @@ async function ChooseSite({ session: { req, text } }: { session: Session }) {
 }
 
 async function SiteHome({ session, site }: { session: Session; site: Site }) {
-  const { req, language, text, isAdmin } = session
+  const { req, language, text, isAdmin, managesPeople } = session
   // Una página recién abierta y aún sin título no es trabajo pendiente.
   const named: Where = { and: [{ site: { equals: site.id } }, { title: { exists: true } }] }
   const pages = (extra: Where, limit: number) =>
@@ -142,6 +143,14 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
               {text.newImage}
             </Link>
           </li>
+          {managesPeople && (
+            <li>
+              <Link prefetch={false} href="/admin/collections/users/create">
+                <Icon name="users" />
+                {text.newPerson}
+              </Link>
+            </li>
+          )}
         </ul>
       </section>
 
@@ -160,7 +169,7 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
             </Suspense>
           )}
         </ul>
-        {isAdmin && review.docs.length > 0 && rows(review.docs)}
+        {managesPeople && review.docs.length > 0 && rows(review.docs)}
       </section>
 
       <section>
@@ -172,7 +181,50 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
           </Link>
         </p>
       </section>
+
+      {managesPeople && !isAdmin && <Team session={session} />}
     </>
+  )
+}
+
+/** Para un jefe de área: su gente, y quién no ha entrado todavía. */
+async function Team({ session: { req, text } }: { session: Session }) {
+  const { docs, totalDocs } = await req.payload.find({
+    collection: 'users',
+    req,
+    overrideAccess: false,
+    depth: 0,
+    limit: 8,
+    sort: 'name',
+    where: { id: { not_equals: req.user!.id } },
+    select: { name: true, email: true, role: true, emailVerifiedAt: true },
+  })
+  return (
+    <section>
+      <h2>{text.team}</h2>
+      {docs.length ? (
+        <ul className="cms-home__pages cms-home__team">
+          {docs.map(person => (
+            <li key={person.id}>
+              <Link prefetch={false} href={`/admin/collections/users/${person.id}`}>
+                {person.name}
+              </Link>
+              <span>{person.role === 'lead' ? text.lead : person.email}</span>
+              {readSmtp() && !person.emailVerifiedAt && <span className="cms-status">{text.personPending}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{text.teamEmpty}</p>
+      )}
+      {totalDocs > docs.length && (
+        <p className="cms-home__more">
+          <Link prefetch={false} href="/admin/collections/users">
+            {text.teamAll} ({totalDocs})
+          </Link>
+        </p>
+      )}
+    </section>
   )
 }
 

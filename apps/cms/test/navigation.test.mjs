@@ -7,7 +7,12 @@ import { activeItem, buildMenu } from '../src/admin/nav/menu.ts'
 import { filterValue, newPageUrl, pagesUrl } from '../src/admin/shared/listFilter.ts'
 import { messagesFor } from '../src/admin/shared/messages.ts'
 import { apiAccess } from '../src/shared/access.ts'
-import { revokeKeysOnUserChange, revokeKeysOnUserDelete, revokeLostKeys } from '../src/shared/apiKeys.ts'
+import {
+  revokeKeysOnAreaChange,
+  revokeKeysOnUserChange,
+  revokeKeysOnUserDelete,
+  revokeLostKeys,
+} from '../src/shared/apiKeys.ts'
 import { platformToken } from '../src/shared/platform.ts'
 import { templateFromQuery } from '../src/collections/pages/compose.ts'
 
@@ -23,7 +28,7 @@ const menu = options =>
       { id: 7, key: 'tour' },
       { id: 9, key: 'blog' },
     ],
-    collections: [...content, entity('users')],
+    collections: [...content, entity('areas'), entity('users')],
     globals: [entity('settings')],
     ...options,
   })
@@ -32,7 +37,7 @@ const params = url => new URLSearchParams(url.split('?')[1] ?? '')
 
 test('menú: el editor no ve lo que es del administrador', () => {
   const admin = ids(menu())
-  for (const id of ['inquiries', 'claims', 'sites', 'users', 'keys', 'uses', 'global-settings'])
+  for (const id of ['inquiries', 'claims', 'sites', 'areas', 'users', 'keys', 'uses', 'global-settings'])
     assert.ok(admin.includes(id), id)
   const editor = menu({ isAdmin: false, usesApi: false, collections: content, globals: [] })
   assert.deepEqual(ids(editor), [
@@ -47,6 +52,10 @@ test('menú: el editor no ve lo que es del administrador', () => {
     'redirects',
   ])
   assert.ok(editor.every(group => group.items.length))
+
+  const lead = menu({ isAdmin: false, usesApi: false, collections: [...content, entity('users')], globals: [] })
+  assert.deepEqual(ids(lead), [...ids(editor), 'users'], 'un jefe de área ve además a su equipo')
+  assert.equal(lead.at(-1).items[0].label, 'Mi equipo')
 })
 
 test('claves de la API: el administrador gestiona todas y un programador, las suyas', () => {
@@ -84,7 +93,11 @@ test('claves de la API: quien deja de programar pierde las suyas', async t => {
   })
   const people = { 1: { role: 'editor', area: { usesApi: true } }, 2: { role: 'editor', area: { usesApi: false } } }
   const failures = []
-  const payload = { findByID: async ({ id }) => people[id] ?? null, logger: { error: said => failures.push(said) } }
+  const payload = {
+    findByID: async ({ id }) => people[id] ?? null,
+    find: async () => ({ docs: [{ id: 6 }] }),
+    logger: { error: said => failures.push(said) },
+  }
   await revokeLostKeys(payload, [1, 2, 3])
   assert.deepEqual(asked, ['DELETE /v1/keys/of/2', 'DELETE /v1/keys/of/2', 'DELETE /v1/keys/of/3'])
 
@@ -95,9 +108,26 @@ test('claves de la API: quien deja de programar pierde las suyas', async t => {
   saved({ id: 2, role: 'editor', area: { id: 7 } }, { id: 2, role: 'editor', area: 7 })
   saved({ id: 4, role: 'editor', area: 8 }, { id: 4, role: 'editor', area: 7 })
   revokeKeysOnUserDelete({ id: 5, req: { payload } })
+  const area = (now, before) =>
+    revokeKeysOnAreaChange({ doc: { id: 9, usesApi: now }, previousDoc: { usesApi: before }, req: { payload } })
+  await area(true, true)
+  await area(true, false)
+  await area(false, true)
   await new Promise(resolve => setTimeout(resolve, 600))
-  assert.deepEqual(asked.slice(1).sort(), ['DELETE /v1/keys/of/4', 'DELETE /v1/keys/of/5'])
+  assert.deepEqual(
+    asked.slice(1).sort(),
+    [4, 5, 6].map(id => `DELETE /v1/keys/of/${id}`),
+  )
   assert.deepEqual(failures, [])
+})
+
+test('uso de la API: cada aviso dice cuántas veces, en los tres idiomas', () => {
+  const kinds = ['guessing', 'ended_in_use', 'denied', 'limited', 'bulk_leads', 'many_origins']
+  for (const language of ['es', 'en', 'pt']) {
+    const { signalKinds } = messagesFor(language)
+    assert.deepEqual(Object.keys(signalKinds), kinds)
+    for (const kind of kinds) assert.match(signalKinds[kind](37), /\b37\b/)
+  }
 })
 
 test('menú: solo enlaza lo que existe y nada visible queda sin entrada', () => {

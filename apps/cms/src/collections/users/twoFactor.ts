@@ -8,11 +8,11 @@ import {
 } from 'payload'
 import { readSmtp } from '@platform/kernel/smtp'
 import { brandName } from '../../shared/brand.ts'
+import { outranks } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
 import { generateSecret, otpauthUri, seal, unseal, verifyTotp } from '../../shared/totp.ts'
 import { checkCode, sendCode } from './emailCode.ts'
-import { outranks } from './hierarchy.ts'
 
 /**
  * Verificación en dos pasos de una cuenta. La activa cada persona desde «Mi cuenta», con su

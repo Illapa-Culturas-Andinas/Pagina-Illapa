@@ -14,7 +14,7 @@ import { publishedImage } from '../src/shared/imageStore.ts'
 import { urlNames } from '../src/shared/images.ts'
 import edge from '../../../infrastructure/cloudflare/imagenes.js'
 import { activeSite, cookieSite } from '../src/shared/activeSite.ts'
-import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/shared/access.ts'
+import { adminOnly, idOf, inMySites } from '../src/shared/access.ts'
 import { arrange, slotsOf } from '../src/collections/pages/composition.ts'
 import {
   categoryPath,
@@ -156,20 +156,21 @@ test('el enlace de vista previa no cambia mientras se edita', () => {
   assert.ok(expires - start <= 2 * 60 * 60 * 1000, 'y como mucho dos')
 })
 
-test('dos roles: el administrador lo ve todo; el editor, solo sus sitios', () => {
+test('el administrador lo ve todo; el jefe de área y el editor, solo sus sitios', () => {
   const admin = { req: { user: { id: 1, role: 'admin' } } },
     editor = { req: { user: { id: 2, role: 'editor', sites: [3, { id: 4 }] } } },
     anonymous = { req: { user: null } }
   assert.equal(adminOnly(admin), true)
   assert.equal(adminOnly(editor), false)
+  assert.equal(adminOnly({ req: { user: { id: 3, role: 'lead', area: 1 } } }), false)
   assert.equal(adminOnly(anonymous), false)
   assert.equal(inMySites(admin), true)
   assert.deepEqual(inMySites(editor), { site: { in: [3, 4] } })
+  assert.deepEqual(inMySites({ req: { user: { id: 3, role: 'lead', area: 1, sites: [3] } } }), { site: { in: [3] } })
   assert.equal(inMySites(anonymous), false)
   assert.equal(idOf({ id: 7 }), 7)
   assert.equal(idOf(7), 7)
   assert.equal(idOf(null), null)
-  assert.deepEqual(selfOrAdmin(editor), { id: { equals: 2 } })
 })
 
 test('el sitio activo estrecha, nunca amplía', () => {

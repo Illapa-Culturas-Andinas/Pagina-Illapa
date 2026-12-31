@@ -5,7 +5,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import type { AdminViewServerProps } from 'payload'
 import type { ReactNode } from 'react'
-import { isAdmin } from '../../shared/access'
+import { type Account, isAdmin, managesPeople } from '../../shared/access'
 import { activeSiteCookie } from '../../shared/activeSite'
 import { apiPublicUrl, listFromApi, panelApi } from '../../shared/platform'
 import { messagesFor } from './messages'
@@ -15,7 +15,8 @@ export function panelSession(props: AdminViewServerProps) {
   const { req } = props.initPageResult
   if (!req.user) redirect('/admin/login')
   const language = req.i18n.language
-  return { req, language, text: messagesFor(language), isAdmin: isAdmin(req.user as Parameters<typeof isAdmin>[0]) }
+  const user = req.user as Account
+  return { req, language, text: messagesFor(language), isAdmin: isAdmin(user), managesPeople: managesPeople(user) }
 }
 
 /** El sitio activo en la cabecera, solo para administradores; `null` si no eligió ninguno. */

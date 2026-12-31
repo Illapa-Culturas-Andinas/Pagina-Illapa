@@ -17,6 +17,7 @@ export type IconName =
   | 'redirect'
   | 'site'
   | 'users'
+  | 'area'
   | 'settings'
   | 'key'
   | 'activity'
@@ -113,7 +114,9 @@ export function buildMenu({ text, isAdmin, usesApi, site, templates, collections
       items: [
         // El editor llega a su sitio por «Menú, pie y contacto»; la lista de sitios es del administrador.
         ...(isAdmin || !site ? collection('sites', 'site') : []),
-        ...collection('users', 'users'),
+        ...collection('areas', 'area'),
+        // Un jefe de área solo ve a las personas de la suya.
+        ...collection('users', 'users', isAdmin ? undefined : text.team),
         ...(usesApi
           ? [
               { id: 'keys', label: text.keys, href: '/admin/claves-api', icon: 'key' as const },
