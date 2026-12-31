@@ -11,7 +11,7 @@ import { removeImage, storeImage } from '../src/shared/imageStore.ts'
  *
  *   pnpm --filter @platform/cms images:adopt
  *
- * IMAGES_DRY_RUN=true solo cuenta las que faltan.
+ * IMAGES_DRY_RUN=true solo cuenta las que faltan; IMAGES_LIMIT=20 lleva veinte como mucho.
  */
 if (!imagesPublicUrl()) throw new Error('Defina IMAGES_PUBLIC_URL: el servicio de imágenes no está activado')
 const payload = await getPayload({ config })
@@ -25,6 +25,7 @@ const { docs } = await payload.find({
   pagination: false,
   where: { imageId: { exists: false } },
 })
+const wanted = docs.slice(0, Number(process.env.IMAGES_LIMIT) || docs.length)
 console.log(`${docs.length} imágenes por llevar`)
 
 async function original(filename: string | null | undefined, sourceUrl: string | null | undefined) {
@@ -37,7 +38,8 @@ async function original(filename: string | null | undefined, sourceUrl: string |
 }
 
 let failed = 0
-for (const doc of process.env.IMAGES_DRY_RUN === 'true' ? [] : docs) {
+let moved = 0
+for (const doc of process.env.IMAGES_DRY_RUN === 'true' ? [] : wanted) {
   try {
     const stored = await storeImage(await original(doc.filename, doc.sourceUrl))
     if (stored === 'unsupported' || !stored) throw new Error(stored ?? 'el servicio no respondió')
@@ -52,10 +54,12 @@ for (const doc of process.env.IMAGES_DRY_RUN === 'true' ? [] : docs) {
         await removeImage(stored.id)
         throw error
       })
+    if (++moved % 100 === 0) console.log(`${moved} de ${wanted.length}`)
   } catch (error) {
     failed++
     console.warn(`${doc.id} ${doc.filename}: ${error instanceof Error ? error.message : error}`)
   }
 }
+console.log(`${moved} llevadas`)
 console.log(failed ? `${failed} no se pudieron llevar; repita la orden` : 'terminado')
 process.exit(failed ? 1 : 0)
