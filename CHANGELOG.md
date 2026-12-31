@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Áreas de la empresa en el panel: las personas se reparten en grupos (Marketing, Ventas, Desarrollo y los que se creen) y cada jefe de área añade y gestiona a sus propios editores, solo en los sitios de su área (`docs/MANUAL.md`).
 - API para otros sistemas: un CRM, una agencia u otra plataforma lee los tours, las páginas y las categorías publicadas, recibe los leads de la web y envía los suyos. Cada empresa entra con su propia clave, creada en el panel («Claves de API») con sus permisos, mercados, caducidad y límite (`docs/integraciones/api.md`).
 - Documentación para desarrolladores en `/docs`, en español, con cada endpoint, sus errores y un botón para probarlo.
 - `GET /v1/leads` responde `401 invalid_key` a una clave incorrecta (antes, `403 forbidden` o `503 leads_off`) y dice qué empresa envió cada lead (`partner`). `CRM_API_KEY` sigue valiendo.

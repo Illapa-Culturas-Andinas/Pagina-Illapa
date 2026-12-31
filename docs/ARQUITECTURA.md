@@ -209,7 +209,7 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 - El panel no se puede enmarcar; la web solo carga recursos de su CMS, su API y los proveedores de mapa y vídeo, y solo el CMS puede enmarcar la vista previa.
 - Iniciar sesión, pedir una contraseña nueva, enviar un formulario y escribir al asistente tienen un tope por visitante o persona, contado en PostgreSQL para que valga con varias réplicas (`docs/OPERACION.md`).
 - Los endpoints públicos del CMS limitan las peticiones por origen (`PUBLIC_RATE_LIMIT`, 600 por minuto); pasado el límite responden 429. El origen es la IP que añadió a `X-Forwarded-For` el último proxy de confianza (`TRUSTED_PROXY_HOPS`, 1 por defecto), nunca la que escribe el cliente al principio de la lista.
-- **Verificación en dos pasos** opcional por cuenta o exigida a todas (`TWO_FACTOR_REQUIRED`), con códigos TOTP de cualquier aplicación de autenticación o con códigos por correo. La clave TOTP se guarda cifrada con el secreto del CMS y nunca sale por la API; del código por correo se guarda solo su huella, sirve una vez, caduca en 10 minutos y admite 5 intentos. La de un editor la restablece un administrador; la de un administrador, solo el principal.
+- **Verificación en dos pasos** opcional por cuenta o exigida a todas (`TWO_FACTOR_REQUIRED`), con códigos TOTP de cualquier aplicación de autenticación o con códigos por correo. La clave TOTP se guarda cifrada con el secreto del CMS y nunca sale por la API; del código por correo se guarda solo su huella, sirve una vez, caduca en 10 minutos y admite 5 intentos. La restablece quien manda sobre esa cuenta (`outranks`).
 - **Biblioteca de medios:** los archivos son públicos, pero el listado exige sesión; cada imagen la modifica o borra quien la subió, o un administrador.
 - **Papelera:** una página borrada se puede restaurar; deja de ser pública en cuanto se borra.
 - No se puede borrar una plantilla, una categoría o un sitio mientras otros documentos los usen.
@@ -218,7 +218,10 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 
 ## Roles y permisos
 
-Solo dos roles (`apps/cms/src/shared/access.ts`):
+Tres roles (`apps/cms/src/shared/access.ts`). El **jefe de área** tiene los permisos del editor y además:
+
+- gestiona las cuentas de los editores de su área (`outranks`) y ve a toda su gente y su actividad;
+- aprueba páginas en los sitios que exigen aprobación.
 
 |                                    | Administrador global    | Editor                                |
 | ---------------------------------- | ----------------------- | ------------------------------------- |
@@ -226,15 +229,17 @@ Solo dos roles (`apps/cms/src/shared/access.ts`):
 | Páginas, categorías, imágenes      | Crear, editar, publicar | Crear, editar, publicar en sus sitios |
 | Plantillas                         | Crear, editar, eliminar | Editar (reordenar)                    |
 | Menú, pie y contacto del sitio     | Sí                      | En sus sitios                         |
-| Usuarios, sitios nuevos, actividad | Sí                      | No                                    |
+| Usuarios, sitios nuevos, actividad | Sí                      | No (el jefe, las personas de su área) |
 
 **Administrador principal** (`apps/cms/src/collections/users/hierarchy.ts`). Hay uno, y un índice de la base impide que haya dos. Es el único que modifica o elimina a otros administradores, y a él no lo elimina nadie, tampoco la API local. Lo es la primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`, que se aplica al arrancar, una vez por cada valor (`principalSource`); desde el panel no se concede.
+
+**Áreas** (`apps/cms/src/collections/areas/`). Son los grupos en que se reparten las cuentas, una por persona. `apps/cms/src/collections/users/area.ts` hace encajar cada cuenta en la suya en cada guardado, venga del panel o de la API: los sitios de un jefe son los del área, los de un editor son parte de ellos, y lo que un jefe da de alta es siempre un editor de su área. Al cambiar los sitios de un área se reajustan sus cuentas en la misma transacción. `usesApi` marca las áreas de programadores. En los tokens para la API, un jefe viaja como `editor`.
 
 **Correo de cada cuenta** (`apps/cms/src/collections/users/mailbox.ts`). Al escribirlo se comprueba en el DNS que su dominio recibe correo. Que el buzón exista y sea de esa persona lo prueba el código que recibe en su primer acceso (`emailVerifiedAt`). Sin `SMTP_HOST` no se aplica ninguna de las dos cosas.
 
 **Cambio de correo** (`apps/cms/src/collections/users/emailChange.ts`). El correo de una cuenta en uso no se escribe en la ficha ni por la API: queda pendiente 24 horas y el actual sigue valiendo hasta que se abre el enlace enviado al nuevo y se crea allí la contraseña. Quien cambia el suyo lo pide con un código y lo confirma con su contraseña actual; así no basta una sesión abierta, ni recibir por error el enlace. El correo anterior recibe un aviso al pedirlo y otro al completarse, que cierra todas las sesiones. Recuperar la contraseña anula el cambio pendiente. Del permiso del enlace se guarda solo su huella.
 
-**Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
+**Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un jefe de área o un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
 
 Los permisos se comprueban en el servidor en cada operación (panel, REST y API local). El **sitio activo** del selector es una preferencia del navegador: filtra los listados y decide dónde se crea, pero nunca amplía permisos. El panel se muestra en el idioma del sitio activo.
 
