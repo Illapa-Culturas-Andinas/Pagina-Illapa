@@ -1,5 +1,5 @@
 import { withoutTrailingSlash } from '@platform/kernel/env'
-import { imagesAudience, removalOf, type StoredImage } from '@platform/kernel/images'
+import { imagesAudience, readImagePath, removalOf, type StoredImage } from '@platform/kernel/images'
 import { signBody } from '@platform/kernel/token'
 
 /**
@@ -34,3 +34,20 @@ export const removeImage = (id: string): Promise<boolean> =>
     response => response.ok,
     () => false,
   )
+
+/** Una imagen publicada, leída del servicio por la red interna. Fuera de los buscadores: tienen la otra dirección. */
+export async function publishedImage(path: string, signal?: AbortSignal): Promise<Response> {
+  const headers = new Headers({ 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' })
+  if (!readImagePath(path)) return new Response(null, { status: 404, headers })
+  try {
+    const image = await fetch(`${withoutTrailingSlash(process.env.IMAGES_SERVICE_URL ?? '')}${path}`, { signal })
+    if (!image.ok) return new Response(null, { status: image.status === 404 ? 404 : 502, headers })
+    for (const name of ['Content-Type', 'Content-Length', 'Cache-Control', 'Cross-Origin-Resource-Policy']) {
+      const value = image.headers.get(name)
+      if (value) headers.set(name, value)
+    }
+    return new Response(image.body, { headers })
+  } catch {
+    return new Response(null, { status: 502, headers })
+  }
+}

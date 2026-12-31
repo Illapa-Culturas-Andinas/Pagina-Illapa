@@ -10,7 +10,9 @@ import {
   replaceStored,
   storeUpload,
 } from '../src/collections/media/hooks.ts'
+import { publishedImage } from '../src/shared/imageStore.ts'
 import { urlNames } from '../src/shared/images.ts'
+import edge from '../../../infrastructure/cloudflare/imagenes.js'
 import { activeSite, cookieSite } from '../src/shared/activeSite.ts'
 import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/shared/access.ts'
 import { arrange, slotsOf } from '../src/collections/pages/composition.ts'
@@ -923,4 +925,40 @@ test('al guardar, la ficha recibe el nombre de cada dirección sin perder el que
     originalDoc: { urlNames: { es: 'camino-inca' }, altTranslations: { es: 'Otro' } },
   })
   assert.deepEqual(saved.urlNames, { en: null, es: 'camino-inca', pt: 'trilha-inca' })
+})
+
+test('Cloudflare entrega una imagen a través del CMS, y nada que no sea una imagen', async t => {
+  const before = globalThis.fetch
+  t.after(() => (globalThis.fetch = before))
+  process.env.IMAGES_SERVICE_URL = 'http://images:3005'
+  const asked = []
+  let stored = () => new Response('webp', { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public' } })
+  globalThis.fetch = async url => {
+    asked.push(url)
+    if (!url.startsWith('https://cms.illapa.com/imagenes/')) return stored()
+    return publishedImage(url.replace('https://cms.illapa.com/imagenes', ''))
+  }
+  const visit = (path, method = 'GET') => edge.fetch(new Request(`https://img.illapa.com${path}`, { method }))
+  const path = '/es/camino-inca-0123456789abcdef-480.webp'
+
+  const image = await visit(path)
+  assert.equal(await image.text(), 'webp')
+  assert.match(image.headers.get('cache-control'), /immutable/)
+  assert.equal(image.headers.get('x-robots-tag'), null, 'los buscadores sí ven esta dirección')
+  assert.deepEqual(asked, [`https://cms.illapa.com/imagenes${path}`, `http://images:3005${path}`])
+  assert.equal((await publishedImage(path)).headers.get('x-robots-tag'), 'noindex')
+
+  asked.length = 0
+  assert.equal((await visit(path, 'POST')).status, 405)
+  for (const other of ['/v1/images', '/admin', '/es/../../admin', '/es/foto.webp'])
+    assert.equal((await visit(other)).status, 404, other)
+  assert.deepEqual(asked, [])
+  assert.equal((await publishedImage('/v1/images')).status, 404)
+  assert.deepEqual(asked, [], 'el CMS tampoco reenvía otra cosa')
+
+  stored = () => new Response(null, { status: 404 })
+  assert.equal((await visit(path)).status, 404)
+  stored = () => Promise.reject(new Error('sin servicio'))
+  const down = await visit(path)
+  assert.deepEqual([down.status, down.headers.get('cache-control')], [502, 'no-store'])
 })

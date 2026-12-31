@@ -694,6 +694,10 @@ test('una imagen subida se publica desde su servicio, en WebP y con la direcció
   assert.ok(doc.url.endsWith(`/es/camino-inca-${doc.imageId}-900.webp`), doc.url)
   const served = await fetch(doc.url)
   assert.deepEqual([served.status, served.headers.get('content-type')], [200, 'image/webp'])
+  // La misma imagen por el dominio del CMS, de donde la toma Cloudflare.
+  const through = await fetch(`${cms}/imagenes${new URL(doc.url).pathname}`)
+  assert.deepEqual([through.status, through.headers.get('content-type')], [200, 'image/webp'])
+  assert.deepEqual(await through.bytes(), await served.bytes())
 
   const replaced = (await send(`/api/media/${doc.id}?depth=0`, 'PATCH', {}, photo)).doc
   assert.notEqual(replaced.imageId, doc.imageId)

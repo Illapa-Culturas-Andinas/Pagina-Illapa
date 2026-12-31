@@ -34,4 +34,4 @@ export function proxy(request: NextRequest) {
 }
 
 // Solo las páginas: la API responde datos y los archivos subidos llevan su propia política (next.config.ts).
-export const config = { matcher: ['/((?!api/|_next/static|_next/image).*)'] }
+export const config = { matcher: ['/((?!api/|imagenes/|_next/static|_next/image).*)'] }
