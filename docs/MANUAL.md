@@ -16,7 +16,7 @@ El administrador puede elegir «Todos los sitios». El editor solo ve los suyos.
 
 El menú de la izquierda está ordenado por tareas:
 
-- **Contenido**: **Tours**, **Destinos** y **Guías y artículos** abren la lista de páginas ya filtrada por ese tipo; **Todas las páginas** las muestra juntas. Debajo están las categorías, las imágenes y el asistente.
+- **Contenido**: **Tours**, **Destinos** y **Guías y artículos** abren la lista de páginas ya filtrada por ese tipo; **Todas las páginas** las muestra juntas. **Destinos** incluye también las páginas de las secciones de lugares traídas de la web anterior (`/atractivos/`, `/cusco/`…), y **Guías y artículos**, las del blog y las festividades. Debajo están las categorías, las imágenes y el asistente.
 - **Atención al cliente** (solo administrador): consultas y libro de reclamaciones.
 - **Diseño de la web**: **Menú, pie y contacto** abre la ficha del sitio activo; también están las plantillas y las redirecciones.
 - **Administración** (solo administrador): sitios, usuarios y políticas.

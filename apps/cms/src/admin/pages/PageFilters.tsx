@@ -1,7 +1,7 @@
 'use client'
 import { useTranslation } from '@payloadcms/ui'
 import { useSearchParams } from 'next/navigation'
-import { filterValue, newPageUrl, pagesUrl } from '../shared/listFilter'
+import { categoriesValue, filterValue, newPageUrl, pagesUrl } from '../shared/listFilter'
 import { ListLink } from '../shared/ListLink'
 import { messagesFor } from '../shared/messages'
 
@@ -15,22 +15,23 @@ export function PageFilters({ templates }: { templates: Template[] }) {
   const template = templates.find(item => String(item.id) === filterValue(params, 'template'))
   const status = filterValue(params, '_status')
   const review = filterValue(params, 'reviewRequested') === 'true'
-  const type = text.templates[template?.key as keyof typeof text.templates] ?? template?.name
+  const type = { template: template?.id, categories: categoriesValue(params) }
+  const typeName = text.templates[template?.key as keyof typeof text.templates] ?? template?.name
   const tabs = [
-    { label: text.filterAll, href: pagesUrl({ template: template?.id }), active: !status && !review },
+    { label: text.filterAll, href: pagesUrl({ ...type }), active: !status && !review },
     {
       label: text.filterPublished,
-      href: pagesUrl({ template: template?.id, status: 'published' }),
+      href: pagesUrl({ ...type, status: 'published' }),
       active: status === 'published',
     },
     {
       label: text.filterDrafts,
-      href: pagesUrl({ template: template?.id, status: 'draft' }),
+      href: pagesUrl({ ...type, status: 'draft' }),
       active: status === 'draft' && !review,
     },
     {
       label: text.filterReview,
-      href: pagesUrl({ template: template?.id, status: 'draft', review: true }),
+      href: pagesUrl({ ...type, status: 'draft', review: true }),
       active: review,
     },
   ]
@@ -45,7 +46,7 @@ export function PageFilters({ templates }: { templates: Template[] }) {
       </nav>
       {template && (
         <p>
-          {text.onlyShowing} <strong>{type}</strong>. <ListLink href={pagesUrl()}>{text.seeAllPages}</ListLink>
+          {text.onlyShowing} <strong>{typeName}</strong>. <ListLink href={pagesUrl()}>{text.seeAllPages}</ListLink>
           {' · '}
           <ListLink href={newPageUrl(template.key)}>
             {text.newTemplate[template.key as keyof typeof text.newTemplate] ?? `${text.newOf} ${template.name}`}
