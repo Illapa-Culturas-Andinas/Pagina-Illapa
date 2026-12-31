@@ -98,6 +98,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- El asistente responde con el modelo de Anthropic por defecto: `ASSISTANT_TEMPERATURE` sin definir ya no envía una temperatura que ese modelo rechaza (`docs/integraciones/asistente.md`).
 - El primer despliegue del servicio de imágenes se detenía en el respaldo previo, y la segunda instancia del servidor habría chocado con su puerto.
 - La imagen del CMS ya no lleva la copia de `node-tar` con avisos de seguridad altos que incluye pnpm 11.29.1: frenaba el escaneo del CI y, con él, cualquier publicación.
 

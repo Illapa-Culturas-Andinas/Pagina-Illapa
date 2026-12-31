@@ -38,13 +38,12 @@ COMPOSE_FILE=compose.yaml:infrastructure/release/compose.asistente.yaml
 ASSISTANT_URL=http://assistant:8100
 DB_AGENT_PASSWORD=<openssl rand -hex 32>
 ASSISTANT_MODEL=openai:gpt-6.2-sol
-ASSISTANT_TEMPERATURE=none
 OPENAI_API_KEY=<clave de platform.openai.com>
 ```
 
 `ASSISTANT_MODEL` elige el modelo en formato `proveedor:modelo` (por defecto `anthropic:claude-sonnet-5-5`, con
-`ANTHROPIC_API_KEY`). Los modelos de razonamiento de OpenAI no admiten temperatura: con ellos,
-`ASSISTANT_TEMPERATURE=none`. Las sugerencias usan el modelo pequeño del mismo proveedor, mucho más barato
+`ANTHROPIC_API_KEY`). `ASSISTANT_TEMPERATURE` fija la temperatura; sin definir (o `none`) no se envía, como exigen
+los modelos actuales de Anthropic y los de razonamiento de OpenAI. Las sugerencias usan el modelo pequeño del mismo proveedor, mucho más barato
 (`openai:gpt-6-luna` o `anthropic:claude-haiku-5-5`); `ASSISTANT_SUGGESTION_MODEL` elige otro. Añada `compose.asistente.yaml` a `COMPOSE_FILE` solo con la clave ya definida: sin
 ella el asistente no arranca (el cliente de OpenAI la exige al crearse) y, como el despliegue espera a que todos
 los servicios estén sanos, cada despliegue fallaría y volvería a la versión anterior. Una suscripción de ChatGPT
