@@ -10,7 +10,7 @@ Entre en `/admin` con su correo y contraseña. Arriba a la derecha, junto a su p
 - lo que cree será de ese sitio;
 - el panel cambia al idioma de ese sitio (inglés, español o portugués).
 
-El administrador puede elegir «Todos los sitios». El editor solo ve los suyos.
+El administrador puede elegir «Todos los sitios». El jefe de área y el editor solo ven los suyos.
 
 ## Moverse por el panel
 
@@ -19,7 +19,7 @@ El menú de la izquierda está ordenado por tareas:
 - **Contenido**: **Tours**, **Destinos** y **Guías y artículos** abren la lista de páginas ya filtrada por ese tipo; **Todas las páginas** las muestra juntas. Debajo están las categorías, las imágenes y el asistente.
 - **Atención al cliente** (solo administrador): consultas y libro de reclamaciones.
 - **Diseño de la web**: **Menú, pie y contacto** abre la ficha del sitio activo; también están las plantillas y las redirecciones.
-- **Administración** (solo administrador): sitios, usuarios y políticas.
+- **Administración** (solo administrador): sitios, áreas, usuarios y políticas. Un jefe de área ve aquí **Mi equipo**.
 
 La entrada resaltada es donde está usted. El botón de arriba a la izquierda cierra y abre el menú, y el panel recuerda cómo lo dejó.
 
@@ -59,7 +59,7 @@ En **Redirecciones**, «Cargar redirecciones en bloque» admite una lista con un
 
 ## Aprobación antes de publicar
 
-Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio), el editor no puede publicar: marca **Lista para revisar** y guarda el borrador. El administrador ve esas páginas en su inicio, bajo «Listas para revisar», y las publica.
+Si su sitio exige aprobación (lo decide el administrador en la ficha del sitio), el editor no puede publicar: marca **Lista para revisar** y guarda el borrador. El administrador y los jefes de área que trabajan en ese sitio ven esas páginas en su inicio, bajo «Listas para revisar», y las publican.
 
 ## Títulos, iconos y presentación
 
@@ -175,7 +175,7 @@ En **Claves de API** se da acceso a otros sistemas: el CRM, una agencia u otra p
 
 ### Si es programador
 
-Quien pertenece a un área que usa la API crea sus propias claves, sin pedirlas:
+Quien pertenece a un área marcada con **Sus personas son programadores** crea sus propias claves, sin pedirlas:
 
 1. En **Claves de API → Crear una clave**, escriba para qué es y marque qué podrá hacer.
 2. Empiece con una clave de prueba: lee el contenido real, pero los leads son inventados y los que envíe no se guardan.
@@ -213,27 +213,47 @@ En **Mi cuenta** (el avatar, arriba a la derecha) puede activar la verificación
 - **Activar por correo**: recibe un código, lo escribe y queda activa. Al entrar, escriba su correo y su contraseña con el campo «Código de verificación» vacío: le llega un código de 6 dígitos que caduca en 10 minutos y sirve una vez. Escríbalo y pulse otra vez el botón de entrar.
 - **Activar con una aplicación** (más segura, y no depende del correo): añada la clave que se muestra a su aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…) y confirme con un código. Desde entonces, al entrar escribirá además el código de 6 dígitos en el campo «Código de verificación» de la pantalla de acceso.
 
-Si la plataforma la exige a todos, las cuentas sin aplicación reciben siempre el código por correo. Si pierde el teléfono, un administrador puede restablecerla desde la ficha de su usuario (la de otro administrador, solo el principal).
+Si la plataforma la exige a todos, las cuentas sin aplicación reciben siempre el código por correo. Si pierde el teléfono, un administrador puede restablecerla desde la ficha de su usuario (la de otro administrador, solo el principal), y el jefe de área, la de sus editores.
 
-## Usuarios (solo administrador)
+## Áreas: repartir a las personas en grupos
 
-La tabla muestra de cada cuenta su **rol**, sus **sitios** y cuándo **validó su correo**. Solo hay dos roles:
+Un área es un grupo de la empresa: marketing, ventas, desarrollo… Cada persona pertenece a una. El área decide en qué sitios trabaja su gente, y su **jefe** añade y gestiona a sus editores sin pasar por el administrador.
+
+**Poner en marcha un área** (administrador):
+
+1. En **Administración → Áreas** ya están Marketing, Ventas y Desarrollo. Para otra, **Crear**: escriba su nombre y deje los sitios donde trabajará.
+2. Abra el área y, en **Personas**, pulse **Añadir nuevo**. Escriba el nombre y el correo, y en **Rol** elija **Jefe de área**. El área ya viene puesta.
+3. Desde ahí, el jefe añade al resto. Un área puede tener más de un jefe.
+
+Las cuentas que ya existían siguen igual, sin área. Para meterlas en una, abra su ficha en **Usuarios** y elija el **Área**.
+
+**Si usted es jefe de área:** en **Inicio**, pulse **Añadir a una persona**, escriba su nombre y su correo, y guarde. Le llega una invitación y entra como editor de su área, en todos sus sitios o solo en los que usted marque. En **Mi equipo** ve a su gente, quién no ha entrado todavía y qué ha hecho cada uno.
+
+- Si el administrador quita un sitio a un área, sus personas dejan de verlo. Si añade uno, lo ven los jefes; a cada editor hay que dárselo en su ficha.
+- Un área con personas no se puede eliminar: antes hay que cambiarlas de área.
+- **Sus personas son programadores** se marca solo en las áreas que usan la API. Desarrollo ya viene marcada.
+
+## Usuarios (administrador y jefes de área)
+
+La tabla muestra de cada cuenta su **rol**, su **área**, sus **sitios** y cuándo **validó su correo**. El jefe de área solo ve a las personas de la suya. Hay tres roles:
 
 - **Administrador global**: gestiona toda la plataforma. Uno de ellos es el **administrador principal**.
+- **Jefe de área**: hace lo mismo que un editor en todos los sitios de su área, aprueba páginas y gestiona a sus editores. No ve consultas, reclamaciones ni claves, y no nombra a otros jefes.
 - **Editor**: crea y publica contenido en los sitios que tenga asignados, y puede reordenar plantillas.
 
-|                                            | Principal | Administrador | Editor |
-| ------------------------------------------ | --------- | ------------- | ------ |
-| Crear cuentas (editor o administrador)     | Sí        | Sí            | No     |
-| Modificar y eliminar editores              | Sí        | Sí            | No     |
-| Modificar y eliminar otros administradores | Sí        | No            | No     |
-| Cambiar sus propios datos y contraseña     | Sí        | Sí            | Sí     |
+|                                            | Principal | Administrador | Jefe de área   | Editor |
+| ------------------------------------------ | --------- | ------------- | -------------- | ------ |
+| Crear áreas, jefes y administradores       | Sí        | Sí            | No             | No     |
+| Crear, modificar y eliminar editores       | Sí        | Sí            | Los de su área | No     |
+| Modificar y eliminar jefes de área         | Sí        | Sí            | No             | No     |
+| Modificar y eliminar otros administradores | Sí        | No            | No             | No     |
+| Cambiar sus propios datos y contraseña     | Sí        | Sí            | Sí             | Sí     |
 
 Nadie puede eliminar al administrador principal, y nadie elimina su propia cuenta.
 
 **Dar de alta a una persona:**
 
-1. **Crear nuevo**: nombre, su correo, el rol y, si es editor, sus sitios. No se escribe ninguna contraseña. Si el dominio del correo no existe o no recibe mensajes, el panel lo avisa y no guarda.
+1. **Crear nuevo**: nombre, su correo, el rol y el área; si es editor, también puede elegir sus sitios. Un jefe de área solo escribe el nombre y el correo. No se escribe ninguna contraseña. Si el dominio del correo no existe o no recibe mensajes, el panel lo avisa y no guarda.
 2. Al guardar, a esa persona le llega un correo con un enlace personal. Lo abre y crea su contraseña, de 12 caracteres o más. El enlace sirve una vez y caduca en 72 horas.
 3. Después entra con su correo, su contraseña y el código que le llega al buzón. **Correo validado** muestra cuándo demostró que el buzón es suyo; vacío, aún no ha creado su contraseña.
 
@@ -247,4 +267,4 @@ Nadie puede eliminar al administrador principal, y nadie elimina su propia cuent
 
 La cuenta sigue pidiendo un código por correo en cada acceso; su dueño puede cambiar a una aplicación o desactivarlo en **Mi cuenta**. Todo esto necesita el correo saliente configurado: sin él, quien crea la cuenta escribe la contraseña y se entra solo con ella.
 
-Debajo de la tabla, **Actividad reciente** muestra quién inició sesión, creó, editó, publicó o eliminó algo, y cuándo. En la ficha de cada cuenta aparece su propia actividad.
+Debajo de la tabla, **Actividad reciente** muestra quién inició sesión, creó, editó, publicó o eliminó algo, y cuándo; a un jefe de área, solo lo de su gente. En la ficha de cada cuenta aparece su propia actividad.
