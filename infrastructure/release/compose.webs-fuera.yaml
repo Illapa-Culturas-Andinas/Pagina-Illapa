@@ -1,15 +1,10 @@
 # Servidor con solo el CMS, la API y la base: las webs viven en otro alojamiento (infrastructure/hosting).
 # Se suma a compose.yaml desde el .env del servidor:
 #   COMPOSE_FILE=compose.yaml:infrastructure/release/compose.webs-fuera.yaml
+#   WEBS_PACKAGE=true
 #   WEB_REVALIDATE_URLS=https://en.ejemplo.com,https://es.ejemplo.com,https://pt.ejemplo.com
 # Para volver a tenerlas aquí basta con añadir COMPOSE_PROFILES=webs y las direcciones internas.
-# El CMS entrega cada versión de las webs a ese alojamiento, que la baja solo (infrastructure/hosting/update.sh).
 services:
-  cms:
-    environment:
-      WEBS_PACKAGE_DIR: /var/lib/webs
-    volumes:
-      - ./webs-fuera:/var/lib/webs:ro
   web-en:
     profiles: [webs]
   web-es:

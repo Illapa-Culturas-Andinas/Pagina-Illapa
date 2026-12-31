@@ -1,0 +1,46 @@
+name: Imágenes al servicio
+
+# Lleva al servicio de imágenes las que ya estaban en el CMS de producción (docs/OPERACION.md, «Servicio de
+# imágenes»). Solo a mano. Se puede repetir: las que ya están no se tocan.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Solo cuenta las que faltan
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Nunca a la vez que una publicación: recrea el CMS a mitad de la carga.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  adopt:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - name: Llevar las imágenes
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          SSH_HOST: ${{ vars.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ vars.PRODUCTION_SSH_USER }}
+          SSH_KNOWN_HOSTS: ${{ vars.PRODUCTION_SSH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+        run: |
+          umask 077
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          remote() {
+            ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o ServerAliveInterval=30 -o UserKnownHostsFile="$dir/known_hosts" "$SSH_USER@$SSH_HOST" "cd /srv/illapa && $1"
+          }
+          # Respaldo antes de escribir. Sin él no se sigue.
+          [ "$DRY_RUN" = true ] || remote 'docker compose exec -T backup sh /scripts/backup.sh'
+          remote "docker compose run --rm -T --no-deps -e IMAGES_DRY_RUN=$DRY_RUN cms pnpm images:adopt"

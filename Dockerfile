@@ -1,7 +1,8 @@
-# Una construcción y cuatro imágenes, una por pieza:
+# Una construcción y cinco imágenes, una por pieza:
 #   cms  CMS (Payload + Next): panel compilado y su código (lo leen las migraciones y la siembra).
 #   web  Solo el servidor ya compilado de la web (un contenedor por mercado).
 #   api  Solo la API compilada con sus dependencias de producción.
+#   images  Solo el servicio de imágenes compilado, con sus dependencias de producción.
 #   backup  Las herramientas de respaldo; no lleva código de la plataforma.
 # El contexto es el monorepo completo: comparten lockfile y contratos.
 
@@ -49,6 +50,7 @@ COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY --chown=node:node apps/cms/package.json apps/cms/
 COPY --chown=node:node apps/web/package.json apps/web/
 COPY --chown=node:node apps/api/package.json apps/api/
+COPY --chown=node:node apps/images/package.json apps/images/
 # Los paquetes compartidos se compilan al instalar (`prepare`): hace falta su código.
 COPY --chown=node:node packages packages
 RUN pnpm install --frozen-lockfile
@@ -57,8 +59,9 @@ COPY --chown=node:node . .
 # Carpeta del dominio en la que se publica la web (`/es`); vacía, el dominio entero. Queda fija en la imagen.
 ARG WEB_BASE_PATH=
 RUN WEB_BASE_PATH="$WEB_BASE_PATH" PAYLOAD_SECRET=build-only DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build pnpm build && rm -rf apps/cms/.next/cache
-# La API, con solo sus dependencias de producción, lista para copiar.
-RUN pnpm --filter @platform/api deploy --prod --legacy /tmp/api
+# La API y el servicio de imágenes, con solo sus dependencias de producción, listos para copiar.
+RUN pnpm --filter @platform/api deploy --prod --legacy /tmp/api \
+    && pnpm --filter @platform/images deploy --prod --legacy /tmp/images
 
 # --- Web: el servidor autónomo de Next y sus estáticos --------------------------------
 FROM runtime AS web
@@ -73,6 +76,16 @@ FROM runtime AS api
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /tmp/api ./apps/api
 CMD ["node", "apps/api/dist/main.js"]
+
+# --- Servicio de imágenes ---------------------------------------------------------------
+FROM runtime AS images
+ENV NODE_ENV=production
+USER root
+# El volumen nace de esta carpeta, con su dueño.
+RUN mkdir -p /var/lib/images && chown node:node /var/lib/images
+USER node
+COPY --from=build --chown=node:node /tmp/images ./apps/images
+CMD ["node", "apps/images/dist/main.js"]
 
 # --- CMS: panel compilado y código de las colecciones ----------------------------------
 # Conserva la estructura del espacio de trabajo: el panel compilado enlaza sus dependencias

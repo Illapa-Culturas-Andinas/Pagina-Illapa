@@ -11,6 +11,9 @@ on:
       sites:
         description: Sitios que se crean si faltan
         default: illapa-es=https://es.illapa.com illapa-pt=https://pt.illapa.com
+      link:
+        description: En lugar de crear páginas, une las de estos idiomas con las ya traídas y corrige sus enlaces (en)
+        default: ''
       dry_run:
         description: Solo el informe, sin escribir nada
         type: boolean
@@ -50,6 +53,7 @@ jobs:
         env:
           CONTENT_LOCALES: ${{ inputs.locales }}
           CONTENT_SITES: ${{ inputs.sites }}
+          CONTENT_LINK: ${{ inputs.link }}
           CONTENT_DRY_RUN: ${{ inputs.dry_run }}
           SSH_HOST: ${{ vars.PRODUCTION_SSH_HOST }}
           SSH_USER: ${{ vars.PRODUCTION_SSH_USER }}
@@ -63,5 +67,5 @@ jobs:
           informe="$RUNNER_TEMP/copia/informe.json"
           [ ! -s "$informe" ] || node -e '
             const { planned, totals, kinds, problems } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
-            const failed = problems.filter(p => p.kind === "no-importada").slice(0, 20)
+            const failed = problems.filter(p => /^(no-importada|traduccion-|enlace-(antiguo|en-))/.test(p.kind)).slice(0, 80)
             console.log(JSON.stringify({ planned, totals, kinds, failed }, null, 2))' "$informe"

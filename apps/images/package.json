@@ -1,0 +1,28 @@
+{
+  "name": "@platform/images",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm build && node --enable-source-maps dist/main.js",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "pnpm build && node --test --experimental-test-coverage --test-coverage-include=dist/** --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=85 tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@jsquash/webp": "1.5.0",
+    "@platform/kernel": "workspace:*",
+    "fastify": "5.12.10",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.0.0",
+    "@typescript/native": "npm:typescript@7.1.2",
+    "eslint": "^10.17.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "^8.77.0"
+  }
+}

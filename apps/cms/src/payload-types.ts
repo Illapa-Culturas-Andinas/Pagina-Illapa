@@ -843,6 +843,32 @@ export interface Media {
     es?: string | null;
     pt?: string | null;
   };
+  /**
+   * Optional. Shown when hovering over the image.
+   */
+  titles?: {
+    en?: string | null;
+    es?: string | null;
+    pt?: string | null;
+  };
+  /**
+   * Search engines read it (camino-inca, inca-trail…). If empty, it comes from the alt text in that language.
+   */
+  urlNames?: {
+    en?: string | null;
+    es?: string | null;
+    pt?: string | null;
+  };
+  imageId?: string | null;
+  variants?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -879,6 +905,10 @@ export interface Media {
  */
 export interface User {
   id: number;
+  pendingEmail?: string | null;
+  pendingEmailUntil?: string | null;
+  pendingEmailToken?: string | null;
+  pendingEmailOwn?: boolean | null;
   name: string;
   /**
    * Administrators manage the whole platform; only the main administrator can change or delete another one. Editors create and publish content on their assigned sites.
@@ -888,6 +918,7 @@ export interface User {
    * The only account that manages the other administrators. Nobody can delete it.
    */
   principal?: boolean | null;
+  principalSource?: string | null;
   /**
    * When this person proved the mailbox is theirs, with a link or code sent to it. Empty: not yet.
    */
@@ -1814,6 +1845,22 @@ export interface MediaSelect<T extends boolean = true> {
         es?: T;
         pt?: T;
       };
+  titles?:
+    | T
+    | {
+        en?: T;
+        es?: T;
+        pt?: T;
+      };
+  urlNames?:
+    | T
+    | {
+        en?: T;
+        es?: T;
+        pt?: T;
+      };
+  imageId?: T;
+  variants?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1866,9 +1913,14 @@ export interface RedirectsSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  pendingEmail?: T;
+  pendingEmailUntil?: T;
+  pendingEmailToken?: T;
+  pendingEmailOwn?: T;
   name?: T;
   role?: T;
   principal?: T;
+  principalSource?: T;
   emailVerifiedAt?: T;
   sites?: T;
   totpSecret?: T;

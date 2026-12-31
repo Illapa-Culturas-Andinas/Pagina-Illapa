@@ -47,14 +47,37 @@ export interface ApiConfig {
   assistantUrl?: string
   /** Mensajes al asistente que cada persona puede enviar por hora. */
   assistantMessageLimit: number
-  /** Clave con la que el CRM lee los leads (32 caracteres o más). Sin ella, `GET /v1/leads` está apagado. */
+  assistantSuggestionLimit: number
+  /** Clave del CRM (32 caracteres o más), anterior a las del panel: solo lee los leads. */
   crmKey?: string
+  /** Lectura del contenido publicado en el CMS. Sin ella, las rutas de contenido están apagadas. */
+  content?: ContentConfig
+  /** Documentación para desarrolladores en `/docs`. */
+  docs: DocsConfig
   /** Acceso de lectura al OTM. Sin él, `/v1/otm` está apagado. */
   otm?: OtmConfig
   reviews: ReviewsConfig
   /** Comprobación contra robots de los formularios públicos (Cloudflare Turnstile). Sin clave, desactivada. */
   turnstile?: { secret: string; url: string }
   telemetry: TelemetryConfig
+}
+
+export interface ContentConfig {
+  /** Dirección del CMS en la red interna. */
+  url: string
+  /** Con ella el CMS sabe que quien lee es la plataforma y no le aplica el límite de los visitantes. */
+  readerSecret?: string
+  /** Dirección pública del CMS: completa la de las imágenes que sirve él. */
+  publicUrl: string
+}
+
+export interface DocsConfig {
+  /** Nombre de la organización, para el título. */
+  brand?: string
+  /** Dirección pública de la API, para los ejemplos. */
+  apiUrl?: string
+  /** Muestra también los contratos internos: los que usan la web y el panel. */
+  internal: boolean
 }
 
 /** Registros, métricas y trazas. */
@@ -111,6 +134,7 @@ export function readConfig(env = process.env): ApiConfig {
     list('REVIEWS_TRIPADVISOR_LOCATION_IDS'),
     env.REVIEWS_TRIPADVISOR_URL,
   )
+  const contentUrl = withoutTrailingSlash(env.CMS_BASE_URL ?? '')
   const otmUrl = withoutTrailingSlash(env.OTM_URL ?? '')
   const otmAccess = env.OTM_TOKEN?.trim()
     ? { token: env.OTM_TOKEN.trim() }
@@ -138,7 +162,20 @@ export function readConfig(env = process.env): ApiConfig {
     revalidateSecret: (env.REVALIDATE_SECRET?.length ?? 0) >= 32 ? env.REVALIDATE_SECRET : undefined,
     assistantUrl: withoutTrailingSlash(env.ASSISTANT_URL ?? '') || undefined,
     assistantMessageLimit: positive(env.ASSISTANT_MESSAGE_LIMIT, 60)!,
+    assistantSuggestionLimit: positive(env.ASSISTANT_SUGGESTION_LIMIT, 300)!,
     crmKey: (env.CRM_API_KEY?.length ?? 0) >= 32 ? env.CRM_API_KEY : undefined,
+    content: contentUrl
+      ? {
+          url: contentUrl,
+          readerSecret: env.CMS_READER_SECRET || undefined,
+          publicUrl: withoutTrailingSlash(env.CMS_PUBLIC_URL || contentUrl),
+        }
+      : undefined,
+    docs: {
+      brand: env.CMS_BRAND_NAME?.trim() || undefined,
+      apiUrl: withoutTrailingSlash(env.API_PUBLIC_URL ?? '') || undefined,
+      internal: env.API_DOCS_INTERNAL === 'true',
+    },
     otm: otmUrl && otmAccess ? { url: otmUrl, access: otmAccess, scheme: env.OTM_AUTH_SCHEME || 'JWT' } : undefined,
     reviews: {
       google: source(env.GOOGLE_PLACES_API_KEY, list('REVIEWS_GOOGLE_PLACE_IDS'), env.REVIEWS_GOOGLE_URL),
@@ -172,6 +209,9 @@ export function readConfig(env = process.env): ApiConfig {
   }
   const upstreams = [
     config.assistantUrl,
+    config.content?.url,
+    config.content?.publicUrl,
+    config.docs.apiUrl,
     config.otm?.url,
     config.reviews.google?.url,
     config.reviews.tripadvisor?.url,

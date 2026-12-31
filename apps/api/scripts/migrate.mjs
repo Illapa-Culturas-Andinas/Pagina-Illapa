@@ -63,6 +63,14 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       const missing = await client.query("SELECT to_regclass('assistant.audit') AS audit")
       if (!missing.rows[0].audit) throw new Error('Inconsistent schema')
     }
+    // Las sugerencias también dejan constancia. Al deshacer, desaparece con el esquema del asistente.
+    if (direction === 'up') {
+      const { rows } = await client.query('SELECT max(version) AS version FROM assistant.schema_version')
+      if (rows[0].version < 2)
+        await client.query(
+          await readFile(new URL('../migrations/005-assistant-suggest.up.sql', import.meta.url), 'utf8'),
+        )
+    }
     // Versión 4: ventanas de los límites de peticiones, compartidas entre réplicas.
     const limits = await client.query("SELECT to_regclass('limits.schema_version') AS version")
     if (direction === 'down' ? limits.rows[0].version : !limits.rows[0].version) {
@@ -70,6 +78,14 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
     } else if (direction === 'up') {
       const missing = await client.query("SELECT to_regclass('limits.windows') AS windows")
       if (!missing.rows[0].windows) throw new Error('Inconsistent schema')
+    }
+    // Claves con las que otros sistemas usan la API.
+    const access = await client.query("SELECT to_regclass('access.schema_version') AS version")
+    if (direction === 'down' ? access.rows[0].version : !access.rows[0].version) {
+      await client.query(await readFile(new URL(`../migrations/006-access.${direction}.sql`, import.meta.url), 'utf8'))
+    } else if (direction === 'up') {
+      const missing = await client.query("SELECT to_regclass('access.keys') AS keys")
+      if (!missing.rows[0].keys) throw new Error('Inconsistent schema')
     }
     await client.query('COMMIT')
   } catch (error) {

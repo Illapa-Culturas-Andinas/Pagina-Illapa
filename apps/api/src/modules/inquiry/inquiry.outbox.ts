@@ -1,9 +1,9 @@
 import type { Pool } from 'pg'
-import type { Inquiry } from './inquiry.contract.js'
+import type { StoredInquiry } from './inquiry.contract.js'
 
 /** Se implementa cuando ventas apruebe el destino. Debe respetar AbortSignal y no entregar dos veces el mismo id. */
 export interface InquiryDelivery {
-  deliver(id: string, inquiry: Inquiry, signal: AbortSignal): Promise<void>
+  deliver(id: string, inquiry: StoredInquiry, signal: AbortSignal): Promise<void>
 }
 
 /** Explicit single-step runner. No production adapter, timer or delivery enabled implicitly. */

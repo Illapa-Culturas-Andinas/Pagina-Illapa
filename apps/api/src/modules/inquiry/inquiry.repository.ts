@@ -10,7 +10,7 @@ export class InquiryRepository {
     private readonly hasher: Hasher,
   ) {}
 
-  async capture(body: Inquiry, key: string): Promise<string> {
+  async capture(body: Inquiry, key: string, partner?: string): Promise<string> {
     const client = await this.pool.connect()
     try {
       await client.query('BEGIN')
@@ -28,7 +28,7 @@ export class InquiryRepository {
       const hash = this.hasher.hash(canonical)
       const inserted = await client.query(
         'INSERT INTO inquiry.requests(id,site_id,key_hash,body_hash,payload) VALUES($1,$2,$3,$4,$5) ON CONFLICT(site_id,key_hash) DO NOTHING RETURNING id',
-        [id, body.siteId, this.hasher.hash(key), hash, JSON.stringify(body)],
+        [id, body.siteId, this.hasher.hash(key), hash, JSON.stringify({ ...body, partner })],
       )
       let result = id
       if (inserted.rowCount === 0) {
@@ -65,6 +65,7 @@ export class InquiryRepository {
       email: row.payload.email,
       message: row.payload.message,
       ...(row.payload.source ? { source: row.payload.source } : {}),
+      ...(row.payload.partner ? { partner: row.payload.partner } : {}),
       createdAt: new Date(row.created_at).toISOString(),
     }))
   }

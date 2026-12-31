@@ -22,7 +22,7 @@ export const Hero: Block<'hero'> = ({ data, context }) => {
   return (
     <>
       <section className={`hero hero--${look}${data.image ? '' : ' hero--plain'}`}>
-        {data.image && <Picture image={data.image} priority={context.first} className="hero__image" />}
+        {data.image && <Picture image={data.image} priority={context.first} sizes="100vw" className="hero__image" />}
         <div className="hero__content wrap">
           {page.kind === 'article' && page.category && (
             <p className="hero__tag">

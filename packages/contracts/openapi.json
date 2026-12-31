@@ -193,6 +193,181 @@
           }
         }
       }
+    },
+    "/api/public/pages": {
+      "get": {
+        "tags": ["public"],
+        "operationId": "getPages",
+        "summary": "Páginas publicadas, con filtros, en orden de identificador",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/sites"
+          },
+          {
+            "name": "template",
+            "in": "query",
+            "description": "Clave de la plantilla.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Identificador de una categoría; incluye sus subcategorías.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Palabras del título o del resumen.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "minDays",
+            "in": "query",
+            "description": "Duración mínima.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "maxDays",
+            "in": "query",
+            "description": "Duración máxima.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "description": "Precio desde, como mucho.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "updatedAfter",
+            "in": "query",
+            "description": "Cambiadas después de esta fecha.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "El `next` de la tanda anterior.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Cuántas.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Páginas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Un filtro está mal escrito."
+          },
+          "429": {
+            "description": "Demasiadas peticiones desde el mismo origen; reintente tras `Retry-After` segundos."
+          }
+        }
+      }
+    },
+    "/api/public/document": {
+      "get": {
+        "tags": ["public"],
+        "operationId": "getDocument",
+        "summary": "Una página publicada por su identificador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Identificador de la página.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDocument"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Demasiadas peticiones desde el mismo origen; reintente tras `Retry-After` segundos."
+          }
+        }
+      }
+    },
+    "/api/public/categories": {
+      "get": {
+        "tags": ["public"],
+        "operationId": "getCategories",
+        "summary": "Categorías de uno o varios sitios",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/sites"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categorías",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCategories"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones desde el mismo origen; reintente tras `Retry-After` segundos."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -207,6 +382,16 @@
           "pattern": "^[a-z][a-z0-9-]{1,39}$"
         },
         "example": "illapa-en"
+      },
+      "sites": {
+        "name": "sites",
+        "in": "query",
+        "required": true,
+        "description": "Identificadores de los sitios, separados por comas.",
+        "schema": {
+          "type": "string"
+        },
+        "example": "illapa-en,illapa-es"
       }
     },
     "responses": {
@@ -239,9 +424,12 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "Ruta relativa al CMS."
+            "description": "Ruta relativa al CMS, o dirección completa si la sirve el servicio de imágenes u otro sitio."
           },
           "alt": {
+            "type": "string"
+          },
+          "title": {
             "type": "string"
           },
           "width": {
@@ -249,6 +437,22 @@
           },
           "height": {
             "type": "integer"
+          },
+          "variants": {
+            "type": "array",
+            "description": "La misma imagen en varios anchos, de menor a mayor.",
+            "items": {
+              "type": "object",
+              "required": ["url", "width"],
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "width": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         }
       },
@@ -636,6 +840,162 @@
                 "updatedAt": {
                   "type": "string",
                   "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PageSummary": {
+        "type": "object",
+        "required": ["id", "siteId", "title", "path", "url", "template", "topics"],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "template": {
+            "type": ["string", "null"],
+            "description": "Clave de la plantilla: home, tour, blog…"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "image": {
+            "$ref": "#/components/schemas/Image"
+          },
+          "category": {
+            "type": "object",
+            "required": ["title", "path"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title", "path"],
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "facts": {
+            "type": "object",
+            "description": "Datos del tour: duración, precio, dificultad…",
+            "properties": {
+              "days": {
+                "type": "integer"
+              },
+              "nights": {
+                "type": "integer"
+              },
+              "priceFrom": {
+                "type": "number"
+              },
+              "currency": {
+                "type": "string"
+              }
+            }
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PageList": {
+        "type": "object",
+        "required": ["items", "next", "more"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageSummary"
+            }
+          },
+          "next": {
+            "type": ["integer", "null"],
+            "description": "Se envía como `after` para pedir la tanda siguiente."
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicDocument": {
+        "type": "object",
+        "required": ["siteId", "page"],
+        "properties": {
+          "siteId": {
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PublicPage"
+          }
+        }
+      },
+      "PublicCategories": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "siteId", "title", "path", "url", "parentId"],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "siteId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "parentId": {
+                  "type": ["integer", "null"]
+                },
+                "description": {
+                  "type": "string"
+                },
+                "image": {
+                  "$ref": "#/components/schemas/Image"
                 }
               }
             }

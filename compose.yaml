@@ -51,7 +51,7 @@ x-web-env: &web-env
   API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
   CMS_CACHE_SECONDS: ${CMS_CACHE_SECONDS:-60}
   # Orígenes externos de los que la web acepta imágenes (las que el CMS sirve con dirección de origen).
-  IMAGE_SOURCES: ${IMAGE_SOURCES:-}
+  IMAGE_SOURCES: ${IMAGE_SOURCES:-},${IMAGES_PUBLIC_URL:-}
   # Con él la web se identifica ante el CMS, que no le aplica el límite de los visitantes.
   CMS_READER_SECRET: ${CMS_READER_SECRET:-}
   # Páginas por visitante y minuto, y proxies de confianza delante de la web.
@@ -142,6 +142,12 @@ services:
     environment:
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?Defina PAYLOAD_SECRET en .env}
       MEDIA_DIR: /var/lib/cms/media
+      # Servicio de imágenes: su dirección en la red interna y la pública. Sin la pública, las imágenes
+      # que se suban se guardan en el CMS.
+      IMAGES_SERVICE_URL: http://images:3005
+      IMAGES_PUBLIC_URL: ${IMAGES_PUBLIC_URL:-}
+      # Paquete de las webs para un alojamiento aparte; vacía si no se usa (docs/OPERACION.md).
+      WEBS_PACKAGE_DIR: /var/lib/webs
       # Rol de ejecución: lee y escribe datos, no puede cambiar el esquema.
       DATABASE_URL: postgresql://cms_app:${DB_APP_PASSWORD}@postgres:5432/cms
       # Nombre de la organización en el panel y en los correos.
@@ -177,6 +183,7 @@ services:
       - '127.0.0.1:${CMS_PORT:-3001}:3001'
     volumes:
       - media:/var/lib/cms/media
+      - ./webs-fuera:/var/lib/webs:ro
     healthcheck:
       test:
         [
@@ -189,6 +196,38 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+
+  # Almacén de imágenes: las guarda, las redimensiona, las comprime en WebP y las sirve. No usa la base de
+  # datos ni conoce el contenido: qué imagen es cada una y con qué dirección se muestra lo decide el CMS.
+  images:
+    <<: *app
+    mem_limit: ${IMAGES_MEMORY:-1g}
+    image: ${IMAGES_IMAGE:-platform-images:local}
+    build: { context: ., target: images }
+    environment:
+      PORT: '3005'
+      HOST: 0.0.0.0
+      IMAGES_DIR: /var/lib/images
+      # El CMS firma con él cada orden de guardar o borrar.
+      PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?Defina PLATFORM_TOKEN_SECRET en .env}
+      # Redimensionado con iLoveIMG (docs/integraciones/iloveimg.md). Sin clave, lo hace este servicio.
+      ILOVEIMG_SECRET_KEY: ${ILOVEIMG_SECRET_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '127.0.0.1:${IMAGES_PORT-3005}:3005'
+    volumes:
+      - images:/var/lib/images
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
 
   api:
     <<: *app
@@ -205,7 +244,8 @@ services:
       INQUIRY_DATABASE_URL: *api-db
       INQUIRY_SITE_IDS: ${INQUIRY_SITE_IDS:-illapa-en,illapa-es,illapa-pt}
       # Solo acepta consultas enviadas desde las webs de los mercados.
-      INQUIRY_ORIGINS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004}
+      # WEB_URLS_EXTRA: otras direcciones de esas webs, separadas por comas.
+      INQUIRY_ORIGINS: ${WEB_URL_EN:-http://localhost:3000},${WEB_URL_ES:-http://localhost:3003},${WEB_URL_PT:-http://localhost:3004},${WEB_URLS_EXTRA:-}
       INQUIRY_HASH_SECRET: ${INQUIRY_HASH_SECRET:?Defina INQUIRY_HASH_SECRET en .env}
       # Proxies de confianza delante de la API (IP o redes): de ellos se acepta la IP de X-Forwarded-For.
       INQUIRY_TRUSTED_PROXIES: ${INQUIRY_TRUSTED_PROXIES:-}
@@ -220,10 +260,19 @@ services:
       # Asistente de contenidos (servicio illapa-agent). Vacío: el chat del panel aparece desactivado.
       ASSISTANT_URL: ${ASSISTANT_URL:-}
       ASSISTANT_MESSAGE_LIMIT: ${ASSISTANT_MESSAGE_LIMIT:-60}
+      ASSISTANT_SUGGESTION_LIMIT: ${ASSISTANT_SUGGESTION_LIMIT:-300}
       # Días que se conservan las consultas ya entregadas; vacío, no se borran.
       INQUIRY_RETENTION_DAYS: ${INQUIRY_RETENTION_DAYS:-}
       INQUIRY_RATE_LIMIT: ${INQUIRY_RATE_LIMIT:-10}
-      # Clave con la que el CRM lee los leads en /v1/leads (docs/integraciones/crm.md). Vacía, apagado.
+      # API para otros sistemas (docs/integraciones/api.md): lee del CMS lo publicado, por la red interna.
+      CMS_BASE_URL: http://cms:3001
+      CMS_READER_SECRET: ${CMS_READER_SECRET:-}
+      CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-http://localhost:3001}
+      # Su documentación, en /docs: título, dirección de los ejemplos y contratos internos (solo con `true`).
+      CMS_BRAND_NAME: ${CMS_BRAND_NAME:-Illapa}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3002}
+      API_DOCS_INTERNAL: ${API_DOCS_INTERNAL:-}
+      # Clave del CRM en la configuración, anterior a las del panel: solo lee leads. Vacía, no existe.
       CRM_API_KEY: ${CRM_API_KEY:-}
       # Itinerarios del OTM en el panel, solo lectura (docs/integraciones/otm.md). Sin acceso, apagado.
       OTM_URL: ${OTM_URL:-}
@@ -310,7 +359,7 @@ services:
       }
     ports: ['127.0.0.1:${WEB_PT_PORT:-3004}:3000']
 
-  # Respaldos programados de las dos bases y de las imágenes (infrastructure/backup).
+  # Respaldos programados de las dos bases y de las imágenes (las del CMS y las de su servicio) (infrastructure/backup).
   backup:
     image: ${BACKUP_IMAGE:-platform-backup:local}
     build: { context: ., target: backup }
@@ -319,6 +368,7 @@ services:
     mem_limit: 512m
     depends_on:
       postgres: { condition: service_healthy }
+      images: { condition: service_healthy }
     environment:
       DB_READONLY_PASSWORD: ${DB_READONLY_PASSWORD}
       DB_API_PASSWORD: ${DB_API_PASSWORD}
@@ -336,6 +386,7 @@ services:
     volumes:
       - backups:/backups
       - media:/media:ro
+      - images:/images:ro
       - ./infrastructure/backup:/scripts:ro
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
@@ -388,4 +439,5 @@ volumes:
   metrics:
   pgdata:
   media:
+  images:
   backups:

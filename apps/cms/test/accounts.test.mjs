@@ -15,6 +15,7 @@ import {
   invitationEndpoints,
   ownPasswordOnly,
 } from '../src/collections/users/invitation.ts'
+import { emailChangeEndpoints, emailFields, emailOnlyByLink } from '../src/collections/users/emailChange.ts'
 import { checkMailDomain, receivesMail, requireMailboxProof } from '../src/collections/users/mailbox.ts'
 
 const principal = { id: 1, role: 'admin', principal: true, email: 'dueno@example.test' }
@@ -134,13 +135,20 @@ test('un fallo al aplicar PRINCIPAL_ADMIN_EMAIL no impide arrancar', async () =>
   assert.equal(mute.users.length, 2)
 })
 
-test('con PRINCIPAL_ADMIN_EMAIL, el correo del principal no se cambia desde el panel', async () => {
-  const change = email =>
-    assignPrincipal({ operation: 'update', data: { email }, originalDoc: principal, req: { payload: {} } })
-  assert.deepEqual(await change('otro@example.test'), { email: 'otro@example.test' })
+test('si el principal cambia su correo, PRINCIPAL_ADMIN_EMAIL no crea otro al reiniciar', async () => {
   process.env.PRINCIPAL_ADMIN_EMAIL = principal.email
-  await assert.rejects(change('otro@example.test'), { status: 409 })
-  assert.deepEqual(await change(principal.email), { email: principal.email })
+  const { payload, users } = platform([{ ...principal }, { ...admin }])
+  await ensurePrincipal(payload)
+  assert.equal(users[0].principalSource, principal.email, 'también en una cuenta anterior a este registro')
+  users[0].email = 'nuevo@example.test'
+  await ensurePrincipal(payload)
+  assert.equal(users.length, 2)
+  assert.equal(users[0].principal, true)
+
+  process.env.PRINCIPAL_ADMIN_EMAIL = admin.email
+  await ensurePrincipal(payload)
+  assert.deepEqual([users[0].principal, users[0].principalSource], [false, null])
+  assert.deepEqual([users[1].principal, users[1].principalSource], [true, admin.email], 'otro valor sí se aplica')
 })
 
 const dns = ({ mx, a = 'ENODATA' }) => {
@@ -271,7 +279,7 @@ test('el formulario del enlace guarda la contraseña sin abrir sesión', async (
     return handler(path)(req)
   }
   site.payload.find = async ({ where }) => ({
-    docs: where.resetPasswordToken.equals === 'bueno' ? [site.users[0]] : [],
+    docs: where.resetPasswordToken?.equals === 'bueno' ? [site.users[0]] : [],
   })
   site.payload.resetPassword = async ({ data, req }) => {
     assert.equal(req.context.passwordOnly, true)
@@ -288,4 +296,95 @@ test('el formulario del enlace guarda la contraseña sin abrir sesión', async (
   const saved = await run('/password/set', { token: 'bueno', password: 'x'.repeat(12) })
   assert.deepEqual(await saved.json(), { saved: true })
   assert.deepEqual(site.users[0].sessions, [])
+})
+
+test('el correo de una cuenta en uso no se escribe: ni el propio ni el de otra persona', () => {
+  const used = { ...editor, emailVerifiedAt: '2026-01-01' }
+  const { update } = emailFields[0].access
+  const may = (user, doc) => update({ req: { user }, id: doc.id, doc })
+  const save = (user, originalDoc, more) =>
+    emailOnlyByLink({ data: { email: 'x@example.test' }, operation: 'update', originalDoc, req: { user, ...more } })
+  for (const [user, doc] of [
+    [principal, principal],
+    [editor, editor],
+    [principal, used],
+  ]) {
+    assert.equal(may(user, doc), false)
+    assert.throws(() => save(user, doc), { status: 403 })
+  }
+  assert.equal(may(principal, editor), true, 'sin estrenar se corrige y sale otra invitación')
+  assert.ok(save(principal, editor))
+  assert.ok(save(principal, used, { payloadAPI: 'local' }))
+  delete process.env.SMTP_HOST
+  assert.equal(may(editor, editor), true, 'sin servidor de correo no hay enlace')
+})
+
+test('pedir un cambio de correo: permisos, código y comprobaciones antes de enviar nada', async () => {
+  const used = { ...editor, emailVerifiedAt: '2026-01-01' }
+  const site = platform([{ ...principal }, { ...admin }, used])
+  site.payload.findByID = async ({ id }) => site.users.find(user => String(user.id) === String(id))
+  const [request, cancel] = emailChangeEndpoints.map(endpoint => endpoint.handler)
+  const ask = (user, id, body, handler = request) =>
+    handler({ payload: site.payload, user, routeParams: { id }, context: {}, json: async () => body })
+  await assert.rejects(ask(null, 3, {}), { status: 401 })
+  await assert.rejects(ask(admin, 1, { email: 'x@example.test' }), { status: 403 })
+  await assert.rejects(ask(editor, 2, { email: 'x@example.test' }), { status: 403 })
+  await assert.rejects(ask(editor, 2, {}, cancel), { status: 403 })
+  for (const email of [
+    undefined,
+    'x',
+    'a@b',
+    'a b@example.test',
+    'a@example.test,b@example.test',
+    '"<b>"@example.test',
+  ])
+    await assert.rejects(ask(admin, 3, { email }), { status: 400 })
+  await assert.rejects(ask(admin, 3, { email: editor.email.toUpperCase() }), { status: 400 }, 'el que ya tiene')
+  delete process.env.SMTP_HOST
+  await assert.rejects(ask(admin, 3, { email: 'x@example.test' }), { status: 503 })
+  assert.deepEqual(site.mail, [])
+  assert.equal(used.pendingEmail, undefined)
+  await ask(admin, 3, {}, cancel)
+  assert.equal(used.pendingEmail, null)
+})
+
+test('el enlace del cambio guarda correo y contraseña a la vez; el propio pide además la actual', async () => {
+  const change = async (own, current) => {
+    const user = { ...editor, pendingEmail: 'nuevo@example.test', pendingEmailOwn: own, sessions: ['a'] }
+    const site = platform([user])
+    const seen = {}
+    site.payload.find = async ({ where }) => {
+      if (!where.pendingEmailToken) return { docs: [] }
+      seen.token = where.pendingEmailToken.equals
+      return { docs: [user] }
+    }
+    site.payload.login = async ({ data, req }) => {
+      seen.login = { ...data, passwordCheck: req.context.passwordCheck }
+      if (data.password !== 'la-actual')
+        throw Object.assign(new Error('no'), { status: 401, name: 'AuthenticationError' })
+    }
+    const call = (path, body) =>
+      invitationEndpoints
+        .find(endpoint => endpoint.path === path)
+        .handler({ payload: site.payload, headers: new Headers(), context: {}, json: async () => body })
+    const shown = await (await call('/password/check', { token: 'permiso' })).json()
+    await call('/password/set', { token: 'permiso', password: 'x'.repeat(12), current })
+    return { user, seen, shown, mail: site.mail }
+  }
+  const other = await change(false)
+  assert.deepEqual(other.shown, { email: 'nuevo@example.test', change: true, current: false })
+  assert.equal(other.seen.login, undefined)
+  assert.match(other.seen.token, /^[a-f0-9]{64}$/, 'en la base solo hay una huella')
+  assert.deepEqual([other.user.email, other.user.pendingEmail, other.user.sessions], ['nuevo@example.test', null, []])
+  assert.ok(other.user.emailVerifiedAt && other.user.emailCodeEnabled)
+  assert.deepEqual(
+    other.mail.map(({ to }) => to),
+    [editor.email],
+    'se avisa al correo anterior',
+  )
+
+  await assert.rejects(change(true, 'otra'), { status: 400 })
+  const own = await change(true, 'la-actual')
+  assert.deepEqual(own.seen.login, { email: editor.email, password: 'la-actual', passwordCheck: true })
+  assert.equal(own.user.email, 'nuevo@example.test')
 })

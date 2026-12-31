@@ -21,7 +21,7 @@ public_key="${RELEASE_PUBLIC_KEY:-infrastructure/release/cosign.pub}"
 registry="${RELEASE_REGISTRY:-$(sed -n 's/^RELEASE_REGISTRY=//p' "$env_file" | tail -1)}"
 [ -n "$registry" ] || { echo "defina RELEASE_REGISTRY (en el entorno o en $env_file)" >&2; exit 1; }
 
-# Nada cambia en el servidor hasta que las cuatro imágenes están bajadas y con firma válida.
+# Nada cambia en el servidor hasta que las seis imágenes están bajadas y con firma válida.
 for target in $images; do
   ref="$registry/$target"
   docker pull --quiet "$ref:$version" > /dev/null
@@ -46,7 +46,11 @@ if [ -s "$incoming" ] && [ -f "$env_file.previous" ] && [ ! -e "$env_file.correo
   ! grep -q '^SMTP_HOST=.' "$env_file.correo-anterior" || echo "el correo saliente anterior queda en $env_file.correo-anterior"
 fi
 cp -p "$env_file" "$env_file.previous"
-{ grep -Ev '^(CMS|WEB|API|BACKUP)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
+# Una pieza nueva no tiene versión anterior: al volver atrás se usa esta. Sin imagen, Compose no arrancaría nada.
+while read -r line; do
+  grep -q "^${line%%=*}=" "$env_file.previous" || echo "$line" >> "$env_file.previous"
+done < "$work/images"
+{ grep -Ev '^(CMS|WEB|API|IMAGES|BACKUP|ASSISTANT)_IMAGE=|^RELEASE_VERSION=' "$env_file.previous"; cat "$work/images"; echo "RELEASE_VERSION=$version"; } > "$work/env"
 if [ -s "$incoming" ]; then
   # Cada ajuste enviado sustituye al que hubiera con ese nombre; lo demás no cambia.
   cut -d= -f1 "$incoming" | sed 's/.*/^&=/' > "$work/names"
@@ -58,7 +62,7 @@ cat "$work/env" > "$env_file"
 # Imágenes de versiones anteriores: se conservan la desplegada y la de .env.previous (la de volver atrás).
 # Sin -f: docker no borra las que use algún contenedor, también de otra instalación del mismo servidor.
 prune_old_images() {
-  keep="$(grep -hE '^(CMS|WEB|API|BACKUP)_IMAGE=' "$env_file" "$env_file.previous" | cut -d= -f2- \
+  keep="$(grep -hE '^(CMS|WEB|API|IMAGES|BACKUP|ASSISTANT)_IMAGE=' "$env_file" "$env_file.previous" | cut -d= -f2- \
     | while read -r ref; do docker image inspect --format '{{.Id}}' "$ref" 2> /dev/null || true; done)"
   for target in $images; do
     docker image ls --no-trunc --format '{{.ID}}' "$registry/$target" | sort -u | while read -r id; do
@@ -67,18 +71,14 @@ prune_old_images() {
   done
 }
 
-# Con las webs en otro alojamiento, el CMS sirve su paquete desde esta carpeta. Se crea antes de arrancar:
-# si no, la crearía Docker como root.
-webs_out=false
-if sed -n 's/^COMPOSE_FILE=//p' "$env_file" | tail -1 | grep -q 'compose.webs-fuera.yaml'; then
-  webs_out=true
-  mkdir -p webs-fuera
-fi
+# El CMS sirve desde esta carpeta el paquete de las webs para otro alojamiento (WEBS_PACKAGE=true). Se crea antes
+# de arrancar: si no, la crearía Docker como root.
+mkdir -p webs-fuera
 
 if docker compose up -d --no-build --wait --wait-timeout "${RELEASE_WAIT_SECONDS:-600}"; then
   prune_old_images
   # Después del CMS y la API de su misma versión. Se recoge en el alojamiento con infrastructure/hosting/update.sh.
-  [ "$webs_out" = false ] || sh infrastructure/hosting/package.sh "$(sed -n 's/^WEB_IMAGE=//p' "$env_file" | tail -1)" "$version"
+  [ "$(sed -n 's/^WEBS_PACKAGE=//p' "$env_file" | tail -1)" != true ] || sh infrastructure/hosting/package.sh "$(sed -n 's/^WEB_IMAGE=//p' "$env_file" | tail -1)" "$version"
   echo "desplegada la versión $version"
 else
   echo "la versión $version no arrancó sana: se vuelve a la anterior" >&2

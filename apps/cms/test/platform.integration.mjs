@@ -5,6 +5,7 @@
 // plantillas que se propagan y componentes con datos propios en cada página.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import sharp from 'sharp'
 import { totp } from '../src/shared/totp.ts'
 
 const cms = process.env.CMS_URL ?? 'http://localhost:3001'
@@ -95,6 +96,48 @@ test('sin sesión solo se lee lo publicado, por el contrato público', async () 
   )
   for (const method of ['POST', 'DELETE'])
     assert.ok([403, 404, 405].includes((await call('/api/public/page?site=illapa-en&path=%2F', { method })).status))
+})
+
+test('el catálogo público filtra lo publicado y se recorre por tandas', async () => {
+  const list = async query => {
+    const { status, json } = await call(`/api/public/pages?${query}`)
+    assert.equal(status, 200, query)
+    return json
+  }
+  const all = await list('sites=illapa-es,illapa-en&template=tour&limit=100')
+  assert.ok(all.items.length > 2 && !all.more)
+  assert.ok(all.items.every(({ template, url }) => template === 'tour' && /^https?:/.test(url)))
+  const seen = []
+  for (let after = ''; ;) {
+    const page = await list(`sites=illapa-es,illapa-en&template=tour&limit=2&after=${after}`)
+    seen.push(...page.items.map(({ id }) => id))
+    after = page.next
+    if (!page.more) break
+  }
+  assert.deepEqual(
+    seen,
+    all.items.map(({ id }) => id),
+  )
+  const days = await list('sites=illapa-es&template=tour&minDays=5&maxDays=8&limit=100')
+  assert.ok(days.items.length && days.items.every(({ facts }) => facts.days >= 5 && facts.days <= 8))
+  assert.deepEqual((await list('sites=otro-sitio')).items, [])
+  assert.deepEqual((await list('')).items, [], 'sin mercado no se entrega nada')
+  assert.deepEqual((await list('sites=illapa-es&updatedAfter=2100-01-01T00:00:00Z')).items, [])
+  for (const bad of ['limit=x', 'minDays=-1', 'updatedAfter=ayer'])
+    assert.equal((await call(`/api/public/pages?sites=illapa-es&${bad}`)).status, 400, bad)
+
+  const { items } = (await call('/api/public/categories?sites=illapa-es')).json
+  assert.ok(items.length && items.every(({ siteId }) => siteId === 'illapa-es'))
+  const { category } = all.items.find(({ siteId }) => siteId === 'illapa-es')
+  const { id } = items.find(({ path }) => path === category.path)
+  const inside = await list(`sites=illapa-es&category=${id}&limit=100`)
+  assert.ok(inside.items.some(item => item.category?.path === category.path))
+
+  const [first] = all.items
+  const found = (await call(`/api/public/document?id=${first.id}`)).json
+  assert.deepEqual([found.siteId, found.page.path], [first.siteId, first.path])
+  for (const missing of ['0', '999999', 'x'])
+    assert.equal((await call(`/api/public/document?id=${missing}`)).status, 404, missing)
 })
 
 test('el editor trabaja solo en sus sitios y no administra la plataforma', async () => {
@@ -348,7 +391,7 @@ test('una categoría se muestra con su portada y el listado de sus páginas, con
   assert.match(html, /Salkantay/)
 })
 
-test('copiar una página a otro sitio crea un borrador enlazado, listo para traducir', async () => {
+test('copiar una página a otro sitio crea un borrador enlazado con la original', async () => {
   const denied = await call(`/api/pages/${created}/copy`, {
     token: editor.token,
     method: 'POST',
@@ -417,6 +460,29 @@ test('cambiar la ruta de una página publicada deja una redirección desde la an
   ).json.docs
   for (const redirect of redirects)
     await call(`/api/redirects/${redirect.id}`, { token: admin.token, method: 'DELETE' })
+})
+
+test('otra empresa lee los tours con la clave que le da el administrador, hasta que se anula', async () => {
+  const api = process.env.API_URL ?? 'http://localhost:3002'
+  const { token } = (await call('/api/platform/token', { token: admin.token })).json
+  const ask = (path, bearer, init = {}) =>
+    fetch(api + path, {
+      ...init,
+      headers: { Authorization: `Bearer ${bearer}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+    })
+  const wanted = { name: 'Agencia de integración', scopes: ['content:read'], sites: ['illapa-es'], test: true }
+  const body = JSON.stringify({ ...wanted, rateLimit: 60, expiresInDays: 1 })
+  const made = await ask('/v1/keys', token, { method: 'POST', body })
+  assert.equal(made.status, 201)
+  const { secret, item } = await made.json()
+  const { items } = await (await ask('/v1/tours?limit=100', secret)).json()
+  assert.ok(items.length && items.every(({ siteId }) => siteId === 'illapa-es'))
+  const { item: tour } = await (await ask(`/v1/tours/${items[0].id}`, secret)).json()
+  assert.deepEqual([tour.title, tour.url], [items[0].title, items[0].url])
+  assert.equal((await ask('/v1/leads', secret)).status, 403, 'sin permiso para leer leads')
+  assert.equal((await fetch(`${api}/docs`)).status, 200)
+  assert.equal((await ask(`/v1/keys/${item.id}`, token, { method: 'DELETE' })).status, 204)
+  assert.equal((await ask('/v1/tours', secret)).status, 401)
 })
 
 test('una consulta de la web se guarda en la API y el administrador la lee', async () => {
@@ -584,7 +650,7 @@ test('seguridad: cabeceras del panel, archivos subidos inertes y sin SVG', async
     'contraseñas de 12 caracteres o más',
   )
   const media = (await call('/api/media?limit=1&depth=0', { token: admin.token })).json.docs[0]
-  const file = await fetch(cms + media.url)
+  const file = await fetch(new URL(media.url, cms))
   assert.equal(file.status, 200)
   assert.match(
     file.headers.get('content-security-policy') ?? '',
@@ -604,6 +670,41 @@ test('seguridad: cabeceras del panel, archivos subidos inertes y sin SVG', async
     body: form,
   })
   assert.equal(upload.status, 400, 'no se admite SVG')
+})
+
+test('una imagen subida se publica desde su servicio, en WebP y con la dirección de cada mercado', async t => {
+  const send = async (path, method, data, file) => {
+    const form = new FormData()
+    form.append('_payload', JSON.stringify(data))
+    if (file) form.append('file', new Blob([file], { type: 'image/png' }), 'prueba.png')
+    const headers = { Authorization: `JWT ${editor.token}` }
+    const response = await fetch(cms + path, { method, headers, body: form })
+    return { status: response.status, doc: (await response.json()).doc }
+  }
+  const blue = { r: 20, g: 60, b: 90 }
+  const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: blue } })
+    .png()
+    .toBuffer()
+  const data = { alt: 'Inca Trail', altTranslations: { es: 'Camino Inca' }, imageId: 'f'.repeat(16) }
+  const { status, doc } = await send('/api/media?depth=0', 'POST', data, photo)
+  assert.equal(status, 201)
+  if (!doc.imageId) return t.skip('el servicio de imágenes no está activado (IMAGES_PUBLIC_URL)')
+  assert.notEqual(doc.imageId, data.imageId, 'el identificador lo pone el servicio, no quien sube')
+  assert.equal(doc.urlNames.es, 'camino-inca')
+  assert.ok(doc.url.endsWith(`/es/camino-inca-${doc.imageId}-900.webp`), doc.url)
+  const served = await fetch(doc.url)
+  assert.deepEqual([served.status, served.headers.get('content-type')], [200, 'image/webp'])
+  // La misma imagen por el dominio del CMS, de donde la toma Cloudflare.
+  const through = await fetch(`${cms}/imagenes${new URL(doc.url).pathname}`)
+  assert.deepEqual([through.status, through.headers.get('content-type')], [200, 'image/webp'])
+  assert.deepEqual(await through.bytes(), await served.bytes())
+
+  const replaced = (await send(`/api/media/${doc.id}?depth=0`, 'PATCH', {}, photo)).doc
+  assert.notEqual(replaced.imageId, doc.imageId)
+  assert.equal((await fetch(doc.url)).status, 404, 'la sustituida se retira')
+  assert.equal((await fetch(replaced.url)).status, 200)
+  assert.equal((await call(`/api/media/${doc.id}`, { token: editor.token, method: 'DELETE' })).status, 200)
+  assert.equal((await fetch(replaced.url)).status, 404, 'y la borrada también')
 })
 
 test('no se borra lo que otros documentos usan: plantilla, categoría y sitio', async () => {
@@ -756,15 +857,8 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
     const asked = await as('/api/pages?draft=true&depth=0', { method: 'POST', body: live })
     assert.equal(asked.json.doc._status, 'draft', 'aunque pida publicarla, nace como borrador')
     await call(`/api/pages/${asked.json.doc.id}`, { token: session.token, method: 'DELETE' })
-    assert.equal(
-      (await as(`/api/pages/${id}/copy`, { method: 'POST', body: { site: sites['illapa-en'] } })).status,
-      403,
-      'ni copia a un sitio ajeno',
-    )
 
-    // Un administrador sí llega a los otros sitios: también una página publicada, que sigue igual.
-    const bossToken = (await call('/api/platform/token?scope=assistant', { token: admin.token })).json.token
-    const bossPermit = claimsOf(bossToken).cms
+    // Copiar a otro sitio lo hace una persona: también una página publicada, que sigue igual.
     const source = await call('/api/pages', {
       token: admin.token,
       method: 'POST',
@@ -779,7 +873,7 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
       body: { excerpt: 'pendiente', _status: 'draft' },
     })
     const copied = await call(`/api/pages/${sourceId}/copy`, {
-      token: bossPermit,
+      token: admin.token,
       method: 'POST',
       body: { site: sites['illapa-en'] },
     })
@@ -788,11 +882,11 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
       const copy = (await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, { token: admin.token })).json
       assert.deepEqual([copy._status, copy.site], ['draft', sites['illapa-en']])
       const renamed = await call(`/api/pages/${copied.json.id}?draft=true&depth=0`, {
-        token: bossPermit,
+        token: admin.token,
         method: 'PATCH',
         body: { title: `Copied page ${copied.json.id}`, slug: '', _status: 'draft' },
       })
-      assert.equal(renamed.json.doc.path, `/copied-page-${copied.json.id}/`, 'la dirección sale del título traducido')
+      assert.equal(renamed.json.doc.path, `/copied-page-${copied.json.id}/`, 'la dirección sale del título nuevo')
       const original = (await call(`/api/pages/${sourceId}?depth=0`, { token: admin.token })).json
       assert.deepEqual([original._status, original.translationKey], ['published', copy.translationKey])
       assert.notEqual(original.excerpt, 'pendiente')
@@ -807,6 +901,7 @@ test('asistente: actúa con un permiso de minutos que solo abre sus rutas, solo 
     const refused = [
       [`/api/pages/${id}`, { method: 'PATCH', body: { title: 'x' } }],
       [`/api/pages/${id}`, { method: 'DELETE' }],
+      [`/api/pages/${id}/copy`, { method: 'POST', body: { site: sites['illapa-es'] } }],
       ['/api/pages', { method: 'POST', body: { title: 'x', site: sites['illapa-es'] } }],
       ['/api/pages/versions', {}],
       ['/api/users', {}],
@@ -931,7 +1026,7 @@ test('biblioteca de medios: los archivos son públicos, el listado no, y cada im
   const anonymous = await call('/api/media?limit=1')
   assert.ok(anonymous.status === 403 || anonymous.json.docs.length === 0, 'sin sesión no se lista la biblioteca')
   const image = (await call('/api/media?limit=1&depth=0', { token: editor.token })).json.docs[0]
-  assert.equal((await fetch(cms + image.url)).status, 200, 'el archivo sí se sirve')
+  assert.equal((await fetch(new URL(image.url, cms))).status, 200, 'el archivo sí se sirve')
   // La imagen sembrada no la subió el editor: no puede cambiarla ni borrarla.
   const edit = await call(`/api/media/${image.id}`, { token: editor.token, method: 'PATCH', body: { alt: 'Cambiada' } })
   assert.equal(edit.status, 403)

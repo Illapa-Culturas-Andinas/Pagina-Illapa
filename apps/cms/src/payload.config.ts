@@ -51,14 +51,15 @@ export default buildConfig({
     meta: { titleSuffix: ` · ${brandName()} CMS` },
     // El selector de sitio vive en la cabecera, junto al perfil.
     components: {
-      actions: ['/admin/site/SiteSelector#SiteSelector'],
+      actions: ['/admin/site/SiteSelector#SiteSelector', '/admin/assistant/Dock#AssistantToggle'],
+      providers: ['/admin/assistant/Provider#AssistantProvider'],
       beforeLogin: ['/admin/account/TotpLoginField#TotpLoginField'],
       Nav: '/admin/nav/Nav#Nav',
       views: {
         dashboard: { Component: '/admin/dashboard/Home#Home' },
         inquiries: { Component: '/admin/inquiries/Inquiries#InquiriesView', path: '/consultas' },
         claims: { Component: '/admin/claims/Claims#ClaimsView', path: '/reclamaciones' },
-        assistant: { Component: '/admin/assistant/Assistant#AssistantView', path: '/asistente' },
+        keys: { Component: '/admin/keys/Keys#KeysView', path: '/claves-api' },
         // Pública: es el destino del enlace de invitación (collections/users/invitation.ts).
         createPassword: { Component: '/admin/account/CreatePassword#CreatePasswordView', path: '/crear-contrasena' },
       },

@@ -7,7 +7,8 @@ import { messagesFor } from '../shared/messages'
 // Debe coincidir con `minPasswordLength` de collections/users/index.ts.
 const minLength = 12
 
-type Account = { email: string; name?: string }
+/** `change`: el enlace confirma un correo nuevo; `current`: hay que escribir también la contraseña actual. */
+type Account = { email: string; name?: string; change?: boolean; current?: boolean }
 type State = { step: 'loading' | 'form' | 'saving' | 'done' | 'expired'; error?: string }
 
 export function CreatePasswordForm() {
@@ -17,6 +18,7 @@ export function CreatePasswordForm() {
   const [account, setAccount] = useState<Account | null>(null)
   const [password, setPassword] = useState('')
   const [repeated, setRepeated] = useState('')
+  const [current, setCurrent] = useState('')
   const [visible, setVisible] = useState(false)
   const [state, setState] = useState<State>({ step: 'loading' })
 
@@ -50,7 +52,7 @@ export function CreatePasswordForm() {
     if (password.length < minLength) return setState({ step: 'form', error: text.passwordRule })
     if (password !== repeated) return setState({ step: 'form', error: text.passwordMismatch })
     setState({ step: 'saving' })
-    const result = await post('password/set', { token, password }).catch(() => null)
+    const result = await post('password/set', { token, password, current }).catch(() => null)
     if (result?.status === 410) return setState({ step: 'expired' })
     if (!result?.ok)
       return setState({ step: 'form', error: result?.reply?.errors?.[0]?.message ?? text.passwordFailed })
@@ -81,13 +83,20 @@ export function CreatePasswordForm() {
         </Link>
       </>
     )
-  const input = (id: string, label: string, value: string, change: (value: string) => void) => (
+  const lead = account?.change ? text.passwordChangeLead : text.passwordLead
+  const input = (
+    id: string,
+    label: string,
+    value: string,
+    change: (value: string) => void,
+    autoComplete = 'new-password',
+  ) => (
     <label htmlFor={id}>
       {label}
       <input
         id={id}
         type={visible ? 'text' : 'password'}
-        autoComplete="new-password"
+        autoComplete={autoComplete}
         required
         value={value}
         onChange={event => change(event.target.value)}
@@ -97,12 +106,13 @@ export function CreatePasswordForm() {
   )
   return (
     <form onSubmit={event => void save(event)} noValidate>
-      <h1>{text.passwordTitle}</h1>
-      <p>{account?.name ? `${text.welcome}, ${account.name}. ${text.passwordLead}` : text.passwordLead}</p>
+      <h1>{account?.change ? text.passwordChangeTitle : text.passwordTitle}</h1>
+      <p>{account?.name ? `${text.welcome}, ${account.name}. ${lead}` : lead}</p>
       <label htmlFor="cms-password-email">
         {text.passwordEmail}
         <input id="cms-password-email" type="email" autoComplete="username" readOnly value={account?.email ?? ''} />
       </label>
+      {account?.current && input('cms-password-current', text.passwordCurrent, current, setCurrent, 'current-password')}
       {input('cms-password-new', text.passwordNew, password, setPassword)}
       {input('cms-password-repeat', text.passwordRepeat, repeated, setRepeated)}
       <p id="cms-password-rule">{text.passwordRule}</p>

@@ -8,6 +8,7 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   '@scarf/scarf': false
+  vue-demi: false
 
 engineStrict: true
 # pnpm no instala nada por su cuenta antes de ejecutar un script: las dependencias se instalan solo
@@ -24,3 +25,6 @@ overrides:
   cross-spawn: '^7.1.1'
   # Una sola copia de Fastify: la API y el adaptador de Nest deben compartirla (el adaptador fija 5.12.10).
   fastify: 5.12.10
+  # ws: GHSA-rx28-c24h-x234. js-yaml: GHSA-2xrw-5p2q-h55j.
+  ws@8: '^8.23.2'
+  js-yaml@4: '^4.3.3'

@@ -1,14 +1,15 @@
 #!/bin/sh
 # Crea el .env de un servidor a partir de .env.example: secretos al azar y las direcciones públicas de
 # sus dominios. No toca un .env que ya exista. En la carpeta de la plataforma:
-#   sh infrastructure/release/init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo para los certificados>
+#   sh infrastructure/release/init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo para los certificados> [imágenes]
+# Sin el dominio de las imágenes, estas se guardan en el CMS.
 # Deja la web sin indexar (SITE_INDEXABLE=false) hasta que se decida abrirla a los buscadores.
 set -eu
-[ $# -eq 6 ] || { echo "uso: init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo>" >&2; exit 1; }
+[ $# -eq 6 ] || [ $# -eq 7 ] || { echo "uso: init-env.sh <web-en> <web-es> <web-pt> <cms> <api> <correo> [imágenes]" >&2; exit 1; }
 cd "$(dirname "$0")/../.."
 [ ! -e .env ] || { echo "ya existe un .env: no se toca" >&2; exit 1; }
 [ -f .env.example ] || { echo "falta .env.example" >&2; exit 1; }
-for domain in "$1" "$2" "$3" "$4" "$5"; do
+for domain in "$1" "$2" "$3" "$4" "$5" "${7:-$5}"; do
   echo "$domain" | grep -Eq '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$' || { echo "dominio no válido: $domain" >&2; exit 1; }
 done
 echo "$6" | grep -Eq '^[^@ ]+@[^@ ]+$' || { echo "correo no válido: $6" >&2; exit 1; }
@@ -35,6 +36,10 @@ set_value DOMAIN_PT "$3"
 set_value DOMAIN_CMS "$4"
 set_value DOMAIN_API "$5"
 set_value ACME_EMAIL "$6"
+if [ -n "${7:-}" ]; then
+  set_value IMAGES_PUBLIC_URL "https://$7"
+  set_value DOMAIN_IMAGES "$7"
+fi
 set_value SITE_INDEXABLE false
 # La entrada con TLS y Prometheus forman parte del servidor.
 set_value COMPOSE_FILE compose.yaml:compose.edge.yaml

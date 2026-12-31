@@ -1,9 +1,11 @@
 import path from 'node:path'
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Field } from 'payload'
 import type { Access } from 'payload'
 import { isAdmin, signedIn } from '../../shared/access.ts'
 import { tracked } from '../../shared/activity.ts'
 import { l } from '../../shared/i18n.ts'
+import { imagesPublicUrl } from '../../shared/images.ts'
+import { nameAddresses, publishAddresses, removeStored, replaceStored, storeUpload } from './hooks.ts'
 
 /** Los archivos son públicos (los pide el navegador del visitante); el listado de la biblioteca, no. */
 const readFiles: Access = ({ req, isReadingStaticFile }) => Boolean(req.user) || isReadingStaticFile === true
@@ -14,8 +16,21 @@ const ownOrAdmin: Access = ({ req }) => {
   return isAdmin(req.user) ? true : { uploadedBy: { equals: req.user.id } }
 }
 
-/** Biblioteca de imágenes común a todos los sitios. Los archivos viven fuera del
- * código, en MEDIA_DIR (un volumen en Docker). */
+const onlyHooks = { create: () => false, update: () => false }
+
+/** Un texto para cada mercado. */
+const byLanguage: Field = {
+  type: 'row',
+  fields: [
+    { name: 'en', label: 'English', type: 'text' },
+    { name: 'es', label: 'Español', type: 'text' },
+    { name: 'pt', label: 'Português', type: 'text' },
+  ],
+}
+
+/** Biblioteca de imágenes común a todos los sitios. Con el servicio de imágenes (IMAGES_PUBLIC_URL) los archivos
+ * viven en él y aquí queda solo su ficha; sin él, en MEDIA_DIR (un volumen en Docker). Los que ya estaban en
+ * MEDIA_DIR se siguen sirviendo desde el CMS. */
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: l('Imagen', 'Image', 'Imagem'), plural: l('Imágenes', 'Images', 'Imagens') },
@@ -26,15 +41,22 @@ export const Media: CollectionConfig = {
   },
   access: { read: readFiles, create: signedIn, update: ownOrAdmin, delete: ownOrAdmin },
   hooks: {
-    ...tracked('media'),
+    afterChange: [...tracked('media').afterChange, replaceStored],
+    afterDelete: [...tracked('media').afterDelete, removeStored],
     beforeChange: [
       ({ data, operation, req }) => {
         if (operation === 'create' && req.user) data.uploadedBy = req.user.id
         return data
       },
+      nameAddresses,
+      storeUpload,
     ],
+    afterRead: [publishAddresses],
   },
+  // Lo que necesita `publishAddresses`, aunque quien lee pida otros campos.
+  forceSelect: { alt: true, altTranslations: true, urlNames: true, imageId: true, variants: true },
   upload: {
+    disableLocalStorage: Boolean(imagesPublicUrl()),
     staticDir: process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media'),
     // Sin SVG: puede contener guiones y se serviría desde el mismo origen que el panel.
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
@@ -92,16 +114,42 @@ export const Media: CollectionConfig = {
       name: 'altTranslations',
       label: l('Texto alternativo por idioma', 'Alt text by language', 'Texto alternativo por idioma'),
       type: 'group',
-      fields: [
-        {
-          type: 'row',
-          fields: [
-            { name: 'en', label: 'English', type: 'text' },
-            { name: 'es', label: 'Español', type: 'text' },
-            { name: 'pt', label: 'Português', type: 'text' },
-          ],
-        },
-      ],
+      fields: [byLanguage],
     },
+    {
+      name: 'titles',
+      label: l('Título por idioma', 'Title by language', 'Título por idioma'),
+      type: 'group',
+      admin: {
+        description: l(
+          'Opcional. Aparece al pasar el ratón por la imagen.',
+          'Optional. Shown when hovering over the image.',
+          'Opcional. Aparece ao passar o mouse sobre a imagem.',
+        ),
+      },
+      fields: [byLanguage],
+    },
+    {
+      name: 'urlNames',
+      label: l(
+        'Nombre en la dirección, por idioma',
+        'Name in the address, by language',
+        'Nome no endereço, por idioma',
+      ),
+      type: 'group',
+      admin: {
+        condition: () => Boolean(imagesPublicUrl()),
+        description: l(
+          'Lo leen los buscadores (camino-inca, inca-trail…). Vacío, sale del texto alternativo de ese idioma.',
+          'Search engines read it (camino-inca, inca-trail…). If empty, it comes from the alt text in that language.',
+          'Os buscadores o leem (camino-inca, inca-trail…). Vazio, vem do texto alternativo desse idioma.',
+        ),
+      },
+      fields: [byLanguage],
+    },
+    { name: 'addresses', type: 'ui', admin: { components: { Field: '/admin/media/Addresses#Addresses' } } },
+    // Lo que responde el servicio de imágenes. Solo lo escriben los hooks: quien edita no puede apuntar a otra imagen.
+    { name: 'imageId', type: 'text', access: onlyHooks, admin: { hidden: true } },
+    { name: 'variants', type: 'json', access: onlyHooks, admin: { hidden: true } },
   ],
 }

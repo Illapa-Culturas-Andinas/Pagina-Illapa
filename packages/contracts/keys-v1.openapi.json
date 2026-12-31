@@ -1,0 +1,265 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Claves de la API (panel)",
+    "version": "1.0.0",
+    "description": "Crear, ver y anular las claves con las que otros sistemas usan la API para integraciones (integrations-v1.openapi.json). Solo para administradores del panel. De cada clave se guarda su huella: el valor completo se entrega una vez, al crearla.",
+    "license": {
+      "name": "Propietario",
+      "identifier": "LicenseRef-Proprietary"
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "panelToken": []
+    }
+  ],
+  "paths": {
+    "/v1/keys": {
+      "get": {
+        "operationId": "listKeys",
+        "summary": "Claves, de la más reciente a la más antigua",
+        "responses": {
+          "200": {
+            "description": "Claves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["version", "items"],
+                  "properties": {
+                    "version": {
+                      "const": "1"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeyItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token ausente o incorrecto"
+          },
+          "503": {
+            "description": "Base no disponible"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createKey",
+        "summary": "Crea una clave",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewKey"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creada. `secret` es la clave completa y no se puede volver a consultar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["version", "item", "secret"],
+                  "properties": {
+                    "version": {
+                      "const": "1"
+                    },
+                    "item": {
+                      "$ref": "#/components/schemas/KeyItem"
+                    },
+                    "secret": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos o un mercado que no existe"
+          },
+          "403": {
+            "description": "Token ausente o incorrecto"
+          },
+          "503": {
+            "description": "Base no disponible"
+          }
+        }
+      }
+    },
+    "/v1/keys/{id}": {
+      "delete": {
+        "operationId": "revokeKey",
+        "summary": "Anula una clave: deja de valer al momento y no se puede reactivar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Anulada"
+          },
+          "403": {
+            "description": "Token ausente o incorrecto"
+          },
+          "404": {
+            "description": "No existe o ya estaba anulada"
+          },
+          "503": {
+            "description": "Base no disponible"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "panelToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token de cinco minutos que el CMS firma para quien usa el panel (GET /api/platform/token). Solo pasan los administradores."
+      }
+    },
+    "schemas": {
+      "KeyItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "sites",
+          "test",
+          "rateLimit",
+          "createdAt",
+          "expiresAt",
+          "revokedAt",
+          "lastUsedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Parte pública de la clave.",
+            "pattern": "^[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["content:read", "leads:read", "leads:write"]
+            }
+          },
+          "sites": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "null: todos."
+          },
+          "test": {
+            "type": "boolean"
+          },
+          "rateLimit": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": ["string", "null"],
+            "description": "Con una precisión de un minuto.",
+            "format": "date-time"
+          }
+        }
+      },
+      "NewKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "scopes", "sites", "test", "rateLimit", "expiresInDays"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Empresa o sistema que la usará. Lo ve quien la usa y acompaña a los leads que envíe.",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["content:read", "leads:read", "leads:write"]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "sites": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "maxLength": 64
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "null: todos."
+          },
+          "test": {
+            "type": "boolean"
+          },
+          "rateLimit": {
+            "type": "integer",
+            "description": "Peticiones por minuto.",
+            "minimum": 1,
+            "maximum": 6000
+          },
+          "expiresInDays": {
+            "type": ["integer", "null"],
+            "description": "null: no caduca.",
+            "minimum": 1,
+            "maximum": 3650
+          }
+        }
+      }
+    }
+  }
+}

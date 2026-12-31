@@ -53,22 +53,17 @@ export const protectAccounts: CollectionBeforeDeleteHook = async ({ id, req }) =
 export const principalEmail = () => (process.env.PRINCIPAL_ADMIN_EMAIL ?? '').trim().toLowerCase()
 
 /** La primera cuenta de la plataforma es su administrador principal. */
-export const assignPrincipal: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
-  if (operation === 'create') {
-    if (data.principal) return data // solo el sistema puede escribir el campo (ver `ensurePrincipal`)
-    const { totalDocs } = await req.payload.count({ collection: 'users', req, overrideAccess: true })
-    return totalDocs ? data : { ...data, role: 'admin', principal: true }
-  }
-  // Con el correo fijado en la configuración, cambiarlo aquí crearía otra cuenta principal al reiniciar.
-  if (originalDoc?.principal && principalEmail() && data.email && data.email !== originalDoc.email)
-    throw new APIError(say(req, errors.principalEmailFixed), 409)
-  return data
+export const assignPrincipal: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
+  if (operation !== 'create' || data.principal) return data // solo el sistema escribe el campo (`ensurePrincipal`)
+  const { totalDocs } = await req.payload.count({ collection: 'users', req, overrideAccess: true })
+  return totalDocs ? data : { ...data, role: 'admin', principal: true }
 }
 
 /**
  * Al arrancar, la cuenta de `PRINCIPAL_ADMIN_EMAIL` es la principal. Si no existe se crea con una
  * contraseña al azar que nadie conoce, y su dueño elige la suya con el enlace que le llega al buzón;
  * por eso no se hace nada sin servidor de correo. La anterior queda como administrador normal.
+ * Cada valor se aplica una vez: si después el principal cambia su correo en el panel, lo conserva.
  */
 export async function ensurePrincipal(payload: Payload) {
   const email = principalEmail()
@@ -79,13 +74,29 @@ export async function ensurePrincipal(payload: Payload) {
   }
   const users = { collection: 'users', overrideAccess: true, depth: 0 } as const
   const found = (await payload.find({ ...users, where: { email: { equals: email } }, limit: 1 })).docs[0]
-  if (found?.principal) return
+  const current = (await payload.find({ ...users, where: { principal: { equals: true } }, limit: 1 })).docs[0]
+  if (current?.principalSource === email) return
+  if (current && current.id === found?.id) {
+    await payload.db.updateOne({ collection: 'users', id: current.id, data: { principalSource: email } })
+    return
+  }
 
   const transactionID = (await payload.db.beginTransaction()) ?? undefined
   const req = { transactionID }
   try {
-    await payload.update({ ...users, req, where: { principal: { equals: true } }, data: { principal: false } })
-    if (found) await payload.update({ ...users, req, id: found.id, data: { role: 'admin', principal: true } })
+    await payload.update({
+      ...users,
+      req,
+      where: { principal: { equals: true } },
+      data: { principal: false, principalSource: null },
+    })
+    if (found)
+      await payload.update({
+        ...users,
+        req,
+        id: found.id,
+        data: { role: 'admin', principal: true, principalSource: email },
+      })
     else
       await payload.create({
         ...users,
@@ -96,6 +107,7 @@ export async function ensurePrincipal(payload: Payload) {
           password: randomBytes(32).toString('base64url'),
           role: 'admin',
           principal: true,
+          principalSource: email,
           emailCodeEnabled: true,
         },
       })

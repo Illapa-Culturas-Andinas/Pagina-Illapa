@@ -8,7 +8,9 @@ import config from '../src/payload.config.ts'
 import { templates as seedTemplates } from '../seed/content/templates.ts'
 import { missingSites } from './sites.ts'
 import { correct, type Corrections } from './corrections.ts'
-import { planImport, type PlannedPage, type TemplateKey } from './plan.ts'
+import { linker, planImport, type PlannedPage, type TemplateKey } from './plan.ts'
+import { linkTranslation } from '../src/collections/pages/copy.ts'
+import { relink, resolver, translationKeys } from './relink.ts'
 import { placeIn, withRoomFor, type Placeable } from './slots.ts'
 import type { Block, Snapshot, SourceImage } from './types.ts'
 
@@ -22,6 +24,7 @@ import type { Block, Snapshot, SourceImage } from './types.ts'
  * sitio que falte (illapa-es=https://es.ejemplo.com illapa-pt=https://pt.ejemplo.com), con los datos de la
  * empresa del que ya hay. WORDPRESS_DRY_RUN=true solo escribe el informe. WORDPRESS_ONLY=/blog/ limita la carga a las rutas
  * que empiezan así. WORDPRESS_NAVIGATION=true sustituye el menú y el pie de cada sitio por los de WordPress.
+ * WORDPRESS_LINK=en no crea nada: une las páginas que ese mercado ya tenía con las traídas (`relink.ts`).
  * `correcciones.json`, si está en la carpeta, arregla lo que falta en WordPress (`corrections.ts`).
  * El informe queda en la carpeta de la copia (`informe.json`).
  */
@@ -29,11 +32,14 @@ const folder = process.env.WORDPRESS_SNAPSHOT
 if (!folder) throw new Error('Defina WORDPRESS_SNAPSHOT con la carpeta de la copia.')
 const dryRun = process.env.WORDPRESS_DRY_RUN === 'true'
 const only = process.env.WORDPRESS_ONLY
+/** Mercados que ya tenían sus páginas: solo se enlazan con las traídas y se corrigen sus enlaces; no se crea nada. */
+const linked = (['en', 'es', 'pt'] as const).filter(locale => process.env.WORDPRESS_LINK?.split(',').includes(locale))
 const withNavigation = process.env.WORDPRESS_NAVIGATION === 'true'
 const locales = (['en', 'es', 'pt'] as const).filter(
-  locale => !process.env.WORDPRESS_LOCALES || process.env.WORDPRESS_LOCALES.split(',').includes(locale),
+  locale =>
+    !linked.length && (!process.env.WORDPRESS_LOCALES || process.env.WORDPRESS_LOCALES.split(',').includes(locale)),
 )
-if (!locales.length) throw new Error('WORDPRESS_LOCALES no nombra ningún idioma (en, es, pt).')
+if (!locales.length && !linked.length) throw new Error('WORDPRESS_LOCALES no nombra ningún idioma (en, es, pt).')
 const system = { overrideAccess: true, context: { skipActivity: true } } as const
 /** Plantillas del contenido traído. A las que ya existan en el CMS solo se les añaden los componentes que falten. */
 const templates: Record<
@@ -226,7 +232,7 @@ try {
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   })
   const problems: Problem[] = []
-  const totals = { creadas: 0, yaExistian: 0, conError: 0, descripciones: 0 }
+  const totals = { creadas: 0, yaExistian: 0, conError: 0, descripciones: 0, titulos: 0, traducciones: 0, enlaces: 0 }
 
   // Antes de crear nada: una plantilla del equipo puede no tener sitio para todo lo que traen las páginas.
   const incoming = locales.flatMap(locale => plan.sites[locale].pages)
@@ -388,7 +394,23 @@ try {
         where: { and: [{ site: { equals: site } }, { path: { equals: value } }] },
       })
       const page = docs[0]
-      if (!page || page._status !== 'published' || page.seo?.description) continue
+      if (!page) {
+        // Una categoría sin portada propia: su descripción es la del listado.
+        const listed = await payload.find({
+          collection: 'categories',
+          ...system,
+          depth: 0,
+          limit: 1,
+          where: { and: [{ site: { equals: site } }, { path: { equals: value } }] },
+        })
+        const category = listed.docs[0]
+        if (!category || category.description) continue
+        totals.descripciones++
+        if (!dryRun)
+          await payload.update({ collection: 'categories', id: category.id, ...system, data: { description } })
+        continue
+      }
+      if (page._status !== 'published' || page.seo?.description) continue
       totals.descripciones++
       if (!dryRun)
         await payload.update({
@@ -398,6 +420,112 @@ try {
           data: { seo: { ...page.seo, description }, _status: 'published' },
         })
     }
+
+  // Títulos para buscadores que se cambian a propósito, solo si nadie los ha tocado antes.
+  for (const [locale, paths] of Object.entries(corrections.titles ?? {}))
+    for (const [value, [was, title]] of Object.entries(paths)) {
+      const { docs } = await payload.find({
+        collection: 'pages',
+        ...system,
+        depth: 0,
+        limit: 1,
+        draft: true,
+        where: { and: [{ site: { equals: siteOf(locale as SiteLocale).id } }, { path: { equals: value } }] },
+      })
+      const page = docs[0]
+      if (!page || (page.seo?.title || page.title) !== was) continue
+      if (page._status !== 'published') {
+        problems.push({ source: value, kind: 'titulo-en-borrador', detail: title })
+        continue
+      }
+      totals.titulos++
+      if (!dryRun)
+        await payload.update({
+          collection: 'pages',
+          id: page.id,
+          ...system,
+          data: { seo: { ...page.seo, title }, _status: 'published' },
+        })
+    }
+
+  // Páginas que ya estaban: su versión en los otros idiomas y los enlaces al sitio anterior.
+  for (const locale of linked) {
+    const pagesOf = async (site: Id) => {
+      const found = await payload.find({
+        collection: 'pages',
+        ...system,
+        depth: 0,
+        pagination: false,
+        where: { and: [{ site: { equals: site } }, { _status: { equals: 'published' } }] },
+        select: { path: true, title: true, translationKey: true },
+      })
+      return found.docs.flatMap(({ id, path, title, translationKey }) =>
+        path ? [{ id, path, title, translationKey }] : [],
+      )
+    }
+    const site = siteOf(locale)
+    const own = await pagesOf(site.id)
+    const others = await Promise.all(
+      sites.filter(other => other.id !== site.id && other.id).map(other => pagesOf(other.id)),
+    )
+    const shared = new Set(others.flat().flatMap(page => page.translationKey ?? []))
+    const redirects = await payload.find({
+      collection: 'redirects',
+      ...system,
+      depth: 0,
+      pagination: false,
+      where: { site: { equals: site.id } },
+    })
+    const resolve = resolver(own, redirects.docs)
+    // Un enlace también puede llevar a un listado de categoría, que no es una página propia.
+    const categories = await payload.find({
+      collection: 'categories',
+      ...system,
+      depth: 0,
+      pagination: false,
+      where: { site: { equals: site.id } },
+      select: { path: true, title: true },
+    })
+    const listings = categories.docs.flatMap(({ id, path, title }) => (path ? [{ id, path, title }] : []))
+    const resolveLink = resolver([...listings, ...own], redirects.docs)
+    const { keys, lost } = translationKeys(plan.sites[locale].pages, resolve, shared)
+    totals.traducciones += keys.size
+    for (const path of lost) problems.push({ source: path, kind: 'traduccion-sin-pagina', detail: `en «${locale}»` })
+    if (!dryRun) for (const [id, key] of keys) await linkTranslation({ payload }, id, key)
+
+    const follow = linker(snapshot, locale, urls)
+    const old = new RegExp(
+      `^(https?://(www\\.)?${new URL(snapshot.origin).host.replace(/^www\./, '')}(/|$)|/${locale}/)`,
+    )
+    for (const { id, path: at } of own) {
+      const page = await payload.findByID({ collection: 'pages', id, ...system, depth: 0, draft: true })
+      const { value, changed } = relink(page.components, url => {
+        if (!old.test(url)) return undefined
+        // Primero la dirección tal cual, que puede tener su propia redirección; después, sin el idioma delante.
+        for (const address of new Set([url, url.replace(new RegExp(`^/${locale}/`), '/')])) {
+          const target = follow(address)?.url
+          const found = target?.startsWith('/') && resolveLink(target.split('#')[0])
+          if (found) return { url: found.path + (/#[\w-]+$/.exec(url)?.[0] ?? ''), title: found.title }
+        }
+        problems.push({ source: at, kind: 'enlace-antiguo', detail: url })
+        return undefined
+      })
+      if (!changed) continue
+      // Con cambios sin publicar no se toca: se publicarían.
+      if (page._status !== 'published') {
+        problems.push({ source: at, kind: 'enlace-en-borrador', detail: `${changed}` })
+        continue
+      }
+      totals.enlaces += changed
+      if (!dryRun)
+        await payload.update({
+          collection: 'pages',
+          id,
+          ...system,
+          data: { components: value, _status: 'published' },
+        })
+    }
+  }
 
   for (const { pages } of Object.values(plan.sites))
     for (const page of pages) for (const warning of page.warnings) problems.push({ source: page.source, ...warning })

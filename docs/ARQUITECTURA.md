@@ -13,6 +13,8 @@ Administradores y editores
      ├─ web-en  → dominio del mercado en inglés
      ├─ web-es  → dominio del mercado en español
      └─ web-pt  → dominio del mercado en portugués
+
+     Imágenes (apps/images): el CMS las sube; los navegadores las piden a su dominio
 ```
 
 ## Modelo de contenido
@@ -135,7 +137,7 @@ El CI lo hace cumplir:
 
 ## Organización del código
 
-La misma regla en las tres aplicaciones: **lo que es global o reutilizable vive aparte; lo especializado, en su propia carpeta**.
+La misma regla en todas las aplicaciones: **lo que es global o reutilizable vive aparte; lo especializado, en su propia carpeta**.
 
 ```text
 apps/cms/src/
@@ -171,6 +173,8 @@ apps/api/src/
                    (token del panel, puerta de los formularios públicos)
   modules/         Un módulo por capacidad: inquiry/, claim/, webhooks/, assistant/, health/. Dentro, un archivo por capa:
                    contrato, controlador, servicio, repositorio, cliente de correo y trabajo periódico
+
+apps/images/src/   Servicio de imágenes: rutas, transformación (iloveimg, squoosh) y archivos
 ```
 
 Cambiar un color, una tipografía o un espaciado de toda la web es editar `styles/tokens.css`. Cambiar cómo se ve un componente es editar su carpeta; nada más depende de ella.
@@ -181,7 +185,7 @@ El CMS entrega los componentes en el orden de la plantilla y la web decide dónd
 
 ## Despliegue
 
-Cada pieza es un contenedor: `postgres`, `cms`, `api`, una `web` por mercado y `backup`. Un solo `Dockerfile` produce cuatro imágenes: la del CMS (el panel compilado, el código de sus colecciones —lo leen las migraciones y la siembra— y sus dependencias de producción), la de la web (solo el servidor compilado), la de la API (solo el código compilado y sus dependencias de producción) y la de respaldos (el cliente de PostgreSQL y las herramientas de cifrado y copia, sin código de la plataforma). La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
+Cada pieza es un contenedor: `postgres`, `cms`, `api`, `images`, una `web` por mercado y `backup`. Un solo `Dockerfile` produce cinco imágenes: la del CMS (el panel compilado, el código de sus colecciones —lo leen las migraciones y la siembra— y sus dependencias de producción), la de la web (solo el servidor compilado), la de la API (solo el código compilado y sus dependencias de producción), la del servicio de imágenes (igual) y la de respaldos (el cliente de PostgreSQL y las herramientas de cifrado y copia, sin código de la plataforma). La web es el mismo código para todos; `SITE_ID` decide qué sitio sirve y el CMS le entrega su idioma, su menú y la dirección de los demás mercados, así que añadir un mercado es crear el sitio en el panel y levantar otro contenedor de la web. En local cada mercado usa un puerto; en producción, un dominio detrás de un proxy con HTTPS.
 
 Los contenedores de la aplicación corren con un usuario sin privilegios, sin capacidades de Linux y sin posibilidad de escalar. PostgreSQL no publica puertos: solo lo alcanzan los servicios de la red interna.
 
@@ -189,7 +193,7 @@ Los contenedores de la aplicación corren con un usuario sin privilegios, sin ca
 
 **Observabilidad.** La API escribe registros JSON con el identificador de cada petición, entrega métricas en formato Prometheus y envía trazas por OTLP a cualquier colector; las alertas están en `infrastructure/observability`. Cómo leerlo todo: `docs/OPERACION.md`.
 
-**Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes y, si se configura un almacén externo, sube una copia cifrada con una clave pública cuya privada no está en el servidor. `restore-drill.sh` ensaya la restauración desde esa copia en bases temporales y `restore.sh` la hace de verdad (ver [OPERACION.md](OPERACION.md#respaldos-y-recuperación)).
+**Respaldos.** El contenedor `backup` guarda periódicamente las dos bases y las imágenes (las del CMS y las de su servicio) y, si se configura un almacén externo, sube una copia cifrada con una clave pública cuya privada no está en el servidor. `restore-drill.sh` ensaya la restauración desde esa copia en bases temporales y `restore.sh` la hace de verdad (ver [OPERACION.md](OPERACION.md#respaldos-y-recuperación)).
 
 **Versiones.** Una etiqueta `vX.Y.Z` publica las imágenes en el registro, con su inventario de componentes y firmadas; el servidor solo despliega imágenes con firma válida, fijadas por digest, y vuelve a las anteriores si la versión no arranca sana (ver [OPERACION.md](OPERACION.md#versiones-y-despliegue)).
 
@@ -224,9 +228,11 @@ Solo dos roles (`apps/cms/src/shared/access.ts`):
 | Menú, pie y contacto del sitio     | Sí                      | En sus sitios                         |
 | Usuarios, sitios nuevos, actividad | Sí                      | No                                    |
 
-**Administrador principal** (`apps/cms/src/collections/users/hierarchy.ts`). Hay uno, y un índice de la base impide que haya dos. Es el único que modifica o elimina a otros administradores, y a él no lo elimina nadie, tampoco la API local. Lo es la primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`, que se aplica al arrancar; desde el panel no se concede.
+**Administrador principal** (`apps/cms/src/collections/users/hierarchy.ts`). Hay uno, y un índice de la base impide que haya dos. Es el único que modifica o elimina a otros administradores, y a él no lo elimina nadie, tampoco la API local. Lo es la primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`, que se aplica al arrancar, una vez por cada valor (`principalSource`); desde el panel no se concede.
 
 **Correo de cada cuenta** (`apps/cms/src/collections/users/mailbox.ts`). Al escribirlo se comprueba en el DNS que su dominio recibe correo. Que el buzón exista y sea de esa persona lo prueba el código que recibe en su primer acceso (`emailVerifiedAt`). Sin `SMTP_HOST` no se aplica ninguna de las dos cosas.
+
+**Cambio de correo** (`apps/cms/src/collections/users/emailChange.ts`). El correo de una cuenta en uso no se escribe en la ficha ni por la API: queda pendiente 24 horas y el actual sigue valiendo hasta que se abre el enlace enviado al nuevo y se crea allí la contraseña. Quien cambia el suyo lo pide con un código y lo confirma con su contraseña actual; así no basta una sesión abierta, ni recibir por error el enlace. El correo anterior recibe un aviso al pedirlo y otro al completarse, que cierra todas las sesiones. Recuperar la contraseña anula el cambio pendiente. Del permiso del enlace se guarda solo su huella.
 
 **Políticas de publicación.** Cada sitio puede exigir aprobación: el editor marca su página como «Lista para revisar» y solo un administrador la publica (también si la programa). En **Políticas**, el administrador decide si los editores pueden reordenar las plantillas, que afectan a todos los mercados.
 
@@ -236,12 +242,13 @@ Cada inicio de sesión, alta, edición, publicación y baja queda en un registro
 
 ## Lectura pública
 
-Cuatro operaciones GET (`apps/cms/src/public`), descritas en `packages/contracts/openapi.json`:
+Siete operaciones GET (`apps/cms/src/public`), descritas en `packages/contracts/openapi.json`:
 
 - `/api/public/site?site=` — identidad, menú, pie y contacto.
 - `/api/public/page?site=&path=` — página publicada con sus componentes ya ordenados. Para la ruta de una categoría sin página propia, el listado de sus páginas.
 - `/api/public/preview?id=&token=` — borrador guardado; exige el enlace firmado (HMAC con caducidad) que genera el CMS.
 - `/api/public/paths?site=` — rutas publicadas, para el sitemap.
+- `/api/public/pages`, `/api/public/document?id=` y `/api/public/categories` — lo publicado como catálogo, con filtros (`apps/cms/src/public/catalog.ts`). Lo lee la API para otros sistemas; lo oculto a los buscadores no sale.
 
 Si una página cambió de ruta, la respuesta 404 de `page` indica la ruta nueva (`redirect`) y la web responde con una redirección permanente.
 
@@ -254,7 +261,7 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 ## Idiomas, copias y SEO
 
 - **Copiar a otro sitio.** Desde una página, «Copiar a otro sitio» crea un borrador con el mismo contenido en otro mercado, listo para traducir. Las dos quedan enlazadas (`translationKey`): la web las declara como la misma página en distinto idioma (`hreflang`).
-- **Imágenes.** La biblioteca es común; cada imagen puede tener un texto alternativo por idioma y cada sitio usa el suyo.
+- **Imágenes.** La biblioteca es común; cada imagen puede tener un texto alternativo, un título y un nombre en su dirección por idioma, y cada sitio usa los suyos (ver «Imágenes»).
 - **Redirecciones.** Al publicar una página cuya ruta cambió, la antigua queda redirigida a la nueva (colección Redirecciones; también se pueden añadir a mano).
 - **Publicación programada.** Una página se puede programar; el servidor del CMS revisa cada minuto si hay algo por publicar.
 - **SEO técnico en la web.** Canónica y `hreflang` por página, datos estructurados (migas, viaje con precio, artículo, preguntas frecuentes) generados del contenido, y `/sitemap.xml` con las rutas que entrega el CMS.
@@ -264,6 +271,25 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 El formulario de contacto pide una cotización en dos pasos: el viaje (fecha, adultos y niños) y los datos de contacto. La web añade sola el nombre del tour o de la página, y en las campañas la salida fija. Todo se escribe ordenado al principio del mensaje (`apps/web/src/lib/quote.ts`). Si el envío falla, la misma solicitud se abre escrita en WhatsApp.
 
 El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con las claves de Turnstile, la API exige además una prueba de que envía una persona ([Turnstile](integraciones/turnstile.md)). Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
+
+## API para otros sistemas
+
+Un CRM, una agencia u otra plataforma entra por la API, nunca por el CMS. Guía: [API para otros sistemas](integraciones/api.md); por qué así: [ADR 15](adr/0015-claves-para-otros-sistemas.md).
+
+1. **Clave** (`apps/api/src/modules/keys`). Un administrador la crea en el panel con sus permisos, mercados, caducidad y límite. La base (`access.keys`) guarda solo su huella.
+2. **Contenido** (`apps/api/src/modules/content`). La API lee el catálogo del CMS por la red interna, lo guarda un minuto en memoria y lo entrega con una forma estable, que no cambia con los componentes de la web.
+3. **Leads** (`apps/api/src/modules/leads`). Se leen por tandas y se reciben de otras empresas: entran en las mismas consultas, con el nombre de quien los envió.
+4. **Documentación** (`apps/api/src/modules/docs`). `/docs` se genera del contrato OpenAPI, el mismo que valida las peticiones.
+
+## Imágenes
+
+Con `IMAGES_PUBLIC_URL`, los archivos viven en su propio servicio (`apps/images`) y el CMS guarda solo la ficha. Cada pieza hace una cosa:
+
+1. **CMS.** Recibe el archivo de quien edita y lo envía firmado al servicio, por la red interna (`apps/cms/src/collections/media/hooks.ts`). Guarda el identificador que recibe, los textos de cada mercado y el nombre de la dirección, y declara a la web con qué dirección se muestra (`apps/cms/src/shared/images.ts`).
+2. **Servicio de imágenes.** Endereza la foto, le quita los datos de la cámara, genera hasta cuatro anchos (480, 720, 1200 y 1920 píxeles) en WebP, de 300 KB como mucho, y los sirve con una caché de un año. El archivo que se subió no se guarda. No sabe de mercados ni de páginas.
+3. **Web.** Ofrece al navegador los anchos disponibles (`srcset`) para que cada pantalla baje el suyo.
+
+La dirección es `https://<dominio de imágenes>/<mercado>/<nombre>-<identificador>-<ancho>.webp`. Sustituir el archivo crea otro identificador, así que una caché nunca muestra la imagen anterior. Las imágenes que ya estaban en el CMS se siguen sirviendo desde él hasta que se llevan al servicio ([Operación](OPERACION.md#servicio-de-imágenes)).
 
 ## Reseñas de terceros
 

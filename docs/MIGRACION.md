@@ -54,6 +54,11 @@ los buscadores dejan de visitarlas. Las secciones y páginas que nada enlaza se 
 `WORDPRESS_LOCALES=es,pt` limita la carga a esos idiomas: los demás no se tocan. `WORDPRESS_SITES` crea antes el sitio que
 falte (`illapa-es=https://es.ejemplo.com illapa-pt=https://pt.ejemplo.com`), con los datos de la empresa del que ya hay.
 
+`WORDPRESS_LINK=en` no crea nada. Es para un mercado que ya tenía sus páginas, quizá con otra dirección: sigue sus
+redirecciones hasta la página de hoy, la une con su versión en los otros idiomas (`hreflang`) y cambia los enlaces al
+sitio anterior por los suyos. Lo que no encuentra queda en el informe (`traduccion-sin-pagina`, `enlace-antiguo`), y una
+página con cambios sin publicar no se toca (`enlace-en-borrador`).
+
 ### En el servidor
 
 El flujo «Contenido de WordPress» (`.github/workflows/content.yml`) hace los dos pasos contra el CMS de producción: copia
@@ -73,12 +78,14 @@ necesitan una redirección.
   "links": { "es": { "https://sitio-anterior.example/es/retirada/": "https://sitio-anterior.example/es/vigente/" } },
   "skip": ["https://sitio-anterior.example/es/mapa-del-sitio/"],
   "places": { "nombre que busca el mapa": [-13.1633, -72.5456] },
-  "fill": { "en": { "/privacy-policy/": "…" } }
+  "fill": { "en": { "/privacy-policy/": "…" } },
+  "titles": { "en": { "/": ["título que tiene hoy", "título nuevo"] } }
 }
 ```
 
 `fill` es la excepción: descripciones para páginas que ya están en el CMS. Solo se escribe donde no hay ninguna y la
-página no tiene cambios sin publicar. Las correcciones de illapa.com están en `infrastructure/content/`.
+página no tiene cambios sin publicar. `titles` cambia el título para buscadores de una página que ya está, solo mientras
+siga siendo el indicado (`titulo-en-borrador` si tiene cambios sin publicar). Las correcciones de illapa.com están en `infrastructure/content/`.
 
 ## Qué revisar en el informe
 

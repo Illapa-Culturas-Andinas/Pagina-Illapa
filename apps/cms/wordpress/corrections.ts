@@ -16,6 +16,8 @@ export type Corrections = {
   places?: Record<string, [number, number]>
   /** Páginas que ya están en el CMS: idioma y ruta → descripción. Solo se escribe en las que no tienen ninguna. */
   fill?: Partial<Record<SiteLocale, Record<string, string>>>
+  /** Título para buscadores de páginas que ya están: idioma y ruta → [título que tienen hoy, título nuevo]. Con otro, no se toca. */
+  titles?: Partial<Record<SiteLocale, Record<string, [string, string]>>>
 }
 
 const decoded = (value: string) => {

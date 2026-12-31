@@ -6,8 +6,8 @@ import { json } from '../shared/http.ts'
 import { describePages } from './schema.ts'
 
 /**
- * Asistente de contenidos: un servicio aparte (illapa-agent) que corrige, crea y traduce
- * páginas, siempre como borrador. El panel habla con él a través de la API de la plataforma, que
+ * Asistente de contenidos: un servicio aparte (illapa-agent) que corrige y crea páginas y
+ * escribe el SEO de cada mercado, siempre como borrador. El panel habla con él a través de la API de la plataforma, que
  * deja constancia de cada uso; el CMS solo emite el permiso de minutos con el que el asistente
  * lee y guarda borradores en nombre de quien lo usa (`delegation.ts`) y le describe las páginas.
  */

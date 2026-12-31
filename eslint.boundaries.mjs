@@ -2,7 +2,7 @@
  * Límites entre servicios, comprobados por ESLint en el CI: ninguna aplicación importa código de
  * otra. Lo común vive en `packages/` y se importa por su nombre (`@platform/kernel`, `@platform/contracts`).
  */
-const apps = ['web', 'cms', 'api']
+const apps = ['web', 'cms', 'api', 'images']
 
 /** Regla para la aplicación `app`: prohíbe importar de las demás y entrar en `packages/` por ruta. */
 export const boundaries = app => {

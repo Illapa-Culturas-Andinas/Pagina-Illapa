@@ -19,8 +19,12 @@ function withoutIds<T>(value: T): T {
  * versiones. Va directo a la base: guardarla por Payload crearía una versión nueva a partir de la
  * última, y una página publicada con un borrador pendiente dejaría de estar publicada.
  */
-async function linkTranslation(req: PayloadRequest, id: number, translationKey: string) {
-  const { pool } = req.payload.db
+export async function linkTranslation(
+  { payload }: Pick<PayloadRequest, 'payload'>,
+  id: number,
+  translationKey: string,
+) {
+  const { pool } = payload.db
   await pool.query('UPDATE pages SET translation_key = $2 WHERE id = $1', [id, translationKey])
   await pool.query('UPDATE _pages_v SET version_translation_key = $2 WHERE parent_id = $1', [id, translationKey])
 }

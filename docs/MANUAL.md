@@ -84,14 +84,16 @@ La ficha se crea con la plantilla **Campaña** y la categoría de campañas. Es 
 
 ## Asistente de contenidos
 
-El **Asistente** (en el menú del panel, y el botón **Revisar con el asistente** de cada página) es un chat que corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla. También:
+El botón **Asistente** de la cabecera abre un chat a la derecha del panel. Sigue abierto al pasar de una pantalla a otra y sabe qué página tiene usted delante. Corrige y mejora textos, completa campos vacíos y añade filas —una pregunta frecuente, un día de itinerario— o componentes en páginas sin plantilla. Los botones sobre el mensaje piden lo más habitual con un clic. También:
 
 - **Crea páginas nuevas**: dígale el tema, el sitio y, si la sabe, la plantilla y la categoría. Lo que no sepa (precios, horarios, qué incluye) se lo pregunta; no lo inventa.
-- **Lleva una página a otro mercado**: copia la página al otro sitio, la traduce a su idioma y la deja enlazada con la original como la misma página en otro idioma. Los enlaces a otras páginas no se copian.
+- **Escribe el SEO de cada mercado por separado**: título, descripción, resumen y textos se redactan en el idioma del sitio, pensando en lo que busca su viajero. No traduce la página de otro mercado.
+- **Propone textos mientras usted llena los campos** de una página: al hacer una pausa sugiere cómo seguir (**Tab** la acepta, **Esc** la descarta), y sobre cada campo hay un botón para **Redactar** el que está vacío o **Mejorar** el que ya tiene texto. Nada se escribe hasta que usted lo acepta. Las sugerencias mientras escribe se apagan al pie del chat; no aparecen en los textos con formato, para los que sirve el chat.
 
 - Todo lo que cambia queda **como borrador**: nada se publica hasta que usted lo revise y lo publique.
 - Trabaja con sus permisos: solo ve y edita las páginas de sus sitios.
-- Hay un máximo de mensajes por persona y hora; al alcanzarlo, el chat lo indica y vuelve a estar disponible más tarde.
+- Si guarda cambios en la página que usted tiene abierta, el panel la recarga para mostrarlos. Si usted estaba escribiendo, le avisa para que la recargue.
+- Hay un máximo de mensajes y de sugerencias por persona y hora; al alcanzarlo, el chat lo indica y vuelve a estar disponible más tarde.
 - Si quien administra la plataforma no lo ha activado, el chat aparece desactivado.
 - Queda constancia de quién lo usó, cuándo y sobre qué página; el texto de los mensajes no se guarda.
 
@@ -138,13 +140,18 @@ Cada imagen la puede cambiar o borrar quien la subió; el administrador, todas.
 
 Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores. En **Texto alternativo por idioma** puede escribirlo en inglés, español y portugués; cada sitio usa el suyo.
 
+Al subir una imagen no hace falta prepararla antes: se redimensiona y se convierte a WebP sola, y ninguna versión pasa de 300 KB. El JPG o PNG no se guarda: conserve usted la foto original si la necesita para otra cosa. Al guardar, la ficha muestra con qué dirección aparece en cada mercado y cuánto pesa cada versión.
+
+- **Nombre en la dirección, por idioma** es lo que leen los buscadores en la dirección de la imagen (`camino-inca`, `inca-trail`). Vacío, sale del texto alternativo de ese idioma la primera vez que se guarda, y después no cambia con él. Si lo cambia a mano, la dirección anterior sigue funcionando.
+- **Título por idioma** es opcional: el texto que aparece al pasar el ratón.
+
 ## Sitios (menú, pie y contacto)
 
 En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.
 
 ## Consultas (solo administrador)
 
-**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio, fecha y la página o el tour desde el que escribieron. El mensaje empieza con los datos del viaje: tour, fecha, viajeros y WhatsApp, si lo dejó. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
+**Consultas**, en el menú lateral, lista lo que las personas envían desde el formulario de contacto de la web: nombre, correo, mensaje, sitio, fecha y la página o el tour desde el que escribieron. Si la envió otra empresa por la API, dice cuál («Enviada por»). El mensaje empieza con los datos del viaje: tour, fecha, viajeros y WhatsApp, si lo dejó. Con un sitio activo se muestran solo las de ese sitio. **Eliminar** borra una consulta ya atendida, previa confirmación.
 
 ## Libro de reclamaciones (solo administrador)
 
@@ -155,6 +162,16 @@ En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad,
 - Si una hoja avisa de que no se pudo enviar la copia por correo, escriba al consumidor directamente.
 
 Para que la página del libro exista en un sitio, cree una página con la plantilla **Libro de reclamaciones** y enlácela en el pie. En **Sitios → Identidad**, complete el **Número de contribuyente (RUC)**, el nombre de la empresa y, en **Contacto**, la dirección: encabezan cada hoja.
+
+## Claves de API (solo administrador)
+
+En **Claves de API** se da acceso a otros sistemas: el CRM, una agencia u otra plataforma. Cada uno tiene su propia clave.
+
+- **Crear una clave:** escriba el nombre de la empresa, elija si es de prueba o real, y marque solo los permisos y los mercados que necesite. Una clave de prueba no guarda nada y lee leads de ejemplo.
+- **Copie la clave en ese momento:** no se vuelve a mostrar. Entréguela por un canal seguro, junto con el enlace **Ver y probar la API**, donde está la guía para desarrolladores.
+- **Anular** corta el acceso al momento y no se puede deshacer: para devolverlo, cree otra clave.
+
+**Leer los leads** entrega nombres, correos y mensajes de sus clientes. Márquelo solo para sistemas propios o empresas con las que tenga un contrato que lo cubra.
 
 ## Políticas (solo administrador)
 
@@ -196,6 +213,12 @@ Nadie puede eliminar al administrador principal, y nadie elimina su propia cuent
 3. Después entra con su correo, su contraseña y el código que le llega al buzón. **Correo validado** muestra cuándo demostró que el buzón es suyo; vacío, aún no ha creado su contraseña.
 
 ¿Caducó o no llegó? En su ficha, **Enviar otra invitación** manda un enlace nuevo y anula el anterior. Si el correo estaba mal escrito, corríjalo y guarde: la invitación sale sola hacia el nuevo. Nadie puede ver ni escribir la contraseña de otra persona; a quien ya entró, el mismo botón le envía un enlace para cambiarla.
+
+**Cambiar el correo de una cuenta en uso:** en **Mi cuenta** (o en la ficha de la otra persona, si puede modificarla), **Cambiar el correo**.
+
+1. Escriba el correo nuevo. Si es el suyo, confirme con un código: el de su aplicación o el que le llega a su correo actual.
+2. Al correo nuevo le llega un enlace que caduca en 24 horas. Allí se crea una contraseña nueva; si usted cambió el suyo, le pide además la actual.
+3. Desde ese momento se entra con el correo nuevo, y se cierran las sesiones abiertas. Hasta entonces sigue valiendo el anterior, que recibe un aviso. **Cancelar el cambio** anula el enlace.
 
 La cuenta sigue pidiendo un código por correo en cada acceso; su dueño puede cambiar a una aplicación o desactivarlo en **Mi cuenta**. Todo esto necesita el correo saliente configurado: sin él, quien crea la cuenta escribe la contraseña y se entra solo con ella.
 

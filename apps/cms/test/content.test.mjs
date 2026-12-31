@@ -2,6 +2,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { componentTypes } from '@platform/contracts/content'
+import { verifyBody } from '@platform/kernel/token'
+import {
+  nameAddresses,
+  publishAddresses,
+  removeStored,
+  replaceStored,
+  storeUpload,
+} from '../src/collections/media/hooks.ts'
+import { publishedImage } from '../src/shared/imageStore.ts'
+import { urlNames } from '../src/shared/images.ts'
+import edge from '../../../infrastructure/cloudflare/imagenes.js'
 import { activeSite, cookieSite } from '../src/shared/activeSite.ts'
 import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/shared/access.ts'
 import { arrange, slotsOf } from '../src/collections/pages/composition.ts'
@@ -810,4 +821,144 @@ test('las tarjetas automáticas ponen primero lo más afín y no dejan un artíc
     'cuentan la ruta de la página y los lugares por los que pasa el tour',
   )
   assert.deepEqual(closest(dances, tours, 8, false), [])
+})
+
+test('con el servicio de imágenes, cada mercado muestra la imagen con su dirección, su texto y su título', t => {
+  process.env.IMAGES_PUBLIC_URL = 'https://img.example/'
+  t.after(() => delete process.env.IMAGES_PUBLIC_URL)
+  const id = '0123456789abcdef'
+  const media = {
+    url: '/api/media/file/a.jpg',
+    alt: 'Inca Trail',
+    altTranslations: { es: 'Camino Inca', pt: 'Trilha Inca' },
+    titles: { es: 'Puerta del Sol' },
+    urlNames: { es: 'camino-inca-cusco' },
+    imageId: id,
+    variants: [480, 720, 1200, 1920].map(width => ({ width, height: width / 2, bytes: width * 100 })),
+  }
+  const imageFor = locale =>
+    project.page(
+      { id: 1, title: 'x', path: '/', image: media, components: [] },
+      { locale, url: 'https://acme.example' },
+    ).image
+  const es = imageFor('es')
+  assert.equal(es.url, `https://img.example/es/camino-inca-cusco-${id}-1920.webp`, 'el nombre escrito manda')
+  assert.deepEqual([es.alt, es.title, es.width, es.height], ['Camino Inca', 'Puerta del Sol', 1920, 960])
+  assert.deepEqual(
+    es.variants.map(variant => variant.width),
+    [480, 720, 1200, 1920],
+  )
+  assert.equal(imageFor('pt').url, `https://img.example/pt/trilha-inca-${id}-1920.webp`, 'sin nombre, el del texto')
+  assert.equal('title' in imageFor('pt'), false)
+  assert.equal(imageFor('en').url, `https://img.example/en/inca-trail-${id}-1920.webp`)
+
+  const panel = publishAddresses({ doc: media })
+  assert.equal(panel.sizes.card.width, 720, 'el panel también la pide al servicio')
+  assert.match(panel.thumbnailURL, /-720\.webp$/)
+  delete process.env.IMAGES_PUBLIC_URL
+  assert.equal(publishAddresses({ doc: media }), media)
+  assert.equal(imageFor('es').url, '/api/media/file/a.jpg', 'sin el servicio, la del CMS')
+})
+
+test('el nombre de la dirección sale del texto alternativo y después ya no cambia con él', () => {
+  const none = { en: null, es: null, pt: null }
+  assert.deepEqual(urlNames(undefined, undefined), none)
+  assert.deepEqual(urlNames({ es: ' ' }, { es: 'Montaña de 7 colores' }), { ...none, es: 'montana-de-7-colores' })
+  assert.deepEqual(urlNames({ es: 'Camino Inca' }, { es: 'Otro texto' }), { ...none, es: 'camino-inca' })
+})
+
+test('un archivo subido va al servicio de imágenes, y lo que se sustituye o se borra se retira de él', async t => {
+  const calls = []
+  let answer = () => Response.json({ id: 'a'.repeat(16), variants: [{ width: 480, height: 240, bytes: 9 }] })
+  const before = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    const token = init.headers.Authorization.replace('Bearer ', '')
+    const signed = init.body ?? `delete:${url.split('/').at(-1)}`
+    calls.push([init.method, url, verifyBody(token, signed, process.env.PLATFORM_TOKEN_SECRET, 'platform-images')])
+    return answer()
+  }
+  process.env.IMAGES_SERVICE_URL = 'http://images:3005'
+  process.env.PLATFORM_TOKEN_SECRET = 'p'.repeat(40)
+  t.after(() => {
+    globalThis.fetch = before
+    for (const name of ['IMAGES_PUBLIC_URL', 'IMAGES_SERVICE_URL', 'PLATFORM_TOKEN_SECRET']) delete process.env[name]
+  })
+  const warnings = []
+  const req = {
+    file: { data: Buffer.from('foto') },
+    i18n: { language: 'es' },
+    payload: { logger: { warn: message => warnings.push(message) } },
+  }
+  assert.deepEqual(await storeUpload({ data: { alt: 'a' }, req }), { alt: 'a' }, 'sin el servicio, nada cambia')
+  process.env.IMAGES_PUBLIC_URL = 'https://img.example'
+  assert.deepEqual(await storeUpload({ data: { alt: 'a' }, req: {} }), { alt: 'a' }, 'editar la ficha no sube nada')
+  assert.equal(calls.length, 0)
+
+  const saved = await storeUpload({ data: { alt: 'a' }, req })
+  assert.equal(saved.imageId, 'a'.repeat(16))
+  assert.equal(saved.variants.length, 1)
+
+  answer = () => new Response(null, { status: 204 })
+  await replaceStored({ doc: saved, previousDoc: saved, req })
+  assert.equal(calls.length, 1, 'la misma imagen no se borra')
+  await replaceStored({ doc: saved, previousDoc: { imageId: 'b'.repeat(16) }, req })
+  await removeStored({ doc: saved, req })
+  assert.deepEqual(calls, [
+    ['POST', 'http://images:3005/v1/images', true],
+    ['DELETE', `http://images:3005/v1/images/${'b'.repeat(16)}`, true],
+    ['DELETE', `http://images:3005/v1/images/${'a'.repeat(16)}`, true],
+  ])
+
+  answer = () => new Response(null, { status: 422 })
+  await assert.rejects(storeUpload({ data: {}, req }), { status: 400 })
+  answer = () => {
+    throw new Error('sin red')
+  }
+  await assert.rejects(storeUpload({ data: {}, req }), { status: 503 })
+  await removeStored({ doc: saved, req })
+  assert.equal(warnings.length, 1, 'borrar la ficha no depende del servicio')
+})
+
+test('al guardar, la ficha recibe el nombre de cada dirección sin perder el que ya tenía', () => {
+  const saved = nameAddresses({
+    data: { altTranslations: { pt: 'Trilha Inca' } },
+    originalDoc: { urlNames: { es: 'camino-inca' }, altTranslations: { es: 'Otro' } },
+  })
+  assert.deepEqual(saved.urlNames, { en: null, es: 'camino-inca', pt: 'trilha-inca' })
+})
+
+test('Cloudflare entrega una imagen a través del CMS, y nada que no sea una imagen', async t => {
+  const before = globalThis.fetch
+  t.after(() => (globalThis.fetch = before))
+  process.env.IMAGES_SERVICE_URL = 'http://images:3005'
+  const asked = []
+  let stored = () => new Response('webp', { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public' } })
+  globalThis.fetch = async url => {
+    asked.push(url)
+    if (!url.startsWith('https://cms.illapa.com/imagenes/')) return stored()
+    return publishedImage(url.replace('https://cms.illapa.com/imagenes', ''))
+  }
+  const visit = (path, method = 'GET') => edge.fetch(new Request(`https://img.illapa.com${path}`, { method }))
+  const path = '/es/camino-inca-0123456789abcdef-480.webp'
+
+  const image = await visit(path)
+  assert.equal(await image.text(), 'webp')
+  assert.match(image.headers.get('cache-control'), /immutable/)
+  assert.equal(image.headers.get('x-robots-tag'), null, 'los buscadores sí ven esta dirección')
+  assert.deepEqual(asked, [`https://cms.illapa.com/imagenes${path}`, `http://images:3005${path}`])
+  assert.equal((await publishedImage(path)).headers.get('x-robots-tag'), 'noindex')
+
+  asked.length = 0
+  assert.equal((await visit(path, 'POST')).status, 405)
+  for (const other of ['/v1/images', '/admin', '/es/../../admin', '/es/foto.webp'])
+    assert.equal((await visit(other)).status, 404, other)
+  assert.deepEqual(asked, [])
+  assert.equal((await publishedImage('/v1/images')).status, 404)
+  assert.deepEqual(asked, [], 'el CMS tampoco reenvía otra cosa')
+
+  stored = () => new Response(null, { status: 404 })
+  assert.equal((await visit(path)).status, 404)
+  stored = () => Promise.reject(new Error('sin servicio'))
+  const down = await visit(path)
+  assert.deepEqual([down.status, down.headers.get('cache-control')], [502, 'no-store'])
 })

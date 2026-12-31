@@ -4,12 +4,14 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import type { Endpoint } from 'payload'
 import { json } from './http.ts'
+import { imagesPublicUrl } from './images.ts'
 import { isPlatformReader } from './rateLimit.ts'
 
 /**
  * La versión de las webs para un alojamiento aparte, que la baja él mismo (infrastructure/hosting/update.sh).
  * El despliegue deja el paquete en WEBS_PACKAGE_DIR; sin esa carpeta estas rutas no existen. Solo responde a
- * las webs de la plataforma, con el secreto que ya usan para leer del CMS.
+ * las webs de la plataforma, con el secreto que ya usan para leer del CMS. Ese secreto lo recibe el alojamiento
+ * cifrado para su clave: es lo único que se entrega sin identificarse.
  */
 type Release = { version: string; sha256: string }
 
@@ -25,13 +27,14 @@ export async function currentRelease(directory = process.env.WEBS_PACKAGE_DIR): 
   }
 }
 
-/** GET /api/webs/release — la versión desplegada y la suma de su paquete. */
+/** GET /api/webs/release — la versión desplegada, la suma de su paquete y la dirección del servicio de imágenes. */
 const release: Endpoint = {
   path: '/webs/release',
   method: 'get',
   handler: async req => {
     const current = isPlatformReader(req.headers) ? await currentRelease() : null
-    return current ? json(current) : json({ error: 'not_found' }, 404)
+    // De dónde salen las imágenes: las webs solo admiten los orígenes que conocen.
+    return current ? json({ ...current, images: imagesPublicUrl() ?? '' }) : json({ error: 'not_found' }, 404)
   },
 }
 
@@ -54,4 +57,17 @@ const download: Endpoint = {
   },
 }
 
-export const websEndpoints: Endpoint[] = [release, download]
+/** GET /api/webs/access — los secretos del alojamiento, que solo abre su clave privada. */
+const access: Endpoint = {
+  path: '/webs/access',
+  method: 'get',
+  handler: async () => {
+    const directory = process.env.WEBS_PACKAGE_DIR
+    const sealed = directory ? await readFile(path.join(directory, 'access'), 'utf8').catch(() => null) : null
+    return sealed
+      ? new Response(sealed, { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } })
+      : json({ error: 'not_found' }, 404)
+  },
+}
+
+export const websEndpoints: Endpoint[] = [release, download, access]

@@ -8,6 +8,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- API para otros sistemas: un CRM, una agencia u otra plataforma lee los tours, las páginas y las categorías publicadas, recibe los leads de la web y envía los suyos. Cada empresa entra con su propia clave, creada en el panel («Claves de API») con sus permisos, mercados, caducidad y límite (`docs/integraciones/api.md`).
+- Documentación para desarrolladores en `/docs`, en español, con cada endpoint, sus errores y un botón para probarlo.
+- `GET /v1/leads` responde `401 invalid_key` a una clave incorrecta (antes, `403 forbidden` o `503 leads_off`) y dice qué empresa envió cada lead (`partner`). `CRM_API_KEY` sigue valiendo.
+- Corregido: el panel no se abría al desarrollar en local, porque el navegador recibía código del servidor.
+- Servicio de imágenes: lo que se sube en el CMS se guarda aparte, se redimensiona, se convierte a WebP (300 KB como mucho, sin guardar el JPG o PNG) y se muestra con una dirección, un texto y un título propios en cada mercado. Apagado mientras no se defina `IMAGES_PUBLIC_URL` (`docs/OPERACION.md`). La web ofrece cada imagen en varios anchos, y redimensionar con iLoveIMG es opcional (`docs/integraciones/iloveimg.md`). Su dominio puede atenderlo Cloudflare, sin tocar el servidor.
+- Los correos que reciben los avisos de los formularios se configuran con el secreto `PRODUCTION_INQUIRY_NOTIFY_TO` de GitHub (`docs/integraciones/correo.md`).
+- Corregido: en un alojamiento aparte, las webs no mostraban las imágenes con dirección de origen (`HOSTING_IMAGE_SOURCES`, `docs/OPERACION.md`).
+- `correcciones.json` también cambia títulos para buscadores de páginas que ya están (`titles`), y al unir idiomas se corrigen los enlaces a listados y a direcciones `/en/` con redirección propia (`docs/MIGRACION.md`).
+- El importador une las páginas que un mercado ya tenía con su versión traída en otros idiomas y cambia sus enlaces al sitio anterior (`WORDPRESS_LINK`, `docs/MIGRACION.md`).
 - El flujo «Contenido de WordPress» carga en el CMS de producción los idiomas que falten, con respaldo previo y un informe antes de escribir (`docs/MIGRACION.md`).
 - Los textos importados que enlazaban la versión de otro idioma llevan a la del propio, y una página oculta a los buscadores deja de declararse como traducción de otra (`hreflang`).
 - El importador de WordPress aplica `correcciones.json`: títulos y descripciones que faltaban, enlaces rotos y coordenadas de los mapas (`docs/MIGRACION.md`).
@@ -21,11 +30,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - La carga en bloque de redirecciones guarda cada una con su destino final y no carga las que forman un bucle: indica sus líneas. Admite direcciones antiguas con acentos (`/atrações/`).
 - Leads para el CRM: `GET /v1/leads` entrega cada consulta con su mercado y la página o el tour desde el que se escribió. Apagado mientras no se defina `CRM_API_KEY` (`docs/integraciones/crm.md`). El tour de origen se ve también en «Consultas» y en el correo a ventas.
 - Días del OTM en el panel: el componente «Itinerario» busca en el OTM y añade el día elegido al borrador, con su texto ya limpio. Solo lectura; apagado mientras no se definan `OTM_URL` y su acceso (`docs/integraciones/otm.md`).
-- El asistente crea páginas nuevas y lleva páginas a otro mercado, traducidas, siempre como borrador.
+- El asistente vive en una barra a la derecha de todo el panel, con acciones de un clic, en lugar de en una pantalla aparte. Si guarda cambios en la página abierta, la recarga.
+- Los campos de texto de una página proponen cómo seguir mientras se escribe, y un botón los redacta o mejora con los datos de la página. Límite propio: `ASSISTANT_SUGGESTION_LIMIT`.
+- El asistente escribe el SEO de cada mercado en su idioma y para su viajero; ya no copia ni traduce páginas de un mercado a otro.
+- Si el asistente no responde por su proveedor de IA, dice por qué: sin saldo en la API, clave rechazada o servicio saturado.
+- El asistente crea páginas nuevas, siempre como borrador.
 - Verificación en dos pasos por correo, además de la aplicación de autenticación, y `TWO_FACTOR_REQUIRED` para exigirla a todas las cuentas del panel. Guía para enviar desde un buzón de cPanel en `docs/integraciones/correo.md`.
 - Administrador principal: el único que modifica o elimina a otros administradores, y al que nadie puede eliminar. Se fija con `PRINCIPAL_ADMIN_EMAIL`, que crea su cuenta y le envía el enlace para elegir contraseña.
 - Alta de cuentas: se rechazan los correos cuyo dominio no existe o no recibe mensajes, y la persona valida su buzón («Correo validado»).
 - Cuentas por invitación: quien da el alta ya no escribe contraseñas. La persona recibe un enlace, crea la suya en un formulario y entra con su correo, su contraseña y un código. «¿Olvidó su contraseña?» lleva al mismo formulario, que ahora también sirve a las cuentas con aplicación de autenticación.
+- Cambio de correo de una cuenta, también la del administrador principal: el enlace llega al correo nuevo, donde la persona crea su contraseña, y el anterior sigue valiendo hasta entonces y recibe un aviso.
+- El chat del asistente muestra las tablas como tablas, no como texto con barras.
+- El asistente se actualiza con el despliegue: se construye, escanea y firma con las demás imágenes, desde el commit fijado en `infrastructure/release/asistente.env`. La nueva responde a cuántas páginas hay de cada tipo, que antes daba error, y se presenta como editor de contenidos.
 - Corregido: el despliegue ponía el buzón de Illapa en todas las instancias del servidor, también en la de Terandes. Ahora cada una usa solo su `correo.<instancia>.env`.
 - El despliegue configura el correo saliente del servidor: los datos del buzón salen de `infrastructure/release/correo.illapa.env` y su contraseña, del secreto `PRODUCTION_SMTP_PASSWORD`.
 - Comprobación contra robots en la cotización y el libro de reclamaciones (Cloudflare Turnstile), apagada mientras no se definan `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` (`docs/integraciones/turnstile.md`).
@@ -83,6 +99,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 ### Corregido
 
 - El asistente responde con el modelo de Anthropic por defecto: `ASSISTANT_TEMPERATURE` sin definir ya no envía una temperatura que ese modelo rechaza (`docs/integraciones/asistente.md`).
+- El primer despliegue del servicio de imágenes se detenía en el respaldo previo, y la segunda instancia del servidor habría chocado con su puerto.
 - La imagen del CMS ya no lleva la copia de `node-tar` con avisos de seguridad altos que incluye pnpm 11.29.1: frenaba el escaneo del CI y, con él, cualquier publicación.
 
 - El menú ya no se sale de la pantalla en español a 1280 píxeles de ancho.

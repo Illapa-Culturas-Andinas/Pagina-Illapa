@@ -5,7 +5,7 @@ TRIVY_IMAGE="${TRIVY_IMAGE:-aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a88
 COSIGN_IMAGE="ghcr.io/sigstore/cosign/cosign@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d" # v3.1.7
 # Firma sin registro público de transparencia (las opciones son las de esta versión de cosign).
 cosign_offline="--use-signing-config=false --tlog-upload=false"
-images="cms web api backup"
+images="cms web api images backup assistant"
 # Las credenciales del registro, las de `docker login`, solo para leer.
 docker_config="${DOCKER_CONFIG:-$HOME/.docker}"
 [ -f "$docker_config/config.json" ] || { mkdir -p "$docker_config" && echo '{}' > "$docker_config/config.json"; }
