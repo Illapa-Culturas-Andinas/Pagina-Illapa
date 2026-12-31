@@ -190,13 +190,17 @@ function Pending({ href, count, label }: { href: string; count: number | null; l
 /** Lo que esperan los clientes. Viene de la API, así que llega después y nunca retrasa el inicio. */
 async function CustomerPending({ session: { req, text }, siteId }: { session: Session; siteId: string }) {
   const api = panelApi(req.user!)
-  const [claims, inquiries] = await Promise.all([
+  const [claims, inquiries, uses] = await Promise.all([
     listFromApi(api, (client, signal) =>
       client.GET('/v1/claims', { params: { query: { siteId, limit: 200 } }, signal }),
     ),
     listFromApi(api, (client, signal) =>
       client.GET('/v1/inquiries', { params: { query: { siteId, limit: 100 } }, signal }),
     ),
+    listFromApi(api, async (client, signal) => {
+      const { data } = await client.GET('/v1/keys/uses', { params: { query: { days: 1 } }, signal })
+      return { data: data && { items: data.signals } }
+    }),
   ])
   const since = new Date(new Date().getTime() - week).toISOString()
   return (
@@ -214,6 +218,9 @@ async function CustomerPending({ session: { req, text }, siteId }: { session: Se
           count={inquiries === 'error' ? null : inquiries.filter(item => item.createdAt >= since).length}
           label={text.recentInquiries}
         />
+      )}
+      {Array.isArray(uses) && uses.length > 0 && (
+        <Pending href="/admin/uso-api" count={uses.length} label={text.signalsPending} />
       )}
     </>
   )

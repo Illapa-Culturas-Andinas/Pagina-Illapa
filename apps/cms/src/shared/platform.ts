@@ -3,6 +3,7 @@ import { withoutTrailingSlash } from '@platform/kernel/env'
 import { apiAudience, apiTokenSeconds, signToken } from '@platform/kernel/token'
 import type { Endpoint } from 'payload'
 import { delegationToken } from '../assistant/delegation.ts'
+import { apiAccess } from './access.ts'
 import { json } from './http.ts'
 
 /**
@@ -10,7 +11,7 @@ import { json } from './http.ts'
  * son de la API y el CMS no los reenvía: solo dice quién usa el panel, con un token de minutos
  * firmado para esa persona, y el panel habla con la API con el cliente de `@platform/contracts`.
  */
-type PanelUser = { id: number | string; role?: string | null }
+type PanelUser = { id: number | string; role?: string | null; name?: string | null }
 
 /**
  * Token de la API para quien usa el panel; `null` si falta el secreto compartido. `cms` es el
@@ -19,7 +20,14 @@ type PanelUser = { id: number | string; role?: string | null }
 export function platformToken(user: PanelUser, cms?: string): string | null {
   const secret = process.env.PLATFORM_TOKEN_SECRET ?? ''
   if (secret.length < 32) return null
-  const claims = { aud: apiAudience, sub: String(user.id), role: user.role ?? 'editor', ...(cms ? { cms } : {}) }
+  const claims = {
+    aud: apiAudience,
+    sub: String(user.id),
+    role: user.role ?? 'editor',
+    // Un programador gestiona sus propias claves de la API, con su nombre a la vista del administrador.
+    ...(apiAccess(user) === 'own' ? { api: 'own', name: user.name ?? '' } : {}),
+    ...(cms ? { cms } : {}),
+  }
   return signToken(claims, secret, apiTokenSeconds)
 }
 

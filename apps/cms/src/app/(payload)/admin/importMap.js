@@ -50,6 +50,7 @@ import { Home as Home_2c5bc8a20f4c7ddc0f0e30b9ce93a083 } from '../../../admin/da
 import { InquiriesView as InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160 } from '../../../admin/inquiries/Inquiries'
 import { ClaimsView as ClaimsView_7b18944d83e7be963724c1f638f8ef68 } from '../../../admin/claims/Claims'
 import { KeysView as KeysView_51a718f0a97568ad3281b600f9960795 } from '../../../admin/keys/Keys'
+import { UsesView as UsesView_d06e4fdfac0efe0afa7d49ac8cf1f3da } from '../../../admin/keys/Uses'
 import { CreatePasswordView as CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21 } from '../../../admin/account/CreatePassword'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -107,6 +108,7 @@ export const importMap = {
   "/admin/inquiries/Inquiries#InquiriesView": InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160,
   "/admin/claims/Claims#ClaimsView": ClaimsView_7b18944d83e7be963724c1f638f8ef68,
   "/admin/keys/Keys#KeysView": KeysView_51a718f0a97568ad3281b600f9960795,
+  "/admin/keys/Uses#UsesView": UsesView_d06e4fdfac0efe0afa7d49ac8cf1f3da,
   "/admin/account/CreatePassword#CreatePasswordView": CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

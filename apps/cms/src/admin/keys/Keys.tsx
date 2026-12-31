@@ -1,16 +1,21 @@
+import Link from 'next/link'
 import type { AdminViewServerProps } from 'payload'
+import { apiAccess } from '../../shared/access'
 import { adminRecords, panelDate, PanelView, RemoteList } from '../shared/PanelView'
 import { KeyForm } from './KeyForm'
 import { KeyRevoke } from './KeyRevoke'
 
 /** Claves con las que otras empresas y sistemas usan la API: crear, revisar su uso y anular. */
 export async function KeysView(props: AdminViewServerProps) {
-  const { req, language, text, isAdmin, apiUrl, items } = await adminRecords(props, (api, signal) =>
-    api.GET('/v1/keys', { signal }),
+  const { req, language, text, apiUrl, items } = await adminRecords(
+    props,
+    (api, signal) => api.GET('/v1/keys', { signal }),
+    user => apiAccess(user) !== null,
   )
+  const access = apiAccess(req.user)
   const date = panelDate(language)
   const day = (value: string | null, none: string) => (value ? date.format(new Date(value)) : none)
-  const sites = isAdmin
+  const sites = access
     ? await req.payload.find({
         collection: 'sites',
         req,
@@ -24,21 +29,25 @@ export async function KeysView(props: AdminViewServerProps) {
   return (
     <PanelView view={props} className="cms-inquiries cms-keys" title={text.keys}>
       <p className="cms-inquiries__lead">
-        {text.keysLead}{' '}
+        {access === 'own' ? text.keysLeadOwn : text.keysLead}{' '}
         {apiUrl && (
           <a href={`${apiUrl}/docs`} target="_blank" rel="noreferrer">
             {text.keysDocs}
           </a>
         )}
       </p>
-      {isAdmin && Array.isArray(items) && (
+      {access && Array.isArray(items) && (
         <KeyForm
           apiUrl={apiUrl}
+          own={access === 'own'}
           sites={sites.docs.map(({ siteId, name }) => ({ siteId, name }))}
           text={{
             keyNew: text.keyNew,
             keyName: text.keyName,
+            keyNameOwn: text.keyNameOwn,
             keyNameHelp: text.keyNameHelp,
+            keyLeadsAdmin: text.keyLeadsAdmin,
+            keyTry: text.keyTry,
             keyScopes: text.keyScopes,
             keyScopeNames: text.keyScopeNames,
             keySites: text.keySites,
@@ -61,7 +70,7 @@ export async function KeysView(props: AdminViewServerProps) {
       )}
       <RemoteList
         items={items}
-        allowed={isAdmin}
+        allowed={access !== null}
         text={{ denied: text.keysDenied, off: text.keysOff, error: text.keysError, empty: text.keysEmpty }}
       >
         {list =>
@@ -80,6 +89,12 @@ export async function KeysView(props: AdminViewServerProps) {
                   <time dateTime={item.createdAt}>{date.format(new Date(item.createdAt))}</time>
                 </header>
                 <dl className="cms-claims__data">
+                  {access === 'all' && item.owner && (
+                    <>
+                      <dt>{text.keyOwner}</dt>
+                      <dd>{item.owner}</dd>
+                    </>
+                  )}
                   <dt>{text.keyScopes}</dt>
                   <dd>{item.scopes.map(scope => text.keyScopeNames[scope]).join(' · ')}</dd>
                   <dt>{text.keySites}</dt>
@@ -89,7 +104,17 @@ export async function KeysView(props: AdminViewServerProps) {
                   <dt>{text.keyExpires}</dt>
                   <dd>{day(item.expiresAt, text.keyNeverExpires)}</dd>
                   <dt>{text.keyLastUsed}</dt>
-                  <dd>{day(item.lastUsedAt, text.keyNeverUsed)}</dd>
+                  <dd>
+                    {day(item.lastUsedAt, text.keyNeverUsed)}
+                    {item.lastUsedAt && (
+                      <>
+                        {' · '}
+                        <Link prefetch={false} href={`/admin/uso-api?key=${item.id}&days=30`}>
+                          {text.keySeeUses}
+                        </Link>
+                      </>
+                    )}
+                  </dd>
                 </dl>
                 {!ended && (
                   <footer>

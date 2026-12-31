@@ -28,6 +28,14 @@ Empiece con una clave **de prueba**: lee el contenido real, pero los leads que l
 
 Para cambiar una clave, cree otra, espere a que la empresa la use y anule la anterior. Anular corta el acceso en la petición siguiente.
 
+## Programadores del equipo
+
+Quien pertenece a un área que usa la API crea sus claves en **Claves de API** y elige qué pueden hacer. Hay dos diferencias con un administrador: sus claves siempre caducan, y una clave real con `leads:read` recibe `403 needs_admin`, porque entrega datos de clientes. Para eso, un administrador la crea. Si la persona deja el área o se elimina su cuenta, sus claves se anulan.
+
+## Vigilar el uso
+
+**Uso de la API** muestra qué hizo cada clave en los últimos 90 días y avisa de lo que se sale de lo normal: claves probadas al azar, claves anuladas que se siguen usando, peticiones sin permiso, límites superados, descargas grandes de leads y claves usadas desde muchos orígenes. La tabla de avisos está en el [manual](../MANUAL.md). Las claves no se anulan solas por un aviso: decide el administrador.
+
 ## Seguridad
 
 - De cada clave se guarda su huella SHA-256, nunca su valor. El prefijo (`api_live_`, `api_test_`) la hace reconocible si se filtra.
@@ -52,11 +60,12 @@ Las claves no necesitan variables: viven en la base de la API. Estas son las del
 
 ## Si falla
 
-| Respuesta                     | Qué revisar                                                            |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `401 invalid_key`             | Clave mal copiada, anulada o caducada                                  |
-| `403 insufficient_scope`      | A la clave le falta ese permiso: cree otra                             |
-| `403 site_denied`             | La clave no abarca ese mercado                                         |
-| `429 rate_limited`            | Espere lo que diga `Retry-After`, o cree una clave con un límite mayor |
-| `503 content_off`             | Falta `CMS_BASE_URL` en la API                                         |
-| `503 temporarily_unavailable` | El CMS o la base no responden; el registro de la API dice cuál         |
+| Respuesta                     | Qué revisar                                                                 |
+| ----------------------------- | --------------------------------------------------------------------------- |
+| `401 invalid_key`             | Clave mal copiada, anulada o caducada                                       |
+| `403 insufficient_scope`      | A la clave le falta ese permiso: cree otra                                  |
+| `403 needs_admin`             | Un programador pidió una clave real que lee leads: la crea un administrador |
+| `403 site_denied`             | La clave no abarca ese mercado                                              |
+| `429 rate_limited`            | Espere lo que diga `Retry-After`, o cree una clave con un límite mayor      |
+| `503 content_off`             | Falta `CMS_BASE_URL` en la API                                              |
+| `503 temporarily_unavailable` | El CMS o la base no responden; el registro de la API dice cuál              |

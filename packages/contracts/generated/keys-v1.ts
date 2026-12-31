@@ -39,6 +39,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/keys/uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qué se hizo con las claves, sumado por horas, y avisos de las últimas 24 horas */
+        get: operations["listKeyUses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/keys/of/{owner}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Anula todas las claves de una persona. Solo administradores y el propio CMS */
+        delete: operations["revokeKeysOf"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -63,6 +97,8 @@ export interface components {
              * @description Con una precisión de un minuto.
              */
             lastUsedAt: string | null;
+            /** @description Persona del equipo que la creó para su propio trabajo; null si es de una empresa o sistema. */
+            owner: string | null;
         };
         NewKey: {
             /** @description Empresa o sistema que la usará. Lo ve quien la usa y acompaña a los leads que envíe. */
@@ -75,6 +111,41 @@ export interface components {
             rateLimit: number;
             /** @description null: no caduca. */
             expiresInDays: number | null;
+        };
+        KeyUse: {
+            /**
+             * Format: date-time
+             * @description Hora en la que se suman las peticiones.
+             */
+            hour: string;
+            /** @description null: la clave enviada no existe. */
+            keyId: string | null;
+            name: string | null;
+            owner: string | null;
+            /** @description Método y ruta, como `GET /v1/tours`. */
+            action: string;
+            status: number;
+            requests: number;
+            /** @description Elementos entregados. */
+            records: number;
+            /** @description Direcciones distintas desde las que se llamó. */
+            origins: number;
+            /** Format: date-time */
+            lastAt: string;
+        };
+        KeySignal: {
+            /**
+             * @description `guessing`: alguien prueba claves que no existen. `ended_in_use`: se usa una clave anulada o caducada. `denied`: pide lo que no tiene permitido. `limited`: supera su límite. `bulk_leads`: lee muchos leads. `many_origins`: se usa desde muchos sitios.
+             * @enum {string}
+             */
+            kind: "guessing" | "ended_in_use" | "denied" | "limited" | "bulk_leads" | "many_origins";
+            /** @description null: la clave enviada no existe. */
+            keyId: string | null;
+            name: string | null;
+            owner: string | null;
+            count: number;
+            /** Format: date-time */
+            lastAt: string;
         };
     };
     responses: never;
@@ -150,14 +221,14 @@ export interface operations {
                     };
                 };
             };
-            /** @description Datos inválidos o un mercado que no existe */
+            /** @description Datos inválidos, un mercado que no existe o una clave de un programador sin caducidad */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Token ausente o incorrecto */
+            /** @description Token ausente o incorrecto. `needs_admin`: un programador pide leer leads reales, que solo abre un administrador */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -200,6 +271,89 @@ export interface operations {
             };
             /** @description No existe o ya estaba anulada */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Base no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listKeyUses: {
+        parameters: {
+            query?: {
+                days?: number;
+                keyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usos, del más reciente al más antiguo (300 como mucho) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        version: "1";
+                        items: components["schemas"]["KeyUse"][];
+                        signals: components["schemas"]["KeySignal"][];
+                    };
+                };
+            };
+            /** @description Parámetros inválidos */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token ausente, incorrecto o sin permiso para usar la API */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Base no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revokeKeysOf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anuladas */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token ausente, incorrecto o sin permiso para usar la API */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

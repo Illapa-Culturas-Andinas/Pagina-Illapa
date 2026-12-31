@@ -624,7 +624,7 @@ test('claves con PostgreSQL real: un administrador la crea, otra empresa la usa 
   let app
   try {
     await migrate(pool)
-    await pool.query('TRUNCATE access.keys, inquiry.requests CASCADE')
+    await pool.query('TRUNCATE access.keys, access.uses, inquiry.requests CASCADE')
     const config = readConfig({
       INQUIRY_CAPTURE_ENABLED: 'true',
       INQUIRY_SITE_IDS: 'site-en,site-es',
@@ -676,6 +676,51 @@ test('claves con PostgreSQL real: un administrador la crea, otra empresa la usa 
     assert.equal((await call(agency, 'GET', '/v1/key')).statusCode, 401, 'anulada')
     await pool.query("UPDATE access.keys SET expires_at = now() - interval '1 second' WHERE id = $1", [other.item.id])
     assert.equal((await call(`Bearer ${other.secret}`, 'GET', '/v1/key')).statusCode, 401, 'caducada')
+
+    // Un programador del equipo: solo sus claves y su uso.
+    const ana = `Bearer ${signToken({ aud: apiAudience, sub: '21', role: 'editor', api: 'own', name: 'Ana' }, config.tokenSecret, 300)}`
+    const own = { name: 'Pruebas', scopes: ['leads:read'], sites: null, test: true, rateLimit: 100, expiresInDays: 30 }
+    const dev = (await call(ana, 'POST', '/v1/keys', own)).json()
+    assert.equal(dev.item.owner, 'Ana')
+    assert.equal((await call(ana, 'POST', '/v1/keys', { ...own, test: false })).json().code, 'needs_admin')
+    assert.deepEqual(
+      (await call(ana, 'GET', '/v1/keys')).json().items.map(({ id }) => id),
+      [dev.item.id],
+    )
+    assert.equal((await call(ana, 'DELETE', `/v1/keys/${other.item.id}`)).statusCode, 404)
+    await call(`Bearer ${dev.secret}`, 'GET', '/v1/leads')
+    for (let i = 0; i < 20; i++) await call(`Bearer ${dev.secret}`, 'POST', '/v1/leads', lead, key)
+    for (let i = 0; i < 25; i++) await call('Bearer inventada', 'GET', '/v1/leads')
+    // Se anota después de responder.
+    await sleep(300)
+    const uses = async who => (await call(who, 'GET', '/v1/keys/uses?days=1')).json()
+    const everything = await uses(admin)
+    const sentBySouth = everything.items.find(use => use.keyId === item.id && use.action === 'POST /v1/leads')
+    assert.deepEqual([sentBySouth.name, sentBySouth.origins], ['Agencia Sur', 1])
+    const readBySouth = everything.items.find(use => use.keyId === item.id && use.action === 'GET /v1/leads')
+    assert.deepEqual([readBySouth.requests, readBySouth.records], [1, 2])
+    assert.ok(
+      everything.items.some(use => use.keyId === item.id && use.status === 401),
+      'una clave anulada en uso',
+    )
+    assert.deepEqual(everything.signals.map(({ kind, count }) => [kind, count]).sort(), [
+      ['denied', 20],
+      ['guessing', 25],
+    ])
+    const hers = await uses(ana)
+    assert.ok(hers.items.length === 2 && hers.items.every(use => use.owner === 'Ana'))
+    assert.deepEqual(
+      hers.signals.map(({ kind }) => kind),
+      ['denied'],
+    )
+    const stored = JSON.stringify((await pool.query('SELECT * FROM access.uses')).rows)
+    assert.ok(!stored.includes('127.0.0.1') && !stored.includes('ana'), 'ni direcciones ni contenido')
+    assert.equal((await call(admin, 'DELETE', '/v1/keys/of/21')).statusCode, 204)
+    assert.equal((await call(`Bearer ${dev.secret}`, 'GET', '/v1/key')).statusCode, 401)
+
+    const { UsesRepository } = await import('../dist/modules/keys/uses.repository.js')
+    await pool.query("UPDATE access.uses SET last_at = now() - interval '91 days' WHERE key_id = ''")
+    assert.ok((await new UsesRepository(pool).purge(90)) >= 1)
 
     await pool.query('ALTER TABLE access.keys RENAME TO keys_damaged')
     await assert.rejects(migrate(pool), /Inconsistent schema/)

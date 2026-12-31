@@ -19,6 +19,7 @@ export type IconName =
   | 'users'
   | 'settings'
   | 'key'
+  | 'activity'
   | 'logout'
   | 'other'
 
@@ -29,6 +30,8 @@ type Entity = { slug: string; label: string }
 export type MenuInput = {
   text: ReturnType<typeof messagesFor>
   isAdmin: boolean
+  /** Gestiona claves de la API: todas o las suyas. */
+  usesApi: boolean
   /** Sitio activo; sin él, no hay un menú o un pie concretos que editar. */
   site: number | null
   templates: { id: number; key?: string | null }[]
@@ -49,7 +52,7 @@ export const mainTemplates = [
  * Solo incluye lo que la cuenta puede ver; una colección nueva que nadie haya colocado aquí
  * aparece en Administración, para que nada quede inaccesible.
  */
-export function buildMenu({ text, isAdmin, site, templates, collections, globals }: MenuInput): NavGroup[] {
+export function buildMenu({ text, isAdmin, usesApi, site, templates, collections, globals }: MenuInput): NavGroup[] {
   const placed = new Set<string>()
   const collection = (slug: string, icon: IconName, label?: string): NavItem[] => {
     placed.add(slug)
@@ -111,7 +114,12 @@ export function buildMenu({ text, isAdmin, site, templates, collections, globals
         // El editor llega a su sitio por «Menú, pie y contacto»; la lista de sitios es del administrador.
         ...(isAdmin || !site ? collection('sites', 'site') : []),
         ...collection('users', 'users'),
-        ...(isAdmin ? [{ id: 'keys', label: text.keys, href: '/admin/claves-api', icon: 'key' as const }] : []),
+        ...(usesApi
+          ? [
+              { id: 'keys', label: text.keys, href: '/admin/claves-api', icon: 'key' as const },
+              { id: 'uses', label: text.uses, href: '/admin/uso-api', icon: 'activity' as const },
+            ]
+          : []),
         ...globals.map(({ slug, label }): NavItem => ({
           id: `global-${slug}`,
           label,

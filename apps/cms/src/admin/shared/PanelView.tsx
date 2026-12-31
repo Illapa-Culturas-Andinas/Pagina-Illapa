@@ -28,19 +28,21 @@ export async function activeAdminSite(props: AdminViewServerProps) {
 
 /**
  * Lo que necesita una vista que lista un registro de la API (consultas, reclamaciones): la sesión,
- * el sitio activo, la dirección de la API para los botones y la lista, que solo se pide para
- * administradores. `apiUrl` existe siempre que haya elementos que mostrar.
+ * el sitio activo, la dirección de la API para los botones y la lista, que solo se pide para quien
+ * `allowed` deja pasar (por defecto, los administradores). `apiUrl` existe siempre que haya elementos que mostrar.
  */
 export async function adminRecords<Item>(
   props: AdminViewServerProps,
   read: (api: PlatformApi, signal: AbortSignal, siteId?: string) => Promise<{ data?: { items: Item[] } }>,
+  allowed?: (user: unknown) => boolean,
 ) {
   const session = panelSession(props)
   const site = await activeAdminSite(props)
   const apiUrl = apiPublicUrl() ?? ''
-  const items = session.isAdmin
-    ? await listFromApi(apiUrl ? panelApi(session.req.user!) : null, (api, signal) => read(api, signal, site?.siteId))
-    : []
+  const items =
+    (allowed?.(session.req.user) ?? session.isAdmin)
+      ? await listFromApi(apiUrl ? panelApi(session.req.user!) : null, (api, signal) => read(api, signal, site?.siteId))
+      : []
   return { ...session, site, apiUrl, items }
 }
 

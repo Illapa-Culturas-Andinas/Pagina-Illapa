@@ -163,15 +163,40 @@ En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad,
 
 Para que la página del libro exista en un sitio, cree una página con la plantilla **Libro de reclamaciones** y enlácela en el pie. En **Sitios → Identidad**, complete el **Número de contribuyente (RUC)**, el nombre de la empresa y, en **Contacto**, la dirección: encabezan cada hoja.
 
-## Claves de API (solo administrador)
+## Claves de API (administrador y programadores)
 
-En **Claves de API** se da acceso a otros sistemas: el CRM, una agencia u otra plataforma. Cada uno tiene su propia clave.
+En **Claves de API** se da acceso a otros sistemas: el CRM, una agencia u otra plataforma. Cada uno tiene su propia clave. Un administrador ve y gestiona todas; un programador, solo las suyas.
 
 - **Crear una clave:** escriba el nombre de la empresa, elija si es de prueba o real, y marque solo los permisos y los mercados que necesite. Una clave de prueba no guarda nada y lee leads de ejemplo.
 - **Copie la clave en ese momento:** no se vuelve a mostrar. Entréguela por un canal seguro, junto con el enlace **Ver y probar la API**, donde está la guía para desarrolladores.
 - **Anular** corta el acceso al momento y no se puede deshacer: para devolverlo, cree otra clave.
 
 **Leer los leads** entrega nombres, correos y mensajes de sus clientes. Márquelo solo para sistemas propios o empresas con las que tenga un contrato que lo cubra.
+
+### Si es programador
+
+Quien pertenece a un área que usa la API crea sus propias claves, sin pedirlas:
+
+1. En **Claves de API → Crear una clave**, escriba para qué es y marque qué podrá hacer.
+2. Empiece con una clave de prueba: lee el contenido real, pero los leads son inventados y los que envíe no se guardan.
+3. Copie la clave y el comando que la comprueba. En **Ver y probar la API** están la guía, los ejemplos y un botón para probar cada petición.
+
+Sus claves siempre caducan. Una clave real que lee leads solo la crea un administrador, porque entrega datos de clientes. Si deja el área, sus claves se anulan solas.
+
+## Uso de la API (administrador y programadores)
+
+En **Uso de la API** se ve, hora por hora, qué hizo cada clave: qué pidió, cuántas veces, cuántos elementos recibió, con qué resultado y desde cuántos orígenes. El administrador ve lo de todos; un programador, lo suyo. No se guarda qué se buscó ni qué se envió.
+
+**Para revisar** reúne lo que se salió de lo normal en las últimas 24 horas, y el inicio del panel avisa al administrador si hay algo:
+
+| Aviso                              | Cuándo sale                                                        | Qué hacer                                                       |
+| ---------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Alguien prueba claves              | 20 intentos o más con claves que no existen, desde un mismo origen | Nada si no se repite: cada origen queda frenado por minuto      |
+| Clave anulada o caducada en uso    | 5 peticiones o más                                                 | Avise a quien la usa, o confirme que ya no debería              |
+| Pide cosas que no tiene permitidas | 20 veces o más                                                     | Pregunte a su dueño: suele ser un error, o alguien que curiosea |
+| Supera su límite                   | 20 veces o más                                                     | Pida que espacie las peticiones, o cree una con un límite mayor |
+| Lee muchos leads                   | 500 o más                                                          | Compruebe que esperaba esa descarga; si no, anule la clave      |
+| Se usa desde muchos sitios         | 5 orígenes o más                                                   | Puede haberse filtrado: anule la clave y cree otra              |
 
 ## Políticas (solo administrador)
 

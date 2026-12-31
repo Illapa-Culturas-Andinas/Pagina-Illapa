@@ -8,6 +8,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Los programadores del equipo crean sus propias claves de API en el panel y eligen qué pueden hacer. Se anulan solas cuando dejan su área (`docs/integraciones/api.md`).
+- «Uso de la API»: el administrador ve qué hace cada clave y recibe avisos de lo que se sale de lo normal, como descargas grandes de leads o claves probadas al azar.
+- La documentación de `/docs` trae un ejemplo completo en Node.js y otro en Python.
 - API para otros sistemas: un CRM, una agencia u otra plataforma lee los tours, las páginas y las categorías publicadas, recibe los leads de la web y envía los suyos. Cada empresa entra con su propia clave, creada en el panel («Claves de API») con sus permisos, mercados, caducidad y límite (`docs/integraciones/api.md`).
 - Documentación para desarrolladores en `/docs`, en español, con cada endpoint, sus errores y un botón para probarlo.
 - `GET /v1/leads` responde `401 invalid_key` a una clave incorrecta (antes, `403 forbidden` o `503 leads_off`) y dice qué empresa envió cada lead (`partner`). `CRM_API_KEY` sigue valiendo.

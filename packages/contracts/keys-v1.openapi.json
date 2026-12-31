@@ -3,7 +3,7 @@
   "info": {
     "title": "Claves de la API (panel)",
     "version": "1.0.0",
-    "description": "Crear, ver y anular las claves con las que otros sistemas usan la API para integraciones (integrations-v1.openapi.json). Solo para administradores del panel. De cada clave se guarda su huella: el valor completo se entrega una vez, al crearla.",
+    "description": "Crear, ver y anular las claves con las que otros sistemas usan la API para integraciones (integrations-v1.openapi.json), y ver qué se hace con ellas. Un administrador del panel gestiona todas; un programador del equipo, solo las suyas. De cada clave se guarda su huella: el valor completo se entrega una vez, al crearla.",
     "license": {
       "name": "Propietario",
       "identifier": "LicenseRef-Proprietary"
@@ -94,10 +94,10 @@
             }
           },
           "400": {
-            "description": "Datos inválidos o un mercado que no existe"
+            "description": "Datos inválidos, un mercado que no existe o una clave de un programador sin caducidad"
           },
           "403": {
-            "description": "Token ausente o incorrecto"
+            "description": "Token ausente o incorrecto. `needs_admin`: un programador pide leer leads reales, que solo abre un administrador"
           },
           "503": {
             "description": "Base no disponible"
@@ -135,6 +135,99 @@
           }
         }
       }
+    },
+    "/v1/keys/uses": {
+      "get": {
+        "operationId": "listKeyUses",
+        "summary": "Qué se hizo con las claves, sumado por horas, y avisos de las últimas 24 horas",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 7
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyId",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{12}|crm)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usos, del más reciente al más antiguo (300 como mucho)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["version", "items", "signals"],
+                  "properties": {
+                    "version": {
+                      "const": "1"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeyUse"
+                      }
+                    },
+                    "signals": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeySignal"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos"
+          },
+          "403": {
+            "description": "Token ausente, incorrecto o sin permiso para usar la API"
+          },
+          "503": {
+            "description": "Base no disponible"
+          }
+        }
+      }
+    },
+    "/v1/keys/of/{owner}": {
+      "delete": {
+        "operationId": "revokeKeysOf",
+        "summary": "Anula todas las claves de una persona. Solo administradores y el propio CMS",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Anuladas"
+          },
+          "403": {
+            "description": "Token ausente, incorrecto o sin permiso para usar la API"
+          },
+          "503": {
+            "description": "Base no disponible"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -143,7 +236,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Token de cinco minutos que el CMS firma para quien usa el panel (GET /api/platform/token). Solo pasan los administradores."
+        "description": "Token de cinco minutos que el CMS firma para quien usa el panel (GET /api/platform/token). Pasan los administradores (`role: admin`) y los programadores del equipo (`api: own`)."
       }
     },
     "schemas": {
@@ -160,7 +253,8 @@
           "createdAt",
           "expiresAt",
           "revokedAt",
-          "lastUsedAt"
+          "lastUsedAt",
+          "owner"
         ],
         "properties": {
           "id": {
@@ -207,6 +301,10 @@
             "type": ["string", "null"],
             "description": "Con una precisión de un minuto.",
             "format": "date-time"
+          },
+          "owner": {
+            "type": ["string", "null"],
+            "description": "Persona del equipo que la creó para su propio trabajo; null si es de una empresa o sistema."
           }
         }
       },
@@ -257,6 +355,79 @@
             "description": "null: no caduca.",
             "minimum": 1,
             "maximum": 3650
+          }
+        }
+      },
+      "KeyUse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hour", "keyId", "name", "owner", "action", "status", "requests", "records", "origins", "lastAt"],
+        "properties": {
+          "hour": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Hora en la que se suman las peticiones."
+          },
+          "keyId": {
+            "type": ["string", "null"],
+            "description": "null: la clave enviada no existe."
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "owner": {
+            "type": ["string", "null"]
+          },
+          "action": {
+            "type": "string",
+            "description": "Método y ruta, como `GET /v1/tours`."
+          },
+          "status": {
+            "type": "integer"
+          },
+          "requests": {
+            "type": "integer"
+          },
+          "records": {
+            "type": "integer",
+            "description": "Elementos entregados."
+          },
+          "origins": {
+            "type": "integer",
+            "description": "Direcciones distintas desde las que se llamó."
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "KeySignal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "keyId", "name", "owner", "count", "lastAt"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["guessing", "ended_in_use", "denied", "limited", "bulk_leads", "many_origins"],
+            "description": "`guessing`: alguien prueba claves que no existen. `ended_in_use`: se usa una clave anulada o caducada. `denied`: pide lo que no tiene permitido. `limited`: supera su límite. `bulk_leads`: lee muchos leads. `many_origins`: se usa desde muchos sitios."
+          },
+          "keyId": {
+            "type": ["string", "null"],
+            "description": "null: la clave enviada no existe."
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "owner": {
+            "type": ["string", "null"]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }
