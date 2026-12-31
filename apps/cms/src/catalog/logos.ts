@@ -12,14 +12,14 @@ export const logos = define<'logos'>({
       'items',
       l('Logotipos', 'Logos', 'Logotipos'),
       l('Logotipo', 'Logo', 'Logotipo'),
-      [text('name', l('Nombre', 'Name', 'Nome'), { required: true }), image()],
+      [text('name', l('Nombre', 'Name', 'Nome'), { required: true }), image('logo')],
       24,
     ),
   ],
   project: (block, context) => {
     const items = read.list(block.items).flatMap(item => {
       const name = read.str(item.name)
-      return name ? [{ name, image: read.image(item.image, context, 'card') }] : []
+      return name ? [{ name, image: read.image(item.image, context, 'logo') }] : []
     })
     return items.length ? { ...read.titled(block), items } : null
   },

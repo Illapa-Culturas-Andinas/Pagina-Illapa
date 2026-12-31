@@ -27,7 +27,7 @@ export function page(
     path,
     template: str(template?.key) ?? null,
     excerpt: str(doc.excerpt),
-    image: image(doc.image, context),
+    image: image(doc.image, context, 'full'),
     category: category?.path ? { title: category.title, path: category.path } : undefined,
     publishedAt: str(doc.publishedAt),
     author: str(doc.byline?.author) ? { name: str(doc.byline?.author)!, role: str(doc.byline?.role) } : undefined,
@@ -62,7 +62,7 @@ export function categoryPage(
   const context: Context = { locale: site.locale }
   const path = category.path ?? '/'
   const cards = pages.map(item => card(item, context))
-  const cover = image(category.image, context)
+  const cover = image(category.image, context, 'hero', category.smallImage)
   const description = str(category.description)
   const components: Component[] = []
   if (cover) {
@@ -85,7 +85,7 @@ export function categoryPage(
     path,
     template: 'category',
     excerpt: description,
-    image: cover,
+    image: image(category.image, context, 'full'),
     // Cada página del listado es una dirección propia, con su canónica.
     seo: {
       title: pagination.page > 1 ? `${category.title} (${pagination.page})` : category.title,

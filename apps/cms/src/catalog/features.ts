@@ -33,7 +33,7 @@ export const features = define<'features'>({
       [
         text('title', l('Título', 'Title', 'Título'), { required: true }),
         longText('text', l('Texto', 'Text', 'Texto')),
-        image(),
+        image('mosaic'),
         button('link', l('Enlace (opcional)', 'Link (optional)', 'Link (opcional)')),
       ],
       12,
@@ -47,7 +47,7 @@ export const features = define<'features'>({
         {
           title: name,
           text: read.str(item.text),
-          image: read.image(item.image, context, 'card'),
+          image: read.image(item.image, context, block.style === 'cards' ? 'card' : 'mosaic'),
           link: read.link(item.link),
         },
       ]

@@ -44,6 +44,9 @@ const photo = (width, height) =>
     .jpeg({ quality: 95 })
     .toBuffer()
 
+/** Las versiones de la foto entera, sin los recortes. */
+const whole = variants => variants.filter(({ frame }) => !frame)
+
 test('una foto se guarda en varios anchos, en WebP y mucho más ligera, y se sirve en su dirección', async () => {
   const { server } = await start()
   const original = await photo(2400, 1600)
@@ -51,7 +54,7 @@ test('una foto se guarda en varios anchos, en WebP y mucho más ligera, y se sir
   assert.equal(saved.statusCode, 201)
   const { id, variants } = saved.json()
   assert.deepEqual(
-    variants.map(({ width, height }) => [width, height]),
+    whole(variants).map(({ width, height }) => [width, height]),
     [
       [480, 320],
       [720, 480],
@@ -59,10 +62,10 @@ test('una foto se guarda en varios anchos, en WebP y mucho más ligera, y se sir
       [1920, 1280],
     ],
   )
-  assert.ok(variants.at(-1).bytes < original.length / 2)
+  assert.ok(whole(variants).at(-1).bytes < original.length / 2)
 
-  for (const { width, height, bytes } of variants) {
-    const file = await server.inject(imagePath('es', 'camino-inca', id, width))
+  for (const { frame, width, height, bytes } of variants) {
+    const file = await server.inject(imagePath('es', 'camino-inca', id, width, frame))
     assert.equal(file.statusCode, 200)
     assert.equal(file.headers['content-type'], 'image/webp')
     assert.match(file.headers['cache-control'], /immutable/)
@@ -75,6 +78,58 @@ test('una foto se guarda en varios anchos, en WebP y mucho más ligera, y se sir
   const head = await server.inject({ method: 'HEAD', url: imagePath('es', 'x', id, 480) })
   assert.equal(head.statusCode, 200)
   assert.equal(head.headers['content-length'], String(variants[0].bytes))
+})
+
+test('cada forma de las plantillas tiene su recorte, sin deformar y con el punto de interés dentro', async () => {
+  const { server } = await start()
+  // Un cuadrado rojo a la derecha de una foto azul: es lo que no se puede perder.
+  const image = await picture(1600, 800)
+    .composite([
+      { input: { create: { width: 200, height: 200, channels: 3, background: '#ff0000' } }, left: 1300, top: 300 },
+    ])
+    .jpeg({ quality: 95 })
+    .toBuffer()
+  const at = async focus => {
+    const saved = await server.inject({
+      method: 'POST',
+      url: `/v1/images${focus}`,
+      headers: { 'content-type': 'application/octet-stream', ...authorization(image) },
+      payload: image,
+    })
+    const { id, variants } = saved.json()
+    const file = await server.inject(imagePath('es', '', id, 480, '3x4'))
+    const { data, info } = await sharp(file.rawPayload).raw().toBuffer({ resolveWithObject: true })
+    let left = info.width
+    let right = 0
+    let top = info.height
+    let bottom = 0
+    for (let index = 0; index < data.length; index += info.channels) {
+      if (data[index] < 200) continue
+      const pixel = index / info.channels
+      left = Math.min(left, pixel % info.width)
+      right = Math.max(right, pixel % info.width)
+      top = Math.min(top, Math.floor(pixel / info.width))
+      bottom = Math.max(bottom, Math.floor(pixel / info.width))
+    }
+    return { variants, mark: [right - left + 1, bottom - top + 1] }
+  }
+  const { variants, mark } = await at('?x=90&y=50')
+  assert.deepEqual(
+    variants.filter(({ frame }) => frame).map(({ frame, width, height }) => [frame, width, height]),
+    [
+      ['3x2', 480, 320],
+      ['3x2', 720, 480],
+      ['3x2', 1200, 800],
+      ['3x4', 480, 640],
+      ['3x4', 600, 800],
+      ['1x1', 240, 240],
+      ['1x1', 480, 480],
+      ['1x1', 720, 720],
+    ],
+    'la foto ya es 2:1: ese recorte no se repite',
+  )
+  assert.ok(Math.abs(mark[0] - 160) <= 4 && Math.abs(mark[1] - 160) <= 4, `sigue cuadrado: ${mark}`)
+  assert.ok((await at('?x=nada')).mark[0] < 0, 'sin punto de interés, el recorte sale del centro')
 })
 
 test('una imagen pequeña no se amplía, y una transparente lo sigue siendo', async () => {
@@ -101,7 +156,7 @@ test('una foto de móvil sale derecha y sin los datos de la cámara', async () =
     .withMetadata({ orientation: 6 })
     .toBuffer()
   const { id, variants } = (await upload(server, sideways)).json()
-  assert.deepEqual([variants.at(-1).width, variants.at(-1).height], [400, 800])
+  assert.deepEqual([whole(variants).at(-1).width, whole(variants).at(-1).height], [400, 800])
   const read = await sharp((await server.inject(imagePath('es', '', id, 400))).rawPayload).metadata()
   assert.equal(read.exif, undefined)
 })
@@ -143,7 +198,16 @@ test('solo el CMS sube y borra, y solo imágenes', async () => {
 test('solo se guarda WebP: el archivo subido no queda en el disco', async () => {
   const { server, directory } = await start()
   const { id } = (await upload(server, await photo(500, 300))).json()
-  assert.deepEqual((await readdir(path.join(directory, id.slice(0, 2), id))).sort(), ['480.webp', '500.webp'])
+  const files = await readdir(path.join(directory, id.slice(0, 2), id))
+  assert.deepEqual(files.sort(), [
+    '1x1-240.webp',
+    '1x1-300.webp',
+    '2x1-500.webp',
+    '3x2-450.webp',
+    '3x4-225.webp',
+    '480.webp',
+    '500.webp',
+  ])
   assert.equal((await server.inject(`/es/${id}-999.webp`)).statusCode, 404)
   assert.equal((await server.inject('/health')).statusCode, 200)
 })
@@ -220,7 +284,7 @@ test('con clave de iLoveIMG redimensiona su API, una tarea por ancho, y Squoosh 
   const { server } = await start({ iloveimg })
   const { variants } = (await upload(server, await photo(1000, 500))).json()
   assert.deepEqual(
-    variants.map(({ width, height }) => [width, height]),
+    whole(variants).map(({ width, height }) => [width, height]),
     [
       [480, 240],
       [720, 360],
@@ -253,7 +317,7 @@ test('si iLoveIMG falla, la imagen se publica igual y la clave no sale hacia otr
     const saved = await upload(server, await photo(1000, 500))
     assert.equal(saved.statusCode, 201, JSON.stringify(answer))
     assert.deepEqual(
-      saved.json().variants.map(variant => variant.width),
+      whole(saved.json().variants).map(variant => variant.width),
       [480, 720, 1000],
     )
     assert.equal(calls.filter(call => call.step === 'start').length, 1, 'no insiste con cada ancho')

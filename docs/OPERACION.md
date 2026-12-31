@@ -138,7 +138,7 @@ Lo que impide que la base o el disco crezcan sin control:
 
 ## Respaldos y recuperación
 
-El contenedor `backup` vuelca cada `BACKUP_INTERVAL_HOURS` (24) la base del CMS, la de la API y las imágenes subidas, y guarda los últimos `BACKUP_KEEP` (7) en el volumen `backups`. Ese volumen está en el mismo servidor: sirve para deshacer un error, no para perder el servidor. Para eso está la copia externa.
+El contenedor `backup` vuelca cada `BACKUP_INTERVAL_HOURS` (24) la base del CMS, la de la API y las imágenes subidas, y guarda los últimos `BACKUP_KEEP` (7) en el volumen `backups`. Del servicio de imágenes guarda solo las dos últimas copias: sus archivos nunca cambian, así que la última sirve también para una base anterior, salvo las imágenes borradas desde entonces. Ese volumen está en el mismo servidor: sirve para deshacer un error, no para perder el servidor. Para eso está la copia externa.
 
 **Objetivos.** Se pierde como mucho lo hecho desde el último respaldo: 24 horas con el intervalo por defecto (baje `BACKUP_INTERVAL_HOURS` si es demasiado). El tiempo de recuperación de los datos lo mide el simulacro, que lo dice al terminar; a él hay que sumar el de preparar un servidor nuevo. Objetivo para la pérdida completa del servidor: 4 horas. No está medido en un servidor real.
 
@@ -227,7 +227,7 @@ docker compose run --rm cms pnpm images:adopt
 
 En la instancia `illapa` lo hace, sin entrar al servidor, el flujo «Imágenes al servicio» (`.github/workflows/images.yml`), que se lanza a mano.
 
-Con las webs en un alojamiento aparte, espere antes a que su cron haya pasado (cinco minutos): hasta entonces no admiten el dominio nuevo. Se puede repetir, y no borra los archivos del CMS. Tarda uno o dos segundos por foto. Para que redimensione iLoveIMG, añada su clave antes ([iLoveIMG](integraciones/iloveimg.md)).
+Con las webs en un alojamiento aparte, espere antes a que su cron haya pasado (cinco minutos): hasta entonces no admiten el dominio nuevo. Se puede repetir, y no borra los archivos del CMS. También rehace las que llegaron al servicio antes de que hubiera recortes. Tarda unos cuatro segundos por foto y ocupa algo más de medio MB por cada una. Para que redimensione iLoveIMG, añada su clave antes ([iLoveIMG](integraciones/iloveimg.md)).
 
 No quite `IMAGES_PUBLIC_URL` una vez en uso: las imágenes subidas al servicio dejarían de verse. El servicio solo guarda las versiones WebP, que son las que entran en los respaldos (`images-<marca>.tar`); del JPG o PNG que se subió no queda copia.
 
@@ -236,7 +236,7 @@ No quite `IMAGES_PUBLIC_URL` una vez en uso: las imágenes subidas al servicio d
 Es la entrada de `img.illapa.com`. El dominio pasa por Cloudflare (registro A con proxy) y lo atiende un Worker, `infrastructure/cloudflare/imagenes.js`, con la ruta `img.illapa.com/*`. El Worker pide cada imagen a `https://cms.illapa.com/imagenes/…`, que la toma del servicio por la red interna, y Cloudflare guarda una copia cerca del visitante. Así no hacen falta otro certificado ni otro puerto abierto en el servidor.
 
 - El plan gratuito admite 100.000 peticiones al día entre todas las imágenes; pasado el tope, las imágenes nuevas para cada visitante dejan de verse hasta el día siguiente. El navegador guarda cada una un año, así que las visitas repetidas no cuentan.
-- Un cambio en ese archivo no se publica con el despliegue: hay que subirlo a Cloudflare.
+- Un cambio en ese archivo no se publica con el despliegue: hay que subirlo a Cloudflare. Si cambia la forma de las direcciones, antes de desplegar.
 
 ## Versiones y despliegue
 

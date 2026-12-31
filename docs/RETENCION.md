@@ -21,7 +21,7 @@ La ley pide conservar los datos solo el tiempo necesario para la finalidad con q
 | Versiones de páginas            | Quién guardó cada versión                                                             | Base del CMS                   | Las 25 últimas por página                     | Solas, al superar ese número                                 |
 | Límites de peticiones           | Una huella de la IP del visitante, nunca la IP                                        | Base de la API y del CMS       | Minutos u horas (lo que dura la ventana)      | Solas, cada minuto                                           |
 | Registros de los servicios      | Rutas, tiempos y códigos; sin IP ni cuerpos de peticiones                             | Disco del servidor             | Hasta 50 MB por servicio                      | Rotación automática                                          |
-| Respaldos locales               | Copia de todo lo anterior                                                             | Volumen `backups` del servidor | Los 7 últimos (`BACKUP_KEEP`)                 | Solos                                                        |
+| Respaldos locales               | Copia de todo lo anterior                                                             | Volumen `backups` del servidor | Los 7 últimos (`BACKUP_KEEP`); de imágenes, 2 | Solos                                                        |
 | Respaldos externos              | Copia cifrada de todo lo anterior                                                     | Almacén S3                     | 90 días (regla de ciclo de vida del depósito) | La regla del depósito                                        |
 
 Las reseñas de Google y de Tripadvisor no se guardan en ningún sitio.

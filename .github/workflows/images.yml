@@ -46,8 +46,8 @@ jobs:
             ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ServerAliveInterval=30 -o UserKnownHostsFile="$dir/known_hosts" "$SSH_USER@$SSH_HOST" "cd /srv/illapa && $1"
           }
-          # Con poco disco no se empieza. Las 2.600 imágenes ocupan unos 0,6 GB, y otro tanto en cada uno de los
-          # 7 respaldos que se guardan: unos 5 GB en total, y queda sitio para los despliegues.
+          # Con poco disco no se empieza. Las 2.600 imágenes, con sus recortes, ocupan unos 1,5 GB, y otro tanto en cada
+          # una de sus dos copias (tres, mientras se hace la nueva): unos 6 GB, y queda sitio para los despliegues.
           free="$(remote 'df -BG --output=avail . | tail -1 | tr -dc 0-9')"
           echo "disco libre en el servidor: $free GB"
           remote 'docker compose exec -T backup du -sh /backups; docker system df' || true

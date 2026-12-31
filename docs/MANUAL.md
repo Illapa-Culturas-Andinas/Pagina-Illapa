@@ -140,9 +140,14 @@ Cada imagen la puede cambiar o borrar quien la subió; el administrador, todas.
 
 Biblioteca de imágenes común a todos los sitios. El **texto alternativo** es obligatorio: lo leen los lectores de pantalla y los buscadores. En **Texto alternativo por idioma** puede escribirlo en inglés, español y portugués; cada sitio usa el suyo.
 
-Al subir una imagen no hace falta prepararla antes: se redimensiona y se convierte a WebP sola, y ninguna versión pasa de 300 KB. El JPG o PNG no se guarda: conserve usted la foto original si la necesita para otra cosa. Al guardar, la ficha muestra con qué dirección aparece en cada mercado y cuánto pesa cada versión.
+Al subir una imagen no hace falta prepararla antes: el CMS conoce la medida de cada plantilla, hace un recorte para cada una sin deformar la foto, y lo convierte a WebP. Ninguna versión pasa de 300 KB. El JPG o PNG no se guarda: conserve usted la foto original si la necesita para otra cosa. Al guardar, la ficha muestra con qué dirección aparece en cada mercado y cuánto pesa cada versión.
 
-- **Nombre en la dirección, por idioma** es lo que leen los buscadores en la dirección de la imagen (`camino-inca`, `inca-trail`). Vacío, sale del texto alternativo de ese idioma la primera vez que se guarda, y después no cambia con él. Si lo cambia a mano, la dirección anterior sigue funcionando.
+Debajo de cada campo de imagen, el panel dice la **medida ideal**, enseña cómo queda la foto en computadora y en móvil, y avisa si es tan pequeña que se verá borrosa.
+
+- **Foto para móvil** (portada, llamada a la acción y categorías) es opcional: otra foto para pantallas chicas. Vacía, se usa la misma, recortada en vertical.
+- **Punto de interés.** Si un recorte corta lo importante, abra la imagen, pulse **Editar imagen**, mueva el punto a lo que no se puede perder y guarde: los recortes se rehacen alrededor de él en todas las páginas.
+- Un logotipo o un icono con fondo transparente nunca se recorta.
+- **Nombre de la imagen en la URL, para cada mercado** es lo que leen los buscadores en la dirección de la imagen (`camino-inca`, `inca-trail`). Vacío, sale del texto alternativo de ese idioma la primera vez que se guarda, y después no cambia con él. Si lo cambia a mano, la dirección anterior sigue funcionando.
 - **Título por idioma** es opcional: el texto que aparece al pasar el ratón.
 
 ## Sitios (menú, pie y contacto)
