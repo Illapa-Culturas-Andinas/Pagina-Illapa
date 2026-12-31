@@ -46,11 +46,12 @@ jobs:
             ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ServerAliveInterval=30 -o UserKnownHostsFile="$dir/known_hosts" "$SSH_USER@$SSH_HOST" "cd /srv/illapa && $1"
           }
-          # Los respaldos guardan también las imágenes nuevas: con poco disco no se empieza.
+          # Con poco disco no se empieza. Las 2.600 imágenes ocupan unos 0,6 GB, y otro tanto en cada uno de los
+          # 7 respaldos que se guardan: unos 5 GB en total, y queda sitio para los despliegues.
           free="$(remote 'df -BG --output=avail . | tail -1 | tr -dc 0-9')"
           echo "disco libre en el servidor: $free GB"
           remote 'docker compose exec -T backup du -sh /backups; docker system df' || true
-          [ "$DRY_RUN" = true ] || [ "$free" -ge 20 ] || { echo '::error::Menos de 20 GB libres: amplíe el disco o guarde menos respaldos (BACKUP_KEEP)'; exit 1; }
+          [ "$DRY_RUN" = true ] || [ "$free" -ge 12 ] || { echo '::error::Menos de 12 GB libres: amplíe el disco o guarde menos respaldos (BACKUP_KEEP)'; exit 1; }
           # Respaldo antes de escribir. Sin él no se sigue.
           [ "$DRY_RUN" = true ] || remote 'docker compose exec -T backup sh /scripts/backup.sh'
           remote "docker compose run --rm -T --no-deps -e IMAGES_DRY_RUN=$DRY_RUN -e IMAGES_LIMIT=$LIMIT cms pnpm images:adopt"
