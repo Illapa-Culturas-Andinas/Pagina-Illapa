@@ -8,6 +8,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- API para otros sistemas: un CRM, una agencia u otra plataforma lee los tours, las páginas y las categorías publicadas, recibe los leads de la web y envía los suyos. Cada empresa entra con su propia clave, creada en el panel («Claves de API») con sus permisos, mercados, caducidad y límite (`docs/integraciones/api.md`).
+- Documentación para desarrolladores en `/docs`, en español, con cada endpoint, sus errores y un botón para probarlo.
+- `GET /v1/leads` responde `401 invalid_key` a una clave incorrecta (antes, `403 forbidden` o `503 leads_off`) y dice qué empresa envió cada lead (`partner`). `CRM_API_KEY` sigue valiendo.
+- Corregido: el panel no se abría al desarrollar en local, porque el navegador recibía código del servidor.
 - Servicio de imágenes: lo que se sube en el CMS se guarda aparte, se redimensiona, se convierte a WebP (300 KB como mucho, sin guardar el JPG o PNG) y se muestra con una dirección, un texto y un título propios en cada mercado. Apagado mientras no se defina `IMAGES_PUBLIC_URL` (`docs/OPERACION.md`). La web ofrece cada imagen en varios anchos, y redimensionar con iLoveIMG es opcional (`docs/integraciones/iloveimg.md`). Su dominio puede atenderlo Cloudflare, sin tocar el servidor.
 - Los correos que reciben los avisos de los formularios se configuran con el secreto `PRODUCTION_INQUIRY_NOTIFY_TO` de GitHub (`docs/integraciones/correo.md`).
 - Corregido: en un alojamiento aparte, las webs no mostraban las imágenes con dirección de origen (`HOSTING_IMAGE_SOURCES`, `docs/OPERACION.md`).

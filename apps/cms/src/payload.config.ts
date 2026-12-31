@@ -59,6 +59,7 @@ export default buildConfig({
         dashboard: { Component: '/admin/dashboard/Home#Home' },
         inquiries: { Component: '/admin/inquiries/Inquiries#InquiriesView', path: '/consultas' },
         claims: { Component: '/admin/claims/Claims#ClaimsView', path: '/reclamaciones' },
+        keys: { Component: '/admin/keys/Keys#KeysView', path: '/claves-api' },
         // Pública: es el destino del enlace de invitación (collections/users/invitation.ts).
         createPassword: { Component: '/admin/account/CreatePassword#CreatePasswordView', path: '/crear-contrasena' },
       },

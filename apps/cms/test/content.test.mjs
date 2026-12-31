@@ -10,7 +10,8 @@ import {
   replaceStored,
   storeUpload,
 } from '../src/collections/media/hooks.ts'
-import { publishedImage, urlNames } from '../src/shared/images.ts'
+import { publishedImage } from '../src/shared/imageStore.ts'
+import { urlNames } from '../src/shared/images.ts'
 import edge from '../../../infrastructure/cloudflare/imagenes.js'
 import { activeSite, cookieSite } from '../src/shared/activeSite.ts'
 import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/shared/access.ts'

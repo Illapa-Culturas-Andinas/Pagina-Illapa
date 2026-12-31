@@ -1,4 +1,4 @@
-import { publishedImage } from '../../../../shared/images'
+import { publishedImage } from '../../../../shared/imageStore'
 
 type Context = { params: Promise<{ market: string; file: string }> }
 

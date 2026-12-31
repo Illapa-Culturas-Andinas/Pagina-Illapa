@@ -18,6 +18,11 @@ export function submissionKey(
 ): string {
   if (!sites.includes(body.siteId)) throw new ApiFault('site_denied', 403)
   if (body.website !== '') throw new ApiFault('invalid_request', 400)
+  return idempotencyKey(request)
+}
+
+/** La clave de idempotencia de un envío, bien formada. */
+export function idempotencyKey(request: Pick<FastifyRequest, 'headers'>): string {
   const key = request.headers['idempotency-key']
   if (typeof key !== 'string' || !idempotency.test(key)) throw new ApiFault('invalid_request', 400)
   return key

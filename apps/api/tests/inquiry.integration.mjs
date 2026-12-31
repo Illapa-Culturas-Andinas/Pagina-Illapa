@@ -618,3 +618,70 @@ test('leads con PostgreSQL real: el CRM los lee una vez cada uno, en orden, con 
     await pool.end()
   }
 })
+
+test('claves con PostgreSQL real: un administrador la crea, otra empresa la usa y al anularla deja de valer', async () => {
+  const pool = new pg.Pool({ connectionString: process.env.INQUIRY_DATABASE_URL })
+  let app
+  try {
+    await migrate(pool)
+    await pool.query('TRUNCATE access.keys, inquiry.requests CASCADE')
+    const config = readConfig({
+      INQUIRY_CAPTURE_ENABLED: 'true',
+      INQUIRY_SITE_IDS: 'site-en,site-es',
+      INQUIRY_DATABASE_URL: process.env.INQUIRY_DATABASE_URL,
+      INQUIRY_HASH_SECRET: 'h'.repeat(32),
+      PLATFORM_TOKEN_SECRET: 't'.repeat(40),
+    })
+    app = await createApp(config)
+    const admin = `Bearer ${signToken({ aud: apiAudience, sub: '7', role: 'admin' }, config.tokenSecret, 300)}`
+    const call = (authorization, method, url, payload, headers = {}) =>
+      app.inject({ method, url, payload, headers: { authorization, ...headers } })
+    const create = async extra => {
+      const wanted = { name: 'Agencia Sur', scopes: ['leads:read', 'leads:write'], sites: ['site-es'], test: false }
+      const made = await call(admin, 'POST', '/v1/keys', { ...wanted, rateLimit: 100, expiresInDays: null, ...extra })
+      assert.equal(made.statusCode, 201, made.body)
+      return made.json()
+    }
+    const { secret, item } = await create()
+    const agency = `Bearer ${secret}`
+    assert.ok(!JSON.stringify((await pool.query('SELECT * FROM access.keys')).rows).includes(secret.slice(-43)))
+    assert.deepEqual((await call(agency, 'GET', '/v1/key')).json().item.sites, ['site-es'])
+
+    const lead = { siteId: 'site-es', name: 'Ana', email: 'a@example.test', message: 'Hola' }
+    const key = { 'idempotency-key': randomUUID() }
+    const sent = await call(agency, 'POST', '/v1/leads', lead, key)
+    assert.equal(sent.statusCode, 201, sent.body)
+    assert.equal(
+      (await call(agency, 'POST', '/v1/leads', lead, key)).json().id,
+      sent.json().id,
+      'un reintento no duplica',
+    )
+    assert.equal((await call(agency, 'POST', '/v1/leads', { ...lead, message: 'otro' }, key)).statusCode, 409)
+    assert.equal((await call(agency, 'POST', '/v1/leads', { ...lead, siteId: 'site-en' }, key)).statusCode, 403)
+    // Otra empresa con la misma clave de idempotencia envía un lead distinto.
+    const other = await create({ name: 'Otra', sites: null })
+    const second = await call(`Bearer ${other.secret}`, 'POST', '/v1/leads', lead, key)
+    assert.notEqual(second.json().id, sent.json().id)
+    await pool.query("UPDATE inquiry.requests SET created_at = now() - interval '2 minutes'")
+    const read = (await call(agency, 'GET', '/v1/leads')).json()
+    assert.deepEqual(read.items.map(({ partner }) => partner).sort(), ['Agencia Sur', 'Otra'])
+    assert.equal((await pool.query('SELECT count(*) FROM inquiry.outbox')).rows[0].count, '2')
+
+    const listed = (await call(admin, 'GET', '/v1/keys')).json().items
+    assert.ok(listed.find(({ id }) => id === item.id).lastUsedAt)
+    assert.ok(!('secret_hash' in listed[0]) && !JSON.stringify(listed).includes(secret.slice(-43)))
+    assert.equal((await call(agency, 'GET', '/v1/keys')).statusCode, 403)
+    assert.equal((await call(admin, 'DELETE', `/v1/keys/${item.id}`)).statusCode, 204)
+    assert.equal((await call(admin, 'DELETE', `/v1/keys/${item.id}`)).statusCode, 404)
+    assert.equal((await call(agency, 'GET', '/v1/key')).statusCode, 401, 'anulada')
+    await pool.query("UPDATE access.keys SET expires_at = now() - interval '1 second' WHERE id = $1", [other.item.id])
+    assert.equal((await call(`Bearer ${other.secret}`, 'GET', '/v1/key')).statusCode, 401, 'caducada')
+
+    await pool.query('ALTER TABLE access.keys RENAME TO keys_damaged')
+    await assert.rejects(migrate(pool), /Inconsistent schema/)
+    await pool.query('ALTER TABLE access.keys_damaged RENAME TO keys')
+  } finally {
+    await app?.close()
+    await pool.end()
+  }
+})

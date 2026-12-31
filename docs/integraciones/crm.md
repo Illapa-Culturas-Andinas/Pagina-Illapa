@@ -1,12 +1,12 @@
 # CRM
 
-El CRM lee de la API los leads de la web: quién escribió, qué escribió, desde qué mercado y desde qué tour. Es de solo lectura y no depende de ningún CRM concreto. Contrato en `packages/contracts/leads-v1.openapi.json`; código en `apps/api/src/modules/leads`.
+El CRM lee de la API los leads de la web: quién escribió, qué escribió, desde qué mercado y desde qué tour. No depende de ningún CRM concreto. Es una parte de la [API para otros sistemas](api.md): la referencia completa, con botón de prueba, está en `/docs`.
 
 ## Cómo se usa
 
 ```http
 GET /v1/leads?limit=50
-Authorization: Bearer <CRM_API_KEY>
+Authorization: Bearer <clave>
 ```
 
 ```json
@@ -20,6 +20,7 @@ Authorization: Bearer <CRM_API_KEY>
       "email": "persona@example.test",
       "message": "¿Hay salida en mayo?",
       "source": { "path": "/tours/culturales/cusco-7-dias/", "title": "Cusco 7 días", "tour": true },
+      "partner": null,
       "createdAt": "2026-12-28T17:00:00.000Z"
     }
   ],
@@ -32,7 +33,7 @@ Authorization: Bearer <CRM_API_KEY>
 2. Se guarda `next` y se envía como `after` en la siguiente. Si `more` es `true`, se vuelve a llamar enseguida.
 3. `id` no cambia: sirve para no duplicar el lead.
 
-`siteId` filtra por mercado. Un lead aparece alrededor de un minuto después de recibirse. `source` es `null` en las consultas anteriores a este campo.
+`siteId` filtra por mercado. Un lead aparece alrededor de un minuto después de recibirse. `source` es `null` en las consultas anteriores a este campo. `partner` es la empresa que envió el lead por la API, o `null` si llegó desde la web.
 
 ## Qué no incluye
 
@@ -46,8 +47,8 @@ El CRM guarda su propia copia: borrar una consulta en el panel, o que venza su p
 
 ## Configuración
 
-`CRM_API_KEY`, solo en la API y en el servidor del CRM: 32 caracteres o más (`openssl rand -hex 32`). Para cambiarla, ponga una nueva y reinicie la API; la anterior deja de valer.
+Cree la clave en el panel, en **Claves de API**, con el permiso **Leer los leads**. `CRM_API_KEY`, la clave en la configuración del servidor, sigue valiendo para leer leads: cuando el CRM use la del panel, vacíela.
 
 ## Si falla
 
-Sin la clave, la API responde `503 leads_off`. Con una clave incorrecta, `403 forbidden`. Si el CRM deja de llamar, no se pierde nada mientras las consultas sigan guardadas: continúa desde su último `next`.
+Con una clave incorrecta, anulada o caducada, la API responde `401 invalid_key`; sin base de datos, `503 capture_disabled`. Si el CRM deja de llamar, no se pierde nada mientras las consultas sigan guardadas: continúa desde su último `next`.

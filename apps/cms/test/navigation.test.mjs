@@ -26,7 +26,8 @@ const params = url => new URLSearchParams(url.split('?')[1] ?? '')
 
 test('menú: el editor no ve lo que es del administrador', () => {
   const admin = ids(menu())
-  for (const id of ['inquiries', 'claims', 'sites', 'users', 'global-settings']) assert.ok(admin.includes(id), id)
+  for (const id of ['inquiries', 'claims', 'sites', 'users', 'keys', 'global-settings'])
+    assert.ok(admin.includes(id), id)
   const editor = menu({ isAdmin: false, collections: content, globals: [] })
   assert.deepEqual(ids(editor), [
     'home',
