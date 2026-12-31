@@ -15,8 +15,9 @@ export class InquiryService {
     open(this.inquiries)
   }
 
-  async capture(inquiry: Inquiry, key: string) {
-    const id = await stored(() => open(this.inquiries).capture(inquiry, key))
+  /** `partner`: la empresa que la envía con su clave de API, si no viene de la web. */
+  async capture(inquiry: Inquiry, key: string, partner?: string) {
+    const id = await stored(() => open(this.inquiries).capture(inquiry, key, partner))
     return { version: '1', id, status: 'pending_delivery' }
   }
 

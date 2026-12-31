@@ -7,15 +7,8 @@ import {
 } from 'payload'
 import { say } from '../../shared/i18n.ts'
 import { errors } from '../../shared/errors.ts'
-import {
-  fitting,
-  imagesPublicUrl,
-  publishedVariants,
-  removeImage,
-  storeImage,
-  urlNames,
-  type ImageRecord,
-} from '../../shared/images.ts'
+import { fitting, imagesPublicUrl, publishedVariants, urlNames, type ImageRecord } from '../../shared/images.ts'
+import { removeImage, storeImage } from '../../shared/imageStore.ts'
 import type { Media } from '../../payload-types.ts'
 
 /** Un archivo nuevo va al servicio de imágenes; si no lo admite o no responde, la ficha no se guarda. */

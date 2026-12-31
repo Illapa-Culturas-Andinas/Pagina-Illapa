@@ -2,21 +2,32 @@ import createClient from 'openapi-fetch'
 import type { paths as AssistantPaths } from './generated/assistant-v1.js'
 import type { paths as ClaimPaths } from './generated/claim-v1.js'
 import type { paths as InquiryPaths } from './generated/inquiry-v1.js'
-import type { components as LeadComponents, paths as LeadPaths } from './generated/leads-v1.js'
+import type { components as IntegrationComponents, paths as IntegrationPaths } from './generated/integrations-v1.js'
+import type { components as KeyComponents, paths as KeyPaths } from './generated/keys-v1.js'
 import type { components as OtmComponents, paths as OtmPaths } from './generated/otm-v1.js'
 import type { components as ReviewComponents, paths as ReviewPaths } from './generated/reviews-v1.js'
 import type { paths as WebhookPaths } from './generated/webhooks-v1.js'
 
 /** Todas las rutas de la API de la plataforma, tal como las describen sus contratos OpenAPI. */
-export type ApiPaths = InquiryPaths & ClaimPaths & WebhookPaths & AssistantPaths & ReviewPaths & LeadPaths & OtmPaths
+export type ApiPaths = InquiryPaths &
+  ClaimPaths &
+  WebhookPaths &
+  AssistantPaths &
+  ReviewPaths &
+  IntegrationPaths &
+  KeyPaths &
+  OtmPaths
 
 /** Reseñas de un lugar tal como las entrega `/v1/reviews`. */
 export type ReviewsPage = ReviewComponents['schemas']['ReviewsPage']
 export type Review = ReviewComponents['schemas']['Review']
 
-/** Leads de la web tal como los lee el CRM en `/v1/leads`. */
-export type LeadsPage = LeadComponents['schemas']['LeadsPage']
-export type Lead = LeadComponents['schemas']['Lead']
+/** Lo que la API entrega a otros sistemas: tours, páginas, leads… */
+export type Integration = IntegrationComponents['schemas']
+
+/** Clave de la API tal como la ve el panel, y lo que se pide para crearla. */
+export type KeyItem = KeyComponents['schemas']['KeyItem']
+export type NewKey = KeyComponents['schemas']['NewKey']
 
 /** Itinerarios del OTM tal como los lee el panel en `/v1/otm/itineraries`. */
 export type OtmItinerariesPage = OtmComponents['schemas']['ItinerariesPage']

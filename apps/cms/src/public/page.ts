@@ -8,7 +8,7 @@ import type { Category, Page, Site } from '../payload-types.ts'
  * Proyección de una página al contrato público. Funciones puras: reciben documentos ya
  * leídos (con sus relaciones) y devuelven solo los campos del contrato.
  */
-const join = (siteUrl: string, path: string) => siteUrl.replace(/\/+$/, '') + path
+export const join = (siteUrl: string, path: string) => siteUrl.replace(/\/+$/, '') + path
 
 /** `site` es el sitio de la página; `translations`, la misma página publicada en otros sitios (con su sitio leído). */
 export function page(

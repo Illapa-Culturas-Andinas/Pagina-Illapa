@@ -33,5 +33,6 @@ import { INQUIRY_REPOSITORY, InquiryService } from './inquiry.service.js'
       inject: [INQUIRY_REPOSITORY, API_CONFIG, TELEMETRY],
     },
   ],
+  exports: [InquiryService],
 })
 export class InquiryModule {}

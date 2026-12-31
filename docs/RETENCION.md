@@ -10,18 +10,19 @@ La ley pide conservar los datos solo el tiempo necesario para la finalidad con q
 
 ## Qué se guarda y cuánto
 
-| Dato                            | Qué contiene                                                                     | Dónde                          | Plazo                                         | Cómo se borra                                                |
-| ------------------------------- | -------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ------------------------------------------------------------ |
-| Consultas de la web             | Nombre, correo, mensaje y página de origen                                       | Base de la API (`inquiry`)     | 365 días (`INQUIRY_RETENTION_DAYS`)           | Sola, cada hora, pasado el plazo; o a mano desde «Consultas» |
-| Constancia de uso del asistente | Quién, cuándo, qué acción y sobre qué página; nunca el texto                     | Base de la API (`assistant`)   | El mismo que las consultas                    | Sola, cada hora                                              |
-| Libro de reclamaciones          | Datos de identificación y contacto del consumidor, la reclamación y la respuesta | Base de la API (`claim`)       | Indefinido: no se borra                       | No hay borrado; ver abajo                                    |
-| Cuentas del panel               | Nombre, correo, contraseña cifrada y clave de verificación en dos pasos          | Base del CMS                   | Mientras la cuenta exista                     | El administrador elimina la cuenta                           |
-| Registro de actividad           | Qué cuenta inició sesión, creó, editó, publicó o borró, y cuándo                 | Base del CMS                   | Sin plazo                                     | No hay borrado                                               |
-| Versiones de páginas            | Quién guardó cada versión                                                        | Base del CMS                   | Las 25 últimas por página                     | Solas, al superar ese número                                 |
-| Límites de peticiones           | Una huella de la IP del visitante, nunca la IP                                   | Base de la API y del CMS       | Minutos u horas (lo que dura la ventana)      | Solas, cada minuto                                           |
-| Registros de los servicios      | Rutas, tiempos y códigos; sin IP ni cuerpos de peticiones                        | Disco del servidor             | Hasta 50 MB por servicio                      | Rotación automática                                          |
-| Respaldos locales               | Copia de todo lo anterior                                                        | Volumen `backups` del servidor | Los 7 últimos (`BACKUP_KEEP`)                 | Solos                                                        |
-| Respaldos externos              | Copia cifrada de todo lo anterior                                                | Almacén S3                     | 90 días (regla de ciclo de vida del depósito) | La regla del depósito                                        |
+| Dato                            | Qué contiene                                                                          | Dónde                          | Plazo                                         | Cómo se borra                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ------------------------------------------------------------ |
+| Consultas de la web             | Nombre, correo, mensaje y página de origen                                            | Base de la API (`inquiry`)     | 365 días (`INQUIRY_RETENTION_DAYS`)           | Sola, cada hora, pasado el plazo; o a mano desde «Consultas» |
+| Constancia de uso del asistente | Quién, cuándo, qué acción y sobre qué página; nunca el texto                          | Base de la API (`assistant`)   | El mismo que las consultas                    | Sola, cada hora                                              |
+| Claves de API                   | Empresa, permisos y último uso; quién la creó y la anuló. De la clave, solo su huella | Base de la API (`access`)      | Sin plazo                                     | No hay borrado: se anulan                                    |
+| Libro de reclamaciones          | Datos de identificación y contacto del consumidor, la reclamación y la respuesta      | Base de la API (`claim`)       | Indefinido: no se borra                       | No hay borrado; ver abajo                                    |
+| Cuentas del panel               | Nombre, correo, contraseña cifrada y clave de verificación en dos pasos               | Base del CMS                   | Mientras la cuenta exista                     | El administrador elimina la cuenta                           |
+| Registro de actividad           | Qué cuenta inició sesión, creó, editó, publicó o borró, y cuándo                      | Base del CMS                   | Sin plazo                                     | No hay borrado                                               |
+| Versiones de páginas            | Quién guardó cada versión                                                             | Base del CMS                   | Las 25 últimas por página                     | Solas, al superar ese número                                 |
+| Límites de peticiones           | Una huella de la IP del visitante, nunca la IP                                        | Base de la API y del CMS       | Minutos u horas (lo que dura la ventana)      | Solas, cada minuto                                           |
+| Registros de los servicios      | Rutas, tiempos y códigos; sin IP ni cuerpos de peticiones                             | Disco del servidor             | Hasta 50 MB por servicio                      | Rotación automática                                          |
+| Respaldos locales               | Copia de todo lo anterior                                                             | Volumen `backups` del servidor | Los 7 últimos (`BACKUP_KEEP`)                 | Solos                                                        |
+| Respaldos externos              | Copia cifrada de todo lo anterior                                                     | Almacén S3                     | 90 días (regla de ciclo de vida del depósito) | La regla del depósito                                        |
 
 Las reseñas de Google y de Tripadvisor no se guardan en ningún sitio.
 
@@ -38,11 +39,12 @@ Para atender una solicitud de acceso, rectificación o supresión:
 
 - **Consulta de la web:** el administrador la busca y la borra en «Consultas». Desaparece de la base en el momento y de los respaldos al caducar.
 - **Cuenta del panel:** el administrador la edita o la elimina en «Usuarios». Sus entradas en el registro de actividad se conservan sin vínculo a la cuenta; las que tratan de la propia cuenta (su alta, sus cambios) pueden conservar su nombre en el título.
+- **Consulta que ya leyó otro sistema:** bórrela también allí. **Claves de API** muestra cuáles pueden leer leads.
 - **Reclamación:** no se suprime mientras dure la obligación de conservarla; sí se puede entregar copia a su titular.
 
 ## Plazos decididos y por qué
 
-- **Copia en el CRM.** Con `CRM_API_KEY`, el CRM lee las consultas y guarda su propia copia: borrar una aquí no la borra allí, así que el CRM necesita su propio plazo.
+- **Copia en el CRM y en otras empresas.** Quien tiene una clave con permiso para leer leads guarda su propia copia: borrar una consulta aquí no la borra allí, así que ese sistema necesita su propio plazo.
 - **Consultas: 365 días.** Cubre una temporada completa de viajes: quien consulta puede reservar meses después y ventas necesita el hilo. Pasado un año, la consulta ya no sirve a la finalidad con que se recogió.
 - **Respaldos externos: 90 días.** Bastante para descubrir un daño tardío en los datos y volver atrás, sin alargar más de tres meses la vida de un dato ya borrado.
 - **Libro de reclamaciones: indefinido.** Conservar siempre cumple cualquier plazo mínimo que fije la norma. Antes de introducir un borrado hay que confirmar ese plazo con un asesor legal.

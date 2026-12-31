@@ -79,6 +79,14 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       const missing = await client.query("SELECT to_regclass('limits.windows') AS windows")
       if (!missing.rows[0].windows) throw new Error('Inconsistent schema')
     }
+    // Claves con las que otros sistemas usan la API.
+    const access = await client.query("SELECT to_regclass('access.schema_version') AS version")
+    if (direction === 'down' ? access.rows[0].version : !access.rows[0].version) {
+      await client.query(await readFile(new URL(`../migrations/006-access.${direction}.sql`, import.meta.url), 'utf8'))
+    } else if (direction === 'up') {
+      const missing = await client.query("SELECT to_regclass('access.keys') AS keys")
+      if (!missing.rows[0].keys) throw new Error('Inconsistent schema')
+    }
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK')

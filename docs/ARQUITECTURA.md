@@ -242,12 +242,13 @@ Cada inicio de sesión, alta, edición, publicación y baja queda en un registro
 
 ## Lectura pública
 
-Cuatro operaciones GET (`apps/cms/src/public`), descritas en `packages/contracts/openapi.json`:
+Siete operaciones GET (`apps/cms/src/public`), descritas en `packages/contracts/openapi.json`:
 
 - `/api/public/site?site=` — identidad, menú, pie y contacto.
 - `/api/public/page?site=&path=` — página publicada con sus componentes ya ordenados. Para la ruta de una categoría sin página propia, el listado de sus páginas.
 - `/api/public/preview?id=&token=` — borrador guardado; exige el enlace firmado (HMAC con caducidad) que genera el CMS.
 - `/api/public/paths?site=` — rutas publicadas, para el sitemap.
+- `/api/public/pages`, `/api/public/document?id=` y `/api/public/categories` — lo publicado como catálogo, con filtros (`apps/cms/src/public/catalog.ts`). Lo lee la API para otros sistemas; lo oculto a los buscadores no sale.
 
 Si una página cambió de ruta, la respuesta 404 de `page` indica la ruta nueva (`redirect`) y la web responde con una redirección permanente.
 
@@ -270,6 +271,15 @@ El editor ve su borrador renderizado por la web real, dentro del panel. El CMS a
 El formulario de contacto pide una cotización en dos pasos: el viaje (fecha, adultos y niños) y los datos de contacto. La web añade sola el nombre del tour o de la página, y en las campañas la salida fija. Todo se escribe ordenado al principio del mensaje (`apps/web/src/lib/quote.ts`). Si el envío falla, la misma solicitud se abre escrita en WhatsApp.
 
 El formulario de contacto de la web envía la consulta a la API (`POST /v1/inquiries`), que la valida, limita el abuso y la guarda en **su propia base de datos** (`inquiry_api`), separada de la del CMS. El CMS no accede a esa base ni reenvía peticiones: la vista «Consultas» del panel (solo administradores) habla con la API con el cliente tipado de `@platform/contracts` y un token de cinco minutos que el CMS firma para quien tiene la sesión (`PLATFORM_TOKEN_SECRET`); la sesión del CMS nunca llega a la API. Si la API no responde, el formulario conserva lo escrito y ofrece WhatsApp. Con las claves de Turnstile, la API exige además una prueba de que envía una persona ([Turnstile](integraciones/turnstile.md)). Con `INQUIRY_NOTIFY_TO`, cada consulta se envía además por correo a ventas (con «Responder a» apuntando a la persona); si el correo falla, la cola de entrega lo reintenta.
+
+## API para otros sistemas
+
+Un CRM, una agencia u otra plataforma entra por la API, nunca por el CMS. Guía: [API para otros sistemas](integraciones/api.md); por qué así: [ADR 15](adr/0015-claves-para-otros-sistemas.md).
+
+1. **Clave** (`apps/api/src/modules/keys`). Un administrador la crea en el panel con sus permisos, mercados, caducidad y límite. La base (`access.keys`) guarda solo su huella.
+2. **Contenido** (`apps/api/src/modules/content`). La API lee el catálogo del CMS por la red interna, lo guarda un minuto en memoria y lo entrega con una forma estable, que no cambia con los componentes de la web.
+3. **Leads** (`apps/api/src/modules/leads`). Se leen por tandas y se reciben de otras empresas: entran en las mismas consultas, con el nombre de quien los envió.
+4. **Documentación** (`apps/api/src/modules/docs`). `/docs` se genera del contrato OpenAPI, el mismo que valida las peticiones.
 
 ## Imágenes
 

@@ -1,6 +1,6 @@
 # @platform/api
 
-API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Capacidades: las **consultas** que envía el formulario de la web, el **libro de reclamaciones**, los **avisos del CMS** (webhooks) y el **asistente de contenidos** del panel.
+API de la plataforma: NestJS 12 sobre Fastify, con su propia base de datos PostgreSQL. Capacidades: las **consultas** que envía el formulario de la web, el **libro de reclamaciones**, los **avisos del CMS** (webhooks), el **asistente de contenidos** del panel y la **API para otros sistemas**, con su documentación en `/docs`.
 
 ```text
 src/
@@ -12,9 +12,13 @@ src/
     claim/              libro de reclamaciones
     webhooks/           avisos del CMS: descartar la caché de las webs y avisar a los buscadores
     assistant/          asistente de contenidos del panel: única puerta al agente, con constancia de cada uso
+    keys/               claves con las que entran otros sistemas
+    content/            tours, páginas y categorías publicadas, para otros sistemas
+    leads/              consultas para otros sistemas: leerlas y enviarlas
+    docs/               documentación para desarrolladores
     health/             comprobación de estado
 migrations/             esquema de la base (SQL versionado)
-scripts/                migrar y purgar consultas antiguas
+scripts/                migrar, purgar consultas antiguas y preparar el visor de la documentación
 tests/                  unitarias y de integración
 ```
 
@@ -50,7 +54,12 @@ Libro de reclamaciones (`src/modules/claim`, contrato en `packages/contracts/cla
 
 **OTM** (`src/modules/otm`, contrato en `packages/contracts/otm-v1.openapi.json`): `GET /v1/otm/itineraries?language=es|en|pt&search=…&after=…&limit=…` busca itinerarios en el OTM para cualquier cuenta del panel. Solo lectura: al OTM solo se envían una consulta fija y, si se usa una cuenta de servicio, la apertura de sesión. Sin `OTM_URL` y un acceso responde `503 otm_off`. Guía en `docs/integraciones/otm.md`.
 
-**Leads para el CRM** (`src/modules/leads`, contrato en `packages/contracts/leads-v1.openapi.json`): `GET /v1/leads?after=…&siteId=…&limit=…` entrega las consultas, de la más antigua a la más reciente, con la página o el tour desde el que se escribieron. Exige `Authorization: Bearer <CRM_API_KEY>`; sin esa variable responde `503 leads_off`. Guía en `docs/integraciones/crm.md`.
+**API para otros sistemas** (contrato en `packages/contracts/integrations-v1.openapi.json`; guía en `docs/integraciones/api.md`). Un CRM o una agencia entra con una clave propia, que un administrador crea en el panel:
+
+- `src/modules/keys`: crear, listar y anular claves (`/v1/keys`, del panel) y la puerta que comprueba la clave, su permiso, su mercado y su límite (`keys.guard.ts`). `CRM_API_KEY`, anterior a estas claves, sigue leyendo leads.
+- `src/modules/content`: `GET /v1/sites`, `/v1/categories`, `/v1/tours` y `/v1/pages`. Lee del CMS (`CMS_BASE_URL`) por su contrato público y reutiliza cada respuesta un minuto.
+- `src/modules/leads`: `GET /v1/leads` entrega las consultas, de la más antigua a la más reciente; `POST /v1/leads` recibe las de otra empresa y las guarda con su nombre.
+- `src/modules/docs`: la documentación en `/docs`, generada del contrato. El visor se copia y comprime al compilar (`apps/api/scripts/docs-assets.mjs`).
 
 **Reseñas de terceros** (`src/modules/reviews`, contrato en `packages/contracts/reviews-v1.openapi.json`): `GET /v1/reviews?source=google|tripadvisor&place=…&language=…&count=…` pide a la fuente las reseñas de un lugar y las entrega con una forma común. No guarda nada (las condiciones de las fuentes lo prohíben; ver `docs/integraciones`), solo atiende a los orígenes de las webs (`INQUIRY_ORIGINS`) y a los lugares de `REVIEWS_GOOGLE_PLACE_IDS` y `REVIEWS_TRIPADVISOR_LOCATION_IDS`, con el límite por visitante de `INQUIRY_RATE_LIMIT` y un tope de `REVIEWS_DAILY_LIMIT` consultas a cada fuente en 24 horas. Una fuente sin clave (`GOOGLE_PLACES_API_KEY`, `TRIPADVISOR_API_KEY`) responde `503 reviews_off`. Las llamadas salen por `src/core/upstream.ts`: tiempo límite, tres intentos con espera creciente ante fallos de red o errores 5xx y un cortacircuitos que, tras cinco fallos seguidos o un 429, deja de llamar a esa fuente durante un minuto (o lo que pida `Retry-After`). `GET /robots.txt` cierra toda la API a los rastreadores.
 
