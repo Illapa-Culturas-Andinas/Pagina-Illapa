@@ -11,6 +11,7 @@ import { buildConfig, type CollectionConfig } from 'payload'
 import sharp from 'sharp'
 import { brandName, cmsPublicUrl } from './shared/brand.ts'
 import { Activity } from './collections/activity/index.ts'
+import { Areas } from './collections/areas/index.ts'
 import { Categories } from './collections/categories/index.ts'
 import { Media } from './collections/media/index.ts'
 import { Pages } from './collections/pages/index.ts'
@@ -68,7 +69,7 @@ export default buildConfig({
   },
   // El panel se muestra en el idioma del sitio activo.
   i18n: { fallbackLanguage: 'es', supportedLanguages: { es, en, pt }, translations: wording },
-  collections: [Pages, Categories, Templates, Media, Redirects, Users, Sites, Activity].map(withoutApiTab),
+  collections: [Pages, Categories, Templates, Media, Redirects, Users, Areas, Sites, Activity].map(withoutApiTab),
   globals: [Settings],
   // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },

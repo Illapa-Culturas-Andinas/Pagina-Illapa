@@ -100,6 +100,16 @@ export const errors = {
     'This site has content: delete its pages, categories and redirects first.',
     'Este site tem conteúdo: exclua antes suas páginas, categorias e redirecionamentos.',
   ),
+  areaInUse: l(
+    'Esta área tiene personas: cámbielas de área o elimínelas antes.',
+    'This area has people: move them to another area or delete them first.',
+    'Esta área tem pessoas: mude-as de área ou exclua-as antes.',
+  ),
+  leadNeedsArea: l(
+    'Elija el área que dirige esta persona.',
+    'Choose the area this person manages.',
+    'Escolha a área que esta pessoa dirige.',
+  ),
   tooManyAttempts: l(
     'Demasiados intentos. Espere unos minutos y vuelva a probar.',
     'Too many attempts. Wait a few minutes and try again.',

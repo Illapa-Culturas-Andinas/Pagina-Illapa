@@ -1,11 +1,12 @@
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
+import { type Account, isAdmin, ledArea, managesPeople, outranks } from '../../shared/access'
 import { messagesFor, type Messages } from '../shared/messages'
 
 type Props = {
   payload: Payload
   i18n?: { language?: string }
-  user?: { role?: string } | null
-  data?: { id?: number | string }
+  user?: Account | null
+  data?: Partial<Account>
 }
 type Entry = {
   id: number
@@ -17,14 +18,14 @@ type Entry = {
   site?: { name?: string } | null
 }
 
-async function entries(payload: Payload, userId?: number | string): Promise<Entry[]> {
+async function entries(payload: Payload, where: Where, limit: number): Promise<Entry[]> {
   const { docs } = await payload.find({
     collection: 'activity',
     overrideAccess: true,
     depth: 1,
-    limit: userId ? 15 : 30,
+    limit,
     sort: '-createdAt',
-    where: userId ? { user: { equals: userId } } : {},
+    where,
   })
   return docs as unknown as Entry[]
 }
@@ -83,28 +84,30 @@ function Table({
   )
 }
 
-/** Bajo la tabla de usuarios: qué ha pasado en la plataforma, sin un apartado aparte. */
+/** Bajo la tabla de usuarios: qué ha pasado en la plataforma o, para un jefe, qué ha hecho su área. */
 export async function ActivityPanel({ payload, i18n, user }: Props) {
-  if (user?.role !== 'admin') return null
+  if (!managesPeople(user)) return null
   const language = i18n?.language ?? 'es',
     text = messagesFor(language)
+  const rows = await entries(payload, isAdmin(user) ? {} : { 'user.area': { equals: ledArea(user) } }, 30)
   return (
     <section className="cms-activity" aria-labelledby="cms-activity-title">
       <h2 id="cms-activity-title">{text.activity}</h2>
-      <Table rows={await entries(payload)} text={text} language={language} showUser />
+      <Table rows={rows} text={text} language={language} showUser />
     </section>
   )
 }
 
 /** En la ficha de una cuenta: su propia actividad. */
 export async function UserActivity({ payload, i18n, user, data }: Props) {
-  if (user?.role !== 'admin' || !data?.id) return null
+  if (!data?.id || !(isAdmin(user) || String(user?.id) === String(data.id) || outranks(user, data))) return null
   const language = i18n?.language ?? 'es',
     text = messagesFor(language)
+  const rows = await entries(payload, { user: { equals: data.id } }, 15)
   return (
     <section className="cms-activity" aria-labelledby="cms-user-activity-title">
       <h2 id="cms-user-activity-title">{text.userActivity}</h2>
-      <Table rows={await entries(payload, data.id)} text={text} language={language} showUser={false} />
+      <Table rows={rows} text={text} language={language} showUser={false} />
     </section>
   )
 }

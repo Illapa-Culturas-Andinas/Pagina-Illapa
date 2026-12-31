@@ -33,12 +33,15 @@ async function record(req: PayloadRequest, entry: Entry, userId = req.user?.id) 
 
 const titleOf = (doc: Record<string, unknown>) => String(doc.title ?? doc.name ?? doc.email ?? doc.filename ?? doc.id)
 
+/** Lo que no se ve en las webs: cambiarlo no las refresca. */
+const internal = ['users', 'areas']
+
 /** Hooks de actividad de una colección. Los guardados automáticos del borrador no se registran. */
 export function tracked(collection: string) {
   const afterChange: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
     if (req.query?.autosave === 'true' || req.query?.autosave === true) return doc
-    // Lo que cambia el sitio público (no un borrador ni una cuenta) se avisa a la API, que refresca las webs.
-    if (collection !== 'users' && doc._status !== 'draft') contentChanged()
+    // Lo que cambia el sitio público (no un borrador, una cuenta ni un área) se avisa a la API, que refresca las webs.
+    if (!internal.includes(collection) && doc._status !== 'draft') contentChanged()
     const action: ActivityAction =
       doc._status === 'published' ? 'publish' : operation === 'create' ? 'create' : 'update'
     await record(req, {
@@ -51,7 +54,7 @@ export function tracked(collection: string) {
     return doc
   }
   const afterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
-    if (collection !== 'users') contentChanged()
+    if (!internal.includes(collection)) contentChanged()
     await record(req, {
       action: 'delete',
       collection,

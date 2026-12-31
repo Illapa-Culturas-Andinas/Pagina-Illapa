@@ -282,6 +282,13 @@ try {
     const ids: Record<string, Id> = {}
     for (const definition of siteDefinitions)
       ids[definition.siteId] = await seedSite(payload, definition, media, templateDocs)
+    // Las áreas las crea la migración, antes de que haya sitios.
+    await payload.update({
+      collection: 'areas',
+      where: { sites: { exists: false } },
+      overrideAccess: true,
+      data: { sites: Object.values(ids) },
+    })
     await createEditor(payload, ids['illapa-es'])
   }
 } finally {
