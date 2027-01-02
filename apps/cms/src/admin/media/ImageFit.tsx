@@ -12,7 +12,7 @@ const pixels = ({ width, height }: { width: number; height?: number }) =>
 const idOf = (value: unknown) => (value && typeof value === 'object' ? (value as { id?: unknown }).id : value)
 
 /** Las fotos elegidas en el campo, leídas de la biblioteca. */
-function usePhotos(value: unknown) {
+export function usePhotos(value: unknown) {
   const ids = (Array.isArray(value) ? value : [value]).map(idOf).filter(Boolean).join(',')
   const [read, setRead] = useState<{ ids: string; photos: Media[] }>({ ids: '', photos: [] })
   useEffect(() => {

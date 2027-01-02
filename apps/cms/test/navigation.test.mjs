@@ -204,12 +204,11 @@ test('antes de publicar: lo que ayuda a los buscadores se mide como ellos lo lee
     excerpt: { value: 'x'.repeat(100) },
     components: { rows: [{ blockType: 'hero' }, { blockType: 'faq' }] },
     'components.1.items': { rows: [{}] },
-    'byline.author': { value: 'Ana' },
   }
   assert.deepEqual(done(pageChecks(form).main), ['title', 'excerpt'])
-  assert.deepEqual(done(pageChecks(form).search), ['titleLength', 'descriptionLength', 'faq', 'author'])
+  assert.deepEqual(done(pageChecks(form).search), ['titleLength', 'descriptionLength', 'faq'])
   const long = { ...form, 'seo.title': { value: 'x'.repeat(61) }, 'seo.description': { value: 'corta' } }
-  assert.deepEqual(done(pageChecks(long).search), ['faq', 'author'])
+  assert.deepEqual(done(pageChecks(long).search), ['faq'])
   const keyword = { ...form, 'seo.keyword': { value: 'camino inca' } }
   assert.ok(done(pageChecks(keyword).search).includes('keyword'))
   assert.ok(!done(pageChecks(keyword).search).includes('keywordUsed'), 'falta en la descripción')

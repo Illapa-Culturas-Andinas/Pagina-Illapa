@@ -746,7 +746,7 @@ export interface Page {
   excerpt?: string | null;
   image?: (number | null) | Media;
   /**
-   * Who signs the content and when it was last reviewed. Shown on the page and declared to search engines.
+   * Optional. Who signs the content and when it was last reviewed. Shown on the page and declared to search engines.
    */
   byline?: {
     author?: string | null;

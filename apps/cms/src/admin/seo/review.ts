@@ -1,19 +1,13 @@
 import { pageTypes } from '../shared/pageTypes.ts'
 import { pageContext } from '../assistant/fields.ts'
+import { significant, words } from './words.ts'
 
 /** Lo que se lee entero en Google. Lo usan los avisos de la ficha, la lista de mejoras y el contador. */
 export const searchLengths = { title: 60, descriptionMin: 70, description: 160, excerpt: 300 } as const
 
-const plain = (value: unknown) =>
-  String(value ?? '')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-const words = (value: unknown) => plain(value).match(/[\p{L}\p{N}]+/gu) ?? []
-
 /** `true` si el texto contiene todas las palabras de la búsqueda, sin mirar tildes, orden ni palabras cortas. */
 export function covers(text: unknown, keyword: unknown): boolean {
-  const wanted = words(keyword).filter(word => word.length > 2 || /\d/.test(word))
+  const wanted = significant(keyword)
   const has = new Set(words(text))
   return wanted.length > 0 && wanted.every(word => has.has(word))
 }
@@ -30,35 +24,45 @@ export function kindOf(template: string | null | undefined, path: string | null 
   )
 }
 
-type Block = { blockType?: string; hidden?: boolean | null; items?: unknown }
+export type Block = { blockType?: string; hidden?: boolean | null; items?: unknown }
 export type ReviewedPage = {
   title?: string | null
   excerpt?: string | null
   seo?: { keyword?: string | null; title?: string | null; description?: string | null; noindex?: boolean | null } | null
-  byline?: { author?: string | null } | null
   components?: readonly Block[] | null
 }
 
-export const issues = ['title', 'description', 'faq', 'author'] as const
+export const issues = ['title', 'description', 'repeated', 'rival', 'faq', 'links', 'broken'] as const
 export type Issue = (typeof issues)[number]
 
 const answers = (block: Block) => block.blockType === 'faq' && !block.hidden
-const size = (value: unknown) => String(value ?? '').trim().length
 
-/** Qué le falta a una página para Google y los asistentes de IA. Una página oculta a Google no se revisa. */
-export function issuesOf(page: ReviewedPage, kind: PageKind): Issue[] {
-  if (page.seo?.noindex) return []
-  const title = size(page.seo?.title) || size(page.title)
-  const description = size(page.seo?.description) || size(page.excerpt)
+/** Lo que se lee de una página en Google: lo escrito para buscadores o, si falta, su título y su resumen. */
+export const searchTexts = ({ title, excerpt, seo }: ReviewedPage) => ({
+  title: (seo?.title?.trim() || title?.trim()) ?? '',
+  description: (seo?.description?.trim() || excerpt?.trim()) ?? '',
+})
+
+/** Lo que solo se sabe al mirar el resto del sitio. */
+export type Around = { repeated: boolean; rival: boolean; links: number; broken: number }
+
+/** Qué le falta a una página para Google y los asistentes de IA. De una oculta a Google solo cuentan los enlaces rotos. */
+export function issuesOf(page: ReviewedPage, kind: PageKind, around: Around): Issue[] {
+  const broken = around.broken > 0
+  if (page.seo?.noindex) return broken ? ['broken'] : []
+  const { title, description } = searchTexts(page)
   const answered = (page.components ?? []).some(
     block => answers(block) && Array.isArray(block.items) && block.items.length > 0,
   )
   const missing: Record<Issue, boolean> = {
-    title: title === 0 || title > searchLengths.title,
-    description: description < searchLengths.descriptionMin || description > searchLengths.description,
+    title: title.length === 0 || title.length > searchLengths.title,
+    description: description.length < searchLengths.descriptionMin || description.length > searchLengths.description,
+    repeated: around.repeated,
+    rival: around.rival,
     faq: kind !== 'other' && !answered,
-    // Un tour lo vende la empresa; lo que se lee para informarse lo firma alguien.
-    author: (kind === 'blog' || kind === 'destination') && !size(page.byline?.author),
+    // Un tour ya lleva sus tarjetas; lo que se lee para informarse tiene que llevar a algún sitio.
+    links: (kind === 'blog' || kind === 'destination') && around.links === 0,
+    broken,
   }
   return issues.filter(issue => missing[issue])
 }
