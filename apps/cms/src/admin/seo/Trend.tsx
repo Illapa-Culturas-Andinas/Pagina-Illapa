@@ -44,8 +44,8 @@ export function Trend({ days, language }: { days: Seo['SeoDay'][]; language: str
   }
 
   return (
-    <div className="cms-seo__trend">
-      <div className="cms-seo__switch" role="group" aria-label={text.trend}>
+    <div className="cms-results__trend">
+      <div className="cms-results__switch" role="group" aria-label={text.trend}>
         {(['clicks', 'impressions'] as const).map(name => (
           <button key={name} type="button" aria-pressed={metric === name} onClick={() => setMetric(name)}>
             {text[name]}
@@ -71,7 +71,7 @@ export function Trend({ days, language }: { days: Seo['SeoDay'][]; language: str
       >
         {[0, top / 2, top].map(value => (
           <g key={value}>
-            <line className="cms-seo__grid" x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} />
+            <line className="cms-results__grid" x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} />
             <text x={pad.left - 8} y={y(value) + 4} textAnchor="end">
               {number.format(value)}
             </text>
@@ -85,7 +85,7 @@ export function Trend({ days, language }: { days: Seo['SeoDay'][]; language: str
         <path d={line.join('')} />
         {at !== null && chosen && (
           <>
-            <line className="cms-seo__cross" x1={x(at)} x2={x(at)} y1={pad.top} y2={height - pad.bottom} />
+            <line className="cms-results__cross" x1={x(at)} x2={x(at)} y1={pad.top} y2={height - pad.bottom} />
             <circle cx={x(at)} cy={y(chosen[metric])} r="5" />
           </>
         )}

@@ -28,6 +28,7 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { CategoryField as CategoryField_8a86f956895e17185f09ae42f1a118c5 } from '../../../admin/categories/CategoryField'
 import { OtmItineraries as OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2 } from '../../../admin/otm/OtmItineraries'
+import { SeoHelper as SeoHelper_d9f3b08d3a578924da52f159e923aa1a } from '../../../admin/seo/SeoHelper'
 import { Ready as Ready_e88e5ed0999720e707d16603380f9178 } from '../../../admin/pages/Ready'
 import { CategoriesField as CategoriesField_81689763f5810f533b4f43ac09ab42e2 } from '../../../admin/categories/CategoriesField'
 import { CopyToSite as CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e } from '../../../admin/pages/CopyToSite'
@@ -59,6 +60,7 @@ import { ClaimsView as ClaimsView_7b18944d83e7be963724c1f638f8ef68 } from '../..
 import { KeysView as KeysView_51a718f0a97568ad3281b600f9960795 } from '../../../admin/keys/Keys'
 import { SeoView as SeoView_012e5c2e93c943048ab9b45c1062613a } from '../../../admin/seo/Seo'
 import { UsesView as UsesView_d06e4fdfac0efe0afa7d49ac8cf1f3da } from '../../../admin/keys/Uses'
+import { ImproveView as ImproveView_708f1e213dad9792b49ce7b9cc424b49 } from '../../../admin/seo/Improve'
 import { CreatePasswordView as CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21 } from '../../../admin/account/CreatePassword'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -94,6 +96,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/admin/categories/CategoryField#CategoryField": CategoryField_8a86f956895e17185f09ae42f1a118c5,
   "/admin/otm/OtmItineraries#OtmItineraries": OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2,
+  "/admin/seo/SeoHelper#SeoHelper": SeoHelper_d9f3b08d3a578924da52f159e923aa1a,
   "/admin/pages/Ready#Ready": Ready_e88e5ed0999720e707d16603380f9178,
   "/admin/categories/CategoriesField#CategoriesField": CategoriesField_81689763f5810f533b4f43ac09ab42e2,
   "/admin/pages/CopyToSite#CopyToSite": CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e,
@@ -125,6 +128,7 @@ export const importMap = {
   "/admin/keys/Keys#KeysView": KeysView_51a718f0a97568ad3281b600f9960795,
   "/admin/seo/Seo#SeoView": SeoView_012e5c2e93c943048ab9b45c1062613a,
   "/admin/keys/Uses#UsesView": UsesView_d06e4fdfac0efe0afa7d49ac8cf1f3da,
+  "/admin/seo/Improve#ImproveView": ImproveView_708f1e213dad9792b49ce7b9cc424b49,
   "/admin/account/CreatePassword#CreatePasswordView": CreatePasswordView_e0da7d7d03a59de1f15eade3c35c5b21,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

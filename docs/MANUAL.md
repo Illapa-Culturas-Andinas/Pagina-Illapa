@@ -67,7 +67,18 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 - **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…). Salen primero las más afines. Limitada a una plantilla, si ninguna es afín muestra hasta cuatro, para que la página no se quede sin enlaces.
 - **Título de una categoría.** El nombre es corto, para el menú y las migas («Cusco»). En «Título de su página» se escribe el que se lee arriba de su listado y en Google («Tours en Cusco y Machu Picchu»).
 - **Para Google y los asistentes de IA.** En la ficha de una página, a la derecha, se ve si el título y la descripción tienen buen largo, si hay preguntas frecuentes, quién firma y cuándo se revisó. Son consejos: no impiden publicar.
+- **Búsqueda principal.** Lo que escribiría en Google quien debería llegar a la página. No se publica; la ficha avisa si no aparece en el título y la descripción.
 - **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
+
+## SEO con ayuda de la IA
+
+La IA propone y las personas deciden: nada se escribe ni se publica sin que alguien lo acepte.
+
+- **En la ficha de una página**, pestaña «Resumen y SEO»: se ve cómo saldría en Google y, con **Proponer con IA**, llegan juntos la búsqueda principal, el título, la descripción, el resumen y preguntas frecuentes. Cada texto se puede corregir; solo se usa lo marcado. Lo que ya tiene buen largo llega sin marcar, porque puede que ya posicione.
+- **Lo que sabe el equipo.** En ese campo, guías, ventas y marketing escriben su experiencia y lo que preguntan los clientes. No se publica. La IA lo usa como fuente, y dice qué dato le falta: con una casilla, esas preguntas quedan apuntadas ahí para que alguien las responda. Después, pida otra propuesta. No escriba datos personales de clientes.
+- **Páginas por mejorar** (menú, dentro de Contenido) reúne las páginas con el título o la descripción de mal largo, sin preguntas frecuentes o sin firma. Se filtra por tipo y por lo que falta. Marque hasta diez y pida las propuestas a la vez.
+- **Guardar y publicar** solo aparece en páginas publicadas sin otros cambios a medias. En las demás se guarda un borrador, y se publica desde su ficha.
+- **Firmar las marcadas** pone a varias páginas el nombre y el cargo de quien las escribió o revisó. Use nombres reales: se ven en la web y los leen los buscadores. La fecha de revisión solo se pone si marca que esa persona las revisó hoy.
 
 ## Redirecciones desde el sitio anterior
 

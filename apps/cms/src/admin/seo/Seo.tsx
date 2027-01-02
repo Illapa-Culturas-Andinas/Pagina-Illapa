@@ -31,10 +31,15 @@ export async function SeoView(props: AdminViewServerProps) {
   const days = periods.find(period => period === asked) ?? 28
   const context = site && { req, site, language, text, isAdmin }
   return (
-    <PanelView view={props} className="cms-inquiries cms-uses cms-seo" title={session.text.results}>
+    <PanelView view={props} className="cms-inquiries cms-uses cms-results" title={session.text.results}>
       {context ? (
         <>
-          <p className="cms-inquiries__lead">{text.lead(context.site.name)}</p>
+          <p className="cms-inquiries__lead">
+            {text.lead(context.site.name)}{' '}
+            <Link prefetch={false} href="/admin/mejorar-seo">
+              {session.text.improve}
+            </Link>
+          </p>
           <nav className="cms-uses__periods" aria-label={text.period}>
             {periods.map(period => (
               <Link
@@ -122,7 +127,7 @@ async function Results({ context, days }: { context: Context; days: Days }) {
       )}
       {behavior.state === 'ok' && (
         <Section title={text.behavior} lead={text.behaviorLead(behavior.days)}>
-          <ul className="cms-seo__figures">
+          <ul className="cms-results__figures">
             <li>
               <strong>{number.format(behavior.sessions)}</strong>
               <span>{text.visits}</span>
@@ -217,7 +222,7 @@ function Address({ url, edit, text }: { url: string; edit: Map<string, number>; 
       {id !== undefined && (
         <>
           {' '}
-          <Link prefetch={false} className="cms-seo__edit" href={`/admin/collections/pages/${id}`}>
+          <Link prefetch={false} className="cms-results__edit" href={`/admin/collections/pages/${id}`}>
             {text.edit}
           </Link>
         </>
@@ -303,7 +308,7 @@ async function Tools({ context, overview }: { context: Context; overview: Overvi
   ]
   const ready = tools.every(([, state]) => state === 'ok')
   return (
-    <details className="cms-seo__tools" open={!ready}>
+    <details className="cms-results__tools" open={!ready}>
       <summary>
         {text.tools}: {tools.filter(([, state]) => state === 'ok').length}/{tools.length}
       </summary>
@@ -377,7 +382,7 @@ async function Review({ context }: { context: Context }) {
             const { count, urls } = issues[check]!
             const old = previous && (previous[check]?.count ?? 0)
             return (
-              <details key={check} className="cms-seo__issue">
+              <details key={check} className="cms-results__issue">
                 <summary>
                   <strong>{count}</strong> {text.crawlChecks[check]}
                   {old !== undefined && <small>{old === count ? text.noChange : `${text.before} ${old}`}</small>}

@@ -1,7 +1,7 @@
 import type { SharedLimiter } from '@platform/kernel/rate-limit'
 import { ApiFault } from '../../core/fault.js'
 import { AssistantTimeout, type AssistantClient } from './assistant.client.js'
-import type { Action, Caller, Message, SuggestionRequest } from './assistant.contract.js'
+import type { Action, Caller, Message, SeoRequest, SuggestionRequest } from './assistant.contract.js'
 import type { AssistantAuditRepository } from './assistant.repository.js'
 
 export const ASSISTANT_CLIENT = Symbol('ASSISTANT_CLIENT')
@@ -12,6 +12,8 @@ const quickMs = 15_000
 const replyMs = 300_000
 /** Una sugerencia que tarda más ya no sirve: la persona siguió escribiendo. */
 const suggestionMs = 35_000
+/** El SEO de una página entera se pide con un botón y se espera: el asistente se da 90 segundos. */
+const seoMs = 100_000
 /** Códigos del asistente que el panel sabe explicar; el resto sale como fallo del asistente. */
 const passed: Record<number, string> = { 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'busy' }
 /** Por qué falló el proveedor del modelo, según el asistente: el panel lo explica a quien pregunta. */
@@ -62,11 +64,25 @@ export class AssistantService {
     return this.run(who, 'message', `/v1/conversations/${id}/messages`, init, id, message.pageId)
   }
 
-  async suggest(who: Caller, { pageId, ...body }: SuggestionRequest) {
+  suggest(who: Caller, request: SuggestionRequest) {
+    return this.propose(who, '/v1/suggestions', request, suggestionMs)
+  }
+
+  seo(who: Caller, request: SeoRequest) {
+    return this.propose(who, '/v1/seo', request, seoMs)
+  }
+
+  /** Propuestas que no guardan nada: comparten tope y constancia (`suggest`). */
+  private async propose(
+    who: Caller,
+    path: string,
+    { pageId, ...body }: SuggestionRequest | SeoRequest,
+    timeoutMs: number,
+  ) {
     if (this.suggestionLimiter && !(await this.suggestionLimiter.allow(`assistant-suggest:${who.userId}`)))
       throw new ApiFault('rate_limited', 429)
-    const init = { method: 'POST' as const, body, timeoutMs: suggestionMs }
-    return this.run(who, 'suggest', '/v1/suggestions', init, undefined, pageId)
+    const init = { method: 'POST' as const, body, timeoutMs }
+    return this.run(who, 'suggest', path, init, undefined, pageId)
   }
 
   private async run(

@@ -61,7 +61,7 @@ export function Figures({ overview, language }: { overview: Seo['SeoOverview']; 
   ]
   if (!figures.length) return null
   return (
-    <ul className="cms-seo__figures">
+    <ul className="cms-results__figures">
       {figures.map(figure => (
         <Figure key={figure.label} language={language} {...figure} />
       ))}

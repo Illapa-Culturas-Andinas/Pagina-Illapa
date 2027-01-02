@@ -5431,6 +5431,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "seo_keyword": {
+          "name": "seo_keyword",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "seo_title": {
           "name": "seo_title",
           "type": "varchar",
@@ -5449,6 +5455,12 @@
           "primaryKey": false,
           "notNull": false,
           "default": false
+        },
+        "team_notes": {
+          "name": "team_notes",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         },
         "site_id": {
           "name": "site_id",
@@ -11658,6 +11670,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_seo_keyword": {
+          "name": "version_seo_keyword",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_seo_title": {
           "name": "version_seo_title",
           "type": "varchar",
@@ -11676,6 +11694,12 @@
           "primaryKey": false,
           "notNull": false,
           "default": false
+        },
+        "version_team_notes": {
+          "name": "version_team_notes",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
         },
         "version_site_id": {
           "name": "version_site_id",
@@ -14606,42 +14630,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "measurement_search_console": {
-          "name": "measurement_search_console",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "measurement_analytics_property": {
-          "name": "measurement_analytics_property",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "measurement_address": {
-          "name": "measurement_address",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "measurement_tag_manager": {
-          "name": "measurement_tag_manager",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "measurement_analytics_tag": {
-          "name": "measurement_analytics_tag",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "measurement_clarity": {
-          "name": "measurement_clarity",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -14726,117 +14714,6 @@
           "tableTo": "media",
           "columnsFrom": [
             "logo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.crawls": {
-      "name": "crawls",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "site_id": {
-          "name": "site_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pages": {
-          "name": "pages",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issues": {
-          "name": "issues",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "crawls_site_idx": {
-          "name": "crawls_site_idx",
-          "columns": [
-            {
-              "expression": "site_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "crawls_updated_at_idx": {
-          "name": "crawls_updated_at_idx",
-          "columns": [
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "crawls_created_at_idx": {
-          "name": "crawls_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "crawls_site_id_sites_id_fk": {
-          "name": "crawls_site_id_sites_id_fk",
-          "tableFrom": "crawls",
-          "tableTo": "sites",
-          "columnsFrom": [
-            "site_id"
           ],
           "columnsTo": [
             "id"
@@ -15571,12 +15448,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "crawls_id": {
-          "name": "crawls_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "activity_id": {
           "name": "activity_id",
           "type": "integer",
@@ -15750,21 +15621,6 @@
           "method": "btree",
           "with": {}
         },
-        "payload_locked_documents_rels_crawls_id_idx": {
-          "name": "payload_locked_documents_rels_crawls_id_idx",
-          "columns": [
-            {
-              "expression": "crawls_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "payload_locked_documents_rels_activity_id_idx": {
           "name": "payload_locked_documents_rels_activity_id_idx",
           "columns": [
@@ -15892,19 +15748,6 @@
           "tableTo": "sites",
           "columnsFrom": [
             "sites_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "payload_locked_documents_rels_crawls_fk": {
-          "name": "payload_locked_documents_rels_crawls_fk",
-          "tableFrom": "payload_locked_documents_rels",
-          "tableTo": "crawls",
-          "columnsFrom": [
-            "crawls_id"
           ],
           "columnsTo": [
             "id"
@@ -16532,6 +16375,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "c3be96a7-43e9-480c-bab3-896b153f79c5",
+  "id": "63895f50-1fa0-41fd-ae40-5eff37a63f7d",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

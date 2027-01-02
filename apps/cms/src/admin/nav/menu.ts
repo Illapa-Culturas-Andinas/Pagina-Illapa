@@ -21,6 +21,7 @@ export type IconName =
   | 'settings'
   | 'key'
   | 'activity'
+  | 'improve'
   | 'logout'
   | 'other'
 
@@ -67,6 +68,9 @@ export function buildMenu({ text, isAdmin, usesApi, site, collections, globals }
       label: text.navContent,
       items: [
         ...collection('pages', 'pages'),
+        ...(collections.some(item => item.slug === 'pages')
+          ? [{ id: 'improve', label: text.improve, href: '/admin/mejorar-seo', icon: 'improve' as const }]
+          : []),
         ...collection('categories', 'category'),
         ...collection('media', 'image'),
       ],

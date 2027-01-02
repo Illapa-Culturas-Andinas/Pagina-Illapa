@@ -33,7 +33,7 @@ export function Speed({ apiUrl, siteUrl, language }: { apiUrl: string; siteUrl: 
 
   return (
     <>
-      <form className="cms-seo__form" onSubmit={event => void measure(event)}>
+      <form className="cms-results__form" onSubmit={event => void measure(event)}>
         <input
           type="url"
           required
@@ -55,7 +55,7 @@ export function Speed({ apiUrl, siteUrl, language }: { apiUrl: string; siteUrl: 
       </form>
       <p role="status">{state.busy && text.speedRunning}</p>
       {state.error && (
-        <p className="cms-seo__error" role="alert">
+        <p className="cms-results__error" role="alert">
           {state.error}
         </p>
       )}
@@ -78,7 +78,7 @@ function SpeedResult({ result, language }: { result: Result; language: string })
     ] as const)
   return (
     <>
-      <ul className="cms-seo__figures">
+      <ul className="cms-results__figures">
         {(['performance', 'seo', 'accessibility', 'bestPractices'] as const).map(name => {
           const score = scores[name]
           return (
@@ -93,7 +93,7 @@ function SpeedResult({ result, language }: { result: Result; language: string })
       {vitals ? (
         <>
           <h3>{field.source === 'page' ? text.fieldPage : text.fieldOrigin}</h3>
-          <ul className="cms-seo__figures">
+          <ul className="cms-results__figures">
             {vitals.map(([name, format]) => {
               const vital = field[name]
               return (
@@ -115,7 +115,7 @@ function SpeedResult({ result, language }: { result: Result; language: string })
       )}
       <h3>{text.fixes}</h3>
       {result.fixes.length ? (
-        <ol className="cms-seo__fixes">
+        <ol className="cms-results__fixes">
           {result.fixes.map(({ title, detail }) => (
             <li key={title}>
               {title} {detail && <small>{detail}</small>}

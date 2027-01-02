@@ -89,8 +89,8 @@ Rank Math, Yoast y All in One SEO solo funcionan en WordPress: no se pueden inst
 | Datos estructurados                                 | Sí, generados del contenido                                                 |
 | Redirecciones, también al cambiar una dirección     | Sí, y carga en bloque                                                       |
 | IndexNow (avisar a Bing al publicar)                | Sí                                                                          |
-| Revisión del título, la descripción y las preguntas | Sí, en la ficha de cada página                                              |
-| Textos con IA                                       | Sí, el asistente                                                            |
+| Búsqueda principal, vista previa de Google y avisos | Sí, en la ficha de cada página y en **Páginas por mejorar**                 |
+| Títulos, descripciones y preguntas con IA           | Sí, el asistente los propone                                                |
 | Datos de Search Console y Analytics en el panel     | Sí, aquí                                                                    |
 | Evolución del puesto en Google                      | El medio, con su cambio. No hay seguimiento diario de una lista de palabras |
 | Registro de direcciones que dan 404                 | No. Los enlaces rotos de la propia web salen con Screaming Frog             |

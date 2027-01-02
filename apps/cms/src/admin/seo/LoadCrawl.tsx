@@ -32,7 +32,7 @@ export function LoadCrawl({ site, hosts, language }: { site: number; hosts: stri
   }
 
   return (
-    <div className="cms-seo__load">
+    <div className="cms-results__load">
       <label>
         {text.crawlFile}
         <input
@@ -49,7 +49,7 @@ export function LoadCrawl({ site, hosts, language }: { site: number; hosts: stri
       </label>
       <span role="status">{state.busy && text.crawlBusy}</span>
       {state.error && (
-        <p className="cms-seo__error" role="alert">
+        <p className="cms-results__error" role="alert">
           {state.error}
         </p>
       )}

@@ -1,175 +1,78 @@
-// Medición y resultados: qué puede leer la API, qué llega a la web y el informe de Screaming Frog.
 import assert from 'node:assert/strict'
-import { Buffer } from 'node:buffer'
-import process from 'node:process'
-import { test } from 'node:test'
-import { crawlHost, csvRows, isCrawlIssues, maxUrls, readCrawl } from '../src/admin/seo/crawl.ts'
-import { site as projectSite } from '../src/public/site.ts'
-import { askSiteOnLogin } from '../src/shared/activeSite.ts'
-import { platformEndpoints } from '../src/shared/platform.ts'
-import { measurementShapes, seoGrant } from '../src/shared/seo.ts'
+import test from 'node:test'
+import { covers, issuesOf, kindOf, questionsPlace, seoRequest, withQuestions } from '../src/admin/seo/review.ts'
+import { seoTexts } from '../src/admin/seo/texts.ts'
 
-const market = {
-  id: 2,
-  siteId: 'acme-es',
-  locale: 'es',
-  name: 'Acme',
-  url: 'https://es.acme.test',
-  measurement: {
-    searchConsole: 'sc-domain:acme.test',
-    analyticsProperty: '123456',
-    address: 'https://acme.test/es/',
-    tagManager: 'GTM-ABC1234',
-    analyticsTag: null,
-    clarity: '',
-  },
-}
-
-test('la web recibe solo lo que carga y la API solo de dónde leer', () => {
-  const { measurement } = projectSite(market)
-  assert.deepEqual(JSON.parse(JSON.stringify(measurement)), { tagManager: 'GTM-ABC1234' })
-  assert.equal(projectSite({ ...market, measurement: { searchConsole: 'sc-domain:acme.test' } }).measurement, undefined)
-  assert.deepEqual(seoGrant(market), {
-    siteId: 'acme-es',
-    url: 'https://es.acme.test',
-    measured: 'https://acme.test/es/',
-    searchConsole: 'sc-domain:acme.test',
-    analytics: '123456',
-  })
-  assert.deepEqual(seoGrant({ siteId: 'a', url: 'https://a.test' }), { siteId: 'a', url: 'https://a.test' })
+test('la búsqueda principal se reconoce sin tildes, en otro orden y sin palabras cortas', () => {
+  assert.ok(covers('Cómo llegar a Machu Picchu desde Cusco', 'como llegar machu picchu'))
+  assert.ok(covers('Tours en el Cusco', 'tours de cusco'))
+  assert.ok(covers('Trek de 5 días', 'trek 5 dias') && !covers('Trek de 4 días', 'trek 5 dias'))
+  assert.ok(!covers('Machu', 'machu picchu') && !covers('algo', '') && !covers(null, null))
 })
 
-test('los identificadores mal copiados no pasan', () => {
-  const good = {
-    tagManager: 'GTM-ABC1234',
-    analyticsTag: 'G-ABC1234567',
-    clarity: 'abcd1234ef',
-    searchConsole: 'https://acme.test/',
-    analyticsProperty: '318053556',
-    address: 'https://acme.test/es/',
-  }
-  const bad = {
-    tagManager: 'G-ABC1234567',
-    analyticsTag: 'UA-1234-1',
-    clarity: '"><script>',
-    searchConsole: 'acme.test',
-    analyticsProperty: 'G-ABC',
-    address: 'javascript:alert(1)',
-  }
-  for (const [name, shape] of Object.entries(measurementShapes)) {
-    assert.match(good[name], shape)
-    assert.doesNotMatch(bad[name], shape)
-  }
+test('tipo de página: por su plantilla o por la sección de lo traído de WordPress', () => {
+  assert.equal(kindOf('tour', '/tours/trekking/salkantay/'), 'tour')
+  assert.equal(kindOf('article', '/blog/enchufes/'), 'blog')
+  assert.equal(kindOf('article', '/cusco/qoricancha/'), 'destination')
+  assert.equal(kindOf(null, '/contacto/'), 'other')
+  assert.equal(kindOf(undefined, null), 'other')
 })
 
-test('el administrador elige sitio cada vez que entra; los demás conservan el suyo', () => {
-  const login = (role, context = {}) => {
-    const req = { context }
-    askSiteOnLogin({ req, user: { role } })
-    return req.responseHeaders?.get('Set-Cookie') ?? null
-  }
-  assert.match(login('admin'), /^cms-site=; Path=\/; Max-Age=0/)
-  assert.equal(login('editor'), null)
-  assert.equal(login('admin', { passwordCheck: true }), null, 'comprobar la contraseña no es entrar')
+test('qué le falta a una página, según lo que es', () => {
+  const faq = { blockType: 'faq', items: [{}] }
+  const good = { title: 'Qoricancha', excerpt: 'x'.repeat(100), byline: { author: 'Ana' }, components: [faq] }
+  assert.deepEqual(issuesOf(good, 'blog'), [])
+  assert.deepEqual(issuesOf({ title: 'Contacto' }, 'other'), ['description'])
+  assert.deepEqual(issuesOf({ ...good, byline: null }, 'tour'), [], 'un tour no se firma')
+  const long = { ...good, seo: { title: 'x'.repeat(61), description: 'x'.repeat(161) }, byline: {} }
+  assert.deepEqual(issuesOf(long, 'destination'), ['title', 'description', 'author'])
+  assert.deepEqual(issuesOf({ ...good, components: [{ ...faq, hidden: true }] }, 'blog'), ['faq'])
+  assert.deepEqual(issuesOf({ ...good, components: [{ ...faq, items: [] }] }, 'blog'), ['faq'])
+  assert.deepEqual(issuesOf({ seo: { noindex: true } }, 'blog'), [], 'oculta a Google')
 })
 
-test('el permiso de resultados es del sitio activo y solo si la cuenta lo ve', async () => {
-  process.env.PLATFORM_TOKEN_SECRET = 't'.repeat(40)
-  const ask = async (cookie, found) => {
-    const asked = []
-    const response = await platformEndpoints[0].handler({
-      user: { id: 1, role: 'admin' },
-      searchParams: new URLSearchParams('scope=seo'),
-      headers: new Headers({ cookie }),
-      payload: {
-        findByID: async options => {
-          asked.push(options)
-          return found
-        },
-      },
-    })
-    return { asked, status: response.status, body: await response.json() }
-  }
-  assert.equal((await ask('', market)).status, 401, 'sin sitio elegido')
-  assert.equal((await ask('cms-site=9', null)).status, 401, 'un sitio que no puede ver')
-  const { asked, body } = await ask('cms-site=2', market)
-  assert.equal(asked[0].id, 2)
-  assert.equal(asked[0].overrideAccess, false)
-  assert.equal(JSON.parse(Buffer.from(body.token.split('.')[1], 'base64url')).seo.siteId, 'acme-es')
-})
-
-const header =
-  '"Address","Content Type","Status Code","Status","Indexability","Indexability Status","Title 1","Meta Description 1","H1-1","Size (bytes)","Word Count","Crawl Depth"'
-const row = (path, over = {}) => {
-  const cells = {
-    type: 'text/html; charset=UTF-8',
-    status: 200,
-    text: 'OK',
-    index: 'Indexable',
-    why: '',
-    title: path,
-    description: `d ${path}`,
-    h1: 'H',
-    size: 1000,
-    words: 900,
-    depth: 1,
-    ...over,
-  }
-  return [`https://www.acme.test${path}`, ...Object.values(cells)]
-    .map(cell => `"${String(cell).replaceAll('"', '""')}"`)
-    .join(',')
-}
-
-test('Screaming Frog: resume la exportación por avisos', () => {
-  const csv = [
-    header,
-    row('/'),
-    row('/a', { title: 'Un "título", con\nsalto' }),
-    row('/b', { title: 'Un "título", con\nsalto', depth: 6 }),
-    row('/c', { title: '', h1: '', description: '', words: 20 }),
-    row('/d', { index: 'Non-Indexable', why: 'noindex', title: '' }),
-    row('/e', { index: 'Non-Indexable', why: 'Canonicalised', title: '' }),
-    row('/old', { status: 301 }),
-    row('/gone', { status: 404 }),
-    row('/down', { status: 503 }),
-    row('/robots', { status: 0, text: 'Blocked by robots.txt' }),
-    row('/foto.jpg', { type: 'image/jpeg', size: 900_000 }),
-  ].join('\r\n')
-  const { pages, issues } = readCrawl(`\uFEFF${csv}`)
-  assert.equal(pages, 6)
-  const counts = Object.fromEntries(Object.entries(issues).map(([check, { count }]) => [check, count]))
-  assert.deepEqual(counts, {
-    broken: 1,
-    failed: 1,
-    noindex: 1,
-    noTitle: 1,
-    sameTitle: 2,
-    noHeading: 1,
-    noDescription: 1,
-    redirected: 1,
-    thin: 1,
-    deep: 1,
-    heavyImage: 1,
-  })
-  assert.ok(isCrawlIssues(issues))
-  assert.equal(crawlHost(csv), 'acme.test')
-  assert.equal(readCrawl('a,b\n1,2'), null)
-  assert.deepEqual(csvRows('a,"b ""c"""\n1,2'), [
-    ['a', 'b "c"'],
-    ['1', '2'],
+test('las preguntas van a su bloque o, si no hay, a uno nuevo antes del cierre', () => {
+  const ask = [{ question: '¿?', answer: 'Sí' }]
+  const free = { heading: 'Preguntas', fixed: false }
+  const text = { blockType: 'rich-text' }
+  const end = { blockType: 'contact' }
+  const own = { blockType: 'faq', id: 'a', items: [{ id: '1' }] }
+  assert.deepEqual(questionsPlace([]), { index: 0, isNew: true })
+  assert.deepEqual(withQuestions([text, own, end], ask, { ...free, fixed: true }), [
+    text,
+    { ...own, items: [{ id: '1' }, ...ask] },
+    end,
   ])
+  const added = { blockType: 'faq', heading: 'Preguntas', items: ask }
+  assert.deepEqual(withQuestions([text, end], ask, free), [text, added, end])
+  assert.deepEqual(withQuestions([{ ...own, hidden: true }], ask, free)[1], added, 'lo oculto no se toca')
+  assert.equal(withQuestions([text], ask, { ...free, fixed: true }), null, 'la plantilla quitaría el bloque')
 })
 
-test('Screaming Frog: solo se guarda lo que tiene la forma esperada', () => {
-  const url = 'https://acme.test/'
-  assert.ok(isCrawlIssues({}))
-  for (const wrong of [
-    null,
-    [],
-    { otro: { count: 1, urls: [url] } },
-    { broken: { count: 0, urls: [] } },
-    { broken: { count: 1, urls: ['javascript:alert(1)'] } },
-    { broken: { count: 60, urls: Array(maxUrls + 1).fill(url) } },
-  ])
-    assert.equal(isCrawlIssues(wrong), false)
+test('al asistente le llega la página casi entera, las notas y la búsqueda elegida, con un tope', () => {
+  const options = { language: 'pt', panelLanguage: 'es', pageId: 7 }
+  const text = value => ({ blockType: 'rich-text', body: { root: { children: [{ text: value }] } } })
+  const data = { title: 'Puno', seo: { keyword: 'o que fazer em puno' }, teamNotes: 'Hace frío' }
+  const body = seoRequest({ ...data, components: [text('x'.repeat(9000))] }, options)
+  assert.deepEqual([body.keyword, body.notes, body.pageId], ['o que fazer em puno', 'Hace frío', 7])
+  assert.equal(body.context[1].text.length, 4000)
+  const huge = seoRequest({ ...data, components: Array.from({ length: 30 }, () => text('x'.repeat(4000))) }, options)
+  assert.equal(
+    huge.context.reduce((sum, item) => sum + item.text.length, 0),
+    40_000,
+  )
+  assert.equal(seoRequest({ teamNotes: 'x' }, { ...options, pageId: null }), null, 'sin contenido no se pide')
+})
+
+test('textos en los tres idiomas del panel', () => {
+  for (const language of ['es', 'en', 'pt']) {
+    const text = seoTexts(language)
+    assert.match(text.details.title(78), /78/)
+    assert.notEqual(text.details.description(0), text.details.description(20))
+    assert.ok(text.details.title(0) && text.details.faq() && text.details.author())
+    assert.notEqual(text.saved(1), text.saved(2))
+    assert.ok(text.selected(1) && text.selected(2) && text.select('x').includes('x'))
+    assert.ok(text.characters(5, 60) && text.propose(10) && text.pages(1, 25, 90).includes('90'))
+  }
+  assert.equal(seoTexts('fr'), seoTexts('es'))
 })

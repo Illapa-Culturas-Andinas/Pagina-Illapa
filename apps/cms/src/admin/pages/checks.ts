@@ -1,3 +1,5 @@
+import { covers, searchLengths } from '../seo/review.ts'
+
 type Form = Record<string, { value?: unknown; rows?: { blockType?: string }[] } | undefined>
 
 /** Qué tiene ya una página de lo principal y de lo que leen los buscadores y los asistentes de IA. */
@@ -19,9 +21,16 @@ export function pageChecks(form: Form) {
       !value(`components.${index}.hidden`) &&
       (form[`components.${index}.items`]?.rows?.length ?? 0) > 0,
   )
+  const keyword = value('seo.keyword')
   const search = [
-    ['titleLength', title > 0 && title <= 60],
-    ['descriptionLength', description >= 70 && description <= 160],
+    ['keyword', Boolean(keyword)],
+    [
+      'keywordUsed',
+      covers(value('seo.title') || value('title'), keyword) &&
+        covers(value('seo.description') || value('excerpt'), keyword),
+    ],
+    ['titleLength', title > 0 && title <= searchLengths.title],
+    ['descriptionLength', description >= searchLengths.descriptionMin && description <= searchLengths.description],
     ['faq', answered],
     ['author', Boolean(value('byline.author'))],
     ['reviewed', Boolean(value('byline.reviewedAt'))],

@@ -133,6 +133,11 @@ test('cada uso del asistente queda anotado antes de salir y se cierra con su res
   assert.deepEqual([calls.at(-1).path, calls.at(-1).body], ['/v1/suggestions', field])
   assert.deepEqual([audit.rows.at(-1).action, audit.rows.at(-1).pageId], ['suggest', 12])
   assert.ok(!JSON.stringify(audit.rows).includes('Salkantay'), 'la sugerencia no se guarda')
+  const seo = { language: 'pt', keyword: 'trilha salkantay', context: [{ label: 'Título', text: 'Salkantay' }] }
+  reply = { status: 200, body: { title: 'Trilha Salkantay' } }
+  assert.deepEqual(await service.seo(who, { ...seo, pageId: 12 }), { title: 'Trilha Salkantay' })
+  assert.deepEqual([calls.at(-1).path, calls.at(-1).body], ['/v1/seo', seo])
+  assert.deepEqual([audit.rows.at(-1).action, audit.rows.at(-1).pageId], ['suggest', 12])
   reply = { status: 200, body: null }
   await fault(service.read(who, thread), 'assistant_failed', 502)
   reply = new AssistantTimeout()
@@ -228,6 +233,13 @@ test('las rutas del asistente piden el token del panel con su permiso y validan 
     for (const bad of [{}, { ...field, language: 'fr' }, { ...field, mode: 'publish' }, { ...field, otro: 1 }])
       assert.equal((await call('POST', suggestions, token, bad)).statusCode, 400)
     assert.equal((await call('POST', suggestions, token, field)).statusCode, 503)
+
+    const seo = { language: 'es', context: [{ label: 'Título', text: 'Puno' }] }
+    assert.equal((await call('POST', '/v1/assistant/seo', sign({}), seo)).statusCode, 403)
+    for (const bad of [{}, { ...seo, context: [] }, { ...seo, notes: 'x'.repeat(6001) }])
+      assert.equal((await call('POST', '/v1/assistant/seo', token, bad)).statusCode, 400)
+    const whole = { ...seo, context: Array.from({ length: 20 }, () => ({ label: 'Texto', text: 'ñ'.repeat(4000) })) }
+    assert.equal((await call('POST', '/v1/assistant/seo', token, whole)).statusCode, 503, 'cabe una página larga')
 
     // El navegador del panel puede enviar mensajes (POST) desde el origen del CMS, y solo desde él.
     const preflight = origin =>

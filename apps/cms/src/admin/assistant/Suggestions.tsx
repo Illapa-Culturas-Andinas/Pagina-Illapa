@@ -7,6 +7,7 @@ import { browserApi } from '../shared/browserApi'
 import { messagesFor } from '../shared/messages'
 import { explain, result } from './failure'
 import { canSuggest, lengthFor, pageContext } from './fields'
+import { useMarketLanguage } from './market'
 
 type Input = HTMLInputElement | HTMLTextAreaElement
 type Mode = 'complete' | 'write' | 'improve'
@@ -16,8 +17,6 @@ type State = { busy?: boolean; error?: string; proposal?: Proposal }
 
 const pauseMs = 1200
 const minimum = 12
-const locales = ['es', 'en', 'pt'] as const
-type Locale = (typeof locales)[number]
 
 /** Texto de un campo con la propuesta aceptada. */
 const accepted = ({ mode, base, text }: Proposal) => (mode === 'complete' ? base + text : text)
@@ -44,31 +43,13 @@ export function Suggestions({
   const [state, setState] = useState<State>({})
   const turn = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const markets = useRef(new Map<number, Locale>())
+  const language = useMarketLanguage()
 
   const reset = useCallback(() => {
     turn.current++
     clearTimeout(timer.current)
     setState({})
   }, [])
-
-  /** El idioma en que se escribe es el del sitio de la página, no el del panel. */
-  const language = useCallback(
-    async (site: unknown): Promise<Locale> => {
-      const id = Number(site && typeof site === 'object' ? (site as { id: unknown }).id : site)
-      const panel = locales.find(locale => locale === i18n.language) ?? 'es'
-      if (!id) return panel
-      const known = markets.current.get(id)
-      if (known) return known
-      const response = await fetch(`/api/sites/${id}?depth=0&select[locale]=true`, { credentials: 'include' })
-      if (!response.ok) return panel
-      const { locale } = (await response.json()) as { locale?: Locale }
-      if (!locale || !locales.includes(locale)) return panel
-      markets.current.set(id, locale)
-      return locale
-    },
-    [i18n.language],
-  )
 
   const ask = useCallback(
     async (field: Input, mode: Mode) => {

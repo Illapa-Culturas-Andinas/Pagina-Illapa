@@ -48,6 +48,7 @@ test('menú: el editor no ve lo que es del administrador', () => {
     'home',
     'results',
     'pages',
+    'improve',
     'categories',
     'media',
     'site-settings',
@@ -209,6 +210,11 @@ test('antes de publicar: lo que ayuda a los buscadores se mide como ellos lo lee
   assert.deepEqual(done(pageChecks(form).search), ['titleLength', 'descriptionLength', 'faq', 'author'])
   const long = { ...form, 'seo.title': { value: 'x'.repeat(61) }, 'seo.description': { value: 'corta' } }
   assert.deepEqual(done(pageChecks(long).search), ['faq', 'author'])
+  const keyword = { ...form, 'seo.keyword': { value: 'camino inca' } }
+  assert.ok(done(pageChecks(keyword).search).includes('keyword'))
+  assert.ok(!done(pageChecks(keyword).search).includes('keywordUsed'), 'falta en la descripción')
+  const used = { ...keyword, 'seo.description': { value: `El Camino Ínca, ${'x'.repeat(80)}` } }
+  assert.ok(done(pageChecks(used).search).includes('keywordUsed'))
   assert.ok(!done(pageChecks({ ...form, 'components.1.hidden': { value: true } }).search).includes('faq'))
   assert.equal(pageChecks({ 'seo.noindex': { value: true } }).hidden, true)
 })

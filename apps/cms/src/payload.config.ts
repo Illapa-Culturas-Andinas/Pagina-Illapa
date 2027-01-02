@@ -64,6 +64,7 @@ export default buildConfig({
         keys: { Component: '/admin/keys/Keys#KeysView', path: '/claves-api' },
         seo: { Component: '/admin/seo/Seo#SeoView', path: '/seo' },
         uses: { Component: '/admin/keys/Uses#UsesView', path: '/uso-api' },
+        improve: { Component: '/admin/seo/Improve#ImproveView', path: '/mejorar-seo' },
         // Pública: es el destino del enlace de invitación (collections/users/invitation.ts).
         createPassword: { Component: '/admin/account/CreatePassword#CreatePasswordView', path: '/crear-contrasena' },
       },
