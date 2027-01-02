@@ -2005,3 +2005,10 @@ form:has(.cms-invitation--other) #change-password {
 .cms-results__issue li {
   overflow-wrap: anywhere;
 }
+.cms-results__missing .cms-results__form {
+  justify-content: flex-end;
+}
+.cms-results__missing .cms-results__form input {
+  flex-basis: 10rem;
+  max-width: 18rem;
+}

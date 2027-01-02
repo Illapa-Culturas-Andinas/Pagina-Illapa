@@ -194,6 +194,7 @@ La pestaña **Medición y SEO** (solo la cambia el administrador) dice de dónde
 - **Qué busca la gente** y **Páginas que más visitas traen**, con **Editar** al lado de las que están en el CMS.
 - **Asistentes de IA**: qué páginas muestra la IA de Google y cuántas visitas llegan desde ChatGPT, Perplexity y otros.
 - **Velocidad**: escriba la dirección de una página, pulse **Medir** y lea qué arreglar primero.
+- **Direcciones que no existen**: las que alguien pidió y dieron error. Escriba a qué página llevar cada una y pulse **Redirigir**, o **Quitar** si no importa.
 - **Revisión técnica con Screaming Frog**: cargue el archivo que exporta el programa («Cómo se hace» lo explica) y verá los enlaces rotos, los títulos repetidos y lo demás, con cuántos había la vez anterior. Conviene repetirla una vez al mes.
 
 **Herramientas conectadas** dice cuáles funcionan y qué falta en las demás. Los pasos para conectarlas están en `docs/integraciones/seo.md`.

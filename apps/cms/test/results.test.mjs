@@ -4,6 +4,7 @@ import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { test } from 'node:test'
 import { crawlHost, csvRows, isCrawlIssues, maxUrls, readCrawl } from '../src/admin/seo/crawl.ts'
+import { recordMissing, worthNoting } from '../src/collections/missing-paths/record.ts'
 import { site as projectSite } from '../src/public/site.ts'
 import { askSiteOnLogin } from '../src/shared/activeSite.ts'
 import { platformEndpoints } from '../src/shared/platform.ts'
@@ -172,4 +173,41 @@ test('Screaming Frog: solo se guarda lo que tiene la forma esperada', () => {
     { broken: { count: 60, urls: Array(maxUrls + 1).fill(url) } },
   ])
     assert.equal(isCrawlIssues(wrong), false)
+})
+
+test('404: se anota lo que pediría una persona, sin que un fallo llegue a la web', async () => {
+  for (const path of ['/tours/camino-inca/', '/folleto.pdf/', '/oferta.html', '/administracion/'])
+    assert.ok(worthNoting(path), path)
+  for (const path of [
+    null,
+    '/wp-login.php/',
+    '/.env/',
+    '/es/wp-content/x/',
+    '/foto.jpg/',
+    '/admin/',
+    `/${'a'.repeat(300)}/`,
+  ])
+    assert.ok(!worthNoting(path), String(path))
+
+  const queries = []
+  const warned = []
+  const payload = {
+    logger: { warn: message => warned.push(message) },
+    db: { pool: { query: async (text, values) => queries.push([text.trim().split(' ')[0], values]) } },
+  }
+  const now = Date.now() + 1e9
+  await recordMissing(payload, 2, '/vieja/', now)
+  await recordMissing(payload, 2, '/vieja/', now + 1000)
+  await recordMissing(payload, 2, '/.env/', now)
+  assert.deepEqual(
+    queries.map(([verb]) => verb),
+    ['INSERT', 'DELETE', 'INSERT'],
+    'la limpieza, una vez por hora',
+  )
+  assert.deepEqual(queries[0][1], [2, '/vieja/'])
+  payload.db.pool.query = async () => {
+    throw new Error('sin base')
+  }
+  await recordMissing(payload, 2, '/vieja/', now)
+  assert.match(warned[0], /sin base/)
 })

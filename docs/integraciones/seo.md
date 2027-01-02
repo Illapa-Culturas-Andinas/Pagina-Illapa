@@ -4,14 +4,15 @@
 
 ## Qué da cada herramienta
 
-| Herramienta           | Qué se ve en el panel                                                                                                                                    | Cómo llega                         |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Google Search Console | Clics, apariciones y puesto medio por día; búsquedas y páginas; búsquedas en los puestos 5 a 20; páginas que muestran las respuestas con IA de Google    | API, con una cuenta de servicio    |
-| Google Analytics 4    | Visitas, canales y visitas que mandan ChatGPT, Perplexity, Claude y otros asistentes, con sus eventos clave                                              | API, con la misma cuenta           |
-| Microsoft Clarity     | Visitas, cuánto se baja en la página, clics que no responden o repetidos, regresos inmediatos y errores, de los últimos tres días                        | API, con un token por sitio        |
-| PageSpeed Insights    | Notas de una página en móvil u ordenador, lo que vivieron sus visitantes y qué arreglar primero                                                          | API, al pulsar **Medir**           |
-| Screaming Frog        | Enlaces rotos, títulos y descripciones que faltan o se repiten, páginas con poco texto o muy escondidas, imágenes pesadas; comparado con la vez anterior | Un archivo CSV que se carga a mano |
-| Google Tag Manager    | Si está puesto; lo que cargue se decide en su propia consola                                                                                             | La web, si el visitante acepta     |
+| Herramienta                | Qué se ve en el panel                                                                                                                                    | Cómo llega                         |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Google Search Console      | Clics, apariciones y puesto medio por día; búsquedas y páginas; búsquedas en los puestos 5 a 20; páginas que muestran las respuestas con IA de Google    | API, con una cuenta de servicio    |
+| Google Analytics 4         | Visitas, canales y visitas que mandan ChatGPT, Perplexity, Claude y otros asistentes, con sus eventos clave                                              | API, con la misma cuenta           |
+| Microsoft Clarity          | Visitas, cuánto se baja en la página, clics que no responden o repetidos, regresos inmediatos y errores, de los últimos tres días                        | API, con un token por sitio        |
+| PageSpeed Insights         | Notas de una página en móvil u ordenador, lo que vivieron sus visitantes y qué arreglar primero                                                          | API, al pulsar **Medir**           |
+| Screaming Frog             | Enlaces rotos, títulos y descripciones que faltan o se repiten, páginas con poco texto o muy escondidas, imágenes pesadas; comparado con la vez anterior | Un archivo CSV que se carga a mano |
+| Direcciones que no existen | Las que alguien pidió en la web y dieron error 404, con cuántas veces y un botón para redirigirlas                                                       | La propia web; no necesita cuentas |
+| Google Tag Manager         | Si está puesto; lo que cargue se decide en su propia consola                                                                                             | La web, si el visitante acepta     |
 
 Screaming Frog es un programa de escritorio y no tiene una API a la que llamar. El archivo se lee en el navegador de quien lo carga: al CMS llega solo el resumen (colección `crawls`, hasta 50 direcciones por aviso).
 
@@ -24,6 +25,14 @@ Screaming Frog es un programa de escritorio y no tiene una API a la que llamar. 
 La API recuerda lo leído en memoria una hora (Clarity, seis; un fallo, cinco minutos) y no lo guarda en la base.
 
 Varios mercados pueden compartir propiedad: los resultados se separan por su dirección. Mientras la web nueva no se lance, **Medir otra dirección** enseña los de la anterior, por ejemplo `https://illapa.com/es/`.
+
+## Direcciones que no existen
+
+La web pregunta al CMS por cada página. Si no existe ni tiene redirección, el CMS anota la dirección (colección `missing-paths`) y cuántas veces se pidió; no guarda nada del visitante. Solo cuenta lo que pide la web, que se identifica con `CMS_READER_SECRET`: **sin ese secreto la lista queda vacía**. No se anotan archivos ni lo que buscan los robots de ataque, hay un tope de 1000 por sitio, y se olvidan solas a los 90 días (a los 14 si se pidieron una vez). Una que ya tiene página o redirección deja de salir.
+
+## Archivo para asistentes de IA
+
+`/llms.txt` resume el sitio con las páginas del menú y del pie, por si un asistente lo lee. Ningún buscador ha dicho que lo use para posicionar. No existe mientras la indexación esté cerrada (`SITE_INDEXABLE`) o con `ALLOW_AI_CRAWLERS=false`.
 
 ## Configuración
 
@@ -93,5 +102,5 @@ Rank Math, Yoast y All in One SEO solo funcionan en WordPress: no se pueden inst
 | Títulos, descripciones y preguntas con IA           | Sí, el asistente los propone                                                |
 | Datos de Search Console y Analytics en el panel     | Sí, aquí                                                                    |
 | Evolución del puesto en Google                      | El medio, con su cambio. No hay seguimiento diario de una lista de palabras |
-| Registro de direcciones que dan 404                 | No. Los enlaces rotos de la propia web salen con Screaming Frog             |
-| Archivo `llms.txt`                                  | No                                                                          |
+| Registro de direcciones que dan 404                 | Sí, con redirección desde la misma lista                                    |
+| Archivo `llms.txt`                                  | Sí, automático al abrir la indexación                                       |

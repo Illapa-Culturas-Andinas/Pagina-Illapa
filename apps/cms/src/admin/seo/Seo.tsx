@@ -4,6 +4,7 @@ import type { AdminViewServerProps, PayloadRequest } from 'payload'
 import { Suspense, type ReactNode } from 'react'
 import type { Site } from '../../payload-types'
 import { apiPublicUrl } from '../../shared/platform'
+import { pathsInUse } from '../../collections/redirects/import'
 import { redirectSource } from '../../shared/paths'
 import { seoSite } from '../../shared/seo'
 import { panelDate, panelSession, PanelView } from '../shared/PanelView'
@@ -11,6 +12,7 @@ import { crawlChecks, type CrawlIssues } from './crawl'
 import { Figures } from './Figures'
 import { numberFormat } from './format'
 import { LoadCrawl } from './LoadCrawl'
+import { FixMissing } from './Missing'
 import { seoMessagesFor, type SeoMessages } from './messages'
 import { type Days, periods, readOverview } from './overview'
 import { Speed } from './Speed'
@@ -55,6 +57,7 @@ export async function SeoView(props: AdminViewServerProps) {
           <Suspense key={`${context.site.id} ${days}`} fallback={<p role="status">{text.loading}</p>}>
             <Results context={context} days={days} />
           </Suspense>
+          <MissingPaths context={context} />
           <Review context={context} />
         </>
       ) : (
@@ -344,6 +347,65 @@ async function Tools({ context, overview }: { context: Context; overview: Overvi
         ))}
       </p>
     </details>
+  )
+}
+
+/** Las direcciones que se piden y no existen, de la más pedida a la menos, salvo las que ya se resolvieron. */
+async function MissingPaths({ context }: { context: Context }) {
+  const { req, site, language, text } = context
+  const query = { req, overrideAccess: false, depth: 0 } as const
+  const own = { site: { equals: site.id } }
+  const { docs } = await req.payload.find({
+    collection: 'missing-paths',
+    ...query,
+    limit: 100,
+    sort: ['-hits', '-updatedAt'],
+    where: own,
+  })
+  const paths = docs.map(({ path }) => path)
+  const [used, moved] = await Promise.all([
+    pathsInUse(req, site.id, paths),
+    req.payload.find({
+      collection: 'redirects',
+      ...query,
+      pagination: false,
+      select: { from: true },
+      where: { and: [own, { from: { in: paths } }] },
+    }),
+  ])
+  const solved = new Set([...used, ...moved.docs.map(({ from }) => from)])
+  const open = docs.filter(({ path }) => !solved.has(path)).slice(0, 20)
+  const number = numberFormat(language)
+  const date = panelDate(language)
+  return (
+    <Section title={text.missing} lead={open.length ? text.missingLead : text.missingNone}>
+      {open.length > 0 && (
+        <div className="cms-uses__table cms-results__missing">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{text.missingPath}</th>
+                <th scope="col">{text.missingHits}</th>
+                <th scope="col">{text.missingLast}</th>
+                <th scope="col">{text.missingFix}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {open.map(({ id, path, hits, updatedAt }) => (
+                <tr key={id}>
+                  <td>{path}</td>
+                  <td>{number.format(hits)}</td>
+                  <td>{date.format(new Date(updatedAt))}</td>
+                  <td>
+                    <FixMissing id={id} site={site.id} from={path} language={language} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
   )
 }
 

@@ -1,8 +1,10 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 import { publicPaths, type PreviewPage, type PublicPaths } from '@platform/contracts/content'
+import { recordMissing } from '../collections/missing-paths/record.ts'
 import { validPreviewToken } from '../collections/pages/previewToken.ts'
 import { normalizePath, pageNumber, redirectSource } from '../shared/paths.ts'
 import { json } from '../shared/http.ts'
+import { isPlatformReader } from '../shared/rateLimit.ts'
 import { catalogEndpoints } from './catalog.ts'
 import { categoryPage, page as projectPage } from './page.ts'
 import { notFound, param, publicGet, published, system, translations } from './reading.ts'
@@ -43,6 +45,14 @@ async function movedTo(req: PayloadRequest, site: number, from: string | null): 
   return moved.docs[0]?.to
 }
 
+/** Responde que una ruta no existe y a dónde se movió; si a ninguna parte, queda anotada para el panel. */
+async function missing(req: PayloadRequest, site: number, from: string | null) {
+  const to = await movedTo(req, site, from)
+  // Solo lo que pide la web: desde fuera, cualquiera llenaría la lista.
+  if (!to && isPlatformReader(req.headers)) void recordMissing(req.payload, site, from)
+  return notFound(to)
+}
+
 const siteEndpoint = publicGet(publicPaths.site, async req => {
   const site = await findSite(req, param(req, 'site'))
   if (!site) return notFound()
@@ -65,7 +75,7 @@ const pageEndpoint = publicGet(publicPaths.page, async req => {
   const requested = param(req, 'path') || '/'
   const path = normalizePath(requested)
   // Una dirección que este sitio nunca tuvo (mayúsculas, `.pdf`…) solo puede ser una redirección heredada.
-  if (!path) return notFound(await movedTo(req, site.id, redirectSource(requested)))
+  if (!path) return missing(req, site.id, redirectSource(requested))
   const atPath = { path: { equals: path } }
 
   const pages = await req.payload.find({
@@ -128,7 +138,7 @@ const pageEndpoint = publicGet(publicPaths.page, async req => {
   }
 
   // La ruta ya no existe: si la página se movió, se indica su ruta nueva.
-  return notFound(await movedTo(req, site.id, path))
+  return missing(req, site.id, path)
 })
 
 const previewEndpoint = publicGet(publicPaths.preview, async req => {

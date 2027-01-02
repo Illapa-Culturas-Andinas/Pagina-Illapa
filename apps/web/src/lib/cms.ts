@@ -6,6 +6,7 @@ import {
   type PublicPaths,
   type PublicSite,
 } from '@platform/contracts/content'
+import { cache } from 'react'
 import { cmsBaseUrl, siteId } from './site'
 
 /**
@@ -50,8 +51,14 @@ export const getPaths = () => read<PublicPaths>(publicPaths.paths, { site: siteI
 export const getPreview = (id: string, token: string, order?: string) =>
   read<PreviewPage>(publicPaths.preview, { id, token, ...(order ? { order } : {}) }, true)
 
-/** La página publicada; o, si la ruta cambió, a dónde redirigir; o nada. */
-export async function getPage(path: string, page = 1): Promise<{ page: PublicPage } | { redirect: string } | null> {
+/**
+ * La página publicada; o, si la ruta cambió, a dónde redirigir; o nada. Se lee una vez por visita, aunque
+ * la pidan los metadatos y la página: el CMS cuenta cuántas veces se pide una dirección que no existe.
+ */
+export const getPage = cache(async function getPage(
+  path: string,
+  page = 1,
+): Promise<{ page: PublicPage } | { redirect: string } | null> {
   const { status, body } = await request(publicPaths.page, {
     site: siteId(),
     path,
@@ -60,4 +67,4 @@ export async function getPage(path: string, page = 1): Promise<{ page: PublicPag
   if (status === 200) return { page: body as PublicPage }
   const redirect = (body as PageNotFound | null)?.redirect
   return redirect ? { redirect } : null
-}
+})

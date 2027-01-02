@@ -76,6 +76,7 @@ export interface Config {
     areas: Area;
     sites: Site;
     crawls: Crawl;
+    'missing-paths': MissingPath;
     activity: Activity;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -98,6 +99,7 @@ export interface Config {
     areas: AreasSelect<false> | AreasSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     crawls: CrawlsSelect<false> | CrawlsSelect<true>;
+    'missing-paths': MissingPathsSelect<false> | MissingPathsSelect<true>;
     activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -1208,6 +1210,18 @@ export interface Crawl {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "missing-paths".
+ */
+export interface MissingPath {
+  id: number;
+  site: number | Site;
+  path: string;
+  hits: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "activity".
  */
 export interface Activity {
@@ -1372,6 +1386,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'crawls';
         value: number | Crawl;
+      } | null)
+    | ({
+        relationTo: 'missing-paths';
+        value: number | MissingPath;
       } | null)
     | ({
         relationTo: 'activity';
@@ -2171,6 +2189,17 @@ export interface CrawlsSelect<T extends boolean = true> {
   site?: T;
   pages?: T;
   issues?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "missing-paths_select".
+ */
+export interface MissingPathsSelect<T extends boolean = true> {
+  site?: T;
+  path?: T;
+  hits?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -17,6 +17,7 @@ import { Media } from './collections/media/index.ts'
 import { Pages } from './collections/pages/index.ts'
 import { Redirects } from './collections/redirects/index.ts'
 import { Crawls } from './collections/crawls/index.ts'
+import { MissingPaths } from './collections/missing-paths/index.ts'
 import { Settings } from './collections/settings/index.ts'
 import { Sites } from './collections/sites/index.ts'
 import { Templates } from './collections/templates/index.ts'
@@ -73,9 +74,19 @@ export default buildConfig({
   },
   // El panel se muestra en el idioma del sitio activo.
   i18n: { fallbackLanguage: 'es', supportedLanguages: { es, en, pt }, translations: wording },
-  collections: [Pages, Categories, Templates, Media, Redirects, Users, Areas, Sites, Crawls, Activity].map(
-    withoutApiTab,
-  ),
+  collections: [
+    Pages,
+    Categories,
+    Templates,
+    Media,
+    Redirects,
+    Users,
+    Areas,
+    Sites,
+    Crawls,
+    MissingPaths,
+    Activity,
+  ].map(withoutApiTab),
   globals: [Settings],
   // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },

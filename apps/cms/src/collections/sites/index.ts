@@ -38,9 +38,10 @@ export const Sites: CollectionConfig = {
         ],
         errors.siteInUse,
       ),
-      // Las revisiones técnicas no impiden borrar el sitio: sin él no dicen nada.
+      // Lo que solo habla de la web del sitio se va con él.
       async ({ req, id }) => {
-        await req.payload.delete({ collection: 'crawls', req, overrideAccess: true, where: { site: { equals: id } } })
+        for (const collection of ['crawls', 'missing-paths'] as const)
+          await req.payload.delete({ collection, req, overrideAccess: true, where: { site: { equals: id } } })
       },
     ],
   },

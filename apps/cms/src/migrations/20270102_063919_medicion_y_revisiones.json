@@ -14875,6 +14875,139 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.missing_paths": {
+      "name": "missing_paths",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hits": {
+          "name": "hits",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "missing_paths_site_idx": {
+          "name": "missing_paths_site_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "missing_paths_updated_at_idx": {
+          "name": "missing_paths_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "missing_paths_created_at_idx": {
+          "name": "missing_paths_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "site_path_idx": {
+          "name": "site_path_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "missing_paths_site_id_sites_id_fk": {
+          "name": "missing_paths_site_id_sites_id_fk",
+          "tableFrom": "missing_paths",
+          "tableTo": "sites",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.activity": {
       "name": "activity",
       "schema": "",
@@ -15601,6 +15734,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "missing_paths_id": {
+          "name": "missing_paths_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "activity_id": {
           "name": "activity_id",
           "type": "integer",
@@ -15789,6 +15928,21 @@
           "method": "btree",
           "with": {}
         },
+        "payload_locked_documents_rels_missing_paths_id_idx": {
+          "name": "payload_locked_documents_rels_missing_paths_id_idx",
+          "columns": [
+            {
+              "expression": "missing_paths_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "payload_locked_documents_rels_activity_id_idx": {
           "name": "payload_locked_documents_rels_activity_id_idx",
           "columns": [
@@ -15929,6 +16083,19 @@
           "tableTo": "crawls",
           "columnsFrom": [
             "crawls_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_missing_paths_fk": {
+          "name": "payload_locked_documents_rels_missing_paths_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "missing_paths",
+          "columnsFrom": [
+            "missing_paths_id"
           ],
           "columnsTo": [
             "id"
@@ -16556,6 +16723,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "046c6454-f1d9-423e-8697-95cb939f7e17",
+  "id": "72cd1788-c5c6-46b6-ab9a-3623adefcdc8",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
