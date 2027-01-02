@@ -1662,6 +1662,58 @@ form:has(.cms-invitation--other) #change-password {
   color: var(--theme-elevation-600);
   font-size: 0.8125rem;
 }
+.cms-seo__shared {
+  max-width: 28rem;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+  overflow-wrap: anywhere;
+}
+.cms-seo__shared img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.91;
+  object-fit: cover;
+}
+.cms-seo__shared :is(strong, p, small) {
+  display: block;
+  margin: 0;
+  padding: 0.5rem 1rem 0;
+}
+.cms-seo__shared > :last-child {
+  padding-bottom: 0.75rem;
+}
+.cms-seo__links h5 {
+  margin: 1rem 0 0.25rem;
+  font-size: 0.875rem;
+}
+.cms-seo__links h5[data-warning] {
+  color: var(--theme-error-600);
+}
+.cms-seo__links p {
+  max-width: 46rem;
+  margin: 0;
+}
+.cms-seo__links ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cms-seo__links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.cms-seo__links small {
+  color: var(--theme-elevation-600);
+}
+.cms-seo__links .btn {
+  margin: 0;
+}
 .cms-seo__ask .btn__content,
 .cms-seo__ask {
   display: inline-flex;
@@ -1675,8 +1727,7 @@ form:has(.cms-invitation--other) #change-password {
   margin-top: 1rem;
 }
 .cms-proposal label,
-.cms-improve__bar label,
-.cms-improve__sign label[data-check] {
+.cms-improve__bar label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1684,8 +1735,7 @@ form:has(.cms-invitation--other) #change-password {
 .cms-proposal__field label {
   font-weight: 600;
 }
-.cms-proposal :is(textarea, input[type='text']),
-.cms-improve__sign input[type='text'] {
+.cms-proposal :is(textarea, input[type='text']) {
   width: 100%;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--theme-elevation-200);
@@ -1765,25 +1815,6 @@ form:has(.cms-invitation--other) #change-password {
   background: var(--theme-elevation-100);
   color: var(--theme-elevation-700);
 }
-.cms-improve__sign {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 0.75rem 1rem;
-  max-width: 64rem;
-  margin-top: 1rem;
-  padding: 1rem;
-  border-radius: var(--style-radius-m);
-  background: var(--theme-elevation-50);
-}
-.cms-improve__sign > p,
-.cms-improve__sign label[data-check] {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-.cms-improve__sign .btn {
-  justify-self: start;
-}
-
 /* Resultados y SEO: comparte periodos y tablas con el uso de la API. */
 .cms-results {
   max-width: 76rem;

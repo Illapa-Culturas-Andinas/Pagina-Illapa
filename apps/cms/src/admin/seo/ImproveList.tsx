@@ -3,15 +3,15 @@ import { useTranslation } from '@payloadcms/ui'
 import type { SeoProposal } from '@platform/contracts/client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useId, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { AdminLanguage } from '../../shared/i18n'
 import type { Page } from '../../payload-types'
 import { explain, result } from '../assistant/failure'
 import { browserApi } from '../shared/browserApi'
 import { messagesFor } from '../shared/messages'
 import { currentOf, notesWith, Proposal, type Accepted } from './Proposal'
-import { questionsPlace, seoRequest, withQuestions, type Issue } from './review'
-import { faqHeading, seoTexts, type SeoTexts } from './texts'
+import { questionsPlace, seoRequest, withQuestions } from './review'
+import { faqHeading, seoTexts } from './texts'
 
 export type ImproveRow = {
   id: number
@@ -20,14 +20,12 @@ export type ImproveRow = {
   /** Nombre del sitio, si se ven varios a la vez. */
   site: string
   language: AdminLanguage
-  missing: Issue[]
-  titleLength: number
-  descriptionLength: number
+  /** Lo que le falta, ya redactado. */
+  missing: string[]
   /** Publicada y sin cambios a medias. */
   clean: boolean
   /** Su plantilla fija los bloques. */
   fixedBlocks: boolean
-  byline: NonNullable<Page['byline']>
 }
 type State = {
   step?: 'waiting' | 'thinking' | 'saving'
@@ -57,15 +55,7 @@ const save = (id: number, publish: boolean, changes: object) =>
 
 const read = (id: number) => api<Page>(`/pages/${id}?depth=0&draft=true`)
 
-export function ImproveList({
-  rows,
-  apiUrl,
-  authors,
-}: {
-  rows: ImproveRow[]
-  apiUrl: string | null
-  authors: string[]
-}) {
+export function ImproveList({ rows, apiUrl }: { rows: ImproveRow[]; apiUrl: string | null }) {
   const { i18n } = useTranslation()
   const text = seoTexts(i18n.language)
   const router = useRouter()
@@ -126,26 +116,6 @@ export function ImproveList({
     }
   }
 
-  async function sign(byline: { author: string; role?: string; reviewedAt?: string }, publish: boolean) {
-    setBusy(true)
-    let count = 0
-    for (const row of chosen) {
-      set(row.id, { ...states[row.id], error: undefined, step: 'saving' })
-      try {
-        const now = publish && row.clean
-        await save(row.id, now, { byline: { ...row.byline, ...byline } })
-        set(row.id, { ...states[row.id], step: undefined, done: now ? text.savedPublished : text.savedDraft })
-        count++
-      } catch (failure) {
-        set(row.id, { ...states[row.id], step: undefined, error: reason(failure) })
-      }
-    }
-    setBusy(false)
-    setMarked(new Set())
-    setSummary(text.saved(count))
-    router.refresh()
-  }
-
   if (!rows.length) return <p role="status">{summary || text.none}</p>
   const allMarked = rows.every(row => marked.has(row.id))
   return (
@@ -172,7 +142,6 @@ export function ImproveList({
         )}
         <span role="status">{summary}</span>
       </div>
-      {chosen.length > 0 && <Sign authors={authors} busy={busy} text={text} onSign={sign} />}
       <ul className="cms-inquiries__list">
         {rows.map(row => {
           const state = states[row.id] ?? {}
@@ -200,7 +169,7 @@ export function ImproveList({
               </header>
               <ul className="cms-improve__missing">
                 {row.missing.map(item => (
-                  <li key={item}>{text.details[item](item === 'title' ? row.titleLength : row.descriptionLength)}</li>
+                  <li key={item}>{item}</li>
                 ))}
                 {!row.clean && <li data-note>{text.pending}</li>}
               </ul>
@@ -264,66 +233,5 @@ export function ImproveList({
         })}
       </ul>
     </>
-  )
-}
-
-/** Quién firma las páginas marcadas. Lo escribe una persona: la IA no pone nombres. */
-function Sign({
-  authors,
-  busy,
-  text,
-  onSign,
-}: {
-  authors: string[]
-  busy: boolean
-  text: SeoTexts
-  onSign: (byline: { author: string; role?: string; reviewedAt?: string }, publish: boolean) => Promise<void>
-}) {
-  const id = useId()
-  return (
-    <form
-      className="cms-improve__sign"
-      onSubmit={event => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const author = String(form.get('author')).trim()
-        const role = String(form.get('role')).trim()
-        if (!author) return
-        void onSign(
-          {
-            author,
-            ...(role ? { role } : {}),
-            ...(form.get('reviewed') ? { reviewedAt: new Date().toISOString() } : {}),
-          },
-          Boolean(form.get('publish')),
-        )
-      }}
-    >
-      <p>{text.signLead}</p>
-      <label>
-        {text.signName}
-        <input name="author" type="text" required maxLength={120} list={`${id}-authors`} autoComplete="off" />
-      </label>
-      <datalist id={`${id}-authors`}>
-        {authors.map(name => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
-      <label>
-        {text.signRole}
-        <input name="role" type="text" maxLength={120} autoComplete="off" />
-      </label>
-      <label data-check>
-        <input name="reviewed" type="checkbox" />
-        {text.signReviewed}
-      </label>
-      <label data-check>
-        <input name="publish" type="checkbox" />
-        {text.publishToo}
-      </label>
-      <button type="submit" className="btn btn--style-primary btn--size-small" disabled={busy}>
-        {text.sign}
-      </button>
-    </form>
   )
 }

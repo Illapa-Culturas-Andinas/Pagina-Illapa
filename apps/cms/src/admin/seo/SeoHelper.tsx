@@ -4,12 +4,14 @@ import type { SeoProposal } from '@platform/contracts/client'
 import { useMemo, useState } from 'react'
 import { idOf } from '../../shared/access'
 import type { AdminLanguage } from '../../shared/i18n'
+import { usePhotos } from '../media/ImageFit'
 import { useAssistant } from '../assistant/Dock'
 import { explain, result } from '../assistant/failure'
 import { useMarketLanguage } from '../assistant/market'
 import { Icon } from '../nav/Icon'
 import { browserApi } from '../shared/browserApi'
 import { messagesFor } from '../shared/messages'
+import { PageLinks } from './PageLinks'
 import { currentOf, notesWith, Proposal, type Accepted, type Current } from './Proposal'
 import { questionsPlace, searchLengths, seoRequest, type ReviewedPage } from './review'
 import { faqHeading, seoTexts } from './texts'
@@ -47,6 +49,8 @@ export function SeoHelper() {
   const title = useText('seo.title') || pageTitle
   const description = useText('seo.description') || excerpt
   const path = useText('path')
+  const photo = usePhotos(useFormFields(([fields]) => fields.image?.value))[0]
+  const picture = photo?.sourceUrl || photo?.sizes?.card?.url || photo?.url
 
   async function ask() {
     if (!api) return
@@ -101,55 +105,65 @@ export function SeoHelper() {
 
   const { ready } = state
   return (
-    <section className="cms-seo">
-      <h4>{text.preview}</h4>
-      <div className="cms-seo__google">
-        <small>{path.split('/').filter(Boolean).join(' › ')}</small>
-        <strong>{shorten(title, searchLengths.title) || text.previewNoTitle}</strong>
-        <p>{shorten(description, searchLengths.description) || text.previewNoDescription}</p>
-      </div>
-      {api && (
-        <>
-          <p>{text.helperLead}</p>
-          <button
-            type="button"
-            className="btn btn--style-secondary btn--size-medium cms-seo__ask"
-            disabled={state.busy}
-            onClick={() => void ask()}
-          >
-            <Icon name="assistant" />
-            {ready || state.used ? text.again : text.helper}
-          </button>
-          <p role="status">{state.busy ? text.thinking : state.used ? text.used : null}</p>
-          {state.error && (
-            <p role="alert" className="cms-assistant__error">
-              {state.error}
-            </p>
-          )}
-          {ready && (
-            <Proposal proposal={ready.proposal} current={ready.current} canAsk={ready.canAsk} text={text}>
-              {accepted => (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--style-primary btn--size-small"
-                    onClick={() => use(accepted, ready.language)}
-                  >
-                    {text.use}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--style-secondary btn--size-small"
-                    onClick={() => setState({})}
-                  >
-                    {text.dismiss}
-                  </button>
-                </>
-              )}
-            </Proposal>
-          )}
-        </>
-      )}
-    </section>
+    <>
+      <section className="cms-seo">
+        <h4>{text.preview}</h4>
+        <div className="cms-seo__google">
+          <small>{path.split('/').filter(Boolean).join(' › ')}</small>
+          <strong>{shorten(title, searchLengths.title) || text.previewNoTitle}</strong>
+          <p>{shorten(description, searchLengths.description) || text.previewNoDescription}</p>
+        </div>
+        <h4>{text.shared}</h4>
+        <div className="cms-seo__shared">
+          {/* eslint-disable-next-line @next/next/no-img-element -- miniatura del panel, ya reducida */}
+          {picture ? <img src={picture} alt="" /> : <small>{text.sharedNoImage}</small>}
+          <strong>{title || text.previewNoTitle}</strong>
+          <p>{shorten(description, searchLengths.description)}</p>
+        </div>
+        {api && (
+          <>
+            <p>{text.helperLead}</p>
+            <button
+              type="button"
+              className="btn btn--style-secondary btn--size-medium cms-seo__ask"
+              disabled={state.busy}
+              onClick={() => void ask()}
+            >
+              <Icon name="assistant" />
+              {ready || state.used ? text.again : text.helper}
+            </button>
+            <p role="status">{state.busy ? text.thinking : state.used ? text.used : null}</p>
+            {state.error && (
+              <p role="alert" className="cms-assistant__error">
+                {state.error}
+              </p>
+            )}
+            {ready && (
+              <Proposal proposal={ready.proposal} current={ready.current} canAsk={ready.canAsk} text={text}>
+                {accepted => (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--style-primary btn--size-small"
+                      onClick={() => use(accepted, ready.language)}
+                    >
+                      {text.use}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--style-secondary btn--size-small"
+                      onClick={() => setState({})}
+                    >
+                      {text.dismiss}
+                    </button>
+                  </>
+                )}
+              </Proposal>
+            )}
+          </>
+        )}
+      </section>
+      <PageLinks text={text} />
+    </>
   )
 }

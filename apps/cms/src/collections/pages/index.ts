@@ -14,6 +14,7 @@ import {
   requireApproval,
 } from './hooks.ts'
 import { copyToSite } from './copy.ts'
+import { pageLinks } from './links.ts'
 import { previewUrl } from './preview.ts'
 import { activeSiteFilter, requireOwnSite, siteField } from '../../shared/siteScope.ts'
 import { l } from '../../shared/i18n.ts'
@@ -38,7 +39,7 @@ export const Pages: CollectionConfig = {
   trash: true,
   // Borradores con autoguardado (la vista previa se actualiza sola) y publicación programada.
   versions: { maxPerDoc: 25, drafts: { autosave: { interval: 1500 }, schedulePublish: true } },
-  endpoints: [copyToSite],
+  endpoints: [copyToSite, pageLinks],
   // Sin sesión no se lee nada por la API del panel: el público recibe solo la proyección de src/public.
   access: { read: inMySites, create: signedIn, update: inMySites, delete: inMySites },
   hooks: {
@@ -129,9 +130,9 @@ export const Pages: CollectionConfig = {
               type: 'group',
               admin: {
                 description: l(
-                  'Quién firma el contenido y cuándo se revisó por última vez. Se muestra en la página y se declara a los buscadores.',
-                  'Who signs the content and when it was last reviewed. Shown on the page and declared to search engines.',
-                  'Quem assina o conteúdo e quando foi revisado pela última vez. Exibido na página e declarado aos buscadores.',
+                  'Opcional. Quién firma el contenido y cuándo se revisó por última vez. Se muestra en la página y se declara a los buscadores.',
+                  'Optional. Who signs the content and when it was last reviewed. Shown on the page and declared to search engines.',
+                  'Opcional. Quem assina o conteúdo e quando foi revisado pela última vez. Exibido na página e declarado aos buscadores.',
                 ),
               },
               fields: [

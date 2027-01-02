@@ -8,20 +8,23 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- La ficha de una página revisa sus enlaces: avisa de los que no funcionan, propone a qué páginas enlazar y desde cuáles, y dice si otra repite su título, su descripción o su búsqueda principal. «Páginas por mejorar» filtra por lo mismo.
+- La ficha enseña cómo se vería la página al compartirla en redes.
+- Firmar es opcional: una página sin autor ya no sale como pendiente.
 - «Resultados y SEO»: el panel enseña cómo va cada sitio en Google, en las respuestas con IA y en visitas, con datos de Search Console, Analytics, Clarity y PageSpeed, y el resumen en Inicio. También lee los informes de Screaming Frog y los compara con el anterior. Cada herramienta está apagada hasta que se conecta (`docs/integraciones/seo.md`).
 - El panel enseña las direcciones que alguien pidió en la web y no existen, y las redirige desde la misma lista.
 - Cada web tiene un `/llms.txt` con lo principal del sitio para los asistentes de IA. Cerrado hasta que se abra la indexación.
 - La web puede cargar Google Tag Manager, Analytics y Clarity, que se ponen en la ficha de cada sitio. Solo si el visitante acepta las cookies de medición.
 - El administrador elige el sitio cada vez que entra. El selector ya no tiene «Todos los sitios».
 - SEO de una página en un clic: la IA propone la búsqueda principal, el título, la descripción, el resumen y preguntas frecuentes, y dice qué preguntar a guías y ventas. La persona corrige, elige y publica (`docs/MANUAL.md`).
-- «Páginas por mejorar»: las páginas con títulos o descripciones de mal largo, sin preguntas frecuentes o sin firma, para resolverlas de varias en varias.
+- «Páginas por mejorar»: las páginas con títulos o descripciones de mal largo o sin preguntas frecuentes, para resolverlas de varias en varias.
 - Cada página tiene una «Búsqueda principal», la vista previa de Google y «Lo que sabe el equipo», notas internas que la IA usa y que no se publican.
 - Corregido: el asistente rechazaba las páginas largas al pedir una sugerencia.
 - Categorías en árbol: cada una se abre y enseña sus subcategorías, con cuántas páginas tiene y un botón para añadir otra. En una página se elige primero la categoría y después su subcategoría, así que dos con el mismo nombre ya no se confunden.
 - El panel se explica solo: Inicio dice qué va en cada sección, cada lista de páginas lleva su nombre, para qué sirve y su propio botón de crear, y cada bloque de una página dice qué es. La lista se filtra por categoría.
 - Contenido en español ordenado: categorías con nombres cortos, páginas en la sección que les toca y dos tours que no salían en Tours. Las direcciones antiguas llevan a las nuevas.
 - El menú tiene una sola entrada, «Páginas», y dentro se filtra por Tours, Destinos o Guías y artículos, también junto con una categoría.
-- La ficha de una página dice qué le falta para Google y los asistentes de IA: largo del título y de la descripción, preguntas frecuentes, quién firma y última revisión.
+- La ficha de una página dice qué le falta para Google y los asistentes de IA: largo del título y de la descripción, preguntas frecuentes.
 - Una categoría puede tener un nombre corto para el menú y un título más completo para su página y para Google.
 - Una página sin imagen propia se comparte en redes con la de su portada o la de su primera tarjeta.
 - Un tour, un destino o un artículo nuevo nace ya en su categoría, y la ficha avisa de lo que falta antes de publicar.

@@ -32,8 +32,6 @@ export function pageChecks(form: Form) {
     ['titleLength', title > 0 && title <= searchLengths.title],
     ['descriptionLength', description >= searchLengths.descriptionMin && description <= searchLengths.description],
     ['faq', answered],
-    ['author', Boolean(value('byline.author'))],
-    ['reviewed', Boolean(value('byline.reviewedAt'))],
   ] as const
   return { main, search, hidden: Boolean(value('seo.noindex')) }
 }
