@@ -28,7 +28,7 @@ export const itinerary = define<'itinerary'>({
           text('altitude', l('Altitud', 'Altitude', 'Altitude')),
         ],
       },
-      images('images', l('Imágenes', 'Images', 'Imagens'), 6),
+      images('card', 'images', l('Imágenes', 'Images', 'Imagens'), 6),
     ]),
     { name: 'otm', type: 'ui', admin: { components: { Field: '/admin/otm/OtmItineraries#OtmItineraries' } } },
   ],

@@ -29,7 +29,7 @@ export const testimonials = define<'testimonials'>({
             },
           ],
         },
-        image('image', l('Foto', 'Photo', 'Foto')),
+        image('portrait', 'image', l('Foto', 'Photo', 'Foto')),
       ],
       12,
     ),
@@ -46,7 +46,7 @@ export const testimonials = define<'testimonials'>({
           author,
           origin: read.str(item.origin),
           rating: rating ? Math.min(5, Math.max(1, Math.round(rating))) : undefined,
-          image: read.image(item.image, context, 'card'),
+          image: read.image(item.image, context, 'portrait'),
         },
       ]
     })

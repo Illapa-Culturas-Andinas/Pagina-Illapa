@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field } from 'payload'
 import { idOf, inMySites, signedIn } from '../../shared/access.ts'
 import { componentBlocks } from '../../catalog/index.ts'
+import { image } from '../../catalog/shared/fields.ts'
 import { tracked } from '../../shared/activity.ts'
 import { composed, templateFromQuery } from './compose.ts'
 import {
@@ -116,12 +117,8 @@ export const Pages: CollectionConfig = {
                 ),
               },
             },
-            {
-              name: 'image',
-              label: l('Imagen principal', 'Main image', 'Imagem principal'),
-              type: 'upload',
-              relationTo: 'media',
-            },
+            // Es la de las tarjetas y listados; entera, la que se comparte en redes.
+            image('card', 'image', l('Imagen principal', 'Main image', 'Imagem principal')),
             {
               name: 'byline',
               label: l('Autoría', 'Byline', 'Autoria'),

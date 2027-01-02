@@ -164,6 +164,10 @@ export interface Page {
             heading?: string | null;
             text?: string | null;
             image?: (number | null) | Media;
+            /**
+             * Only if phones need a different photo. If empty, the same one is used, cropped for mobile.
+             */
+            smallImage?: (number | null) | Media;
             buttons?:
               | {
                   label: string;
@@ -338,6 +342,10 @@ export interface Page {
               url?: string | null;
             };
             image?: (number | null) | Media;
+            /**
+             * Only if phones need a different photo. If empty, the same one is used, cropped for mobile.
+             */
+            smallImage?: (number | null) | Media;
             slotId?: string | null;
             hidden?: boolean | null;
             id?: string | null;
@@ -841,6 +849,14 @@ export interface Media {
    */
   alt: string;
   /**
+   * Helps SEO: search engines read it (camino-inca, inca-trail…). If empty, it comes from the alt text in that language. The full address is shown below.
+   */
+  urlNames?: {
+    en?: string | null;
+    es?: string | null;
+    pt?: string | null;
+  };
+  /**
    * If set (https), the website shows the image from this address instead of the uploaded file.
    */
   sourceUrl?: string | null;
@@ -853,14 +869,6 @@ export interface Media {
    * Optional. Shown when hovering over the image.
    */
   titles?: {
-    en?: string | null;
-    es?: string | null;
-    pt?: string | null;
-  };
-  /**
-   * Search engines read it (camino-inca, inca-trail…). If empty, it comes from the alt text in that language.
-   */
-  urlNames?: {
     en?: string | null;
     es?: string | null;
     pt?: string | null;
@@ -1104,6 +1112,10 @@ export interface Category {
    */
   description?: string | null;
   image?: (number | null) | Media;
+  /**
+   * Only if phones need a different photo. If empty, the same one is used, cropped for mobile.
+   */
+  smallImage?: (number | null) | Media;
   site: number | Site;
   /**
    * Generated from the title when left empty.
@@ -1356,6 +1368,7 @@ export interface PagesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               image?: T;
+              smallImage?: T;
               buttons?:
                 | T
                 | {
@@ -1479,6 +1492,7 @@ export interface PagesSelect<T extends boolean = true> {
                     url?: T;
                   };
               image?: T;
+              smallImage?: T;
               slotId?: T;
               hidden?: T;
               id?: T;
@@ -1845,6 +1859,7 @@ export interface CategoriesSelect<T extends boolean = true> {
   title?: T;
   description?: T;
   image?: T;
+  smallImage?: T;
   site?: T;
   slug?: T;
   parent?: T;
@@ -1876,6 +1891,13 @@ export interface TemplatesSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   uploadedBy?: T;
   alt?: T;
+  urlNames?:
+    | T
+    | {
+        en?: T;
+        es?: T;
+        pt?: T;
+      };
   sourceUrl?: T;
   altTranslations?:
     | T
@@ -1885,13 +1907,6 @@ export interface MediaSelect<T extends boolean = true> {
         pt?: T;
       };
   titles?:
-    | T
-    | {
-        en?: T;
-        es?: T;
-        pt?: T;
-      };
-  urlNames?:
     | T
     | {
         en?: T;

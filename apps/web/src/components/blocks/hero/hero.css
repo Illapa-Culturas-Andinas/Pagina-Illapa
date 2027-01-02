@@ -336,7 +336,7 @@
   @media (width < 64rem) {
     /* La foto se encuadra hacia la derecha, al lado libre de texto. */
     .hero--home .hero__image {
-      object-position: 78% center;
+      object-position: var(--focus-x, 78%) var(--focus-y, 50%);
     }
 
     .trip-search {
@@ -359,7 +359,7 @@
   /* Teléfono: el destino arriba, fecha y viajeros a la par y el botón a todo el ancho. */
   @media (width < 40rem) {
     .hero--home .hero__image {
-      object-position: center;
+      object-position: var(--focus-x, 50%) var(--focus-y, 50%);
     }
 
     .hero--home:has(+ .trip-search) {

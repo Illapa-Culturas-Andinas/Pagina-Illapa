@@ -66,6 +66,10 @@ export type Image = {
   height: number
   /** La misma imagen en varios anchos, de menor a mayor, para que cada pantalla baje la suya. */
   variants?: { url: string; width: number }[]
+  /** Punto de interés, en porcentaje, si no es el centro: lo que la web no debe tapar al encuadrar. */
+  focus?: { x: number; y: number }
+  /** Lo que se muestra en pantallas chicas, donde el hueco tiene otra forma: otro recorte u otra foto. */
+  small?: Pick<Image, 'url' | 'width' | 'height' | 'variants'>
 }
 export type Link = { label: string; url: string }
 

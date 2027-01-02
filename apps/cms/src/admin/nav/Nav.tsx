@@ -19,21 +19,29 @@ export async function Nav({ payload, req, permissions, visibleEntities }: Props)
     Boolean(visibleEntities?.[kind].includes(slug as never) && permissions?.[kind]?.[slug]?.read)
   const named = (label: unknown, slug: string) =>
     typeof label === 'string' ? label : label && typeof label === 'object' ? say(req, label as Label) : slug
-  const { docs: templates } = await payload.find({
-    collection: 'templates',
-    req,
-    overrideAccess: false,
-    depth: 0,
-    pagination: false,
-    select: { key: true },
-    where: { key: { in: mainTemplates.map(({ key }) => key) } },
-  })
+  const site = activeSite(req)
+  const mine = { req, overrideAccess: false, depth: 0, pagination: false } as const
+  const [{ docs: templates }, { docs: categories }] = await Promise.all([
+    payload.find({
+      collection: 'templates',
+      ...mine,
+      select: { key: true },
+      where: { key: { in: mainTemplates.map(({ key }) => key) } },
+    }),
+    payload.find({
+      collection: 'categories',
+      ...mine,
+      select: { path: true },
+      where: site ? { site: { equals: site } } : {},
+    }),
+  ])
   const groups = buildMenu({
     text,
     isAdmin: isAdmin(req.user as Parameters<typeof isAdmin>[0]),
     usesApi: apiAccess(req.user) !== null,
-    site: activeSite(req),
+    site,
     templates,
+    categories,
     collections: payload.config.collections
       .filter(({ slug }) => readable('collections', slug))
       .map(({ slug, labels }) => ({ slug, label: named(labels.plural, slug) })),

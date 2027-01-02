@@ -1,5 +1,5 @@
 import { bearerToken } from '@platform/kernel/secret'
-import { imagesAudience, isImageId, readImagePath, removalOf, type StoredImage } from '@platform/kernel/images'
+import { focusOf, imagesAudience, isImageId, readImagePath, removalOf, type StoredImage } from '@platform/kernel/images'
 import { verifyBody, verifyToken } from '@platform/kernel/token'
 import Fastify, { LogController, type FastifyInstance, type FastifyRequest } from 'fastify'
 import { maxUploadBytes, type ImagesConfig } from './config.js'
@@ -47,17 +47,24 @@ export async function createServer(config: ImagesConfig): Promise<FastifyInstanc
     done(null, body),
   )
 
-  server.post('/v1/images', async (request, reply) => {
+  // `x` e `y`: el punto de interés, en porcentaje. Sin ellos, los recortes salen del centro.
+  server.post<{ Querystring: { x?: string; y?: string } }>('/v1/images', async (request, reply) => {
     const file = request.body
     if (!Buffer.isBuffer(file)) return reply.code(415).send({ error: 'unsupported_type' })
     if (!signed(request, file)) return reply.code(403).send({ error: 'forbidden' })
     try {
-      const { variants, resizer } = await pipeline.process(file)
+      const { variants, resizer } = await pipeline.process(
+        file,
+        focusOf(Number(request.query.x ?? 50), Number(request.query.y ?? 50)),
+      )
       const id = await storage.save(variants)
-      request.log.info({ id, resizer, from: file.length, to: variants.at(-1)!.bytes }, 'image stored')
+      request.log.info(
+        { id, resizer, from: file.length, to: variants.filter(({ frame }) => !frame).at(-1)!.bytes },
+        'image stored',
+      )
       return reply.code(201).send({
         id,
-        variants: variants.map(({ width, height, bytes }) => ({ width, height, bytes })),
+        variants: variants.map(({ frame, width, height, bytes }) => ({ frame, width, height, bytes })),
       } satisfies StoredImage)
     } catch (error) {
       if (error instanceof UnsupportedImage) return reply.code(422).send({ error: 'unsupported_image' })
@@ -74,7 +81,7 @@ export async function createServer(config: ImagesConfig): Promise<FastifyInstanc
 
   server.get('/:market/:file', async (request, reply) => {
     const wanted = readImagePath(request.url.split('?')[0])
-    const file = wanted && (await storage.open(wanted.id, wanted.width))
+    const file = wanted && (await storage.open(wanted))
     if (!file) return reply.code(404).send({ error: 'not_found' })
     const { size } = await file.stat()
     // Una dirección no cambia nunca de contenido: otra imagen es otro identificador.

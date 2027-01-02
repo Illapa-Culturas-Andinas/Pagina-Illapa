@@ -1,4 +1,4 @@
-import type { ImageVariant } from '@platform/kernel/images'
+import { cropTo, focusOf, frameNames, imageFrames, type ImageFocus, type ImageVariant } from '@platform/kernel/images'
 import sharp from 'sharp'
 import { maxImageBytes, widths, type ImagesConfig } from './config.js'
 import { ILoveImg } from './iloveimg.js'
@@ -19,7 +19,8 @@ export type Processed = { variants: (ImageVariant & { data: Buffer })[]; resizer
 
 /**
  * De un archivo subido a sus versiones publicadas: endereza, pasa a sRGB y quita los metadatos de la
- * cámara (también la ubicación), redimensiona y comprime en WebP con Squoosh.
+ * cámara (también la ubicación), redimensiona, prepara un recorte por cada forma que usan las plantillas y
+ * comprime en WebP con Squoosh.
  */
 export class Pipeline {
   private readonly squoosh = new Squoosh()
@@ -34,14 +35,14 @@ export class Pipeline {
     this.iloveimg = config.iloveimg && new ILoveImg(config.iloveimg)
   }
 
-  process(original: Buffer): Promise<Processed> {
-    const result = this.last.then(() => this.run(original))
+  process(original: Buffer, focus = focusOf(50, 50)): Promise<Processed> {
+    const result = this.last.then(() => this.run(original, focus))
     this.last = result.catch(() => {})
     return result
   }
 
-  private async run(original: Buffer): Promise<Processed> {
-    const { master, type, width, height, ready } = await this.open(original)
+  private async run(original: Buffer, focus: ImageFocus): Promise<Processed> {
+    const { master, type, width, height, ready, opaque } = await this.open(original)
     const largest = Math.min(width, widths[widths.length - 1])
     const targets = [...widths.filter(value => value < largest), largest]
     let remote = this.iloveimg
@@ -68,9 +69,46 @@ export class Pipeline {
       const webp = await this.squoosh.compress(image, type === 'image/png', maxImageBytes)
       // Quien ya la trae optimizada no pierde calidad: volver a comprimirla solo la empeoraría.
       const data = ready && target === width && original.length <= webp.length ? original : webp
-      variants.push({ width: info.width, height: info.height, bytes: data.length, data })
+      variants.push({ frame: null, width: info.width, height: info.height, bytes: data.length, data })
     }
+    // Un logotipo o un icono transparente se muestra entero: recortarlo lo rompería.
+    if (opaque) variants.push(...(await this.cuts(master, width, height, focus)))
     return { variants, resizer: remote ? 'iloveimg' : 'local' }
+  }
+
+  /**
+   * Un recorte por cada forma de las plantillas, sin deformar ni ampliar. La que ya tiene la foto no se repite:
+   * sirve la foto entera. Se hacen siempre aquí: a iLoveIMG le costaría once pedidos más por imagen.
+   */
+  private async cuts(master: Buffer, width: number, height: number, focus: ImageFocus) {
+    const cuts: Processed['variants'] = []
+    for (const frame of frameNames) {
+      const { ratio, widths: wanted } = imageFrames[frame]
+      if (Math.abs(width / height / ratio - 1) < 0.02) continue
+      const area = cropTo(width, height, ratio, focus)
+      const largest = Math.min(area.width, wanted[wanted.length - 1])
+      // Los anchos menores salen del mayor, ya recortado: abrir la foto original cada vez costaría más.
+      const base = await sharp(master, { limitInputPixels: maxPixels })
+        .extract(area)
+        .resize({ width: largest, height: Math.max(1, Math.round(largest / ratio)), fit: 'fill' })
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      const raw = { width: base.info.width, height: base.info.height, channels: 4 as const }
+      for (const target of [...wanted.filter(value => value < largest), largest]) {
+        const { data: pixels, info } =
+          target === largest
+            ? base
+            : await sharp(base.data, { raw })
+                .resize({ width: target, height: Math.max(1, Math.round(target / ratio)), fit: 'fill' })
+                .raw()
+                .toBuffer({ resolveWithObject: true })
+        const size = { width: info.width, height: info.height }
+        const data = await this.squoosh.compress({ pixels, ...size }, false, maxImageBytes)
+        cuts.push({ frame, ...size, bytes: data.length, data })
+      }
+    }
+    return cuts
   }
 
   /** La imagen enderezada y sin metadatos, en un formato que admite cualquier servicio. */
@@ -87,7 +125,8 @@ export class Pipeline {
       // Un WebP sin metadatos ni giro ya está como se publica.
       const ready = format === 'webp' && !(exif || xmp || iptc || icc || orientation || pages)
       const type = hasAlpha ? 'image/png' : 'image/jpeg'
-      return { master: data, type, width: info.width, height: info.height, ready }
+      const opaque = !hasAlpha || (await sharp(data, { limitInputPixels: maxPixels }).stats()).isOpaque
+      return { master: data, type, width: info.width, height: info.height, ready, opaque }
     } catch {
       throw new UnsupportedImage('unsupported image')
     }

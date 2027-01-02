@@ -71,6 +71,53 @@
     display: block;
     max-width: 100%;
     height: auto;
+    object-position: var(--focus-x, 50%) var(--focus-y, 50%);
+  }
+
+  /* No ocupa sitio: la caja es la de su imagen. */
+  picture {
+    display: contents;
+  }
+
+  /* Punto de interés de la foto (ui/picture.tsx): lo que no se pierde al encuadrar. */
+  .focus-x-0 {
+    --focus-x: 0%;
+  }
+
+  .focus-x-25 {
+    --focus-x: 25%;
+  }
+
+  .focus-x-50 {
+    --focus-x: 50%;
+  }
+
+  .focus-x-75 {
+    --focus-x: 75%;
+  }
+
+  .focus-x-100 {
+    --focus-x: 100%;
+  }
+
+  .focus-y-0 {
+    --focus-y: 0%;
+  }
+
+  .focus-y-25 {
+    --focus-y: 25%;
+  }
+
+  .focus-y-50 {
+    --focus-y: 50%;
+  }
+
+  .focus-y-75 {
+    --focus-y: 75%;
+  }
+
+  .focus-y-100 {
+    --focus-y: 100%;
   }
 
   a {

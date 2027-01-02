@@ -1,5 +1,6 @@
 import type { Field } from 'payload'
 import { l, type Label } from '../../shared/i18n.ts'
+import type { ImageSlot } from '../../shared/imageSlots.ts'
 
 /** Campos reutilizables por los componentes del catálogo: se declaran una vez y se combinan. */
 
@@ -9,20 +10,44 @@ export const text = (name: string, label: Label, extra: Partial<Field> = {}): Fi
 export const longText = (name: string, label: Label, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'textarea', ...extra }) as Field
 
-export const image = (name = 'image', label: Label = l('Imagen', 'Image', 'Imagem')): Field => ({
+/** Debajo del campo, el panel dice la medida ideal del hueco y enseña cómo queda la foto en cada pantalla. */
+const fit = (slot: ImageSlot, shows: 'wide' | 'small' = 'wide') => ({
+  components: { afterInput: [{ path: '/admin/media/ImageFit#ImageFit', clientProps: { slot, shows } }] },
+})
+
+export const image = (slot: ImageSlot, name = 'image', label: Label = l('Imagen', 'Image', 'Imagem')): Field => ({
   name,
   label,
   type: 'upload',
   relationTo: 'media',
+  admin: fit(slot),
 })
 
-export const images = (name: string, label: Label, maxRows: number): Field => ({
+/** Otra foto para pantallas chicas. Vacío, sirve la principal, recortada para el móvil. */
+export const smallImage = (slot: ImageSlot): Field => ({
+  name: 'smallImage',
+  label: l('Foto para móvil (opcional)', 'Mobile photo (optional)', 'Foto para celular (opcional)'),
+  type: 'upload',
+  relationTo: 'media',
+  admin: {
+    ...fit(slot, 'small'),
+    condition: (_, siblings) => Boolean(siblings?.image),
+    description: l(
+      'Solo si en el teléfono conviene otra foto. Vacío, se usa la misma, recortada para el móvil.',
+      'Only if phones need a different photo. If empty, the same one is used, cropped for mobile.',
+      'Só se no celular convém outra foto. Vazio, usa-se a mesma, recortada para o celular.',
+    ),
+  },
+})
+
+export const images = (slot: ImageSlot, name: string, label: Label, maxRows: number): Field => ({
   name,
   label,
   type: 'upload',
   relationTo: 'media',
   hasMany: true,
   maxRows,
+  admin: fit(slot),
 })
 
 /** Título de sección en dos líneas, como en la web: entradilla ligera y título destacado. */

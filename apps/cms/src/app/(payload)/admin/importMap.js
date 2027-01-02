@@ -1,5 +1,6 @@
 import { UntitledPage as UntitledPage_b5cc796b5eb7a5b276e0c337d37003c1 } from '../../../admin/pages/UntitledPage'
 import { TemplateLock as TemplateLock_7e133c8e382bab8a9d70ee981d9cbeac } from '../../../admin/pages/TemplateLock'
+import { ImageFit as ImageFit_905bec7493f64e83c0a03788018a4984 } from '../../../admin/media/ImageFit'
 import { ItemLabel as ItemLabel_a8c006cdd02531bdb82365dddb89ab59 } from '../../../admin/shared/ItemLabel'
 import { BlockLabel as BlockLabel_ba33321f5dad2eb0f91302fd6d857bf9 } from '../../../admin/pages/BlockLabel'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -58,6 +59,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 export const importMap = {
   "/admin/pages/UntitledPage#UntitledPage": UntitledPage_b5cc796b5eb7a5b276e0c337d37003c1,
   "/admin/pages/TemplateLock#TemplateLock": TemplateLock_7e133c8e382bab8a9d70ee981d9cbeac,
+  "/admin/media/ImageFit#ImageFit": ImageFit_905bec7493f64e83c0a03788018a4984,
   "/admin/shared/ItemLabel#ItemLabel": ItemLabel_a8c006cdd02531bdb82365dddb89ab59,
   "/admin/pages/BlockLabel#BlockLabel": BlockLabel_ba33321f5dad2eb0f91302fd6d857bf9,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,

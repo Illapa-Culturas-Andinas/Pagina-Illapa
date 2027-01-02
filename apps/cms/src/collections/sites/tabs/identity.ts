@@ -2,6 +2,7 @@ import type { PayloadRequest, Tab } from 'payload'
 import { siteLocales } from '@platform/contracts/content'
 import { adminField } from '../../../shared/access.ts'
 import { errors } from '../../../shared/errors.ts'
+import { image } from '../../../catalog/shared/fields.ts'
 import { l, say } from '../../../shared/i18n.ts'
 
 const localeNames = { en: 'English', es: 'Español', pt: 'Português' } as const
@@ -125,6 +126,6 @@ export const identity: Tab = {
         ),
       },
     },
-    { name: 'logo', label: l('Logotipo', 'Logo', 'Logotipo'), type: 'upload', relationTo: 'media' },
+    image('logo', 'logo', l('Logotipo', 'Logo', 'Logotipo')),
   ],
 }
