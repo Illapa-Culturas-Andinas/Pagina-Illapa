@@ -14,6 +14,8 @@ import { Storage } from './storage.js'
 export async function createServer(config: ImagesConfig): Promise<FastifyInstance> {
   const server = Fastify({
     bodyLimit: maxUploadBytes,
+    // El nombre de una imagen llega a 200 caracteres y Fastify, por defecto, corta en 100.
+    routerOptions: { maxParamLength: 300 },
     // Solo sucesos: una línea por cada imagen servida taparía el resto.
     logController: new LogController({ disableRequestLogging: true }),
     logger: config.logLevel ? { level: config.logLevel, base: { service: 'platform-images' } } : false,
