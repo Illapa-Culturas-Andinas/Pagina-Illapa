@@ -231,6 +231,10 @@ Con las webs en un alojamiento aparte, espere antes a que su cron haya pasado (c
 
 No quite `IMAGES_PUBLIC_URL` una vez en uso: las imágenes subidas al servicio dejarían de verse. El servicio solo guarda las versiones WebP, que son las que entran en los respaldos (`images-<marca>.tar`); del JPG o PNG que se subió no queda copia.
 
+### Ordenar el contenido
+
+Cuando el equipo aprueba una lista de cambios de nombre o de sección, se escribe en `apps/cms/scripts/organize/<idioma>.json` y la aplica el flujo «Ordenar contenido» (`.github/workflows/organize.yml`), que se lanza a mano: primero con «Solo el informe» y, si dice lo esperado, sin él. Hace un respaldo antes de escribir. Cambia nombres de categorías, mueve páginas (su dirección antigua redirige a la nueva), retira las repetidas a la papelera, pasa a ficha de tour las que estaban como artículo y actualiza los enlaces del sitio. Salta y avisa de las páginas con cambios sin publicar. Se puede repetir.
+
 ### Dominio de las imágenes con Cloudflare
 
 Es la entrada de `img.illapa.com`. El dominio pasa por Cloudflare (registro A con proxy) y lo atiende un Worker, `infrastructure/cloudflare/imagenes.js`, con la ruta `img.illapa.com/*`. El Worker pide cada imagen a `https://cms.illapa.com/imagenes/…`, que la toma del servicio por la red interna, y Cloudflare guarda una copia cerca del visitante. Así no hacen falta otro certificado ni otro puerto abierto en el servidor.

@@ -1,0 +1,56 @@
+name: Ordenar contenido
+
+# Aplica en el CMS de producción la lista de nombres y secciones que aprobó el equipo (docs/OPERACION.md, «Ordenar el
+# contenido»). Solo a mano. Se puede repetir: lo que ya está, no se toca.
+on:
+  workflow_dispatch:
+    inputs:
+      locale:
+        description: Idioma del sitio (es, en o pt)
+        required: true
+        default: es
+      dry_run:
+        description: Solo el informe, sin escribir nada
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Nunca a la vez que una publicación: recrea el CMS a mitad de la carga.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  organize:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - name: Ordenar
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          LOCALE: ${{ inputs.locale }}
+          SSH_HOST: ${{ vars.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ vars.PRODUCTION_SSH_USER }}
+          SSH_KNOWN_HOSTS: ${{ vars.PRODUCTION_SSH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+        run: |
+          case "$LOCALE" in es|en|pt) ;; *) echo '::error::El idioma tiene que ser es, en o pt'; exit 1 ;; esac
+          umask 077
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          remote() {
+            ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o ServerAliveInterval=30 -o UserKnownHostsFile="$dir/known_hosts" "$SSH_USER@$SSH_HOST" "cd /srv/illapa && $1"
+          }
+          apply=false
+          if [ "$DRY_RUN" != true ]; then
+            # Respaldo antes de escribir. Sin él no se sigue.
+            remote 'docker compose exec -T backup sh /scripts/backup.sh'
+            apply=true
+          fi
+          remote "docker compose run --rm -T --no-deps -e ORGANIZE_LOCALE=$LOCALE -e ORGANIZE_APPLY=$apply cms pnpm content:organize"
