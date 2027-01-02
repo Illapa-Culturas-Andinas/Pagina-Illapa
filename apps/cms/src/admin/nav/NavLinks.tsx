@@ -1,6 +1,6 @@
 'use client'
 import { useNav, useWindowInfo } from '@payloadcms/ui'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 import { ListLink } from '../shared/ListLink'
 import { Icon } from './Icon'
@@ -38,7 +38,7 @@ function useOpenOnLaptops() {
 
 export function NavLinks({ groups }: { groups: NavGroup[] }) {
   useOpenOnLaptops()
-  const current = activeItem(groups, usePathname() ?? '', useSearchParams() ?? new URLSearchParams())
+  const current = activeItem(groups, usePathname() ?? '')
   return groups.map(group => (
     <div className="cms-nav" key={group.id}>
       {group.label && <h2 id={`cms-nav-${group.id}`}>{group.label}</h2>}

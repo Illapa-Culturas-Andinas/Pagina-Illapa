@@ -1108,7 +1108,11 @@ export interface Category {
   id: number;
   title: string;
   /**
-   * Intro shown on the category listing.
+   * What is read above the listing and on Google: the name can be "Cusco" and the title "Tours in Cusco and Machu Picchu". When empty, the name is used.
+   */
+  heading?: string | null;
+  /**
+   * Intro of the category listing. It is also its description on Google: up to about 155 characters shows in full.
    */
   description?: string | null;
   image?: (number | null) | Media;
@@ -1860,6 +1864,7 @@ export interface PagesSelect<T extends boolean = true> {
  */
 export interface CategoriesSelect<T extends boolean = true> {
   title?: T;
+  heading?: T;
   description?: T;
   image?: T;
   smallImage?: T;

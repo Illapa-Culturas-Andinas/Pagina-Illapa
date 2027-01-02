@@ -4,12 +4,18 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { trailTo, type CategoryNode } from '../categories/tree'
 import { filterValue, newPageUrl, onlyCategoryValue, pagesUrl } from '../shared/listFilter'
+import { ListLink } from '../shared/ListLink'
 import { messagesFor } from '../shared/messages'
+import type { typeFilters } from '../shared/pageTypes'
 
-type Template = { id: number; key?: string | null; name: string }
+type Props = {
+  templates: { id: number; key?: string | null; name: string }[]
+  categories: CategoryNode[]
+  types: ReturnType<typeof typeFilters>
+}
 
-/** Encabezado de la lista de páginas: qué se está viendo, qué va ahí y el botón para crear una de ese tipo. */
-export function PageIntro({ templates, categories }: { templates: Template[]; categories: CategoryNode[] }) {
+/** Encabezado de «Páginas»: el filtro por tipo y categoría, qué va en lo que se ve y el botón para crear una así. */
+export function PageIntro({ templates, categories, types }: Props) {
   const text = messagesFor(useTranslation().i18n.language)
   const params = useSearchParams() ?? new URLSearchParams()
   const trash = usePathname()?.endsWith('/trash')
@@ -26,12 +32,19 @@ export function PageIntro({ templates, categories }: { templates: Template[]; ca
     ? (text.templates[key] ?? template.name)
     : category
       ? `${text.pagesOf} ${trail.map(node => node.title).join(' › ')}`
-      : text.allPages
+      : text.pages
   const lead = template
     ? text.sectionLead[key]
     : category
       ? `${text.addressIs} ${category.path}`
       : text.sectionLead.other
+  const type = types.find(item => item.template === template?.id)
+  const shown = {
+    template: template?.id,
+    categories: type?.categories,
+    status: filterValue(params, '_status') as 'draft' | 'published' | null,
+    review: filterValue(params, 'reviewRequested') === 'true',
+  }
   const option = (node: CategoryNode) => (
     <option key={node.id} value={node.id}>
       {node.title}
@@ -50,14 +63,28 @@ export function PageIntro({ templates, categories }: { templates: Template[]; ca
       >
         {template ? (text.newTemplate[key] ?? `${text.newOf} ${template.name}`) : text.newPage}
       </Link>
-      {!template && categories.length > 0 && (
+      <nav className="cms-filters cms-filters--types" aria-label={text.typeLabel}>
+        <ListLink href={pagesUrl({ status: shown.status, review: shown.review })} aria-current={!template || undefined}>
+          {text.filterAll}
+        </ListLink>
+        {types.map(({ key, ...filter }) => (
+          <ListLink
+            key={key}
+            href={pagesUrl({ ...filter, status: shown.status, review: shown.review })}
+            aria-current={filter.template === template?.id || undefined}
+          >
+            {text.templates[key]}
+          </ListLink>
+        ))}
+      </nav>
+      {categories.length > 0 && (
         <label>
           {text.onlyCategory}
           <select
             value={only === 'none' ? 'none' : (category?.id ?? '')}
             onChange={({ target: { value } }) => {
               const ids = trailTo(categories, Number(value)).at(-1)?.ids
-              router.push(pagesUrl({ category: value === 'none' ? 'none' : ids }))
+              router.push(pagesUrl({ ...shown, category: value === 'none' ? 'none' : ids }))
             }}
           >
             <option value="">{text.everyCategory}</option>

@@ -6,9 +6,10 @@ import { Suspense } from 'react'
 import { activeSite } from '../../shared/activeSite'
 import { listFromApi, panelApi } from '../../shared/platform'
 import { Icon } from '../nav/Icon'
-import { mainTemplates, type IconName } from '../nav/menu'
+import type { IconName } from '../nav/menu'
 import { PageStatus } from '../pages/PageStatus'
 import { newPageUrl, pagesUrl } from '../shared/listFilter'
+import { pageTypes } from '../shared/pageTypes'
 import { panelDate, panelSession } from '../shared/PanelView'
 import { SiteCards } from './SiteCards'
 
@@ -98,10 +99,10 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
       depth: 0,
       pagination: false,
       select: { key: true },
-      where: { key: { in: mainTemplates.map(({ key }) => key) } },
+      where: { key: { in: pageTypes.map(({ key }) => key) } },
     }),
   ])
-  const available = mainTemplates.filter(({ key }) => templates.docs.some(template => template.key === key))
+  const available = pageTypes.filter(({ key }) => templates.docs.some(template => template.key === key))
   const date = panelDate(language)
   const rows = (docs: typeof recent.docs) => (
     <ul className="cms-home__pages">
@@ -203,12 +204,12 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
 /** Qué va en cada entrada del menú, en una frase. */
 function Guide({ text }: { text: Session['text'] }) {
   const entries: [IconName, string, string][] = [
-    ...mainTemplates.map(({ key, icon }): [IconName, string, string] => [
+    ['pages', text.pages, text.guide.pages],
+    ...pageTypes.map(({ key, icon }): [IconName, string, string] => [
       icon,
-      text.templates[key],
+      `${text.pages} › ${text.templates[key]}`,
       text.sectionLead[key],
     ]),
-    ['pages', text.allPages, text.guide.pages],
     ['category', text.categories, text.guide.categories],
     ['image', text.images, text.guide.media],
     ['menu', text.siteSettings, text.guide['site-settings']],

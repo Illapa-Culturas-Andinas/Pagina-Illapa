@@ -6,6 +6,7 @@ import { Notice } from '../../components/ui/notice'
 import { CmsUnavailable, getPage, getSite } from '../../lib/cms'
 import { imageSrc } from '../../lib/image'
 import { messagesFor } from '../../lib/messages'
+import { shareImage } from '../../lib/share-image'
 import { marketOf, pathOf } from '../../lib/site'
 import { jsonLd, structuredData } from '../../lib/structured-data'
 
@@ -42,6 +43,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     ...page.alternates.map(other => [other.locale, other.url]),
   ])
   const fallback = languages[defaultLocale] ?? page.url
+  const image = shareImage(page)
   return {
     title:
       page.path === '/' || page.seo.ownTitle || !site
@@ -55,14 +57,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       title: page.seo.title,
       description: page.seo.description,
       url: page.url,
-      images: page.image ? [imageSrc(page.image)] : undefined,
+      images: image ? [imageSrc(image)] : undefined,
       locale: market.locale,
       type: kindOf(page.template) === 'article' ? 'article' : 'website',
       ...(kindOf(page.template) === 'article'
         ? { publishedTime: page.publishedAt, modifiedTime: page.reviewedAt ?? page.updatedAt }
         : {}),
     },
-    twitter: { card: page.image ? 'summary_large_image' : 'summary' },
+    twitter: { card: image ? 'summary_large_image' : 'summary' },
   }
 }
 

@@ -16,7 +16,7 @@ El administrador puede elegir «Todos los sitios». El jefe de área y el editor
 
 El menú de la izquierda está ordenado por tareas:
 
-- **Contenido**: **Tours**, **Destinos** y **Guías y artículos** abren la lista de páginas ya filtrada por ese tipo; **Todas las páginas** las muestra juntas. **Destinos** incluye también las páginas de las secciones de lugares traídas de la web anterior (`/atractivos/`, `/cusco/`…), y **Guías y artículos**, las del blog y las festividades. Debajo están las categorías, las imágenes y el asistente.
+- **Contenido**: **Páginas** reúne todo lo que se lee en la web. Dentro, arriba, se filtra por **Tours**, **Destinos** o **Guías y artículos**. **Destinos** incluye también las páginas de las secciones de lugares traídas de la web anterior (`/atractivos/`, `/cusco/`…), y **Guías y artículos**, las del blog y las festividades. Debajo están las categorías, las imágenes y el asistente.
 - **Atención al cliente** (solo administrador): consultas y libro de reclamaciones.
 - **Diseño de la web**: **Menú, pie y contacto** abre la ficha del sitio activo; también están las plantillas y las redirecciones.
 - **Administración** (solo administrador): sitios, áreas, usuarios y políticas. Un jefe de área ve aquí **Mi equipo**.
@@ -32,10 +32,10 @@ En **Inicio** están los botones para crear lo más habitual, lo que está pendi
 | **Tours**             | Lo que se vende: precio, duración, itinerario y qué incluye                        | Camino Inca a Machu Picchu    |
 | **Destinos**          | Los lugares: qué es, qué ver, cómo llegar y qué tours lo visitan                   | Cusco, Lago Titicaca          |
 | **Guías y artículos** | Textos para leer antes de viajar; atraen visitas desde Google y llevan a los tours | Mal de altura, Inti Raymi     |
-| **Todas las páginas** | Todo lo anterior más las páginas de la empresa                                     | Contacto, políticas, nosotros |
+| **Páginas**           | Las tres anteriores, que son sus filtros, más las páginas de la empresa            | Contacto, políticas, nosotros |
 | **Categorías**        | Los cajones donde se ordenan las páginas; deciden su dirección                     | Tours › Trekking              |
 
-Cada lista dice arriba qué va en ella y tiene su botón: en **Tours**, **Nuevo tour**. En **Todas las páginas**, **Ver solo una categoría** muestra las de una categoría o las que no tienen ninguna.
+En **Páginas**, cada filtro dice qué va en él y trae su botón: en **Tours**, **Nuevo tour**. **Ver solo una categoría** muestra las de una categoría o las que no tienen ninguna, y se combina con los filtros.
 
 Encima de la lista de páginas, **Todas**, **Publicadas**, **Borradores** y **Listas para revisar** la filtran con un clic.
 
@@ -64,6 +64,8 @@ En la columna derecha de una página, **Copiar a otro sitio** crea un borrador c
 - **Portada de categoría.** Una página marcada como «Es la portada de su categoría» ocupa la dirección de la categoría (por ejemplo `/destinos/cusco/`) y sustituye a su listado automático. Es la página pilar de un destino o de una experiencia.
 - **Temas.** En «También se relaciona con» se eligen otras categorías: un trekking que pasa por Cusco y Machu Picchu lleva esos dos destinos y la experiencia «Trekking». No cambian su dirección. Todo tour nuevo va en la categoría de tours y lleva como temas sus destinos y su experiencia; una guía, los lugares y experiencias de los que habla. Las portadas de destinos y experiencias no llevan temas; una selección de tours lleva solo el lugar del que trata.
 - **Tarjetas automáticas.** En «Tarjetas de páginas», la opción «Automático: páginas relacionadas» muestra solas las páginas que comparten categoría o tema con la actual, y se puede limitar a una plantilla (solo tours, solo guías…). Salen primero las más afines. Limitada a una plantilla, si ninguna es afín muestra hasta cuatro, para que la página no se quede sin enlaces.
+- **Título de una categoría.** El nombre es corto, para el menú y las migas («Cusco»). En «Título de su página» se escribe el que se lee arriba de su listado y en Google («Tours en Cusco y Machu Picchu»).
+- **Para Google y los asistentes de IA.** En la ficha de una página, a la derecha, se ve si el título y la descripción tienen buen largo, si hay preguntas frecuentes, quién firma y cuándo se revisó. Son consejos: no impiden publicar.
 - **Autoría.** En «Resumen y SEO» se indica quién firma y cuándo se revisó el contenido; se muestra en la página y se declara a los buscadores.
 
 ## Redirecciones desde el sitio anterior
