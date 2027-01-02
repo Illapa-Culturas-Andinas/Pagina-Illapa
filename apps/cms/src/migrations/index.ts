@@ -18,6 +18,7 @@ import * as migration_20261231_181417_foto_para_movil from './20261231_181417_fo
 import * as migration_20270102_033949_areas from './20270102_033949_areas';
 import * as migration_20270102_045841_titulo_de_categoria from './20270102_045841_titulo_de_categoria';
 import * as migration_20270102_060527_seo_con_el_equipo from './20270102_060527_seo_con_el_equipo';
+import * as migration_20270102_063919_medicion_y_revisiones from './20270102_063919_medicion_y_revisiones';
 
 export const migrations = [
   {
@@ -118,6 +119,11 @@ export const migrations = [
   {
     up: migration_20270102_060527_seo_con_el_equipo.up,
     down: migration_20270102_060527_seo_con_el_equipo.down,
-    name: '20270102_060527_seo_con_el_equipo'
+    name: '20270102_060527_seo_con_el_equipo',
+  },
+  {
+    up: migration_20270102_063919_medicion_y_revisiones.up,
+    down: migration_20270102_063919_medicion_y_revisiones.down,
+    name: '20270102_063919_medicion_y_revisiones'
   },
 ];

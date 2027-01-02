@@ -9,6 +9,9 @@ import { Icon } from '../nav/Icon'
 import type { IconName } from '../nav/menu'
 import { PageStatus } from '../pages/PageStatus'
 import { newPageUrl, pagesUrl } from '../shared/listFilter'
+import { Figures } from '../seo/Figures'
+import { seoMessagesFor } from '../seo/messages'
+import { readOverview } from '../seo/overview'
 import { pageTypes } from '../shared/pageTypes'
 import { panelDate, panelSession } from '../shared/PanelView'
 import { SiteCards } from './SiteCards'
@@ -168,6 +171,10 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
         <Guide text={text} />
       </section>
 
+      <Suspense fallback={null}>
+        <Results session={session} site={site} />
+      </Suspense>
+
       <section>
         <h2>{text.pendingTitle}</h2>
         <ul className="cms-home__pending">
@@ -198,6 +205,27 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
 
       {managesPeople && !isAdmin && <Team session={session} />}
     </>
+  )
+}
+
+/** Cómo va el sitio en Google y en las IA. Viene de otras empresas: llega después y nunca retrasa el inicio. */
+async function Results({ session: { req, language, isAdmin }, site }: { session: Session; site: Site }) {
+  const overview = await readOverview(req.user!, site, 28, 20_000)
+  if (typeof overview === 'string') return null
+  const text = seoMessagesFor(language)
+  const connected = [overview.search, overview.ai, overview.analytics].some(({ state }) => state === 'ok')
+  // Quien no puede conectar las herramientas no gana nada con saber que faltan.
+  if (!connected && !isAdmin) return null
+  return (
+    <section>
+      <h2>{text.homeTitle}</h2>
+      {connected ? <Figures overview={overview} language={language} /> : <p>{text.homeConnect}</p>}
+      <p className="cms-home__more">
+        <Link prefetch={false} href="/admin/seo">
+          {connected ? text.homeAll : text.configure}
+        </Link>
+      </p>
+    </section>
   )
 }
 

@@ -803,6 +803,21 @@
             "type": "string",
             "description": "Número de contribuyente (RUC)."
           },
+          "measurement": {
+            "type": "object",
+            "description": "Herramientas de medición que carga la web cuando el visitante acepta.",
+            "properties": {
+              "tagManager": {
+                "type": "string"
+              },
+              "analytics": {
+                "type": "string"
+              },
+              "clarity": {
+                "type": "string"
+              }
+            }
+          },
           "markets": {
             "type": "array",
             "description": "Todos los mercados de la plataforma, con su dirección pública.",

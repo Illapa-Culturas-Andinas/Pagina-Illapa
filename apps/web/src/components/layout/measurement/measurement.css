@@ -1,0 +1,51 @@
+@layer layout {
+  .measurement {
+    position: fixed;
+    bottom: 1rem;
+    left: 1rem;
+    z-index: 40;
+    width: min(26rem, calc(100vw - 2rem));
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--white);
+    box-shadow: var(--shadow);
+    font-size: var(--text-sm);
+  }
+
+  .measurement h2 {
+    margin: 0 0 0.35rem;
+    font-size: var(--text-base);
+  }
+
+  .measurement p {
+    margin: 0;
+  }
+
+  .measurement__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+
+  .measurement__actions .button {
+    padding-inline: 1rem;
+  }
+
+  .measurement-choice {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  @media print {
+    .measurement {
+      display: none;
+    }
+  }
+}

@@ -74,7 +74,7 @@ export function resolveRedirects(
 }
 
 /** De estas rutas, las que ya tienen página publicada o categoría en el sitio. */
-async function pathsInUse(req: PayloadRequest, site: number, paths: string[]): Promise<Set<string>> {
+export async function pathsInUse(req: PayloadRequest, site: number, paths: string[]): Promise<Set<string>> {
   if (!paths.length) return new Set()
   const at: Where[] = [{ site: { equals: site } }, { path: { in: paths } }]
   const query = { req, overrideAccess: true, depth: 0, pagination: false, select: { path: true } } as const

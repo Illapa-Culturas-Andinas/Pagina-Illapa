@@ -75,6 +75,8 @@ export interface Config {
     users: User;
     areas: Area;
     sites: Site;
+    crawls: Crawl;
+    'missing-paths': MissingPath;
     activity: Activity;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -96,6 +98,8 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     areas: AreasSelect<false> | AreasSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
+    crawls: CrawlsSelect<false> | CrawlsSelect<true>;
+    'missing-paths': MissingPathsSelect<false> | MissingPathsSelect<true>;
     activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -1105,6 +1109,32 @@ export interface Site {
         id?: string | null;
       }[]
     | null;
+  measurement?: {
+    /**
+     * As shown in Search Console. A domain property is written sc-domain:example.com and covers all its subdomains.
+     */
+    searchConsole?: string | null;
+    /**
+     * Number only. Find it in Analytics › Admin › Property details.
+     */
+    analyticsProperty?: string | null;
+    /**
+     * Leave empty to see the results of this site. Until the new website launches, enter the address of the previous one.
+     */
+    address?: string | null;
+    /**
+     * Container ID.
+     */
+    tagManager?: string | null;
+    /**
+     * Measurement ID.
+     */
+    analyticsTag?: string | null;
+    /**
+     * Project ID: it is in the Clarity address, after /projects/view/.
+     */
+    clarity?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
 }
@@ -1155,6 +1185,38 @@ export interface Redirect {
    */
   to: string;
   site: number | Site;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "crawls".
+ */
+export interface Crawl {
+  id: number;
+  site: number | Site;
+  pages: number;
+  issues:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "missing-paths".
+ */
+export interface MissingPath {
+  id: number;
+  site: number | Site;
+  path: string;
+  hits: number;
   updatedAt: string;
   createdAt: string;
 }
@@ -1320,6 +1382,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'sites';
         value: number | Site;
+      } | null)
+    | ({
+        relationTo: 'crawls';
+        value: number | Crawl;
+      } | null)
+    | ({
+        relationTo: 'missing-paths';
+        value: number | MissingPath;
       } | null)
     | ({
         relationTo: 'activity';
@@ -2098,6 +2168,38 @@ export interface SitesSelect<T extends boolean = true> {
         url?: T;
         id?: T;
       };
+  measurement?:
+    | T
+    | {
+        searchConsole?: T;
+        analyticsProperty?: T;
+        address?: T;
+        tagManager?: T;
+        analyticsTag?: T;
+        clarity?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "crawls_select".
+ */
+export interface CrawlsSelect<T extends boolean = true> {
+  site?: T;
+  pages?: T;
+  issues?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "missing-paths_select".
+ */
+export interface MissingPathsSelect<T extends boolean = true> {
+  site?: T;
+  path?: T;
+  hits?: T;
   updatedAt?: T;
   createdAt?: T;
 }

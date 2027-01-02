@@ -13,6 +13,7 @@ const internal = {
   webhooks: ['Interna · Avisos del CMS', 'webhooks-v1.openapi'],
   assistant: ['Interna · Asistente', 'assistant-v1.openapi'],
   otm: ['Interna · OTM', 'otm-v1.openapi'],
+  seo: ['Interna · SEO', 'seo-v1.openapi'],
   keys: ['Interna · Claves de la API', 'keys-v1.openapi'],
 } as const
 

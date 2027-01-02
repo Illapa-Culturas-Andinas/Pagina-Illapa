@@ -1,0 +1,744 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Platform SEO API",
+    "version": "1.0.0",
+    "description": "Resultados de un sitio para el panel del CMS: Google Search Console, Google Analytics, Microsoft Clarity y PageSpeed Insights. Solo lectura y solo totales: no entrega datos de un visitante concreto. Qué sitio y qué propiedades se leen lo dice el token que firma el CMS, nunca la petición."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "panelToken": []
+    }
+  ],
+  "paths": {
+    "/v1/seo/overview": {
+      "get": {
+        "operationId": "getSeoOverviewV1",
+        "summary": "Resultados de un periodo, comparados con el anterior",
+        "description": "Cada fuente responde por separado: si una falla o no está conectada, las demás se entregan igual.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "integer",
+              "enum": [7, 28, 90],
+              "default": 28
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token del panel ausente, caducado o sin un sitio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/seo/speed": {
+      "get": {
+        "operationId": "getSeoSpeedV1",
+        "summary": "Medir una página con PageSpeed Insights",
+        "description": "Tarda entre 10 y 60 segundos. Solo mide direcciones del propio sitio.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          {
+            "in": "query",
+            "name": "device",
+            "schema": {
+              "enum": ["mobile", "desktop"],
+              "default": "mobile"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "schema": {
+              "enum": ["es", "en", "pt"],
+              "default": "es"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Medición",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoSpeed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token del panel ausente, caducado o sin un sitio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas mediciones seguidas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PageSpeed no pudo medir la página (`speed_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Falta la clave de PageSpeed (`speed_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SeoOverview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "days", "range", "search", "ai", "analytics", "behavior", "speed"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "days": {
+            "type": "number"
+          },
+          "range": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to"],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          },
+          "search": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoSearch"
+              },
+              {
+                "$ref": "#/components/schemas/SeoMissing"
+              }
+            ]
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoAi"
+              },
+              {
+                "$ref": "#/components/schemas/SeoMissing"
+              }
+            ]
+          },
+          "analytics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoAnalytics"
+              },
+              {
+                "$ref": "#/components/schemas/SeoMissing"
+              }
+            ]
+          },
+          "behavior": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoBehavior"
+              },
+              {
+                "$ref": "#/components/schemas/SeoMissing"
+              }
+            ]
+          },
+          "speed": {
+            "description": "Si se puede medir la velocidad.",
+            "type": "boolean"
+          }
+        }
+      },
+      "SeoMissing": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state"],
+        "properties": {
+          "state": {
+            "description": "`off`: falta el acceso en el servidor. `unset`: falta la propiedad en la ficha del sitio. `denied`: la fuente no acepta el acceso a esa propiedad. `failed`: no responde.",
+            "enum": ["off", "unset", "denied", "failed"]
+          }
+        }
+      },
+      "SeoMetrics": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["clicks", "impressions", "ctr", "position"],
+        "properties": {
+          "clicks": {
+            "type": "number"
+          },
+          "impressions": {
+            "type": "number"
+          },
+          "ctr": {
+            "type": "number",
+            "description": "De 0 a 1."
+          },
+          "position": {
+            "type": "number",
+            "description": "Puesto medio; 0 si no hay datos."
+          }
+        }
+      },
+      "SeoRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "clicks", "impressions", "ctr", "position"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "La búsqueda o la dirección de la página."
+          },
+          "clicks": {
+            "type": "number"
+          },
+          "impressions": {
+            "type": "number"
+          },
+          "ctr": {
+            "type": "number"
+          },
+          "position": {
+            "type": "number"
+          }
+        }
+      },
+      "SeoDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["date", "clicks", "impressions"],
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "clicks": {
+            "type": "number"
+          },
+          "impressions": {
+            "type": "number"
+          }
+        }
+      },
+      "SeoSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "totals", "previous", "days", "queries", "pages", "nearly"],
+        "properties": {
+          "state": {
+            "const": "ok"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SeoMetrics"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/SeoMetrics"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoDay"
+            }
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoRow"
+            }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoRow"
+            }
+          },
+          "nearly": {
+            "description": "Búsquedas en los puestos 5 a 20, de más a menos vistas: las que más ganan con una mejora.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoRow"
+            }
+          }
+        },
+        "description": "Google Search Console: la búsqueda web."
+      },
+      "SeoReach": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["clicks", "impressions"],
+        "properties": {
+          "clicks": {
+            "type": "number"
+          },
+          "impressions": {
+            "type": "number"
+          }
+        }
+      },
+      "SeoAi": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "totals", "previous", "pages"],
+        "properties": {
+          "state": {
+            "const": "ok"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SeoReach"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/SeoReach"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoRow"
+            }
+          }
+        },
+        "description": "Google Search Console: apariciones en las respuestas con IA de Google (AI Overviews y AI Mode). No hay puesto ni búsquedas."
+      },
+      "SeoVisits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sessions", "users", "keyEvents"],
+        "properties": {
+          "sessions": {
+            "type": "number"
+          },
+          "users": {
+            "type": "number"
+          },
+          "keyEvents": {
+            "type": "number"
+          }
+        }
+      },
+      "SeoSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "sessions", "keyEvents"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "keyEvents": {
+            "type": "number"
+          }
+        }
+      },
+      "SeoAnalytics": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["state", "totals", "previous", "channels", "assistants"],
+        "properties": {
+          "state": {
+            "const": "ok"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SeoVisits"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/SeoVisits"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoSource"
+            }
+          },
+          "assistants": {
+            "description": "Visitas que llegan desde asistentes de IA (ChatGPT, Perplexity, Claude…).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoSource"
+            }
+          }
+        },
+        "description": "Google Analytics."
+      },
+      "SeoBehavior": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "days",
+          "sessions",
+          "scrollDepth",
+          "deadClicks",
+          "rageClicks",
+          "quickBacks",
+          "scriptErrors"
+        ],
+        "properties": {
+          "state": {
+            "const": "ok"
+          },
+          "days": {
+            "type": "number",
+            "description": "Días que cubre: Clarity entrega tres como máximo."
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "scrollDepth": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Parte de la página que se llega a ver, de 0 a 100."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deadClicks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Porcentaje de visitas que pulsan algo que no responde."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rageClicks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Porcentaje de visitas que pulsan muchas veces seguidas."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quickBacks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Porcentaje de visitas que vuelven atrás enseguida."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scriptErrors": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Porcentaje de visitas con un error de la página."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Microsoft Clarity."
+      },
+      "SeoVital": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value", "rating"],
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "rating": {
+            "enum": ["good", "improve", "poor"]
+          }
+        }
+      },
+      "SeoSpeed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "url", "device", "checkedAt", "scores", "field", "lab", "fixes"],
+        "properties": {
+          "version": {
+            "const": "1"
+          },
+          "url": {
+            "type": "string"
+          },
+          "device": {
+            "enum": ["mobile", "desktop"]
+          },
+          "checkedAt": {
+            "type": "string"
+          },
+          "scores": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["performance", "accessibility", "bestPractices", "seo"],
+            "properties": {
+              "performance": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "accessibility": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bestPractices": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "seo": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "description": "De 0 a 100."
+          },
+          "field": {
+            "description": "Lo que vivieron los visitantes de Chrome en 28 días; null si Google aún no tiene datos.",
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["source", "lcp", "inp", "cls"],
+                "properties": {
+                  "source": {
+                    "enum": ["page", "origin"]
+                  },
+                  "lcp": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/SeoVital"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "inp": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/SeoVital"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cls": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/SeoVital"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lab": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lcp", "cls", "tbt"],
+            "properties": {
+              "lcp": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "description": "Milisegundos."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cls": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tbt": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "description": "Milisegundos."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "description": "La prueba de ahora mismo."
+          },
+          "fixes": {
+            "description": "Lo que falla, primero lo que más ayuda.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["title", "detail"],
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "enum": [
+              "invalid_request",
+              "forbidden",
+              "rate_limited",
+              "speed_off",
+              "speed_failed",
+              "temporarily_unavailable"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "panelToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token de cinco minutos que el CMS firma para quien usa el panel. Lleva en `seo` el sitio y sus propiedades (GET /api/platform/token?scope=seo)."
+      }
+    }
+  }
+}

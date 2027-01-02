@@ -292,6 +292,10 @@ services:
       REVIEWS_DAILY_LIMIT: ${REVIEWS_DAILY_LIMIT:-200}
       REVIEWS_GOOGLE_URL: ${REVIEWS_GOOGLE_URL:-}
       REVIEWS_TRIPADVISOR_URL: ${REVIEWS_TRIPADVISOR_URL:-}
+      # Resultados de SEO en el panel (docs/integraciones/seo.md). Cada fuente sin su clave, apagada.
+      GOOGLE_SERVICE_ACCOUNT: ${GOOGLE_SERVICE_ACCOUNT:-}
+      PAGESPEED_API_KEY: ${PAGESPEED_API_KEY:-}
+      CLARITY_API_TOKENS: ${CLARITY_API_TOKENS:-}
       # Observabilidad: nivel del registro (JSON por la salida estándar), token para leer /metrics
       # (sin él, la ruta no existe) y colector OTLP para las trazas (sin él, no se generan).
       LOG_LEVEL: ${LOG_LEVEL:-info}

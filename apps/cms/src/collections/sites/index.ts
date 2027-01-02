@@ -8,6 +8,7 @@ import { contact } from './tabs/contact.ts'
 import { footer } from './tabs/footer.ts'
 import { header } from './tabs/header.ts'
 import { identity } from './tabs/identity.ts'
+import { measurement } from './tabs/measurement.ts'
 import { menu } from './tabs/menu.ts'
 
 /** Un sitio es un mercado con su idioma, dominio, identidad, navegación y contenido propios. */
@@ -37,7 +38,12 @@ export const Sites: CollectionConfig = {
         ],
         errors.siteInUse,
       ),
+      // Lo que solo habla de la web del sitio se va con él.
+      async ({ req, id }) => {
+        for (const collection of ['crawls', 'missing-paths'] as const)
+          await req.payload.delete({ collection, req, overrideAccess: true, where: { site: { equals: id } } })
+      },
     ],
   },
-  fields: [{ type: 'tabs', tabs: [identity, menu, header, footer, contact] }],
+  fields: [{ type: 'tabs', tabs: [identity, menu, header, footer, contact, measurement] }],
 }

@@ -5,11 +5,11 @@ import { rememberSite } from '../shared/siteCookie'
 
 export type SiteOption = { id: number; name: string; locale: AdminLanguage }
 
-/** Pasa a trabajar en un sitio (o en todos, con `null`), con el panel en su idioma. */
+/** Pasa a trabajar en un sitio con el panel en su idioma. */
 export function useChooseSite() {
   const { i18n, switchLanguage } = useTranslation()
-  return async (site: SiteOption | null) => {
-    rememberSite(site?.id ?? null)
-    if (site && site.locale !== i18n.language) await switchLanguage?.(site.locale)
+  return async (site: SiteOption) => {
+    rememberSite(site.id)
+    if (site.locale !== i18n.language) await switchLanguage?.(site.locale)
   }
 }

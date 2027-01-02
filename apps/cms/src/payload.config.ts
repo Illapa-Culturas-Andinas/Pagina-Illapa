@@ -16,6 +16,8 @@ import { Categories } from './collections/categories/index.ts'
 import { Media } from './collections/media/index.ts'
 import { Pages } from './collections/pages/index.ts'
 import { Redirects } from './collections/redirects/index.ts'
+import { Crawls } from './collections/crawls/index.ts'
+import { MissingPaths } from './collections/missing-paths/index.ts'
 import { Settings } from './collections/settings/index.ts'
 import { Sites } from './collections/sites/index.ts'
 import { Templates } from './collections/templates/index.ts'
@@ -61,6 +63,7 @@ export default buildConfig({
         inquiries: { Component: '/admin/inquiries/Inquiries#InquiriesView', path: '/consultas' },
         claims: { Component: '/admin/claims/Claims#ClaimsView', path: '/reclamaciones' },
         keys: { Component: '/admin/keys/Keys#KeysView', path: '/claves-api' },
+        seo: { Component: '/admin/seo/Seo#SeoView', path: '/seo' },
         uses: { Component: '/admin/keys/Uses#UsesView', path: '/uso-api' },
         improve: { Component: '/admin/seo/Improve#ImproveView', path: '/mejorar-seo' },
         // Pública: es el destino del enlace de invitación (collections/users/invitation.ts).
@@ -71,7 +74,19 @@ export default buildConfig({
   },
   // El panel se muestra en el idioma del sitio activo.
   i18n: { fallbackLanguage: 'es', supportedLanguages: { es, en, pt }, translations: wording },
-  collections: [Pages, Categories, Templates, Media, Redirects, Users, Areas, Sites, Activity].map(withoutApiTab),
+  collections: [
+    Pages,
+    Categories,
+    Templates,
+    Media,
+    Redirects,
+    Users,
+    Areas,
+    Sites,
+    Crawls,
+    MissingPaths,
+    Activity,
+  ].map(withoutApiTab),
   globals: [Settings],
   // Publicación programada: el servidor revisa cada minuto si hay páginas por publicar.
   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }] },

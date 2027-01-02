@@ -4,6 +4,7 @@ import { hrefOf } from '../../../lib/site'
 import { externalProps } from '../../ui/action'
 import { Icon } from '../../ui/icon'
 import { logoSizes, Picture } from '../../ui/picture'
+import { MeasurementChoice } from '../measurement/measurement'
 import { SocialLinks } from '../social-links'
 import './footer.css'
 
@@ -72,6 +73,12 @@ export function Footer({ site, text }: { site: PublicSite; text: Messages }) {
         <SocialLinks social={site.social} label={text.follow} />
         <p>
           © {new Date().getFullYear()} {name}. {site.footer.legal ?? text.rights}
+          {site.measurement && (
+            <>
+              {' '}
+              <MeasurementChoice label={text.measurementTitle} />
+            </>
+          )}
         </p>
       </div>
     </footer>

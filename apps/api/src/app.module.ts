@@ -11,6 +11,7 @@ import { KeysModule } from './modules/keys/keys.module.js'
 import { LeadsModule } from './modules/leads/leads.module.js'
 import { OtmModule } from './modules/otm/otm.module.js'
 import { ReviewsModule } from './modules/reviews/reviews.module.js'
+import { SeoModule } from './modules/seo/seo.module.js'
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js'
 
 @Module({})
@@ -30,6 +31,7 @@ export class AppModule {
         ContentModule,
         LeadsModule,
         OtmModule,
+        SeoModule,
         DocsModule,
       ],
     }

@@ -22,6 +22,11 @@ export const es: Messages = {
   talk: '¿Hablamos?',
   whatsapp: 'Escribir por WhatsApp',
   whatsappHelp: '¿En qué puedo ayudarle hoy?',
+  measurementTitle: 'Cookies de medición',
+  measurementBody:
+    'Con su permiso usamos cookies para saber qué páginas se visitan y mejorar la web. No son de publicidad.',
+  accept: 'Aceptar',
+  reject: 'Rechazar',
   yourName: 'Nombre',
   yourEmail: 'Correo',
   message: 'Mensaje',

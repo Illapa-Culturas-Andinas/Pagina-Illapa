@@ -46,6 +46,7 @@ test('menú: el editor no ve lo que es del administrador', () => {
   const editor = menu({ isAdmin: false, usesApi: false, collections: content, globals: [] })
   assert.deepEqual(ids(editor), [
     'home',
+    'results',
     'pages',
     'improve',
     'categories',
@@ -55,6 +56,7 @@ test('menú: el editor no ve lo que es del administrador', () => {
     'redirects',
   ])
   assert.ok(editor.every(group => group.items.length))
+  assert.ok(!ids(menu({ site: null })).includes('results'), 'los resultados son de un sitio')
 
   const lead = menu({ isAdmin: false, usesApi: false, collections: [...content, entity('users')], globals: [] })
   assert.deepEqual(ids(lead), [...ids(editor), 'users'], 'un jefe de área ve además a su equipo')

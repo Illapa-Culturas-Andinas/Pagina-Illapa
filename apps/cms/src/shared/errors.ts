@@ -8,6 +8,9 @@ export const errors = {
     'You do not have access to that site.',
     'Você não tem acesso a esse site.',
   ),
+  measurementShape: (example: string) =>
+    l(`Debe tener esta forma: ${example}`, `It must look like this: ${example}`, `Deve ter este formato: ${example}`),
+  crawlShape: l('El informe no es válido.', 'The report is not valid.', 'O relatório não é válido.'),
   reservedSlug: l(
     'Ese nombre está reservado por la web.',
     'That name is reserved by the website.',

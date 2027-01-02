@@ -32,7 +32,7 @@ export function SiteSelector() {
         if (cancelled) return
         setSites(docs)
         const chosen = cookieSite(document.cookie)
-        // El editor siempre trabaja en uno de sus sitios; el administrador puede verlos todos.
+        // El editor siempre trabaja en uno de sus sitios; el administrador lo elige en Inicio.
         const current = docs.find(site => site.id === chosen) ?? (isAdmin ? null : (docs[0] ?? null))
         setActive(current?.id ?? null)
         if (current && current.id !== chosen) rememberSite(current.id)
@@ -47,14 +47,15 @@ export function SiteSelector() {
   if (!user || !sites.length) return null
 
   async function choose(value: string) {
-    const site = sites.find(item => String(item.id) === value) ?? null
-    setActive(site?.id ?? null)
+    const site = sites.find(item => String(item.id) === value)
+    if (!site) return
+    setActive(site.id)
     await chooseSite(site)
     // Un documento abierto pertenece al sitio anterior: se vuelve a su listado. La ficha del sitio
     // («Menú, pie y contacto») pasa a la del sitio elegido.
     const [, list, collection] =
       /^(\/admin\/collections\/(pages|categories|redirects|sites))\/.+/.exec(pathname ?? '') ?? []
-    if (list) router.push(collection === 'sites' && site ? `${list}/${site.id}` : list)
+    if (list) router.push(collection === 'sites' ? `${list}/${site.id}` : list)
     router.refresh()
   }
 
@@ -62,7 +63,12 @@ export function SiteSelector() {
     <label className="cms-site">
       <span>{text.activeSite}</span>
       <select value={active ?? ''} onChange={event => void choose(event.target.value)}>
-        {isAdmin && <option value="">{text.allSites}</option>}
+        {/* Solo mientras el administrador no ha elegido: no se puede volver a «ninguno». */}
+        {active === null && (
+          <option value="" disabled>
+            {text.pickSite}
+          </option>
+        )}
         {sites.map(site => (
           <option key={site.id} value={site.id}>
             {site.name}

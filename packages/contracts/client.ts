@@ -6,6 +6,7 @@ import type { components as IntegrationComponents, paths as IntegrationPaths } f
 import type { components as KeyComponents, paths as KeyPaths } from './generated/keys-v1.js'
 import type { components as OtmComponents, paths as OtmPaths } from './generated/otm-v1.js'
 import type { components as ReviewComponents, paths as ReviewPaths } from './generated/reviews-v1.js'
+import type { components as SeoComponents, paths as SeoPaths } from './generated/seo-v1.js'
 import type { paths as WebhookPaths } from './generated/webhooks-v1.js'
 
 /** Todas las rutas de la API de la plataforma, tal como las describen sus contratos OpenAPI. */
@@ -16,7 +17,8 @@ export type ApiPaths = InquiryPaths &
   ReviewPaths &
   IntegrationPaths &
   KeyPaths &
-  OtmPaths
+  OtmPaths &
+  SeoPaths
 
 /** Lo que el asistente propone para el SEO de una página, para revisar. */
 export type SeoProposal = AssistantComponents['schemas']['SeoProposal']
@@ -38,6 +40,25 @@ export type KeySignal = KeyComponents['schemas']['KeySignal']
 /** Itinerarios del OTM tal como los lee el panel en `/v1/otm/itineraries`. */
 export type OtmItinerariesPage = OtmComponents['schemas']['ItinerariesPage']
 export type OtmItinerary = OtmComponents['schemas']['OtmItinerary']
+
+/** Resultados de un sitio en los buscadores, tal como los lee el panel en `/v1/seo`. */
+export type Seo = SeoComponents['schemas']
+
+/**
+ * Qué puede leer de un sitio quien usa el panel. Lo firma el CMS dentro del token (`seo`), a partir de la
+ * ficha del sitio: la API no acepta otra propiedad ni otra dirección.
+ */
+export interface SeoGrant {
+  siteId: string
+  /** Dirección pública del sitio: la velocidad solo se mide en sus páginas. */
+  url: string
+  /** Dirección de la que se leen los resultados, si aún es otra (la web anterior). Por defecto, `url`. */
+  measured?: string
+  /** Propiedad de Search Console (`sc-domain:acme.example` o `https://www.acme.example/`). */
+  searchConsole?: string
+  /** Número de la propiedad de Google Analytics 4. */
+  analytics?: string
+}
 
 /**
  * Cliente de la API de la plataforma. Es el único: la web y el panel lo usan en vez de escribir

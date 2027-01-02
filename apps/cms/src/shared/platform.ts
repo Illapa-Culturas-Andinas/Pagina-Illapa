@@ -1,10 +1,11 @@
-import { platformApi, type PlatformApi } from '@platform/contracts/client'
+import { platformApi, type PlatformApi, type SeoGrant } from '@platform/contracts/client'
 import { withoutTrailingSlash } from '@platform/kernel/env'
 import { apiAudience, apiTokenSeconds, signToken } from '@platform/kernel/token'
 import type { Endpoint } from 'payload'
 import { delegationToken } from '../assistant/delegation.ts'
 import { apiAccess } from './access.ts'
 import { json } from './http.ts'
+import { seoGrant, seoSite } from './seo.ts'
 
 /**
  * Relación del CMS con la API de la plataforma (consultas, libro de reclamaciones). Los datos
@@ -13,11 +14,16 @@ import { json } from './http.ts'
  */
 type PanelUser = { id: number | string; role?: string | null; name?: string | null }
 
-/**
- * Token de la API para quien usa el panel; `null` si falta el secreto compartido. `cms` es el
- * permiso que la API pasa al asistente para que actúe en el CMS en nombre de esa persona.
- */
-export function platformToken(user: PanelUser, cms?: string): string | null {
+/** Lo que un token permite además de identificar a la persona. */
+type Extra = {
+  /** El permiso que la API pasa al asistente para que actúe en el CMS en nombre de esa persona. */
+  cms?: string
+  /** El sitio cuyos resultados puede leer. */
+  seo?: SeoGrant
+}
+
+/** Token de la API para quien usa el panel; `null` si falta el secreto compartido. */
+export function platformToken(user: PanelUser, extra: Extra = {}): string | null {
   const secret = process.env.PLATFORM_TOKEN_SECRET ?? ''
   if (secret.length < 32) return null
   // Para la API solo hay administradores y el resto: un jefe de área no ve consultas ni reclamaciones.
@@ -28,7 +34,7 @@ export function platformToken(user: PanelUser, cms?: string): string | null {
     role,
     // Un programador gestiona sus propias claves de la API, con su nombre a la vista del administrador.
     ...(apiAccess(user) === 'own' ? { api: 'own', name: user.name ?? '' } : {}),
-    ...(cms ? { cms } : {}),
+    ...extra,
   }
   return signToken(claims, secret, apiTokenSeconds)
 }
@@ -37,9 +43,9 @@ export function platformToken(user: PanelUser, cms?: string): string | null {
 export const apiPublicUrl = () => withoutTrailingSlash(process.env.API_PUBLIC_URL ?? '') || null
 
 /** La API vista desde el servidor del CMS, en nombre de quien abre la vista; `null` si no está configurada. */
-export function panelApi(user: PanelUser): PlatformApi | null {
+export function panelApi(user: PanelUser, extra?: Extra): PlatformApi | null {
   const base = withoutTrailingSlash(process.env.PLATFORM_API_URL ?? '')
-  const token = platformToken(user)
+  const token = platformToken(user, extra)
   return base && token ? platformApi(base, { token: () => token }) : null
 }
 
@@ -58,17 +64,21 @@ export async function listFromApi<Item>(
 
 /**
  * GET /api/platform/token — el token de la API de quien tiene la sesión abierta.
- * Con `?scope=assistant` incluye el permiso del asistente para esa sesión.
+ * Con `?scope=assistant` incluye el permiso del asistente para esa sesión; con `?scope=seo`, el de
+ * leer los resultados del sitio activo.
  */
 const token: Endpoint = {
   path: '/platform/token',
   method: 'get',
-  handler: req => {
+  handler: async req => {
     if (!req.user) return json({ error: 'unauthorized' }, 401)
-    const forAssistant = req.searchParams.get('scope') === 'assistant'
+    const scope = req.searchParams.get('scope')
+    const forAssistant = scope === 'assistant'
     const cms = forAssistant ? delegationToken(req) : null
     if (forAssistant && !cms) return json({ error: 'unauthorized' }, 401)
-    const value = platformToken(req.user, cms ?? undefined)
+    const site = scope === 'seo' ? await seoSite(req) : null
+    if (scope === 'seo' && !site) return json({ error: 'unauthorized' }, 401)
+    const value = platformToken(req.user, { ...(cms && { cms }), ...(site && { seo: seoGrant(site) }) })
     return value ? json({ token: value, expiresIn: apiTokenSeconds }) : json({ error: 'platform_off' }, 503)
   },
 }
