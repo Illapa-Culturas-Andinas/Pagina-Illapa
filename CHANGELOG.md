@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Áreas de la empresa en el panel: las personas se reparten en grupos (Marketing, Ventas, Desarrollo y los que se creen) y cada jefe de área añade y gestiona a sus propios editores, solo en los sitios de su área (`docs/MANUAL.md`).
 - Las imágenes se ajustan solas a cada plantilla: al subir una foto, el CMS hace un recorte por cada forma (portada, tarjeta, vertical y cuadrada), sin deformarla, y cada pantalla baja el suyo. El panel dice la medida ideal junto a cada campo, enseña cómo queda y avisa si la foto es pequeña. En portadas y llamadas a la acción se puede poner otra foto para el móvil.
 - El nombre de la imagen en la URL de cada mercado está al principio de su ficha, con la dirección completa debajo.
 - Corregido: «Editar imagen» fallaba con las imágenes que ya están en el servicio de imágenes.

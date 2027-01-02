@@ -73,6 +73,7 @@ export interface Config {
     media: Media;
     redirects: Redirect;
     users: User;
+    areas: Area;
     sites: Site;
     activity: Activity;
     'payload-kv': PayloadKv;
@@ -81,7 +82,11 @@ export interface Config {
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    areas: {
+      people: 'users';
+    };
+  };
   collectionsSelect: {
     pages: PagesSelect<false> | PagesSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
@@ -89,6 +94,7 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    areas: AreasSelect<false> | AreasSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -919,9 +925,13 @@ export interface User {
   pendingEmailOwn?: boolean | null;
   name: string;
   /**
-   * Administrators manage the whole platform; only the main administrator can change or delete another one. Editors create and publish content on their assigned sites.
+   * Editor: creates and publishes content. Area manager: also adds and manages the editors of their area. Global administrator: manages the whole platform.
    */
-  role: 'admin' | 'editor';
+  role: 'admin' | 'lead' | 'editor';
+  /**
+   * The company group this person belongs to. It decides which sites they can work on and who manages them.
+   */
+  area?: (number | null) | Area;
   /**
    * The only account that manages the other administrators. Nobody can delete it.
    */
@@ -932,7 +942,7 @@ export interface User {
    */
   emailVerifiedAt?: string | null;
   /**
-   * Sites this editor can work on.
+   * Sites this person can work on. Leave it empty for every site of their area.
    */
   sites?: (number | Site)[] | null;
   totpSecret?: string | null;
@@ -957,6 +967,31 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * The company groups that use the panel. Open an area to see its people and add more; each area manager can add their own editors.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "areas".
+ */
+export interface Area {
+  id: number;
+  name: string;
+  /**
+   * Where this area works. Its manager can only give access to these sites; if you remove one, its people stop seeing it.
+   */
+  sites: (number | Site)[];
+  /**
+   * Tick it only for areas that connect other programs to the platform through the API.
+   */
+  usesApi?: boolean | null;
+  people?: {
+    docs?: (number | User)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -987,7 +1022,7 @@ export interface Site {
    */
   taxId?: string | null;
   /**
-   * With this policy, editors mark a page as "Ready for review" and an administrator publishes it.
+   * With this policy, editors mark a page as "Ready for review" and their area manager or an administrator publishes it.
    */
   requireReview?: boolean | null;
   logo?: (number | null) | Media;
@@ -1262,6 +1297,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'areas';
+        value: number | Area;
       } | null)
     | ({
         relationTo: 'sites';
@@ -1934,6 +1973,7 @@ export interface UsersSelect<T extends boolean = true> {
   pendingEmailOwn?: T;
   name?: T;
   role?: T;
+  area?: T;
   principal?: T;
   principalSource?: T;
   emailVerifiedAt?: T;
@@ -1958,6 +1998,18 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "areas_select".
+ */
+export interface AreasSelect<T extends boolean = true> {
+  name?: T;
+  sites?: T;
+  usesApi?: T;
+  people?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

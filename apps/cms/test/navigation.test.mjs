@@ -18,7 +18,7 @@ const menu = options =>
       { id: 9, key: 'blog' },
     ],
     categories: [],
-    collections: [...content, entity('users')],
+    collections: [...content, entity('areas'), entity('users')],
     globals: [entity('settings')],
     ...options,
   })
@@ -27,7 +27,7 @@ const params = url => new URLSearchParams(url.split('?')[1] ?? '')
 
 test('menú: el editor no ve lo que es del administrador', () => {
   const admin = ids(menu())
-  for (const id of ['inquiries', 'claims', 'sites', 'users', 'keys', 'global-settings'])
+  for (const id of ['inquiries', 'claims', 'sites', 'areas', 'users', 'keys', 'global-settings'])
     assert.ok(admin.includes(id), id)
   const editor = menu({ isAdmin: false, collections: content, globals: [] })
   assert.deepEqual(ids(editor), [
@@ -42,6 +42,10 @@ test('menú: el editor no ve lo que es del administrador', () => {
     'redirects',
   ])
   assert.ok(editor.every(group => group.items.length))
+
+  const lead = menu({ isAdmin: false, collections: [...content, entity('users')], globals: [] })
+  assert.deepEqual(ids(lead), [...ids(editor), 'users'], 'un jefe de área ve además a su equipo')
+  assert.equal(lead.at(-1).items[0].label, 'Mi equipo')
 })
 
 test('menú: solo enlaza lo que existe y nada visible queda sin entrada', () => {

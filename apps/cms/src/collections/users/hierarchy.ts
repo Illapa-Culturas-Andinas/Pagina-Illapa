@@ -1,8 +1,15 @@
-import type { Access, CollectionBeforeChangeHook, CollectionBeforeDeleteHook, Payload, PayloadRequest } from 'payload'
+import type {
+  Access,
+  CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
+  Payload,
+  PayloadRequest,
+  Where,
+} from 'payload'
 import { APIError } from 'payload'
 import { randomBytes } from 'node:crypto'
 import { readSmtp } from '@platform/kernel/smtp'
-import { isAdmin } from '../../shared/access.ts'
+import { type Account, isAdmin, isPrincipal, ledArea, managesPeople } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { say } from '../../shared/i18n.ts'
 import { invite } from './invitation.ts'
@@ -10,31 +17,41 @@ import { invite } from './invitation.ts'
 /**
  * Quién manda sobre qué cuentas. Hay un solo administrador principal: gestiona todas y nadie más
  * lo toca. Los demás administradores crean cuentas de cualquier rol, pero solo modifican y eliminan
- * las de los editores (y su propia ficha). Ser el principal no se concede desde el panel: lo es la
+ * las de jefes de área y editores (y su propia ficha). El jefe de área ve a las personas de la suya, y
+ * da de alta, modifica y elimina a sus editores (area.ts). Ser el principal no se concede desde el panel: lo es la
  * primera cuenta de la plataforma o la que diga `PRINCIPAL_ADMIN_EMAIL`.
  */
-type Account = { id: number | string; role?: 'admin' | 'editor' | null; principal?: boolean | null }
 const account = (req: PayloadRequest) => req.user as Account | null
 
-export const isPrincipal = (user: Account | null | undefined) => isAdmin(user) && Boolean(user?.principal)
+/** Las cuentas que dependen de `user`, sin contar la suya: lo mismo que `outranks`, como filtro. */
+function subordinates(user: Account | null): true | false | Where {
+  if (isPrincipal(user)) return true
+  if (isAdmin(user)) return { role: { in: ['lead', 'editor'] } }
+  const area = ledArea(user)
+  return area !== null && { and: [{ role: { equals: 'editor' } }, { area: { equals: area } }] }
+}
 
-/** Si `actor` puede cambiar los accesos de `target` (contraseña, dos pasos), siendo otra persona. */
-export const outranks = (actor: Account | null, target: Account) =>
-  isPrincipal(actor) || (isAdmin(actor) && target.role === 'editor')
+const orSelf = (user: Account, others: true | false | Where) => {
+  const self = { id: { equals: user.id } }
+  return typeof others === 'boolean' ? others || self : { or: [others, self] }
+}
+
+export const createAccount: Access = ({ req }) => managesPeople(account(req))
+
+/** El jefe ve a todas las personas de su área, también a otros jefes. */
+export const readAccount: Access = ({ req }) => {
+  const user = account(req)
+  if (!user) return false
+  const area = ledArea(user)
+  return orSelf(user, isAdmin(user) || (area !== null && { area: { equals: area } }))
+}
 
 export const updateAccount: Access = ({ req }) => {
   const user = account(req)
-  if (!user) return false
-  if (isPrincipal(user)) return true
-  const self = { id: { equals: user.id } }
-  return isAdmin(user) ? { or: [{ role: { equals: 'editor' } }, self] } : self
+  return user ? orSelf(user, subordinates(user)) : false
 }
 
-export const deleteAccount: Access = ({ req }) => {
-  const user = account(req)
-  if (isPrincipal(user)) return true
-  return isAdmin(user) ? { role: { equals: 'editor' } } : false
-}
+export const deleteAccount: Access = ({ req }) => subordinates(account(req))
 
 /** Ni con permisos de sistema se elimina al principal: la plataforma se quedaría sin dueño. */
 export const protectAccounts: CollectionBeforeDeleteHook = async ({ id, req }) => {

@@ -1,19 +1,33 @@
-import { APIError, type CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig, type FieldAccess } from 'payload'
 import { assistantStrategy } from '../../assistant/delegation.ts'
-import { adminField, adminOnly, isAdmin, selfOrAdmin } from '../../shared/access.ts'
+import { type Account, adminField, isAdmin, ledArea, managesPeople, siteIds } from '../../shared/access.ts'
 import { brandName } from '../../shared/brand.ts'
 import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
 import { limitAttempts } from '../../shared/rateLimit.ts'
+import { eligibleSites, fitArea } from './area.ts'
 import { emailChangeEndpoints, emailFields, emailOnlyByLink } from './emailChange.ts'
-import { assignPrincipal, deleteAccount, protectAccounts, updateAccount } from './hierarchy.ts'
+import {
+  assignPrincipal,
+  createAccount,
+  deleteAccount,
+  protectAccounts,
+  readAccount,
+  updateAccount,
+} from './hierarchy.ts'
 import { discardPassword, invitationEndpoints, inviteAccount, ownPasswordOnly, passwordLink } from './invitation.ts'
 import { checkMailDomain, requireMailboxProof } from './mailbox.ts'
 import { noteMailboxProof, requireSecondStep, twoFactorEndpoints, twoFactorFields } from './twoFactor.ts'
 
 const activity = tracked('users')
 const minPasswordLength = 12
+
+const asAccount = (user: unknown) => user as Account | null
+
+/** Los sitios los reparte quien gestiona a la persona, nunca ella misma. */
+const givesSites: FieldAccess = ({ req, id }) =>
+  managesPeople(asAccount(req.user)) && (isAdmin(req.user) || String(req.user?.id) !== String(id))
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -38,17 +52,17 @@ export const Users: CollectionConfig = {
   endpoints: [...twoFactorEndpoints, ...invitationEndpoints, ...emailChangeEndpoints],
   admin: {
     useAsTitle: 'email',
-    // El editor llega a su propia cuenta desde el avatar; la gestión de usuarios es del administrador.
-    hidden: ({ user }) => !isAdmin(user as Parameters<typeof isAdmin>[0]),
-    defaultColumns: ['name', 'email', 'role', 'principal', 'emailVerifiedAt', 'sites'],
+    // El editor llega a su propia cuenta desde el avatar; aquí entran quienes gestionan a otras personas.
+    hidden: ({ user }) => !managesPeople(user as unknown as Account | null),
+    defaultColumns: ['name', 'email', 'role', 'area', 'emailVerifiedAt', 'sites'],
     listSearchableFields: ['name', 'email'],
     group: l('Administración', 'Administration', 'Administração'),
     components: { afterList: ['/admin/activity/ActivityPanel#ActivityPanel'] },
   },
   access: {
     admin: ({ req }) => Boolean(req.user),
-    read: selfOrAdmin,
-    create: adminOnly,
+    read: readAccount,
+    create: createAccount,
     update: updateAccount,
     delete: deleteAccount,
     unlock: updateAccount,
@@ -66,6 +80,7 @@ export const Users: CollectionConfig = {
           throw new APIError(say(req, errors.passwordLength(minPasswordLength)), 400)
         return data
       },
+      fitArea,
       ownPasswordOnly,
       emailOnlyByLink,
       checkMailDomain(),
@@ -87,15 +102,36 @@ export const Users: CollectionConfig = {
       saveToJWT: true,
       options: [
         { value: 'admin', label: l('Administrador global', 'Global administrator', 'Administrador global') },
+        { value: 'lead', label: l('Jefe de área', 'Area manager', 'Chefe de área') },
         { value: 'editor', label: l('Editor', 'Editor', 'Editor') },
       ],
       // Nadie cambia su propio rol: lo hace otro administrador.
       access: { create: adminField, update: ({ req, id }) => isAdmin(req.user) && String(req.user?.id) !== String(id) },
       admin: {
         description: l(
-          'El administrador gestiona toda la plataforma; a otro administrador solo lo modifica o elimina el principal. El editor crea y publica contenido en los sitios que tenga asignados.',
-          'Administrators manage the whole platform; only the main administrator can change or delete another one. Editors create and publish content on their assigned sites.',
-          'O administrador gerencia toda a plataforma; só o principal altera ou exclui outro administrador. O editor cria e publica conteúdo nos sites atribuídos.',
+          'Editor: crea y publica contenido. Jefe de área: además añade y gestiona a los editores de su área. Administrador global: gestiona toda la plataforma.',
+          'Editor: creates and publishes content. Area manager: also adds and manages the editors of their area. Global administrator: manages the whole platform.',
+          'Editor: cria e publica conteúdo. Chefe de área: também adiciona e gerencia os editores da sua área. Administrador global: gerencia toda a plataforma.',
+        ),
+      },
+    },
+    {
+      name: 'area',
+      label: l('Área', 'Area', 'Área'),
+      type: 'relationship',
+      relationTo: 'areas',
+      index: true,
+      access: { create: adminField, update: adminField },
+      admin: {
+        allowCreate: false,
+        allowEdit: false,
+        // Lo que da de alta un jefe es de su área: no tiene nada que elegir.
+        condition: (data, _, { operation, user }) =>
+          data?.role !== 'admin' && (operation === 'update' || isAdmin(asAccount(user))),
+        description: l(
+          'El grupo de la empresa al que pertenece. Decide en qué sitios puede trabajar y quién es su jefe.',
+          'The company group this person belongs to. It decides which sites they can work on and who manages them.',
+          'O grupo da empresa a que pertence. Decide em quais sites pode trabalhar e quem é o seu chefe.',
         ),
       },
     },
@@ -146,13 +182,16 @@ export const Users: CollectionConfig = {
       relationTo: 'sites',
       hasMany: true,
       saveToJWT: true,
-      access: { create: adminField, update: adminField },
+      access: { create: givesSites, update: givesSites },
+      filterOptions: eligibleSites,
       admin: {
-        condition: data => data?.role !== 'admin',
+        // El jefe trabaja en todos los de su área; y si su área tiene uno solo, no hay nada que elegir.
+        condition: (data, _, { user }) =>
+          data?.role === 'editor' && !(ledArea(asAccount(user)) !== null && siteIds(asAccount(user)).length < 2),
         description: l(
-          'Sitios donde este editor puede trabajar.',
-          'Sites this editor can work on.',
-          'Sites em que este editor pode trabalhar.',
+          'Sitios donde esta persona puede trabajar. Si lo deja vacío, todos los de su área.',
+          'Sites this person can work on. Leave it empty for every site of their area.',
+          'Sites em que esta pessoa pode trabalhar. Se deixar vazio, todos os da sua área.',
         ),
       },
     },

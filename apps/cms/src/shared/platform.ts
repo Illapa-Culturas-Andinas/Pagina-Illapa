@@ -19,7 +19,9 @@ type PanelUser = { id: number | string; role?: string | null }
 export function platformToken(user: PanelUser, cms?: string): string | null {
   const secret = process.env.PLATFORM_TOKEN_SECRET ?? ''
   if (secret.length < 32) return null
-  const claims = { aud: apiAudience, sub: String(user.id), role: user.role ?? 'editor', ...(cms ? { cms } : {}) }
+  // Para la API solo hay administradores y el resto: un jefe de área no ve consultas ni reclamaciones.
+  const role = user.role === 'admin' ? 'admin' : 'editor'
+  const claims = { aud: apiAudience, sub: String(user.id), role, ...(cms ? { cms } : {}) }
   return signToken(claims, secret, apiTokenSeconds)
 }
 

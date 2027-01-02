@@ -10,12 +10,12 @@ import {
   type PayloadRequest,
 } from 'payload'
 import { brandName } from '../../shared/brand.ts'
+import { outranks } from '../../shared/access.ts'
 import { errors } from '../../shared/errors.ts'
 import { json } from '../../shared/http.ts'
 import { say } from '../../shared/i18n.ts'
 import { unseal, verifyTotp } from '../../shared/totp.ts'
 import { checkCode } from './emailCode.ts'
-import { outranks } from './hierarchy.ts'
 import { passwordLink, sendMessage, writeAccount } from './invitation.ts'
 import { changesEmail, receivesMail } from './mailbox.ts'
 

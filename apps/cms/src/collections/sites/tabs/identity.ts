@@ -120,9 +120,9 @@ export const identity: Tab = {
       ),
       admin: {
         description: l(
-          'Con esta política, el editor marca su página como «Lista para revisar» y un administrador la publica.',
-          'With this policy, editors mark a page as "Ready for review" and an administrator publishes it.',
-          'Com esta política, o editor marca a página como «Pronta para revisão» e um administrador a publica.',
+          'Con esta política, el editor marca su página como «Lista para revisar» y su jefe de área o un administrador la publica.',
+          'With this policy, editors mark a page as "Ready for review" and their area manager or an administrator publishes it.',
+          'Com esta política, o editor marca a página como «Pronta para revisão» e o chefe de área ou um administrador a publica.',
         ),
       },
     },

@@ -1,6 +1,7 @@
 'use client'
 import { useAuth, useDocumentInfo, useFormFields, useTranslation } from '@payloadcms/ui'
 import { useEffect, useState } from 'react'
+import { type Account, outranks } from '../../shared/access'
 import { messagesFor } from '../shared/messages'
 
 type Setup = { secret: string; uri: string }
@@ -27,7 +28,7 @@ async function post(path: string, body?: unknown): Promise<{ ok: boolean; body: 
 /**
  * Verificación en dos pasos, en la ficha de la cuenta. Cada persona activa o desactiva la suya, con
  * una aplicación o por correo;
- * un administrador puede restablecer la de otra cuenta, sin ver nunca su clave.
+ * quien manda sobre otra cuenta puede restablecer la de otra cuenta, sin ver nunca su clave.
  */
 export function TwoFactor() {
   const { id } = useDocumentInfo()
@@ -35,7 +36,8 @@ export function TwoFactor() {
   const { i18n } = useTranslation()
   const text = messagesFor(i18n.language)
   const saved = useFormFields(([fields]) => Boolean(fields.totpEnabled?.value))
-  const role = useFormFields(([fields]) => fields.role?.value)
+  const role = useFormFields(([fields]) => fields.role?.value) as Account['role']
+  const area = useFormFields(([fields]) => fields.area?.value) as Account['area']
   const savedEmail = useFormFields(([fields]) => Boolean(fields.emailCodeEnabled?.value))
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [byEmail, setByEmail] = useState<boolean | null>(null)
@@ -59,8 +61,8 @@ export function TwoFactor() {
   const chosen = byEmail ?? savedEmail
   // Con las dos activas manda la aplicación; si es obligatoria, sin aplicación el código llega por correo.
   const emailActive = !active && (chosen || (own && email.required))
-  // La de un editor la restablece un administrador; la de un administrador, solo el principal.
-  const canReset = user.role === 'admin' && (user.principal || role === 'editor')
+  // La restablece quien manda sobre esa cuenta.
+  const canReset = outranks(user as unknown as Account, { role, area })
   if (!own && !(canReset && (active || chosen))) return null
 
   async function run(path: string, body?: unknown) {
