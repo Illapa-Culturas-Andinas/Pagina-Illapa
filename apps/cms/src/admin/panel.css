@@ -1627,3 +1627,159 @@ form:has(.cms-invitation--other) #change-password {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* SEO: vista previa de Google y propuesta de la IA en la ficha, y lista de páginas por mejorar. */
+.cms-seo {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--theme-elevation-100);
+  border-radius: var(--style-radius-m);
+}
+.cms-seo h4,
+.cms-proposal h4 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.cms-seo__google {
+  max-width: 38rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--style-radius-m);
+  background: var(--theme-elevation-50);
+  overflow-wrap: anywhere;
+}
+.cms-seo__google strong {
+  display: block;
+  color: var(--cms-brand);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.cms-seo__google p {
+  margin: 0;
+}
+.cms-seo__google small,
+.cms-proposal small {
+  color: var(--theme-elevation-600);
+  font-size: 0.8125rem;
+}
+.cms-seo__ask .btn__content,
+.cms-seo__ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cms-proposal {
+  display: grid;
+  gap: 1rem;
+  max-width: 46rem;
+  margin-top: 1rem;
+}
+.cms-proposal label,
+.cms-improve__bar label,
+.cms-improve__sign label[data-check] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cms-proposal__field label {
+  font-weight: 600;
+}
+.cms-proposal :is(textarea, input[type='text']),
+.cms-improve__sign input[type='text'] {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-input-bg);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.cms-proposal fieldset {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cms-proposal legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+.cms-proposal__question {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem;
+  align-items: start;
+}
+.cms-proposal__question > div {
+  display: grid;
+  gap: 0.25rem;
+}
+.cms-proposal [data-over='true'] {
+  color: var(--theme-error-500);
+  font-weight: 600;
+}
+.cms-proposal__actions,
+.cms-improve__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.cms-proposal__actions .btn,
+.cms-improve .btn {
+  margin: 0;
+}
+.cms-improve .cms-filters a:last-child {
+  margin-inline-start: 0;
+}
+.cms-improve .cms-filters {
+  align-items: center;
+  margin-block: 0.5rem 1rem;
+}
+.cms-improve .cms-inquiries__list {
+  max-width: 64rem;
+}
+.cms-improve .cms-proposal li {
+  padding: 0;
+  border: 0;
+}
+.cms-improve .cms-improve__missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.cms-improve .cms-inquiries__list .cms-improve__missing li {
+  padding: 0.125rem 0.625rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--theme-warning-100);
+  color: var(--theme-warning-800);
+  font-size: 0.8125rem;
+}
+.cms-improve .cms-inquiries__list .cms-improve__missing li[data-note] {
+  background: var(--theme-elevation-100);
+  color: var(--theme-elevation-700);
+}
+.cms-improve__sign {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem 1rem;
+  max-width: 64rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: var(--style-radius-m);
+  background: var(--theme-elevation-50);
+}
+.cms-improve__sign > p,
+.cms-improve__sign label[data-check] {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.cms-improve__sign .btn {
+  justify-self: start;
+}

@@ -98,7 +98,9 @@ export const copyToSite: Endpoint = {
         components,
         excerpt: source.excerpt,
         image: idOf(source.image),
-        seo: withoutIds(source.seo),
+        // Cada mercado busca con sus palabras: la búsqueda principal no se copia.
+        seo: { ...withoutIds(source.seo), keyword: null },
+        teamNotes: source.teamNotes,
         translationKey,
         _status: 'draft',
       } as RequiredDataFromCollectionSlug<'pages'>,

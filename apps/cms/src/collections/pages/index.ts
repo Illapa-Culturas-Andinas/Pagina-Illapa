@@ -160,6 +160,19 @@ export const Pages: CollectionConfig = {
               type: 'group',
               fields: [
                 {
+                  name: 'keyword',
+                  label: l('Búsqueda principal', 'Main search', 'Busca principal'),
+                  type: 'text',
+                  maxLength: 120,
+                  admin: {
+                    description: l(
+                      'Lo que escribiría en Google quien debería llegar a esta página. No se publica: guía los textos y los avisos.',
+                      'What the people who should land on this page would type on Google. Not published: it guides the texts and the checks.',
+                      'O que digitaria no Google quem deveria chegar a esta página. Não é publicado: orienta os textos e os avisos.',
+                    ),
+                  },
+                },
+                {
                   name: 'title',
                   label: l('Título para buscadores', 'Search title', 'Título para buscadores'),
                   type: 'text',
@@ -192,7 +205,26 @@ export const Pages: CollectionConfig = {
                   type: 'checkbox',
                   defaultValue: false,
                 },
+                {
+                  name: 'helper',
+                  type: 'ui',
+                  admin: { components: { Field: '/admin/seo/SeoHelper#SeoHelper' } },
+                },
               ],
+            },
+            {
+              name: 'teamNotes',
+              label: l('Lo que sabe el equipo', 'What the team knows', 'O que a equipe sabe'),
+              type: 'textarea',
+              maxLength: 6000,
+              admin: {
+                rows: 6,
+                description: l(
+                  'Para guías, ventas y marketing: experiencia de primera mano, consejos y preguntas que hacen los clientes. No se publica; la IA lo usa para escribir con datos reales. No ponga datos personales de clientes.',
+                  'For guides, sales and marketing: first-hand experience, tips and questions clients ask. Not published; the AI uses it to write with real facts. Leave out clients’ personal data.',
+                  'Para guias, vendas e marketing: experiência própria, dicas e perguntas que os clientes fazem. Não é publicado; a IA usa para escrever com dados reais. Não inclua dados pessoais de clientes.',
+                ),
+              },
             },
           ],
         },

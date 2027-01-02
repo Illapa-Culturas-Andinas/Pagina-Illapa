@@ -5,11 +5,11 @@ El chat del panel (barra derecha, botón **Asistente**) y las propuestas en los 
 ## Cómo funciona
 
 1. El panel pide al CMS un token de minutos para el asistente (`GET /api/platform/token?scope=assistant`).
-2. Con él llama a la API (`/v1/assistant/conversations` para el chat y `/v1/assistant/suggestions` para los campos; contrato `packages/contracts/assistant-v1.openapi.json`, código en `apps/api/src/modules/assistant`).
+2. Con él llama a la API (`/v1/assistant/conversations` para el chat y `/v1/assistant/suggestions` para los campos y `/v1/assistant/seo` para el SEO de una página entera; contrato `packages/contracts/assistant-v1.openapi.json`, código en `apps/api/src/modules/assistant`).
 3. La API anota la petición **antes** de enviarla (quién, qué acción, sobre qué conversación y página) y la reenvía al agente. Al terminar anota el resultado: estado, duración y si se guardó un borrador.
 4. El agente lee y edita páginas en el CMS con un permiso delegado (`apps/cms/src/assistant/delegation.ts`), nunca con la sesión de la persona.
 
-Una sugerencia para un campo no pasa por el paso 4: el panel envía el texto del campo y los demás textos y datos de la página, y el agente devuelve una propuesta que solo se escribe si la persona la acepta.
+Una sugerencia para un campo no pasa por el paso 4: el panel envía el texto del campo y los demás textos y datos de la página, y el agente devuelve una propuesta que solo se escribe si la persona la acepta. El SEO de una página funciona igual, con el modelo del chat: se envían sus textos (40 000 caracteres como mucho), la búsqueda principal y las notas internas del equipo, y cuenta como una sugerencia en el tope y en la constancia.
 
 ## Qué puede hacer el agente
 

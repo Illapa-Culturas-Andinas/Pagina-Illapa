@@ -751,6 +751,10 @@ export interface Page {
   };
   seo?: {
     /**
+     * What the people who should land on this page would type on Google. Not published: it guides the texts and the checks.
+     */
+    keyword?: string | null;
+    /**
      * Up to about 60 characters shows in full on Google. Used as written; when empty, the page title plus the brand is used.
      */
     title?: string | null;
@@ -760,6 +764,10 @@ export interface Page {
     description?: string | null;
     noindex?: boolean | null;
   };
+  /**
+   * For guides, sales and marketing: first-hand experience, tips and questions clients ask. Not published; the AI uses it to write with real facts. Leave out clients’ personal data.
+   */
+  teamNotes?: string | null;
   site: number | Site;
   /**
    * If your site requires approval, an administrator will publish the page.
@@ -1839,10 +1847,12 @@ export interface PagesSelect<T extends boolean = true> {
   seo?:
     | T
     | {
+        keyword?: T;
         title?: T;
         description?: T;
         noindex?: T;
       };
+  teamNotes?: T;
   site?: T;
   reviewRequested?: T;
   category?: T;

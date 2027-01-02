@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import type { paths as AssistantPaths } from './generated/assistant-v1.js'
+import type { components as AssistantComponents, paths as AssistantPaths } from './generated/assistant-v1.js'
 import type { paths as ClaimPaths } from './generated/claim-v1.js'
 import type { paths as InquiryPaths } from './generated/inquiry-v1.js'
 import type { components as IntegrationComponents, paths as IntegrationPaths } from './generated/integrations-v1.js'
@@ -17,6 +17,9 @@ export type ApiPaths = InquiryPaths &
   IntegrationPaths &
   KeyPaths &
   OtmPaths
+
+/** Lo que el asistente propone para el SEO de una página, para revisar. */
+export type SeoProposal = AssistantComponents['schemas']['SeoProposal']
 
 /** Reseñas de un lugar tal como las entrega `/v1/reviews`. */
 export type ReviewsPage = ReviewComponents['schemas']['ReviewsPage']

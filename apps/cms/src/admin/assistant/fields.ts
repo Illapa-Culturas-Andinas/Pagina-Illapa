@@ -44,8 +44,8 @@ export const lengthFor = (path: string): number | undefined =>
   lengths[path] ?? (lastKey(path) === 'badge' ? 24 : undefined)
 
 export type ContextField = { label: string; text: string }
-const maxFields = 40
-const maxChars = 500
+/** Para un solo campo basta una idea de la página; para su SEO hace falta casi entera. */
+const brief = { fields: 40, chars: 500 }
 
 /** Texto de un campo enriquecido (Lexical), sin su formato. */
 function plain(node: unknown): string {
@@ -56,10 +56,10 @@ function plain(node: unknown): string {
 }
 
 /** Los textos y datos de la página, en su orden, sin el campo que se está llenando. */
-export function pageContext(data: Record<string, unknown>, except: string): ContextField[] {
+export function pageContext(data: Record<string, unknown>, except: string | null, limit = brief): ContextField[] {
   const out: ContextField[] = []
   const visit = (value: unknown, path: string, label: string) => {
-    if (out.length >= maxFields || path === except || value === null || value === undefined) return
+    if (out.length >= limit.fields || path === except || value === null || value === undefined) return
     if (Array.isArray(value)) return value.forEach((item, index) => visit(item, `${path}.${index}`, label))
     if (typeof value === 'object') {
       const record = value as Record<string, unknown>
@@ -75,7 +75,7 @@ export function pageContext(data: Record<string, unknown>, except: string): Cont
   }
   const add = (label: string, text: string) => {
     const clean = text.trim()
-    if (clean) out.push({ label: label.slice(0, 200), text: clean.slice(0, maxChars) })
+    if (clean) out.push({ label: label.slice(0, 200), text: clean.slice(0, limit.chars) })
   }
   visit(data, '', '')
   return out
