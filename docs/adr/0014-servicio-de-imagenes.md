@@ -24,6 +24,8 @@ Solo se guarda WebP. El JPG o PNG que se sube no queda en el disco:
 - Los logotipos y los iconos transparentes se guardan sin pérdida mientras no pasen de 30 KB: idénticos al PNG y más ligeros.
 - Un WebP que ya llega optimizado se publica tal cual en su ancho: volver a comprimirlo solo lo empeoraría.
 
+Ampliada el 2026-12-31: además de la foto entera, el servicio guarda un recorte por cada forma de las plantillas, alrededor del punto de interés. Se hacen todos al subir, y no según dónde se use la foto, porque la biblioteca es común y la misma foto sirve de portada, de tarjeta y de miniatura. Se descartó recortar al vuelo con cada visita: la primera esperaría varios segundos y cualquiera podría pedir trabajo al servidor. Los recortes se hacen siempre en el servicio, también con clave de iLoveIMG: serían once tareas más por imagen.
+
 ## Consecuencias
 
 El CMS deja de servir archivos nuevos y las imágenes tienen su dominio, sus respaldos y su límite de memoria. Cambiar el nombre de una imagen no rompe la dirección anterior, porque el nombre no se comprueba: dos direcciones pueden llevar al mismo archivo. A cambio, hay un servicio más que desplegar, y con el servicio caído no se pueden subir imágenes. Con iLoveIMG, cada imagen sale hacia un tercero y consume hasta cuatro tareas de la cuenta.

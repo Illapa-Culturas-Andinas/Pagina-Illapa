@@ -4,7 +4,7 @@
  * red interna, y Cloudflare la guarda cerca del visitante. No tiene claves.
  */
 const origin = 'https://cms.illapa.com/imagenes'
-const address = /^\/[a-z]{2}\/(?:[a-z0-9-]{1,200}-)?[0-9a-f]{16}-[1-9][0-9]{1,3}\.webp$/
+const address = /^\/[a-z]{2}\/(?:[a-z0-9-]{1,200}-)?[0-9a-f]{16}(?:-[1-9]x[1-9])?-[1-9][0-9]{1,3}\.webp$/
 
 const refuse = status => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } })
 

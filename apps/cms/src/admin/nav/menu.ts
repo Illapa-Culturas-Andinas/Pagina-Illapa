@@ -33,24 +33,39 @@ export type MenuInput = {
   /** Sitio activo; sin él, no hay un menú o un pie concretos que editar. */
   site: number | null
   templates: { id: number; key?: string | null }[]
+  /** Categorías del sitio activo: las páginas de algunas secciones salen también en su acceso directo. */
+  categories: { id: number; path?: string | null }[]
   /** Colecciones y ajustes que esta cuenta puede ver, con su nombre. */
   collections: Entity[]
   globals: Entity[]
 }
 
-/** Tipos de página con acceso directo: los que más se cargan. El resto se encuentra en «Todas las páginas». */
-export const mainTemplates = [
-  { key: 'tour', icon: 'tour' },
-  { key: 'destination', icon: 'destination' },
-  { key: 'blog', icon: 'article' },
-] as const
+type MainTemplate = { key: 'tour' | 'destination' | 'blog'; icon: IconName; sections: readonly string[] }
+
+/**
+ * Tipos de página con acceso directo: los que más se cargan. El resto se encuentra en «Todas las páginas».
+ * Lo traído de WordPress usa la plantilla libre, así que se reconoce por la primera parte de su dirección.
+ */
+export const mainTemplates: readonly MainTemplate[] = [
+  { key: 'tour', icon: 'tour', sections: [] },
+  {
+    key: 'destination',
+    icon: 'destination',
+    sections: ['destinations', 'destinos', 'atractivos', 'atracoes', 'arequipa', 'bolivia', 'cusco', 'puno'],
+  },
+  {
+    key: 'blog',
+    icon: 'article',
+    sections: ['blog', 'festividades', 'holidays', 'culture', 'news', 'travel-guide'],
+  },
+]
 
 /**
  * Menú del panel, ordenado por lo que la persona viene a hacer y no por cómo se guardan los datos.
  * Solo incluye lo que la cuenta puede ver; una colección nueva que nadie haya colocado aquí
  * aparece en Administración, para que nada quede inaccesible.
  */
-export function buildMenu({ text, isAdmin, site, templates, collections, globals }: MenuInput): NavGroup[] {
+export function buildMenu({ text, isAdmin, site, templates, categories, collections, globals }: MenuInput): NavGroup[] {
   const placed = new Set<string>()
   const collection = (slug: string, icon: IconName, label?: string): NavItem[] => {
     placed.add(slug)
@@ -66,11 +81,14 @@ export function buildMenu({ text, isAdmin, site, templates, collections, globals
       id: 'content',
       label: text.navContent,
       items: [
-        ...mainTemplates.flatMap(({ key, icon }): NavItem[] => {
+        ...mainTemplates.flatMap(({ key, icon, sections }): NavItem[] => {
           const template = templates.find(item => item.key === key)
-          return template && canSeePages
-            ? [{ id: `pages-${key}`, label: text.templates[key], href: pagesUrl({ template: template.id }), icon }]
-            : []
+          if (!template || !canSeePages) return []
+          const inSections = categories
+            .filter(({ path }) => sections.includes(path?.split('/').find(Boolean) ?? ''))
+            .map(({ id }) => id)
+          const href = pagesUrl({ template: template.id, categories: inSections })
+          return [{ id: `pages-${key}`, label: text.templates[key], href, icon }]
         }),
         ...collection('pages', 'pages', text.allPages),
         ...collection('categories', 'category'),

@@ -699,6 +699,16 @@ test('una imagen subida se publica desde su servicio, en WebP y con la direcció
   assert.deepEqual([through.status, through.headers.get('content-type')], [200, 'image/webp'])
   assert.deepEqual(await through.bytes(), await served.bytes())
 
+  // Un recorte por cada forma de las plantillas; el 3:2 no, porque la foto ya lo es.
+  assert.deepEqual([...new Set(doc.variants.map(({ frame }) => frame))], [null, '2x1', '3x4', '1x1'])
+  const cut = await fetch(doc.url.replace('-900.', '-3x4-450.'))
+  assert.equal((await sharp(Buffer.from(await cut.arrayBuffer())).metadata()).height, 600)
+  // «Editar imagen»: otro punto de interés rehace los recortes desde la foto publicada.
+  const edits = 'uploadEdits[focalPoint][x]=80&uploadEdits[focalPoint][y]=50'
+  const edited = await send(`/api/media/${doc.id}?depth=0&${edits}`, 'PATCH', {})
+  assert.deepEqual([edited.status, edited.doc.focalX, edited.doc.width], [200, 80, 900])
+  assert.notEqual(edited.doc.imageId, doc.imageId)
+
   const replaced = (await send(`/api/media/${doc.id}?depth=0`, 'PATCH', {}, photo)).doc
   assert.notEqual(replaced.imageId, doc.imageId)
   assert.equal((await fetch(doc.url)).status, 404, 'la sustituida se retira')

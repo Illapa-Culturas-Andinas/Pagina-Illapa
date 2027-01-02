@@ -6,9 +6,9 @@ import * as read from './shared/values.ts'
 /** Una imagen con su pie. */
 export const imageComponent = define<'image'>({
   label: l('Imagen', 'Image', 'Imagem'),
-  fields: [image(), text('caption', l('Pie de imagen', 'Caption', 'Legenda'))],
+  fields: [image('full'), text('caption', l('Pie de imagen', 'Caption', 'Legenda'))],
   project: (block, context) => {
-    const value = read.image(block.image, context)
+    const value = read.image(block.image, context, 'full')
     return value ? { image: value, caption: read.str(block.caption) } : null
   },
 })

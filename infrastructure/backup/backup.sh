@@ -30,10 +30,13 @@ for kind in cms api; do mv "$dir/$kind-$stamp.dump.part" "$dir/$kind-$stamp.dump
 mv "$dir/media-$stamp.tar.gz.part" "$dir/media-$stamp.tar.gz"
 [ -z "$images" ] || mv "$images.part" "$images"
 
-# Se conservan los últimos $keep de cada tipo.
-for pattern in 'cms-*.dump' 'api-*.dump' 'media-*.tar.gz' 'images-*.tar'; do
-  ls -1t $dir/$pattern 2>/dev/null | tail -n +"$((keep + 1))" | while read -r old; do rm -f "$old"; done
-done
+# Se conservan los últimos $keep de cada tipo. Del servicio de imágenes, solo dos: sus archivos no cambian nunca, así
+# que la última copia sirve también para las bases anteriores (le faltan solo las imágenes borradas desde entonces).
+prune() {
+  ls -1t $dir/$1 2>/dev/null | tail -n +"$(($2 + 1))" | while read -r old; do rm -f "$old"; done
+}
+for pattern in 'cms-*.dump' 'api-*.dump' 'media-*.tar.gz'; do prune "$pattern" "$keep"; done
+prune 'images-*.tar' "$((keep < 2 ? keep : 2))"
 echo "respaldo $stamp completo: $(du -ch "$dir"/*-"$stamp".* | tail -1 | cut -f1)"
 
 # Copia fuera del servidor. Se cifra con la clave pública: el servidor no puede descifrar lo que sube,

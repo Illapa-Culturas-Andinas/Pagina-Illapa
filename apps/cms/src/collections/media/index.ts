@@ -5,7 +5,7 @@ import { isAdmin, signedIn } from '../../shared/access.ts'
 import { tracked } from '../../shared/activity.ts'
 import { l } from '../../shared/i18n.ts'
 import { imagesPublicUrl } from '../../shared/images.ts'
-import { nameAddresses, publishAddresses, removeStored, replaceStored, storeUpload } from './hooks.ts'
+import { nameAddresses, openStored, publishAddresses, removeStored, replaceStored, storeUpload } from './hooks.ts'
 
 /** Los archivos son públicos (los pide el navegador del visitante); el listado de la biblioteca, no. */
 const readFiles: Access = ({ req, isReadingStaticFile }) => Boolean(req.user) || isReadingStaticFile === true
@@ -22,9 +22,9 @@ const onlyHooks = { create: () => false, update: () => false }
 const byLanguage: Field = {
   type: 'row',
   fields: [
-    { name: 'en', label: 'English', type: 'text' },
-    { name: 'es', label: 'Español', type: 'text' },
-    { name: 'pt', label: 'Português', type: 'text' },
+    { name: 'en', label: 'English', type: 'text', admin: { width: '30%' } },
+    { name: 'es', label: 'Español', type: 'text', admin: { width: '30%' } },
+    { name: 'pt', label: 'Português', type: 'text', admin: { width: '30%' } },
   ],
 }
 
@@ -41,6 +41,7 @@ export const Media: CollectionConfig = {
   },
   access: { read: readFiles, create: signedIn, update: ownOrAdmin, delete: ownOrAdmin },
   hooks: {
+    beforeOperation: [openStored],
     afterChange: [...tracked('media').afterChange, replaceStored],
     afterDelete: [...tracked('media').afterDelete, removeStored],
     beforeChange: [
@@ -54,7 +55,15 @@ export const Media: CollectionConfig = {
     afterRead: [publishAddresses],
   },
   // Lo que necesita `publishAddresses`, aunque quien lee pida otros campos.
-  forceSelect: { alt: true, altTranslations: true, urlNames: true, imageId: true, variants: true },
+  forceSelect: {
+    alt: true,
+    altTranslations: true,
+    urlNames: true,
+    imageId: true,
+    variants: true,
+    focalX: true,
+    focalY: true,
+  },
   upload: {
     disableLocalStorage: Boolean(imagesPublicUrl()),
     staticDir: process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media'),
@@ -93,6 +102,25 @@ export const Media: CollectionConfig = {
         ),
       },
     },
+    {
+      name: 'urlNames',
+      label: l(
+        'Nombre de la imagen en la URL, para cada mercado',
+        'Image name in the URL, for each market',
+        'Nome da imagem na URL, para cada mercado',
+      ),
+      type: 'group',
+      admin: {
+        condition: () => Boolean(imagesPublicUrl()),
+        description: l(
+          'Ayuda al SEO: lo leen los buscadores (camino-inca, inca-trail…). Vacío, sale del texto alternativo de ese idioma. Debajo ve la dirección completa.',
+          'Helps SEO: search engines read it (camino-inca, inca-trail…). If empty, it comes from the alt text in that language. The full address is shown below.',
+          'Ajuda o SEO: os buscadores o leem (camino-inca, inca-trail…). Vazio, vem do texto alternativo desse idioma. Abaixo aparece o endereço completo.',
+        ),
+      },
+      fields: [byLanguage],
+    },
+    { name: 'addresses', type: 'ui', admin: { components: { Field: '/admin/media/Addresses#Addresses' } } },
     // Mientras no haya un banco de imágenes propio, la imagen puede servirse desde su sitio de origen.
     {
       name: 'sourceUrl',
@@ -129,25 +157,6 @@ export const Media: CollectionConfig = {
       },
       fields: [byLanguage],
     },
-    {
-      name: 'urlNames',
-      label: l(
-        'Nombre en la dirección, por idioma',
-        'Name in the address, by language',
-        'Nome no endereço, por idioma',
-      ),
-      type: 'group',
-      admin: {
-        condition: () => Boolean(imagesPublicUrl()),
-        description: l(
-          'Lo leen los buscadores (camino-inca, inca-trail…). Vacío, sale del texto alternativo de ese idioma.',
-          'Search engines read it (camino-inca, inca-trail…). If empty, it comes from the alt text in that language.',
-          'Os buscadores o leem (camino-inca, inca-trail…). Vazio, vem do texto alternativo desse idioma.',
-        ),
-      },
-      fields: [byLanguage],
-    },
-    { name: 'addresses', type: 'ui', admin: { components: { Field: '/admin/media/Addresses#Addresses' } } },
     // Lo que responde el servicio de imágenes. Solo lo escriben los hooks: quien edita no puede apuntar a otra imagen.
     { name: 'imageId', type: 'text', access: onlyHooks, admin: { hidden: true } },
     { name: 'variants', type: 'json', access: onlyHooks, admin: { hidden: true } },

@@ -13,7 +13,7 @@ export function site(doc: Site, all: Market[] = [doc]): PublicSite {
     name: doc.name,
     locale: doc.locale as SiteLocale,
     tagline: str(doc.tagline),
-    logo: image(doc.logo, context, 'card'),
+    logo: image(doc.logo, context, 'logo'),
     menu: list(doc.menu).flatMap(item => {
       const main = link(item)
       if (!main) return []

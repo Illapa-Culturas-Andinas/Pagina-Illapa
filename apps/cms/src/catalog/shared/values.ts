@@ -1,5 +1,7 @@
 import type { Image, Link, SiteLocale, Titled } from '@platform/contracts/content'
 import type { Media } from '../../payload-types.ts'
+import { focusOf } from '@platform/kernel/images'
+import { imageSlots, type ImageSlot, type Shape, type Slot } from '../../shared/imageSlots.ts'
 import { fitting, publishedVariants } from '../../shared/images.ts'
 import { safeUrl } from './richText.ts'
 
@@ -14,34 +16,59 @@ export const list = <T>(value: readonly T[] | null | undefined): T[] => (Array.i
 
 type Upload = number | Media | null | undefined
 
-/** Ancho con el que se muestra cada tamaño, como mucho. */
-const widest = { card: 720, large: 1920 }
+type Source = Omit<Image, 'alt' | 'title' | 'focus' | 'small'>
 
-/** Imagen con el texto alternativo del idioma del sitio; si falta, el general. Con dirección de
- * origen (https), la web la pide allí y no al CMS; si está en el servicio de imágenes, en su dirección de este mercado. */
-export function image(media: Upload, context: Context, size: 'card' | 'large' = 'large'): Image | undefined {
-  if (!media || typeof media !== 'object') return undefined
-  const alt = str(media.altTranslations?.[context.locale]) ?? media.alt ?? ''
-  const title = str(media.titles?.[context.locale])
-  const texts = { alt, ...(title ? { title } : {}) }
-  const source = str(media.sourceUrl)
-  if (source?.startsWith('https://'))
-    return { url: source, ...texts, width: media.width ?? 0, height: media.height ?? 0 }
-  const published = publishedVariants(media, context.locale)
-  const best = fitting(published, widest[size])
+/**
+ * Los archivos de una imagen para un hueco. Con dirección de origen (https), la web la pide allí y no al CMS; si
+ * está en el servicio de imágenes, el recorte de ese hueco en su dirección de este mercado (sin él, la foto entera).
+ */
+function sourceOf(media: Media, { locale }: Context, { frame, width }: Shape, stored: Slot['stored']) {
+  const origin = str(media.sourceUrl)
+  if (origin?.startsWith('https://')) return { url: origin, width: media.width ?? 0, height: media.height ?? 0 }
+  const cut = publishedVariants(media, locale, frame)
+  const published = cut.length ? cut : publishedVariants(media, locale)
+  const best = fitting(published, width)
   if (best) {
-    const variants = published.filter(({ width }) => width <= best.width).map(({ url, width }) => ({ url, width }))
-    return { url: best.url, ...texts, width: best.width, height: best.height, variants }
+    const variants = published.filter(variant => variant.width <= best.width)
+    return {
+      url: best.url,
+      width: best.width,
+      height: best.height,
+      variants: variants.map(variant => ({ url: variant.url, width: variant.width })),
+    }
   }
-  const sized = media.sizes?.[size]?.url ? media.sizes[size] : media
-  return sized.url ? { url: sized.url, ...texts, width: sized.width ?? 0, height: sized.height ?? 0 } : undefined
+  const file = media.sizes?.[stored]?.url ? media.sizes[stored] : media
+  return file.url ? { url: file.url, width: file.width ?? 0, height: file.height ?? 0 } : undefined
 }
 
-export const images = (
-  value: readonly Upload[] | null | undefined,
-  context: Context,
-  size: 'card' | 'large' = 'large',
-) => list(value).flatMap(item => image(item, context, size) ?? [])
+/** Proporción de una imagen, sin las diferencias de redondeo entre sus anchos. */
+const shapeOf = ({ width, height }: Source) => (width / height).toFixed(1)
+
+/**
+ * Imagen para un hueco de la plantilla, con el texto alternativo del idioma del sitio; si falta, el general.
+ * Donde el móvil muestra otra forma lleva también esa versión: la foto elegida para él o, sin ella, la misma
+ * recortada.
+ */
+export function image(media: Upload, context: Context, slot: ImageSlot, smallMedia?: Upload): Image | undefined {
+  if (!media || typeof media !== 'object') return undefined
+  const { wide, small, stored }: Slot = imageSlots[slot]
+  const source: Source | undefined = sourceOf(media, context, wide, stored)
+  if (!source) return undefined
+  const title = str(media.titles?.[context.locale])
+  const focus = focusOf(media.focalX, media.focalY)
+  const own = smallMedia && typeof smallMedia === 'object' ? smallMedia : undefined
+  const other = small && sourceOf(own ?? media, context, small, stored)
+  return {
+    ...source,
+    alt: str(media.altTranslations?.[context.locale]) ?? media.alt ?? '',
+    ...(title ? { title } : {}),
+    ...(focus.x === 50 && focus.y === 50 ? {} : { focus }),
+    ...(other && (own || shapeOf(other) !== shapeOf(source)) ? { small: other } : {}),
+  }
+}
+
+export const images = (value: readonly Upload[] | null | undefined, context: Context, slot: ImageSlot) =>
+  list(value).flatMap(item => image(item, context, slot) ?? [])
 
 export function link(value: { label?: string | null; url?: string | null } | null | undefined): Link | undefined {
   const label = str(value?.label)

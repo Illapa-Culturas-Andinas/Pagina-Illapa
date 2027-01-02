@@ -1,4 +1,5 @@
 import { ValidationError, type CollectionConfig, type Where } from 'payload'
+import { image, smallImage } from '../../catalog/shared/fields.ts'
 import { inMySites, signedIn } from '../../shared/access.ts'
 import { categoryPath, reservedSegments, slugFrom } from '../../shared/paths.ts'
 import { tracked } from '../../shared/activity.ts'
@@ -73,12 +74,8 @@ export const Categories: CollectionConfig = {
         ),
       },
     },
-    {
-      name: 'image',
-      label: l('Imagen de portada', 'Cover image', 'Imagem de capa'),
-      type: 'upload',
-      relationTo: 'media',
-    },
+    image('hero', 'image', l('Imagen de portada', 'Cover image', 'Imagem de capa')),
+    smallImage('hero'),
     siteField,
     {
       name: 'slug',

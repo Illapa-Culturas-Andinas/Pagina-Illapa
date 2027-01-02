@@ -74,7 +74,7 @@ export default async function Page(props: Props) {
   if (!page) notFound() // responde 404; el aviso lo pinta not-found.tsx
   return (
     <>
-      {structuredData(page, site, url => imageSrc({ url, alt: '', width: 0, height: 0 })).map((thing, index) => (
+      {structuredData(page, site, url => imageSrc({ url })).map((thing, index) => (
         <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(thing) }} />
       ))}
       <PageView page={page} site={site} market={market} />

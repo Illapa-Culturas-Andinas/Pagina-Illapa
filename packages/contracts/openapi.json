@@ -453,6 +453,30 @@
                 }
               }
             }
+          },
+          "focus": {
+            "type": "object",
+            "description": "Punto de interés, en porcentaje desde la esquina superior izquierda, si no es el centro.",
+            "required": ["x", "y"],
+            "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+          },
+          "small": {
+            "type": "object",
+            "description": "Lo que se muestra en pantallas chicas, donde el hueco tiene otra forma: otro recorte u otra foto.",
+            "required": ["url", "width", "height"],
+            "properties": {
+              "url": { "type": "string" },
+              "width": { "type": "integer" },
+              "height": { "type": "integer" },
+              "variants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["url", "width"],
+                  "properties": { "url": { "type": "string" }, "width": { "type": "integer" } }
+                }
+              }
+            }
           }
         }
       },
