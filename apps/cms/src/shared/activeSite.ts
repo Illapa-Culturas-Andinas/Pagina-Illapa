@@ -1,4 +1,4 @@
-import type { PayloadRequest } from 'payload'
+import type { CollectionAfterLoginHook, PayloadRequest } from 'payload'
 import { isAdmin, siteIds } from './access.ts'
 
 /** El sitio activo es una preferencia del navegador: estrecha lo que se lista y
@@ -18,4 +18,15 @@ export function activeSite(req: PayloadRequest): number | null {
   if (isAdmin(user)) return chosen
   const mine = siteIds(user)
   return chosen !== null && mine.includes(chosen) ? chosen : (mine[0] ?? null)
+}
+
+/**
+ * El administrador elige sitio cada vez que entra: se olvida el de la última sesión, para que nadie
+ * cambie un mercado creyendo que está en otro.
+ */
+export const askSiteOnLogin: CollectionAfterLoginHook = ({ req, user }) => {
+  if (!isAdmin(user) || req.context.passwordCheck) return user // comprobar la contraseña no es entrar
+  req.responseHeaders ??= new Headers()
+  req.responseHeaders.append('Set-Cookie', `${activeSiteCookie}=; Path=/; Max-Age=0; SameSite=Lax`)
+  return user
 }

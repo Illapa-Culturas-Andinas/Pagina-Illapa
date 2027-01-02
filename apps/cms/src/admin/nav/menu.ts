@@ -2,6 +2,7 @@ import type { messagesFor } from '../shared/messages.ts'
 
 export type IconName =
   | 'home'
+  | 'results'
   | 'tour'
   | 'destination'
   | 'article'
@@ -54,7 +55,13 @@ export function buildMenu({ text, isAdmin, usesApi, site, collections, globals }
   const canSeeSites = collections.some(item => item.slug === 'sites')
 
   const groups: NavGroup[] = [
-    { id: 'home', items: [{ id: 'home', label: text.home, href: '/admin', icon: 'home' }] },
+    {
+      id: 'home',
+      items: [
+        { id: 'home', label: text.home, href: '/admin', icon: 'home' },
+        ...(site ? [{ id: 'results', label: text.results, href: '/admin/seo', icon: 'results' as const }] : []),
+      ],
+    },
     {
       id: 'content',
       label: text.navContent,

@@ -5,6 +5,16 @@ import type { Site } from '../payload-types.ts'
 
 type Market = Pick<Site, 'siteId' | 'locale' | 'name' | 'url'>
 
+/** Solo lo que carga el navegador. De dónde lee el panel los resultados no sale del CMS. */
+function measurement(tools: Site['measurement']): PublicSite['measurement'] {
+  const found = {
+    tagManager: str(tools?.tagManager),
+    analytics: str(tools?.analyticsTag),
+    clarity: str(tools?.clarity),
+  }
+  return found.tagManager || found.analytics || found.clarity ? found : undefined
+}
+
 /** Proyección de un sitio al contrato público. `all` son todos los sitios: cada mercado enlaza a los demás. */
 export function site(doc: Site, all: Market[] = [doc]): PublicSite {
   const context: Context = { locale: doc.locale }
@@ -38,6 +48,7 @@ export function site(doc: Site, all: Market[] = [doc]): PublicSite {
     }),
     legalName: str(doc.legalName),
     taxId: str(doc.taxId),
+    measurement: measurement(doc.measurement),
     markets: all.flatMap(other =>
       str(other.siteId) && str(other.url)
         ? [{ siteId: other.siteId, locale: other.locale as SiteLocale, name: other.name, url: other.url }]

@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto'
 import { isIP } from 'node:net'
 import { csv, withoutTrailingSlash } from '@platform/kernel/env'
 
@@ -56,6 +57,7 @@ export interface ApiConfig {
   docs: DocsConfig
   /** Acceso de lectura al OTM. Sin él, `/v1/otm` está apagado. */
   otm?: OtmConfig
+  seo: SeoConfig
   reviews: ReviewsConfig
   /** Comprobación contra robots de los formularios públicos (Cloudflare Turnstile). Sin clave, desactivada. */
   turnstile?: { secret: string; url: string }
@@ -105,6 +107,16 @@ export interface OtmConfig {
   scheme: string
 }
 
+/** Herramientas de SEO. Cada una se enciende con su acceso; sin él, el panel dice que falta. */
+export interface SeoConfig {
+  /** Cuenta de servicio de Google con lectura en Search Console y Analytics. */
+  google?: { email: string; privateKey: string }
+  /** Clave de la API de PageSpeed Insights. */
+  pageSpeedKey?: string
+  /** Token de Clarity de cada sitio, por su identificador. */
+  clarity: Map<string, string>
+}
+
 /** Reseñas de terceros. Una fuente sin clave o sin lugares permitidos está desactivada. */
 export interface ReviewsConfig {
   google?: { key: string; places: string[]; url?: string }
@@ -112,6 +124,38 @@ export interface ReviewsConfig {
   tripadvisor?: { key: string; places: string[]; url?: string; cacheSeconds: number }
   /** Consultas a cada fuente en 24 horas; al llegar al tope se responde 429 hasta que pasen. */
   dailyLimit: number
+}
+
+/**
+ * El archivo JSON de la cuenta de servicio de Google, tal cual o en base64 (en un `.env` cabe en una línea).
+ * Uno a medias detiene el arranque: apagado sin avisar parecería que Google no responde.
+ */
+function serviceAccount(value: string | undefined): SeoConfig['google'] {
+  const text = value?.trim()
+  if (!text) return undefined
+  try {
+    const file = JSON.parse(text.startsWith('{') ? text : Buffer.from(text, 'base64').toString('utf8')) as {
+      client_email?: unknown
+      private_key?: unknown
+    }
+    if (typeof file.client_email !== 'string' || typeof file.private_key !== 'string') throw new Error()
+    createPrivateKey(file.private_key)
+    return { email: file.client_email, privateKey: file.private_key }
+  } catch {
+    // Sin el error original: podría llevar un trozo de la clave.
+    throw new Error('Invalid GOOGLE_SERVICE_ACCOUNT')
+  }
+}
+
+/** `sitio:token` separados por comas. */
+function clarityTokens(pairs: string[]): Map<string, string> {
+  return new Map(
+    pairs.map(pair => {
+      const [, site, token] = /^([a-z][a-z0-9-]{1,39}):(\S+)$/.exec(pair) ?? []
+      if (!site || !token) throw new Error('Invalid CLARITY_API_TOKENS')
+      return [site, token]
+    }),
+  )
 }
 
 export function readConfig(env = process.env): ApiConfig {
@@ -177,6 +221,11 @@ export function readConfig(env = process.env): ApiConfig {
       internal: env.API_DOCS_INTERNAL === 'true',
     },
     otm: otmUrl && otmAccess ? { url: otmUrl, access: otmAccess, scheme: env.OTM_AUTH_SCHEME || 'JWT' } : undefined,
+    seo: {
+      google: serviceAccount(env.GOOGLE_SERVICE_ACCOUNT),
+      pageSpeedKey: env.PAGESPEED_API_KEY?.trim() || undefined,
+      clarity: clarityTokens(list('CLARITY_API_TOKENS')),
+    },
     reviews: {
       google: source(env.GOOGLE_PLACES_API_KEY, list('REVIEWS_GOOGLE_PLACE_IDS'), env.REVIEWS_GOOGLE_URL),
       tripadvisor: tripadvisor && {

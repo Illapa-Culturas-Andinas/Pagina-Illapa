@@ -10,6 +10,10 @@ import { turnstileKey } from './lib/site'
 const pagesPerMinute = Math.max(1, Number(process.env.WEB_RATE_LIMIT ?? 300) || 300)
 const visitors = new FixedWindowLimiter({ limit: pagesPerMinute, capacity: 50_000 })
 
+/** Google Analytics, Tag Manager y Clarity: adónde envían la medición cuando el visitante la acepta. */
+const googleMeasurement = 'https://*.google-analytics.com https://*.googletagmanager.com'
+const clarity = 'https://*.clarity.ms https://c.bing.com'
+
 /**
  * Cabeceras de seguridad de todas las respuestas. Se calculan en ejecución porque dependen
  * del entorno: de dónde vienen las imágenes (CMS), con quién habla el navegador (API) y
@@ -36,11 +40,11 @@ export function proxy(request: NextRequest) {
   const policy = [
     "default-src 'self'",
     // Las fotos de autor y los iconos de valoración de las reseñas se cargan de su fuente: no se pueden copiar.
-    `img-src 'self' data: ${cms ?? ''} ${imageSources.join(' ')} https://*.googleusercontent.com https://*.tripadvisor.com https://*.tacdn.com`,
+    `img-src 'self' data: ${cms ?? ''} ${imageSources.join(' ')} https://*.googleusercontent.com https://*.tripadvisor.com https://*.tacdn.com ${googleMeasurement} ${clarity}`,
     development ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     scriptSource(nonce, development),
     "font-src 'self'",
-    `connect-src 'self' ${api ?? ''}`,
+    `connect-src 'self' ${api ?? ''} ${googleMeasurement} https://*.analytics.google.com ${clarity}`,
     `frame-src https://www.openstreetmap.org https://www.youtube-nocookie.com https://player.vimeo.com${turnstileKey() ? ' https://challenges.cloudflare.com' : ''}`,
     "form-action 'self' https://wa.me",
     "base-uri 'self'",

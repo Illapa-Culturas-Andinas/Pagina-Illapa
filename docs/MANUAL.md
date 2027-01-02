@@ -10,12 +10,13 @@ Entre en `/admin` con su correo y contraseña. Arriba a la derecha, junto a su p
 - lo que cree será de ese sitio;
 - el panel cambia al idioma de ese sitio (inglés, español o portugués).
 
-El administrador puede elegir «Todos los sitios». El jefe de área y el editor solo ven los suyos.
+El administrador elige el sitio cada vez que entra: **Inicio** le enseña los que hay, y después cambia de uno a otro con el selector. El jefe de área y el editor solo ven los suyos.
 
 ## Moverse por el panel
 
 El menú de la izquierda está ordenado por tareas:
 
+- **Resultados y SEO**, bajo **Inicio**: cómo encuentra la gente el sitio activo.
 - **Contenido**: **Páginas** reúne todo lo que se lee en la web. Dentro, arriba, se filtra por **Tours**, **Destinos** o **Guías y artículos**. **Destinos** incluye también las páginas de las secciones de lugares traídas de la web anterior (`/atractivos/`, `/cusco/`…), y **Guías y artículos**, las del blog y las festividades. Debajo están las categorías, las imágenes y el asistente.
 - **Atención al cliente** (solo administrador): consultas y libro de reclamaciones.
 - **Diseño de la web**: **Menú, pie y contacto** abre la ficha del sitio activo; también están las plantillas y las redirecciones.
@@ -23,7 +24,7 @@ El menú de la izquierda está ordenado por tareas:
 
 La entrada resaltada es donde está usted. El botón de arriba a la izquierda cierra y abre el menú, y el panel recuerda cómo lo dejó.
 
-En **Inicio** están los botones para crear lo más habitual, lo que está pendiente (páginas listas para revisar y borradores; para el administrador, también las reclamaciones sin responder y las consultas de la última semana) y las últimas páginas editadas. Si el administrador está viendo todos los sitios, **Inicio** le pide elegir en cuál va a trabajar.
+En **Inicio** están los botones para crear lo más habitual, lo que está pendiente (páginas listas para revisar y borradores; para el administrador, también las reclamaciones sin responder y las consultas de la última semana) y las últimas páginas editadas. Con las herramientas conectadas, enseña también los resultados de los últimos 28 días.
 
 **¿Qué va en cada sección?**, bajo los botones de crear, lo resume:
 
@@ -170,6 +171,21 @@ Debajo de cada campo de imagen, el panel dice la **medida ideal**, enseña cómo
 ## Sitios (menú, pie y contacto)
 
 En **Menú, pie y contacto**, el sitio activo tiene pestañas para su identidad, menú principal (con submenús), pie de página y datos de contacto y redes. Si a una entrada del menú le pone imagen o texto destacado, su submenú se muestra como un panel grande con esa imagen.
+
+La pestaña **Medición y SEO** (solo la cambia el administrador) dice de dónde salen los resultados del panel y qué herramientas de medición carga la web. Con alguna puesta, la web pregunta antes al visitante si acepta.
+
+## Resultados y SEO
+
+**Resultados y SEO** enseña, para el sitio activo y los últimos 7 días, 28 días o 3 meses:
+
+- **Las cifras principales**, comparadas con el mismo tiempo anterior: clics desde Google, veces que apareció, puesto medio, apariciones en la IA de Google y visitas.
+- **A un paso de la primera página**: búsquedas en las que ya aparece entre los puestos 5 y 20. Es el mejor sitio por donde empezar: abra la página que responde a esa búsqueda y complétela.
+- **Qué busca la gente** y **Páginas que más visitas traen**, con **Editar** al lado de las que están en el CMS.
+- **Asistentes de IA**: qué páginas muestra la IA de Google y cuántas visitas llegan desde ChatGPT, Perplexity y otros.
+- **Velocidad**: escriba la dirección de una página, pulse **Medir** y lea qué arreglar primero.
+- **Revisión técnica con Screaming Frog**: cargue el archivo que exporta el programa («Cómo se hace» lo explica) y verá los enlaces rotos, los títulos repetidos y lo demás, con cuántos había la vez anterior. Conviene repetirla una vez al mes.
+
+**Herramientas conectadas** dice cuáles funcionan y qué falta en las demás. Los pasos para conectarlas están en `docs/integraciones/seo.md`.
 
 ## Consultas (solo administrador)
 

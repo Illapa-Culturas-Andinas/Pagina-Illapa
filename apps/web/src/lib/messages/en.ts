@@ -23,6 +23,11 @@ export const en = {
   talk: 'Shall we talk?',
   whatsapp: 'Chat on WhatsApp',
   whatsappHelp: 'How can I help you today?',
+  measurementTitle: 'Measurement cookies',
+  measurementBody:
+    'With your permission, we use cookies to see which pages are visited and improve the site. They are not for advertising.',
+  accept: 'Accept',
+  reject: 'Decline',
   yourName: 'Name',
   yourEmail: 'Email',
   message: 'Message',

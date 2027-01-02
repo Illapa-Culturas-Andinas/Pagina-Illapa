@@ -3,6 +3,7 @@ import type { IconName } from './menu'
 /** Trazos de los iconos del menú, en una cuadrícula de 24 × 24. */
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  results: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6',
   tour: 'M3 19l6-11 4 7 2-3 6 7zM16 7a2 2 0 1 0 .01 0',
   destination: 'M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11zM12 7.500a2.5 2.5 0 1 0 .01 0',
   article: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3',

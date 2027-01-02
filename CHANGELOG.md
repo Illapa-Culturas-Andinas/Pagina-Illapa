@@ -8,6 +8,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- «Resultados y SEO»: el panel enseña cómo va cada sitio en Google, en las respuestas con IA y en visitas, con datos de Search Console, Analytics, Clarity y PageSpeed, y el resumen en Inicio. También lee los informes de Screaming Frog y los compara con el anterior. Cada herramienta está apagada hasta que se conecta (`docs/integraciones/seo.md`).
+- La web puede cargar Google Tag Manager, Analytics y Clarity, que se ponen en la ficha de cada sitio. Solo si el visitante acepta las cookies de medición.
+- El administrador elige el sitio cada vez que entra. El selector ya no tiene «Todos los sitios».
 - Categorías en árbol: cada una se abre y enseña sus subcategorías, con cuántas páginas tiene y un botón para añadir otra. En una página se elige primero la categoría y después su subcategoría, así que dos con el mismo nombre ya no se confunden.
 - El panel se explica solo: Inicio dice qué va en cada sección, cada lista de páginas lleva su nombre, para qué sirve y su propio botón de crear, y cada bloque de una página dice qué es. La lista se filtra por categoría.
 - Contenido en español ordenado: categorías con nombres cortos, páginas en la sección que les toca y dos tours que no salían en Tours. Las direcciones antiguas llevan a las nuevas.

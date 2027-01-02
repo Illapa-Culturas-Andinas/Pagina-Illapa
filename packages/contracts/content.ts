@@ -226,6 +226,15 @@ export type PublicSite = {
   legalName?: string
   /** Número de contribuyente (RUC): encabeza el libro de reclamaciones. */
   taxId?: string
+  /** Herramientas de medición. Sin ninguna, la web no carga nada de terceros ni pide permiso. */
+  measurement?: {
+    /** Contenedor de Google Tag Manager (`GTM-…`). */
+    tagManager?: string
+    /** Etiqueta de Google Analytics (`G-…`). */
+    analytics?: string
+    /** Proyecto de Microsoft Clarity. */
+    clarity?: string
+  }
   /** Todos los mercados de la plataforma (este incluido), cada uno con su dirección pública. */
   markets: { siteId: string; locale: SiteLocale; name: string; url: string }[]
 }

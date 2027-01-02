@@ -7,6 +7,7 @@ import { Icon } from '../ui/icon'
 import { fontVariables } from './fonts'
 import { Footer } from './footer/footer'
 import { Header } from './header/header'
+import { Measurement } from './measurement/measurement'
 
 /** Documento completo del sitio: idioma, cabecera, contenido, pie y acceso directo a WhatsApp. */
 export function SiteShell({
@@ -38,6 +39,17 @@ export function SiteShell({
               <Icon name="whatsapp" />
             </span>
           </a>
+        )}
+        {site?.measurement && (
+          <Measurement
+            tools={site.measurement}
+            text={{
+              title: text.measurementTitle,
+              body: text.measurementBody,
+              accept: text.accept,
+              reject: text.reject,
+            }}
+          />
         )}
       </body>
     </html>
