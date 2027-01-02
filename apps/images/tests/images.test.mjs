@@ -75,6 +75,8 @@ test('una foto se guarda en varios anchos, en WebP y mucho más ligera, y se sir
     assert.deepEqual([read.format, read.width, read.height], ['webp', width, height])
   }
   assert.equal((await server.inject(imagePath('pt', 'trilha-inca', id, 1920))).statusCode, 200, 'otro mercado')
+  const long = imagePath('es', 'vistadome-o-expedition-'.repeat(9).slice(0, 199), id, 480)
+  assert.equal((await server.inject(long)).statusCode, 200, 'un nombre muy largo')
   const head = await server.inject({ method: 'HEAD', url: imagePath('es', 'x', id, 480) })
   assert.equal(head.statusCode, 200)
   assert.equal(head.headers['content-length'], String(variants[0].bytes))
