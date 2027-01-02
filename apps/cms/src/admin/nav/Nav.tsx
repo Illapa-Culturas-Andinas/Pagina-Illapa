@@ -6,42 +6,24 @@ import { activeSite } from '../../shared/activeSite'
 import { say, type Label } from '../../shared/i18n'
 import { messagesFor } from '../shared/messages'
 import { Icon } from './Icon'
-import { buildMenu, mainTemplates } from './menu'
+import { buildMenu } from './menu'
 import { NavLinks } from './NavLinks'
 
 type Props = ServerProps & { req?: PayloadRequest; visibleEntities?: VisibleEntities }
 
 /** Menú lateral del panel. Sustituye al de Payload, que lista las colecciones una a una. */
-export async function Nav({ payload, req, permissions, visibleEntities }: Props) {
+export function Nav({ payload, req, permissions, visibleEntities }: Props) {
   if (!req?.user) return null
   const text = messagesFor(req.i18n.language)
   const readable = (kind: keyof Pick<SanitizedPermissions, 'collections' | 'globals'>, slug: string) =>
     Boolean(visibleEntities?.[kind].includes(slug as never) && permissions?.[kind]?.[slug]?.read)
   const named = (label: unknown, slug: string) =>
     typeof label === 'string' ? label : label && typeof label === 'object' ? say(req, label as Label) : slug
-  const site = activeSite(req)
-  const mine = { req, overrideAccess: false, depth: 0, pagination: false } as const
-  const [{ docs: templates }, { docs: categories }] = await Promise.all([
-    payload.find({
-      collection: 'templates',
-      ...mine,
-      select: { key: true },
-      where: { key: { in: mainTemplates.map(({ key }) => key) } },
-    }),
-    payload.find({
-      collection: 'categories',
-      ...mine,
-      select: { path: true },
-      where: site ? { site: { equals: site } } : {},
-    }),
-  ])
   const groups = buildMenu({
     text,
     isAdmin: isAdmin(req.user as Parameters<typeof isAdmin>[0]),
     usesApi: apiAccess(req.user) !== null,
-    site,
-    templates,
-    categories,
+    site: activeSite(req),
     collections: payload.config.collections
       .filter(({ slug }) => readable('collections', slug))
       .map(({ slug, labels }) => ({ slug, label: named(labels.plural, slug) })),

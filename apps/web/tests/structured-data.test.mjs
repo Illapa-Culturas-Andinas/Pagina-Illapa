@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { shareImage } from '../src/lib/share-image.ts'
 import { jsonLd, structuredData } from '../src/lib/structured-data.ts'
 
 const absolute = url => 'https://cms.example' + url
@@ -173,4 +174,16 @@ test('un atractivo es un lugar con coordenadas; un listado es una lista; cada p�
     'https://acme.example/es/tours/',
     'las migas no llevan el número de página',
   )
+})
+
+test('una página sin imagen propia se comparte con la de su portada o la de su primera tarjeta', () => {
+  const [own, cover, card] = ['own', 'cover', 'card'].map(url => ({ url }))
+  const components = [
+    { type: 'hero', image: cover },
+    { type: 'page-cards', items: [{}, { image: card }] },
+  ]
+  assert.equal(shareImage({ image: own, components }), own)
+  assert.equal(shareImage({ components }), cover)
+  assert.equal(shareImage({ components: components.slice(1) }), card)
+  assert.equal(shareImage({ components: [{ type: 'hero' }, { type: 'page-cards', items: [{}] }] }), undefined)
 })

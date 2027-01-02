@@ -65,14 +65,27 @@ export const Categories: CollectionConfig = {
   fields: [
     { name: 'title', label: l('Nombre', 'Name', 'Nome'), type: 'text', required: true },
     {
+      name: 'heading',
+      label: l('Título de su página', 'Title of its page', 'Título da sua página'),
+      type: 'text',
+      maxLength: 160,
+      admin: {
+        description: l(
+          'Lo que se lee arriba del listado y en Google: el nombre puede ser «Cusco» y el título, «Tours en Cusco y Machu Picchu». Vacío, se usa el nombre.',
+          'What is read above the listing and on Google: the name can be "Cusco" and the title "Tours in Cusco and Machu Picchu". When empty, the name is used.',
+          'O que se lê acima da listagem e no Google: o nome pode ser «Cusco» e o título, «Passeios em Cusco e Machu Picchu». Vazio, usa-se o nome.',
+        ),
+      },
+    },
+    {
       name: 'description',
       label: l('Descripción', 'Description', 'Descrição'),
       type: 'textarea',
       admin: {
         description: l(
-          'Introducción que se muestra en el listado de la categoría.',
-          'Intro shown on the category listing.',
-          'Introdução exibida na listagem da categoria.',
+          'Introducción del listado de la categoría. También es su descripción en Google: hasta unos 155 caracteres se lee entera.',
+          'Intro of the category listing. It is also its description on Google: up to about 155 characters shows in full.',
+          'Introdução da listagem da categoria. Também é sua descrição no Google: até cerca de 155 caracteres aparece inteira.',
         ),
       },
     },

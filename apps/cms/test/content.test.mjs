@@ -395,6 +395,12 @@ test('sitio público y listado de categoría', () => {
     'una categoría con portada abre con ella',
   )
   assert.equal(covered.components[0].text, 'Intro')
+  const titled = project.categoryPage(
+    { title: 'Cusco', heading: 'Tours en Cusco', path: '/c/', image: { url: '/m/t.webp', alt: '' } },
+    [],
+    market,
+  )
+  assert.deepEqual([titled.title, titled.seo.title, titled.components[0].heading], Array(3).fill('Tours en Cusco'))
 })
 
 test('componentes nuevos: vídeo solo de YouTube o Vimeo, tabla cuadrada, precios y testimonios', () => {

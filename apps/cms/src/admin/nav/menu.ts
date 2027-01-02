@@ -1,5 +1,4 @@
 import type { messagesFor } from '../shared/messages.ts'
-import { filterValue, pagesUrl } from '../shared/listFilter.ts'
 
 export type IconName =
   | 'home'
@@ -35,56 +34,23 @@ export type MenuInput = {
   usesApi: boolean
   /** Sitio activo; sin él, no hay un menú o un pie concretos que editar. */
   site: number | null
-  templates: { id: number; key?: string | null }[]
-  /** Categorías del sitio activo: las páginas de algunas secciones salen también en su acceso directo. */
-  categories: { id: number; path?: string | null }[]
   /** Colecciones y ajustes que esta cuenta puede ver, con su nombre. */
   collections: Entity[]
   globals: Entity[]
 }
-
-type MainTemplate = { key: 'tour' | 'destination' | 'blog'; icon: IconName; sections: readonly string[] }
-
-/**
- * Tipos de página con acceso directo: los que más se cargan. El resto se encuentra en «Todas las páginas».
- * Lo traído de WordPress usa la plantilla libre, así que se reconoce por la primera parte de su dirección.
- */
-export const mainTemplates: readonly MainTemplate[] = [
-  { key: 'tour', icon: 'tour', sections: [] },
-  {
-    key: 'destination',
-    icon: 'destination',
-    sections: ['destinations', 'destinos', 'atractivos', 'atracoes', 'arequipa', 'bolivia', 'cusco', 'puno'],
-  },
-  {
-    key: 'blog',
-    icon: 'article',
-    sections: ['blog', 'festividades', 'holidays', 'culture', 'news', 'travel-guide'],
-  },
-]
 
 /**
  * Menú del panel, ordenado por lo que la persona viene a hacer y no por cómo se guardan los datos.
  * Solo incluye lo que la cuenta puede ver; una colección nueva que nadie haya colocado aquí
  * aparece en Administración, para que nada quede inaccesible.
  */
-export function buildMenu({
-  text,
-  isAdmin,
-  usesApi,
-  site,
-  templates,
-  categories,
-  collections,
-  globals,
-}: MenuInput): NavGroup[] {
+export function buildMenu({ text, isAdmin, usesApi, site, collections, globals }: MenuInput): NavGroup[] {
   const placed = new Set<string>()
   const collection = (slug: string, icon: IconName, label?: string): NavItem[] => {
     placed.add(slug)
     const entity = collections.find(item => item.slug === slug)
     return entity ? [{ id: slug, label: label ?? entity.label, href: `/admin/collections/${slug}`, icon }] : []
   }
-  const canSeePages = collections.some(item => item.slug === 'pages')
   const canSeeSites = collections.some(item => item.slug === 'sites')
 
   const groups: NavGroup[] = [
@@ -93,16 +59,7 @@ export function buildMenu({
       id: 'content',
       label: text.navContent,
       items: [
-        ...mainTemplates.flatMap(({ key, icon, sections }): NavItem[] => {
-          const template = templates.find(item => item.key === key)
-          if (!template || !canSeePages) return []
-          const inSections = categories
-            .filter(({ path }) => sections.includes(path?.split('/').find(Boolean) ?? ''))
-            .map(({ id }) => id)
-          const href = pagesUrl({ template: template.id, categories: inSections })
-          return [{ id: `pages-${key}`, label: text.templates[key], href, icon }]
-        }),
-        ...collection('pages', 'pages', text.allPages),
+        ...collection('pages', 'pages'),
         ...collection('categories', 'category'),
         ...collection('media', 'image'),
       ],
@@ -174,21 +131,11 @@ export function buildMenu({
 }
 
 /** La entrada del menú donde está la persona: la más concreta que coincide con la dirección. */
-export function activeItem(
-  groups: readonly NavGroup[],
-  pathname: string,
-  params: Iterable<[string, string]>,
-): string | null {
-  const template = filterValue(params, 'template')
-  let best: { id: string; score: number } | null = null
-  for (const { id, href } of groups.flatMap(group => group.items)) {
-    const [path, query] = href.split('?')
-    const inside = pathname === path || (path !== '/admin' && pathname.startsWith(`${path}/`))
-    if (!inside) continue
-    // Un acceso con filtro (Tours) solo está activo en la lista con ese mismo filtro.
-    if (query && (pathname !== path || filterValue(new URLSearchParams(query), 'template') !== template)) continue
-    const score = path.length + (query ? 1 : 0)
-    if (!best || score > best.score) best = { id, score }
+export function activeItem(groups: readonly NavGroup[], pathname: string): string | null {
+  let best: NavItem | null = null
+  for (const item of groups.flatMap(group => group.items)) {
+    const inside = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(`${item.href}/`))
+    if (inside && (!best || item.href.length > best.href.length)) best = item
   }
   return best?.id ?? null
 }

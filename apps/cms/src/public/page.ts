@@ -64,12 +64,14 @@ export function categoryPage(
   const cards = pages.map(item => card(item, context))
   const cover = image(category.image, context, 'hero', category.smallImage)
   const description = str(category.description)
+  // El nombre es corto, para el menú y las migas; su página puede llevar un título que diga más.
+  const title = str(category.heading) ?? category.title
   const components: Component[] = []
   if (cover) {
     components.push({
       type: 'hero',
       id: 'category-hero',
-      heading: category.title,
+      heading: title,
       text: description,
       image: cover,
       buttons: [],
@@ -81,14 +83,14 @@ export function categoryPage(
   }
   return {
     id: 0,
-    title: category.title,
+    title,
     path,
     template: 'category',
     excerpt: description,
     image: image(category.image, context, 'full'),
     // Cada página del listado es una dirección propia, con su canónica.
     seo: {
-      title: pagination.page > 1 ? `${category.title} (${pagination.page})` : category.title,
+      title: pagination.page > 1 ? `${title} (${pagination.page})` : title,
       ownTitle: false,
       description,
       noindex: false,

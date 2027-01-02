@@ -16,6 +16,7 @@ import * as migration_20261230_165327_cambio_de_correo from './20261230_165327_c
 import * as migration_20261230_204912_servicio_de_imagenes from './20261230_204912_servicio_de_imagenes';
 import * as migration_20261231_181417_foto_para_movil from './20261231_181417_foto_para_movil';
 import * as migration_20270102_033949_areas from './20270102_033949_areas';
+import * as migration_20270102_045841_titulo_de_categoria from './20270102_045841_titulo_de_categoria';
 
 export const migrations = [
   {
@@ -106,6 +107,11 @@ export const migrations = [
   {
     up: migration_20270102_033949_areas.up,
     down: migration_20270102_033949_areas.down,
-    name: '20270102_033949_areas'
+    name: '20270102_033949_areas',
+  },
+  {
+    up: migration_20270102_045841_titulo_de_categoria.up,
+    down: migration_20270102_045841_titulo_de_categoria.down,
+    name: '20270102_045841_titulo_de_categoria'
   },
 ];

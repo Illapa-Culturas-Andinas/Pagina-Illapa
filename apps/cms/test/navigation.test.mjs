@@ -4,8 +4,16 @@ import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { test } from 'node:test'
 import { activeItem, buildMenu } from '../src/admin/nav/menu.ts'
-import { categoriesValue, filterValue, newPageUrl, pagesUrl } from '../src/admin/shared/listFilter.ts'
+import { pageChecks } from '../src/admin/pages/checks.ts'
+import {
+  categoriesValue,
+  filterValue,
+  newPageUrl,
+  onlyCategoryValue,
+  pagesUrl,
+} from '../src/admin/shared/listFilter.ts'
 import { messagesFor } from '../src/admin/shared/messages.ts'
+import { typeFilters } from '../src/admin/shared/pageTypes.ts'
 import { apiAccess } from '../src/shared/access.ts'
 import {
   revokeKeysOnAreaChange,
@@ -24,11 +32,6 @@ const menu = options =>
     isAdmin: true,
     usesApi: true,
     site: 2,
-    templates: [
-      { id: 7, key: 'tour' },
-      { id: 9, key: 'blog' },
-    ],
-    categories: [],
     collections: [...content, entity('areas'), entity('users')],
     globals: [entity('settings')],
     ...options,
@@ -41,17 +44,7 @@ test('menú: el editor no ve lo que es del administrador', () => {
   for (const id of ['inquiries', 'claims', 'sites', 'areas', 'users', 'keys', 'uses', 'global-settings'])
     assert.ok(admin.includes(id), id)
   const editor = menu({ isAdmin: false, usesApi: false, collections: content, globals: [] })
-  assert.deepEqual(ids(editor), [
-    'home',
-    'pages-tour',
-    'pages-blog',
-    'pages',
-    'categories',
-    'media',
-    'site-settings',
-    'templates',
-    'redirects',
-  ])
+  assert.deepEqual(ids(editor), ['home', 'pages', 'categories', 'media', 'site-settings', 'templates', 'redirects'])
   assert.ok(editor.every(group => group.items.length))
 
   const lead = menu({ isAdmin: false, usesApi: false, collections: [...content, entity('users')], globals: [] })
@@ -132,7 +125,6 @@ test('uso de la API: cada aviso dice cuántas veces, en los tres idiomas', () =>
 })
 
 test('menú: solo enlaza lo que existe y nada visible queda sin entrada', () => {
-  assert.ok(!ids(menu({ templates: [] })).some(id => id.startsWith('pages-')))
   assert.ok(!ids(menu({ site: null })).includes('site-settings'), 'sin sitio activo no hay un menú que editar')
   assert.ok(ids(menu({ isAdmin: false, site: null })).includes('sites'), 'el editor sin sitio activo ve la lista')
   assert.ok(ids(menu({ collections: [...content, entity('nueva')] })).includes('nueva'))
@@ -140,12 +132,9 @@ test('menú: solo enlaza lo que existe y nada visible queda sin entrada', () => 
 
 test('menú: se marca la entrada más concreta', () => {
   const groups = menu()
-  const at = (path, url = '') => activeItem(groups, path, params(url))
+  const at = path => activeItem(groups, path)
   assert.equal(at('/admin'), 'home')
   assert.equal(at('/admin/collections/pages'), 'pages')
-  assert.equal(at('/admin/collections/pages', pagesUrl({ template: 7 })), 'pages-tour')
-  assert.equal(at('/admin/collections/pages', pagesUrl({ template: 7, status: 'draft' })), 'pages-tour')
-  assert.equal(at('/admin/collections/pages', pagesUrl({ template: 99 })), 'pages')
   assert.equal(at('/admin/collections/pages/15'), 'pages')
   assert.equal(at('/admin/collections/sites/2'), 'site-settings')
   assert.equal(at('/admin/collections/sites/3'), 'sites')
@@ -162,7 +151,7 @@ test('filtros de la lista de páginas: se leen igual que se escriben, y también
   assert.equal(pagesUrl(), '/admin/collections/pages')
 })
 
-test('menú: Guías y artículos suma las páginas de sus secciones, y el filtro se conserva', () => {
+test('Páginas: cada tipo suma las páginas de sus secciones, y el filtro se conserva', () => {
   const categories = [
     { id: 3, path: '/blog/' },
     { id: 4, path: '/blog/trekking/' },
@@ -175,11 +164,11 @@ test('menú: Guías y artículos suma las páginas de sus secciones, y el filtro
     { id: 8, key: 'destination' },
     { id: 9, key: 'blog' },
   ]
-  const groups = menu({ categories, templates })
-  const href = id => groups.flatMap(group => group.items).find(item => item.id === id).href
-  assert.equal(href('pages-tour'), pagesUrl({ template: 7 }), 'los tours ya tienen su plantilla')
-  assert.deepEqual(categoriesValue(params(href('pages-destination'))), ['5'])
-  assert.deepEqual(categoriesValue(params(href('pages-blog'))), ['3', '4'])
+  const [tour, destination, blog] = typeFilters(templates, categories)
+  assert.deepEqual(tour, { key: 'tour', template: 7, categories: [] }, 'los tours ya tienen su plantilla')
+  assert.deepEqual(destination.categories, [5])
+  assert.deepEqual(categoriesValue(params(pagesUrl(blog))), ['3', '4'])
+  assert.deepEqual(typeFilters([{ id: 7, key: 'tour' }], []).length, 1, 'sin plantilla no hay filtro')
   const drafts = params(pagesUrl({ template: 9, categories: [3, 4], status: 'draft' }))
   assert.deepEqual(
     [...drafts],
@@ -189,8 +178,29 @@ test('menú: Guías y artículos suma las páginas de sus secciones, y el filtro
       ['where[and][1][_status][equals]', 'draft'],
     ],
   )
-  assert.equal(activeItem(groups, '/admin/collections/pages', drafts), 'pages-blog')
   assert.deepEqual(categoriesValue(params(pagesUrl({ template: 7 }))), [])
+  const inside = params(pagesUrl({ ...blog, category: [4] }))
+  assert.deepEqual(onlyCategoryValue(inside), ['4'], 'tipo y categoría se combinan')
+  assert.deepEqual(categoriesValue(inside), ['3', '4'])
+})
+
+test('antes de publicar: lo que ayuda a los buscadores se mide como ellos lo leen', () => {
+  const done = list => list.filter(([, ok]) => ok).map(([name]) => name)
+  const empty = pageChecks({})
+  assert.deepEqual([...done(empty.main), ...done(empty.search)], [])
+  const form = {
+    title: { value: 'Camino Inca a Machu Picchu' },
+    excerpt: { value: 'x'.repeat(100) },
+    components: { rows: [{ blockType: 'hero' }, { blockType: 'faq' }] },
+    'components.1.items': { rows: [{}] },
+    'byline.author': { value: 'Ana' },
+  }
+  assert.deepEqual(done(pageChecks(form).main), ['title', 'excerpt'])
+  assert.deepEqual(done(pageChecks(form).search), ['titleLength', 'descriptionLength', 'faq', 'author'])
+  const long = { ...form, 'seo.title': { value: 'x'.repeat(61) }, 'seo.description': { value: 'corta' } }
+  assert.deepEqual(done(pageChecks(long).search), ['faq', 'author'])
+  assert.ok(!done(pageChecks({ ...form, 'components.1.hidden': { value: true } }).search).includes('faq'))
+  assert.equal(pageChecks({ 'seo.noindex': { value: true } }).hidden, true)
 })
 
 test('«Nuevo tour» crea la página con su plantilla; una clave desconocida no rompe nada', async () => {
