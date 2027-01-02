@@ -117,7 +117,10 @@ export const derivePath: CollectionBeforeValidateHook = async ({ data, originalD
   data.slug = slugFrom(data.slug || merged.slug, merged.title)
   const isIndex = Boolean(merged.categoryIndex) && !merged.home
   if (isIndex && !idOf(merged.category)) {
-    throw new ValidationError({ errors: [{ path: 'categoryIndex', message: say(req, errors.indexNeedsCategory) }] })
+    throw new ValidationError({
+      req,
+      errors: [{ path: 'categoryIndex', message: say(req, errors.indexNeedsCategory) }],
+    })
   }
   if (!merged.home && !isIndex && !data.slug) return data // borrador aún sin título
   const categoryId = idOf(merged.category)
@@ -132,7 +135,7 @@ export const derivePath: CollectionBeforeValidateHook = async ({ data, originalD
       })
     : null
   if (!merged.home && !isIndex && !category && reservedSegments.includes(data.slug))
-    throw new ValidationError({ errors: [{ path: 'slug', message: say(req, errors.reservedSlug) }] })
+    throw new ValidationError({ req, errors: [{ path: 'slug', message: say(req, errors.reservedSlug) }] })
   // La portada de una categoría ocupa la ruta de la propia categoría (/destinos/cusco/).
   data.path =
     isIndex && category?.path ? category.path : pagePath({ home: merged.home, slug: data.slug }, category?.path ?? null)

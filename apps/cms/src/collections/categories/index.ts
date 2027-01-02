@@ -7,6 +7,7 @@ import { activeSiteFilter, requireOwnSite, siteField } from '../../shared/siteSc
 import { errors } from '../../shared/errors.ts'
 import { l, say } from '../../shared/i18n.ts'
 import { refuseIfUsed } from '../../shared/inUse.ts'
+import { categoryFromQuery } from './defaults.ts'
 import { propagatePath } from './hooks.ts'
 
 /** Categorías de un sitio. Forman la primera parte de la ruta de sus páginas:
@@ -19,6 +20,7 @@ export const Categories: CollectionConfig = {
     defaultColumns: ['title', 'path', 'site'],
     group: l('Contenido', 'Content', 'Conteúdo'),
     baseListFilter: activeSiteFilter,
+    components: { views: { list: { Component: '/admin/categories/CategoryList#CategoryList' } } },
   },
   access: { read: inMySites, create: signedIn, update: inMySites, delete: inMySites },
   hooks: {
@@ -52,16 +54,16 @@ export const Categories: CollectionConfig = {
             })
           : null
         if (parent && originalDoc && String(parent.id) === String(originalDoc.id))
-          throw new ValidationError({ errors: [{ path: 'parent', message: say(req, errors.ownParent) }] })
+          throw new ValidationError({ req, errors: [{ path: 'parent', message: say(req, errors.ownParent) }] })
         if (!parent && reservedSegments.includes(data.slug))
-          throw new ValidationError({ errors: [{ path: 'slug', message: say(req, errors.reservedSlug) }] })
+          throw new ValidationError({ req, errors: [{ path: 'slug', message: say(req, errors.reservedSlug) }] })
         data.path = categoryPath(data.slug, parent?.path ?? null)
         return data
       },
     ],
   },
   fields: [
-    { name: 'title', label: l('Título', 'Title', 'Título'), type: 'text', required: true },
+    { name: 'title', label: l('Nombre', 'Name', 'Nome'), type: 'text', required: true },
     {
       name: 'description',
       label: l('Descripción', 'Description', 'Descrição'),
@@ -85,18 +87,28 @@ export const Categories: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description: l(
-          'Se genera a partir del título si lo deja vacío.',
-          'Generated from the title when left empty.',
-          'Gerado a partir do título se ficar vazio.',
+          'Se genera a partir del nombre si lo deja vacío.',
+          'Generated from the name when left empty.',
+          'Gerado a partir do nome se ficar vazio.',
         ),
       },
     },
     {
       name: 'parent',
-      label: l('Categoría superior', 'Parent category', 'Categoria superior'),
+      label: l('Está dentro de', 'It is inside', 'Está dentro de'),
       type: 'relationship',
       relationTo: 'categories',
-      admin: { position: 'sidebar' },
+      // «Añadir una subcategoría» abre `…/create?parent=12`.
+      defaultValue: ({ req }) => categoryFromQuery(req, 'parent'),
+      admin: {
+        position: 'sidebar',
+        components: { Field: '/admin/categories/CategoryField#CategoryField' },
+        description: l(
+          'Si elige una, esta pasa a ser su subcategoría.',
+          'If you choose one, this becomes its subcategory.',
+          'Se escolher uma, esta passa a ser sua subcategoria.',
+        ),
+      },
       filterOptions: ({ data, id }): Where => ({
         and: [
           { site: { equals: typeof data?.site === 'object' ? data.site?.id : data?.site } },
@@ -106,7 +118,7 @@ export const Categories: CollectionConfig = {
     },
     {
       name: 'path',
-      label: l('Ruta', 'Path', 'Caminho'),
+      label: l('Dirección completa', 'Full address', 'Endereço completo'),
       type: 'text',
       index: true,
       admin: { position: 'sidebar', readOnly: true },

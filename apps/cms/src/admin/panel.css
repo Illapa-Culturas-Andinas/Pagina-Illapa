@@ -351,36 +351,349 @@ html[data-theme='dark'] {
   color: var(--cms-warn);
 }
 
+/* Encabezado de una lista: qué es y el botón para crear */
+.cms-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.5rem 1.5rem;
+  padding-block: 1.5rem 1rem;
+}
+.cms-categories .cms-intro {
+  padding-top: 0;
+}
+.cms-intro h1 {
+  margin: 0;
+}
+.cms-intro p {
+  grid-column: 1;
+  max-width: 44rem;
+  margin: 0;
+  color: var(--theme-elevation-700);
+}
+.cms-intro .btn {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+}
+.cms-intro label {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+}
+/* El título y «Crear» de Payload dicen siempre «Páginas» y crean una página vacía: los sustituye el encabezado. */
+.cms-intro ~ .collection-list__wrap .list-header__title-and-actions {
+  display: none;
+}
+/* La papelera va con los filtros; la pestaña «Todas las páginas» confundía junto a «Destinos». */
+.cms-intro ~ .collection-list__wrap .default-list-view-tabs {
+  display: none;
+}
+@media (max-width: 768px) {
+  .cms-intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cms-intro .btn {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
+.cms-intro select,
+.cms-tree__tools input,
+.cms-category select {
+  min-height: 2.5rem;
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-input-bg);
+  color: var(--theme-text);
+  font: inherit;
+}
+
 /* Filtros de la lista de páginas */
 .cms-filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
+  gap: 0.25rem;
   margin-bottom: 1rem;
 }
-.cms-filters nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-.cms-filters nav a {
+.cms-filters a {
   padding: 0.375rem 0.75rem;
   border-radius: 999px;
   color: var(--theme-elevation-700);
   text-decoration: none;
 }
-.cms-filters nav a:hover {
+.cms-filters a:last-child {
+  margin-inline-start: auto;
+}
+.cms-filters a:hover {
   background: var(--theme-elevation-100);
 }
-.cms-filters nav a[aria-current] {
+.cms-filters a[aria-current] {
   background: var(--cms-brand-soft);
   color: var(--cms-brand);
   font-weight: 600;
 }
-.cms-filters p {
+
+/* Categorías, cada una con sus subcategorías dentro */
+.cms-categories {
+  padding-block: 1.5rem 4rem;
+}
+.cms-categories h2 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.125rem;
+}
+.cms-tree__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.cms-tree__tools input {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+.cms-tree button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.cms-tree__tools button {
+  padding: 0 0.5rem;
+  text-decoration: underline;
+}
+.cms-tree ul {
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cms-tree > ul > li {
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+}
+.cms-tree > ul > li + li {
+  margin-top: 0.5rem;
+}
+.cms-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.cms-tree__row > :first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.cms-tree__row:hover {
+  background: var(--theme-elevation-50);
+}
+.cms-tree__row button span {
+  flex: 1;
+  min-width: 0;
+}
+.cms-tree__row small {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--theme-elevation-600);
+  font-size: 0.8125rem;
+}
+.cms-tree__row em {
+  color: var(--theme-elevation-700);
+  font-size: 0.875rem;
+  font-style: normal;
+  white-space: nowrap;
+}
+.cms-tree__row svg {
+  flex: none;
+  transition: transform 0.15s;
+}
+.cms-tree__row [aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.cms-tree__row .cms-tree__leaf {
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  gap: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.cms-tree__row .cms-tree__leaf:hover strong {
+  text-decoration: underline;
+}
+.cms-tree__actions {
+  display: flex;
+  gap: 1rem;
+  padding-inline-end: 1rem;
+  white-space: nowrap;
+}
+.cms-tree__actions > :first-child {
+  min-width: 5.5rem;
+  text-align: end;
+}
+.cms-tree__actions span {
+  color: var(--theme-elevation-600);
+}
+.cms-tree__inside {
+  margin-inline-start: 1.25rem;
+  padding: 0 0 0.75rem 0.75rem;
+  border-inline-start: 2px solid var(--cms-brand-soft);
+}
+.cms-tree__inside > p {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--theme-elevation-600);
+}
+.cms-tree__inside > a {
+  display: inline-block;
+  padding: 0.5rem 0.75rem;
+  color: var(--cms-brand);
+  font-weight: 600;
+  text-decoration: none;
+}
+.cms-tree__inside > a:hover {
+  text-decoration: underline;
+}
+.cms-tree :is(a, button):focus-visible {
+  outline: 2px solid var(--cms-brand);
+  outline-offset: 2px;
+}
+@media (max-width: 768px) {
+  .cms-tree__row {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .cms-tree__row > :first-child {
+    flex-basis: 100%;
+  }
+  .cms-tree__actions {
+    padding: 0 0.75rem 0.75rem 2.75rem;
+  }
+  .cms-tree__actions > :first-child {
+    min-width: 0;
+  }
+}
+
+/* Elegir una categoría y su subcategoría */
+.cms-category select {
+  display: block;
+  width: 100%;
+}
+.cms-category select + select {
+  width: calc(100% - 1rem);
+  margin-top: 0.5rem;
+  margin-inline-start: 1rem;
+}
+.cms-category.error select {
+  border-color: var(--theme-error-500);
+}
+.cms-category > p {
+  margin: 0.5rem 0 0;
+  color: var(--theme-elevation-600);
+}
+.cms-category summary {
+  padding-block: 0.375rem;
+  cursor: pointer;
+}
+.cms-category summary .cms-status {
+  margin-inline-start: 0.5rem;
+}
+.cms-category ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  list-style: none;
+}
+.cms-category li label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+/* Qué va en cada sección */
+.cms-guide {
+  margin-top: 1rem;
+}
+.cms-guide summary {
+  width: fit-content;
+  color: var(--cms-brand);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cms-guide dl {
+  margin: 0.75rem 0 0;
+}
+.cms-guide dl > div {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--theme-elevation-100);
+}
+.cms-guide dt {
+  display: flex;
+  gap: 0.625rem;
+  font-weight: 600;
+}
+.cms-guide dd {
+  margin: 0;
+}
+@media (max-width: 768px) {
+  .cms-guide dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+/* Qué falta antes de publicar */
+.cms-ready {
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--style-radius-m);
+  background: var(--theme-elevation-50);
+}
+.cms-ready h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.cms-ready :is(ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cms-ready li {
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 0.125rem;
+}
+.cms-ready li[data-done='true'],
+.cms-ready > p {
+  color: var(--cms-brand);
+}
+.cms-ready small {
+  display: block;
+  color: var(--theme-elevation-600);
+  font-size: 0.8125rem;
+}
+.cms-ready__state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* La acción principal de cada pantalla (guardar, publicar, crear) destaca en el color de la marca. */

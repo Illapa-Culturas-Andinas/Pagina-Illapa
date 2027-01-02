@@ -25,17 +25,30 @@ La entrada resaltada es donde está usted. El botón de arriba a la izquierda ci
 
 En **Inicio** están los botones para crear lo más habitual, lo que está pendiente (páginas listas para revisar y borradores; para el administrador, también las reclamaciones sin responder y las consultas de la última semana) y las últimas páginas editadas. Si el administrador está viendo todos los sitios, **Inicio** le pide elegir en cuál va a trabajar.
 
+**¿Qué va en cada sección?**, bajo los botones de crear, lo resume:
+
+| Sección               | Qué hay                                                                            | Ejemplo                       |
+| --------------------- | ---------------------------------------------------------------------------------- | ----------------------------- |
+| **Tours**             | Lo que se vende: precio, duración, itinerario y qué incluye                        | Camino Inca a Machu Picchu    |
+| **Destinos**          | Los lugares: qué es, qué ver, cómo llegar y qué tours lo visitan                   | Cusco, Lago Titicaca          |
+| **Guías y artículos** | Textos para leer antes de viajar; atraen visitas desde Google y llevan a los tours | Mal de altura, Inti Raymi     |
+| **Todas las páginas** | Todo lo anterior más las páginas de la empresa                                     | Contacto, políticas, nosotros |
+| **Categorías**        | Los cajones donde se ordenan las páginas; deciden su dirección                     | Tours › Trekking              |
+
+Cada lista dice arriba qué va en ella y tiene su botón: en **Tours**, **Nuevo tour**. En **Todas las páginas**, **Ver solo una categoría** muestra las de una categoría o las que no tienen ninguna.
+
 Encima de la lista de páginas, **Todas**, **Publicadas**, **Borradores** y **Listas para revisar** la filtran con un clic.
 
 ## Páginas
 
-1. En **Inicio**, pulse **Nuevo tour**, **Nuevo destino** o **Nuevo artículo**: la página nace con su plantilla. Para otro tipo, **Otra página** y elija la **plantilla**.
-2. Escriba el título. El borrador se guarda solo. Aparecen los componentes de la plantilla, en su orden.
-3. Abra cada componente y complete su contenido. Lo que deje vacío no se muestra en la web. Con **Ocultar en esta página** puede quitar un componente solo de esta página.
-4. En la columna derecha, en **Dirección en la web**, elija la **categoría**: junto con el final de la dirección (slug) forma la dirección completa (por ejemplo `/tours/culturales/cusco-7-dias/`). En **Más opciones** están las categorías relacionadas, la fecha de publicación y **Es la portada del sitio**, para la página de inicio.
+1. En **Inicio**, pulse **Nuevo tour**, **Nuevo destino** o **Nuevo artículo**: la página nace con su plantilla. Para otro tipo, **Otra página** y elija el **tipo de página**.
+2. Escriba el título. El borrador se guarda solo. Aparecen los bloques de ese tipo de página, en su orden, y cada uno dice qué es.
+3. Abra cada bloque y complete su contenido. Lo que deje vacío no se muestra en la web. Con **Ocultar en esta página** puede quitar un bloque solo de esta página.
+4. En la columna derecha, en **Dirección en la web**, elija la **categoría** y, si tiene, la subcategoría (un tour nuevo ya viene en la de tours): junto con el final de la dirección (slug) forma la dirección completa (por ejemplo `/tours/culturales/cusco-7-dias/`). En **Más opciones** están las categorías relacionadas, la fecha de publicación y **Es la portada del sitio**, para la página de inicio.
 5. En **Resumen y SEO** escriba el resumen y la imagen que se muestran en las tarjetas, y el título y la descripción para buscadores.
 6. Pulse el **ojo** para ver la página en la web mientras edita. Se actualiza sola al guardarse el borrador.
-7. **Publicar cambios** la hace pública. Hasta entonces solo existe como borrador. En **Versiones** puede ver y restaurar versiones anteriores.
+7. **Antes de publicar**, en la columna derecha, marca si ya están el título, el resumen, la imagen principal y la descripción para Google. Es un aviso: no impide publicar.
+8. **Publicar cambios** la hace pública. Hasta entonces solo existe como borrador. En **Versiones** puede ver y restaurar versiones anteriores.
 
 ## Copiar una página a otro idioma
 
@@ -130,7 +143,9 @@ Para cambiar el orden de los componentes de todos los tours, se edita una vez la
 
 ## Categorías
 
-Agrupan páginas y forman su ruta. Una categoría puede tener una superior (Tours › Culturales). Si una categoría no tiene página propia, la web muestra en su ruta el listado de sus páginas publicadas.
+Son los cajones donde se guardan las páginas, y forman su dirección: lo que está en Tours › Trekking queda en `/tours/trekking/`.
+
+La lista muestra las categorías principales. Al abrir una salen sus subcategorías, cada una con sus páginas, y **Añadir una subcategoría**. El número de páginas lleva a esa lista. Para mover una categoría dentro de otra, ábrala y elija **Está dentro de**. Si una categoría no tiene página propia, la web muestra en su ruta el listado de sus páginas publicadas.
 
 Si cambia su slug o su categoría superior, las rutas de sus páginas y subcategorías se actualizan solas, y las páginas publicadas dejan una redirección desde la ruta antigua. Una categoría con páginas o subcategorías no se puede borrar: primero hay que moverlas. Lo mismo vale para una plantilla con páginas.
 
