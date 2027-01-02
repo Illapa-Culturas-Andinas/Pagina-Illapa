@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { activeItem, buildMenu } from '../src/admin/nav/menu.ts'
-import { filterValue, newPageUrl, pagesUrl } from '../src/admin/shared/listFilter.ts'
+import { categoriesValue, filterValue, newPageUrl, pagesUrl } from '../src/admin/shared/listFilter.ts'
 import { messagesFor } from '../src/admin/shared/messages.ts'
 import { templateFromQuery } from '../src/collections/pages/compose.ts'
 
@@ -17,6 +17,7 @@ const menu = options =>
       { id: 7, key: 'tour' },
       { id: 9, key: 'blog' },
     ],
+    categories: [],
     collections: [...content, entity('users')],
     globals: [entity('settings')],
     ...options,
@@ -72,6 +73,37 @@ test('filtros de la lista de páginas: se leen igual que se escriben, y también
   assert.equal(filterValue(params('?where[or][0][and][0][template][equals]=7'), 'template'), '7')
   assert.equal(filterValue(params('?limit=10'), 'template'), null)
   assert.equal(pagesUrl(), '/admin/collections/pages')
+})
+
+test('menú: Guías y artículos suma las páginas de sus secciones, y el filtro se conserva', () => {
+  const categories = [
+    { id: 3, path: '/blog/' },
+    { id: 4, path: '/blog/trekking/' },
+    { id: 5, path: '/atractivos/cusco/' },
+    { id: 6, path: '/tours/blog/' },
+    { id: 8, path: null },
+  ]
+  const templates = [
+    { id: 7, key: 'tour' },
+    { id: 8, key: 'destination' },
+    { id: 9, key: 'blog' },
+  ]
+  const groups = menu({ categories, templates })
+  const href = id => groups.flatMap(group => group.items).find(item => item.id === id).href
+  assert.equal(href('pages-tour'), pagesUrl({ template: 7 }), 'los tours ya tienen su plantilla')
+  assert.deepEqual(categoriesValue(params(href('pages-destination'))), ['5'])
+  assert.deepEqual(categoriesValue(params(href('pages-blog'))), ['3', '4'])
+  const drafts = params(pagesUrl({ template: 9, categories: [3, 4], status: 'draft' }))
+  assert.deepEqual(
+    [...drafts],
+    [
+      ['where[and][0][or][0][template][equals]', '9'],
+      ['where[and][0][or][1][category][in]', '3,4'],
+      ['where[and][1][_status][equals]', 'draft'],
+    ],
+  )
+  assert.equal(activeItem(groups, '/admin/collections/pages', drafts), 'pages-blog')
+  assert.deepEqual(categoriesValue(params(pagesUrl({ template: 7 }))), [])
 })
 
 test('«Nuevo tour» crea la página con su plantilla; una clave desconocida no rompe nada', async () => {
