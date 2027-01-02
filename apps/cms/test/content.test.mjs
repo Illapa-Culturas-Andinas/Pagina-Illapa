@@ -5,6 +5,7 @@ import { componentTypes } from '@platform/contracts/content'
 import { verifyBody } from '@platform/kernel/token'
 import {
   nameAddresses,
+  openStored,
   publishAddresses,
   removeStored,
   replaceStored,
@@ -12,6 +13,7 @@ import {
 } from '../src/collections/media/hooks.ts'
 import { publishedImage } from '../src/shared/imageStore.ts'
 import { urlNames } from '../src/shared/images.ts'
+import { fitIn, idealSize, imageSlots } from '../src/shared/imageSlots.ts'
 import edge from '../../../infrastructure/cloudflare/imagenes.js'
 import { activeSite, cookieSite } from '../src/shared/activeSite.ts'
 import { adminOnly, idOf, inMySites, selfOrAdmin } from '../src/shared/access.ts'
@@ -860,6 +862,63 @@ test('con el servicio de imágenes, cada mercado muestra la imagen con su direcc
   assert.equal(imageFor('es').url, '/api/media/file/a.jpg', 'sin el servicio, la del CMS')
 })
 
+test('cada hueco de la plantilla recibe el recorte con su forma, y el móvil el suyo o su propia foto', t => {
+  process.env.IMAGES_PUBLIC_URL = 'https://img.example'
+  t.after(() => delete process.env.IMAGES_PUBLIC_URL)
+  const cuts = { '2x1': [1200, 1920], '3x2': [480, 720, 1200], '3x4': [480, 720, 1080], '1x1': [240, 480, 720] }
+  const photo = (letter, frames = cuts) => ({
+    url: '/x.jpg',
+    alt: letter,
+    imageId: letter.repeat(16),
+    variants: [
+      ...[480, 1920].map(width => ({ frame: null, width, height: width / 2, bytes: 9 })),
+      ...Object.entries(frames).flatMap(([frame, widths]) =>
+        widths.map(width => ({ frame, width, height: Math.round((width * frame[2]) / frame[0]), bytes: 9 })),
+      ),
+    ],
+  })
+  const show = (component, data) =>
+    project.page(
+      { id: 1, title: 'x', path: '/', components: [{ id: '1', heading: 'h', ...component, ...data }] },
+      { locale: 'es', url: 'https://acme.example' },
+    ).components[0]
+  const file = ({ url }) => url.replace(/^.*-(?=[a-f]{16}-)/, '').replace(/^([a-f])\1{15}/, '$1')
+
+  const hero = { blockType: 'hero' }
+  const a = photo('a')
+  const same = show(hero, { image: a }).image
+  assert.deepEqual([file(same), file(same.small)], ['a-2x1-1920.webp', 'a-3x4-1080.webp'])
+  assert.equal(same.small.variants.length, 3)
+  assert.equal('focus' in same, false)
+  const own = show(hero, { image: { ...a, focalX: 80, focalY: 50 }, smallImage: photo('b') }).image
+  assert.deepEqual([file(own), file(own.small)], ['a-2x1-1920.webp', 'b-3x4-1080.webp'], 'otra foto en el móvil')
+  assert.deepEqual(own.focus, { x: 80, y: 50 })
+  // De antes de los recortes, o ya con esa forma: la foto entera.
+  const old = show(hero, { image: photo('c', {}) }).image
+  assert.deepEqual([file(old), 'small' in old], ['c-1920.webp', false])
+
+  const item = { title: 't', image: a }
+  const mosaic = show({ blockType: 'features' }, { items: [item] }).items[0].image
+  assert.deepEqual([file(mosaic), file(mosaic.small)], ['a-3x2-1200.webp', 'a-3x4-1080.webp'])
+  const cards = show({ blockType: 'features' }, { style: 'cards', items: [item] }).items[0].image
+  assert.deepEqual([file(cards), 'small' in cards], ['a-3x2-1200.webp', false])
+  assert.equal(file(show({ blockType: 'gallery' }, { images: [a] }).images[0]), 'a-3x4-1080.webp')
+  assert.equal(file(show({ blockType: 'logos' }, { items: [{ name: 'n', image: a }] }).items[0].image), 'a-480.webp')
+})
+
+test('el panel sabe la medida ideal de cada hueco y avisa de una foto pequeña', () => {
+  assert.deepEqual(idealSize(imageSlots.hero.wide), { width: 1920, height: 960 })
+  assert.deepEqual(idealSize(imageSlots.hero.small), { width: 1080, height: 1440 })
+  assert.equal(idealSize(imageSlots.full.wide).height, undefined)
+  assert.deepEqual(fitIn({ width: 3000, height: 2000 }, imageSlots.hero.wide), {
+    width: 3000,
+    height: 1500,
+    small: false,
+  })
+  assert.deepEqual(fitIn({ width: 1000, height: 600 }, imageSlots.hero.small), { width: 450, height: 600, small: true })
+  assert.equal(fitIn({}, imageSlots.hero.wide), null)
+})
+
 test('el nombre de la dirección sale del texto alternativo y después ya no cambia con él', () => {
   const none = { en: null, es: null, pt: null }
   assert.deepEqual(urlNames(undefined, undefined), none)
@@ -894,7 +953,7 @@ test('un archivo subido va al servicio de imágenes, y lo que se sustituye o se 
   assert.deepEqual(await storeUpload({ data: { alt: 'a' }, req: {} }), { alt: 'a' }, 'editar la ficha no sube nada')
   assert.equal(calls.length, 0)
 
-  const saved = await storeUpload({ data: { alt: 'a' }, req })
+  const saved = await storeUpload({ data: { alt: 'a', focalX: 80, focalY: 20 }, req })
   assert.equal(saved.imageId, 'a'.repeat(16))
   assert.equal(saved.variants.length, 1)
 
@@ -904,7 +963,7 @@ test('un archivo subido va al servicio de imágenes, y lo que se sustituye o se 
   await replaceStored({ doc: saved, previousDoc: { imageId: 'b'.repeat(16) }, req })
   await removeStored({ doc: saved, req })
   assert.deepEqual(calls, [
-    ['POST', 'http://images:3005/v1/images', true],
+    ['POST', 'http://images:3005/v1/images?x=80&y=20', true],
     ['DELETE', `http://images:3005/v1/images/${'b'.repeat(16)}`, true],
     ['DELETE', `http://images:3005/v1/images/${'a'.repeat(16)}`, true],
   ])
@@ -917,6 +976,63 @@ test('un archivo subido va al servicio de imágenes, y lo que se sustituye o se 
   await assert.rejects(storeUpload({ data: {}, req }), { status: 503 })
   await removeStored({ doc: saved, req })
   assert.equal(warnings.length, 1, 'borrar la ficha no depende del servicio')
+})
+
+test('editar una imagen ya publicada parte de la foto entera del servicio', async t => {
+  const before = globalThis.fetch
+  const asked = []
+  let status = 200
+  globalThis.fetch = async url => {
+    asked.push(url)
+    return new Response(status === 200 ? 'foto' : null, { status })
+  }
+  process.env.IMAGES_SERVICE_URL = 'http://images:3005'
+  t.after(() => {
+    globalThis.fetch = before
+    for (const name of ['IMAGES_PUBLIC_URL', 'IMAGES_SERVICE_URL']) delete process.env[name]
+  })
+  const id = 'a'.repeat(16)
+  const doc = {
+    filename: 'andenes.jpg',
+    imageId: id,
+    focalX: 50,
+    focalY: 50,
+    variants: [
+      { frame: null, width: 1920, height: 960, bytes: 9 },
+      { frame: '3x4', width: 720, height: 960, bytes: 9 },
+    ],
+  }
+  const edit = async (data, uploadEdits, stored = doc) => {
+    const req = {
+      query: { uploadEdits },
+      i18n: { language: 'es' },
+      payload: { findByID: async () => stored },
+    }
+    const args = await openStored({ args: { id: 6, data }, operation: 'update', req })
+    return { file: req.file, edits: req.query.uploadEdits, overwrite: args.overwriteExistingFiles }
+  }
+  const whole = { width: 100, height: 100, x: 0, y: 0 }
+  assert.equal((await edit({ focalX: 85 })).file, undefined, 'sin el servicio lo hace Payload')
+  process.env.IMAGES_PUBLIC_URL = 'https://img.example'
+  assert.equal((await edit({ alt: 'x' })).file, undefined)
+  assert.equal((await edit({ focalX: 50, focalY: 50 })).file, undefined, 'el mismo punto no rehace nada')
+  assert.equal((await edit({ focalX: 85 }, undefined, { filename: 'a.jpg' })).file, undefined, 'aún en el CMS')
+  assert.deepEqual(asked, [])
+
+  const moved = await edit({}, { crop: whole, focalPoint: { x: '85', y: '50' } })
+  assert.deepEqual(
+    [moved.file.name, moved.file.mimetype, String(moved.file.data)],
+    ['andenes.webp', 'image/webp', 'foto'],
+  )
+  assert.deepEqual(moved.edits, { focalPoint: { x: '85', y: '50' } }, 'sin un recorte que no recorta')
+  assert.equal(moved.overwrite, false)
+  assert.deepEqual(asked, [`http://images:3005/es/${id}-1920.webp`])
+  const crop = { crop: { ...whole, width: 40 }, focalPoint: { x: 50, y: 50 } }
+  const cropped = await edit({}, crop, { ...doc, filename: 'andenes.webp' })
+  assert.deepEqual([cropped.edits, cropped.overwrite], [crop, true])
+  assert.ok((await edit({ focalX: 85 })).file)
+  status = 500
+  await assert.rejects(edit({ focalX: 85 }), { status: 503 })
 })
 
 test('al guardar, la ficha recibe el nombre de cada dirección sin perder el que ya tenía', () => {
@@ -946,6 +1062,7 @@ test('Cloudflare entrega una imagen a través del CMS, y nada que no sea una ima
   assert.match(image.headers.get('cache-control'), /immutable/)
   assert.equal(image.headers.get('x-robots-tag'), null, 'los buscadores sí ven esta dirección')
   assert.deepEqual(asked, [`https://cms.illapa.com/imagenes${path}`, `http://images:3005${path}`])
+  assert.equal((await visit(path.replace('-480', '-3x4-480'))).status, 200, 'los recortes también')
   assert.equal((await publishedImage(path)).headers.get('x-robots-tag'), 'noindex')
 
   asked.length = 0

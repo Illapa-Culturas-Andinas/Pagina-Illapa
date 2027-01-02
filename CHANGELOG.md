@@ -8,6 +8,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Las imágenes se ajustan solas a cada plantilla: al subir una foto, el CMS hace un recorte por cada forma (portada, tarjeta, vertical y cuadrada), sin deformarla, y cada pantalla baja el suyo. El panel dice la medida ideal junto a cada campo, enseña cómo queda y avisa si la foto es pequeña. En portadas y llamadas a la acción se puede poner otra foto para el móvil.
+- El nombre de la imagen en la URL de cada mercado está al principio de su ficha, con la dirección completa debajo.
+- Corregido: «Editar imagen» fallaba con las imágenes que ya están en el servicio de imágenes.
 - API para otros sistemas: un CRM, una agencia u otra plataforma lee los tours, las páginas y las categorías publicadas, recibe los leads de la web y envía los suyos. Cada empresa entra con su propia clave, creada en el panel («Claves de API») con sus permisos, mercados, caducidad y límite (`docs/integraciones/api.md`).
 - Documentación para desarrolladores en `/docs`, en español, con cada endpoint, sus errores y un botón para probarlo.
 - `GET /v1/leads` responde `401 invalid_key` a una clave incorrecta (antes, `403 forbidden` o `503 leads_off`) y dice qué empresa envió cada lead (`partner`). `CRM_API_KEY` sigue valiendo.

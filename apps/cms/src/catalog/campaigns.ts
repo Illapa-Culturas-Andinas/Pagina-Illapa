@@ -29,7 +29,7 @@ export const campaigns = define<'campaigns'>({
       l('Campañas', 'Campaigns', 'Campanhas'),
       l('Campaña', 'Campaign', 'Campanha'),
       [
-        image('image', l('Imagen de impacto', 'Hero image', 'Imagem de impacto')),
+        image('card', 'image', l('Imagen de impacto', 'Hero image', 'Imagem de impacto')),
         {
           type: 'row',
           fields: [

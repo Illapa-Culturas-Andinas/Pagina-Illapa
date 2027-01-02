@@ -1,6 +1,6 @@
 import type { Image, PageCard, PublicSite } from '@platform/contracts/content'
 import { getPage } from '../../../lib/cms'
-import { resolved } from '../../../lib/image'
+import { resolved, steady } from '../../../lib/image'
 import { dayCount, price, type Messages } from '../../../lib/messages'
 import { hrefOf, type Market } from '../../../lib/site'
 import { SocialLinks } from '../../layout/social-links'
@@ -21,7 +21,7 @@ const pageAt = async (path: string) => {
 /** Foto grande del artículo; la de su tarjeta es pequeña y solo sirve de reserva. */
 async function largeImage(card: PageCard): Promise<Image | undefined> {
   const hero = (await pageAt(card.path))?.components.find(block => block.type === 'hero')
-  return (hero?.type === 'hero' ? hero.image : undefined) ?? card.image
+  return (hero?.type === 'hero' ? steady(hero.image) : undefined) ?? card.image
 }
 
 /** Lo que la portada del sitio destaca: sus tours, sus destinos y la foto de su llamada a la acción. Así la barra lateral se edita en un solo sitio. */
@@ -35,7 +35,7 @@ async function highlights() {
     tours: tours?.items.slice(0, 4) ?? [],
     allTours: tours?.more,
     places: places?.items.slice(0, 4) ?? [],
-    talkImage: cta?.type === 'cta' ? cta.image : undefined,
+    talkImage: cta?.type === 'cta' ? steady(cta.image) : undefined,
   }
 }
 

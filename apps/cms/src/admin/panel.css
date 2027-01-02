@@ -496,9 +496,46 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.cms-addresses p + h3 {
+  margin-top: 1rem;
+}
 .cms-addresses p {
   margin: 0;
   color: var(--theme-elevation-600);
+}
+
+/* Medida del hueco y cómo queda en él la foto elegida */
+.cms-fit {
+  margin-top: 0.5rem;
+}
+.cms-fit p {
+  margin: 0;
+  color: var(--theme-elevation-600);
+}
+.cms-fit__photo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 0.5rem;
+}
+.cms-fit__photo figure {
+  margin: 0;
+}
+.cms-fit__photo img {
+  display: block;
+  width: auto;
+  height: 7rem;
+  border-radius: var(--style-radius-m);
+  object-fit: cover;
+}
+.cms-fit__photo figcaption {
+  max-width: 14rem;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+}
+.cms-fit__photo figcaption strong {
+  display: block;
+  color: var(--theme-error-600);
 }
 
 /* Buscador del OTM en el componente «Itinerario» */

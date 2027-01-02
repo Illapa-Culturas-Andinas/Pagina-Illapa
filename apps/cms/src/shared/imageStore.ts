@@ -1,5 +1,5 @@
 import { withoutTrailingSlash } from '@platform/kernel/env'
-import { imagesAudience, readImagePath, removalOf, type StoredImage } from '@platform/kernel/images'
+import { imagesAudience, readImagePath, removalOf, type ImageFocus, type StoredImage } from '@platform/kernel/images'
 import { signBody } from '@platform/kernel/token'
 
 /**
@@ -17,10 +17,10 @@ async function order(path: string, method: string, signed: string | Buffer, body
   })
 }
 
-/** Guarda una imagen. `unsupported`: el archivo no es una imagen que se pueda publicar; `null`: el servicio falló. */
-export async function storeImage(file: Buffer): Promise<StoredImage | 'unsupported' | null> {
+/** Guarda una imagen, con sus recortes alrededor del punto de interés. `unsupported`: el archivo no es una imagen que se pueda publicar; `null`: el servicio falló. */
+export async function storeImage(file: Buffer, focus: ImageFocus): Promise<StoredImage | 'unsupported' | null> {
   try {
-    const response = await order('', 'POST', file, file)
+    const response = await order(`?x=${focus.x}&y=${focus.y}`, 'POST', file, file)
     if (response.status === 413 || response.status === 422) return 'unsupported'
     return response.ok ? ((await response.json()) as StoredImage) : null
   } catch {

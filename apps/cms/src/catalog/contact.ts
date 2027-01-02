@@ -16,13 +16,13 @@ export const contact = define<'contact'>({
         text('advisorRole', l('Cargo', 'Role', 'Cargo')),
       ],
     },
-    image('advisorImage', l('Foto del asesor', 'Advisor photo', 'Foto do consultor')),
+    image('portrait', 'advisorImage', l('Foto del asesor', 'Advisor photo', 'Foto do consultor')),
   ],
   project: (block, context) => ({
     ...read.titled(block),
     text: read.str(block.text),
     advisorName: read.str(block.advisorName),
     advisorRole: read.str(block.advisorRole),
-    advisorImage: read.image(block.advisorImage, context, 'card'),
+    advisorImage: read.image(block.advisorImage, context, 'portrait'),
   }),
 })

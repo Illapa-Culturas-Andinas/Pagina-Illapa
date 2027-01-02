@@ -1,4 +1,5 @@
 import type { Tab } from 'payload'
+import { image } from '../../../catalog/shared/fields.ts'
 import { l } from '../../../shared/i18n.ts'
 import { link } from './link.ts'
 
@@ -18,12 +19,11 @@ export const menu: Tab = {
         {
           type: 'row',
           fields: [
-            {
-              name: 'image',
-              label: l('Imagen del submenú (opcional)', 'Submenu image (optional)', 'Imagem do submenu (opcional)'),
-              type: 'upload',
-              relationTo: 'media',
-            },
+            image(
+              'card',
+              'image',
+              l('Imagen del submenú (opcional)', 'Submenu image (optional)', 'Imagem do submenu (opcional)'),
+            ),
             {
               name: 'text',
               label: l(

@@ -168,7 +168,7 @@ const categoriesEndpoint = publicGet(publicPaths.categories, async req => {
           url: join(site.url, path),
           parentId: (typeof parent === 'object' ? parent?.id : parent) ?? null,
           description: str(description),
-          image: image(cover, { locale: site.locale }),
+          image: image(cover, { locale: site.locale }, 'full'),
         })
   }
   return json({ items } satisfies PublicCategories)

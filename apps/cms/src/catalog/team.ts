@@ -20,7 +20,7 @@ export const team = define<'team'>({
             text('role', l('Cargo', 'Role', 'Cargo')),
           ],
         },
-        image('image', l('Foto', 'Photo', 'Foto')),
+        image('portrait', 'image', l('Foto', 'Photo', 'Foto')),
       ],
       60,
     ),
@@ -28,7 +28,7 @@ export const team = define<'team'>({
   project: (block, context) => {
     const items = read.list(block.items).flatMap(item => {
       const name = read.str(item.name)
-      return name ? [{ name, role: read.str(item.role), image: read.image(item.image, context, 'card') }] : []
+      return name ? [{ name, role: read.str(item.role), image: read.image(item.image, context, 'portrait') }] : []
     })
     return items.length ? { ...read.titled(block), items } : null
   },

@@ -1,5 +1,5 @@
 import { withoutTrailingSlash } from '@platform/kernel/env'
-import { imagePath, isImageId, type ImageVariant } from '@platform/kernel/images'
+import { imagePath, isImageId, type ImageFrame, type ImageVariant } from '@platform/kernel/images'
 import type { SiteLocale } from '@platform/contracts/content'
 import { slugFrom, slugify } from './paths.ts'
 
@@ -23,6 +23,8 @@ export type ImageRecord = {
   urlNames?: Texts
   imageId?: string | null
   variants?: unknown
+  focalX?: number | null
+  focalY?: number | null
 }
 
 /**
@@ -35,18 +37,21 @@ export function urlNames(names: Texts | undefined, alts: Texts | undefined): Rec
 }
 
 /**
- * Las versiones publicadas de una imagen, de menor a mayor, con su dirección en un mercado. Vacía si la
- * imagen no está en el servicio.
+ * Las versiones publicadas de una imagen, de menor a mayor, con su dirección en un mercado: las de la foto
+ * entera o las de un recorte. Vacía si la imagen no está en el servicio o no tiene ese recorte.
  */
-export function publishedVariants(image: ImageRecord, locale: SiteLocale): (ImageVariant & { url: string })[] {
+export function publishedVariants(
+  image: ImageRecord,
+  locale: SiteLocale,
+  frame: ImageFrame | null = null,
+): (ImageVariant & { url: string })[] {
   const base = imagesPublicUrl()
   const { imageId, variants } = image
   if (!base || !isImageId(imageId) || !Array.isArray(variants)) return []
   const name = image.urlNames?.[locale] || slugify(image.altTranslations?.[locale] || image.alt || '')
-  return (variants as ImageVariant[]).map(variant => ({
-    ...variant,
-    url: `${base}${imagePath(locale, name, imageId, variant.width)}`,
-  }))
+  return (variants as ImageVariant[])
+    .filter(variant => (variant.frame ?? null) === frame)
+    .map(variant => ({ ...variant, url: `${base}${imagePath(locale, name, imageId, variant.width, frame)}` }))
 }
 
 /** La mayor versión que no pasa de `width`; si todas pasan, la más pequeña. */
