@@ -12,7 +12,10 @@ type Text = Pick<
   Messages,
   | 'keyNew'
   | 'keyName'
+  | 'keyNameOwn'
   | 'keyNameHelp'
+  | 'keyLeadsAdmin'
+  | 'keyTry'
   | 'keyScopes'
   | 'keyScopeNames'
   | 'keySites'
@@ -35,10 +38,13 @@ type Text = Pick<
 /** Crear una clave. Su valor completo se enseña una vez, aquí, y no se guarda en ningún sitio. */
 export function KeyForm({
   apiUrl,
+  own,
   sites,
   text,
 }: {
   apiUrl: string
+  /** Un programador crea claves para sí: siempre caducan y no leen leads reales. */
+  own: boolean
   sites: { siteId: string; name: string }[]
   text: Text
 }) {
@@ -46,6 +52,8 @@ export function KeyForm({
   const [state, setState] = useState<'idle' | 'open' | 'busy' | 'error'>('idle')
   const [secret, setSecret] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [test, setTest] = useState(true)
+  const closed = (scope: string) => own && !test && scope === 'leads:read'
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,6 +75,7 @@ export function KeyForm({
     if (!created) return setState('error')
     setSecret(created)
     setCopied(false)
+    setTest(true)
     setState('idle')
     router.refresh()
   }
@@ -77,6 +86,8 @@ export function KeyForm({
         <strong>{text.keySecretTitle}</strong>
         <p>{text.keySecretHelp}</p>
         <code>{secret}</code>
+        <p>{text.keyTry}</p>
+        <code>{`curl ${apiUrl}/v1/key -H "Authorization: Bearer ${secret}"`}</code>
         <span className="cms-keys__actions">
           <button
             type="button"
@@ -107,27 +118,35 @@ export function KeyForm({
       <summary>{text.keyNew}</summary>
       <form onSubmit={submit}>
         <label>
-          {text.keyName}
+          {own ? text.keyNameOwn : text.keyName}
           <input name="name" required maxLength={80} pattern=".*\S.*" autoComplete="off" />
           <small>{text.keyNameHelp}</small>
         </label>
         <fieldset>
           <legend>{text.keyKind}</legend>
           <label>
-            <input type="radio" name="kind" value="test" defaultChecked /> {text.keyTest}
+            <input type="radio" name="kind" value="test" checked={test} onChange={() => setTest(true)} /> {text.keyTest}
           </label>
           <label>
-            <input type="radio" name="kind" value="live" /> {text.keyLive}
+            <input type="radio" name="kind" value="live" checked={!test} onChange={() => setTest(false)} />{' '}
+            {text.keyLive}
           </label>
         </fieldset>
         <fieldset>
           <legend>{text.keyScopes}</legend>
           {scopes.map(scope => (
             <label key={scope}>
-              <input type="checkbox" name="scopes" value={scope} defaultChecked={scope === 'content:read'} />{' '}
+              <input
+                type="checkbox"
+                name="scopes"
+                value={scope}
+                defaultChecked={scope === 'content:read'}
+                disabled={closed(scope)}
+              />{' '}
               {text.keyScopeNames[scope]}
             </label>
           ))}
+          {closed('leads:read') && <small>{text.keyLeadsAdmin}</small>}
         </fieldset>
         <fieldset>
           <legend>{text.keySites}</legend>
@@ -141,11 +160,13 @@ export function KeyForm({
         <label>
           {text.keyExpires}
           <select name="expires" defaultValue={lifetimes[0]}>
-            {lifetimes.map((days, index) => (
-              <option key={days} value={days}>
-                {text.keyExpiresOptions[index]}
-              </option>
-            ))}
+            {lifetimes.map((days, index) =>
+              own && !days ? null : (
+                <option key={days} value={days}>
+                  {text.keyExpiresOptions[index]}
+                </option>
+              ),
+            )}
           </select>
         </label>
         <label>

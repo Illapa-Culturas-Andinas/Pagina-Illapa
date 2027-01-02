@@ -15,6 +15,9 @@ import { installTelemetry, requestIdOf } from '../core/telemetry.gate.js'
 import { HASHER, LIMITS, TELEMETRY } from '../core/tokens.js'
 import { claimPath } from '../modules/claim/claim.controller.js'
 import { inquiryPath } from '../modules/inquiry/inquiry.controller.js'
+import { USES_REPOSITORY } from '../modules/keys/keys.controller.js'
+import { installUsesGate } from '../modules/keys/uses.gate.js'
+import type { UsesRepository } from '../modules/keys/uses.repository.js'
 
 /** `logStream` es para las pruebas: recibe las líneas del registro en vez de la salida estándar. */
 export async function createApp(
@@ -56,6 +59,7 @@ export async function createApp(
     [inquiryPath, claimPath].map(path => `/${path}`),
     app.get<Limits>(LIMITS),
   )
+  installUsesGate(server, app.get<UsesRepository | null>(USES_REPOSITORY))
   app.useGlobalFilters(faultFilter)
   await app.init()
   return app

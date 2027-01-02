@@ -700,6 +700,9 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   border: 1px solid var(--theme-elevation-150);
   border-radius: var(--style-radius-m);
 }
+.cms-keys__new + p {
+  margin-top: 1.5rem;
+}
 .cms-keys__new summary {
   font-weight: 600;
   cursor: pointer;
@@ -769,6 +772,62 @@ body[data-cms-template] #field-components .clipboard-action__popup {
   border-color: var(--theme-elevation-800);
   background: var(--theme-elevation-800);
   color: var(--theme-elevation-0);
+}
+
+/* Uso de la API. */
+.cms-uses__signals {
+  max-width: 56rem;
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--theme-warning-500);
+  border-radius: var(--style-radius-m);
+}
+.cms-uses__signals[data-empty] {
+  border-color: var(--theme-elevation-100);
+}
+.cms-uses__signals h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+.cms-uses__signals p {
+  margin: 0;
+}
+.cms-uses__signals ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cms-uses__periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.cms-uses__periods [aria-current] {
+  font-weight: 600;
+  text-decoration: none;
+}
+.cms-uses__table {
+  overflow-x: auto;
+}
+.cms-uses__table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.cms-uses__table :is(th, td) {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--theme-elevation-100);
+  text-align: left;
+}
+.cms-uses__table :is(th, td):nth-child(n + 5) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cms-uses__table [data-failed] {
+  color: var(--theme-error-500);
 }
 
 /* Libro de reclamaciones: comparte la lista de las consultas. */

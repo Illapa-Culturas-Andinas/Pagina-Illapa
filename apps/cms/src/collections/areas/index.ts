@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
 import { type Account, adminOnly, idOf, isAdmin } from '../../shared/access.ts'
 import { tracked } from '../../shared/activity.ts'
+import { revokeKeysOnAreaChange } from '../../shared/apiKeys.ts'
 import { errors } from '../../shared/errors.ts'
 import { l } from '../../shared/i18n.ts'
 import { refuseIfUsed } from '../../shared/inUse.ts'
@@ -59,7 +60,7 @@ export const Areas: CollectionConfig = {
     delete: adminOnly,
   },
   hooks: {
-    afterChange: [...activity.afterChange, refitPeople],
+    afterChange: [...activity.afterChange, refitPeople, revokeKeysOnAreaChange],
     afterDelete: activity.afterDelete,
     beforeDelete: [refuseIfUsed([{ collection: 'users', field: 'area' }], errors.areaInUse)],
   },
@@ -101,9 +102,9 @@ export const Areas: CollectionConfig = {
       defaultValue: false,
       admin: {
         description: l(
-          'Márquelo solo en las áreas que conectan otros programas con la plataforma por medio de la API.',
-          'Tick it only for areas that connect other programs to the platform through the API.',
-          'Marque apenas nas áreas que conectam outros programas à plataforma por meio da API.',
+          'Márquelo solo en las áreas que conectan otros programas con la plataforma por medio de la API: podrán crear sus propias claves. Si lo desmarca, se anulan.',
+          'Tick it only for areas that connect other programs to the platform through the API: they can create their own keys. Unticking it revokes them.',
+          'Marque apenas nas áreas que conectam outros programas à plataforma por meio da API: poderão criar suas próprias chaves. Ao desmarcar, elas são revogadas.',
         ),
       },
     },

@@ -481,6 +481,11 @@ test('otra empresa lee los tours con la clave que le da el administrador, hasta 
   assert.deepEqual([tour.title, tour.url], [items[0].title, items[0].url])
   assert.equal((await ask('/v1/leads', secret)).status, 403, 'sin permiso para leer leads')
   assert.equal((await fetch(`${api}/docs`)).status, 200)
+  // El administrador ve lo que se hizo con ella, también lo que no se le permitió.
+  const { items: uses } = await (await ask(`/v1/keys/uses?days=1&keyId=${item.id}`, token)).json()
+  const count = (action, status) => uses.find(use => use.action === action && use.status === status)?.requests
+  assert.deepEqual([count('GET /v1/tours', 200), count('GET /v1/tours/:id', 200)], [1, 1])
+  assert.equal(count('GET /v1/leads', 403), 1)
   assert.equal((await ask(`/v1/keys/${item.id}`, token, { method: 'DELETE' })).status, 204)
   assert.equal((await ask('/v1/tours', secret)).status, 401)
 })

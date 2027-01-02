@@ -982,7 +982,7 @@ export interface Area {
    */
   sites: (number | Site)[];
   /**
-   * Tick it only for areas that connect other programs to the platform through the API.
+   * Tick it only for areas that connect other programs to the platform through the API: they can create their own keys. Unticking it revokes them.
    */
   usesApi?: boolean | null;
   people?: {

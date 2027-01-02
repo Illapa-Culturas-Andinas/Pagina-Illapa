@@ -54,9 +54,9 @@ Libro de reclamaciones (`src/modules/claim`, contrato en `packages/contracts/cla
 
 **OTM** (`src/modules/otm`, contrato en `packages/contracts/otm-v1.openapi.json`): `GET /v1/otm/itineraries?language=es|en|pt&search=…&after=…&limit=…` busca itinerarios en el OTM para cualquier cuenta del panel. Solo lectura: al OTM solo se envían una consulta fija y, si se usa una cuenta de servicio, la apertura de sesión. Sin `OTM_URL` y un acceso responde `503 otm_off`. Guía en `docs/integraciones/otm.md`.
 
-**API para otros sistemas** (contrato en `packages/contracts/integrations-v1.openapi.json`; guía en `docs/integraciones/api.md`). Un CRM o una agencia entra con una clave propia, que un administrador crea en el panel:
+**API para otros sistemas** (contrato en `packages/contracts/integrations-v1.openapi.json`; guía en `docs/integraciones/api.md`). Un CRM o una agencia entra con una clave propia, que un administrador crea en el panel; un programador del equipo crea las suyas:
 
-- `src/modules/keys`: crear, listar y anular claves (`/v1/keys`, del panel) y la puerta que comprueba la clave, su permiso, su mercado y su límite (`keys.guard.ts`). `CRM_API_KEY`, anterior a estas claves, sigue leyendo leads.
+- `src/modules/keys`: crear, listar y anular claves (`/v1/keys`, del panel) y la puerta que comprueba la clave, su permiso, su mercado y su límite (`keys.guard.ts`). `CRM_API_KEY`, anterior a estas claves, sigue leyendo leads. `GET /v1/keys/uses` dice qué se hizo con ellas y qué se sale de lo normal; los umbrales están en `uses.repository.ts`.
 - `src/modules/content`: `GET /v1/sites`, `/v1/categories`, `/v1/tours` y `/v1/pages`. Lee del CMS (`CMS_BASE_URL`) por su contrato público y reutiliza cada respuesta un minuto.
 - `src/modules/leads`: `GET /v1/leads` entrega las consultas, de la más antigua a la más reciente; `POST /v1/leads` recibe las de otra empresa y las guarda con su nombre.
 - `src/modules/docs`: la documentación en `/docs`, generada del contrato. El visor se copia y comprime al compilar (`apps/api/scripts/docs-assets.mjs`).

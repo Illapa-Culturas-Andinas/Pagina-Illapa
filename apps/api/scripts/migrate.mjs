@@ -87,6 +87,14 @@ export async function migrate(pool, direction = 'up', disposableDatabase) {
       const missing = await client.query("SELECT to_regclass('access.keys') AS keys")
       if (!missing.rows[0].keys) throw new Error('Inconsistent schema')
     }
+    // Dueño de cada clave y registro de uso. Al deshacer, desaparece con el esquema de las claves.
+    if (direction === 'up') {
+      const { rows } = await client.query('SELECT max(version) AS version FROM access.schema_version')
+      if (rows[0].version < 2)
+        await client.query(await readFile(new URL('../migrations/007-access-uses.up.sql', import.meta.url), 'utf8'))
+      const missing = await client.query("SELECT to_regclass('access.uses') AS uses")
+      if (!missing.rows[0].uses) throw new Error('Inconsistent schema')
+    }
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK')

@@ -15,6 +15,15 @@ export type Account = {
 const account = (req: PayloadRequest) => req.user as Account | null
 
 export const isAdmin = (user: Account | null | undefined) => user?.role === 'admin'
+/**
+ * Qué puede hacer con las claves de la API: el administrador, con todas; una persona de un área que usa la
+ * API (los programadores), con las suyas; el resto, nada.
+ */
+export function apiAccess(user: unknown): 'all' | 'own' | null {
+  const { role, area } = (user ?? {}) as { role?: unknown; area?: unknown }
+  if (role === 'admin') return 'all'
+  return area && typeof area === 'object' && (area as { usesApi?: unknown }).usesApi === true ? 'own' : null
+}
 /** Hay un solo administrador principal (collections/users/hierarchy.ts). */
 export const isPrincipal = (user: Account | null | undefined) => isAdmin(user) && Boolean(user?.principal)
 /** El área que dirige esta cuenta; `null` si no es jefe de ninguna. */

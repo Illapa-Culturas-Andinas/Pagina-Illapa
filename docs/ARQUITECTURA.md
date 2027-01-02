@@ -281,10 +281,11 @@ El formulario de contacto de la web envía la consulta a la API (`POST /v1/inqui
 
 Un CRM, una agencia u otra plataforma entra por la API, nunca por el CMS. Guía: [API para otros sistemas](integraciones/api.md); por qué así: [ADR 15](adr/0015-claves-para-otros-sistemas.md).
 
-1. **Clave** (`apps/api/src/modules/keys`). Un administrador la crea en el panel con sus permisos, mercados, caducidad y límite. La base (`access.keys`) guarda solo su huella.
+1. **Clave** (`apps/api/src/modules/keys`). Un administrador la crea en el panel con sus permisos, mercados, caducidad y límite. Un programador del equipo crea las suyas: el CMS lo dice en su token (`api: own`) y la API guarda de quién es cada una. Si deja de programar, el CMS pide anularlas (`apps/cms/src/shared/apiKeys.ts`). La base (`access.keys`) guarda solo su huella.
 2. **Contenido** (`apps/api/src/modules/content`). La API lee el catálogo del CMS por la red interna, lo guarda un minuto en memoria y lo entrega con una forma estable, que no cambia con los componentes de la web.
 3. **Leads** (`apps/api/src/modules/leads`). Se leen por tandas y se reciben de otras empresas: entran en las mismas consultas, con el nombre de quien los envió.
 4. **Documentación** (`apps/api/src/modules/docs`). `/docs` se genera del contrato OpenAPI, el mismo que valida las peticiones.
+5. **Uso** (`apps/api/src/modules/keys/uses.gate.ts`). Al responder, cada petición con clave suma en `access.uses`: hora, clave, huella del origen, acción, resultado y elementos entregados. De ahí salen la vista «Uso de la API» y sus avisos. Anotar no retrasa la respuesta, y si falla queda en el registro.
 
 ## Imágenes
 

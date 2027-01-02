@@ -1,7 +1,7 @@
 import { NavHamburger, NavWrapper } from '@payloadcms/next/client'
 import Link from 'next/link'
 import type { PayloadRequest, SanitizedPermissions, ServerProps, VisibleEntities } from 'payload'
-import { isAdmin } from '../../shared/access'
+import { apiAccess, isAdmin } from '../../shared/access'
 import { activeSite } from '../../shared/activeSite'
 import { say, type Label } from '../../shared/i18n'
 import { messagesFor } from '../shared/messages'
@@ -38,6 +38,7 @@ export async function Nav({ payload, req, permissions, visibleEntities }: Props)
   const groups = buildMenu({
     text,
     isAdmin: isAdmin(req.user as Parameters<typeof isAdmin>[0]),
+    usesApi: apiAccess(req.user) !== null,
     site,
     templates,
     categories,

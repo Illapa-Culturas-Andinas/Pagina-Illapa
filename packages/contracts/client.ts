@@ -28,6 +28,9 @@ export type Integration = IntegrationComponents['schemas']
 /** Clave de la API tal como la ve el panel, y lo que se pide para crearla. */
 export type KeyItem = KeyComponents['schemas']['KeyItem']
 export type NewKey = KeyComponents['schemas']['NewKey']
+/** Qué se hizo con una clave en una hora, y lo que se sale de lo normal. */
+export type KeyUse = KeyComponents['schemas']['KeyUse']
+export type KeySignal = KeyComponents['schemas']['KeySignal']
 
 /** Itinerarios del OTM tal como los lee el panel en `/v1/otm/itineraries`. */
 export type OtmItinerariesPage = OtmComponents['schemas']['ItinerariesPage']

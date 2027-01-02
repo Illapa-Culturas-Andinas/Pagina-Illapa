@@ -2,11 +2,13 @@ import { bearerMatches, bearerToken, safeEqual } from '@platform/kernel/secret'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { ApiConfig } from '../../core/config.js'
 import { ApiFault, open, stored } from '../../core/fault.js'
+import type { Hasher } from '../../core/hasher.js'
 import type { Limits } from '../../core/limits.js'
 import { failure, log } from '../../core/log.js'
 import type { KeyItem, Scope } from './keys.contract.js'
 import type { KeysRepository } from './keys.repository.js'
 import { hashOf, idOf } from './keys.secret.js'
+import './uses.gate.js'
 
 /** Quién llama, ya comprobado. */
 export type Caller = Pick<KeyItem, 'id' | 'name' | 'scopes' | 'sites' | 'test' | 'rateLimit' | 'expiresAt'>
@@ -37,6 +39,7 @@ export class KeyGuard {
     private readonly config: Pick<ApiConfig, 'crmKey' | 'sites'>,
     private readonly keys: Pick<KeysRepository, 'active' | 'used'> | null,
     limits: Limits,
+    private readonly hasher: Pick<Hasher, 'hash'> | null = null,
   ) {
     this.requests = limits.limiter({ limit: crm.rateLimit })
     this.failures = limits.limiter({ limit: failuresPerMinute })
@@ -44,11 +47,14 @@ export class KeyGuard {
 
   async admit(request: FastifyRequest, reply: FastifyReply, scope?: Scope): Promise<Caller> {
     const caller = await this.identify(request.headers.authorization)
+    const origin = this.hasher?.hash(request.ip)
     if (!caller) {
       // Quien prueba claves deja de recibir respuesta útil. La dirección se cuenta por su huella.
       if (!(await this.failures.allow(`key-failed:${hashOf(request.ip)}`))) throw limited(reply)
+      if (origin) request.use = { keyId: idOf(bearerToken(request.headers.authorization)), origin }
       throw new ApiFault('invalid_key', 401)
     }
+    if (origin) request.use = { keyId: caller.id, origin }
     // Desde aquí, las líneas del registro de esta petición dicen qué clave la hizo.
     if (request.scope) request.scope.log = request.log.child({ key: caller.id })
     if (!(await this.requests.allow(`key:${caller.id}`, caller.rateLimit))) throw limited(reply)

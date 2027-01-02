@@ -8,6 +8,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Los programadores del equipo crean sus propias claves de API en el panel y eligen qué pueden hacer. Se anulan solas cuando dejan su área (`docs/integraciones/api.md`).
+- «Uso de la API»: el administrador ve qué hace cada clave y recibe avisos de lo que se sale de lo normal, como descargas grandes de leads o claves probadas al azar.
+- La documentación de `/docs` trae un ejemplo completo en Node.js y otro en Python.
 - Áreas de la empresa en el panel: las personas se reparten en grupos (Marketing, Ventas, Desarrollo y los que se creen) y cada jefe de área añade y gestiona a sus propios editores, solo en los sitios de su área (`docs/MANUAL.md`).
 - Las imágenes se ajustan solas a cada plantilla: al subir una foto, el CMS hace un recorte por cada forma (portada, tarjeta, vertical y cuadrada), sin deformarla, y cada pantalla baja el suyo. El panel dice la medida ideal junto a cada campo, enseña cómo queda y avisa si la foto es pequeña. En portadas y llamadas a la acción se puede poner otra foto para el móvil.
 - El nombre de la imagen en la URL de cada mercado está al principio de su ficha, con la dirección completa debajo.

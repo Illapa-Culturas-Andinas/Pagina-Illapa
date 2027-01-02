@@ -1,6 +1,7 @@
 import { APIError, type CollectionConfig, type FieldAccess } from 'payload'
 import { assistantStrategy } from '../../assistant/delegation.ts'
 import { type Account, adminField, isAdmin, ledArea, managesPeople, siteIds } from '../../shared/access.ts'
+import { revokeKeysOnUserChange, revokeKeysOnUserDelete } from '../../shared/apiKeys.ts'
 import { brandName } from '../../shared/brand.ts'
 import { tracked, trackLogin } from '../../shared/activity.ts'
 import { errors } from '../../shared/errors.ts'
@@ -71,8 +72,8 @@ export const Users: CollectionConfig = {
     beforeOperation: [limitAttempts, noteMailboxProof, discardPassword],
     beforeLogin: [requireSecondStep],
     afterLogin: [trackLogin],
-    afterChange: [...activity.afterChange, inviteAccount],
-    afterDelete: activity.afterDelete,
+    afterChange: [...activity.afterChange, inviteAccount, revokeKeysOnUserChange],
+    afterDelete: [...activity.afterDelete, revokeKeysOnUserDelete],
     // Contraseñas de 12 caracteres o más, al crear la cuenta y al cambiarla.
     beforeValidate: [
       ({ data, req }) => {

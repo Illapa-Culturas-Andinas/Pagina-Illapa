@@ -114,7 +114,7 @@ test('áreas: cada persona ve la suya, y un cambio de sitios llega a su gente o 
   assert.deepEqual(read(editor), { id: { equals: 0 } })
   assert.equal(read(null), false)
 
-  const refit = Areas.hooks.afterChange.at(-1)
+  const refit = Areas.hooks.afterChange.find(({ name }) => name === 'refitPeople')
   const run = async (operation, errors = []) => {
     const calls = []
     const context = {}
