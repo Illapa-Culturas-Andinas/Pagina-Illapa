@@ -1,0 +1,231 @@
+{
+  "site": "es",
+  "names": {
+    "/tours/": ["Tours en Perú", "Tours", "Tours en Perú"],
+    "/tours/cusco/": ["Cusco", "Tours en Cusco", "Tours en Cusco"],
+    "/tours/trekking/": ["Tour Trekking y Naturaleza", "Trekking", "Tours de trekking y naturaleza"],
+    "/tours/paquetes/": ["Paquetes turísticos en Perú", "Paquetes", "Paquetes turísticos en Perú"],
+    "/cusco/": ["Destinos turisticos en Cusco", "Cusco", "Destinos turísticos en Cusco"],
+    "/arequipa/": ["Blog de viajes de Perú", "Arequipa", "Destinos turísticos en Arequipa"],
+    "/puno/": ["Destinos turisticos en Puno", "Puno", "Destinos turísticos en Puno"],
+    "/bolivia/": ["Destinos turisticos en Bolivia", "Bolivia", "Destinos turísticos en Bolivia"],
+    "/atractivos/": ["Atractivos turisticos en Cusco - Perú", "Atractivos", "Atractivos turísticos en Cusco y Perú"],
+    "/atractivos/machu-picchu/": ["Todo sobre Machu Picchu", "Machu Picchu", "Todo sobre Machu Picchu"],
+    "/atractivos/choquequirao/": [
+      "Choquequirao, el otro Machu Picchu",
+      "Choquequirao",
+      "Choquequirao, el otro Machu Picchu"
+    ],
+    "/atractivos/lago-titicaca/": ["Tour por el Lago Titicaca", "Lago Titicaca", "Tour por el Lago Titicaca"],
+    "/atractivos/paracas-ica-nazca/": ["Paracas ica nazca", "Paracas, Ica y Nazca", "Paracas, Ica y Nazca"],
+    "/festividades/": [
+      "Festividades turisticas en Cusco - Perú",
+      "Festividades",
+      "Festividades turísticas en Cusco y Perú"
+    ],
+    "/blog/": ["Información útil para el viajero", "Guías y consejos", "Información útil para el viajero"]
+  },
+  "duplicates": {
+    "/atractivos/choquequirao/to-take/": "/atractivos/choquequirao/que-llevar/",
+    "/blog/que-no-se-debe-hacer-en-machu-picchu/": "/blog/que-no-hacer-en-machu-picchu/"
+  },
+  "moves": {
+    "/blog/": [
+      "/cusco/mal-de-altura-en-cusco/",
+      "/cusco/mitologia-inca-mitos-leyendas/",
+      "/cusco/vestimenta-tipica-sierra-peruana/",
+      "/puno/caballitos-de-totora-en-el-peru/",
+      "/atractivos/arequipa/costumbres-de-arequipa/",
+      "/atractivos/pachamanca/",
+      "/atractivos/condor-andino/",
+      "/atractivos/llama-alpaca-y-vicuna/",
+      "/atractivos/animales-que-puedes-ver-en-machu-picchu-guia/",
+      "/atractivos/aves-del-lago-titicaca-especies-unicas-para-observar/",
+      "/atractivos/tren-de-lujo-a-machu-picchu/",
+      "/atractivos/laguna-humantay-o-montana-de-colores/",
+      "/atractivos/que-tan-dificil-es-la-caminata-a-la-laguna-humantay/"
+    ],
+    "/festividades/": ["/cusco/dia-de-la-pachamama/", "/arequipa/aniversario-de-arequipa/"],
+    "/atractivos/arequipa/": [
+      "/atractivos/aguas-termales-de-chivay/",
+      "/atractivos/banos-termales-de-chacapi/",
+      "/atractivos/mirador-yanahuara-arequipa/"
+    ],
+    "/atractivos/cusco/": [
+      "/atractivos/cataratas-poc-poc/",
+      "/atractivos/laguna-huaypo-cusco/",
+      "/atractivos/piedra-12-angulos/",
+      "/atractivos/templo-de-coricancha/",
+      "/atractivos/nevado-salkantay-cusco/"
+    ],
+    "/atractivos/paracas-ica-nazca/": [
+      "/atractivos/lineas-de-nazca-peru/",
+      "/atractivos/oasis-de-huacachina/",
+      "/atractivos/piramides-cahuachi-nazca/"
+    ],
+    "/atractivos/machu-picchu/": [
+      "/atractivos/camino-inca-para-llegar-a-machu-picchu/",
+      "/atractivos/inca-jungle-trek-a-machu-picchu/",
+      "/caminata-de-aguas-calientes-a-machu-picchu/"
+    ],
+    "/bolivia/": ["/cusco/puerta-del-sol-de-tiwanaku/"]
+  },
+  "tours": {
+    "/tours/cusco/waqrapukara-1-dia/": {
+      "tour-facts": {
+        "days": 1,
+        "nights": 0,
+        "maxAltitude": "4,110 m",
+        "route": "Cusco - Pomacanchi - Santa Lucía - Punta Carretera - Waqrapukara - Cusco"
+      },
+      "rich-text": {
+        "heading": "Resumen",
+        "paragraphs": [
+          "Iniciaremos temprano para viajar a Pomacanchi, donde desayunará, para luego seguir hasta el pueblo de Santa Lucía y posteriormente a Punta Carretera.",
+          "Al llegar iniciará la caminata hasta Waqrapukara, una fortaleza que se encuentra en la cima y tiene formaciones rocosas que parecen 2 cuernos. Ahí podrá conocer las plazas, terrazas, kallankas y miradores, que ofrecen una vista espectacular acompañada de la naturaleza al aire libre.",
+          "Después de almorzar, bajará al punto de inicio, donde el transporte lo llevará de regreso a Cusco, llegando por la tarde.",
+          "Nota importante: antes de viajar, asegúrese de estar en buena condición física. También puede aclimatarse con 1 o 2 días de anticipación."
+        ]
+      },
+      "list": {
+        "heading": "Lugares que visitar",
+        "items": ["Cusco (3,399 m)", "Pomacanchi (3,693 m)", "Waqrapukara (4,110 m)"]
+      },
+      "itinerary": {
+        "days": [
+          {
+            "title": "Cusco - Excursión a Waqrapukara - Cusco",
+            "summary": "Viaje a Punta Carretera, caminata hasta la fortaleza inca de Waqrapukara y regreso a Cusco por la tarde.",
+            "meals": "Desayuno y almuerzo",
+            "altitude": "4,110 m",
+            "description": "El día comienza temprano: el vehículo pasará a recogerlo a su hotel para viajar a Pomacanchi, donde tomará desayuno antes de continuar hacia el pueblo de Santa Lucía y seguidamente a Punta Carretera. Luego seguirá hasta el punto de la caminata.\nAl llegar a este lugar empezará la caminata, en la que pasará por lugares rodeados de montañas hasta Waqrapukara, una fortaleza inca que destaca por su importancia religiosa, militar y ceremonial para los incas.\nEste lugar se encuentra en la parte más alta y se distingue por su formación rocosa, que se asemeja a 2 cuernos. Aquí podrá conocer terrazas agrícolas, plazas, kallankas y miradores que ofrecen panoramas verdes donde puede respirar aire puro.\nDespués del almuerzo, bajará hasta el punto de inicio, donde el transporte lo llevará de vuelta a Cusco, llegando aproximadamente en la tarde."
+          }
+        ]
+      },
+      "includes": {
+        "included": [
+          "Vehículo compartido para la visita",
+          "Ingreso a Waqrapukara",
+          "Guía hispanohablante",
+          "Desayuno y almuerzo"
+        ],
+        "excluded": ["Bebidas", "Seguro", "Propinas"]
+      }
+    },
+    "/tours/pool-tour-arequipa-colca-puno/": {
+      "tour-facts": {
+        "days": 2,
+        "nights": 1,
+        "maxAltitude": "4,900 m aprox.",
+        "difficulty": "Moderado",
+        "route": "Arequipa - Patahuasi - Mirador de los Volcanes - Chivay - Cruz del Cóndor - Cañón del Colca - Puno"
+      },
+      "rich-text": {
+        "heading": "Programa turístico de 2 días y 1 noche para agencias y operadores B2B",
+        "paragraphs": [
+          "Conecta Arequipa con Puno a través de una ruta organizada por el Valle del Colca, con paradas turísticas programadas, asistencia profesional y operación en modalidad pool tour.",
+          "El Pool Tour Arequipa – Colca – Puno es un programa turístico compartido que conecta la ciudad de Arequipa con Puno a través del Valle del Colca. La ruta incluye paradas programadas en puntos representativos como Chivay, el Mirador de los Volcanes, la Cruz del Cóndor y el Cañón del Colca.",
+          "Este servicio está diseñado para agencias de viajes y operadores turísticos que requieren una alternativa organizada, eficiente y con operación regular para pasajeros individuales o grupos pequeños bajo modalidad pool.",
+          "Durante el recorrido, los pasajeros acceden a paisajes altoandinos, pueblos tradicionales, miradores naturales y una conexión turística optimizada hacia Puno.",
+          "Nuestro equipo comercial está preparado para atender a agencias y operadores turísticos interesados en ofrecer este itinerario. Solicita tu tarifa B2B."
+        ]
+      },
+      "list": {
+        "heading": "Lugares que visitar",
+        "items": [
+          "Arequipa",
+          "Patahuasi",
+          "Mirador de los Volcanes",
+          "Chivay",
+          "Cañón del Colca",
+          "Mirador Cruz del Cóndor",
+          "Puno"
+        ]
+      },
+      "itinerary": {
+        "days": [
+          {
+            "title": "Arequipa - Chivay",
+            "summary": "Recojo desde el hotel en Arequipa e inicio del recorrido hacia el Valle del Colca, con paradas en Patahuasi y el Mirador de los Volcanes.",
+            "meals": "Almuerzo libre",
+            "accommodation": "Alojamiento comunitario en Chivay",
+            "altitude": "4,900 m aprox.",
+            "description": "Iniciaremos el viaje con el recojo desde tu hotel en Arequipa. Durante el trayecto, disfrutaremos de paisajes altoandinos, volcanes y vistas panorámicas ideales para tomar fotografías.\nVisita a Patahuasi y al Mirador de los Volcanes: desde este sector se pueden apreciar montañas, volcanes y paisajes altoandinos del sur del Perú.\nLlegada a Chivay para almorzar, descansar y disfrutar de una breve experiencia vivencial con la comunidad local.\nPor la tarde, opción de visitar los baños termales Puye y Chacapi y disfrutar de tiempo libre para recorrer Chivay."
+          },
+          {
+            "title": "Colca - Puno",
+            "summary": "Salida hacia el Cañón del Colca para visitar el Mirador Cruz del Cóndor, retorno a Chivay y viaje turístico hacia Puno por la tarde.",
+            "meals": "Desayuno incluido, almuerzo libre",
+            "altitude": "4,900 m aprox.",
+            "description": "Salida hacia el Cañón del Colca para visitar el Mirador Cruz del Cóndor. En esta zona, los pasajeros podrán apreciar la profundidad del cañón y, según las condiciones del día, observar el vuelo del cóndor andino.\nRetorno hacia Chivay con paradas programadas en pueblos tradicionales del Valle del Colca, como Maca, Achoma y Yanque. Almuerzo libre en Chivay.\nSalida hacia Puno. Durante el trayecto se realizan paradas de descanso y visitas panorámicas en puntos como Patahuasi y la Laguna de Lagunillas, de acuerdo con la programación del servicio."
+          }
+        ]
+      },
+      "includes": {
+        "text": "El programa reúne los servicios principales para una operación organizada entre Arequipa, el Valle del Colca y Puno, bajo modalidad compartida para agencias B2B.",
+        "included": [
+          "1 desayuno típico",
+          "Guía profesional hispanohablante",
+          "Transporte turístico compartido",
+          "1 noche de alojamiento comunitario",
+          "Visitas y paradas programadas",
+          "Recojo desde el hotel en Arequipa"
+        ]
+      },
+      "rich-text:2": {
+        "heading": "Clima y recomendaciones",
+        "paragraphs": [
+          "Arequipa (2,335 m): de 20 a 25 °C. Mayormente soleado y seco, con días templados y noches frías.",
+          "Colca (de 3,270 a 4,800 m): de 15 a 20 °C. Más frío por la altitud; abrigo necesario, especialmente en las mañanas.",
+          "Se recomienda a los pasajeros llevar abrigo ligero, bloqueador solar, gorra o sombrero, lentes de sol, calzado cómodo y documentos personales.",
+          "El recorrido es de dificultad moderada, con paradas programadas y tramos en altura. Se recomienda informar previamente a pasajeros sensibles a la altitud."
+        ]
+      },
+      "faq": {
+        "heading": "Preguntas frecuentes",
+        "items": [
+          [
+            "¿El tour Arequipa – Colca – Puno es solo para agencias B2B?",
+            "Sí. Este producto está dirigido exclusivamente a agencias de viajes, operadores turísticos y aliados comerciales. No se realiza venta directa al pasajero final."
+          ],
+          [
+            "¿Qué lugares se visitan durante el tour?",
+            "El recorrido incluye Arequipa, Patahuasi, Mirador de los Volcanes, Chivay, Mirador Cruz del Cóndor, Cañón del Colca y la ruta turística hacia Puno."
+          ],
+          [
+            "¿Cuál es la altitud máxima del recorrido?",
+            "La ruta alcanza zonas altoandinas de hasta 4,900 msnm aproximadamente, especialmente durante los tramos entre Arequipa, Colca y Puno."
+          ],
+          [
+            "¿Qué servicios están incluidos en el paquete?",
+            "Incluye transporte turístico compartido, guía profesional hispanohablante, 1 noche de alojamiento en Chivay, 1 desayuno típico, recojo desde hotel en Arequipa y visitas programadas según itinerario."
+          ],
+          [
+            "¿El recorrido finaliza en Puno?",
+            "Sí. El programa finaliza en la ciudad de Puno, luego del recorrido por el Valle del Colca y la ruta turística compartida desde Chivay."
+          ],
+          [
+            "¿Cuánto dura el tour Arequipa – Colca – Puno?",
+            "El programa tiene una duración de 2 días y 1 noche, iniciando en Arequipa, pasando por Chivay y el Valle del Colca, y finalizando en Puno."
+          ],
+          [
+            "¿El tour incluye observación del vuelo del cóndor?",
+            "Sí. El itinerario contempla la visita al Mirador Cruz del Cóndor, donde los pasajeros pueden observar el vuelo del cóndor andino, sujeto a condiciones climáticas y naturales del día."
+          ],
+          [
+            "¿Qué nivel de dificultad tiene el tour?",
+            "El recorrido tiene dificultad moderada. No requiere caminatas exigentes, pero se desarrolla en zonas de altura, por lo que se recomienda condición física básica."
+          ],
+          [
+            "¿El tour incluye alojamiento?",
+            "Sí. El programa incluye 1 noche de alojamiento en Chivay, de acuerdo con las condiciones contratadas para la operación B2B."
+          ],
+          [
+            "¿Qué recomendaciones deben considerar los pasajeros?",
+            "Se recomienda llevar abrigo ligero, bloqueador solar, gorra o sombrero, lentes de sol, calzado cómodo, agua y documentos personales. También se sugiere informar previamente a pasajeros sensibles a la altitud."
+          ]
+        ]
+      }
+    }
+  }
+}

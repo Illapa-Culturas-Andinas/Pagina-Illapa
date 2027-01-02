@@ -14,6 +14,7 @@
     "generate:importmap": "payload generate:importmap",
     "migrate": "payload migrate",
     "migrate:create": "payload migrate:create",
+    "content:organize": "payload run scripts/organize.ts",
     "images:adopt": "payload run scripts/images-adopt.ts",
     "seed": "payload run seed/run.ts",
     "wordpress:snapshot": "node --experimental-strip-types wordpress/snapshot.ts",
