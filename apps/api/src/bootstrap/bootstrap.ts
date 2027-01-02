@@ -49,6 +49,10 @@ export async function createApp(
   setLog(server.log)
   // Antes que nada: identificador, registro y traza de cada petición.
   installTelemetry(server, app.get<Telemetry>(TELEMETRY))
+  // Al asistente le llega la página entera; un formulario de la web nunca ocupa tanto.
+  server.addHook('onRoute', route => {
+    if (route.url.startsWith('/v1/assistant/')) route.bodyLimit = 262_144
+  })
   // Primero el panel: su consulta previa (CORS) no pasa por la puerta de los formularios.
   installPanelGate(server, config)
   // Los dos registros públicos pasan la misma puerta: consultas y libro de reclamaciones.

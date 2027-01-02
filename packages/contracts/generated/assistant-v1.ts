@@ -76,6 +76,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/seo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Proponer el SEO de una página entera: búsqueda, título, descripción, resumen y preguntas; no guarda nada */
+        post: operations["proposeSeoV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -139,6 +156,42 @@ export interface components {
         };
         Suggestion: {
             text: string;
+        };
+        SeoRequest: {
+            /**
+             * @description Idioma del mercado de la página
+             * @enum {unknown}
+             */
+            language: "es" | "en" | "pt";
+            /**
+             * @description Idioma de quien usa el panel: en él vienen las preguntas al equipo
+             * @enum {unknown}
+             */
+            panelLanguage?: "es" | "en" | "pt";
+            /** @description Búsqueda principal que eligió el equipo; vacía, se propone una */
+            keyword?: string;
+            /** @description Lo que saben guías, ventas y marketing; no se publica */
+            notes?: string;
+            /** @description Proponer también preguntas frecuentes */
+            faq?: boolean;
+            pageId?: number;
+            /** @description Textos y datos de la página */
+            context: {
+                label: string;
+                text: string;
+            }[];
+        };
+        SeoProposal: {
+            keyword: string;
+            title: string;
+            description: string;
+            excerpt: string;
+            faq: {
+                question: string;
+                answer: string;
+            }[];
+            /** @description Qué preguntar a guías y ventas: datos que la página necesita y no tiene */
+            missing: string[];
         };
     };
     responses: {
@@ -310,6 +363,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Suggestion"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    proposeSeoV1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeoRequest"];
+            };
+        };
+        responses: {
+            /** @description Propuesta para revisar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeoProposal"];
                 };
             };
             400: components["responses"]["Error"];
