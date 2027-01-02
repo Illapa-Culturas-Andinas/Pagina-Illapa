@@ -3,6 +3,7 @@ import { idOf, inMySites, signedIn } from '../../shared/access.ts'
 import { componentBlocks } from '../../catalog/index.ts'
 import { image } from '../../catalog/shared/fields.ts'
 import { tracked } from '../../shared/activity.ts'
+import { categoryFromQuery } from '../categories/defaults.ts'
 import { composed, templateFromQuery } from './compose.ts'
 import {
   announce,
@@ -26,7 +27,10 @@ export const Pages: CollectionConfig = {
     defaultColumns: ['title', 'path', 'template', '_status', 'updatedAt'],
     group: l('Contenido', 'Content', 'Conteúdo'),
     baseListFilter: activeSiteFilter,
-    components: { beforeListTable: ['/admin/pages/PageListHeader#PageListHeader'] },
+    components: {
+      beforeList: ['/admin/pages/PageListHeader#PageListHeader'],
+      beforeListTable: ['/admin/pages/PageFilters#PageFilters'],
+    },
     livePreview: { url: ({ data, req }) => previewUrl(data, req) },
     preview: (data, { req }) => previewUrl(data, req),
   },
@@ -62,7 +66,7 @@ export const Pages: CollectionConfig = {
           fields: [
             {
               name: 'template',
-              label: l('Plantilla', 'Template', 'Modelo'),
+              label: l('Tipo de página', 'Page type', 'Tipo de página'),
               type: 'relationship',
               relationTo: 'templates',
               // «Nuevo tour» abre `…/create?template=tour`: la página nace con esa plantilla.
@@ -72,9 +76,9 @@ export const Pages: CollectionConfig = {
                 allowCreate: false,
                 allowEdit: false,
                 description: l(
-                  'Al elegir una plantilla aparecen sus componentes, en su orden; usted completa el contenido de cada uno. Sin plantilla, la página es libre.',
-                  'Choosing a template brings in its components, in order; you fill in each one. Without a template the page is free-form.',
-                  'Ao escolher um modelo aparecem seus componentes, na ordem; você preenche cada um. Sem modelo, a página é livre.',
+                  'Cada tipo trae ya sus bloques, en orden: un tour pide precio e itinerario; un artículo, texto e imagen. Sin tipo, la página empieza vacía y usted añade los bloques.',
+                  'Each type brings its blocks, in order: a tour asks for price and itinerary; an article, for text and an image. With no type the page starts empty and you add the blocks.',
+                  'Cada tipo já traz seus blocos, na ordem: um passeio pede preço e roteiro; um artigo, texto e imagem. Sem tipo, a página começa vazia e você adiciona os blocos.',
                 ),
               },
             },
@@ -85,13 +89,13 @@ export const Pages: CollectionConfig = {
             },
             {
               name: 'components',
-              label: l('Componentes', 'Components', 'Componentes'),
+              label: l('Bloques de la página', 'Page blocks', 'Blocos da página'),
               type: 'blocks',
               blocks: componentBlocks,
               maxRows: 60,
               labels: {
-                singular: l('Componente', 'Component', 'Componente'),
-                plural: l('Componentes', 'Components', 'Componentes'),
+                singular: l('Bloque', 'Block', 'Bloco'),
+                plural: l('Bloques de la página', 'Page blocks', 'Blocos da página'),
               },
               admin: { initCollapsed: true },
               // Al leer, el orden es siempre el vigente de la plantilla: reordenarla cambia todas sus páginas.
@@ -194,6 +198,11 @@ export const Pages: CollectionConfig = {
         },
       ],
     },
+    {
+      name: 'ready',
+      type: 'ui',
+      admin: { position: 'sidebar', components: { Field: '/admin/pages/Ready#Ready' } },
+    },
     siteField,
     {
       name: 'reviewRequested',
@@ -221,7 +230,12 @@ export const Pages: CollectionConfig = {
           type: 'relationship',
           relationTo: 'categories',
           filterOptions: ({ data }) => ({ site: { equals: idOf(data?.site) ?? 0 } }),
-          admin: { condition: data => !data?.home },
+          // Un tour nuevo nace en la sección de tours; «Nueva página» de una categoría, en ella.
+          defaultValue: ({ req }) => categoryFromQuery(req, 'category'),
+          admin: {
+            condition: data => !data?.home,
+            components: { Field: '/admin/categories/CategoryField#CategoryField' },
+          },
         },
         {
           name: 'slug',
@@ -260,6 +274,7 @@ export const Pages: CollectionConfig = {
           maxRows: 12,
           filterOptions: ({ data }) => ({ site: { equals: idOf(data?.site) ?? 0 } }),
           admin: {
+            components: { Field: '/admin/categories/CategoriesField#CategoriesField' },
             description: l(
               'Otras categorías con las que guarda relación (un tour de trekking que pasa por Cusco y Machu Picchu). No cambian su dirección: sirven para enlazarla sola desde esas secciones.',
               'Other categories it relates to (a trekking tour through Cusco and Machu Picchu). They do not change its address: they link it automatically from those sections.',

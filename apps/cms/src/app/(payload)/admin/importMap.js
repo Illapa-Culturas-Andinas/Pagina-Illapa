@@ -26,11 +26,16 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { CategoryField as CategoryField_8a86f956895e17185f09ae42f1a118c5 } from '../../../admin/categories/CategoryField'
 import { OtmItineraries as OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2 } from '../../../admin/otm/OtmItineraries'
+import { Ready as Ready_e88e5ed0999720e707d16603380f9178 } from '../../../admin/pages/Ready'
+import { CategoriesField as CategoriesField_81689763f5810f533b4f43ac09ab42e2 } from '../../../admin/categories/CategoriesField'
 import { CopyToSite as CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e } from '../../../admin/pages/CopyToSite'
 import { PageAssistant as PageAssistant_f6e8fc0a387b7ce6ab20cfe11c1b5da7 } from '../../../admin/assistant/PageAssistant'
 import { StatusCell as StatusCell_9d9ca2c28bf416479c1fbd41b2079ec1 } from '../../../admin/pages/StatusCell'
 import { PageListHeader as PageListHeader_df69eaf1e3788311e702281141ebb9bd } from '../../../admin/pages/PageListHeader'
+import { PageFilters as PageFilters_990e12d0522c58cf0e0e5ad747494a22 } from '../../../admin/pages/PageFilters'
+import { CategoryList as CategoryList_c5ecff50733ea5ace1492fd6eaf39f3e } from '../../../admin/categories/CategoryList'
 import { TemplatePreview as TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44 } from '../../../admin/templates/TemplatePreview'
 import { SlotLabel as SlotLabel_cddd7a18f656d947cc3696b53bc564e8 } from '../../../admin/templates/SlotLabel'
 import { Addresses as Addresses_29d67ec11665ddac00908a43d9f569ba } from '../../../admin/media/Addresses'
@@ -47,6 +52,7 @@ import { SiteSelector as SiteSelector_8110bb17eac7c3f97a755178b5248136 } from '.
 import { AssistantToggle as AssistantToggle_eaf7ecdd9b7b959a15adc05989f5d6e8 } from '../../../admin/assistant/Dock'
 import { TotpLoginField as TotpLoginField_e07d73e54568c6af948917d3db5c1ab3 } from '../../../admin/account/TotpLoginField'
 import { AssistantProvider as AssistantProvider_755fac437eb29433982102801ce9d96e } from '../../../admin/assistant/Provider'
+import { BackButton as BackButton_57ba218ab925c5d3c7318cd3df94ed18 } from '../../../admin/shared/BackButton'
 import { Home as Home_2c5bc8a20f4c7ddc0f0e30b9ce93a083 } from '../../../admin/dashboard/Home'
 import { InquiriesView as InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160 } from '../../../admin/inquiries/Inquiries'
 import { ClaimsView as ClaimsView_7b18944d83e7be963724c1f638f8ef68 } from '../../../admin/claims/Claims'
@@ -85,11 +91,16 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "/admin/categories/CategoryField#CategoryField": CategoryField_8a86f956895e17185f09ae42f1a118c5,
   "/admin/otm/OtmItineraries#OtmItineraries": OtmItineraries_78d155b3e0512b1c185b199f1f5ab8f2,
+  "/admin/pages/Ready#Ready": Ready_e88e5ed0999720e707d16603380f9178,
+  "/admin/categories/CategoriesField#CategoriesField": CategoriesField_81689763f5810f533b4f43ac09ab42e2,
   "/admin/pages/CopyToSite#CopyToSite": CopyToSite_3332c37d1dabba65dc7c654cae3dbf9e,
   "/admin/assistant/PageAssistant#PageAssistant": PageAssistant_f6e8fc0a387b7ce6ab20cfe11c1b5da7,
   "/admin/pages/StatusCell#StatusCell": StatusCell_9d9ca2c28bf416479c1fbd41b2079ec1,
   "/admin/pages/PageListHeader#PageListHeader": PageListHeader_df69eaf1e3788311e702281141ebb9bd,
+  "/admin/pages/PageFilters#PageFilters": PageFilters_990e12d0522c58cf0e0e5ad747494a22,
+  "/admin/categories/CategoryList#CategoryList": CategoryList_c5ecff50733ea5ace1492fd6eaf39f3e,
   "/admin/templates/TemplatePreview#TemplatePreview": TemplatePreview_0cec0c8be70bb5fe0e9fff5375f99b44,
   "/admin/templates/SlotLabel#SlotLabel": SlotLabel_cddd7a18f656d947cc3696b53bc564e8,
   "/admin/media/Addresses#Addresses": Addresses_29d67ec11665ddac00908a43d9f569ba,
@@ -106,6 +117,7 @@ export const importMap = {
   "/admin/assistant/Dock#AssistantToggle": AssistantToggle_eaf7ecdd9b7b959a15adc05989f5d6e8,
   "/admin/account/TotpLoginField#TotpLoginField": TotpLoginField_e07d73e54568c6af948917d3db5c1ab3,
   "/admin/assistant/Provider#AssistantProvider": AssistantProvider_755fac437eb29433982102801ce9d96e,
+  "/admin/shared/BackButton#BackButton": BackButton_57ba218ab925c5d3c7318cd3df94ed18,
   "/admin/dashboard/Home#Home": Home_2c5bc8a20f4c7ddc0f0e30b9ce93a083,
   "/admin/inquiries/Inquiries#InquiriesView": InquiriesView_0b6aa2c211fe385bd6b003eaf8cff160,
   "/admin/claims/Claims#ClaimsView": ClaimsView_7b18944d83e7be963724c1f638f8ef68,

@@ -53,7 +53,7 @@ export default buildConfig({
     // El selector de sitio vive en la cabecera, junto al perfil.
     components: {
       actions: ['/admin/site/SiteSelector#SiteSelector', '/admin/assistant/Dock#AssistantToggle'],
-      providers: ['/admin/assistant/Provider#AssistantProvider'],
+      providers: ['/admin/assistant/Provider#AssistantProvider', '/admin/shared/BackButton#BackButton'],
       beforeLogin: ['/admin/account/TotpLoginField#TotpLoginField'],
       Nav: '/admin/nav/Nav#Nav',
       views: {

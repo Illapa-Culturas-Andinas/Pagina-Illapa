@@ -6,7 +6,7 @@ import { Suspense } from 'react'
 import { activeSite } from '../../shared/activeSite'
 import { listFromApi, panelApi } from '../../shared/platform'
 import { Icon } from '../nav/Icon'
-import { mainTemplates } from '../nav/menu'
+import { mainTemplates, type IconName } from '../nav/menu'
 import { PageStatus } from '../pages/PageStatus'
 import { newPageUrl, pagesUrl } from '../shared/listFilter'
 import { panelDate, panelSession } from '../shared/PanelView'
@@ -127,31 +127,44 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
             <li key={key}>
               <Link prefetch={false} href={newPageUrl(key)}>
                 <Icon name={icon} />
-                {text.newTemplate[key]}
+                <span>
+                  {text.newTemplate[key]}
+                  <small>{text.newLead[key]}</small>
+                </span>
               </Link>
             </li>
           ))}
           <li>
             <Link prefetch={false} href={newPageUrl()}>
               <Icon name="pages" />
-              {text.newOther}
+              <span>
+                {text.newOther}
+                <small>{text.newLead.other}</small>
+              </span>
             </Link>
           </li>
           <li>
             <Link prefetch={false} href="/admin/collections/media/create">
               <Icon name="image" />
-              {text.newImage}
+              <span>
+                {text.newImage}
+                <small>{text.newLead.image}</small>
+              </span>
             </Link>
           </li>
           {managesPeople && (
             <li>
               <Link prefetch={false} href="/admin/collections/users/create">
                 <Icon name="users" />
-                {text.newPerson}
+                <span>
+                  {text.newPerson}
+                  <small>{text.newLead.person}</small>
+                </span>
               </Link>
             </li>
           )}
         </ul>
+        <Guide text={text} />
       </section>
 
       <section>
@@ -184,6 +197,39 @@ async function SiteHome({ session, site }: { session: Session; site: Site }) {
 
       {managesPeople && !isAdmin && <Team session={session} />}
     </>
+  )
+}
+
+/** Qué va en cada entrada del menú, en una frase. */
+function Guide({ text }: { text: Session['text'] }) {
+  const entries: [IconName, string, string][] = [
+    ...mainTemplates.map(({ key, icon }): [IconName, string, string] => [
+      icon,
+      text.templates[key],
+      text.sectionLead[key],
+    ]),
+    ['pages', text.allPages, text.guide.pages],
+    ['category', text.categories, text.guide.categories],
+    ['image', text.images, text.guide.media],
+    ['menu', text.siteSettings, text.guide['site-settings']],
+    ['template', text.templatesTitle, text.guide.templates],
+    ['redirect', text.redirects, text.guide.redirects],
+  ]
+  return (
+    <details className="cms-guide">
+      <summary>{text.guideTitle}</summary>
+      <dl>
+        {entries.map(([icon, name, what]) => (
+          <div key={icon}>
+            <dt>
+              <Icon name={icon} />
+              {name}
+            </dt>
+            <dd>{what}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   )
 }
 

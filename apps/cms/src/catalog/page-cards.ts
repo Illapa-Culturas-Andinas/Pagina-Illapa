@@ -89,7 +89,10 @@ export const pageCards = define<'page-cards'>({
           relationTo: 'categories',
           filterOptions: ({ data }) =>
             data?.site ? { site: { equals: typeof data.site === 'object' ? data.site.id : data.site } } : true,
-          admin: { condition: (_, block) => block?.autoFrom === 'category' },
+          admin: {
+            condition: (_, block) => block?.autoFrom === 'category',
+            components: { Field: '/admin/categories/CategoryField#CategoryField' },
+          },
         },
         {
           name: 'autoTemplate',

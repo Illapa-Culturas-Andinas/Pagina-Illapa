@@ -20,7 +20,7 @@ export const Templates: CollectionConfig = {
   labels: { singular: l('Plantilla', 'Template', 'Modelo'), plural: l('Plantillas', 'Templates', 'Modelos') },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'key', 'updatedAt'],
+    defaultColumns: ['name', 'description', 'updatedAt'],
     group: l('Contenido', 'Content', 'Conteúdo'),
     description: l(
       'Una plantilla define los componentes de una página y su orden, para todos los sitios. Arrastre para reordenar; el cambio se aplica al guardar a todas las páginas que la usan.',

@@ -155,7 +155,7 @@ export interface Page {
   id: number;
   title: string;
   /**
-   * Choosing a template brings in its components, in order; you fill in each one. Without a template the page is free-form.
+   * Each type brings its blocks, in order: a tour asks for price and itinerary; an article, for text and an image. With no type the page starts empty and you add the blocks.
    */
   template?: (number | null) | Template;
   components?:
@@ -1118,9 +1118,12 @@ export interface Category {
   smallImage?: (number | null) | Media;
   site: number | Site;
   /**
-   * Generated from the title when left empty.
+   * Generated from the name when left empty.
    */
   slug?: string | null;
+  /**
+   * If you choose one, this becomes its subcategory.
+   */
   parent?: (number | null) | Category;
   path?: string | null;
   updatedAt: string;

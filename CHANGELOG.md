@@ -8,6 +8,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
+- Categorías en árbol: cada una se abre y enseña sus subcategorías, con cuántas páginas tiene y un botón para añadir otra. En una página se elige primero la categoría y después su subcategoría, así que dos con el mismo nombre ya no se confunden.
+- El panel se explica solo: Inicio dice qué va en cada sección, cada lista de páginas lleva su nombre, para qué sirve y su propio botón de crear, y cada bloque de una página dice qué es. «Todas las páginas» se filtra por categoría.
+- Un tour, un destino o un artículo nuevo nace ya en su categoría, y la ficha avisa de lo que falta antes de publicar.
+- Corregido: el botón «Atrás» del navegador cambiaba la dirección pero no volvía a la lista. Los avisos de un campo mal rellenado salen en el idioma del panel.
 - Los programadores del equipo crean sus propias claves de API en el panel y eligen qué pueden hacer. Se anulan solas cuando dejan su área (`docs/integraciones/api.md`).
 - «Uso de la API»: el administrador ve qué hace cada clave y recibe avisos de lo que se sale de lo normal, como descargas grandes de leads o claves probadas al azar.
 - La documentación de `/docs` trae un ejemplo completo en Node.js y otro en Python.
